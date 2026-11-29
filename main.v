@@ -106,8 +106,7 @@ fn run(args []string, mut c Console) int {
 			return 2
 		}
 		else {
-			hint := did_you_mean(command, ['solve', 'study', 'optimize', 'fit', 'kinetics', 'water',
-				'demo', 'version', 'help'])
+			hint := did_you_mean(command, reflux_app().root.commands.map(it.name))
 			c.complain('reflux: no command ${command}${hint}\n\n${usage}')
 			return 2
 		}

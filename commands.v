@@ -7,9 +7,11 @@ import cmdline
 import flowsheet
 
 // usage is reflux's help without colour, which a wrong command prints after
-// what was wrong; kinetics_usage is the kinetics commands'.
+// what was wrong; kinetics_usage is the kinetics commands', and water_usage
+// `reflux water`'s.
 const usage = plain_help([]string{})
 const kinetics_usage = plain_help(['kinetics'])
+const water_usage = plain_help(['water'])
 
 const state_section = cmdline.Section{
 	title: 'State'
@@ -164,10 +166,11 @@ and print its optimum and its iterations. It exits 0 only with an optimum.'
 			},
 			cmdline.Command{
 				name:        'fit'
-				summary:     'Fit rate constants, or kij, to data'
+				summary:     'Fit rate constants, kij or activity pairs to data'
 				description: 'Fit constants in a file to its data, by NAME if it has more than one fit:
-rate constants to rates, or kij to bubble points. It prints each constant
-with its 95% interval, and exits 0 only with a fit.'
+rate constants to rates, or kij or the pairs of an activity model to bubble
+points. It prints each constant with its 95% interval, and exits 0 only with
+a fit.'
 				usage:       'reflux fit FILE [NAME] [--json OUT] [--csv OUT]'
 				arguments:   [
 					cmdline.Argument{
@@ -199,6 +202,7 @@ with its 95% interval, and exits 0 only with a fit.'
 				]
 			},
 			kinetics_commands(),
+			water_commands(),
 			cmdline.Command{
 				name:        'demo'
 				summary:     'The thermodynamics and the flash, on n-butane'
@@ -253,6 +257,9 @@ n-butane at T in K and P in bar.'
 			'',
 			'# Check the reactions in a file',
 			'reflux kinetics check rates.toml',
+			'',
+			'# Water at 450 °C and 40 bar',
+			'reflux water T=450degC P=40bar',
 			'',
 			'# More on one command',
 			'reflux help solve',
@@ -353,6 +360,59 @@ ideal gas, and to running towards it at the state."
 				title: 'Exit status'
 				text:  '0 when the file was read, 1 when it was not or the state is wrong, and 2
 when the command is wrong.'
+			},
+		]
+	}
+}
+
+// water_commands is `reflux water` (M5a), whose SPECs are two: the
+// argument takes the rest, and water_options counts them.
+fn water_commands() cmdline.Command {
+	return cmdline.Command{
+		name:        'water'
+		summary:     "Water's properties at a state, by IAPWS-95 or IF97"
+		description: "Water's properties at the state two SPECs fix, by IAPWS-95, or by
+IAPWS-IF97 with --if97, per kg and per mole, on IAPWS's reference (u = s = 0
+for the liquid at the triple point)."
+		usage:       'reflux water SPEC SPEC [--if97] [--json OUT]'
+		arguments:   [
+			cmdline.Argument{
+				name:        'SPEC'
+				description: 'Two of T, P, h, s, x and rho: T=450degC P=40bar'
+				required:    true
+				variadic:    true
+			},
+		]
+		flags:       [
+			cmdline.Flag{
+				name:        'if97'
+				description: 'By IAPWS-IF97, the industrial formulation, not IAPWS-95'
+			},
+			cmdline.Flag{
+				name:        'json'
+				description: 'Write the state as JSON (docs/report-format.md)'
+				takes_value: true
+				value_name:  'OUT'
+			},
+		]
+		examples:    [
+			'reflux water T=450degC P=40bar',
+			"reflux water 'P = 10 kPa' x=0.9 --if97 --json wet.json",
+		]
+		sections:    [
+			cmdline.Section{
+				title: 'Spec'
+				text:  'A name, = and a number with its unit, with or without a space between them:
+  T=450degC  P=40bar  h=3000kJ/kg  s=6.5kJ/(kg*K)  x=0.9  rho=500kg/m3
+h, s and rho may be molar: h=54kJ/mol. The pairs that fix one state are T
+and P, T and rho, T and x, P and x, P and h, and P and s; IF97 takes each
+but T and rho.'
+			},
+			cmdline.Section{
+				title: 'Exit status'
+				text:  "0 when it worked, 1 when water has no state there (or the formulation
+none) or the report could not be written, and 2 when the command is wrong,
+a pair that doesn't fix one state among them."
 			},
 		]
 	}

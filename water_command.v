@@ -13,22 +13,6 @@ import water
 import water.if97
 import json2
 
-const water_usage = "usage:
-  reflux water SPEC SPEC [--if97] [--json OUT]
-      Water's properties at the state two SPECs fix, by IAPWS-95, or by
-      IAPWS-IF97 with --if97, per kg and per mole, on IAPWS's reference
-      (u = s = 0 for the liquid at the triple point). --json writes them
-      (docs/report-format.md). A SPEC is a name, = and a number with its
-      unit, with or without a space between them:
-        T=450degC  P=40bar  h=3000kJ/kg  s=6.5kJ/(kg*K)  x=0.9  rho=500kg/m3
-      h, s and rho may be molar: h=54kJ/mol. The pairs that fix one state
-      are T and P, T and rho, T and x, P and x, P and h, and P and s; IF97
-      takes each but T and rho.
-
-The exit status is 0 when it worked, 1 when water has no state there (or
-the formulation none) or the report could not be written, and 2 when the
-command is wrong, a pair that doesn't fix one state among them."
-
 // Given is a property a state is asked from, in the order a pair is named.
 enum Given {
 	t
@@ -111,8 +95,10 @@ struct WaterState {
 
 // water_command runs `reflux water`, and returns its exit status.
 fn water_command(args []string, mut c Console) int {
-	if args.len > 0 && args[0] in ['help', '--help', '-h'] {
-		c.say(water_usage)
+	// --help and -h are run's, from the command tree (commands.v); help
+	// alone, where a SPEC would be, is water's own.
+	if args.len > 0 && args[0] == 'help' {
+		c.say(help_text(['water'], c.style) or { water_usage })
 		return 0
 	}
 	o := water_options(args) or {

@@ -387,7 +387,8 @@ Migrate commands in increasing complexity:
 4. `solve`;
 5. `kinetics check`;
 6. `kinetics explain`;
-7. `study`, `optimize` and `fit`, which M8 added after this plan was written.
+7. `study`, `optimize` and `fit`, which M8 added after this plan was written,
+   and `water`, which M5a added.
 
 For each command:
 
@@ -429,6 +430,14 @@ For each command:
 - The commands still parse their own arguments, so every error message is
   `main.v`'s. `main_test.v` changed only where it read the old help's first
   line, `usage:`, and gained a test of every command's help.
+- After `main` brought M5a, M5b and M6 (2026-11-29): `water` is in the tree,
+  its two SPECs one variadic argument that `water_options` counts, with
+  sections for a SPEC's forms and its exit status; its `water_usage` is the
+  tree's plain help, and `reflux water help` renders the tree's in colour.
+  `fit` says it fits an activity model's pairs too. `run`'s "did you mean"
+  takes the tree's names, so a command missing from the tree is never
+  suggested, and a test runs every command in the tree to show `run` knows
+  it.
 
 ## C6 — Diagnostics and polish
 

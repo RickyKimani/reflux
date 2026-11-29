@@ -368,7 +368,7 @@ fn test_help_and_version() {
 fn test_help_for_every_command() ! {
 	reflux_app().validate()!
 	for path in [['solve'], ['study'], ['optimize'], ['fit'], ['kinetics'], ['kinetics', 'check'],
-		['kinetics', 'explain'], ['demo'], ['version']] {
+		['kinetics', 'explain'], ['water'], ['demo'], ['version']] {
 		mut asked := ['help']
 		asked << path
 		code, out, err := quiet(asked)
@@ -389,6 +389,22 @@ fn test_help_for_every_command() ! {
 	assert code2 == 2 && err2.starts_with('reflux solve: '), err2
 	code3, _, err3 := quiet(['help', 'solv'])
 	assert code3 == 2 && err3 == 'reflux: no command solv (did you mean solve?)\n\n${usage}\n', err3
+	// `reflux water help` is the tree's help too, where a SPEC would be.
+	code4, out4, _ := quiet(['water', 'help'])
+	assert code4 == 0 && out4 == '${water_usage}\n', out4
+}
+
+// Every command in the tree is one run knows: given an option it lacks, each
+// complains as itself, never as "no command". run's suggestions are the
+// tree's names, so a command missing from the tree is never suggested, and
+// its help is "no command".
+fn test_every_command_in_the_tree_runs() {
+	for command in reflux_app().root.commands {
+		_, _, err := quiet([command.name, '--no-such-option'])
+		assert !err.starts_with('reflux: no command'), '${command.name}: ${err}'
+	}
+	_, _, err := quiet(['watr'])
+	assert err.starts_with('reflux: no command watr (did you mean water?)'), err
 }
 
 const kinetics_dir = os.join_path(@VMODROOT, 'testdata', 'kinetics')
