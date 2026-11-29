@@ -3543,6 +3543,250 @@ data can go anywhere with `REFLUX_DATA` pointing at it. Before M10a,
 `REFLUX_DATA` named the compounds' directory alone, and the kᵢⱼ always came
 from the source tree.
 
+## Columns
+
+M7 ([columns/](../columns/stage.v)): the shortcut column (D4); the
+equilibrium-stage column's equations (D5), bordered by its duties, ratios
+and specs, their exact Jacobian and its block LU (D6); Naphtali–Sandholm
+and Russell's inside-out method with D7's strategy, from D8's start; specs
+as equations over the column's names (D10); and the check every answer
+must pass (D9).
+
+### The shortcut column
+
+On relative volatilities αᵢ (over the heavy key), the feed's flows fᵢ, its
+liquid fraction q, and the keys' distillate flows d_LK and d_HK
+([shortcut.v](../columns/shortcut.v)):
+
+- **Fenske:** N_min = ln[(d_LK/b_LK)(b_HK/d_HK)] / ln α_LK,HK.
+- **The split at total reflux:** with r = (d_HK/b_HK)(αᵢ/α_HK)^N_min,
+  dᵢ = fᵢr/(1 + r) and bᵢ = fᵢ/(1 + r), both directly, so a trace's small
+  one keeps its digits (Seader, Henley and Roper, (9-15), (9-16)).
+- **Underwood:** the roots θ of Σᵢ αᵢzᵢ/(αᵢ − θ) = 1 − q, one between each
+  adjacent pair of the distributing components' α's; then
+  Σᵢ αᵢdᵢ/(αᵢ − θₖ) = V_min for each root, linear in V_min and the
+  distributing non-keys' dᵢ, solved by LU; R_min = V_min/D − 1. The first
+  equation's left side rises from −∞ to +∞ between adjacent poles, so each
+  root is unique; its bracket's ends are found by halving from the
+  interval's middle towards each pole, since a trace's root lies within its
+  z of the pole, and Brent finishes it.
+- **Which non-keys distribute:** the keys and anything between them do.
+  The next non-key out on the light side is tried, one more root and its d
+  unknown, and kept while its d comes out strictly between 0 and its feed;
+  then the heavy side. One that doesn't distribute leaves wholly in its
+  product, and none beyond it on that side is tried.
+- **Gilliland, by Molokanov et al. (1972):** X = (R − R_min)/(R + 1),
+  Y = 1 − exp[(1 + 54.4X)/(11 + 117.2X)·(X − 1)/√X] (as −expm1, so Y keeps
+  its digits as X → 1), N = (N_min + Y)/(1 − Y). N counts equilibrium stages,
+  a partial reboiler's among them, a total condenser's not.
+- **Kirkbride:** N_R/N_S = [(z_HK/z_LK)(x_LK,B/x_HK,D)²(B/D)]^0.206 on the
+  total-reflux split, N_R + N_S = N; the feed stage in D3's numbering is
+  round(N_R) + 1, plus 1 below a total condenser.
+
+On a fluid (`shortcut`):
+
+- **The α's** are the geometric mean of the top's and the bottom's: the
+  distillate's bubble point (its dew point from a partial condenser) and
+  the bottoms' bubble point, each K = exp(ln φᵢᴸ − ln φᵢⱽ) from the two
+  phases, so a trace has its K. They start at the feed's bubble point and
+  are iterated with Fenske's N_min and split until the distillate's flows
+  move by less than 1e-13 of the feed (100 iterations at most).
+- **q** = (h_dew − h_F)/(h_dew − h_bub), the feed's molar enthalpy against
+  its own composition's dew and bubble points at the column's pressure.
+- **The duties:** the condenser condenses (R + 1)D (R·D for a partial
+  condenser) of vapour of the distillate's composition, from its dew point
+  to its bubble point; the reboiler closes D·h_D + B·h_B − F·h_F − Q_c.
+- **Refused,** with why: keys not two components of the feed, or out of
+  order; recoveries not 0 < hk < lk < 1; R/R_min not above 1, or R not
+  above R_min; R_min not positive; two components of one α.
+
+### The stage and its equations
+
+A Config ([stage.v](../columns/stage.v)) is the column as a file says it:
+stages numbered from the top (a condenser stage 1, a reboiler the last),
+its condenser (total, partial, partial with both distillates, or none) and
+reboiler (partial or none), feeds whole on their stages with their total
+enthalpy, side draws of either phase at a rate, as a fraction of the
+phase leaving, or free (its ratio then fixed by a spec), heaters, a
+pressure profile (the top stage's, below any condenser; then a drop per
+stage or the bottom's, linear; the condenser's own), a total condenser's
+subcooling (to a T, or a margin below its bubble point), and its specs. A
+feed below its stage's pressure is taken at its enthalpy, with a warning.
+A component in no feed has no variables (D5).
+
+**Variables** (D5): each stage's vapour and liquid flows of each component
+fed, vᵢⱼ and lᵢⱼ (mol/s), and its Tⱼ: 2C + 1 a stage. lᵢⱼ flows to stage
+j + 1 (the bottoms from the last), vᵢⱼ to stage j − 1 (the overhead from
+the first); a draw leaves besides.
+
+**The border** (D6 as amended in step 4): its unknowns u are the
+condenser's duty, the reboiler's, a total or mixed condenser's s (its
+liquid distillate's ratio to the reflux), and each free draw's ratio; its
+rows G are a total condenser's energy balance and the specs. So a spec may
+name any stage, and every block is regular. The degrees of freedom are
+u's size less one for a total condenser: one for a condenser, one for a
+reboiler, one more for a mixed condenser, one for each free draw.
+
+**Rows,** stage j's in its own block ([mesh.v](../columns/mesh.v)):
+
+    Mᵢⱼ = aⱼlᵢⱼ + bⱼvᵢⱼ − lᵢ,ⱼ₋₁ − vᵢ,ⱼ₊₁ − fᵢⱼ                  (÷ F)
+    Eᵢⱼ = ln(vᵢⱼ/Vⱼ) + ln φᵢⱼⱽ − ln(lᵢⱼ/Lⱼ) − ln φᵢⱼᴸ
+    Hⱼ  = aⱼH̃ᴸⱼ + bⱼHⱽⱼ − H̃ᴸⱼ₋₁ − Hⱽⱼ₊₁ − H_Fⱼ − Qⱼ           (÷ F·10⁴ J/mol)
+
+- aⱼ = 1 + U/Lⱼ for a liquid draw at a rate U, 1 + its ratio by fraction,
+  1 + r for a free draw's ratio r or a condenser's s in the border; bⱼ
+  likewise for a vapour draw.
+- A total condenser's vapour is incipient, b = 0, its scale set by the row
+  V₀ − L₀ = 0 in its block's H place, so its E rows make its liquid its
+  bubble point; its energy balance is the border's first row.
+- H̃ᴸ is the liquid as it leaves: a total condenser's at its subcooled T.
+- Qⱼ is the stage's heaters' and, on the condenser or reboiler, its duty
+  from the border.
+- **The Jacobian is exact** through the phase seam: ∂Eᵢⱼ/∂vₖⱼ =
+  δᵢₖ/vᵢⱼ − 1/Vⱼ + (n∂ln φᵢ/∂nₖ)ⱽ/Vⱼ, likewise for l with the signs turned,
+  ∂Eᵢⱼ/∂Tⱼ = ∂ln φᵢⱽ/∂T − ∂ln φᵢᴸ/∂T; ∂H/∂Tⱼ = Cp of each phase leaving
+  (times ∂T_out/∂T, 0 for a subcooling to a given T), ∂H/∂lₖⱼ = aⱼh̄ₖ +
+  H̃ᴸ∂aⱼ/∂lₖ, with each partial molar enthalpy h̄ₖ = hₖⁱᵍ(T) −
+  RT²(∂ln φₖ/∂T)_P,n; ∂Mᵢⱼ/∂r = lᵢⱼ (vᵢⱼ) and ∂Hⱼ/∂r = H̃ᴸⱼ (Hⱽⱼ) for a
+  ratio in the border, ∂Hⱼ/∂Q = −1. Stage j's rows touch only stages
+  j − 1, j and j + 1, so A is block tridiagonal (D6); B, C and D are the
+  border's columns and rows.
+
+### Specs
+
+Each spec is an `expr` equation over the column's names
+([specs.v](../columns/specs.v), D10 as amended in step 6), all compiled
+onto one tape:
+
+- `reflux_ratio` = L₀/D, D every top product (the vapour's V₀ and the
+  liquid distillate's s·L₀); `boilup_ratio` = V_N/L_N; `condenser.duty`
+  and `reboiler.duty`, the border's;
+- each product's `.F`, `.T`, `.n[c]` and `.x[c]`: the distillate s·l₀ at
+  T_out, the vapour v₀, the bottoms l_N, a draw rᵢ·f or U·fᵢ/F_phase of its
+  stage's phase. A product's composition is its stage's phase's, so no
+  ratio or rate enters it;
+- `feeds.F` and `feeds.n[c]`, constants; and `stageK.T`.
+
+A spec's row is (lhs − rhs)/scale, the scale by its units: a flow's F, a
+power's F·10⁴ J/mol, a temperature's 100 K, else 1. Its derivatives are
+the tape's in each name, chained through each name's own in z = [x, u].
+
+### Naphtali–Sandholm
+
+[newton.v](../columns/newton.v) (D7). Each iteration evaluates F and G and
+their Jacobian, then solves
+
+    A·Δx + B·Δu = −F,   C·Δx + D·Δu = −G
+
+by the Schur complement: X = A⁻¹B and y = A⁻¹F from A's one block
+factorisation, (D − C·X)·Δu = −G + C·y (a dense system of the border's
+size), and Δx = −y − X·Δu. A's rows are each scaled by their largest
+entry, F's and B's with them, so that a trace's 1/lᵢ in its E row doesn't
+make a block fail the LU's pivot test; B's and D's columns by each border
+unknown's size (a duty by max(|Q|, F·10⁴ J/mol), a ratio by itself).
+
+The step is scaled whole so that no T moves more than 10 K; then each flow
+and ratio is held to at least a tenth of its value, and a backtracking line
+search asks |(F, G)|₂ to fall by 1e-4 of the step's fraction, until every
+row is within 1e-6 of its terms' size (below), where the step is taken
+whole. It's
+converged when every row is within 1e-12 of its terms' size: a stage's M
+and H rows (and a total condenser's scale row and energy balance) over
+max(1, the flows through it over F), its E rows over 1, a spec over
+max(1, its larger side over its scale). Then the check (below) must pass.
+
+### The start
+
+[start.v](../columns/start.v) (D8). A spec that fixes one name outright
+(`bottoms.F = 55 mol/s`, either way round) gives its value; the file's
+estimates come first.
+
+- **With a condenser and a reboiler:** D from an estimate, a D or B spec,
+  or the components whose K at the feeds' bubble point is above 1; the
+  reflux ratio from an estimate, a spec, a boil-up ratio, or 2. The
+  products' compositions are a sharp split by K, keeping 1e-4 of each
+  component's share of the feed. Each stage's liquid is linear between
+  them at its bubble point, its vapour the bubble point's; the flows are
+  constant molar overflow from L₀ = R·D down and from the boil-up up, with
+  each feed split by its q and each draw.
+- **Otherwise:** T linear between the topmost and bottommost feeds' T (by
+  their PH flashes); the flows by constant molar overflow; each
+  component's balances at constant K, Sᵢⱼ = KᵢⱼVⱼ/Lⱼ, one tridiagonal
+  system each, by Thomas. With one end (a reboiled absorber, a refluxed
+  stripper), the bubble-point method's passes follow: each stage's T its
+  liquid's bubble point, K again, the balances again, five balances at
+  most, until no T moves 0.1 K.
+- A free draw's ratio starts at its spec's flow over its phase's (if a
+  spec fixes its flow) or 0.1. A feed the flash can't take is a vapour at
+  the T of its enthalpy.
+- The duties are the energy balances at the start.
+
+### Inside-out
+
+[inside_out.v](../columns/inside_out.v), Russell (1983), D7 as amended in
+step 5.
+
+- **The simple models,** fitted at each stage's T* from the phase model:
+  ln Kᵢⱼ = ln αᵢⱼ + ln K_b,j with ln K_b = Aⱼ − Bⱼ/T. The base's slope is
+  Russell's: with tᵢ = ∂ln Kᵢ/∂(1/T) = −T²(∂ln φᵢᴸ/∂T − ∂ln φᵢⱽ/∂T) and
+  wᵢ = yᵢtᵢ/Σyₖtₖ, B = −Σwᵢtᵢ. The base's value cancels between α and A
+  (each simple ln Kᵢ is ln Kᵢ(T*) − B(1/T − 1/T*) whatever it is), so it
+  is 0 at T*: ln αᵢ = ln Kᵢ(T*), A = B/T*. Each phase's molar enthalpy is
+  Σzᵢ[hᵢⁱᵍ(T*) + Cpᵢⁱᵍ(T*)(T − T*)] + c + d(T − T*), with c its departure
+  from the ideal gas at T* and d its Cp's. A Σyt of nearly 0 (K not moving
+  with T) is refused.
+- **The inner loop:** unknowns ln S_b,j (each stage a vapour leaves) and the
+  log of each ratio a phase leaves by (s, each free draw's, each rate
+  draw's). Then for each component −lⱼ₋₁ + (aⱼ + bⱼSᵢⱼ)lⱼ − Sᵢ,ⱼ₊₁lⱼ₊₁ = fᵢⱼ
+  with Sᵢⱼ = αᵢⱼS_b,j, an M-matrix (its inverse is positive), by Thomas;
+  vᵢⱼ = Sᵢⱼlᵢⱼ; each Tⱼ = Bⱼ/(Aⱼ + ln Σαᵢⱼxᵢⱼ), its liquid's bubble point;
+  a total condenser's incipient vapour L₀·αx/Σαx. The equations: each energy
+  balance without a duty, over F·10⁴ J/mol times max(1, the flows through
+  its stage over F); each spec over its scale; each rate draw's rLⱼ − U,
+  over F. A condenser's or reboiler's duty is its
+  energy balance. Solved by `numeric.newton` on forward differences
+  (steps of 1e-7 in the logs), to 1e-10.
+- **The outer loop** fits the models again at the inner answer; it stops
+  when the old models agree with the new fit there, each ln Kᵢⱼ and each
+  phase's molar enthalpy over RT, to 1e-2 (30 fits at most). Its answer, x
+  and u, is Naphtali–Sandholm's start.
+- **The strategy** (`solve`): inside-out, then Naphtali–Sandholm from its
+  answer; if either fails, Naphtali–Sandholm from D8's start, the reason
+  kept. `method` forces Naphtali–Sandholm alone, or inside-out with no
+  fallback.
+
+### Block-tridiagonal LU
+
+`numeric.BlockLU` ([block_tridiagonal.v](../numeric/block_tridiagonal.v)),
+D6: the matrix form of Thomas's algorithm, D₀ = B₀, Dⱼ = Bⱼ − AⱼWⱼ₋₁,
+Wⱼ = Dⱼ⁻¹Cⱼ, each Dⱼ by LU with partial pivoting within it; forward,
+yⱼ = Dⱼ⁻¹(bⱼ − Aⱼyⱼ₋₁), back, xⱼ = yⱼ − Wⱼxⱼ₊₁. Blocks may differ in
+size. A pivot no larger than sⱼ·ε·max|Dⱼ| is a `BlockSingularError` naming
+the block; `growth` is max|U| over the matrix's largest entry. Its storage
+is made once, and a factor or solve after allocates nothing.
+
+### The check
+
+D9's check ([check.v](../columns/check.v)), on every answer, from scratch:
+the model called afresh, the balances worked out by their own code, not the
+residual's.
+
+- Each stage's component balances over the flows through it, and the
+  column's (feeds less every product) over its feeds, to 1e-10.
+- Each stage's energy balance, with the answer's duties on the condenser
+  and reboiler, over Σ|H| of the streams through it, to 1e-10.
+- Each stage's ln fᵢⱽ − ln fᵢᴸ, to 1e-10.
+- Each spec by its tree from the answer (not the tape), over
+  max(its scale, |rhs|), to 1e-10.
+- Each variable positive and finite, each border unknown finite, each
+  ratio positive.
+- Each stage's vapour and liquid distinct: one composition (to 1e-8) and
+  one molar volume (to 1e-8 of it) is one phase twice, a trivial solution.
+- Each stage's liquid stable by `flash.stability`: one that would split is
+  refused, three-phase stages being later.
+
+A refusal is a `CheckError` naming the stage (0 for the column) and why.
+
 ## How equation-oriented solving will fit
 
 M13 solves a whole flowsheet's equations at once, by sparse Newton (roadmap

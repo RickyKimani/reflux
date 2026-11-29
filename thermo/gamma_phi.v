@@ -261,6 +261,31 @@ fn (g GammaPhi) at_t(t f64, mut w GammaWork) ! {
 	w.t = t
 }
 
+// no_state is whether the fluid has no state at T (thermo.NoState): a T
+// at which at_t would refuse a correlation, or a Henry's-law constant, it
+// would otherwise extrapolate (D4). A flash's search then steps back into
+// the range (M5a's at_or_closer). Without it a PH flash of pure liquid
+// water at 330 K and 1 atm stepped from Tsat to 249 K, below water's
+// vapour pressure's fit, and failed (M7 step 7).
+pub fn (g GammaPhi) no_state(t f64, _ f64) bool {
+	if !(t > 0.0) || !math.is_finite(t) {
+		return true
+	}
+	for i in g.solvents {
+		if !g.psat[i].c.in_range(t) || !g.density[i].c.in_range(t) {
+			return true
+		}
+	}
+	for s in g.solutes {
+		for h in s.henrys {
+			if !(t >= h.tmin && t <= h.tmax) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 fn finite_jet(j numeric.Jet) bool {
 	return math.is_finite(j.v) && math.is_finite(j.d) && math.is_finite(j.dd)
 }

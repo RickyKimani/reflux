@@ -158,6 +158,8 @@ numeric/
   rachford_rice.v   two-phase Rachford–Rice, negative flash, extreme K
   multiphase.v      Michelsen's multiphase Rachford–Rice: Q minimised over the
                     phases' fractions, β ≥ 0 (M6)
+  block_tridiagonal.v  block LU by Thomas's algorithm, pivoting within each
+                    block, its growth, a singular block named (M7)
   ode.v             initial-value problems (M9): the interfaces, Hairer's
                     error norm and first step
   dopri5.v          Dormand and Prince's 5(4) pair, with stiffness detection
@@ -322,6 +324,28 @@ equilibrium/        chemical equilibrium (M9), one phase, ideal gas or a cubic
                     equilibrium over chosen reactions, each shown right
   consistency.v     each reversible rate held to the equilibrium from a
                     state: where it stops along its reaction
+columns/            columns (M7)
+  shortcut.v        the shortcut column: Fenske, Underwood's distributing
+                    non-keys, Molokanov's Gilliland, Kirkbride; α's iterated
+                    with the products' bubble points
+  stage.v           a column as a file describes it: stages, condenser and
+                    reboiler, feeds, draws (free ones too), heaters,
+                    pressures, specs; its variables' and border's layout
+  mesh.v            the MESH equations in Naphtali and Sandholm's variables,
+                    bordered by the duties and ratios, and their exact
+                    Jacobian: block tridiagonal, and the border's
+  specs.v           specs as equations over the column's names, on one tape;
+                    their rows and exact derivatives
+  newton.v          Naphtali–Sandholm: Newton by the Schur complement on the
+                    block LU, D7's limits and line search, then the check
+  start.v           D8's start: the products' split at their bubble points,
+                    or the balances at constant K with bubble-point passes
+  inside_out.v      Russell's inside-out method, and the strategy (solve):
+                    inside-out, then Naphtali–Sandholm, or it from the start
+  check.v           D9's check of an answer, from scratch; its products and
+                    duties
+  idealised/        test-only phase models for the column tests: constant α,
+                    constant K, one phase twice (columns.idealised)
 reactors/           the reactors (M9): flowsheet units with makers for the file
   reactor.v         what every reactor shares: its elements, its errors, and
                     the temperature an energy balance sets
@@ -473,7 +497,9 @@ tools/              check.vsh (the CI checks), gen_m*_fixtures.py (references),
                     cycle by hand from its states), gen_m5_dwsim.py (DWSIM
                     9's two water packages by state and its Rankine cycle),
                     gen_m5_bench.py and bench_m5.v (M5a's speed against
-                    DWSIM, CoolProp and the iapws package)
+                    DWSIM, CoolProp and the iapws package), gen_m7_fug.py
+                    (the shortcut column's formulas by mpmath), gen_m7_mesh.py
+                    (columns' equations on idealised models, solved by mpmath)
 testdata/           reference fixtures from thermo, CoolProp, chemicals, mpmath,
                     RDKit and DWSIM 9, with provenance, and flowsheets/ (TOML files,
                     and the golden flowsheets' results, those with reactors in
@@ -507,6 +533,13 @@ spike/transport/    DWSIM 9's transport of mixtures from its own code, what
                     ThermoML holds, the candidate methods against it,
                     ChemSep's water against IAPWS's, and IF97's two
                     equations on region 4's line (M5b step 0)
+spike/chemsep/      ChemSep LITE 8.50's column solver by script: its cases
+                    written from reflux's data, its examples re-solved, its
+                    binary library read, its PR checked (M7 step 0)
+spike/dwsim_column/ DWSIM 9's rigorous, absorption and shortcut columns,
+                    headless (M7 step 0)
+spike/column/       a Naphtali–Sandholm prototype through the phase seam,
+                    against ChemSep's answer (M7 step 0)
 .v-version          the V commit CI builds
 ```
 

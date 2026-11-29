@@ -183,6 +183,11 @@ fn check_tpn() {}     // private
   tests can import it ([water/if97_95_test.v](../water/if97_95_test.v)), as
   long as it imports nothing of the parent's, and `v test water` runs both
   folders' tests.
+- **Helpers that several test files share** go in such a submodule, since
+  each test file builds alone (§9): `columns/idealised/` holds the test-only
+  phase models that `columns`' three test files use, where a non-test file
+  in `columns` would have made them part of the library, with notices for
+  every function its own build doesn't call.
 - Struct fields have visibility sections instead of per-field capitals:
 
 ```v
@@ -251,6 +256,9 @@ Two relatives of that rule:
 - A parameter can't take an imported module's name either:
   `fn csv_names(components []string)` in a file that imports `components` is
   "duplicate of an import symbol".
+- A local named like a builtin function is a notice, "variable `free`
+  shadows a function declaration": V's `free()` is builtin. A column's count
+  of free draws became `unfixed` (probed; M7 step 6).
 
 **Closures capture explicitly, and by value.** A Go closure silently
 captures variables by reference, so a loop variable or a later assignment
@@ -998,6 +1006,14 @@ not alias an immutable array. With `b := [1, 2]`, both `mut a := b` and
 like Go. The stability iteration hit the first case, keeping last step's
 array (`last_step = step.clone()` in
 [flash/stability.v](../flash/stability.v)).
+
+**A slice of a `mut` array is a copy, with a notice.** `y := x[0..2]` with
+`mut x` is "an implicit clone of the slice was done here": V won't let `y`
+alias what `x` may still change, so it copies, and says so. Write
+`x[0..2].clone()` when the copy is meant, or `unsafe { x[0..2] }` when it
+isn't. A slice of an immutable array shares, as a Go slice does, with no
+notice. Probed; the inside-out loop's state builds x as it goes, and its
+slices became `.clone()` ([columns/inside_out.v](../columns/inside_out.v)).
 
 **`clone` on an array of arrays is deep,** where Go's `slices.Clone` copies
 only the outer slice. Probed: after `c := b.clone()` on a `[][]f64`,
