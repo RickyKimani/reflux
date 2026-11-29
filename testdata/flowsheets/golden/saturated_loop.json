@@ -1,6 +1,6 @@
 {
-  "format": 3,
-  "reflux": "0.4.0",
+  "format": 5,
+  "reflux": "0.7.0",
   "file": "testdata/flowsheets/saturated_loop.toml",
   "status": "solved",
   "error": null,
@@ -11,6 +11,46 @@
       "molar_mass": 0.0440956
     }
   ],
+  "model": {
+    "equation": "PR",
+    "liquid": "",
+    "vapour": "",
+    "poynting": false,
+    "solutes": [],
+    "pairs": [],
+    "notes": [],
+    "warnings": [],
+    "transport": {
+      "methods": [
+        {
+          "property": "viscosity",
+          "phase": "vapour",
+          "method": "Wilke's rule on each compound's vapour viscosity, times Lucas's (1980) high-pressure factor taken against its value at zero pressure; also a phase whose every compound is above its Tc"
+        },
+        {
+          "property": "thermal_conductivity",
+          "phase": "vapour",
+          "method": "Wassiljewa's form with Mason and Saxena's Aᵢⱼ on each compound's vapour conductivity, plus Stiel and Thodos' (1964) residual on Yorizane's pseudo-critical constants; also a phase whose every compound is above its Tc"
+        },
+        {
+          "property": "viscosity",
+          "phase": "liquid",
+          "method": "Grunberg and Nissan's rule, with each pair's G, on each compound's liquid viscosity times Lucas's (1981) compressed-liquid factor; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        },
+        {
+          "property": "thermal_conductivity",
+          "phase": "liquid",
+          "method": "Li's rule on each compound's liquid conductivity times Missenard's (1970) compressed-liquid factor, its volume by its liquid density; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        },
+        {
+          "property": "surface_tension",
+          "phase": "liquid",
+          "method": "Winterfeld, Scriven and Davis's rule on each compound's surface tension, its volume by its liquid density; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        }
+      ],
+      "pairs": []
+    }
+  },
   "streams": [
     {
       "name": "vapour",
@@ -21,10 +61,10 @@
       "vapour_fraction": 1,
       "molar_flow": 10,
       "mass_flow": 0.440956,
-      "volume_flow": 0.020328949528752634,
-      "H": -105825.22639975983,
-      "S": 248.6679625021697,
-      "V": 0.0020328949528752634,
+      "volume_flow": 0.020328949529127314,
+      "H": -105825.22639978361,
+      "S": 248.66796250176392,
+      "V": 0.0020328949529127313,
       "molar_flows": [
         10
       ],
@@ -44,9 +84,13 @@
           "mole_fractions": [
             1
           ],
-          "H": -105825.22639975983,
-          "S": 248.6679625021697,
-          "V": 0.0020328949528752634
+          "H": -105825.22639978361,
+          "S": 248.66796250176392,
+          "V": 0.0020328949529127313,
+          "viscosity": 0.000008867685983560698,
+          "thermal_conductivity": 0.019390041127971713,
+          "surface_tension": null,
+          "transport_notes": []
         },
         {
           "phase": "liquid",
@@ -54,9 +98,13 @@
           "mole_fractions": [
             1
           ],
-          "H": -120570.97271742414,
-          "S": 199.52830112004796,
-          "V": 0.00008679059163268155
+          "H": -120570.97271771969,
+          "S": 199.52830111873652,
+          "V": 0.00008679059163428116,
+          "viscosity": 0.00009713411890266798,
+          "thermal_conductivity": 0.09306192341999163,
+          "surface_tension": 0.006618105072788613,
+          "transport_notes": []
         }
       ]
     },
@@ -66,13 +114,13 @@
       "to": "condense",
       "T": 300.0783054445137,
       "P": 1000000,
-      "vapour_fraction": 0.6399999999999995,
+      "vapour_fraction": 0.6400000000000008,
       "molar_flow": 25.000000000000004,
       "mass_flow": 1.1023900000000002,
-      "volume_flow": 0.03330743457069833,
-      "H": -111133.695074119,
-      "S": 230.97768440460584,
-      "V": 0.001332297382827933,
+      "volume_flow": 0.03330743457131228,
+      "H": -111133.69507424059,
+      "S": 230.9776844038741,
+      "V": 0.001332297382852491,
       "molar_flows": [
         25.000000000000004
       ],
@@ -88,23 +136,31 @@
       "phases": [
         {
           "phase": "vapour",
-          "fraction": 0.6399999999999995,
+          "fraction": 0.6400000000000008,
           "mole_fractions": [
             1
           ],
-          "H": -105825.22639975983,
-          "S": 248.6679625021697,
-          "V": 0.0020328949528752634
+          "H": -105825.22639978361,
+          "S": 248.66796250176392,
+          "V": 0.0020328949529127313,
+          "viscosity": 0.000008867685983560698,
+          "thermal_conductivity": 0.019390041127971713,
+          "surface_tension": null,
+          "transport_notes": []
         },
         {
           "phase": "liquid",
-          "fraction": 0.36000000000000054,
+          "fraction": 0.3599999999999992,
           "mole_fractions": [
             1
           ],
-          "H": -120570.97271742414,
-          "S": 199.52830112004796,
-          "V": 0.00008679059163268155
+          "H": -120570.97271771969,
+          "S": 199.52830111873652,
+          "V": 0.00008679059163428116,
+          "viscosity": 0.00009713411890266798,
+          "thermal_conductivity": 0.09306192341999163,
+          "surface_tension": 0.006618105072788613,
+          "transport_notes": []
         }
       ]
     },
@@ -117,10 +173,10 @@
       "vapour_fraction": 0.4,
       "molar_flow": 25.000000000000004,
       "mass_flow": 1.1023900000000002,
-      "volume_flow": 0.02163080840324286,
-      "H": -114672.67419035842,
-      "S": 219.18416567289665,
-      "V": 0.0008652323361297143,
+      "volume_flow": 0.021630808403641535,
+      "H": -114672.67419054525,
+      "S": 219.18416567194748,
+      "V": 0.0008652323361456613,
       "molar_flows": [
         25.000000000000004
       ],
@@ -140,9 +196,13 @@
           "mole_fractions": [
             1
           ],
-          "H": -105825.22639975983,
-          "S": 248.6679625021697,
-          "V": 0.0020328949528752634
+          "H": -105825.22639978361,
+          "S": 248.66796250176392,
+          "V": 0.0020328949529127313,
+          "viscosity": 0.000008867685983560698,
+          "thermal_conductivity": 0.019390041127971713,
+          "surface_tension": null,
+          "transport_notes": []
         },
         {
           "phase": "liquid",
@@ -150,9 +210,13 @@
           "mole_fractions": [
             1
           ],
-          "H": -120570.97271742414,
-          "S": 199.52830112004796,
-          "V": 0.00008679059163268155
+          "H": -120570.97271771969,
+          "S": 199.52830111873652,
+          "V": 0.00008679059163428116,
+          "viscosity": 0.00009713411890266798,
+          "thermal_conductivity": 0.09306192341999163,
+          "surface_tension": 0.006618105072788613,
+          "transport_notes": []
         }
       ]
     },
@@ -165,10 +229,10 @@
       "vapour_fraction": 0.4,
       "molar_flow": 15.000000000000002,
       "mass_flow": 0.6614340000000001,
-      "volume_flow": 0.012978485041945716,
-      "H": -114672.67419035842,
-      "S": 219.18416567289665,
-      "V": 0.0008652323361297143,
+      "volume_flow": 0.01297848504218492,
+      "H": -114672.67419054525,
+      "S": 219.18416567194748,
+      "V": 0.0008652323361456613,
       "molar_flows": [
         15.000000000000002
       ],
@@ -188,9 +252,13 @@
           "mole_fractions": [
             1
           ],
-          "H": -105825.22639975983,
-          "S": 248.6679625021697,
-          "V": 0.0020328949528752634
+          "H": -105825.22639978361,
+          "S": 248.66796250176392,
+          "V": 0.0020328949529127313,
+          "viscosity": 0.000008867685983560698,
+          "thermal_conductivity": 0.019390041127971713,
+          "surface_tension": null,
+          "transport_notes": []
         },
         {
           "phase": "liquid",
@@ -198,9 +266,13 @@
           "mole_fractions": [
             1
           ],
-          "H": -120570.97271742414,
-          "S": 199.52830112004796,
-          "V": 0.00008679059163268155
+          "H": -120570.97271771969,
+          "S": 199.52830111873652,
+          "V": 0.00008679059163428116,
+          "viscosity": 0.00009713411890266798,
+          "thermal_conductivity": 0.09306192341999163,
+          "surface_tension": 0.006618105072788613,
+          "transport_notes": []
         }
       ]
     },
@@ -213,10 +285,10 @@
       "vapour_fraction": 0.4,
       "molar_flow": 10.000000000000002,
       "mass_flow": 0.44095600000000007,
-      "volume_flow": 0.008652323361297145,
-      "H": -114672.67419035842,
-      "S": 219.18416567289665,
-      "V": 0.0008652323361297143,
+      "volume_flow": 0.008652323361456615,
+      "H": -114672.67419054525,
+      "S": 219.18416567194748,
+      "V": 0.0008652323361456613,
       "molar_flows": [
         10.000000000000002
       ],
@@ -236,9 +308,13 @@
           "mole_fractions": [
             1
           ],
-          "H": -105825.22639975983,
-          "S": 248.6679625021697,
-          "V": 0.0020328949528752634
+          "H": -105825.22639978361,
+          "S": 248.66796250176392,
+          "V": 0.0020328949529127313,
+          "viscosity": 0.000008867685983560698,
+          "thermal_conductivity": 0.019390041127971713,
+          "surface_tension": null,
+          "transport_notes": []
         },
         {
           "phase": "liquid",
@@ -246,9 +322,13 @@
           "mole_fractions": [
             1
           ],
-          "H": -120570.97271742414,
-          "S": 199.52830112004796,
-          "V": 0.00008679059163268155
+          "H": -120570.97271771969,
+          "S": 199.52830111873652,
+          "V": 0.00008679059163428116,
+          "viscosity": 0.00009713411890266798,
+          "thermal_conductivity": 0.09306192341999163,
+          "surface_tension": 0.006618105072788613,
+          "transport_notes": []
         }
       ]
     }
@@ -284,7 +364,7 @@
       "energy": [
         {
           "name": "duty",
-          "rate": -88474.47790598564
+          "rate": -88474.47790761654
         }
       ],
       "balance": {
@@ -307,7 +387,7 @@
       "energy": [],
       "balance": {
         "component": 0,
-        "energy": 3.732770990878404e-15
+        "energy": 0
       },
       "profile": null,
       "warnings": []
@@ -331,7 +411,7 @@
       "cycles": 1,
       "residuals": [
         [
-          3.5460856803232854
+          3.5460856803232814
         ],
         [
           0.375
@@ -350,11 +430,11 @@
   "notes": [],
   "balance": {
     "component": 1.7763568394002506e-16,
-    "energy": 1.8663854954392022e-14
+    "energy": 0
   },
   "worst_unit": {
     "component": 0,
-    "energy": 3.732770990878404e-15
+    "energy": 0
   },
   "specs": []
 }

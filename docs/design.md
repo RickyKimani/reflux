@@ -87,14 +87,20 @@ columns sum to zero when weighted by nᵢ. Both are tested.
 ### Ideal gas, reference state and total properties
 
 `Model` is purely residual. Total properties come from a `Fluid`
-([thermo/fluid.v](../thermo/fluid.v)), which pairs a `Model` with each
-component's `IdealGas` data ([thermo/ideal.v](../thermo/ideal.v)).
+([thermo/fluid.v](../thermo/fluid.v)), which pairs a phase model (below)
+with each component's `IdealGas` data ([thermo/ideal.v](../thermo/ideal.v)).
 
 **Reference state:** elements in their standard states at T° = 298.15 K
 and P° = 1 bar. For component i:
 
     Hᵢⁱᵍ(T) = ΔH°f,i + ∫_T°^T Cp,i dT
     Sᵢⁱᵍ(T, P) = S°ᵢ + ∫_T°^T Cp,i/T dT − R ln(P/P°)
+
+**R** here and everywhere is `quantity.molar_gas_constant`, N_A·k_B =
+8.31446261815324 J/(mol·K), the 2019 SI's exact value and the double
+nearest it. reflux has one R: `thermo.r_gas`, `activity.r_gas`,
+`kinetics.gas_constant` and an expression's `R` are that constant, and a
+test holds them so (`fit/gas_constant_test.v`).
 
 With this convention a reactor's energy balance needs no separate heat of
 reaction. ΔH°f and S° are Options; if either is missing, `Props.absolute`
@@ -107,10 +113,18 @@ correct then.
 |---|---|---|---|
 | `Polynomial` | Σ cₖTᵖᵏ | Σ cₖTᵖᵏ⁺¹/(pₖ+1); ln T when pₖ = −1 | Σ cₖTᵖᵏ/pₖ; ln T when pₖ = 0 |
 | `AlyLee` (DIPPR 107) | A + B(x/sinh x)² + D(y/cosh y)², x = C/T, y = E/T | AT + BC·coth x − DE·tanh y | A ln T + B(x coth x − ln sinh x) − D(y tanh y − ln cosh y) |
+| `PlanckEinstein` (M5a) | a + Σ cᵢE(uᵢ), uᵢ = θᵢ/T, E(u) = u²eᵘ/(eᵘ − 1)² | aT + Σ cᵢθᵢ/(e^uᵢ − 1) | a ln T + Σ cᵢ[uᵢ/(e^uᵢ − 1) − ln(1 − e^(−uᵢ))] |
 
 sinh and cosh overflow above about 710, which C/T reaches at low T. The
 Aly–Lee terms are therefore written in terms of e^(−x), and ln cosh x uses
 log1p(2 sinh²(x/2)) for small x, where cosh x is too close to 1.
+
+The Planck–Einstein terms are the multiparameter equations' ideal parts
+(IAPWS-95's five, GERG-2008's). Aly–Lee's sinh term is one of them:
+(x/sinh x)² = E(2x), so it's c = B, θ = 2C, and the tests hold the two to
+each other. E is written u²e^(−u)/(1 − e^(−u))², and the integrals with
+expm1 and log1p, so that a large u underflows to 0 and a small one keeps
+its digits.
 
 **Totals** for a state (T, P, V, n), with xᵢ = nᵢ/n and m = Σ nᵢMᵢ:
 
@@ -128,6 +142,49 @@ log1p(2 sinh²(x/2)) for small x, where cosh x is too close to 1.
 where B is the second virial coefficient, which is why the low-pressure test
 checks only Cp − Cv and w.
 
+## The phase seam
+
+Everything above is how an equation of state gives a phase. A γ–φ liquid
+gives one with no F at all, so the flash asks for less than a `Model`
+(M6's D3, [thermo/phases.v](../thermo/phases.v)): a **`PhaseModel`**, a
+phase at (T, P, n).
+
+| A phase model gives | A Helmholtz model's (`VolumeRoots`) |
+|---|---|
+| `components()` | the model's |
+| `phase(T, P, n, root)`: V, Z and ln φᵢ of the liquid-like, the vapour-like or the phase of lower G | `solve_tp`'s volume root |
+| `ln_phi_derivs(state)`: ∂ln φᵢ/∂T, ∂ln φᵢ/∂P, n·∂ln φᵢ/∂nⱼ, or why there are none | from F's second derivatives |
+| `phase_label(state)` | Π, with the four-covolume rule |
+| `phase_residual(state)`: Hʳ, Sʳ, Cpʳ, Cvʳ, (∂V/∂T)_P, (∂P/∂V)_T, each NaN where there's none | one `residual2` |
+
+A phase's mass density is Σ nᵢMᵢ/V, of its state and the components' molar
+masses. `thermo.by_roots(model)` puts a `Model` behind the seam, and each of
+its methods gives the function's bits. `new_fluid` takes a `Model` and does
+so itself; `new_phase_fluid` takes any phase model.
+
+**What works in F(T, V, n) itself** stays on `Model`: the TV and UV
+flashes, the reactors, `equilibrium`, Psat, and a fit of a cubic's kᵢⱼ.
+Each takes it from `Fluid.helmholtz()`, which gives the model behind the
+roots, or a `NoHelmholtzError` saying why a fluid has none.
+
+Since a residual can be NaN, a PH or PS flash takes an energy balance for
+met only when |r| ≤ etol holds, which a NaN fails, and never when |r| > etol
+doesn't, which a NaN passes. Without that, Brent closes in on the edge of
+where the NaN begins, as on a change of sign, and the flash returned it.
+
+**A workspace for one flash** (M6 step 5). A model is immutable and shared,
+yet a γ–φ liquid's Pˢᵃᵗ, Vᴸ, φˢᵃᵗ and τ depend on T alone, and a flash asks
+for many phases at one T. A model that keeps them is also a
+`thermo.Scoped`, whose `scoped()` is a copy with a workspace of its own;
+`thermo.for_one_thread(m)` is that copy, or m, and every flash calls it
+first. The seam itself is unchanged, as M8's `Warm` is optional to a unit.
+A copy gives the bits of a model that makes its own each call.
+
+**`numeric.newton` passes on why a system can't be evaluated** at its
+start: "the system cannot be evaluated at x0" is followed by the system's
+own error, or by the residual or Jacobian entry that wasn't finite. A
+phase model's refusal there reaches the caller with its reason (M6 step 6).
+
 ## Finding the volume
 
 `solve_tp` doesn't solve a polynomial, because CPA and SAFT don't have one.
@@ -142,6 +199,43 @@ Steps are limited so that neither iteration can jump over the van der Waals
 loop onto the other branch. Each returns `none` (a V Option) when its branch
 doesn't reach the requested pressure. For cubics the tests check both
 against the polynomial roots from `Cubic.z_roots`, over a grid of T and P.
+
+**A model that knows its branches** (M5a's D7) says so through the
+optional interface `Branches`, as a unit can be `Warm`. Its `branches(T,
+n)` gives a `split`, a volume between the two branches, and `no_state`, an
+isotherm outside the model's range; `fix` reads them once per (T, n). Then:
+
+- the vapour iteration returns `none` once an iterate is denser than
+  n/split;
+- the liquid iteration returns `none` once an iterate is larger than split;
+- with `no_state`, both return `none`;
+- `phase_label` labels a single phase by its branch, below the split
+  liquid and above it vapour ("Phase identification").
+
+IAPWS-95 needs them. Inside its dome its isotherms have spurious loops whose
+roots are mechanically stable with Gibbs energies up to 1e19 RT below the
+real phase's (910 of 2,508 states in M5a's step-0 grid), so the root of
+least Gibbs energy over all roots would be a phantom; the branches decide.
+Its ideal-gas start at 300 K and 42 MPa lies inside the dome, where Newton
+found such a root just above ρc. And near Tc its metastable windows are
+narrower than one Newton step (0.07% of P at 646 K). A split at ρc catches
+both: the spinodal's vapour side lies below ρc and its liquid side above.
+Between the vapour's spinodal and ρc, P rises only where it's hugely
+negative (to 600 K) or at pressures the ideal-gas start doesn't reach (625
+to 640 K), so the vapour iteration needs no start of its own (M5a step 2).
+A cubic has no `Branches`, so its paths don't change.
+
+**A liquid iteration that never reaches p.** A cubic's P → ∞ at its
+covolume, so halving towards it always finds P > p. A model whose P stays
+finite at `min_volume`, IAPWS-95's, may not: then there's no liquid root,
+rather than one converged onto vmin by the clamped steps.
+
+**Saturation** (`saturation_pressure`, successive substitution P ← P·φᴸ/φⱽ
+from Edmister's start): a pressure with no liquid root is too low, and one
+with no vapour root too high. It steps by 1.1 and 0.9 until both roots
+exist, and once it has seen both a too-low and a too-high pressure it tries
+their geometric mean instead (M5a's D7), which finds a window of
+metastability however narrow: IAPWS-95's at 647.0959 K, 0.1 mK below Tc.
 
 **Near a critical point** the iterations stop on the residual instead. At
 (Tc, Pc), P(V) − p has a triple root: dP/dV and d²P/dV² vanish there too.
@@ -196,6 +290,12 @@ density on any cubic: no liquid is that dilute. Of M3's 1,327 fixture roots,
 17 supercritical ones, 1.3 to 2.5 times their Tc with Π from 1.004 to 1.17,
 are vapour where `thermo` calls them liquid; every other label is
 `thermo`'s.
+
+**A model with `Branches`** is labelled by them where it has a split (M5a's
+D7, as amended in step 2): below the split liquid, above it vapour. Π fails
+water near its density maximum, where (∂P/∂T)_V passes through zero: it's
+−130 for liquid water at 280 K and 1 bar, −7 at 300 K, 4.6 at 350 K. Above
+Tc there's no split, and the covolumes and Π decide as for any model.
 
 ∂P/∂V and ∂P/∂T are analytic. The second derivatives are third derivatives
 of F, which the `Model` contract doesn't have, so they're central
@@ -371,6 +471,549 @@ What follows, and is tested:
   c);
 - the packing limit moves to B − C, which is why `translate` rejects any
   cᵢ ≥ bᵢ.
+
+## IAPWS-95
+
+`water.iapws95()` ([water/iapws95.v](../water/iapws95.v), M5a) is the IAPWS
+Formulation 1995 for water (IAPWS R6-95(2018); Wagner and Pruß, 2002) as a
+`Model`, one component. Its coefficients are its release's Tables 1 and 2,
+transcribed in [water/coefficients.v](../water/coefficients.v).
+
+**The release's form:** f/RT = φ°(τ, δ) + φʳ(τ, δ), τ = Tc/T, δ = ρ/ρc,
+Tc = 647.096 K, ρc = 322 kg/m³, R = 0.46151805 kJ/(kg·K). With M =
+18.015268 g/mol (IAPWS G5-01), ρc = 17,873.7 mol/m³ and R₉₅ = 8.314371
+J/(mol·K), which the release requires: its coefficients were fitted with
+it. reflux's R is 1.1e-5 larger.
+
+**As a Model** (D3, D4), with k = R₉₅/R:
+
+    F(T, V, n) = n·ψ,   ψ = k·φʳ(τ, δ) + (k − 1)·ln δ,   δ = n/(Vρc)
+
+The second term makes P = RT(n/V − F_V) = ρR₉₅T(1 + δφʳ_δ), the
+release's. With ψ's derivatives (ψ_δ = kφʳ_δ + (k − 1)/δ, ψ_δδ = kφʳ_δδ −
+(k − 1)/δ², and k times φʳ's for the rest):
+
+| | |
+|---|---|
+| F_V | −(nδ/V)·ψ_δ |
+| F_VV | (n/V²)(2δψ_δ + δ²ψ_δδ) |
+| F_T | −(nτ/T)·ψ_τ |
+| F_TT | (n/T²)(τ²ψ_ττ + 2τψ_τ) |
+| F_TV | (nδτ/(VT))·ψ_δτ |
+| F_n | ψ + δψ_δ |
+| F_Vn | −(δ/V)(2ψ_δ + δψ_δδ) |
+| F_Tn | −(τ/T)(ψ_τ + δψ_δτ) |
+| F_nn | (δ/n)(2ψ_δ + δψ_δδ) |
+
+**The ideal part** (D5) is a `PlanckEinstein` Cp: a = R + R₉₅·n₃°,
+cᵢ = R₉₅·nᵢ°, θᵢ = γᵢ°·Tc, from Eq. (5)'s φ° = ln δ + n₁° + n₂°τ + n₃° ln τ +
+Σ nᵢ° ln(1 − e^(−γᵢ°τ)), whose Cp/R₉₅ is 1 + n₃° + Σ nᵢ°E(γᵢ°τ). The R − R₉₅
+in a makes the ideal gas's Cv IAPWS-95's. With it and F's ln δ term, the
+total Helmholtz energy is the release's but for a term linear in T, so every
+property at (T, ρ) is the release's, and h, u and s differ from its by
+constants (D6):
+
+    h_reflux − h_IAPWS = Δh₀,   s_reflux − s_IAPWS = Δs₀
+
+`water.reference_offsets` takes them at Table 6's state, by `props95`, the
+release's Table 3 on its own reference (u = s = 0 for the triple point's
+liquid). With water's ΔH°f = −241.814 kJ/mol and S° = 188.724 J/(mol·K),
+they're −287,716.6 J/mol and 63.1939 J/(mol·K), the same over Table 7's
+states to 3e-14. The cost of D4: ln φ tends to (k − 1) ln δ, not 0, at zero
+density, 7e-5 at 1 bar; it cancels between water's own phases.
+
+**φʳ's derivatives** are Table 5's, in closed form, with two changes for
+their digits:
+
+- the exponential terms' φ_δδ has its factor d − 1 − cδᶜ as it stands;
+  written (d − cδᶜ) − 1 it cancels at low density;
+- the non-analytic terms' ∂²Δ/∂δ² divides ∂Δ/∂δ by δ − 1, 0/0 at δ = 1.
+  With d₂ = (δ − 1)² and q = d₂^(1/(2β) − 1), ∂Δ/∂δ = (δ − 1)·g with
+  g = Aθ(2/β)q + 2Ba·d₂^(a−1), and
+
+      ∂²Δ/∂δ² = g + 4Ba(a − 1)d₂^(a−1) + 2(A/β)²·d₂q² + Aθ(4/β)(1/(2β) − 1)·q
+
+  every power positive: finite, and 0 at δ = 1 (D8).
+
+At (Tc, ρc) itself Δ = 0. The non-analytic terms and their first
+derivatives take their limits, 0, as do their parts of φʳ_δδ and φʳ_δτ;
+φʳ_ττ diverges as Δ^(b−1), so it's −∞ by the sign of the term of smaller b
+(n₅₅ < 0, b = 0.85): Cv and Cp are infinite there, IAPWS-95's own limit.
+Table 3's w is 0 there to rounding; `Fluid.props`' is NaN, its Cp/Cv being
+∞/∞ (D8, as amended in step 1), since its formula is the cubics'.
+
+**Its branches** (D7, "Finding the volume" above): `min_volume` is at δ = 4,
+where P is 1.16 GPa or more at every T from 251 K and four such volumes are
+1/ρc, the volume `phase_label` takes for a critical one; below Tc the split
+is n/ρc. Below 251.165 K, the melting
+curve's lowest point, it has no state (`no_state`): the release's range
+starts at the melting curve, its liquid's extrapolation below it has an H
+that falls as T rises (at 562 MPa, H at 215.7 K is above H at 273.16 K), and
+its gas is endorsed there only below the sublimation curve, which M5a
+doesn't have; a UV flash found a vapour at 233.8 K and 522 Pa with the U and
+V of a two-phase state at 273.16 K.
+
+## IAPWS-IF97
+
+`water.if97` ([water/if97/](../water/if97), M5a's steps 3 and 4) is the
+industrial formulation (IAPWS R7-97(2012); Wagner et al., 2000) with its
+two region-3 supplements, SR3-03(2014) and SR5-05(2016), as steam-table
+functions (D9). Everything is per kg in SI, with IF97's own R = 461.526
+J/(kg·K), on IAPWS's reference: u = s = 0 for the triple point's liquid, so
+that its h there is 0.611783 J/kg. Its 1,555 coefficients are its releases'
+tables, read from their PDFs by [tools/extract_if97.py](../tools/extract_if97.py)
+into `coefficients.v`, `coefficients_sr3.v` and `coefficients_sr5.v` (D10).
+
+**The basic equations** ([basic.v](../water/if97/basic.v)), each as
+published, with no range check:
+
+| Region | Equation | Reduced by |
+|---|---|---|
+| 1, the liquid | γ = g/RT = Σ nᵢ(7.1 − π)^Iᵢ(τ − 1.222)^Jᵢ, 34 terms | p* = 16.53 MPa, T* = 1386 K |
+| 2, the vapour | γ = ln π + Σ nᵢ°τ^Jᵢ° + Σ nᵢπ^Iᵢ(τ − 0.5)^Jᵢ, 9 + 43 terms | 1 MPa, 540 K |
+| 2, metastable vapour | as 2, with n₁°, n₂° of Table 10's footnote and 13 residual terms | 1 MPa, 540 K |
+| 3, near-critical | φ = f/RT = n₁ ln δ + Σ nᵢδ^Iᵢτ^Jᵢ, 1 + 39 terms | ρc = 322 kg/m³, Tc |
+| 5, high temperature | γ = ln π + Σ nᵢ°τ^Jᵢ° + Σ nᵢπ^Iᵢτ^Jᵢ, 6 + 6 terms | 1 MPa, 1000 K |
+
+τ = T*/T and π = p/p* (δ = ρ/ρ*). Properties by the releases' Tables 3, 12,
+31 and 39. Regions 2 and 5 use the split forms, v = (RT/p)(1 + πγʳ_π) and
+the like, which keep low pressure's digits. Each power is an integer's, by
+repeated squaring (SR5-05's c = ½ and d = ¼ as powers of √ and ⁴√).
+
+**Region 4 and the boundaries** ([if97.v](../water/if97/if97.v)): ps(T) and
+Ts(p) by Eqs. (30) and (31), exact inverses in closed form; B23,
+p = n₁ + n₂T + n₃T² (MPa, K) and its inverse; B2bc in (p, h), the same form.
+
+**The backward equations** ([backward.v](../water/if97/backward.v)), as
+published, each within its release's tolerance of the basic equation:
+
+| Equation | Form | Reduced by |
+|---|---|---|
+| T₁(p, h), T₁(p, s) | θ = Σ nᵢπ^Iᵢ(η + 1)^Jᵢ, Σ nᵢπ^Iᵢ(σ + 2)^Jᵢ | h* = 2500 kJ/kg, s* = 1 kJ/(kg·K) |
+| T₂(p, h): 2a, 2b, 2c | Σ nᵢπ^Iᵢ(η − 2.1)^Jᵢ, Σ nᵢ(π − 2)^Iᵢ(η − 2.6)^Jᵢ, Σ nᵢ(π + 25)^Iᵢ(η − 1.8)^Jᵢ | h* = 2000 kJ/kg; 2a to 4 MPa, 2b/2c by B2bc |
+| T₂(p, s): 2a, 2b, 2c | Σ nᵢπ^Iᵢ(σ − 2)^Jᵢ (Iᵢ quarters), Σ nᵢπ^Iᵢ(10 − σ)^Jᵢ, Σ nᵢπ^Iᵢ(2 − σ)^Jᵢ | s* = 2, 0.7853, 2.9251; 2b/2c at 5.85 kJ/(kg·K) |
+| h3ab(p) | η = n₁ + n₂π + n₃π² + n₄π³ | 1 MPa, 1 kJ/kg |
+| T₃(p, h): 3a, 3b | Σ nᵢ(π + 0.240)^Iᵢ(η − 0.615)^Jᵢ, Σ nᵢ(π + 0.298)^Iᵢ(η − 0.720)^Jᵢ | p* = 100 MPa; 760 K, 2300 kJ/kg; 860 K, 2800 kJ/kg |
+| v₃(p, h): 3a, 3b | Σ nᵢ(π + 0.128)^Iᵢ(η − 0.727)^Jᵢ, Σ nᵢ(π + 0.0661)^Iᵢ(η − 0.720)^Jᵢ | 0.0028 m³/kg, 2100 kJ/kg; 0.0088, 2800 |
+| T₃(p, s): 3a, 3b | Σ nᵢ(π + 0.240)^Iᵢ(σ − 0.703)^Jᵢ, Σ nᵢ(π + 0.760)^Iᵢ(σ − 0.818)^Jᵢ | 760 K, 4.4; 860 K, 5.3 kJ/(kg·K); split at s_c |
+| v₃(p, s): 3a, 3b | Σ nᵢ(π + 0.187)^Iᵢ(σ − 0.755)^Jᵢ, Σ nᵢ(π + 0.298)^Iᵢ(σ − 0.816)^Jᵢ | 0.0028, 4.4; 0.0088, 5.3 |
+| p3sat(h), p3sat(s) | π = Σ nᵢ(η − 1.02)^Iᵢ(η − 0.608)^Jᵢ, Σ nᵢ(σ − 1.03)^Iᵢ(σ − 0.699)^Jᵢ | 22 MPa; 2600 kJ/kg, 5.2 kJ/(kg·K) |
+
+with s_c = 4.41202148223476 kJ/(kg·K), and SR5-05's v(p, T)
+([region3_v.v](../water/if97/region3_v.v)): v/v* = [Σ nᵢ((π − a)^c)^Iᵢ((θ −
+b)^d)^Jᵢ]^e in 25 subregions and v/v* = exp Σ nᵢ(π − a)^Iᵢ(θ − b)^Jᵢ in 3n,
+each subregion's v*, p*, T*, a, b, c, d and e from Tables 4 and 12, the
+subregion by Tables 2 and 10 from the boundaries T = Σ nᵢπ^Iᵢ (Eq. 1),
+T = Σ nᵢ(ln π)^Iᵢ (Eq. 2: T3ab, T3op, T3wx) and T3ef = 3.727888004(π −
+22.064) + 647.096 K. Where Tables 2 and 10 meet the saturation line at
+T = Ts(p), a side (liquid or vapour) chooses.
+
+**The steam-table functions** ([functions.v](../water/if97/functions.v))
+take (p, T), (p, h), (p, s), (T, x) and (p, x):
+- The range: 273.15 K to 1073.15 K up to 100 MPa, and to 2273.15 K up to
+  50 MPa; (T, x) and (p, x) from 273.15 K to Tc. Anything outside is
+  refused saying so. In (p, h) and (p, s) a value within its rounding of the
+  range's edge (1e-12 of RT, or of R) is in it.
+- The region from (p, T) by R7-97's Fig. 1: region 1 to 623.15 K at or above
+  ps, region 3 between 623.15 K and B23, region 5 above 1073.15 K, region 2
+  the rest. From (p, h) or (p, s), by comparing the value with the regions'
+  on their boundaries at p: region 1's at 273.15 K and 623.15 K (or at Ts),
+  the saturated phases', region 2's at Ts or T23(p) and at 1073.15 K, and
+  region 5's at 2273.15 K.
+- Each backward equation's answer is finished on its basic equation (D9):
+  Newton in T at fixed p for regions 1, 2 and 5 (dh/dT = cp, ds/dT = cp/T),
+  bisecting where a step would leave the region's T-bracket, which has 1e-9
+  of room at its ends; Newton in (ρ, T) on p and h (or s) for region 3,
+  from SR3-03's T and v, with Table 31's derivatives. Region 5 has no
+  backward equation: its Newton starts where the value lies between its
+  ends, linearly, and may reach 1 K below 1073.15 K, since region 5's h
+  there is within Table 43's 0.1 kJ/kg of region 2's.
+- Newton stops at rounding: a step below 4 ulps, or below 1e-10 of x and no
+  longer halving (where the residual's own rounding sets the step). A
+  bisection never counts.
+- Region 3 at (p, T) is SR5-05's v(p, T) finished by Newton on p(ρ, T) = p,
+  bracketed. Below pc the isotherm has a loop whose spinodals straddle ρc
+  (as IAPWS-95's do, D7): a liquid keeps to ρ > ρc and a vapour to ρ < ρc,
+  and a step into the loop, where p falls as ρ rises, moves the bracket
+  past it. The answer's p(ρ, T) must be within 1e-9 of p. A state found by
+  Newton at p carries p as asked.
+- The dome: a mixture of the saturated phases at region 4's (p, T), its x
+  from h or s. Up to 623.15 K the phases are regions 1 and 2 at (ps, T);
+  above, region 3's two densities at Eq. (30)'s p, found as above on either
+  side of ρc, to 1 µK below Tc; at Tc both are the critical point, which
+  Eq. (28) reproduces exactly. Within about 10 µK of Tc the vapour's
+  spinodal on Eq. (28) is up to 8e-4 Pa below Eq. (30)'s p (the two
+  equations' inconsistency there, Table 44), and its density is the
+  spinodal's.
+- A mixture's cp, cv and w are NaN; a saturated phase (x of 0 or 1) keeps
+  its own.
+
+**Where the equations meet** (R7-97's Tables 43 and 44): the basic
+equations differ along their boundaries by up to 0.02% in v, 0.13 kJ/kg in
+h, 0.4% in cp and w (B23); Maxwell's criterion on regions 1 and 2 gives ps
+within 0.0069% and Ts within 0.0006% of Eqs. (30) and (31), and on region 3
+ps within 0.0026%. The steam-table functions don't hide these: each answer
+is its region's equation's.
+
+**Two edges, found by M5b's flashes and fixed:** a backward answer whose
+root lies within h's own rounding of the last Newton step (region 1's h
+has about 6e-9 J/kg of it at 273 K and 25 MPa) took a step out of a
+bracket closed to rounding, and halving a closed bracket never settled;
+such a step now returns the state it's at. And above 50 MPa a value
+within the edge's rounding above region 2's top at 1073.15 K, which
+`by_p` lets in, went to region 5's search, which has no state there; it's
+region 2's now.
+
+### IF97 as a phase model
+
+`water.If97Phases` ([water/if97_phases.v](../water/if97_phases.v), M5b's
+D12 to D14) is IF97 as a `thermo.PhaseModel`, so that the flash, and a
+flowsheet (`Database.if97`), give the steam tables' states.
+
+- **A phase at (T, P):** `.stable` is the region map's state (`state_pt`),
+  region 4 deciding liquid or vapour below the critical point, never the
+  lower Gibbs energy, which disagrees within millikelvins of the line.
+  `.liquid` and `.vapour` are each side's equation across the line, as far
+  as it has a state (`liquid_pt`, `vapour_pt`): region 1 or region 3's
+  liquid side; region 2, or region 3's vapour side above B23. Above Tc, the
+  one state. Within 1e-9 of T past an edge of IF97's range, the edge's own
+  equation: a search's last probe can step that far past an answer on the
+  edge (Brent's, 4.8e-7 K past 1073.15 K at 100 MPa).
+- **Its ideal gas** is region 2's ideal-gas part, γ° = ln π + Σ nᵢ°τ^Jᵢ°,
+  τ = 540/T, whose Cp per mole, −R₉₇τ²γ°_ττ (R₉₇ = 461.526 J/(kg·K) times
+  IAPWS's M), is a `thermo.Polynomial` in T with powers 5 to 1, −2 and −3
+  (`ideal_cp_if97`). Every region's residual is against it, per mole of M:
+
+      Hʳ = M(h − h°₂),  Sʳ = M(s − s°₂) + (R − R₉₇)ln(P/P°),  Cpʳ = M(cp − cp°₂),
+      Cvʳ = M(cv − cp°₂) + R,  ln φ = Gʳ/RT,  Gʳ = Hʳ − TSʳ,
+
+  so that a stream's H and S are IF97's times M plus one pair of constants
+  everywhere, and ln φ's P-derivative is (V − RT/P)/RT with reflux's R, as
+  M5a's D4 carried IAPWS-95's. ∂ln φ/∂T = −Hʳ/RT²; n·∂ln φ/∂n = 0.
+  (∂V/∂T)_P comes from each region's own derivatives, which IF97's states
+  now carry (`dvdt`): (R/p*)(γ_π − τγ_πτ) in region 1,
+  (R/p)(1 + πγʳ_π − τπγʳ_πτ) in regions 2 and 5, and
+  (δφ_δ − δτφ_δτ)/(ρT(2δφ_δ + δ²φ_δδ)) in region 3.
+- **A phase's region**, for its derivatives, its residuals and its label,
+  is had again from its T, P and density (`state_at`): below Tc by ρ
+  against ρc, region 3 at its ρ and the rest at (P, T); above Tc by the
+  region map. The label is region 1's liquid, regions 2 and 5's vapour,
+  region 3's by ρc.
+- **Its saturation line** is region 4's, through `thermo.Saturates` (D13):
+  the flash's paths for one compound take T or P from Pˢᵃᵗ(T) or Tˢᵃᵗ(P),
+  check one by the other to 1e-12, and take the two phases there
+  (`saturated_at`); their ln φ, IF97's inconsistency apart (5.4e-5 at
+  most), must be within the Prague value for the saturation pressure's
+  consistency, 0.05% (`saturation_gap`, 5e-4). The result's path is
+  `own_line`. At and above the critical point there's no line.
+- **Its range:** outside 273.15 K to 1073.15 K to 100 MPa and to 2273.15 K
+  to 50 MPa it has no state, and says so through `thermo.NoState`, so that
+  a PH or PS search's step past it halves back (`at_or_closer`, which now
+  asks a phase model with no equation of state behind it). The TV and UV
+  flashes refuse it: it has no F(T, V).
+- **Where its regions meet,** within Table 43's inconsistency, one h (or s)
+  can be had at two temperatures: on B13 (623.15 K above 16.53 MPa) up to
+  2.1 mK apart, and at 1073.15 K between regions 2 and 5 up to 58.7 mK. A
+  PH or PS flash there gives an IF97 state with the value asked, which
+  needn't be the one IF97's own backward functions choose.
+
+**IF97 water's transport** (D10, `water.TransportIf97`): R12-08's and
+R15-11's industrial forms on the phase's IF97 state, and R1-76's σ for a
+liquid.
+
+## Water's transport
+
+[water/transport.v](../water/transport.v) (M5a's step 6, D11) holds IAPWS's
+correlations for water's viscosity (R12-08), thermal conductivity (R15-11)
+and surface tension (R1-76(2014)), each a function of (T, ρ) with ρ in
+kg/m³, or of T alone for σ. Reduced: T̄ = T/T*, ρ̄ = ρ/ρ*, p̄ = p/p*, with
+T* = 647.096 K, ρ* = 322 kg/m³, p* = 22.064 MPa, μ* = 1 µPa·s and
+λ* = 1 mW/(m·K).
+
+**The viscosity**, μ̄ = μ̄₀(T̄)·μ̄₁(T̄, ρ̄)·μ̄₂(T̄, ρ̄):
+
+    μ̄₀ = 100√T̄ / Σᵢ₌₀³ Hᵢ/T̄ⁱ
+    μ̄₁ = exp[ρ̄ Σᵢ Σⱼ Hᵢⱼ (1/T̄ − 1)ⁱ (ρ̄ − 1)ʲ]          (Table 2's 21 terms)
+    μ̄₂ = exp(x_μ Y)
+
+with Y by Eq. (15) where ξ ≤ 0.3817016416 nm,
+
+    Y = (1/5) q_Cξ (q_Dξ)⁵ [1 − q_Cξ + (q_Cξ)² − (765/504)(q_Dξ)²],
+
+and by Eq. (16) beyond,
+
+    Y = (1/12) sin 3ψ − sin 2ψ/(4q_Cξ) + (1 − (5/4)(q_Cξ)²) sin ψ/(q_Cξ)²
+        − [(1 − (3/2)(q_Cξ)²)ψ − |(q_Cξ)² − 1|^(3/2) L(w)]/(q_Cξ)³,
+    ψ = arccos (1 + (q_Dξ)²)^(−1/2),  w = |(q_Cξ − 1)/(q_Cξ + 1)|^(1/2) tan(ψ/2),
+    L(w) = ln((1 + w)/(1 − w)) if q_Cξ > 1, else 2 arctan |w|.
+
+The correlation length is ξ = ξ₀(Δχ̄/Γ₀)^(ν/γ), with Δχ̄ = ρ̄[ζ(T̄, ρ̄) −
+ζ(T̄_R, ρ̄)·T̄_R/T̄] and ζ = (∂ρ̄/∂p̄)_T̄, which IAPWS-95 gives as
+p*/(ρ*·(∂p/∂ρ)_T), (∂p/∂ρ)_T = RT(1 + 2δφʳ_δ + δ²φʳ_δδ) (R = 461.51805
+J/(kg·K)). Where Δχ̄ < 0, and at ρ = 0, ξ = 0. The constants: x_μ = 0.068,
+q_C⁻¹ = 1.9 nm, q_D⁻¹ = 1.1 nm, ν = 0.630, γ = 1.239, ξ₀ = 0.13 nm,
+Γ₀ = 0.06, T̄_R = 1.5.
+
+**The thermal conductivity**, λ̄ = λ̄₀(T̄)·λ̄₁(T̄, ρ̄) + λ̄₂(T̄, ρ̄):
+
+    λ̄₀ = √T̄ / Σₖ₌₀⁴ Lₖ/T̄ᵏ
+    λ̄₁ = exp[ρ̄ Σᵢ₌₀⁴ (1/T̄ − 1)ⁱ Σⱼ₌₀⁵ Lᵢⱼ (ρ̄ − 1)ʲ]
+    λ̄₂ = Λ ρ̄ (cp/R) T̄/μ̄ · Z(y),   y = q̄_D ξ,
+    Z(y) = 2/(πy) {[(1 − κ⁻¹) arctan y + κ⁻¹y] − [1 − exp(−1/(y⁻¹ + y²/(3ρ̄²)))]},
+
+with Λ = 177.8514, q̄_D⁻¹ = 0.40 nm, κ = cp/cv, μ̄ the whole viscosity
+above, ξ as for μ, and Z = 0 for y < 1.2e-7 (where its terms cancel). At
+ρ = 0 IAPWS-95's derivatives diverge and λ̄₂ = 0 (Table 4's note).
+
+**The industrial forms**, on an IF97 state: μ̄₂ = 1, on IF97's ρ; and λ by
+R15-11's Section 3, the same λ̄₀λ̄₁ + λ̄₂ with IF97's ρ, cp, cv and ζ =
+(p*/ρ*)(∂ρ/∂p)_T, ζ(T̄_R, ρ̄) by Eq. (25), 1/Σᵢ₌₀⁵ Aᵢⱼρ̄ⁱ with column j
+by ρ̄ against Table 6's edges (0.310559006, 0.776397516, 1.242236025,
+1.863354037), the industrial μ̄ in λ̄₂, ζ and cp taken as 10¹³ where IF97
+gives them negative or larger (footnote 2), and λ̄₂ = 0 in region 5
+(footnote 3). IF97's state carries (∂ρ/∂p)_T for it: −RTγ_ππ/(p*²v²) in
+region 1, −RT(γʳ_ππ − 1/π²)/(p*²v²) in regions 2 and 5 (γ° giving the
+−1/π²), 1/(RT(2δφ_δ + δ²φ_δδ)) in region 3, and NaN for a mixture.
+
+**The surface tension**, σ = B τ^μ (1 + bτ), τ = 1 − T/Tc, B = 235.8 mN/m,
+b = −0.625, μ = 1.256, from 248.15 K (−25 °C, the release's endorsed
+extrapolation into the supercooled liquid) to Tc.
+
+**The ranges** (D11, as read in step 6): R12-08's Eq. (9) and R15-11's Eq.
+(14) run from the melting curve to 1173.15 K at pressures to 1000 MPa, and
+both endorse extrapolation to IAPWS-95's range, to 1273.15 K, and from
+250 K for the vapour and subcooled liquid. Above 1273.15 K they endorse
+only the dilute gas, the viscosity's to 2500 K and the conductivity's to
+about 1500 K; a gas is read as dilute to ρ = 0.01ρc, where μ̄₁ and λ̄₁ are
+within about 1% of 1. Anything else is a `TransportError` saying why.
+Neither function knows the melting curve, which `reflux water` checks.
+
+**A stream of IAPWS-95 water** (M5b's D10, [water/phase_transport.v](../water/phase_transport.v)):
+`water.Transport95` is a `transport.Model` giving each phase R12-08's μ
+and R15-11's λ at its T and density, M/V, and R1-76's σ for a liquid,
+these functions' own numbers, to the bit; a gas has no surface tension.
+
+## Transport of mixtures
+
+The [transport](../transport) module (M5b, [m5b-plan.md](m5b-plan.md)) gives
+a phase its viscosity, thermal conductivity and, for a liquid, its surface
+tension, from each compound's ChemSep correlations by mixing rules, with
+pressure corrections. Every method was chosen by measuring the candidates
+against measured mixtures from NIST's ThermoML archive (the plan's step 0).
+`components` builds its compounds from the component files
+(`Record.transport_pure`, `Database.transport`, `Setup.transport`), as it
+builds activity's models.
+
+**Each compound's values** (D3, [transport/pure.v](../transport/pure.v)):
+its liquid's and vapour's viscosity and conductivity, its surface tension,
+its liquid density and its vapour pressure, each its correlation in SI by
+`tdep` (scale × Y(T), components' own arithmetic), or none with the file's
+lack: no correlation, an impossible range, a form `tdep` can't evaluate.
+Outside a correlation's fitted range the value is its extrapolation (M2's
+D7), noted in the phase's notes. A saturated liquid's quantity (the
+liquid's three, the density, the vapour pressure) is none at or above the
+compound's Tc, and any value that isn't a positive finite number is none:
+190 of ChemSep's surface tensions go negative by Tc, water's 1 K below
+it. No estimate stands in for a correlation. Constants a method needs and
+the file lacks are NaN, and the method says so: 49 compounds have no
+dipole moment, for Lucas's polar term (data-quality.md).
+
+**A gas at low pressure** (D4, [transport/wilke.v](../transport/wilke.v)):
+Wilke's rule, M9's, moved here with its arithmetic (and its kept factors,
+`WilkeAt`; see "The reactors"), and the conductivity by Wassiljewa's form
+with Mason and Saxena's Aᵢⱼ at ε = 1,
+
+    λ = Σᵢ yᵢλᵢ / Σⱼ yⱼAᵢⱼ,   Aᵢⱼ = Φᵢⱼ = [1 + (μᵢ/μⱼ)^½(Mⱼ/Mᵢ)^¼]² / [8(1 + Mᵢ/Mⱼ)]^½,
+
+Wilke's Φᵢⱼ of the viscosities, so one `WilkeAt` serves both.
+
+**A gas at pressure** (D5, [transport/gas.v](../transport/gas.v)), as
+Poling, Prausnitz and O'Connell give the methods (5th ed., §9-4, §9-6,
+§10-5, §10-7). The viscosity is the low-pressure value times Lucas's
+factor Y·Fp·Fq, with Lucas's mixture rules over the phase's compounds:
+
+    Tcm = Σyᵢ Tcᵢ,  Pcm = R·Tcm·ΣyᵢZcᵢ/ΣyᵢVcᵢ,  Tr = T/Tcm,  Pr = P/Pcm,
+    Fp°m = Σyᵢ Fp°ᵢ,  Fq°m = A·Σyᵢ Fq°ᵢ,
+
+each compound's at its own Tr = T/Tcᵢ: Fp° = 1 for μr = 52.46μ²Pc/Tc² below
+0.022 (μ in debye, Pc in bar), 1 + 30.55(0.292 − Zc)^1.72 below 0.075, and
+1 + 30.55(0.292 − Zc)^1.72·|0.96 + 0.1(Tr − 0.7)| beyond (refused for
+Zc ≥ 0.292); Fq° = 1.22Q^0.15{1 + 0.00385[(Tr − 12)²]^(1/M) sign(Tr − 12)}
+for He, H₂ and D₂ (Q = 1.38, 0.76, 0.52; M in g/mol), 1 otherwise. A =
+1 − 0.01(M_H/M_L)^0.87 where the heaviest compound present is more than
+nine times the lightest and 0.05 < y_H < 0.7 (compared as doubles: the
+reforming gas's 0.05 of CO₂ is on the bound, and out), else 1. Then, with
+Z₁ = [0.807Tr^0.618 − 0.357e^(−0.449Tr) + 0.340e^(−4.058Tr) + 0.018]Fp°Fq°,
+
+- above Tr = 1 (to Tr 40 and Pr 100):
+
+      Z₂ = Z₁[1 + a·Pr^1.3088 / (b·Pr^f + (1 + c·Pr^d)⁻¹)],  Y = Z₂/Z₁,
+      a = (1.245e-3/Tr)·exp(5.1726·Tr^−0.3286),  b = a(1.6553·Tr − 1.2723),
+      c = (0.4489/Tr)·exp(3.0578·Tr^−37.7332),  d = (1.7368/Tr)·exp(2.2310·Tr^−7.6351),
+      f = 0.9425·exp(−0.1853·Tr^0.4489);
+
+- at or below Tr = 1, for a vapour below its saturation pressure (refused
+  at Pr ≥ 1):
+
+      Z₂ = 0.600 + 0.760·Pr^α + (6.990·Pr^β − 0.6)(1 − Tr),
+      α = 3.262 + 14.98·Pr^5.508,  β = 1.390 + 5.746·Pr,  Y = Z₂(P)/Z₂(0).
+
+Lucas's Y is Z₂/Z₁ on both branches, but below Tr = 1 his Z₂ tends to
+0.6·Tr at zero pressure, not Z₁, so the published factor isn't 1 there
+(0.972 for methanol–water's vapour at 350 K and 1 atm): D5 takes Y against
+its own value at zero pressure, which is Lucas's own above Tr = 1. polykin
+(after Reid, Prausnitz and Poling, 4th ed.) has 6.990 in Z₂ below Tr = 1;
+Cantera has 0.6990. Then
+
+    Fp = 1 + (Fp° − 1)(Y⁻³ − 1)/Fp°,  Fq = 1 + (Fq° − 1)(Y⁻¹ − 0.007(ln Y)⁴ − 1)/Fq°,
+
+Lucas's [1 + (Fp° − 1)Y⁻³]/Fp° and [1 + (Fq° − 1)(Y⁻¹ − 0.007(ln Y)⁴)]/Fq°
+rearranged so that at Y = 1 each is 1 to the bit, and the factor exactly 1
+at zero pressure. The conductivity is the low-pressure value plus Stiel and
+Thodos' residual at the phase's molar volume V, ρr = Vcm/V, on Yorizane's
+pseudo-critical constants:
+
+    Vcᵢⱼ = (Vcᵢ^⅓ + Vcⱼ^⅓)³/8,  Vcm = ΣΣyᵢyⱼVcᵢⱼ,  Tcm = ΣΣyᵢyⱼVcᵢⱼ(TcᵢTcⱼ)^½/Vcm,
+    Zcm = 0.291 − 0.08Σyᵢωᵢ,  Pcm = Zcm·R·Tcm/Vcm,  Mm = ΣyᵢMᵢ,
+    (λ − λ°)ΓZcm⁵ = 1.22e-2(e^(0.535ρr) − 1)   (ρr < 0.5)
+                  = 1.14e-2(e^(0.67ρr) − 1.069) (ρr < 2)
+                  = 2.60e-3(e^(1.155ρr) + 2.016) (ρr ≤ 2.8; beyond, refused),
+    Γ = 210(Tcm·Mm³/Pcm⁴)^⅙   (M in g/mol, Pc in bar),
+
+0 at zero density.
+
+**A liquid** (D6 to D8, [transport/liquid.v](../transport/liquid.v)):
+
+    ln μ = Σᵢ xᵢ ln μᵢ + ½ΣᵢΣⱼ xᵢxⱼGᵢⱼ        (Grunberg–Nissan; Gᵢⱼ = 0 unless given)
+    λ = ΣᵢΣⱼ φᵢφⱼ·2/(1/λᵢ + 1/λⱼ),  φᵢ = xᵢVᵢ/ΣxⱼVⱼ   (Li, DIPPR 9I)
+    σ = ΣᵢΣⱼ xᵢxⱼ(σᵢσⱼ)^½VᵢVⱼ/(ΣₖxₖVₖ)²             (Winterfeld, Scriven and Davis)
+
+each Vᵢ the compound's liquid-density correlation's, each μᵢ times Lucas's
+compressed-liquid factor and each λᵢ times Missenard's. Lucas's, as
+`chemicals` has it, with Tr = min(T/Tc, 1) and ΔPr = (P − Pˢᵃᵗ)/Pc by the
+compound's own vapour pressure, 0 below it (DWSIM takes |ΔPr|):
+
+    μ/μˢᵃᵗ = [1 + D(ΔPr/2.118)^A] / (1 + Cω·ΔPr),
+    A = 0.9991 − 4.674e-4/(1.0523·Tr^−0.03877 − 1.0513),
+    D = 0.3257/(1.0039 − Tr^2.573)^0.2906 − 0.2086,
+    C = −0.07921 + 2.1616Tr − 13.404Tr² + 44.1706Tr³ − 84.8291Tr⁴
+        + 96.1209Tr⁵ − 59.8127Tr⁶ + 15.6719Tr⁷.
+
+Missenard's is λ/λ° = 1 + Q·Pr^0.7, Pr = P/Pc, Q bilinear in Tr and Pr on
+his table (Tr 0.5, 0.6, 0.7, 0.8 by Pr 1, 5, 10, 50, 100, 200; Q from 0.012
+to 0.038) and held at its edges beyond it, as `chemicals`' spline of degree
+1 is: 1 at zero pressure.
+
+**A phase** (D9, [transport/phase.v](../transport/phase.v)): `Mixture.phase`
+takes a phase's label, T, P, composition and molar volume, as a flash gave
+it, and gives each value or why it has none (`Result`), with notes. A
+vapour takes the gas's methods; so does a phase whose every compound is
+above its Tc, whatever its label, the dense-gas methods being for
+supercritical fluids too. A liquid or liquid2 takes the liquid's, a
+compound above its Tc left out, the rest renormalised and the moles left
+out noted, unless they're more than 10% of the liquid (`dissolved_limit`),
+which then has none. One compound alone is its own value times its
+factors, with no mixing rule's rounding. A gas has no surface tension. A
+value that a mixing rule's arithmetic makes other than positive and finite
+(a pair's G large enough to overflow exp) is none, saying so. Numbers in a
+reason or note are to 6 significant figures (`transport.shown`, by
+`math.round` on an exact power of ten), so that a report's notes read the
+same from tcc's build as from gcc's.
+
+**In a flowsheet** (D11, D15, D16, [flowsheet/file.v](../flowsheet/file.v),
+[flowsheet/report.v](../flowsheet/report.v)): `load` builds the fluid's
+transport model beside the fluid, `Setup.transport()` for an equation of
+state or water, `components.mixture` for a γ–φ fluid, and adds format 5's
+`[[transport.pairs]]`, each G an expression in T parsed as M6's pairs are
+(`activity.plain`, dimensionless), refused at its line. Nothing in a solve
+asks it: the report does, after the solve, at each phase's T, P,
+composition and molar volume, so no other number moves. Report format 5
+gives each phase its three values or null, and its notes: each reason once
+with the properties it's for (`PhaseTransport.reasons`), then the
+compounds a liquid left out and the values beyond their fitted ranges; and
+`model.transport`, each method (`Model.methods()`) and every pair's G, the
+file's or "none listed: 0".
+
+**From C and Python** (D17, [capi/transport.v](../capi/transport.v)):
+`reflux_transport` takes a fluid, a label and many (T, P, z), solves the
+label's volume root (the smallest for a liquid, the largest for a vapour),
+and gives each value with a status of its own, `REFLUX_POINT_NO_VALUE`
+where it has none; err holds the first point's reasons. A cubic fluid's
+pairs are all G = 0. `Fluid.transport` is the package's.
+
+**What the tests show** ([transport](../transport)'s tests, against
+`testdata/m5b_transport.json` from `tools/gen_m5b_transport.py`): each of
+the 11,058 points of every transport correlation is `chemicals`' within
+2.8e-16 of its terms' size; Mason–Saxena mpmath's within 2.2e-16 and
+Lucas's factor within 4.4e-16, Lucas's own η° (its Fp° and Fq°) `chemicals`'
+within 4.4e-16, Stiel and Thodos' residual within 1.3e-15; Lucas's liquid
+factor and Missenard's the same bits as `chemicals`'; whole phases within
+1.4e-14 of the pieces put together; Wilke's M9 bits. And every worked
+example Poling et al.'s 5th edition prints for these methods (Lucas's
+dense gas, mixture rules and compressed liquid, Wilke, Mason–Saxena,
+Stiel–Thodos on Yorizane's rules, Missenard, Grunberg–Nissan) to its
+printed figures, each gap the book's own rounding or slip, shown in
+[transport/poling_test.v](../transport/poling_test.v). Lucas's mixture
+rules are `lucas_mixture`, which `lucas_factor` takes, and Lucas's Z₂
+below Tr = 1 has the book's 6.990 (Eq. 9-6.7), not Cantera's 0.6990.
+
+## `reflux water`
+
+[water_command.v](../water_command.v) (M5a's step 7, D13) is a steam table
+on the command line. Two SPECs, each NAME=VALUE with the value's unit read
+by `quantity` (T and P with offsets and gauges; h, s and ρ per kg or per
+mole, by IAPWS's molar mass 18.015268 g/mol), fix a state:
+
+| Pair | IAPWS-95 | IF97 |
+|---|---|---|
+| T, P | the PT flash | `state_pt` |
+| T, ρ | Table 3 at (T, ρ); below Tc, the lever rule between the saturated phases' densities where ρ'' < ρ < ρ' | refused: regions 1, 2 and 5 are in (p, T) |
+| T, x | the saturated phases by the T-vapour-fraction flash, and the lever rule | `state_tx` |
+| P, x | the same by the P-vapour-fraction flash | `state_px` |
+| P, h; P, s | the PH and PS flashes on `water.fluid`, h and s moved to reflux's reference by D6's constants | `state_ph`, `state_ps` |
+
+Each IAPWS-95 phase's properties are then Table 3's at its own (T, ρ)
+(`props95`), per kg on IAPWS's reference, and its μ and λ the full
+correlations; each IF97 phase's are its state's, and its μ and λ the
+industrial forms. A wet state's whole is the lever rule in v, h, s and u
+with x the vapour's mass fraction; it has no cp, cv, w, μ or λ. A saturated
+state (x given, or wet) has σ(T).
+
+The other nine pairs are refused as a wrong command (exit 2), with why: T
+and h fix no state (an isotherm's h hardly moves with P); T and s, P and ρ,
+and h, s or ρ with x can each fix two states (liquid water's density
+maximum near 4 °C makes s(P) at fixed T, and ρ(T) at fixed P, rise and
+fall; along the saturation line h'' has a maximum, 2803 kJ/kg near 235 °C,
+and s and v at a fixed x rise and fall too); and reflux doesn't yet solve
+for T and P from two of h, s and ρ.
+
+A phase's name: supercritical at or above both Tc and pc, vapour above Tc
+below pc, and below Tc liquid or vapour by its side of ρc (IAPWS-95's
+branches, D7).
+
+**The range.** IAPWS-95 holds from 251.165 K (its model's states, D7) to
+1273.15 K and 1000 MPa (R6-95); IF97's functions refuse outside theirs.
+Either way, a state above the melting pressure of the ice that bounds the
+liquid at its T is refused (exit 1), by R14-08:
+
+    ice III, 251.165 K to 256.164 K:  p/208.566 MPa = 1 − 0.299948(1 − θ⁶⁰),    θ = T/251.165 K
+    ice V,   256.164 K to 273.31 K:   p/350.100 MPa = 1 − 1.18721(1 − θ⁸),      θ = T/256.164 K
+    ice VI,  273.31 K to 355 K:       p/632.400 MPa = 1 − 1.07476(1 − θ^4.6),   θ = T/273.31 K
+
+(ice VII, above 355 K, melts beyond 2216 MPa, outside both ranges). Below
+273.16 K, a state between ice Ih's sublimation and melting pressures stands
+with a note that it's metastable (a supercooled liquid, or a vapour over
+ice), as does every saturated state there:
+
+    melting,     p/pₜ = 1 + Σᵢ aᵢ(1 − θ^bᵢ),  a = (1.19539337e6, 8.08183159e4, 3.33826860e3),  b = (3, 25.75, 103.75)
+    sublimation, ln(p/pₜ) = θ⁻¹ Σᵢ aᵢθ^bᵢ,   a = (−21.2144006, 27.3203819, −6.10598130),  b = (0.00333333333, 1.20666667, 1.70333333)
+
+with θ = T/273.16 K and pₜ = 611.657 Pa.
+
+The table rounds each number to seven figures with `math.round`, never
+printf; the JSON (the water report, [report-format.md](report-format.md))
+gives every number in SI, per kg and per mole, and leaves out a property a
+state hasn't.
 
 ## Rachford–Rice
 
@@ -574,11 +1217,88 @@ mixture above is the example. There, a two-phase flash, reflux's without
 the re-test or `thermo`'s FlashVL, returns a split whose fugacities are
 equal but which isn't the equilibrium.
 
-**Which phase is the vapour.** The phase of lower *mass* density, ΣnᵢMᵢ/V
-(D6, amended in step 6). Molar volume isn't a substitute. In methane with
+**The order of the phases.** By increasing *mass* density, ΣnᵢMᵢ/V (D6,
+amended in step 6). Molar volume isn't a substitute. In methane with
 n-decane at 300 K and 200 bar, the methane-rich phase has the smaller molar
 volume and yet weighs 168 kg/m³, against the decane-rich phase's 585. Step
 4 compared molar volumes and called the decane-rich phase the vapour.
+
+**Their names** (M6's D9, `labelled` in [flash/multi.v](../flash/multi.v)).
+Each phase is named by its model's `phase_label` (an equation of state's
+by Π and the four-covolume rule, above; a γ–φ fluid's by the model that
+made it); of the phases called vapour only the least dense stays so, the
+rest being liquids; and of the liquids the less dense is the liquid and
+the denser liquid2. A third liquid has no name and is refused. β is the
+vapour's fraction, or 0 with none. Until M6 the less dense phase of a split
+was the vapour whatever Π said, so a liquid–liquid split by an equation of
+state was called vapour and liquid: of M3's sweep's 3,344 splits by PR,
+2,289 are liquids by Π, now liquid and liquid2.
+
+## Three phases
+
+M6's D8 ([flash/multi.v](../flash/multi.v)), Michelsen's stage-wise flash.
+A two-phase split whose verification finds a phase unstable takes that
+phase's trial composition as a third phase: the split's two and the trial,
+the trial with 1% of the feed and the others 99% of theirs. With no moles
+the trial would hold a component that lives almost only in it in no phase
+at all.
+
+**The split.** Successive substitution: at each step each phase's φᵢⱼ at its
+composition, then the fractions and compositions from Michelsen's (1994)
+multiphase Rachford–Rice (`numeric.multiphase_rr`,
+[numeric/multiphase.v](../numeric/multiphase.v)) on Kᵢⱼ = 1/φᵢⱼ:
+
+    Q(β) = Σⱼ βⱼ − Σᵢ zᵢ ln Eᵢ,   Eᵢ = Σⱼ βⱼKᵢⱼ,   β ≥ 0,
+    xᵢⱼ = zᵢKᵢⱼ/Eᵢ,   ∂Q/∂βⱼ = 1 − Σᵢ xᵢⱼ,   ∂²Q/∂βⱼ∂βₖ = Σᵢ zᵢKᵢⱼKᵢₖ/Eᵢ².
+
+Q is convex, so its minimum over β ≥ 0 is unique; there each phase present
+has Σᵢ xᵢⱼ = 1 (so Σⱼ βⱼ = 1 and Σⱼ βⱼxᵢⱼ = zᵢ), and a phase held at 0 has
+Σᵢ xᵢⱼ ≤ 1, stable absent. Each component's K-values are scaled by its
+largest, so none overflows. Newton runs on the free phases, a phase at 0
+whose step would go below it held there and the step taken again; the step
+is cut short to keep β ≥ 0, and halved until Q falls or rises by no more
+than its rounding (near the minimum a Newton step moves Q by about the
+gradient squared). The phase that cuts the step short goes to 0 exactly:
+β + (−β/d)·d rounds to about β·ε, not 0, and a phase leaving by such
+residues shrinks by ε a step until −β/d underflows and nothing moves, as two
+components in three phases, with a singular Hessian, did after 20 steps
+(0.6.0). With two phases it is a Rachford–Rice with the negative flash cut
+off at 0 and 1: the same root inside, to 2e-15.
+
+A phase held at 0 three steps running leaves the split, and of two phases
+that come within 1e-4 in every ln x, one does. After 30 steps the split
+goes on by Newton on G.
+
+**Newton on G over the phases.** Each component present has a dependent
+phase rᵢ, the one holding the most of it, which takes the rest of the feed;
+its moles in every other phase are the variables. Then
+
+    gᵢⱼ = ln fᵢⱼ − ln fᵢᵣᵢ,
+    Hᵢⱼ,ₖₘ = (δⱼₘ − δⱼᵣₖ)Aʲᵢₖ − (δᵣᵢₘ − δᵣᵢᵣₖ)Aʳⁱᵢₖ,
+    Aʲᵢₖ = (δᵢₖ/xᵢⱼ − 1 + Φʲᵢₖ)/Nⱼ,
+
+the two-phase form, H = δⱼₘAʲ + Aˡ, when one phase l is every component's.
+With one dependent phase for all, a trace such as water's 1e-29 of decane is
+z − Σ of numbers near 0.3, rounding, and Newton is lost; as a variable of
+its own it keeps its digits. And the variables are scaled by √n: a trace's
+Hessian entry is 1/n, 1e29 beside entries of order 1, which Cholesky can't
+factor, and scaled every diagonal entry is of order 1 (Michelsen and
+Mollerup). The scaled gradient is s·g, so its test is held at the smallest
+s, and the stop is left to a step too small to move anything or a fall G's
+rounding can't show; the split holds the answer to tol in every ln f.
+
+**The answer** has every |ln fᵢⱼ − ln fᵢᵣ| ≤ tol and every fraction above 0,
+and with `verify` each phase is tested for stability, the others as
+trials. An unstable phase of a split of two grows it to three; of a split
+of three, it is a fourth, `.more_phases`. A phase that leaves on the way
+leaves a split of two, verified again.
+
+**PH and PS** (D10) search first on unverified PT flashes, which stay
+two-phase, and if that misses the energy balance, again on verified ones:
+in a region of three phases an unverified flash's H(T) is a false split's.
+Newton's finish in (v, ln T) is two-phase, so a split of three is finished
+by Brent alone, to etol. **TV and UV** stay two-phase: an answer of three
+is refused, `.more_phases`, though the search may pass through three.
 
 ## Vapour-fraction flashes
 
@@ -655,12 +1375,41 @@ moves τ until both roots exist. With only a vapour root, P is too low or T
 too high, and the reverse with only a liquid root. Any β gives the same T
 and P.
 
+**Azeotropes** (M6 step 6, [flash/azeotrope.v](../flash/azeotrope.v)).
+`flash.azeotrope_t(model, P, x0)` finds the azeotrope near x0 at P, and
+`azeotrope_p(model, T, x0)` at T. A vapour-fraction flash can't: its two
+phases are the same composition there, which it takes for the trivial
+solution. The unknowns are x over the components present but the last,
+which is 1 − Σ of the rest, and τ = ln T (or ln P); the equations are equal
+fugacities with y = x,
+
+    gᵢ = ln φᵢᴸ(x) − ln φᵢⱽ(x) = 0,   one for each component present,
+
+with Φ = n·∂ln φᵢ/∂nⱼ and l the last component,
+
+    ∂gᵢ/∂xₖ = (Φᴸᵢₖ − Φᴸᵢₗ) − (Φⱽᵢₖ − Φⱽᵢₗ),
+    ∂gᵢ/∂τ = T(∂ln φᵢᴸ/∂T − ∂ln φᵢⱽ/∂T)   or   P(∂ln φᵢᴸ/∂P − ∂ln φᵢⱽ/∂P).
+
+Newton starts from x0's bubble point. Where x0 is an azeotrope already, or
+within about 1e-4 of one, that bubble point collapses onto K = 1, the
+trivial solution it refuses, so the start is the bubble point 2% from x0
+towards each component in turn, Newton still starting at x0. The answer is
+shown: each |gᵢ| ≤ tol, every xᵢ in (0, 1), the liquid and the vapour two
+phases, not one root twice (where an equation of state has one root, every
+gᵢ is 0 at any x), and the liquid stable with the vapour as a trial. Which
+phase has the lower G says nothing here: at an azeotrope the two are
+equal. A liquid that would split is a
+heterogeneous azeotrope, refused as `.more_phases` (three phases are step
+7's). The result is the vapour and the liquid, each of composition x, at
+β = 0. A caller finds where to look by where y − x changes sign along the
+bubble points, as the tests do.
+
 ## PH and PS flashes
 
 `flash.ph(fluid, P, H, z)` and `flash.ps(fluid, P, S, z)`
 ([flash/ph.v](../flash/ph.v)) find T and the split from a molar H or S, on
-the Fluid's reference state. They take a Fluid, not a Model, because H and
-S need the ideal gas.
+the Fluid's reference state. They take a Fluid, not a phase model, because
+H and S need the ideal gas.
 
 **The Q-function** (Michelsen 1999, D5). At fixed P and H the equilibrium
 is the stationary point of
@@ -728,14 +1477,48 @@ kink, T = Tsat, with the vapour fraction the energy balance gives:
 The flash finds Tsat with pvf, then answers this way for an H_spec
 between the saturated liquid's and vapour's, within etol of either end.
 Outside that range the answer is a single phase on its own side of Tsat,
-found by Brent on that root alone.
+found by Brent on that root alone. Above 1.01 Pc there is no Tsat, past
+every model's critical point, so pvf isn't asked (M5a step 10): it can only
+fail there, and for IAPWS-95's water at 30 MPa it took 8 ms to, 30 times
+the rest of the flash. The answer is the single phase its failure led to,
+bit for bit.
+
+**A search that steps past the model's range** (M5a step 2). The single
+phase's bracket steps T by 1.5 at a time, and the UV flash's bracket ln T by
+ln 1.5. Where a step fails at a T where the model says it has no state
+(`Branches.no_state`: IAPWS-95 below 251.165 K), `at_or_closer` halves it
+back towards the last T that had one, up to 30 times: the answer lies
+between. From liquid at 273.16 K and 1 kPa, the search went from Tsat,
+280 K, to 186.7 K, with no state there, nor halfway back at 233.4 K; at
+256.7 K there is. Any other failure is the search's, as before: a cubic has
+no `Branches`, so it fails where, and as fast as, it always did. (Stepping
+back on every failure, as first written, ran up to 30 more TV flashes in
+each of the cubic trace's 709 failing UV flashes, M4's cold liquids.)
+**A model that refuses a T** (M6 step 6). A γ–φ liquid is refused outside
+its correlations' ranges (D4), and a flash says so as `no_volume_root`. The
+bracket then steps back from that T towards the last, by halves, up to 40
+times, and goes on from the farthest T the model takes. Only if the model
+takes none is the specification outside its range. An equation of state
+never refuses a phase there, so its brackets don't move.
+
+**Newton's own state** (M6 step 6). Within a hundredth of a kelvin of an
+azeotrope, H rises so steeply with T that the PT flash at the nearest double
+to Newton's T can miss the balance: methanol–water at 1.39e-10 against
+1e-10. Newton's own (v, ln T) meets it. So where the answer's balance is
+off and the PT flash split, the answer is Newton's state from Brent's last
+split, if it is one: each phase on its phase of lower G, the fugacities
+equal to tol, the balance met to etol, both phases' amounts positive, and
+with `verify` each phase stable with the other as a trial. The vapour is
+the phase of lower mass density, as in a PT split.
 
 ## TV and UV flashes
 
 `flash.tv(model, T, V, z)` finds P and the split from a molar volume, and
 `flash.uv(fluid, U, V, z)` finds T, P and the split from a molar internal
 energy and volume ([flash/tv.v](../flash/tv.v)). TV needs only a Model,
-since the ideal gas's part of A is the same for any split at fixed T.
+since the ideal gas's part of A is the same for any split at fixed T, and
+nothing less, since it works in F(T, V, n): a caller with a fluid passes
+`fluid.helmholtz()!`. UV refuses a fluid without one, saying why.
 
 **Q-functions** (D5). At fixed T and V the equilibrium minimises A, and
 Q(P) = G − P·V_spec has dQ*/dP = V(P) − V_spec, with V(P) the equilibrium
@@ -822,7 +1605,8 @@ composition w its trials reach, the sweep computes
 
     tpd(w) = Σᵢ wᵢ(ln wᵢ + ln φᵢ(w) − ln xᵢ − ln φᵢ(x))
 
-from `thermo.solve_tp` alone, each phase at its root of lower G, and the
+from the model's phases alone (`thermo.solve_tp`'s, for a cubic), each at
+its root of lower G, and the
 lowest tpd is the verdict. A negative tpd at any w shows that x lies above
 some phase's tangent plane, so x is unstable. A phase of a converged split
 is no use as a trial for the other: it sits on that phase's tangent plane,
@@ -1731,8 +2515,10 @@ integrated T must agree with its T to 100·rtol of T (plus 1e-9 of it), or
 the energy equation and the fluid disagree and the PFR fails. The profile
 is the inlet and every accepted step.
 
-**The gas viscosity** ([reactors/viscosity.v](../reactors/viscosity.v)),
-for Ergun (D10, as amended in step 0): each component's from its file's
+**The gas viscosity** ([transport/wilke.v](../transport/wilke.v), moved
+from `reactors` by M5b's D2, built by `components.wilke`), for Ergun (D10,
+as amended in step 0), which keeps it at low pressure (M5b's D11): each
+component's from its file's
 vapour-viscosity correlation (ChemSep's equation 102) at T, mixed by
 Wilke's rule,
 
@@ -1815,16 +2601,23 @@ each unit balances as
   W = F (h_out − h_in) is below 0 for an expander.
 - **Flash drum.** The inlets blend as in a mixer, then a flash at the drum's
   pressure: PT at a given T, or PH at h = (Σⱼ Fⱼ hⱼ + Q) / F. A duty of 0 is
-  adiabatic. Each phase k leaves by its own outlet, with flows
+  adiabatic. Each phase k leaves by its label's outlet (M6's D9 and D11):
+  the vapour by the vapour port, and every liquid, liquid2 too, by the
+  liquid port, a stream of both at their shares. Its flows are
 
       nᵢₖ = F βₖ xᵢₖ
 
   saturated at the flash's T and P. That needs no second flash: its result is
   the first's, with the phase's composition as z and the other phase at no
   moles, the form a bubble or dew point's answer has. A single phase leaves by
-  its own outlet, and the other outlet is empty. In a split, the "vapour" is
-  the less dense phase by mass (M3's D6), so a liquid–liquid split goes out
-  the same way.
+  its own outlet, and the other outlet is empty. A liquid–liquid split, D9's
+  liquid and liquid2, leaves by the liquid port, and the drum's outcome warns
+  that its liquid has two phases.
+- **Decanter** (M6's D11). A flash drum with an outlet for each phase: the
+  same blend and flash, and each phase k by its label, the vapour by vapour,
+  liquid by light and liquid2 by heavy, each nᵢₖ = F βₖ xᵢₖ as above. A
+  label the flash didn't give has an empty outlet, so a single liquid, D9's
+  liquid, leaves by light.
 - **Component separator.** A fraction fᵢ of each component goes to the first
   outlet and the rest to the second, each flashed at the given T and P. It's
   a black box, so Q is whatever closes the balance, and its pressure can rise.
@@ -2296,6 +3089,313 @@ measured P and y, each over its error. J is by central differences,
 kᵢⱼ ± 10⁻⁶, good to about 10⁻⁷: kᵢⱼ is of order 0.01 and a bubble point's
 rounding about 10⁻¹².
 
+**An activity model's pairs** (M6's D16) come from bubble points the same
+way, on the γ–φ fluid with the fitted pairs in place of its own. A pair's
+energy Aᵢⱼ, J/mol, is NRTL's τᵢⱼ = Aᵢⱼ/RT or UNIQUAC's τᵢⱼ = exp(−Aᵢⱼ/RT), R
+the SI's exact value, and NRTL's α a number; each evaluation builds the
+model again from those expressions. Its start is the model's own pair at
+T₀ = 298.15 K,
+
+    A = τ(T₀)·R·T₀ (NRTL),   A = −R·T₀·ln τ(T₀) (UNIQUAC),   α = α(T₀),
+
+which a bank's pair, A₁₂ cal/mol over DECHEMA's R, gives at any T. J is by
+central differences of an energy ± 10⁻⁴·max(|A|, 2500 J/mol) and α ± 10⁻⁴:
+the bubble points' rounding, 10⁻¹², over the step is then about 10⁻⁸ of J,
+and the difference's truncation about as much, which moves the answer by
+as little of its standard error and stops no convergence where the data
+determine the parameters. With steps of 10⁻⁶ the rounding kept NRTL's α
+and both energies from the gradient test. Where they don't (α with both
+energies on one isobaric binary), whether the test is met or Levenberg–
+Marquardt stops at the rounding, saying so, is the platform's. The pairs fitted are written back as
+`[[model.pairs]]`, each fitted energy as `"A J/mol / (R*T)"` (UNIQUAC's in
+an `exp`).
+
+**The point test** (M6's criterion 8) checks a binary's VLE data for
+Gibbs–Duhem consistency, as Fredenslund, Gmehling and Rasmussen give Van
+Ness, Byer and Gibbs' test (*Vapor–Liquid Equilibria Using UNIFAC*, 1977).
+Gᴱ is a Legendre series, fitted to the bubble pressures alone by Barker's
+method, the vapour the ideal gas:
+
+    g = Gᴱ/RT = x₁x₂ Σₖ aₖ Lₖ(z),   z = x₁ − x₂,   k = 0 … 3,
+    ln γ₁ = g + x₂ g′,   ln γ₂ = g − x₁ g′,   g′ = dg/dx₁,
+    g′ = Σₖ aₖ [(x₂ − x₁) Lₖ(z) + 2x₁x₂ Lₖ′(z)],
+    P_model = x₁γ₁P₁ˢᵃᵗ + x₂γ₂P₂ˢᵃᵗ,   rᵢ = (P_model − P)/P,
+
+Lₖ by Bonnet's recursion, kLₖ = (2k − 1)zLₖ₋₁ − (k − 1)Lₖ₋₂, and
+Lₖ′ = Lₖ₋₂′ + (2k − 1)Lₖ₋₁, each point at its own T for isobaric data, Gᴱ's
+T-dependence over the set neglected. Then y₁ = x₁γ₁P₁ˢᵃᵗ/P_model, and the
+data are consistent where the mean |y₁ − y₁,measured| ≤ 0.01. ln γ is
+linear in the aₖ, so J is exact. Barker's fit can have two minima where the
+data cover part of the range, so it starts from a = 0 and from the Gᴱ the
+measured vapour implies, gᵢ = x₁ ln(y₁P/x₁P₁ˢᵃᵗ) + x₂ ln(y₂P/x₂P₂ˢᵃᵗ)
+fitted linearly, and keeps the lower Σr².
+
+## Activity models
+
+M6's liquid models ([activity](../activity/model.v), D2 in
+[m6-plan.md](m6-plan.md)) give each component's activity coefficient γᵢ at
+a temperature and mole fractions, and nothing of phases: the γ–φ liquid is
+built on them. A model holds nothing about an evaluation, so threads share
+one, each with its own `Work`, which keeps what depends on T alone (each
+τ, and UNIFAC's ψ and pure-group terms) until T moves, as M8's D11 keeps a
+rate's K. A T the model refuses leaves nothing kept, since a refusal can
+come with some of that T's parameters written.
+
+**An evaluation answers or refuses,** with an `ActivityError` that names
+what's wrong:
+- **The composition:** each xᵢ ≥ 0 and finite, and |Σxᵢ − 1| ≤ 1e-12, which
+  is far above normalising's rounding. All zero has no answer, and
+  UNIQUAC's, UNIFAC's and Wilson's formulas give an unnormalised x a wrong,
+  finite one (UNIQUAC's ln(rᵢ/R̄) moves by −ln Σxᵢ).
+- **A parameter that's divided by or whose log is taken,** NRTL's G =
+  exp(−ατ), τ in UNIQUAC, Λ, ψ: at least the smallest normal double,
+  2.2250738585072014e-308, with finite T-derivatives. A subnormal one has
+  lost digits, so its ln γ would be finite and wrong, and at 0 it's NaN.
+- **The answer:** whatever was asked for, ln γ, its T-derivatives or dn, is
+  finite, in every component.
+
+**The models,** each with τᵢᵢ = 0 (NRTL) or 1 (UNIQUAC, Wilson's Λᵢᵢ):
+
+- **Wilson** (1964): ln γᵢ = 1 − ln Sᵢ − Σₖ xₖΛₖᵢ/Sₖ, with Sᵢ = Σⱼ xⱼΛᵢⱼ.
+- **NRTL** (Renon and Prausnitz, 1968): ln γᵢ = Aᵢ/Bᵢ + Σⱼ (xⱼGᵢⱼ/Bⱼ)(τᵢⱼ −
+  Aⱼ/Bⱼ), with Aⱼ = Σₖ xₖτₖⱼGₖⱼ, Bⱼ = Σₖ xₖGₖⱼ and Gᵢⱼ = exp(−αᵢⱼτᵢⱼ),
+  αᵢⱼ = αⱼᵢ.
+- **UNIQUAC** (Abrams and Prausnitz, 1975), in DECHEMA's form, q in both
+  terms and a coordination number of 10:
+
+      ln γᵢ = ln(rᵢ/R̄) + 5qᵢ ln((qᵢ/Q̄)/(rᵢ/R̄)) + lᵢ − (rᵢ/R̄)Σⱼ xⱼlⱼ
+              + qᵢ(1 − ln Sᵢ − Σⱼ θⱼτᵢⱼ/Sⱼ),
+
+  R̄ = Σ xⱼrⱼ, Q̄ = Σ xⱼqⱼ, θⱼ = xⱼqⱼ/Q̄, Sᵢ = Σⱼ θⱼτⱼᵢ and lᵢ = 5(rᵢ − qᵢ) −
+  (rᵢ − 1). ln(rᵢ/R̄) is ln(Φᵢ/xᵢ), written so that an absent component's
+  xᵢ = 0 divides nothing.
+- **UNIFAC**, each component i a set of subgroups k counted νₖ⁽ⁱ⁾, with rᵢ =
+  Σₖ νₖ⁽ⁱ⁾Rₖ and qᵢ = Σₖ νₖ⁽ⁱ⁾Qₖ:
+
+      ln γᵢ = ln γᵢᶜ + Σₖ νₖ⁽ⁱ⁾(ln Γₖ − ln Γₖ⁽ⁱ⁾),
+      ln Γₖ = Qₖ(1 − ln Σₘ Θₘψₘₖ − Σₘ Θₘψₖₘ/Σₙ Θₙψₙₘ),
+      Θₘ = QₘXₘ/Σₙ QₙXₙ,   Xₘ = Σᵢ νₘ⁽ⁱ⁾xᵢ / Σᵢ Σₙ νₙ⁽ⁱ⁾xᵢ,
+      ψₘₙ = exp(−(aₘₙ + bₘₙT + cₘₙT²)/T),
+      ln γᵢᶜ = 1 − Vᵢ′ + ln Vᵢ′ − 5qᵢ(1 − Vᵢ/Fᵢ + ln(Vᵢ/Fᵢ)),
+      Vᵢ = rᵢ/Σⱼ xⱼrⱼ,   Fᵢ = qᵢ/Σⱼ xⱼqⱼ,
+
+  ln Γₖ⁽ⁱ⁾ being ln Γₖ in pure i. In the original and LLE forms Vᵢ′ = Vᵢ and
+  b = c = 0; in Dortmund's, Vᵢ′ = rᵢ^(3/4)/Σⱼ xⱼrⱼ^(3/4). ψ is taken between
+  main groups, 1 within one. Each ln Γₖ⁽ⁱ⁾ is computed by the mixture's own
+  arithmetic on xᵢ = 1, so that a pure component's γ is exactly 1.
+
+**The derivatives, by forward differentiation.** Each formula is written
+once, generic over f64 and `numeric.Jet`: a value with its first two
+derivatives along one direction, whose arithmetic carries them,
+
+    (ab)′ = a′b + ab′,   (ab)″ = a″b + 2a′b′ + ab″,
+    (a/b)′ = (a′ − qb′)/b,   (a/b)″ = (a″ − 2q′b′ − qb″)/b,   q = a/b,
+    f(a)′ = f′(a)a′,   f(a)″ = f″(a)a′² + f′(a)a″.
+
+A logarithm's f″ = −k/a² (k = 1, or 1/ln 10 for log₁₀) overflows for a
+below about 1e-154, where the derivative itself needn't. There, and only
+there, its second derivative is taken in its other form,
+
+    (k ln a)″ = k·(a″/a − (a′/a)²).
+
+The f64 instance gives ln γ; the jet's value is the same bits.
+- **In T,** the parameters as jets in T, each τ's own derivatives from
+  `expr`'s jet pass over its tree (below), and x constant: ∂ln γᵢ/∂T and
+  ∂²ln γᵢ/∂T² at constant composition.
+- **In composition,** one pass for each xⱼ seeded, the parameters constant:
+  ∂ᵢⱼ, the formula's derivative with the x's taken as independent. Since
+  xₖ = nₖ/n, ∂xₖ/∂nⱼ = (δₖⱼ − xₖ)/n, so whatever the formula does off the
+  simplex,
+
+      n·∂ln γᵢ/∂nⱼ = ∂ᵢⱼ − Σₖ xₖ∂ᵢₖ.
+
+  Gibbs–Duhem makes Σᵢ xᵢ·n∂ln γᵢ/∂nⱼ = 0, and n∂ln γᵢ/∂nⱼ is symmetric, n
+  times the Hessian of nGᴱ/RT; the tests check both from scratch.
+
+**The excess properties,** per mole, with R as `thermo.r_gas`:
+
+    Gᴱ = RT Σ xᵢ ln γᵢ,   Hᴱ = −RT² Σ xᵢ ∂ln γᵢ/∂T,   Sᴱ = (Hᴱ − Gᴱ)/T,
+    Cpᴱ = ∂Hᴱ/∂T = −RT(2Σ xᵢ ∂ln γᵢ/∂T + TΣ xᵢ ∂²ln γᵢ/∂T²).
+
+`thermo.r_gas` is `quantity.molar_gas_constant`, reflux's one R: N_A·k_B =
+8.31446261815324 J/(mol·K), exactly, as `expr`'s `R`, the kinetics' and the
+Python `thermo`'s are. Until 0.6.0 `thermo.r_gas` and `activity.r_gas` were
+8.314462618, the exact value rounded, 1.84e-11 below it, so a Gibbs reactor
+or a PFR mixed two R's. ln γ doesn't involve R.
+
+**Parameters** are expressions in T, dimensionless, parsed by `expr` (D7):
+any paper's form goes in as printed. Their T-derivatives come from the jet
+pass: `Expr.jet` evaluates the tree with each node on jets, its value
+`eval`'s bits (a whole power by repeated multiplication, as `raise`), so a
+τ's τ′ and τ″ are exact. ChemSep's banks give A in cal/mol and state no R.
+Each is written with DECHEMA's, 1.98721 cal/(mol·K), the calorie cancelling.
+That's confirmed for NRTL's bank (M6 step 0), and inferred for UNIQUAC's and
+Wilson's, as is Wilson's form, until M6's step 12:
+
+| Model | ChemSep's bank, written as | |
+|---|---|---|
+| NRTL | τᵢⱼ = `Aᵢⱼ K / (1.98721*T)`, α as printed | 352 lines, 329 pairs |
+| UNIQUAC | τᵢⱼ = `exp(Aᵢⱼ K / (-1.98721*T))` | 291 lines, 273 pairs |
+| Wilson | Λᵢⱼ = `Vⱼ / Vᵢ * exp(Aᵢⱼ K / (-1.98721*T))`, V each compound's Wilson volume | 366 lines, 362 pairs |
+
+A line names its pair either way round; A₁₂ is its first compound's with the
+second, turned to the model's order. A pair listed twice takes its first
+listing. A pair the bank doesn't list is refused by name, unless the caller
+lets it have no energy of interaction. With NRTL's τ = 0 or Wilson's Λ = 1
+that pair is ideal, γ = 1 in their binary. UNIQUAC's τ = 1 removes only the
+residual term: the combinatorial one, in r and q, stays, so the pair is
+reported as having no residual interaction, not as ideal.
+
+**UNIFAC's tables** are ChemSep's base files with their extensions
+([components/activity.v](../components/activity.v)): main groups and their
+parameters' rows, then subgroups. ChemSep numbers C=C as subgroup 9, as the
+1987 *Properties of Gases and Liquids* did, so its 10 to 70 are the
+published 9 to 69. Where a file contradicts itself the reader repairs it,
+by the file's own evidence, and reports it:
+- **A subgroup** whose main group's name is another main group's in the
+  list, and neither name begins the other (so not a spelling, as Morph for
+  Morpholine), takes that main group: furfural's LLE subgroup, which
+  pointed to DMFA, and AC-CN's and AC-Br's, swapped.
+- **A parameter row** whose name isn't its number's: an a row takes its
+  names' pair when its numbers' pair is listed by another row too, or a
+  number isn't in the list; a b or c row takes whichever pair the a rows
+  have. Dortmund's c rows copy a name from the row above, and the numbers
+  stand there.
+- **A number** the list hasn't, named nothing it names, is a new main
+  group, named by its rows.
+
+And where the published table (DDBST's public pages) shows a typo,
+`unifac_corrections` sets the published value, applied only where the file
+still holds the shipped one: the original table's 9 parameters and 2
+subgroups, the LLE table's 2 subgroups, and Dortmund's quaternary C, whose Q
+is 0, with six ionic-liquid subgroups. [data-quality.md](data-quality.md)
+lists every repair, and each table against `thermo`'s copy.
+
+## The γ–φ liquid
+
+A γ–φ fluid ([thermo/gamma_phi.v](../thermo/gamma_phi.v), M6's D4 to D6) is
+a phase model whose liquid comes from an activity model and each
+component's vapour pressure and liquid density, and whose vapour is the
+ideal gas or an equation of state's. It has no F(T, V, n) behind its
+liquid, so the flash takes it as it takes a cubic, and the TV and UV
+flashes and the reactors refuse it. `Database.gamma_phi(names, options)`
+([components/gamma_phi.v](../components/gamma_phi.v)) builds one from
+ChemSep's banks, tables and component files.
+
+**A solvent's fugacity** is xᵢγᵢPᵢˢᵃᵗφᵢˢᵃᵗ exp(Vᵢᴸ(P − Pᵢˢᵃᵗ)/RT), so
+
+    ln φᵢᴸ = ln γᵢ(x′) + ln Pᵢˢᵃᵗ + ln φᵢˢᵃᵗ + Vᵢᴸ(P − Pᵢˢᵃᵗ)/RT − ln P,
+
+- **γ** from the activity model over the solvents alone, at x′, their own
+  mole fractions, x′ᵢ = xᵢ/s with s = Σ xⱼ over the solvents;
+- **Pˢᵃᵗ and Vᴸ** from the component's own correlations, Vᴸ = 1/ρᴸ, the
+  liquid incompressible over the Poynting integral;
+- **φˢᵃᵗ** the vapour model's φ of the pure component at the correlation's
+  Pˢᵃᵗ, on its vapour root, and 1 for the ideal gas;
+- **Poynting's term** on by default, and off if asked, as Aspen's NRTL is.
+
+**A Henry's-law solute's** is xᵢHᵢ,mix, so ln φᵢᴸ = ln Hᵢ,mix − ln P, with
+
+    ln Hᵢ,mix = Σⱼ xⱼ ln Hᵢⱼ / Σⱼ xⱼ,
+
+the sums over the solvents that have constants for it, an absent one
+weighing nothing, which is `thermo`'s 'solvents_with_parameters' mode. Each
+Hᵢⱼ, in Pa, is in one of two forms:
+- **IAPWS's, for a gas in water** that its guideline covers (G7-04;
+  Fernández-Prini, Alvarez and Harvey, 2003; 14 gases), with A, B and C
+  from its Table 2:
+
+      ln(kH/p*) = A/Tr + B·τ^0.355/Tr + C·Tr^−0.41·e^τ,   Tr = T/Tc, τ = 1 − Tr,
+      ln(p*/pc) = (Tc/T)·Σ aᵢτ^bᵢ,
+
+  on water's critical point (647.096 K, 22.064 MPa), p* being Wagner and
+  Pruss's vapour pressure (IAPWS, 1992), whose six aᵢ and bᵢ the guideline
+  gives. It takes the place of ChemSep's row (D6 as amended after step 6):
+  ChemSep's hydrogen is 5.95 times it at 298 K and its neon 4.5e32 times
+  (data-quality.md). Equation 121 can't hold it, so it's this form, on jets.
+- **ChemSep's equation 121,** ln H = A + B/T + C ln T + D·Tᴱ, for every
+  other gas and solvent.
+
+A solute is outside the activity model, so its γ* is 1 (the
+unsymmetric convention with no correction), it adds no volume, and it has
+no Poynting term. ChemSep's banks pair water, the one solvent with
+constants, with none of the gases, and its UNIFAC tables have no group for
+hydrogen, CO, CO₂, nitrogen, oxygen or the noble gases, so there is no γ∞
+to correct by for those (the light hydrocarbons, made of UNIFAC's own
+groups, could take theirs from it, a later piece), and no gas's volume at
+infinite dilution. (`thermo`
+gives a solute the symmetric γ from the whole model, and Poynting on any
+volume it's given; the two agree on an ideal solvent, which is how they're
+compared.) ChemSep's bank has 41 gases, all in water, and IAPWS 14, all
+but sulfur hexafluoride among them.
+
+**Which compounds are solutes:** those named, and any with a constant in
+another compound present whose Tc is below the lowest T at which a
+compound that can only be a solvent has a vapour pressure: wherever the
+liquid can be had, such a gas is above its critical point. A fluid where no
+T is inside every solvent's correlations is refused when it's built, naming
+the solvent above its critical point there.
+
+**The liquid's volume** is Σ nᵢVᵢᴸ over the solvents, with no excess volume
+(D4), and (∂V/∂T)_P = Σ nᵢ dVᵢᴸ/dT. It is incompressible, so (∂P/∂V)_T is
+−∞, and it has no Cv and no speed of sound: NaN, as the seam allows.
+
+**Which phase is which.** `phase(T, P, n, root)` gives the liquid, the
+vapour model's vapour (the ideal gas, or a cubic's vapour root), or the one
+of lower Σ nᵢ ln φᵢ, which is G less the ideal gas's at the same (T, P, n).
+A state's label and derivatives come from the model that made it: a
+liquid's volume is Σ nᵢVᵢᴸ to the bit, and a vapour whose volume ever
+equalled it would be refused.
+
+**Its derivatives**, all exact but φˢᵃᵗ's second:
+- **In T,** through jets (`numeric.Jet`, as the activity models use):
+  `tdep.Correlation.jet` gives each vapour pressure and density with its
+  first two T-derivatives, for the forms a γ–φ liquid is made of (10, 16,
+  101, 105 and 106); the activity model gives ∂ln γ/∂T and ∂²ln γ/∂T², and
+  each ln Hᵢⱼ is a jet.
+- **φˢᵃᵗ's:** d ln φˢᵃᵗ/dT = ∂ln φ/∂T + ∂ln φ/∂P·dPˢᵃᵗ/dT exactly, at
+  (T, Pˢᵃᵗ(T)), and its second by Richardson's extrapolation of central
+  differences of the first, steps h = 10⁻⁴T and h/2,
+  (4D(h/2) − D(h))/3: an equation of state has no third derivatives of F.
+- **In P:** ∂ln φᵢ/∂P = −1/P + Vᵢᴸ/RT, the second term for a solvent with
+  Poynting's term only.
+- **In n:** a solvent's n·∂ln φᵢ/∂nⱼ is the activity model's over x′,
+  divided by s, and 0 in a solute's amount; a solute's is
+  (ln Hᵢⱼ − ln Hᵢ,mix)/Σₖ xₖ in a solvent j with a constant, the sum over
+  those, and 0 otherwise.
+
+**Calorics from the fugacities** (D5), with R as `thermo.r_gas`:
+
+    Hʳ = −RT² Σ nᵢ ∂ln φᵢ/∂T,   Gʳ = RT Σ nᵢ ln φᵢ,   Sʳ = (Hʳ − Gʳ)/T,
+    Cpʳ = ∂Hʳ/∂T = −RT(2Σ nᵢ ∂ln φᵢ/∂T + T Σ nᵢ ∂²ln φᵢ/∂T²).
+
+So a pure liquid's heat of vaporisation is Clapeyron's, T·ΔV·dPˢᵃᵗ/dT on
+its own Pˢᵃᵗ and both phases' volumes, and the mixture's Hᴱ is the activity
+model's: no ΔHvap correlation enters.
+
+**Why φˢᵃᵗ at the correlation's Pˢᵃᵗ.** Only there is a pure liquid's
+fugacity its vapour's at its own vapour pressure: at Pˢᵃᵗ, xγ = 1 and the
+Poynting term vanishes, so f = Pˢᵃᵗφ(Pˢᵃᵗ), the vapour's. `thermo` takes
+φˢᵃᵗ at the equation of state's own Pˢᵃᵗ instead, which moves a pure
+liquid's ln f off its vapour's by the difference of the two ln φ's: up to
+3.3e-4 for methanol and water and 9.0e-4 for ethanol under PR, from 300 to
+355 K. The tests move `thermo`'s answers onto reflux's φˢᵃᵗ before
+comparing.
+
+**What it refuses**, with its reason (D4): a T outside a solvent's vapour
+pressure or density range, or a solute's Henry's-law range, for the liquid
+and for the phase of lower G alike, never the vapour in the liquid's place;
+a liquid of solutes alone; a solute with a constant in none of the solvents
+present; and a T where the vapour model has no vapour root at Pˢᵃᵗ, so no
+φˢᵃᵗ. A flash reports a refused phase as `no_volume_root`, the kind that
+says the model has no such phase there.
+
+**Kept until T moves** (D4): each solvent's ln Pˢᵃᵗ, Vᴸ and ln φˢᵃᵗ, each
+ln Hᵢⱼ as jets, and the activity model's own `Work`, in a `GammaWork` that a
+model's `scoped()` copy holds (the seam's workspace, above). A model without
+one makes its own for each call, with the same bits. A refusal leaves
+nothing kept.
+
 ## Reports
 
 The report (M4's D11) is the solution in SI, with what a reader works out from
@@ -2309,6 +3409,12 @@ molar masses Mᵢ:
 | mass fractions | wᵢ = zᵢMᵢ / Σⱼ zⱼMⱼ |
 | volume flow | F·v, at the stream's T and P |
 | each phase | its own state, which is one mole of it: x, h, s and v |
+
+Report format 4 (M6's D13) adds how the fluid was built: an equation of
+state's kᵢⱼ for every pair, or a γ–φ fluid's activity model, vapour and
+solutes, each binary pair's parameters as the expressions the model
+evaluates, and each pair's source, a bank's line with its DECHEMA reference,
+the file, or none listed.
 
 A unit's balance is the one `solve` checks (D8), on the inlets it was
 calculated from: its worst component against its flow F, and its energy
@@ -2399,9 +3505,12 @@ language, so its conventions are the same for every function (M10a's D2):
   spec saying what a point's two values are, (T, P) for the PT flash. It
   writes the whole's β, T, P, H, S and V per mole of feed, and each phase's
   fraction, V, H, S and composition in the place of its label: the
-  liquid's (0) then the vapour's (1). A split's less dense phase is the
-  vapour, and a single phase takes its label's place, the other NaN, so the
-  vapour's composition is always the same column of the arrays. The whole's
+  liquid's (0) then the vapour's (1). A single phase takes its label's
+  place, the other NaN, so the vapour's composition is always the same
+  column of the arrays. An answer with two liquids, which M6's D9 names
+  liquid and liquid2, or with three phases, has no place in the layout, so
+  it is `REFLUX_POINT_MORE_PHASES`, its reason naming the phases, until ABI 2
+  (M6's D14 as settled in step 7). The whole's
   H, S and V are its phases', summed in the flash's order, as
   `flowsheet.Stream` sums them.
 - **Held to the V API bit for bit.** `tools/capi_reference.v` computes a

@@ -6,6 +6,7 @@
 //     reflux fit reactions.toml [NAME] [--json fit.json] [--csv residuals.csv]
 //     reflux kinetics check FILE [T P NAME=y ...]
 //     reflux kinetics explain FILE T P NAME=y ...
+//     reflux water SPEC SPEC [--if97] [--json OUT]
 //     reflux demo [T P]
 //
 // From the source, `v run . solve testdata/flowsheets/reference.toml`. Its
@@ -93,6 +94,9 @@ fn run(args []string, mut c Console) int {
 		'kinetics' {
 			return kinetics_command(args[1..], mut c)
 		}
+		'water' {
+			return water_command(args[1..], mut c)
+		}
 		'version', '--version' {
 			c.say('reflux ${flowsheet.version()}')
 			return 0
@@ -102,8 +106,8 @@ fn run(args []string, mut c Console) int {
 			return 2
 		}
 		else {
-			hint := did_you_mean(command, ['solve', 'study', 'optimize', 'fit', 'kinetics', 'demo',
-				'version', 'help'])
+			hint := did_you_mean(command, ['solve', 'study', 'optimize', 'fit', 'kinetics', 'water',
+				'demo', 'version', 'help'])
 			c.complain('reflux: no command ${command}${hint}\n\n${usage}')
 			return 2
 		}

@@ -1,13 +1,17 @@
 # The report format
 
 `reflux solve plant.toml --json results.json` writes a flowsheet's results as
-JSON, and `--csv streams.csv` its streams as CSV. This is format 3 of the
+JSON, and `--csv streams.csv` its streams as CSV. This is format 5 of the
 JSON, and of the CSV, which is format 1's. It changes only with a new
 `format` number, so that what reads a report can rely on it. Format 2 (M9)
 adds a reactor's profile to its unit, a unit's warnings, an element balance
 where something reacts, and the failure `"reaction_failed"`. Format 3 (M8)
 adds the file's specs, each block's specs and their residuals, and the
-failure `"spec_not_met"`.
+failure `"spec_not_met"`. Format 4 (M6) adds `model`, how the fluid was
+built, and a phase `"liquid2"`, so that a stream may have three phases.
+Format 5 (M5b) adds each phase's viscosity, thermal conductivity and
+surface tension, with why any is missing, and `model.transport`, how they
+were had.
 
 - **Every number is SI:** K, Pa, mol/s, kg/s, m³/s, J/mol, J/(mol·K), m³/mol
   and W.
@@ -36,12 +40,13 @@ table = pd.read_csv("streams.csv", index_col="stream")
 
 | Key | |
 |---|---|
-| `format` | 3. |
+| `format` | 5. |
 | `reflux` | The version of reflux that wrote it. |
 | `file` | The flowsheet file, as the command line named it. |
 | `status` | `"solved"` or `"failed"`. |
 | `error` | Why it failed, or `null`. |
 | `components` | The components. Empty if the file didn't load. |
+| `model` | How the fluid was built, or `null` if the file didn't load (format 4). |
 | `streams` | Every stream: the feeds, then each unit's outlets, unit by unit. Empty on a failure. |
 | `units` | Every unit, in the file's order. Empty on a failure. |
 | `solver` | What it was solved with, or `null` if the file didn't load. |
@@ -59,6 +64,53 @@ table = pd.read_csv("streams.csv", index_col="stream")
 | `compound` | As the database does. |
 | `molar_mass` | kg/mol. |
 
+### `model`
+
+How the file's fluid was built (M6's D13): an equation of state, or a γ–φ
+fluid, with each pair's parameters and where they came from.
+
+| Key | |
+|---|---|
+| `equation` | The equation of state, `"PR"` and so on, or `""` for a γ–φ fluid. |
+| `liquid` | A γ–φ fluid's activity model, `"NRTL"` and so on, or `""`. |
+| `vapour` | A γ–φ fluid's vapour, `"ideal gas"` or an equation, or `""`. |
+| `poynting` | Whether a γ–φ liquid has the Poynting correction; `false` for an equation of state. |
+| `solutes` | A γ–φ fluid's Henry's-law solutes, by the file's names. |
+| `pairs` | Each pair of components the model has parameters for, in the file's order: an equation of state's kᵢⱼ, every pair; a binary activity model's, every pair of solvents. UNIFAC has none, its parameters being its groups'. |
+| `notes` | Where other values came from: an α not the equation's own, a vapour pressure from its Antoine record, a gas's Henry's constant from IAPWS. |
+| `warnings` | What the answers should be read with: a pair with no parameters, made ideal by `missing = "ideal"`. `reflux solve` prints them. |
+| `transport` | How each phase's transport is had (format 5, M5b's D16). |
+
+### `model.pairs[]`
+
+| Key | |
+|---|---|
+| `a` | The pair's first component, by the file's name: its parameters with `b` come first. |
+| `b` | The second. |
+| `parameters` | Each as `{ name, text }`: `kij`, a number; `tau_ab`, `tau_ba` and NRTL's `alpha`, or Wilson's `lambda_ab` and `lambda_ba`, each an expression in T as the file would write it. A bank's is in its own form: NRTL's `"792.8020 K / (1.98721*T)"` is A₁₂ in cal/mol over DECHEMA's R. |
+| `source` | Where they came from: a bank's line and its comment, such as `"nrtl.ipd line 180: Methanol/Water p61 1/1a"`, the DECHEMA volume and page; `"the file"`; `"none listed: 0"` for a kᵢⱼ; or `"none listed: an ideal pair"`, `"none listed: no residual interaction"` for UNIQUAC. |
+
+### `model.transport`
+
+How each phase's viscosity, thermal conductivity and surface tension are
+had: from each compound's correlations by mixing rules, or for water by
+IAPWS-95 or IF97, IAPWS's own ([design.md](design.md), "Transport of
+mixtures"). Nothing in a solve uses them: they're worked out for the report,
+after it.
+
+| Key | |
+|---|---|
+| `methods` | How each property is had, for which phases. |
+| `pairs` | Each pair of components' Grunberg–Nissan G, which a liquid's viscosity takes, in the file's order, as `model.pairs[]` with one parameter, `G`, an expression in T as the file wrote it, or `"0"`. Its `source` is `"the file"` (`[[transport.pairs]]`, file format 5), or `"none listed: 0"`. Empty for one compound and for water's own. |
+
+### `model.transport.methods[]`
+
+| Key | |
+|---|---|
+| `property` | `"viscosity"`, `"thermal_conductivity"` or `"surface_tension"`. |
+| `phase` | `"vapour"`, `"liquid"` (which is `"liquid2"`'s too) or `"any"`. |
+| `method` | The method, in words, with its source: `"Wilke's rule on each compound's vapour viscosity, times Lucas's (1980) high-pressure factor …"`. |
+
 ### `streams[]`
 
 | Key | |
@@ -68,7 +120,7 @@ table = pd.read_csv("streams.csv", index_col="stream")
 | `to` | The unit it enters, or `null` for a product. |
 | `T` | K. |
 | `P` | Pa. |
-| `vapour_fraction` | The share of the moles in the less dense phase, or with one phase, 1 if it's labelled vapour and 0 if liquid. |
+| `vapour_fraction` | The vapour's share of the moles, 0 with no vapour: a liquid, or two (M6's D9). |
 | `molar_flow` | mol/s. |
 | `mass_flow` | kg/s. |
 | `volume_flow` | m³/s, at the stream's T and P. |
@@ -89,12 +141,24 @@ composition it was given. So it has fractions and a phase though its flows are
 
 | Key | |
 |---|---|
-| `phase` | `"vapour"` or `"liquid"`, as the flash labels it by the phase identification parameter. |
+| `phase` | `"vapour"`, `"liquid"` or `"liquid2"`, as the flash labels it (M6's D9): by the phase identification parameter for an equation of state, at most one vapour, and of two liquids the denser `"liquid2"`. A stream may have up to three phases. Report format 4 (M6 step 9) makes `"liquid2"` its own. |
 | `fraction` | Its share of the stream's moles. |
 | `mole_fractions` | |
 | `H` | J/mol of the phase. |
 | `S` | J/(mol·K). |
 | `V` | m³/mol. |
+| `viscosity` | Pa·s, or `null` (format 5). |
+| `thermal_conductivity` | W/(m·K), or `null`. |
+| `surface_tension` | N/m, a liquid's; `null` for a vapour. |
+| `transport_notes` | Why each `null` but a vapour's surface tension, each reason once with the properties it's for, such as `"no viscosity, thermal conductivity or surface tension: Methane, above its Tc, is 0.287043 of the liquid's moles, more than 0.1 (D9)"`; then the compounds a liquid's rules left out, and the values taken beyond their correlations' fitted ranges. Numbers in a note are to 6 significant figures. |
+
+Each value is at the stream's T and P and the phase's composition and
+volume: a mixture's by the rules in `model.transport`, which take a phase
+whose every compound is above its Tc as a gas whatever its label, and leave
+a compound above its Tc out of a liquid when such compounds are at most 10%
+of its moles (D9 in [m5b-plan.md](m5b-plan.md)), the rest renormalised; a
+liquid with more has none. A stream as a whole has none: its phases' μ and
+λ don't mix into one that means anything.
 
 ### `units[]`
 
@@ -107,7 +171,7 @@ composition it was given. So it has fractions and a phase though its flows are
 | `energy` | Its duty or work. |
 | `balance` | How far it closes its balances, on the inlets it was calculated from. Where an inlet is a tear, those are a pass behind the stream in `streams`, by no more than `tol`. |
 | `profile` | A PFR's state along it, or `null` for a unit without one. |
-| `warnings` | What its results should be read with, though they stand, each a sentence: a conversion reactor's outlet past equilibrium, say, with its Q/K. Empty for most units. The text report lists them under the unit table. |
+| `warnings` | What its results should be read with, though they stand, each a sentence: a conversion reactor's outlet past equilibrium, say, with its Q/K, or a flash drum's liquid outlet of two liquids. Empty for most units. The text report lists them under the unit table. |
 
 ### `units[].energy[]`
 
@@ -197,7 +261,8 @@ has it.
 ## What it prints
 
 `reflux solve` prints how the flowsheet was solved, each spec's value, a
-stream table, and each unit's duty and work, in K, bar, mol/s, kg/s, kJ/mol
+γ–φ fluid's model and its warnings, a stream table, and each unit's duty and
+work, in K, bar, mol/s, kg/s, kJ/mol
 and kW, to 5 significant figures. `--trace` adds every pass of every loop,
 and each spec's residual at every evaluation. These are for reading, and
 their layout may change. The JSON is for programs.
@@ -369,7 +434,7 @@ mean T is reported back as A and Eₐ.
 | `status` | `"fitted"`; or `"failed"`, with `reason`, or `error` if the file didn't load. |
 | `error` | Why the file didn't load, as the solve's `error`, or `null`. |
 | `reason` | Why there's no fit, or `""`. |
-| `kind` | `"rates"`, rate constants to rates, or `"vle"`, kᵢⱼ to bubble points. |
+| `kind` | `"rates"`, rate constants to rates, or `"vle"`, kᵢⱼ or an activity model's pairs to bubble points. |
 | `data` | The data's file, as the fit names it. |
 | `parameters` | Each parameter, as below, in the fit's order. |
 | `correlation` | The parameters' correlations, a row each, in the file's form. |
@@ -411,6 +476,48 @@ and `weighted`. `reflux fit` prints each parameter in the file's unit with
 its standard error and interval, their correlations, and the fitted
 constants as the file writes them.
 
+## The water report
+
+`reflux water T=450degC P=40bar --json water.json` writes one state of water
+(M5a's D13): a format of its own, format 1, which changes only with a new
+number. Every number is SI, per kg on IAPWS's reference (u = s = 0 for the
+liquid at the triple point), and per mole by IAPWS's molar mass,
+18.015268 g/mol. A property a state hasn't (a mixture's cp, a viscosity
+outside its correlation's range) is left out.
+
+| Key | |
+|---|---|
+| `format` | 1. |
+| `reflux` | The version of reflux that wrote it. |
+| `formulation` | `"IAPWS-95"` or `"IAPWS-IF97"`. |
+| `reference` | The reference of h, s and u, as a sentence. |
+| `given` | The two SPECs, as typed: `name` (`T`, `P`, `h`, `s`, `x` or `rho`), `text` (the value as typed) and `value` (in SI, per kg). |
+| `T`, `P` | K, Pa. |
+| `phase` | `"liquid"`, `"vapour"`, `"supercritical"`, `"saturated liquid"`, `"saturated vapour"`, or `"liquid and vapour"` for a wet state. |
+| `x` | The vapour's mass fraction, at a saturated or wet state; else left out. |
+| `region` | IF97's region (4 for a saturated or wet state); left out by IAPWS-95. |
+| `per_kg` | The state's properties per kg, as below; a wet state's are the mixture's. |
+| `per_mole` | The same per mole: `rho` (mol/m³), `v` (m³/mol), `h`, `s`, `u`, `cv`, `cp`; no `w`, `mu` or `lambda`. |
+| `liquid`, `vapour` | A wet state's saturated phases, each as `per_kg`; else left out. |
+| `sigma` | The surface tension at T, N/m, at a saturated or wet state; else left out. |
+| `notes` | What the state should be read with: a metastable state below the triple point, a transport property's range. |
+
+#### `per_kg`, `liquid`, `vapour`
+
+| Key | |
+|---|---|
+| `rho` | kg/m³. |
+| `v` | m³/kg. |
+| `h`, `u` | J/kg. |
+| `s`, `cv`, `cp` | J/(kg·K). |
+| `w` | The speed of sound, m/s. |
+| `mu` | The viscosity, Pa·s (R12-08; on IF97 its industrial form). |
+| `lambda` | The thermal conductivity, W/(m·K) (R15-11; on IF97 its industrial form). |
+
+`reflux water` prints the same, rounded to seven figures: one phase per kg
+and per mole, or a wet state's liquid, vapour and mixture per kg and the
+mixture per mole, then σ and any notes.
+
 ## Exit status
 
 | Status | |
@@ -431,3 +538,9 @@ written; and 2 for a wrong command.
 `reflux fit` exits 0 with a fit; 1 when its file didn't load or has no
 fits, when the fit failed, or when a report couldn't be written; and 2 for a
 wrong command, `--workers` included.
+
+`reflux water` exits 0 with a state; 1 when water has no state there, or
+the formulation none (outside its range, above the melting pressure of
+ice, no saturation above the critical point), or a report couldn't be
+written; and 2 for a wrong command, a pair of SPECs that doesn't fix one
+state included.

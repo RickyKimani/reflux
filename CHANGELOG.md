@@ -37,6 +37,319 @@ From 0.2.0 on:
    the entry, and the full check passes. Then it prints the tag command.
 3. Tag on `main`, and push the tag.
 
+## [0.7.0]
+
+Transport of mixtures, and IF97 behind the flash: the roadmap's M5b. Every
+phase of every stream now reports its viscosity and thermal conductivity,
+and a liquid its surface tension, from each compound's ChemSep correlations
+by mixing rules, with pressure corrections for dense gases and compressed
+liquids, or why it has none; water by IAPWS-IF97 goes through every flash
+but TV and UV, in a flowsheet file and its Rankine cycle; and a phase's
+transport comes from C and Python. The methods were chosen against measured
+mixtures from NIST's ThermoML archive, whose 27 sets are recorded with each
+alternative's deviations beside reflux's; DWSIM 9's transport is
+reproduced from its own formulas state by state, every difference put down
+to its methods. Like 0.6.0, it's a source release
+(`v -prod -cc gcc -o reflux .`).
+
+### Added
+
+- **Transport of mixtures** (`transport`): a gas's viscosity by Wilke's rule
+  times Lucas's (1980) high-pressure factor, taken against its value at
+  zero pressure; its conductivity by Mason and Saxena's rule plus Stiel and
+  Thodos' dense-gas residual; a liquid's viscosity by Grunberg and Nissan's
+  rule with each pair's G (0 unless a file gives it) and Lucas's (1981)
+  compressed-liquid factor; its conductivity by Li's rule with Missenard's
+  factor; its surface tension by Winterfeld, Scriven and Davis. A compound
+  above its Tc is left out of a liquid up to 10% of its moles, and a phase
+  whose every compound is above its Tc takes the gas's methods. A value is
+  a correlation's, never an estimate in place of a missing one.
+- **Water's own transport** in a stream of water by IAPWS-95 (R12-08,
+  R15-11, R1-76) or IF97 (their industrial forms).
+- **Report format 5:** each phase's `viscosity`, `thermal_conductivity` and
+  `surface_tension`, a number or null, and `transport_notes` (why each null,
+  the compounds a liquid left out, the values beyond their correlations'
+  fitted ranges); `model.transport`, each method and every pair's G with
+  its source. The CSV and the printed table are unchanged.
+- **IF97 behind the flash** (`water.If97Phases`): IF97's region map as a
+  phase model, its saturation region 4's own (through the new optional
+  `thermo.Saturates`, which the flash's paths for one compound take), its
+  range IF97's (`thermo.NoState`), its H and S IF97's on reflux's reference.
+- **File format 5:** `[model] equation = "IF97"` (water alone), and
+  `[[transport.pairs]]`, a liquid pair's Grunberg–Nissan G as an expression
+  in T. Formats 1 to 4 read as before.
+- **A golden flowsheet,** `rankine_if97.json`: M5a's Rankine cycle on IF97
+  (`testdata/flowsheets/rankine_if97.toml`), within 4.9e-7 J/kg of IF97's
+  own functions worked through the same unit models, and DWSIM 9's Steam
+  Tables cycle by state.
+- **`reflux_transport`** in the C API and **`Fluid.transport`** in Python: a
+  phase's three values at many points, each with a status of its own
+  (`REFLUX_POINT_NO_VALUE`, new); bit for bit the V API's. The ABI version
+  stays 1.
+- **Speed** (docs/benchmarks.md): a phase's transport in 2.8 to 8.7 µs with
+  gcc `-prod`, 3.4 to 22 times DWSIM 9's own functions and 11 to 21 times
+  thermo's from Python; an IF97 PT flash in 1.3 µs and a PH flash in 26 µs,
+  eight and seven times faster than IAPWS-95's.
+
+### Changed
+
+- **The golden flowsheets' reports** were written again, all nine
+  (`reference.json`, `every_unit.json`, `no_recycle.json`,
+  `interlocking.json`, `saturated_loop.json`, `decanter.json`,
+  `rankine.json`, and `reactors/reformer.json` and
+  `reactors/methanol.json`), in report format 5 and for this version. With
+  each phase's transport and `model.transport` taken out, each is its
+  format-4 report value for value: no other number moved.
+- **Wilke's rule moved** from `reactors` to `transport` (`transport.Wilke`,
+  `transport.WilkeAt`; `components.wilke` builds it); the PFR's every
+  answer keeps its bits.
+- **A fits file reads format 5,** leaving `[transport]` to the flowsheet.
+- **Water's transport range messages** give T and ρ to 6 significant
+  figures, as transport's notes do, so that a report's notes read the same
+  from every compiler.
+
+### Fixed
+
+- **IF97's backward functions** (`water.if97`, 0.6.0's): a T within
+  rounding of a closed bracket's root no longer halves the bracket without
+  end ("T not found", met at 25 MPa just below 273.16 K's h), and a value
+  within rounding above region 2's top at 1073.15 K and above 50 MPa is
+  region 2's, not region 5's search, which has no state there (it gave
+  1072.9 K at 100 MPa).
+
+## [0.6.0] — 2026-11-27
+
+Water and steam: the roadmap's M5a. reflux now has water by IAPWS-95, the
+scientific formulation, through every flash, in a flowsheet and from Python,
+and by IAPWS-IF97 with its region-3 supplements as steam-table functions;
+water's viscosity, thermal conductivity and surface tension by IAPWS's
+releases; and a steam table on the command line, `reflux water`. Every
+verification table IAPWS publishes for what it implements is reproduced to
+its printed digits, and DWSIM 9's two water packages are held to it state
+by state, every difference explained (its Steam Tables package fails
+silently in IF97's region 3 and 5, and above 25 MPa in its PH flash). It
+begins with a fix to reflux's gas constant. Like 0.5.0, it's a source
+release (`v -prod -cc gcc -o reflux .`).
+
+### Added
+
+- **Water by IAPWS-95** (`water`): IAPWS R6-95(2018) as a `thermo.Model`,
+  with its own gas constant so that its tables match, through every flash,
+  in a flowsheet file (format 4's `[model] equation = "IAPWS-95"`, water
+  alone) and from the C API and Python (`REFLUX_IAPWS95`,
+  `Database.fluid("IAPWS-95", ["water"])`). Its model has no state below
+  251.165 K.
+- **IAPWS-IF97** (`water.if97`), with its region-3 supplements SR3-03 and
+  SR5-05, as steam-table functions from (p, T), (p, h), (p, s), (T, x) and
+  (p, x), each backward answer finished on its basic equation.
+- **Water's transport** (`water`): R12-08's viscosity and R15-11's thermal
+  conductivity with their critical enhancements on IAPWS-95, their
+  industrial forms on IF97, and R1-76's surface tension.
+- **`reflux water`**: a steam table on the command line, a state from two of
+  T, P, h, s, x and ρ with units, by IAPWS-95 or IF97 (`--if97`), per kg and
+  per mole on IAPWS's reference, as a table and as JSON (the water report,
+  format 1).
+- **A golden flowsheet**, `rankine.json`: a Rankine cycle on IAPWS-95
+  (`testdata/flowsheets/rankine.toml`), held against a hand calculation from
+  the `iapws` package's states to 1.8e-10 kJ/kg, and against DWSIM 9's same
+  cycle on its CoolProp package to 3.7e-7 kJ/kg, its PH flash's tolerance.
+- **Speed** (docs/benchmarks.md): an IAPWS-95 PT flash takes 17.5 µs and a
+  PH flash 251 µs, IF97's (p, T) 0.7 µs and (p, h) 5.5 µs, with gcc
+  `-prod`; 470 to 1400 times faster than DWSIM 9's water packages, and
+  1.4 to 3 times CoolProp's AbstractState from Python.
+- **IF97's states carry (∂ρ/∂p)_T** (`water.if97.State.drhodp`), which
+  R15-11's industrial thermal conductivity needs.
+
+### Changed
+
+- **A pure component's PH and PS flash above 1.01 Pc** no longer looks for
+  a saturation temperature, which can't exist there and took the
+  vapour-fraction flash 8 ms to fail for IAPWS-95's water at 30 MPa. Every
+  answer is the same, bit for bit (1,680 pure PH and PS flashes of 40
+  compounds by PR and water by IAPWS-95, from 0.5 Pc to 3 Pc); the flash
+  is 30 times faster there.
+- **`Database.fluid` in Python** takes `kij=None` by default: ChemSep's
+  kᵢⱼ for a cubic, as before, and none for IAPWS-95, which refuses one.
+
+- **The golden flowsheets' reports** were written again, all eight
+  (`reference.json`, `every_unit.json`, `no_recycle.json`,
+  `interlocking.json`, `saturated_loop.json`, `decanter.json`, and
+  `reactors/reformer.json` and `reactors/methanol.json`), for the gas
+  constant above and for this version. Each number moved by at most 3.2e-11
+  of itself, beyond the balances' own rounding; no label, warning, pass or
+  step count changed. The reformer's PFR takes its 472 steps at volumes up
+  to 7.9e-8 of themselves away, and its outlet moves by 2e-11.
+
+### Fixed
+
+- **reflux has one gas constant,** N_A·k_B = 8.31446261815324 J/(mol·K),
+  the 2019 SI's exact value, in `quantity.molar_gas_constant`.
+  `thermo.r_gas` and `activity.r_gas` were 8.314462618, that value rounded,
+  1.84e-11 below the R that expressions, the kinetics and the fits used,
+  though their comment called it exact; a Gibbs reactor and a PFR used
+  both. They are now the one constant, as `kinetics.gas_constant` and an
+  expression's `R` are. An answer that depends on R moves by about that
+  fraction, and no more, except where a flash refuses at the edge of
+  converging: at five of the flash robustness sweep's 10,000 states, cold
+  mixtures of five to ten heavy compounds, the refusal's reason moves
+  between a fourth phase and a three-phase split that doesn't converge.
+  The sweep has 4 states not solved, from 5, and none unexplained.
+- **A phase leaving a split of three reaches 0** (`numeric.multiphase_rr`).
+  The step that took a leaving phase to its bound left a residue of about
+  β·ε, so the phase shrank by ε a step; where Newton's steps were long, as
+  for two components in three phases, its step underflowed to 0 after
+  about 20 and the flash refused, saying Q fell no further. Water and
+  1-butanol a step from their heteroazeotrope's T did so once the gas
+  constant above moved them there. The phase that bounds the step now goes
+  to 0 exactly; no golden result and no outcome of the flash sweep moves.
+
+## [0.5.0] — 2026-11-25
+
+Activity models and liquid–liquid equilibrium: the roadmap's M6. reflux now
+flashes the liquids a cubic describes badly, polar and hydrogen-bonding
+mixtures, by Wilson, NRTL, UNIQUAC and three UNIFACs on ChemSep's
+parameters, with Henry's law for gases above their critical point; and it
+finds up to three phases, two liquids and a vapour, for any model, Peng–
+Robinson's included. A flowsheet takes an activity model in format 4, with
+a decanter to separate the liquids. NRTL and UNIQUAC parameters can be
+fitted to data, checked first for Gibbs–Duhem consistency. Like 0.4.0, it's
+a source release (`v -prod -cc gcc -o reflux .`).
+
+### Added
+
+- **Activity models** (`activity`): Wilson, NRTL, UNIQUAC, and UNIFAC in
+  its original form for VLE, its LLE table (Magnussen et al.) and Dortmund's
+  modification. Each gives ln γ with its T-derivatives and its composition
+  derivatives exactly, from one formula over doubles and forward jets, and
+  holds Gibbs–Duhem by construction; a pure component's γ is exactly 1. Each
+  answers finitely or refuses, saying why.
+- **ChemSep's banks and tables,** vendored byte for byte: `nrtl.ipd`,
+  `uniquac.ipd`, `wilson.ipd`, `henrys_law.ipd` and the three UNIFAC
+  tables with their extensions. A bank's A is in cal/mol over DECHEMA's R,
+  1.98721, which it was fitted with. The UNIFAC files contradict themselves
+  in eight places, repaired by their own evidence, and DDBST's published
+  tables settle 26 typos; every repair and every difference from `thermo`'s
+  copy is listed in [data-quality.md](docs/data-quality.md).
+- **The γ–φ fluid** (`components.Database.gamma_phi`, `thermo.GammaPhi`): a
+  liquid of fugacity xᵢγᵢPᵢˢᵃᵗφᵢˢᵃᵗ with the Poynting correction, each
+  compound's vapour pressure and density from its component file; the
+  vapour the ideal gas or a cubic. Its enthalpy, entropy and heat capacity
+  come from the same fugacities, so a pure liquid's latent heat is
+  Clapeyron's and a drum's duty agrees with its phase equilibrium. It
+  matches `thermo`'s `GibbsExcessLiquid` to 4.7e-13 in ln φ.
+- **Henry's law:** a gas above its critical point in a liquid is a solute,
+  with its Henry's constant mixed over the solvents. In water, a gas
+  IAPWS's guideline G7-04 covers (14 gases) takes IAPWS's form and
+  constants; others take ChemSep's bank. A compound above its Tc with
+  neither is refused, by name.
+- **Flashes on any phase model:** `flash` takes a `thermo.PhaseModel`, a
+  phase at (T, P, n), which an equation of state gives by its volume roots
+  and a γ–φ fluid by its liquid and vapour. PT, PH, PS, bubble and dew
+  points and the vapour-fraction flashes work on both, and
+  `flash.azeotrope_t` and `azeotrope_p` find a model's azeotrope.
+- **Three phases:** a PT, PH or PS flash finds up to three phases,
+  stage-wise, each phase shown stable against every trial
+  (`flash.max_phases`). The fractions come from Michelsen's multiphase
+  Rachford–Rice (`numeric.multiphase_rr`), then Newton on G over every
+  phase. A fourth phase, or three liquids, is refused with its reason. It
+  matches `thermo`'s `FlashVLN` to 1.9e-13 in the fractions.
+- **Phase labels:** each phase is vapour, liquid or liquid2, in order of
+  mass density: an equation of state's by its phase identification
+  parameter, a γ–φ fluid's by the model that made it; at most one vapour,
+  and of two liquids the denser liquid2.
+- **Flowsheet file format 4** ([flowsheet-format.md](docs/flowsheet-format.md)):
+  `[model]` may give `liquid`, an activity model, with `vapour`, `poynting`,
+  `henry`, `missing` and `[[model.pairs]]`, each pair's parameters typed as
+  expressions with units (`tau_ab = "3317.08 J/mol / (R*T)"`). A pair the
+  bank lacks is refused by name, or made ideal by `missing = "ideal"`, with
+  a warning. Formats 1 to 3 read as before.
+- **The decanter,** a flash drum with outlets for the vapour and the light
+  and heavy liquids. A flash drum sends two liquids out of its liquid port,
+  and warns that it does.
+- **Report format 4:** `model`, how the fluid was built, each pair's
+  parameters with their source (a bank's line and its DECHEMA reference,
+  the file, or none listed) and any warnings; and a phase `"liquid2"`.
+- **Published data and the point test:** `fit.point_test`, Fredenslund et
+  al.'s test of a binary's VLE data for Gibbs–Duhem consistency. The models
+  are held against data sets from NIST's ThermoML archive
+  (`testdata/m6_published.json`): methanol–water and ethanol–water VLE at
+  1 atm, water–1-butanol's LLE and heteroazeotrope, and a ternary LLE, each
+  model's deviations recorded.
+- **Fitting NRTL and UNIQUAC:** a fit's `A[a, b]`, a pair's energy in J/mol,
+  and `alpha[a, b]`, on bubble points, written back as `[[model.pairs]]`.
+  The fits match SciPy's with `thermo`'s models to 1.5e-6 of their standard
+  errors.
+- **Compared with DWSIM 9** (`testdata/m6_dwsim.json`), by state, every
+  difference explained: its NRTL and UNIFACs are reflux's to 1.7e-9; its
+  Poynting term loses its sign below the vapour pressure; its UNIQUAC for
+  methanol–water mixes two records; its Wilson takes other volumes and R;
+  its UNIFAC-LL is its VLE UNIFAC with wrong group fractions; its default
+  three-phase flash is right, two of its others aren't.
+- **Speed** ([benchmarks.md](docs/benchmarks.md)): an NRTL flash of
+  methanol–water in 75 µs, against 1.3 ms in `thermo` and 10.5 ms in DWSIM;
+  half the time of reflux's own Peng–Robinson flash.
+
+### Changed
+
+- **A liquid–liquid split by an equation of state is liquid and liquid2.**
+  Until now the less dense phase of any split was the vapour. By the phase
+  identification parameter, 2,289 of the flash robustness sweep's 3,344
+  Peng–Robinson splits are two liquids, and a few near critical points are
+  too. `flash.FlashResult.beta` is the vapour's fraction, 0 with none.
+- **The C API refuses two liquids,** as it refuses three phases:
+  `REFLUX_POINT_MORE_PHASES`, with the phases named in its reason. Its
+  layout of one liquid and one vapour can't hold them; γ–φ fluids and three
+  phases come to it with M10b, as ABI 2. So the Python package's natural-gas
+  map has 125 points of 6,480 refused near the critical point, where it had
+  answers. The ABI version is still 1.
+- **The report is format 4.** It has `model`, and a phase may be
+  `"liquid2"`.
+- **The V API,** as 0.x allows:
+  - `flash` takes a `thermo.PhaseModel` where it took a `thermo.Model`;
+    `thermo.by_roots(model)` makes any `Model` one, and `tv` and `uv` still
+    take a `Model`;
+  - `thermo.Fluid.model` is a `PhaseModel`, and `Fluid.helmholtz()` gives
+    its `Model` where it has one;
+  - `thermo.PhaseLabel` has `liquid2`, and a `FlashResult` may have three
+    phases;
+  - `flash.Failure.more_phases` is a fourth phase, three liquids, or more
+    phases than a two-phase flash can give;
+  - `flowsheet.Loaded` has `model`, and `flowsheet.FitFile` the γ–φ
+    fluid's setup;
+  - there's a new module, `activity`.
+- **The reactors and the equilibrium refuse a γ–φ fluid,** saying they work
+  in one phase by an equation of state.
+- **The golden flowsheets' reports** were written again, all seven
+  (`reference.json`, `every_unit.json`, `no_recycle.json`,
+  `interlocking.json`, `saturated_loop.json`, and `reactors/reformer.json`
+  and `reactors/methanol.json`), in report format 4 and for this version.
+  Each gains `model`. No number in them moved, nor any phase's label.
+  `decanter.json` is new.
+
+### Fixed
+
+- **PH and PS took a NaN energy balance as met.** A balance that isn't a
+  number is now unmet.
+- **`numeric.newton` dropped a system's reason** when it refused at its
+  start; it now gives it.
+
+### Known limitations
+
+- **No γ–φ fluids or three phases from Python or the C API** until M10b,
+  ABI 2; two liquids are refused there too.
+- **A γ–φ fluid's vapour-fraction flashes, TV and UV** keep two phases:
+  a bubble point whose liquid would split is refused, and TV and UV refuse a
+  γ–φ fluid and three phases.
+- **Reactors work in one phase,** on an equation of state.
+- **No electrolytes, Gᴱ mixing rules or associating vapours** (Hayden and
+  O'Connell's); a Henry's-law solute's γ* is 1.
+- **The Wilson and UNIQUAC banks' R** is inferred to be DECHEMA's, as
+  NRTL's is shown to be.
+- **A fit of parameters the data don't determine,** NRTL's α with both
+  energies on one isobaric binary, says so in its interval, or stops at its
+  residuals' rounding, which differs by platform.
+- **Windows and Linux,** with V 0.5.2 (eab77e7).
+
 ## [0.4.0] — 2026-11-18
 
 Specifications, sensitivity studies, optimisation and fitting: the roadmap's

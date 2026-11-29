@@ -143,7 +143,7 @@ struct PhaseProps {
 fn phase_props(f thermo.Fluid, root thermo.Root, t f64, p f64, z []f64) !PhaseProps {
 	check_tp(t, p)!
 	check_z(z)!
-	st := thermo.solve_tp(f.model, t, p, z, root) or {
+	st := f.model.phase(t, p, z, root) or {
 		return point_error(point_no_volume_root, err.msg())
 	}
 	pr := f.props(st)
@@ -162,7 +162,7 @@ fn phase_props(f thermo.Fluid, root thermo.Root, t f64, p f64, z []f64) !PhasePr
 	return PhaseProps{
 		values: values
 		ln_phi: st.ln_phi
-		phase:  if thermo.phase_label(f.model, st) == .liquid { liquid } else { vapor }
+		phase:  if f.model.phase_label(st) == .liquid { liquid } else { vapor }
 	}
 }
 
@@ -246,18 +246,21 @@ fn check_points(n i64, arrays []voidptr, names []string) !Points {
 	return Points{n}
 }
 
-// pure_model is a cubic's j'th compound alone, with its own α: what its
-// vapour pressure is computed from.
-fn pure_model(m thermo.Model, j int) !thermo.Cubic {
+// pure_model is a cubic's j'th compound alone, with its own α, or a pure
+// fluid's own model (IAPWS-95's): what its vapour pressure is computed from.
+fn pure_model(m thermo.Model, j int) !thermo.Model {
 	if m is thermo.Cubic {
 		return thermo.new_cubic(m.kind, [m.comps[j]], alphas: [m.alphas[j]])!
 	}
-	return error('vapour pressure is for cubic equations of state')
+	if m.components().len == 1 {
+		return m
+	}
+	return error('vapour pressure is for a pure fluid or a cubic equation of state')
 }
 
 // saturation is one point of reflux_psat.
-fn saturation(pure thermo.Cubic, t f64) !f64 {
-	c := pure.comps[0]
+fn saturation(pure thermo.Model, t f64) !f64 {
+	c := pure.components()[0]
 	check_t(t)!
 	if t >= c.tc {
 		return point_error(point_supercritical, '${c.name}: T = ${t} K is at or above its Tc, ${c.tc} K, so it has no vapour pressure')
@@ -284,9 +287,8 @@ pub fn reflux_psat(fluid i64, component i32, n i64, t &f64, out &f64, status &i3
 	check_points(n, [voidptr(t), out, status], ['t', 'out', 'status']) or {
 		return failed(err, buf, buf_len)
 	}
-	pure := pure_model(s.fluid.model, int(component)) or {
-		return fail(data_error, buf, buf_len, err.msg())
-	}
+	eos := s.fluid.helmholtz() or { return fail(data_error, buf, buf_len, err.msg()) }
+	pure := pure_model(eos, int(component)) or { return fail(data_error, buf, buf_len, err.msg()) }
 	mut reasons := Reasons{}
 	for i in 0 .. int(n) {
 		ps := saturation(pure, unsafe { t[i] }) or {

@@ -18,8 +18,8 @@ def _frozen(values):
 
 
 class Fluid:
-    """A cubic equation of state over compounds from a Database: make one with
-    Database.fluid. Its compounds' constants and kᵢⱼ are read-only arrays, in
+    """An equation of state over compounds from a Database, a cubic or
+    IAPWS-95's water: make one with Database.fluid. Its compounds' constants and kᵢⱼ are read-only arrays, in
     SI, and setup says how it was built.
 
     Close it with close(), or use it in a `with` block; otherwise it's freed
@@ -158,6 +158,20 @@ class Fluid:
     def dew_t(self, P, z=None):
         """The dew-point temperature at P: flash_pvf at beta 1."""
         return self.flash_pvf(P, 1.0, z)
+
+    def transport(self, T, P, z=None, *, phase="liquid"):
+        """A phase's viscosity (Pa·s), thermal conductivity (W/(m·K)) and
+        surface tension (N/m) at many points: a Transport of arrays, each
+        value with its own status (M5b).
+
+        T (K), P (Pa) and z broadcast as for props. phase is "liquid" or
+        "vapor" (or a Phase): the phase at that label's volume root, the
+        smallest volume for a liquid, the largest for a vapour, taken by
+        the liquid's methods or the gas's. A cubic fluid's are its compounds'
+        correlations by mixing rules, IAPWS-95 water's IAPWS's.
+        """
+        from .points import transport
+        return transport(self, T, P, z, phase)
 
     def psat(self, T, compound=None):
         """Vapour pressures (Pa) at temperatures T (K): a Saturation, with each

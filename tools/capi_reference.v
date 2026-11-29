@@ -21,6 +21,7 @@ import numeric
 import os
 import strings
 import thermo
+import transport
 
 // A fluid of the reference set, as the Python side builds it again.
 struct FluidCase {
@@ -59,6 +60,14 @@ const fluids = [
 		overrides: [['methane', 'nitrogen']]
 		ks:        [0.03]
 	},
+	// Water by IAPWS-95 (M5a's D16): no α, no kᵢⱼ. 200 K and 150 K are below
+	// its model's states, so its refusals come through too.
+	FluidCase{
+		equation: 'IAPWS-95'
+		names:    ['water']
+		alpha:    'equation'
+		kij:      false
+	},
 ]
 
 const equations = {
@@ -75,6 +84,7 @@ const supercritical = 7
 const not_finite = 8
 const no_volume_root = 3
 const no_convergence = 2
+const no_value = 9
 
 fn status_of(e IError) int {
 	if e is flash.FlashError {
@@ -143,14 +153,14 @@ fn props_point(f thermo.Fluid, root thermo.Root, t f64, p f64, z []f64) string {
 	mut values := nans(11)
 	mut ln_phi := nans(nc)
 	mut phase := -1
-	if st := thermo.solve_tp(f.model, t, p, z, root) {
+	if st := f.model.phase(t, p, z, root) {
 		pr := f.props(st)
 		n := numeric.sum(z)
 		v := [st.z, st.v / n, pr.h / n, pr.s / n, pr.g / n, pr.u / n, pr.a / n, pr.cp / n, pr.cv / n,
 			pr.w, pr.mu_jt]
 		if all_finite(v) && all_finite(st.ln_phi) {
 			values, ln_phi = v.clone(), st.ln_phi.clone()
-			phase = if thermo.phase_label(f.model, st) == .liquid { 0 } else { 1 }
+			phase = if f.model.phase_label(st) == .liquid { 0 } else { 1 }
 		} else {
 			status = not_finite
 		}
@@ -160,10 +170,17 @@ fn props_point(f thermo.Fluid, root thermo.Root, t f64, p f64, z []f64) string {
 	return '{"root": "${root}", "t": ${bits(t)}, "p": ${bits(p)}, "z": ${bits_list(z)}, "status": ${status}, "values": ${bits_list(values)}, "ln_phi": ${bits_list(ln_phi)}, "phase": ${phase}}'
 }
 
-fn psat_point(m thermo.Cubic, j int, t f64) string {
-	pure := thermo.new_cubic(m.kind, [m.comps[j]], alphas: [m.alphas[j]]) or { panic(err) }
+fn psat_point(m thermo.Model, j int, t f64) string {
+	// A cubic's compound alone, with its α; a pure fluid's own model.
+	pure := if m is thermo.Cubic {
+		thermo.Model(thermo.new_cubic(m.kind, [m.comps[j]], alphas: [m.alphas[j]]) or {
+			panic(err)
+		})
+	} else {
+		m
+	}
 	mut status, mut p := ok, math.nan()
-	if t >= m.comps[j].tc {
+	if t >= m.components()[j].tc {
 		status = supercritical
 	} else {
 		p = thermo.saturation_pressure(pure, t) or {
@@ -174,7 +191,7 @@ fn psat_point(m thermo.Cubic, j int, t f64) string {
 	return '{"component": ${j}, "t": ${bits(t)}, "status": ${status}, "p": ${bits(p)}}'
 }
 
-fn stability_point(m thermo.Model, t f64, p f64, z []f64) string {
+fn stability_point(m thermo.PhaseModel, t f64, p f64, z []f64) string {
 	st := flash.stability(m, t, p, z) or {
 		return '{"t": ${bits(t)}, "p": ${bits(p)}, "z": ${bits_list(z)}, "status": ${status_of(err)}, "stable": -1, "tm": ${bits(math.nan())}, "w": ${bits_list(nans(z.len))}}'
 	}
@@ -188,6 +205,33 @@ fn stability_point(m thermo.Model, t f64, p f64, z []f64) string {
 	tm, w := if best < 0 { 0.0, z.map(it / total) } else { st.trials[best].tm, st.trials[best].w }
 	stable := if st.stable { 1 } else { 0 }
 	return '{"t": ${bits(t)}, "p": ${bits(p)}, "z": ${bits_list(z)}, "status": ${ok}, "stable": ${stable}, "tm": ${bits(tm)}, "w": ${bits_list(w)}}'
+}
+
+// transport_point is one point of reflux_transport (M5b's D17): the phase at
+// its label's volume root, the setup's transport model there, each value
+// with its status, and the point's reasons, but a vapour's surface
+// tension's.
+fn transport_point(f thermo.Fluid, tm transport.Model, label thermo.PhaseLabel, t f64, p f64, z []f64) string {
+	mut values := nans(3)
+	mut statuses := [no_value, no_value, no_value]
+	mut reason := ''
+	root := if label == .vapor { thermo.Root.vapor } else { thermo.Root.liquid }
+	if st := f.model.phase(t, p, z, root) {
+		n := numeric.sum(z)
+		tr := tm.phase(label, t, p, z.map(it / n), st.v / n)
+		for k, r in [tr.viscosity, tr.conductivity, tr.surface_tension] {
+			if r.ok() {
+				values[k] = r.value
+				statuses[k] = ok
+			}
+		}
+		reason = tr.reasons(label).join('; ')
+	} else {
+		statuses = [no_volume_root, no_volume_root, no_volume_root]
+		reason = err.msg()
+	}
+	name := if label == .vapor { 'vapor' } else { 'liquid' }
+	return '{"label": "${name}", "t": ${bits(t)}, "p": ${bits(p)}, "z": ${bits_list(z)}, "status": ${statuses}, "values": ${bits_list(values)}, "reason": ${quote(reason)}}'
 }
 
 // FlashPoint is one point of reflux_flash, and with an answer the PT values
@@ -206,7 +250,7 @@ fn run_flash(spec string, f thermo.Fluid, a f64, b f64, z []f64) !flash.FlashRes
 		'pt' { flash.pt(f.model, a, b, z)! }
 		'ph' { flash.ph(f, a, b, z)! }
 		'ps' { flash.ps(f, a, b, z)! }
-		'tv' { flash.tv(f.model, a, b, z)! }
+		'tv' { flash.tv(f.helmholtz()!, a, b, z)! }
 		'uv' { flash.uv(f, a, b, z)! }
 		'tvf' { flash.tvf(f.model, a, b, z)! }
 		else { flash.pvf(f.model, a, b, z)! }
@@ -222,6 +266,11 @@ fn flash_point(spec string, f thermo.Fluid, a f64, b f64, z []f64) FlashPoint {
 		}
 	}
 	r := run_flash(spec, f, a, b, z) or { return failed(status_of(err)) }
+	// The C API's layout has a liquid and a vapour: two liquids or three
+	// phases are MORE_PHASES there until ABI 2 (M6's D14), so here too.
+	if r.phases.len > 2 || r.phases.any(it.label == .liquid2) {
+		return failed(int(flash.Failure.more_phases) + 1)
+	}
 	mut phase := [nans(4), nans(4)]
 	mut x := [nans(nc), nans(nc)]
 	mut h, mut s, mut v := 0.0, 0.0, 0.0
@@ -267,13 +316,17 @@ fn fluid_json(db components.Database, fc FluidCase) !string {
 	} else {
 		components.AlphaChoice.equation
 	}
-	s := db.setup(equations[fc.equation] or { thermo.CubicKind.pr }, cas,
-		alpha:     alpha
-		kij:       fc.kij
-		overrides: overrides
-	)!
+	s := if fc.equation == 'IAPWS-95' {
+		db.iapws95(fc.names[0])!
+	} else {
+		db.setup(equations[fc.equation] or { thermo.CubicKind.pr }, cas,
+			alpha:     alpha
+			kij:       fc.kij
+			overrides: overrides
+		)!
+	}
 	f := s.fluid
-	m := f.model as thermo.Cubic
+	m := f.helmholtz()!
 	nc := cas.len
 	mut props := []string{}
 	mut stab := []string{}
@@ -319,6 +372,20 @@ fn fluid_json(db components.Database, fc FluidCase) !string {
 		}
 	}
 	flashes << flash_point('pt', f, 300.0, 1e-300, z).json
+	tm := s.transport()!
+	mut moved := []string{}
+	for label in [thermo.PhaseLabel.liquid, .vapor] {
+		for zz in feeds(nc) {
+			for t in ts {
+				for p in ps {
+					moved << transport_point(f, tm, label, t, p, zz)
+				}
+			}
+		}
+		// Beyond every method's range, and no volume root.
+		moved << transport_point(f, tm, label, 1e10, 1e5, feeds(nc)[0])
+		moved << transport_point(f, tm, label, 300.0, 1e-300, feeds(nc)[0])
+	}
 	mut fields := []string{}
 	fields << '"equation": ${quote(fc.equation)}'
 	fields << '"names": [${fc.names.map(quote(it)).join(', ')}]'
@@ -331,6 +398,7 @@ fn fluid_json(db components.Database, fc FluidCase) !string {
 	fields << '"psat": [\n    ${psat.join(',\n    ')}]'
 	fields << '"stability": [\n    ${stab.join(',\n    ')}]'
 	fields << '"flash": [\n    ${flashes.join(',\n    ')}]'
+	fields << '"transport": [\n    ${moved.join(',\n    ')}]'
 	return '{\n  ${fields.join(',\n  ')}\n}'
 }
 

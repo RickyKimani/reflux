@@ -20,13 +20,421 @@ before they're written. He works on Windows with nushell. His Go package
 
 Keep this section current: update it whenever a step is committed.
 
+- **M5b (transport of mixtures, IF97 behind the flash) is done,** merged
+  in PR #11 (`9b9d2e0`), its exit review at the end of its plan, built on
+  branch `claude/dazzling-lehmann-3ad069` from `main` at v0.6.0
+  (`a1d1b91`), in the worktree `.claude/worktrees/dazzling-lehmann-3ad069`.
+  Its plan, `docs/m5b-plan.md`, was approved on 2026-11-27 as drafted:
+  criteria 1–12, decisions D1–D22, steps 0–13 in four bundles, A (1–4,
+  transport), B (5–6, IF97 behind the flash), C (7–8, file format 5,
+  report format 5, Python), D (9–13, data, DWSIM, speed, release, review).
+  The plan and step 0's spikes are committed at `5c49cfd`.
+  - Step 0 (`spike/transport/`): DWSIM 9.0.5's mixture transport
+    reproduced from its own code to 2e-16 (a mole-mean liquid viscosity,
+    Jossi–Stiel–Thodos at every density, its second liquid given the
+    first's μ and λ); the candidates against ThermoML's measured mixtures,
+    which chose each method (Lucas's factor 2.3–2.8% on dense hydrocarbon
+    gases against JST's 8–12%); ChemSep's water within 2% of IAPWS's; IF97's
+    regions 1 and 2 up to 5.4e-5 RT apart on region 4's line, hence D13.
+  - **Bundle A (steps 1–4) is done, not committed:** the `transport`
+    module (each compound's values, Wilke's rule moved from `reactors` with
+    its bits, Mason–Saxena, Lucas's factor, Stiel–Thodos, Grunberg–Nissan,
+    Li with Missenard, Winterfeld–Scriven–Davis, a phase's transport by
+    D9), `components/transport.v`, `water.Transport95`, data-quality.md's
+    transport section, `tools/gen_m5b_transport.py` and
+    `testdata/m5b_transport.json`. Every transport correlation `chemicals`'
+    within 2.8e-16 of its terms; each method within 1.3e-15 of `chemicals`
+    or mpmath; 272 seeded phases with values or reasons. Planted mistakes:
+    41, 38 caught, 1 after a test was added, 2 explained. The full tcc
+    check passed (142 test files).
+  - **Bundle B (steps 5–6, IF97 behind the flash) is done, not
+    committed:** `water.If97Phases` (a `thermo.PhaseModel`: the region map,
+    each side's equation across the line, residuals against region 2's
+    ideal gas as a `thermo.Polynomial` Cp, `TransportIf97`),
+    `thermo.Saturates` and `thermo.NoState`, the flash's `own_line` for a
+    pure model's own saturation line, its step back for a phase model,
+    `Database.if97`. The phases are IF97's states (h 1.2e-10 J/mol); region
+    4 to the bit; PH and PS within 3e-11·T of IF97's own but on region
+    boundaries. D14 and criterion 7 amended, approved on 2026-11-28: no new Cp form;
+    on B13 and at 1073.15 K one h has two T (up to 58.7 mK). Found and
+    fixed in IF97 (M5a's): a closed bracket's endless halving, region 5
+    reached above 50 MPa, a search's probe past the range's edge. M5a's
+    trace, with IAPWS-95 water added, 86,408 lines the same bytes before
+    and after; planted mistakes 31, all caught, 2 after a test was added.
+    The full tcc check passed (143 test files).
+  - **Bundle C (steps 7–8, the file, the reports, Python) is done, not
+    committed:** file format 5 (`equation = "IF97"`, `[[transport.pairs]]`
+    with Grunberg–Nissan G as expressions), report format 5 (each phase's
+    μ, λ and σ or null with `transport_notes`, `model.transport`),
+    `Loaded.transport`, `testdata/flowsheets/rankine_if97.toml` and its
+    golden; `reflux_transport` (a status per value, `REFLUX_POINT_NO_VALUE`,
+    ABI still 1), `Fluid.transport`. The nine goldens, transport taken out,
+    are their format-4 selves value for value; the IF97 cycle is IF97's by
+    hand (4.9e-7 J/kg at worst) and DWSIM's Steam Tables' by state. Found:
+    json2 knows a type by its short name, and a smart-cast spread into an
+    interface variable copies garbage (both in v-for-go). Planted mistakes
+    39: 38 caught, 1 after a test was added, 1 explained.
+    `tools/python.vsh test` passed (94). The full tcc check ran 145 test
+    files: 144 passed, and `reactors/flowsheet_test.v` (the report still at
+    format 4) passed alone once fixed; fmt, vet, build and smoke by hand.
+  - **Bundle D (steps 9–13) is done, not committed:**
+    `tools/gen_m5b_published.py`, `testdata/m5b_published.json` (27 ThermoML
+    sets, 1,662 points, two new nonaqueous liquids; M5b's deviations in
+    `transport/published_test.v`, 89 numbers that can't grow, each
+    alternative's beside them); `tools/gen_m5b_dwsim.py`,
+    `testdata/m5b_dwsim.json` (DWSIM's PR and NRTL packages at ten states,
+    every number its formulas' to 4.7e-16, its data the files', every
+    difference the methods', 35 held signed in `transport/dwsim_test.v`);
+    `tools/bench_m5b.v`, `tools/gen_m5b_bench.py`, `testdata/m5b_bench.json`,
+    `benchmarks/m5b.v` (a phase's transport 3.4–22× DWSIM's own functions);
+    v.mod and the package at 0.7.0, its CHANGELOG entry undated, the ten
+    goldens written again (only the version moved); docs and the exit
+    review. Found: DWSIM's σ order-dependent with a compound above its Tc,
+    that compound's μ taken with its Henry's constant in water, its
+    CoolProp package's water CoolProp's (not ChemSep's, as step 0 read),
+    and the mass-fraction basis beating D6's on four liquid sets (for the
+    owner). Planted mistakes 10, all caught (one only once step 10's
+    differences were held two-sided). The full tcc check passed (148
+    test files).
+  - Committed at `7b8f117` (all four bundles), PR #11, CI passed (all
+    eight checks), merged into `main` as `9b9d2e0`; 0.7.0's date and tag
+    wait. After it, from the owner's copy of Poling et al. (5th ed.,
+    kept out of the repository): criterion 3's worked examples and the
+    mixing rules' (`transport/poling_test.v`, nine examples, each to its
+    printed figures, every gap the book's rounding or slips, shown);
+    `transport.lucas_mixture` out of `lucas_factor`, the same bits; the
+    book's Eq. 9-6.7 has 6.990, so Cantera's 0.6990 is the slip; the 5th
+    edition has neither Li's rule nor Winterfeld–Scriven–Davis. Planted
+    mistakes 14, all caught. Not committed.
+  - Found, for the owner: 622 usable liquid viscosities (not 637); 49
+    compounds with no dipole moment, so no gas viscosity with one.
 - **M0 to M4, M10a, M9 and M8 are done** and merged into `main` (PRs #1 to
   #7).
   `docs/roadmap.md` has every milestone (M0–M14) and its exit criteria.
   Each milestone's plan, `docs/mN-plan.md`, ends with its exit review, and
   each finished step there has its write-up: the record of what it did.
+- **M5a (water and steam) is done,** merged in PR #10 (`4bf65d5`) and
+  released as v0.6.0, with its exit review at the end of its plan; built on
+  branch `m5a-water`, from
+  `main` at v0.4.0. `main` (M6, v0.5.0, and the gas constant's fix that
+  begins 0.6.0) was merged into it before bundle C, at the owner's word on
+  2026-11-26, to meet M6's seam and format 4 before steps 7 and 8. Its plan,
+  `docs/m5-plan.md`, was approved on 2026-11-24 as drafted: exit criteria
+  1–12, decisions D1–D18 and steps 0–12, ending in the release `main` has
+  begun, 0.6.0 (D17). Its "With M6" section has the merge, what broke and
+  how it was put right.
+  - D1 splits the roadmap's M5: M5a is IAPWS-95 as a `thermo.Model`, IF97
+    with its region-3 supplements as steam-table functions, water's
+    transport by IAPWS, `equation = "IAPWS-95"` in the file, `reflux water`
+    and IAPWS-95 in the C API; M5b is mixtures' transport and IF97 behind
+    the flash on M6's seam. CoolProp isn't linked, only a fixture source.
+  - **Step 0 is done** (`spike/water/`, Python, porting `thermo`'s solvers
+    line for line):
+    - IAPWS-95's isotherms inside the dome have spurious roots with Gibbs
+      energies up to 1e19 RT too low (910 of 2,508 grid states), so the
+      stable root is only ever chosen between the two physical branches'.
+      The generic solvers mostly do that, but the vapour start p/RT landed
+      in the loops (300 K, 42 MPa gave 322 kg/m³), the liquid walk returned
+      an artificial vmin as a root, and near Tc each solver could return the
+      other branch's root. D7: an optional interface (IAPWS-95's alone)
+      splitting the branches at ρc below Tc (a vapour-start bound by SR1-86's
+      ρ'' too, which step 2 found redundant and took out), a liquid walk that
+      must reach p, and a bracketed start for
+      `saturation_pressure` (which failed from 646 K, and now converges to
+      0.1 mK below Tc). A convexity guard, tried first, refused real liquid
+      roots at 251–260 K.
+    - IAPWS-95's R (8.314371357587) is carried in F (D4), so its tables
+      match exactly; water's ln φ is then about 1e-4, not 0, at low P.
+    - Table 5's 0/0 at δ = 1 is removable; only (Tc, ρc) is singular
+      (φʳ_ττ → −∞, D8). The `iapws` package is GPL-3.0: fixtures only (D10).
+    - DWSIM 9.0.5's CoolProp package is IAPWS-95 to 1e-9 kJ/kg; its Steam
+      Tables (IF97) returns h = s = −1 silently in region 3, has no region 5,
+      and its region-3 PH flash lands 1080 K off.
+  - The steps go in four bundles (the plan, below its step graph), allowed
+    on 2026-11-25: A, steps 1–2; B, 3–5; C, 6–8; D, 9–12. A full tcc check
+    ends A, C and D; B touches only `water`, which nothing imports yet, so
+    it runs `water`'s tests, fmt and vet instead.
+  - The version is set at the release, as the next on `main` then (D17):
+    0.6.0, whose CHANGELOG entry the gas constant's fix began, and M5a adds
+    to it.
+  - **Bundle A (steps 1 and 2) is done,** committed at `181e456`, its full
+    tcc check passed (108 test files), and amends D7 and D8, approved on
+    2026-11-26:
+    - Step 1: `thermo.PlanckEinstein`; the `water` module, IAPWS-95 as a
+      `Model` (`water.iapws95()`, coefficients transcribed from the release),
+      its ideal part, `water.fluid`, Table 3 (`props95`) and D6's constants
+      (`reference_offsets`). Tables 6 and 7 to their printed digits, by Table
+      3 and through `thermo`; φʳ within 18.3 ε·scale of mpmath at 291 points.
+      D8 amended: `Fluid.props`' w is NaN at (Tc, ρc) (Cp/Cv is ∞/∞ in the
+      cubics' formula, which stays).
+    - Step 2: `thermo.Branches` (`split`, `no_state`), the
+      liquid walk that must reach p, the bracketed Psat start, labels by the
+      split, and `flash.at_or_closer`, a search's step back from a T where
+      the model has no state (never for a cubic). Table 8 through `tvf`; Psat to 0.1 mK below Tc; every flash back
+      from 925 states. D7 amended: `min_volume` at δ = 4; no state below
+      251.165 K (the liquid's H falls with T there, and a vapour gave UV a
+      phantom); Π labelled liquid water vapour near its density maximum.
+    - Every cubic answer keeps its bits: an 83,563-line trace of the
+      sweep's mixtures and pure compounds through every flash, gcc `-prod`,
+      before and after (`spike/water/trace`).
+    - Found: the `iapws` package's densities are wrong at 640–647 K below a
+      few hundred Pa; a water flash costs about 0.06 s under tcc (step 10).
+  - **Bundle B (steps 3 to 5, IF97) is done** and committed, and amends
+    criterion 6, approved on 2026-11-27. `water`'s tests, fmt and vet ran,
+    not the full check (its exception, above).
+    - Step 3: `water.if97`, a submodule (D2 allowed it): the basic equations
+      of regions 1, 2 (and the metastable vapour), 3 and 5, region 4, B23
+      and B2bc, per kg on IAPWS's reference. Its 1,555 coefficients are
+      read from the three releases' PDFs by `tools/extract_if97.py` (their
+      plain text loses exponents and the supplements' digits); each equals
+      the `iapws` package's (`tools/gen_m5_if97.py`) but B23's n₅, which the
+      package has with an 8 dropped.
+    - Step 4: the backward equations as published (R7-97's, SR3-03's,
+      SR5-05's 26 subregions) and the steam-table functions from (p, T),
+      (p, h), (p, s), (T, x), (p, x), each answer finished on its basic
+      equation (T back to 3.6e-15, region 3's 4.4e-14); region 3's
+      saturated phases to 1 µK below Tc, each bracketed on its side of ρc.
+      Every verification table to its digits but SR5-05's Table 13's last
+      row, printed 0.53 units off its own equation; Tables 43 and 44
+      reproduced, maxima and RMS, but for a slip at 623.15 K in Table 44
+      (0.0046%, printed 0.0041%) and four maxima of Table 43 (0.4% of them).
+    - Step 5: IF97 against IAPWS-95 at 4,712 states, each difference within
+      R7-97's Figs. 3 to 6 but on the pseudo-critical ridge above the
+      critical triangle (30–40 MPa), where cp differs by up to 0.99% against
+      the figure's 0.5%: criterion 6 amended to report it apart.
+    - Found besides: the `iapws` package's region-3 mixtures are SR5-05's
+      unfinished densities (1% off at 22 MPa), and a NaN passed the first
+      tests' `> bound` checks (now `!(… <= bound)`).
+  - **Bundle C (steps 6 to 8) is done and committed,** and amends
+    criterion 9, approved on 2026-11-27. `tools/python.vsh test` passed
+    (88). The full tcc
+    check ran 136 test files: 135 passed, and `capi/capi_test.v`'s header
+    test, which didn't know `REFLUX_IAPWS95`, passed alone once it did;
+    fmt, vet, the build and the smoke runs then passed by hand. Planted
+    mistakes: 36, all caught, 4 after tests were added for them.
+    - Step 6: `water/transport.v`, R12-08's μ and R15-11's λ with their
+      critical enhancements on IAPWS-95, their industrial forms on IF97
+      (IF97's state gained (∂ρ/∂p)_T), R1-76's σ; every verification table
+      to its digits; the `iapws` package's 791 and 775 states to 6e-14 and
+      2.9e-11 (`tools/gen_m5_transport.py`). D11's ranges as read: from
+      250 K, to 1273.15 K, above it a dilute gas (ρ ≤ 0.01ρc).
+    - Step 7: format 4's `equation = "IAPWS-95"` (`Database.iapws95`), its
+      refusals at their lines; `testdata/flowsheets/rankine.toml`, a new
+      golden (`rankine.json`, named in 0.6.0's entry), within 1.8e-10 kJ/kg
+      of its hand calculation (`tools/gen_m5_rankine.py`); `reflux water`
+      (`water_command.v`), six pairs (criterion 9 amended: the other nine
+      refused with why), ice by R14-08's melting curves, the water report.
+    - Step 8: `REFLUX_IAPWS95` (4), `reflux_psat` on a pure fluid's own
+      model, `Database.fluid("IAPWS-95", ["water"])` (kij None by default),
+      the reference program's water, bit for bit.
+    - Found: the `iapws` package's (P, s) in the dome lands off the
+      saturation line (0.15 K, 0.94 kJ/kg at 10 kPa), and its (P, x) stops
+      1.5e-8 K high, so the hand calculation takes wet states by the lever
+      rule at its own Newton's Tsat.
+    - CI failed on bundle C's commit on Windows' gcc alone: `main`'s
+      `fn finite` clashed with MinGW's math.h. Renamed `json_number`
+      (`3b8f290`); CI passed, all four jobs (run 45984142988).
+  - **Bundle D (steps 9 to 12) is done,** committed at `499d032`, CI
+    passed on it, all four jobs (run 46032587308): M5a is finished, its
+    exit review at the end of its plan. The owner approved criteria 6 and 9
+    as amended on 2026-11-27. CI passed on the PR's tip, `7a0f3bb`, and it
+    merged into `main` as `4bf65d5`.
+  - Carried forward (in its review): M5b from `main` (mixtures' transport,
+    IF97 behind the flash); `reflux water`'s other pairs (two of h, s and
+    ρ); reports to DWSIM, the `iapws` package and V.
+    - Step 9: `tools/gen_m5_dwsim.py`, `testdata/m5_dwsim.json`: DWSIM's
+      CoolProp package is IAPWS-95 to 7.5e-7 kJ/kg, its PH flash 0.24–4%
+      off at four near-critical states; its Steam Tables package is IF97
+      where it answers, h = −1 in region 3 at 650 K, region 5 wrong, its PH
+      flash above 25 MPa returning 1729/2000/1525 K whatever h (Brent on its
+      own broken h, from its source); the Rankine cycle per kg to 3.7e-7.
+    - Step 10: `tools/bench_m5.v`, `tools/gen_m5_bench.py`,
+      `benchmarks/m5.v`: reflux 470–1400× DWSIM, 1.4–3× CoolProp from
+      Python. Found and fixed: a pure PH/PS flash asked pvf above Pc, 8 ms
+      to fail for water at 30 MPa; skipped above 1.01 Pc, the same bits
+      (1,680 pure flashes before and after), PH 2.8 ms to 251 µs.
+    - Step 11: 0.6.0's CHANGELOG entry written, undated; the release gate
+      refuses for the tree, the branch and the date alone.
+    - Step 12: docs, the roadmap (M5a done), and the exit review, which
+      added criterion 2's Maxwell relations and ln φ = Gʳ/RT on IAPWS-95.
+    - Planted mistakes: 6, all caught, 1 after a test was added. The full
+      tcc check passed (138 test files).
+- **M6 (activity models and liquid–liquid equilibrium) is done,** merged
+  in PR #8 (`28724c1`) and released as v0.5.0, with its exit review at the
+  end of its plan. Its plan, `docs/m6-plan.md`, was approved on 2026-11-18: exit
+  criteria 1–13, decisions D1–D20 and steps 0–15, ending in v0.5.0.
+  - **Step 0 is done** (committed at ea977c2), and amends D7 and criterion
+    8, both approved on 2026-11-18:
+    - The seam (`spike/seam`): `flash`'s PT flash behind a phase-model
+      interface gives the same bits at all 10,000 sweep points, and the same
+      time to the laptop's noise (median ratio 1.01).
+    - DWSIM (`docs/spike-dwsim-activity.md`): its NRTL is τ = A/(1.98721·T)
+      on ChemSep's banks to 4e-10, so the banks keep DECHEMA's R (D7),
+      confirmed for NRTL alone and inferred for UNIQUAC and Wilson. Its
+      activity packages take enthalpies from Lee–Kesler by default. Its
+      UNIQUAC for methanol–water is 0.28 off in ln γ (explained in step
+      12), and its three-phase flash seemed to miss NRTL's water–butanol
+      split (corrected in step 12: the feed was outside it).
+    - ThermoML (`spike/thermoml`) has a public search API and covers 2003
+      to 2019, with nothing for methanol–water alone. So criterion 8 takes
+      papers' tables where it has nothing.
+  - **Steps 1 to 3 are done,** built together at the owner's word
+    (committed at a70e0a9), and step 1 amends D7, approved on 2026-11-20.
+    - Step 1: twenty ChemSep files vendored (the NRTL, UNIQUAC, Wilson and
+      Henry's-law banks; each UNIFAC table with its extension), read in
+      `components/activity.v`. The UNIFAC files contradict themselves in
+      eight places (furfural's LLE subgroup on DMFA's main group, AC-CN's and
+      AC-Br's swapped, a row's 61 for 62, Dortmund's unnumbered 230 and its
+      `78 cy-CH2`), repaired by their own evidence; and DDBST's published
+      tables settle 26 typos (D7 as amended). Each table against thermo's
+      copy is in data-quality.md, every difference settled.
+    - Step 2: `numeric.Jet` (forward differentiation), `Expr.jet` (τ(T)'s
+      second derivative), and the `activity` module: Wilson, NRTL, UNIQUAC,
+      each formula written once over f64 and jets, so its T- and
+      composition derivatives are exact. Against mpmath at 40 digits: ln γ
+      1.9e-15, dn 4.9e-14 of its row; against thermo, its own rounding.
+    - Step 3: UNIFAC in three variants, a pure component's γ exactly 1.
+    - Found: `thermo.r_gas` is N_A·k_B rounded, 1.84e-11 short of exact
+      (made exact after M6, below); thermo's UNIQUAC divides by xᵢ.
+    - Corrected after them (the plan, below step 3): a refused T left its
+      parameters in the `Work` under the last T, so the next answer there
+      was wrong; the comparison's rounding rule passed 342.4 for 300 (no
+      count moved). D7 is amended, approved on 2026-11-22:
+      UNIQUAC's unlisted pair is "no residual interaction", not ideal, and
+      the banks' R is inferred for UNIQUAC and Wilson until step 12.
+    - Then `activity.eval` was made to answer finitely or refuse: Σx within
+      1e-12 of 1, G, τ, Λ and ψ normal doubles, every output asked for
+      finite. `numeric.Jet`'s log no longer loses ∂² below 1e-154. No
+      answer moved; newly refused only at 10 K and below.
+  - **Step 4, the seam, is done,** and amends D3, approved on 2026-11-23
+    (committed at e5c8055): `flash` takes a `thermo.PhaseModel`, a phase at
+    (T, P, n), which an equation of state gives by `thermo.by_roots` and
+    the γ–φ fluid gives itself.
+    - Every cubic answer keeps its bits (criterion 4): the plan has the
+      trace, the timings and what was compared.
+    - What needs F(T, V, n) asks `Fluid.helmholtz()`: TV and UV, the
+      reactors (D11, refused with why), equilibrium, Psat, a kij fit.
+    - Found: PH and PS took a NaN energy balance as met (fixed); V's `as`
+      to a type that can't be in the interface compiles and returns a zero
+      value (v-for-go); `numeric.newton` drops a model's reason at x0
+      (step 6's to pass on).
+  - **Steps 5 and 6 are done,** built together at the owner's word
+    (committed at 2871df2), and amend D4, D6 and criterion 3, approved on
+    2026-11-23.
+    - Step 5: `thermo.GammaPhi`, a γ–φ fluid behind the seam (a solvent by
+      γ, Pˢᵃᵗ, φˢᵃᵗ at the correlation's Pˢᵃᵗ and Poynting; a Henry's-law
+      solute by ln H mixed over the solvents with constants, γ* = 1),
+      calorics from its fugacities, a workspace per flash
+      (`thermo.Scoped`, `for_one_thread`); `Database.gamma_phi`;
+      `tdep.Correlation.jet`. Against `thermo`'s `GibbsExcessLiquid`, ln φ
+      to 4.7e-13, Cp to 3.6e-12, 7.9e-9 with φˢᵃᵗ; Henry's law in water and
+      in a mixed solvent.
+    - Step 6: the flashes on it (each split checked from scratch, against
+      `FlashVL` β to 6.7e-11), `flash.azeotrope_t` and `azeotrope_p`,
+      `numeric.newton`'s reason at x0, PH's step back from a refused T, and
+      PH and PS from Newton's own state where a PT flash at its T misses
+      the balance.
+    - Every cubic answer keeps its bits but 868 trace lines: 865 refusals
+      now with their reason, 3 refusals (one state's PH and PS) now its
+      verified answer.
+    - Found: ChemSep's hydrogen row in `henrys_law.ipd` is 5.9 times
+      Sander's compilation at 298 K, slope 920 K against 490; `thermo`
+      takes φˢᵃᵗ at its EOS's own Pˢᵃᵗ, and its solute's γ is the symmetric
+      one.
+  - **After step 6, Henry's constants by IAPWS,** at the owner's word to
+    choose what's best for hydrogen, and amends D6, approved on
+    2026-11-24: a gas in water that IAPWS's guideline covers
+    (G7-04, 14 gases) takes IAPWS's own form and constants, in place of the
+    bank's row. Against it, ChemSep's hydrogen is 5.95 times off at 298 K
+    (62 at 623 K), its neon 4.5e32, the other eleven within 12% at 298 K
+    (data-quality.md). Committed at 2648ebb.
+  - **Steps 7 and 8 are done,** built together at the owner's word
+    (committed at afb5cab). D9 and D14 are settled, approved on 2026-11-24 (by Π, 2,289
+    of M3's sweep's 3,344 PR splits are two liquids, now liquid and liquid2;
+    the C API refuses two liquids until ABI 2). D8 is amended, approved on
+    2026-11-24: Michelsen's multiphase Rachford–Rice (Q over β ≥ 0) in
+    place of Okuno's, Newton on G scaled by √n with each component's
+    dependent phase its largest holder, a new phase begun at 1% of the
+    feed, three liquids refused.
+    - Step 7: `flash/multi.v`, the stage-wise split to three phases,
+      `numeric.multiphase_rr`, D9's labels (`labelled`); against `FlashVLN`
+      on 17 NRTL and PR states to 1.9e-13, each checked from scratch.
+    - Step 8: PH and PS search again on verified flashes where the first
+      misses the balance; TV and UV refuse three phases; the drum sends both
+      liquids out of its liquid port; the C API and the sweep follow.
+    - The sweep: 303 three-phase answers, 856 fourth phases or three
+      liquids, 5 not solved (proved more than two, no convergence), 0
+      unexplained.
+    - From Python, D14 refuses 125 of the exit script's 6,480 map points
+      (near the natural gas's critical point), one of M3's 39 splits by
+      `thermo`, and the PT state of one TVF answer at 80.6 bar; their
+      tests hold each so.
+  - **Steps 9 to 11 are done,** built together at the owner's word
+    (committed at d8a1e0c). D12 is amended, approved on 2026-11-24:
+    Wilson's pairs are `lambda_ab` and `lambda_ba`.
+    - Step 9: format 4 (a γ–φ `[model]`: `liquid`, `vapour`, `poynting`,
+      `henry`, `missing`, `[[model.pairs]]` as expressions), the
+      `decanter` (vapour, light, heavy; one liquid by light), a drum's
+      two-liquid warning, report format 4's `model` (each pair's
+      parameters and source). Every golden report written again, no number
+      moved; `decanter.json` new.
+    - Step 10: the ThermoML archive has methanol–water inside other papers'
+      files after all (step 0 looked at two-compound files only):
+      `testdata/m6_published.json`, 11 VLE sets at 101.3 kPa, water–1-butanol
+      LLE and its heteroazeotrope, and a ternary LLE with p-xylene;
+      `fit.point_test` (Fredenslund et al.'s, two starts for Barker's
+      fit's two minima), 9 of 11 consistent; 74 model deviations recorded.
+    - Step 11: a fit's `A[a, b]` (J/mol) and `alpha[a, b]` on NRTL and
+      UNIQUAC, written back as `[[model.pairs]]`; against SciPy with
+      thermo's models to 1.5e-6 of the standard errors. The published
+      methanol–water set determines NRTL's two energies but not α nor
+      UNIQUAC's, so those fits are on drawn ethanol–water data.
+  - **Steps 12 and 13 are done,** built together (committed at 74787ff). No
+    decision amended.
+    - Step 12: DWSIM 9's activity packages by state
+      (`testdata/m6_dwsim.json`, `tools/gen_m6_dwsim.py`), every difference
+      explained, its γ worked out again from its own code where it isn't
+      reflux's: NRTL and both UNIFACs are reflux's to 1.7e-9; its Poynting
+      term has |P − Psat|; its methanol–water UNIQUAC mixes two records;
+      its Wilson takes R = 1.9872 and volumes from the density at 298.15 K;
+      its UNIFAC-LL is its VLE UNIFAC with wrong group fractions; its
+      default three-phase flash is right, InsideOut and GibbsMinimization
+      aren't. Four reports to make to DWSIM.
+    - Step 13: γ–φ flashes timed (`testdata/m6_bench.json`,
+      `tools/gen_m6_bench.py`, `tools/bench_m6.v`, `benchmarks/m6.v`):
+      NRTL's PT flash 75 µs in reflux, 1.3 ms in thermo, 10.5 ms in DWSIM;
+      half reflux's PR flash's time.
+    - CI failed on d8a1e0c's Ubuntu jobs (both): the test of NRTL's α fitted
+      where the data don't determine it, which stops at its rounding there
+      (a gradient test of 2.3e-10) and converges on Windows. The test now
+      takes either outcome; CI passed on 74787ff, all four jobs (run
+      45477152064).
+  - **Steps 14 and 15 are done,** built together (committed at f3fd1ca): M6
+    is finished, its exit review at the end of its plan, every criterion
+    met. CI passed on f3fd1ca (run 45496466774) and on the merge,
+    `28724c1` (run 45501449501).
+    - Step 14: v.mod and the package at 0.5.0; the CHANGELOG entry, undated
+      until the tag on `main` after the merge; all eight golden reports
+      written again, only the version moved. The release gate refuses for
+      the tree, the branch and the date alone.
+    - Step 15: the README, the roadmap (M6 done; C5, E4, H4's fits),
+      data-format.md (the activity banks), the V note (no tuples in an
+      array), and the criterion-by-criterion review: 317 planted mistakes,
+      294 caught, 6 deleted, 17 explained.
+    - Carried forward (in its review): the merge with `m5a-water`;
+      `thermo.r_gas` (done after M6, below); γ–φ and three phases from
+      Python (M10b, ABI 2); reports to DWSIM, `thermo`, ChemSep and V.
+  - The data is ChemSep LITE's own: `nrtl.ipd`, `uniquac.ipd`,
+    `wilson.ipd`, `henrys_law.ipd` and the UNIFAC tables, from
+    `%LOCALAPPDATA%\ChemSepL8v50\ipd`, under the same licence assumption as
+    `pr.ipd`.
+  - `thermo` 0.6.1 is the reference: its activity models,
+    `GibbsExcessLiquid` and `FlashVLN`. Experimental data come from NIST's
+    ThermoML archive.
+  - The roadmap gained Lee–Kesler–Plöcker in M12 on 2026-11-18,
+    committed at ea977c2 with the plan.
 - **M8 (specifications, sensitivity studies and optimisation) is done,**
-  merged in PR #7 (`44fb1c7`), with v0.4.0 dated on `main` and to be tagged.
+  merged in PR #7 (`44fb1c7`) and released as v0.4.0.
   Its plan, `docs/m8-plan.md`, was
   approved on 2026-11-16: exit criteria 1–13, decisions D1–D20 and steps
   0–16, ending in v0.4.0.
@@ -211,10 +619,11 @@ Keep this section current: update it whenever a step is committed.
     escape and a smart-cast interface's field inside `${}`; to `thermo`, its
     flash at a vapour fraction; to DWSIM, its two-inlet drum and its silent
     unit failures.
-- **Released:** v0.1.0 (M0 to M4), tagged on 2026-11-03 at `45d4ce6`, and
-  v0.2.0 (M10a), tagged on 2026-11-08, and v0.3.0 (M9), tagged on
-  2026-11-15, all on `main`: source releases, annotated tags, pushed.
-  v0.4.0 (M8) is dated 2026-11-18 on `main`, its tag still to come. The
+- **Released:** v0.1.0 (M0 to M4), tagged on 2026-11-03 at `45d4ce6`,
+  v0.2.0 (M10a), tagged on 2026-11-08, v0.3.0 (M9), tagged on 2026-11-15,
+  v0.4.0 (M8), tagged on 2026-11-18 at `18eb317`, v0.5.0 (M6), tagged
+  on 2026-11-25 at `862cd2c`, and v0.6.0 (M5a), tagged on 2026-11-27, all
+  on `main`: source releases, annotated tags, pushed. The
   next release starts with a new CHANGELOG entry and its version in `v.mod`
   and the package, and a changed golden report goes in that entry by name.
 - **`test_memory.py` was flaky on Ubuntu,** and M8's step 0 fixed it, now
@@ -449,13 +858,54 @@ Keep this section current: update it whenever a step is committed.
   - M10b (flowsheets from Python) follows; M5 to M8 build on M4.
 - **The owner's own benchmark,** for M8 and M9: a one-PFR methane steam
   reforming flowsheet, 15 to 18 s a solve in DWSIM, in `docs/roadmap.md`.
+- **One gas constant, after M6,** at the owner's word on 2026-11-25, on
+  branch `r-exact`, for its PR into `main`: R is `quantity.molar_gas_constant`,
+  N_A·k_B = 8.31446261815324, the SI's exact value, and `thermo.r_gas`,
+  `activity.r_gas`, `kinetics.gas_constant`, an expression's `R` and the
+  fits' are that one constant (`fit/gas_constant_test.v`). The first two
+  were 8.314462618, 1.84e-11 short, and a Gibbs reactor or PFR mixed both.
+  - It begins 0.6.0's CHANGELOG entry, with v.mod and the package at 0.6.0:
+    the next milestone adds to it.
+  - The eight golden reports moved by at most 3.2e-11 of each number (the
+    reformer's PFR step positions by 7.9e-8, the same 472 steps); no label,
+    warning, pass or step count changed.
+  - The flash sweep moved at five cold heavy mixtures whose three-phase
+    split is at the edge of converging: 4 not solved, from 5; 857 fourth
+    phases or three liquids, from 856; none unexplained.
+  - The full check then found an M6 bug: `numeric.multiphase_rr` left a
+    leaving phase at β·ε each step, not 0, until its step underflowed (20
+    steps, water–1-butanol by its heteroazeotrope, `published_test.v`).
+    The phase bounding the step now goes to exactly 0, held by a test on
+    the failing doubles; no golden or sweep outcome moved.
+  - Fixtures whose generators typed reflux's old R were made again on the
+    exact one: `m6_activity.json` (mpmath's Gᴱ, Hᴱ, Cpᴱ, by 1.84e-11),
+    `m6_unifac_tables.json`, `m1_coolprop_butane.json` (Sʳ's R ln Z),
+    `m1_thermo.json` and `m9_equilibrium.json` (no number moved). Two
+    Python tests typed it too.
+  - Tests that held old rounding: `gamma_phi_test.v` counted only nonzero
+    worsts, so its now-exact ∂P keys went missing (four limits tighten to
+    1e-13); a vdW Cvʳ difference held to an exact 0 (now its rounding,
+    ε|Uʳ|/h); the heater's sensitivity margin, its true error rounding
+    (floor 5, measured 10.6).
+- **The owner's CAT 1, an SMR–SOFC flowsheet,** offered on 2026-11-25 as a
+  reference flowsheet, goes into the next milestone's plan (the owner's
+  word), as a step. It has a Gibbs reformer, conversion reactors for the
+  fuel cell and afterburner, and a water recycle. A probe solved it to
+  within 0.3 kW of DWSIM's duties.
+  - Found: a conversion reactor warns that a complete combustion is past
+    equilibrium (Q/K infinite), a false alarm to fix in that step.
+  - The owner's DWSIM file and the paper stay out of the repository. Whether
+    the splitter takes a flow spec, as DWSIM's does, is the owner's to
+    decide.
 
 ## How we work
 
 - **Plan a milestone before coding it.** Research, then write
   `docs/mN-plan.md` with exit criteria, decisions (D1, D2, …) and steps. It
   needs the owner's approval before any code.
-- **One step at a time.** The owner says "Commit step N and start step N+1".
+- **Steps in bundles.** Related steps are built together by default, each
+  with its own write-up in the plan, and stop where a decision is the
+  owner's. The owner says when to commit and what to start next.
   - Commit only when asked, and push only when asked.
   - Open the PR into `main` only after the milestone's docs and exit review,
     and only when asked.
@@ -469,7 +919,14 @@ Keep this section current: update it whenever a step is committed.
   - updating `docs/design.md` (every formula the code uses), the README
     layout block, `testdata/README.md` (one row per fixture) and
     `docs/v-for-go.md` (V lessons);
-  - running the tcc check, and the gcc check in the background.
+  - at the end of a bundle, before its commit and only if V source
+    changed, one full tcc check. No local gcc check: CI runs both
+    compilers, the `-prod` build and the Python tests on Ubuntu and Windows
+    on every push, so its run is read after the push. Locally, gcc runs
+    only what tcc can't show: `tools/python.vsh test` when the C API or
+    what it calls changed, and a test that tcc and gcc may differ on.
+    Inside a bundle, and for a fix between bundles, run the touched tests
+    and their dependents, and the planted mistakes.
 - **Changing an approved decision** happens in the plan's table, marked
   "Amended in step N", and is flagged to the owner.
 
@@ -484,6 +941,7 @@ v run . solve testdata/flowsheets/reference.toml --json out.json   # the CLI (do
 v run . study testdata/flowsheets/methanol_study.toml              # a study: its points, and why an output has no value
 v run . optimize testdata/flowsheets/series.toml best              # an optimisation: its optimum, multipliers and iterates
 v run . fit testdata/m8_fit/ethylene.toml                          # a fit: each constant with its interval, written back
+v run . water T=450degC P=40bar [--if97] [--json out.json]         # a steam table: water at a state, by IAPWS-95 or IF97
 v run . demo                     # the demo; `v run . demo 300 2.5` sets T (K) and P (bar)
 v run tools/release.vsh          # the release gate: why this commit can't be tagged, or the tag commands
 v run tools/python.vsh test      # the C API's library (gcc), then the Python tests (uv, pytest)
@@ -498,8 +956,9 @@ REFLUX_FUZZ_SEED=3 REFLUX_FUZZ_CALLS=20000 v -cc gcc -prod test capi/fuzz_test.v
   program of its own. `check.vsh` runs up to 4 at once (V's runner would
   allow one per 8 GiB of RAM: one here), and builds with `-nocache` under
   gcc, where V 0.5.2's module cache made each build about three times
-  slower. Run the gcc check in the background, and don't edit or regenerate
-  anything it compiles or reads until it finishes.
+  slower: about an hour on this laptop by M6. Run any full check in the
+  background, and don't edit or regenerate anything it compiles or reads
+  until it finishes.
 - **CI** (`.github/workflows/ci.yml`) runs `check.vsh` on Ubuntu and Windows
   with both tcc and gcc. The gcc jobs also run `tools/python.vsh test`. V is
   pinned to the commit in `.v-version` (0.5.2, eab77e7).
@@ -546,6 +1005,24 @@ REFLUX_FUZZ_SEED=3 REFLUX_FUZZ_CALLS=20000 v -cc gcc -prod test capi/fuzz_test.v
     PYTHONIOENCODING=utf-8 uv run --python "C:/Users/Ricky/AppData/Roaming/uv/python/cpython-3.13.17-windows-x86_64-none/python.exe" tools/gen_m3_fixtures.py
     ```
 
+  - `tools/gen_m6_henry.py` (the `iapws` package) writes
+    `testdata/m6_henry_iapws.json`, IAPWS's Henry's constants for gases in
+    water; `tools/gen_m6_gamma_phi.py` (thermo, chemicals, mpmath, SciPy)
+    `testdata/m6_gamma_phi.json`, the γ–φ liquid, Henry's law and the
+    flashes against `thermo`.
+  - `tools/gen_m6_published.py` (SciPy) writes `testdata/m6_published.json`,
+    data sets fetched from the ThermoML archive by DOI (cached in
+    `$REFLUX_THERMOML_CACHE`), with each VLE set's point test;
+    `tools/gen_m6_fits.py` (thermo, SciPy, mpmath) `testdata/m6_fits.json`
+    and `testdata/m6_fit/*.csv`, SciPy's fits of NRTL's and UNIQUAC's pairs.
+  - `tools/gen_m6_dwsim.py` (DWSIM, about two minutes) writes
+    `testdata/m6_dwsim.json`, DWSIM's activity packages by state;
+    `tools/gen_m6_bench.py` (DWSIM, thermo and V, a few minutes)
+    `testdata/m6_bench.json`, the γ–φ timings, which can't reproduce byte
+    for byte. Then `v run tools/benchmarks.vsh` writes `docs/benchmarks.md`.
+  - `tools/gen_m6_activity.py` (thermo, mpmath) writes
+    `testdata/m6_activity.json`, the activity models on ChemSep's banks and
+    tables, and `testdata/m6_unifac_tables.json`, thermo's UNIFAC tables.
   - `tools/gen_m8_sensitivities.py` writes `testdata/m8_sensitivities.json`
     (mpmath only): a PFR's derivatives for M8's criterion 6.
   - `tools/gen_m8_hock_schittkowski.py` (SymPy and mpmath) writes
@@ -559,6 +1036,24 @@ REFLUX_FUZZ_SEED=3 REFLUX_FUZZ_CALLS=20000 v -cc gcc -prod test capi/fuzz_test.v
     `tools/gen_m8_bench.py` (DWSIM and V, about twenty minutes)
     `testdata/m8_bench.json`, step 14's timings, which can't reproduce byte
     for byte. Then `v run tools/benchmarks.vsh` writes `docs/benchmarks.md`.
+  - `tools/gen_m5_iapws95.py [coefficients derivatives states saturation]`
+    (iapws, CoolProp, mpmath) writes `testdata/m5_iapws95.json`, and
+    `tools/gen_m5_if97.py [coefficients states]` (iapws, with NumPy 2.2.6:
+    under 2.5.5 its region-3 (p, h) raises) `testdata/m5_if97.json`.
+  - `tools/gen_m5_transport.py` (iapws, NumPy 2.2.6) writes
+    `testdata/m5_transport.json`, the package's IAPWS-95 and IF97
+    transport at (T, P) states and σ; `tools/gen_m5_rankine.py` (iapws)
+    `testdata/m5_rankine.json`, the Rankine cycle by hand.
+  - `tools/gen_m5_dwsim.py` (DWSIM, about a minute) writes
+    `testdata/m5_dwsim.json`, DWSIM's two water packages by state and the
+    Rankine cycle on each; `tools/gen_m5_bench.py` (DWSIM, CoolProp 8.0.0,
+    iapws and V) `testdata/m5_bench.json`, step 10's timings, which can't
+    reproduce byte for byte. Then `v run tools/benchmarks.vsh` writes
+    `docs/benchmarks.md`.
+  - `tools/extract_if97.py R7-97.pdf SR3-03.pdf SR5-05.pdf` (PyMuPDF
+    1.24.14) writes `water/if97/coefficients*.v` from IAPWS's release PDFs,
+    which stay out of the repository; then `v fmt -w` them. Run it only to
+    check or redo the transcription: the files are its output, as checked.
   - `gen_m3_fixtures.py` takes the names of the fixtures to write (`thermo`,
     `stability`, `pip`, `rachford_rice`); with none, it writes them all.
   - A generator must reproduce its committed output byte for byte on the
@@ -645,6 +1140,21 @@ REFLUX_FUZZ_SEED=3 REFLUX_FUZZ_CALLS=20000 v -cc gcc -prod test capi/fuzz_test.v
     - A compressor's work differs from reflux's by 1e-5 to 5e-5 on DWSIM's
       own constants, scattered with T: its ideal-gas H and S, integrated
       approximately (M3).
+  - DWSIM's activity packages (M6 step 12, `docs/m6-plan.md`):
+    - Each is at its defaults an ideal-gas vapour, Poynting on, ChemSep's
+      liquid densities and Lee–Kesler enthalpies; its vapour pressures carry
+      the full ChemSep's constants, 5e-5 above ChemSep LITE's.
+    - Its Poynting term is exp(V·|P − Psat|/RT): below Psat it raises φ.
+    - Its UNIQUAC takes each ordered pair's τ's from that pair's own record,
+      and holds two inconsistent records for methanol–water.
+    - Its Wilson is (Vⱼ/Vᵢ)·exp(−A/(1.9872·T)), V from the liquid's density
+      at 298.15 K.
+    - Its UNIFAC-LL is its VLE UNIFAC (VLE groups, VLE a for most pairs),
+      each group fraction divided by the Q of the compound's Dortmund group
+      numbers read in the VLE table.
+    - Its three-phase flash: NestedLoops (the default) is right; InsideOut
+      adds a vapour where there's none; GibbsMinimization misses splits.
+      Its three-phase numbers move from run to run.
   - DWSIM's other reactors (M9 step 10):
     - The equilibrium reactor puts fugacities over 1 atm against K at
       1 bar. Its default tolerances, 0.01 and 1e-3, leave its answer up to
@@ -668,7 +1178,9 @@ The modules depend in one direction: `numeric` ← `tdep` ← `thermo` ←
 `components`. `quantity`, units of measure (M4) and M9's dimension algebra
 (compound units, exact rational exponents of kg, m, s, K, mol, A), depends
 on nothing, and so do `release`, the release gate's logic, and `chem`
-(M9), the elements, formulas and SMILES strings. `expr` (M9), the
+(M9), the elements, formulas and SMILES strings. `quantity` also holds
+reflux's one R, `quantity.molar_gas_constant`, which `thermo`, `activity`,
+`kinetics`, `expr` and `fit` take as theirs. `expr` (M9), the
 expression language, uses `quantity`, and has M8's dotted names for a
 flowsheet's variables; `kinetics` (M9), reactions, uses
 `chem`, `expr`, `quantity` and `thermo`, and its tests `components`.
@@ -679,6 +1191,22 @@ it, uses `kinetics`, `flash`, `thermo` and `numeric`, and its tests
 `reactors` (M9), the reactors as flowsheet units, uses `flowsheet`,
 `equilibrium`, `kinetics`, `components` (for the viscosity) and the rest;
 `main` gives `flowsheet.load` its makers.
+`water` (M5a) is water and steam: IAPWS-95 as a `thermo.Model` and water's
+transport, over `thermo`, `numeric` and its submodule `water.if97` (IF97 as
+steam-table functions, which uses only `math`); its tests use `flash`, and
+`flash`'s step-back test uses it, so `water` itself can't import `flash`.
+`components` builds IAPWS-95's fluid through it (`Database.iapws95`), and
+`main`'s `reflux water` uses it, `water.if97` and `flash`.
+`activity` (M6), liquid activity models, uses `numeric` and `expr`; `components`
+reads ChemSep's banks and UNIFAC tables into it and builds its models.
+`transport` (M5b), a phase's viscosity, thermal conductivity and surface
+tension, uses `tdep`, `thermo` and `quantity`, and knows nothing of
+component files: `components` builds its compounds (`transport_pure`,
+`mixture`, `Setup.transport`, `wilke`), `water` gives water's own through
+its `Model` (`water.Transport95`, `water.TransportIf97`), `reactors`' PFR
+takes its `Wilke` for Ergun's drop, `flowsheet` keeps a file's model for
+its report (`Loaded.transport`, report format 5) and `capi` serves it as
+`reflux_transport`. Its tests are external, so they import `components`.
 `components` uses `chem` for a compound's formula. `study` (M8) runs a file's studies
 and optimisations over `flowsheet`, the latter on `numeric.sqp`, and `main`
 uses it for `reflux study` and `reflux optimize`. `fit` (M8) fits a file's
@@ -705,8 +1233,37 @@ over the rest, built into a shared library for the Python package in
   - `Cubic.work()` (M8) is `solve_tp` for many states at no allocation: one
     volume function, boxed once, moved to each composition in place, with
     `solve_tp`'s bits. One per thread; the reactors' `Source` uses it.
-  - `Fluid` adds the ideal-gas part, for total properties.
-- **`flash` works for any `thermo.Model`** (D2).
+  - `Fluid` adds the ideal-gas part, for total properties. Its `model` is
+    a `PhaseModel` (M6's D3): never downcast it with `as`, which compiles
+    and returns zeros. Ask `helmholtz()` for the `Model`, then test that.
+  - A model may say what it knows of its isotherms' two branches through
+    the optional `Branches` (M5a's D7): a split volume between them, and
+    an isotherm with no state. The volume solvers keep to
+    them, and `phase_label` labels by the split. IAPWS-95 needs it (its
+    dome has spurious roots 1e19 RT below the real phase's); a cubic
+    doesn't have it, and its paths are unchanged.
+- **`water`** (M5a) holds IAPWS-95: `iapws95()`, the `Model`, F = n·ψ with
+  ψ = (R₉₅/R)φʳ + (R₉₅/R − 1) ln δ (D4: its own gas constant, so its tables
+  match); its ideal part as a `PlanckEinstein` Cp; `props95`, the release's
+  Table 3 on IAPWS's reference, and `reference_offsets`, the constants
+  between it and reflux's (D6). Below 251.165 K it has no state.
+- **`water.if97`** (M5a) is IAPWS-IF97 with SR3-03 and SR5-05, per kg on
+  IAPWS's reference: each basic and backward equation as published, and
+  `state_pt`, `state_ph`, `state_ps`, `state_tx`, `state_px`, which choose
+  the region, refuse what's outside the range (`If97Error`), and finish
+  each backward answer by Newton on its basic equation (D9). Region 3's
+  densities keep to their side of ρc below pc, as IAPWS-95's do.
+- **`water.If97Phases`** (M5b) is IF97 as a `thermo.PhaseModel`: the
+  region map's state, each side's equation across the line, residuals
+  against region 2's ideal gas (a `thermo.Polynomial` Cp), so a stream's H
+  and S are IF97's plus constants. Its saturation line is region 4's,
+  through the optional `thermo.Saturates`, which the flash's paths for one
+  compound take (`Path.own_line`); its range through `thermo.NoState`, for
+  the searches' step back. It has no F(T, V): TV and UV refuse it.
+- **`flash` works for any `thermo.PhaseModel`** (M6's D3): a phase at
+  (T, P, n) with ln φ, their derivatives, a label and residual properties.
+  `thermo.by_roots(model)` is any `Model` as one, and `tv` alone takes a
+  `Model` itself.
   - `stability` is Michelsen's tangent-plane test. Its trials are Wilson's
     vapour- and liquid-like ones plus a nearly pure phase of each component.
     Substitution with DEM is followed by a second-order finish in α = 2√W.
@@ -836,6 +1393,24 @@ over the rest, built into a shared library for the Python package in
     what Wilke's rule needs (`WilkeAt`), in the PFR.
   - A conversion may be an expression in T, bound in the kinetics' rate
     context with the file's definitions, evaluated at the outlet's T.
+- **`activity`** is M6's (D2): a liquid's activity coefficients at T and
+  mole fractions, knowing nothing of phases.
+  - `Model` is immutable and shared; each thread's `Work` keeps what
+    depends on T alone (τ, UNIFAC's ψ and pure-group terms) until T moves,
+    and nothing once a T is refused.
+  - `eval` returns what was asked for only if it's finite, and refuses a
+    composition that doesn't sum to 1 and a parameter that isn't a normal
+    double, so a caller normalises x first.
+  - Each formula is written once, generic over f64 and `numeric.Jet`, and
+    `eval` takes its T-derivatives from the parameters as jets and its
+    composition derivatives one xⱼ at a time, n·∂ln γᵢ/∂nⱼ = ∂ᵢⱼ − Σₖ xₖ∂ᵢₖ.
+  - A parameter is an expression in T (`Param`), its τ″ from `Expr.jet`.
+    ChemSep's banks are written with DECHEMA's R, `A K / (1.98721*T)`,
+    confirmed for NRTL's bank and inferred for the others (step 12).
+  - `components` reads the banks and UNIFAC tables (`load_pair_bank`,
+    `load_unifac`), repairing each self-contradiction and correcting the
+    published typos, all reported; `Database.nrtl`, `uniquac`, `wilson` and
+    `unifac` build the models.
 - **Units are SI inside** (K, Pa, m³, mol, J), with conversion only at the
   edges.
 - **No panics reach a caller.** Every failure is a typed error
@@ -871,6 +1446,8 @@ over the rest, built into a shared library for the Python package in
     scripts report it as NO BUILD.
   - A timeout must kill the whole process tree: killing `v` leaves the test
     program it started holding the pipes, and the script waits forever.
+- **A NaN passes `x > bound`:** write a bound as `assert x <= bound`, or
+  `if !(x <= bound)`. `math.max` carries a NaN through.
 - **Keep sensitive states exact.** Where a test state is sensitive to an
   ulp, store the exact double: build it from integers, for instance
   `(915 + k) * 1e4`.
@@ -918,6 +1495,9 @@ or a test:
   catches it), never a count of work. Count the work itself.
 - **A panic can't be caught.** There's no `recover`, so what a library might
   panic on must be kept from it: `toml.parse_text` on a `\u` escape, for one.
+- **Module `main`'s functions keep their C names,** unprefixed: one named
+  like a C library function (`finite`, in MinGW's `math.h`) builds under
+  tcc and fails under Windows' gcc. Build `main` with gcc when you add one.
 - **Module names:** not like a vlib module's. `benchmark` broke external
   tests, because V's test runner imports vlib's.
 - **Leftovers:** V can leave `.*.v3cc.*/` build folders next to a binary.
@@ -930,12 +1510,16 @@ or a test:
 - **`json2`** leaves a `none` field out unless it has `@[json_null]`, and
   writes a map's keys sorted, so anything ordered goes in an array. In
   0.5.2 `Any.arr()` is deprecated, an error under `-W`: use `as_array()`.
+  It knows a type by its short name: a struct named like another module's
+  type that it decodes breaks the decode (M5b's `transport.MethodUsed`).
 - **A `!` in a test function that doesn't return a Result** can turn a typed
   error into a `V panic` with no FAIL line, so a panic in a test's output
   isn't always a panic in the code.
 - **Inside `or {}`, `err` is the error,** even where a parameter is called
   `err`: name a C buffer parameter `buf`. And `T{...err, …}` on a smart-cast
-  `err` copies nothing: cast with `as` first, or name the fields.
+  `err` copies nothing: cast with `as` first, or name the fields. A
+  smart-cast interface value spread straight into an interface variable
+  (`m = T{...x, …}`) copies garbage: into a local first, or name them.
 - **A fixed array of structs inside another struct's zero value** skips the
   element type's field defaults. Named struct fields keep theirs.
 - **`v fmt -w` rewrites a file that doesn't parse,** and can drop lines.

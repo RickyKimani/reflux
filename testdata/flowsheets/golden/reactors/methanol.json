@@ -1,6 +1,6 @@
 {
-  "format": 3,
-  "reflux": "0.4.0",
+  "format": 5,
+  "reflux": "0.7.0",
   "file": "testdata/flowsheets/methanol.toml",
   "status": "solved",
   "error": null,
@@ -21,6 +21,114 @@
       "molar_mass": 0.0320419
     }
   ],
+  "model": {
+    "equation": "PR",
+    "liquid": "",
+    "vapour": "",
+    "poynting": false,
+    "solutes": [],
+    "pairs": [
+      {
+        "a": "carbon monoxide",
+        "b": "hydrogen",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0919"
+          }
+        ],
+        "source": "pr.ipd line 23: Hydrogen/Carbon Monoxide T=68.2-88.2K p215"
+      },
+      {
+        "a": "carbon monoxide",
+        "b": "methanol",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "hydrogen",
+        "b": "methanol",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      }
+    ],
+    "notes": [],
+    "warnings": [],
+    "transport": {
+      "methods": [
+        {
+          "property": "viscosity",
+          "phase": "vapour",
+          "method": "Wilke's rule on each compound's vapour viscosity, times Lucas's (1980) high-pressure factor taken against its value at zero pressure; also a phase whose every compound is above its Tc"
+        },
+        {
+          "property": "thermal_conductivity",
+          "phase": "vapour",
+          "method": "Wassiljewa's form with Mason and Saxena's Aᵢⱼ on each compound's vapour conductivity, plus Stiel and Thodos' (1964) residual on Yorizane's pseudo-critical constants; also a phase whose every compound is above its Tc"
+        },
+        {
+          "property": "viscosity",
+          "phase": "liquid",
+          "method": "Grunberg and Nissan's rule, with each pair's G, on each compound's liquid viscosity times Lucas's (1981) compressed-liquid factor; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        },
+        {
+          "property": "thermal_conductivity",
+          "phase": "liquid",
+          "method": "Li's rule on each compound's liquid conductivity times Missenard's (1970) compressed-liquid factor, its volume by its liquid density; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        },
+        {
+          "property": "surface_tension",
+          "phase": "liquid",
+          "method": "Winterfeld, Scriven and Davis's rule on each compound's surface tension, its volume by its liquid density; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        }
+      ],
+      "pairs": [
+        {
+          "a": "carbon monoxide",
+          "b": "hydrogen",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "carbon monoxide",
+          "b": "methanol",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "hydrogen",
+          "b": "methanol",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        }
+      ]
+    }
+  },
   "streams": [
     {
       "name": "syngas",
@@ -31,10 +139,10 @@
       "vapour_fraction": 1,
       "molar_flow": 57.7522669843873,
       "mass_flow": 0.41666666666666663,
-      "volume_flow": 0.09570593532086724,
-      "H": -13435.66054775394,
-      "S": 139.95516276518273,
-      "V": 0.0016571805804045806,
+      "volume_flow": 0.09570593532263116,
+      "H": -13435.660547753621,
+      "S": 139.95516276473754,
+      "V": 0.0016571805804351234,
       "molar_flows": [
         11.55045339687746,
         46.20181358750984,
@@ -64,9 +172,13 @@
             0.8,
             0
           ],
-          "H": -13435.66054775394,
-          "S": 139.95516276518273,
-          "V": 0.0016571805804045806
+          "H": -13435.660547753621,
+          "S": 139.95516276473754,
+          "V": 0.0016571805804351234,
+          "viscosity": 0.000023464483578699038,
+          "thermal_conductivity": 0.22706334908261264,
+          "surface_tension": null,
+          "transport_notes": []
         }
       ]
     },
@@ -79,10 +191,10 @@
       "vapour_fraction": 1,
       "molar_flow": 51.422618522898446,
       "mass_flow": 0.4166667932596359,
-      "volume_flow": 0.08511099904529135,
-      "H": -21277.839445890837,
-      "S": 146.58548064542535,
-      "V": 0.0016551276751375758,
+      "volume_flow": 0.08511099904686,
+      "H": -21277.839445891004,
+      "S": 146.58548064500465,
+      "V": 0.001655127675168081,
       "molar_flows": [
         8.385629166133036,
         39.87216512602099,
@@ -112,9 +224,13 @@
             0.7753818508535489,
             0.061545372866127594
           ],
-          "H": -21277.839445890837,
-          "S": 146.58548064542535,
-          "V": 0.0016551276751375758
+          "H": -21277.839445891004,
+          "S": 146.58548064500465,
+          "V": 0.001655127675168081,
+          "viscosity": 0.000022638604898137028,
+          "thermal_conductivity": 0.21492754447897763,
+          "surface_tension": null,
+          "transport_notes": []
         }
       ]
     }
@@ -132,7 +248,7 @@
       "energy": [
         {
           "name": "duty",
-          "rate": -318222.36575204064
+          "rate": -318222.36575206765
         }
       ],
       "balance": {

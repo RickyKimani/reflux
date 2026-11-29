@@ -176,6 +176,13 @@ fn check_tpn() {}     // private
   it. So `flowsheet.version()` ([flowsheet/report.v](../flowsheet/report.v))
   keeps no second copy of the number. Go would take it from `-ldflags -X` or
   `debug.ReadBuildInfo`.
+- **A module in a subfolder** is named by its folders from `v.mod`'s,
+  joined by dots, as a Go import path ends in the package's directory:
+  `water/if97/` holds files that start `module if97`, imported as
+  `import water.if97` and called as `if97.state_pt(…)`. The parent module's
+  tests can import it ([water/if97_95_test.v](../water/if97_95_test.v)), as
+  long as it imports nothing of the parent's, and `v test water` runs both
+  folders' tests.
 - Struct fields have visibility sections instead of per-field capitals:
 
 ```v
@@ -335,6 +342,33 @@ it a struct holding `&Solver` whose `at` calls the solver's `mut` methods
 with the sections made from it the same way, one `&Readings` between them
 ([flowsheet/section.v](../flowsheet/section.v)).
 
+The other way through is a `mut` copy of the pointer, and the field needn't
+be under `mut:` at all: probed in V 0.5.2,
+
+```v
+@[heap]
+struct Work {
+mut:
+	n int
+}
+
+struct Model {
+	w &Work
+}
+
+fn (m Model) bump() {
+	m.w.n++        // refused: "field `w` of struct `Model` is immutable"
+	mut w := m.w
+	w.n++          // fine: the copy is mut, and it points where m.w does
+}
+```
+
+So `mut` is checked on the path you write, not on what it reaches. The γ–φ
+model keeps its workspace this way: `GammaPhi`'s methods take it
+immutably, as `thermo.PhaseModel` asks, and `mut w := g.workspace()` gives
+them the `&GammaWork` that one flash's copy holds
+([thermo/gamma_phi.v](../thermo/gamma_phi.v), M6 step 5).
+
 ---
 
 ## 4. Errors and options: `!T`, `?T`, and `or {}`
@@ -413,6 +447,19 @@ pub struct IdealGas {
 ig := thermo.IdealGas{ cp: form }        // dhf is none
 dhf := ig.dhf or { 0.0 }                 // a value either way
 ```
+- **Option parameters.** A parameter can be `?f64` too: it takes a plain
+  `f64` or `none`, and passes straight into an Option field, where Go would
+  take a `*float64`. [water/iapws95.v](../water/iapws95.v)'s
+  `fluid(dhf ?f64, s0 ?f64)` (M5a) is called `fluid(-241814.0, 188.724)`
+  where the data has water's formation values, and could be `fluid(none,
+  none)` where it hasn't. Probed under tcc and gcc.
+- **An Option of an interface works as a field**, `m ?thermo.Model`, set
+  from a plain value and read with `m := s.m or { … }`, where Go would use
+  a nil interface. `flash.StepBack` (M5a) holds the model a search may ask
+  whether it has a state at a T, and its zero value has none. Built and run
+  under tcc and gcc ([flash/step_back_internal_test.v](../flash/step_back_internal_test.v)).
+  M6's cast, `?thermo.Model(fl.model)`, passed `v -check` and failed in C:
+  a field set by assignment is the form that builds.
 - **Typed errors** (Go's `errors.As`): make a struct that embeds `Error`
   and implements `msg()`, then test it with `is`:
 
@@ -453,6 +500,15 @@ rec := db.find('watr') or {
   spread, was lost. Cast first, `e := err as UnitError`, and `...e` works;
   or name the fields, as `unit` in [quantity/quantity.v](../quantity/quantity.v)
   does.
+
+- **Nor a smart-cast value straight into an interface variable.** With
+  `mut m := s.model` of an interface type and `base` smart-cast to `Mix`
+  by `if base is Mix`, `m = Mix{...base, pairs: p}` compiled and gave
+  `m` a `Mix` whose `pures` had 3,163,839,489 elements. The same literal
+  into a local first, `y := Mix{...base, pairs: p}`, then `m = y`, was
+  right, and so was naming the fields (probed in V 0.5.2). M5b's file
+  reader met it adding a file's pairs to a mixture's transport
+  ([flowsheet/file.v](../flowsheet/file.v)), and names the fields.
 
 - **Wrapping** (Go's `fmt.Errorf("…: %w", err)`):
   `f() or { return error('loading ${path}: ${err}') }`. See `number` in
@@ -499,6 +555,58 @@ if _ := qp(p) {
   for where a rate is zero returns `?[]f64`, none where it isn't zero
   anywhere, and takes a rate it can't evaluate there as NaN, which ends the
   search the same way ([equilibrium/consistency.v](../equilibrium/consistency.v)).
+- **A `!` leaves a `mut` argument half written,** as Go's `return err` does
+  a slice, but it's one character and easy to read past: `out[i] = half(x)!`
+  over [4, 3, 8] into [9, 9, 9] fails and leaves [2, 9, 9]. So whatever says
+  that a cache holds a value is cleared before a fill that can fail, and
+  set after it. `activity.eval` kept the last T through a refusal, and gave
+  wrong ln γ at that T from then on ([activity/model.v](../activity/model.v),
+  corrected after M6 step 3).
+- **`x0.map(it.clone())` of an immutable `[][]f64` still counts as
+  aliasing it.** Assigning to an element of the copy is refused: "`x`
+  aliases mutable data from an immutable value, clone it first", though
+  every row was cloned. Building the copy row by row passes. Probed in V
+  0.5.2:
+
+  ```v
+  fn grow(x0 [][]f64) [][]f64 {
+  	mut x := x0.map(it.clone()) // refused at x[0] = …
+  	mut y := [][]f64{}
+  	for row in x0 {
+  		y << row.clone() // fine
+  	}
+  	y[0] = [9.0]
+  	return y
+  }
+  ```
+
+  The three-phase split builds its phases this way
+  ([flash/multi.v](../flash/multi.v), M6 step 7).
+- **A loop variable can't take a parameter's name.** `for x in xs` inside a
+  function whose parameter is `x` is refused, "redefinition of value
+  iteration variable `x`", where Go would shadow it. Name it otherwise.
+- **An array of Options needs every element cast.** A function's return
+  and a struct field turn `Kind.pr` into `?Kind` by themselves, but an array
+  literal takes its type from its first element and converts nothing after
+  it. Probed in V 0.5.2:
+
+  | Literal | |
+  |---|---|
+  | `[Kind.pr, none]` | refused: "cannot use `?void` as `Kind`" |
+  | `[?Kind(none), Kind.pr]` or `[?Kind(none), .pr]` | refused: "cannot use `Kind` as `?Kind`" |
+  | `[?Kind(none), ?Kind(.pr)]` | fine |
+
+  The γ–φ tests run each pure liquid with the ideal gas and with PR as
+  `for vapour in [?thermo.CubicKind(none), ?thermo.CubicKind(.pr)]`
+  ([components/gamma_phi_test.v](../components/gamma_phi_test.v), M6 step 5).
+- **A `match` can't yield a Result for one `or {}` after it.** In Go a
+  switch's arms assign `v, err` and one `if err != nil` follows. In V,
+  `y := match k { 1 { f(1) } else { f(-1) } } or { 0 }` is refused: each
+  arm's `f` needs its own `or {}` or `!`, and the `or` after the match has
+  nothing to handle ("expression of type `!int` is not an Option or a
+  Result"). Put the dispatch in a function that returns `!T`, each arm
+  `return f(…)!`, and handle that call once (probed in V 0.5.2;
+  `state97` in [water_command.v](../water_command.v)).
 
 ---
 
@@ -543,6 +651,13 @@ expression at all. `return if r.beta == 1.0 { full, empty } else { empty, full }
 in [flowsheet/drum.v](../flowsheet/drum.v) returns a `(Stream, Stream)`. As
 in Go, there's no tuple to hold them: `t := pick()` is a compile error for a
 function returning two values.
+
+**Nor can an array hold them.** Probed: `[]([]f64, f64){}` is accepted as a
+type, but no expression has it, since `([1.0], 2.0)` is "expression
+evaluated but not used", and appending each value is "cannot append `[]f64`
+to `[]([]f64, f64)`". Name a struct instead, as Go would: `At{x, t, v}`
+holds DWSIM's γ by state in
+[components/dwsim_activity_test.v](../components/dwsim_activity_test.v).
 
 **An interface can hold an interface.** `Translated` in
 [thermo/translated.v](../thermo/translated.v) has a field `inner Model` and
@@ -600,6 +715,30 @@ every call: 704 of the 944 bytes `solve_tp` allocated
 ([thermo/work.v](../thermo/work.v)). And `if mut w := s.work { … }` on an
 Option field of type `?&T` gives the reference itself, to call its `mut`
 methods.
+
+**An adapter struct is how every type of one interface gets another's
+methods,** as in Go, where you can't add methods to an interface either.
+`thermo.VolumeRoots` holds a `Model` and has `PhaseModel`'s five methods
+([thermo/phases.v](../thermo/phases.v)). It's boxed once, when it's made,
+and a call through it allocates nothing (probed: 0 bytes in 10,000 calls).
+Methods on `Cubic` itself would have boxed a `Cubic` as a `Model` in every
+call, to pass it on to `solve_tp`.
+
+**A type assertion to a type that can't be in the interface is caught only
+by `is`.** Go refuses to compile both `x.(Cubic)` and `case Cubic:` where
+`Cubic` hasn't x's methods. V 0.5.2 refuses one form of three, so changing
+a field's interface type doesn't show every downcast of it (found in M6
+step 4, when `Fluid.model` became a `PhaseModel`):
+
+| Written, with `p` a `Phases` that a `Cubic` can't be | What V does |
+|---|---|
+| `p is Cubic`, `p !is Cubic` | a compile error |
+| `p as Cubic` | compiles, and returns a zero `Cubic`, with no panic |
+| `?Model(p)`, to another interface | passes `v -check`, then fails in C |
+
+An `as` between a type and an interface it does have panics properly when
+it's wrong. So after such a change, search for `as` by hand, and build the
+tests: `v -check` isn't enough.
 
 **A method with a value receiver can still count its calls,** through a
 pointer field. `numeric.Function` is `at(x f64) f64`, with no `mut`, so a
@@ -694,6 +833,24 @@ A `match` on an enum is exhaustive too. See `CubicKind.consts()` in
 Forget to name the type in an array literal, as in `for kind in [.pr, .srk]`,
 and the error is misleading: `cannot use int as thermo.CubicKind`. Nothing
 tells V which enum `.pr` belongs to, so the elements fall back to ints.
+
+**A flag enum** is a set of bits, as Go's `const ( T Want = 1 << iota; N )`:
+
+```v
+@[flag]
+pub enum Want { t n }
+
+eval(m, t, x, .t | .n, mut w)!   // both
+if want.has(.t) { … }
+```
+
+It has no member for the empty set, and its empty value is awkward to
+reach from outside its module. `Want.zero()` works in the enum's own module,
+but `activity.Want.zero()` from another was `unknown function` in 0.5.2.
+And `Want(0)` is refused: "casting numbers to enums, should be done inside
+`unsafe{}` blocks" (a probe, V 0.5.2). So the module names it once, `pub
+const ln_gamma_only = unsafe { Want(0) }` in
+[activity/model.v](../activity/model.v), and callers use the name.
 
 ---
 
@@ -972,6 +1129,21 @@ filled from a 4-byte NumPy buffer corrupted the heap
 ([docs/spike-python-ffi.md](spike-python-ffi.md)). Go programmers who've
 used cgo know this as `C.int` versus `int`.
 
+**Gotcha: an array has `map`, `filter`, `any` and `all`, but no `reduce`.**
+`xs.map(math.abs(it)).reduce(math.max, 0.0)` is "unknown function: reduce".
+vlib's `arrays` module has them as functions, `arrays.reduce(xs, fn (acc f64,
+x f64) f64 {...})!`, a Result for an empty array, and `arrays.fold(xs, 0.0,
+fn ...)`, as a probe showed, but each takes a closure, which this code keeps
+out of anything run often (§10). A loop is what
+[components/published_test.v](../components/published_test.v) uses, as Go
+would.
+
+Nor is there a `zip`: `for a, b in xs.zip(ys)` is "unknown function:
+xs.zip" (a probe, M5b), and inside a loop of more the compiler's later
+messages are about the loop's body, not the call. Index one array by the
+other's index, `for i, key in keys { got := gots[i] … }`, as
+[transport/gas_test.v](../transport/gas_test.v) does.
+
 **Gotcha:** the string format spec has no `>`. `'${s:>8}'` prints `s` without
 padding. Right-align is `'${s:8}'` and left-align is `'${s:-8}'`.
 
@@ -1156,6 +1328,17 @@ When the C side needs the preprocessor (`#if defined(GC_THREADS)`), write a
 small C header and call it, as [gc_threads.h](../capi/gc_threads.h) does.
 V code can't see C macros.
 
+**Module `main`'s functions keep their C names.** A function in any other
+module becomes `module__name` in the C V writes, but one in `main` stays
+`name`, so it can collide with the C library V includes. `fn finite(x f64)
+?f64` in `main` compiled under tcc and Ubuntu's gcc, and failed under
+Windows' gcc (MinGW-w64), whose `math.h` declares `int finite(double)`:
+"conflicting types for 'finite'". Go has no such shared namespace. In
+`main`, don't name a function as the C library may declare one, and build
+`main` with gcc before trusting tcc's word; `reflux water`'s helper is
+`json_number` ([water_command.v](../water_command.v), CI on M5a's bundle
+C).
+
 **C (or Python) calling V.** `@[export: 'name']` gives a function a fixed C
 symbol, and `v -shared` builds a `.dll` or `.so`:
 
@@ -1312,6 +1495,43 @@ fx := read_fixture[ThermoFixture]('m1_thermo.json')!
 test finds `testdata/` from wherever it's run. (Note: V 0.5's old `json`
 module is gone; it's `json2` now.)
 
+**One formula on two number types.** A generic function works on any type
+whose operators its body uses, and V's operators can be defined for a
+struct. So M6's activity models are written once, generic over `f64` and
+`numeric.Jet` (a value with its first two derivatives, whose `+ - * /`
+differentiate as they go), and `$if N is f64 { } $else { }` picks what
+differs, decided at compile time. From [activity/num.v](../activity/num.v):
+
+```v
+fn lift[N](c f64) N {
+	$if N is f64 {
+		return c
+	} $else {
+		return numeric.constant(c)   // a jet that doesn't move
+	}
+}
+
+fn wilson[N](nc int, p []N, x []N, mut s []N, mut out []N) {
+	…
+	mut v := lift[N](1.0) - nlog[N](s[i])
+	…
+}
+
+wilson[f64](nc, values, x, mut s, mut ln_gamma)      // the value
+wilson[numeric.Jet](nc, jets, xj, mut sj, mut out)   // its derivatives
+```
+
+A probe ran one such formula both ways under tcc and gcc `-prod`: the jet's
+value was the f64 one's bits, and its derivatives agreed with central
+differences. A generic function's `mut` parameter is written `mut out []N`,
+before the name, as anywhere else; `out mut []N` doesn't parse. A bare
+`0.0 * x[i]` builds for `f64` and not for the struct: V has no
+`f64 * Jet`, and the C it writes is refused ("invalid operand types for
+binary operation", from a planted mistake in M6 step 3). So every constant
+in such a formula is lifted first. Go's
+generics can't do this: Go has no operator overloading, so a formula over a
+type parameter can't use `*` on a struct.
+
 A key the struct doesn't have is ignored, as Go's `encoding/json` ignores
 it, nested objects included, so a test reads only the fields it uses from
 a large fixture: [reactors/dwsim_test.v](../reactors/dwsim_test.v) declares
@@ -1391,9 +1611,30 @@ Where it differs from Go's `encoding/json`:
 
 To read JSON with no struct, decode into `json2.Any`, then use `.as_map()`,
 `.as_array()`, `.f64()`, `.str()` and `x is json2.Null`. In V 0.5.2 `.arr()` is
-deprecated, which `-W` makes an error. [flowsheet/report_test.v](../flowsheet/report_test.v)
+deprecated, which `-W` makes an error, and so is `json2.raw_decode(text)`:
+write `json2.decode[json2.Any](text)` ([water/if97/iapws_test.v](../water/if97/iapws_test.v)). [flowsheet/report_test.v](../flowsheet/report_test.v)
 checks the report that way, so that a key on the wrong field can't hide
 behind the struct that wrote it and read it back.
+
+**json2 knows a type by its short name, not its module.** Go's
+encoding/json works on the value's own type, wherever it was declared.
+V 0.5.2's json2 doesn't tell two types of one name in different modules
+apart: once module `transport` declared a struct `Method`, decoding a
+flowsheet report, whose `solver.method` is `flowsheet`'s enum `Method`,
+failed with "Expected object, but got string" at that key, though the
+report holds no `transport.Method` at all. A probe of two modules, `main`'s
+enum `Method` in the struct decoded and `other`'s struct `Method` only
+imported and used elsewhere, failed the same way; encoding was right. So
+a type that json2 decodes needs a name no other module in the program
+uses: reflux's is `transport.MethodUsed`.
+
+**Indexing a map of `json2.Any` needs `or {}` or `!`.** Go's `m["b"]` is the
+zero value for a missing key; V's is too for a map of plain values, but a
+sum type's has no zero value, so `m['b']` alone is refused ("`or {}` block
+required when indexing a map with sum type value"), and `m['b'] == none`
+with it. Test a key with `'b' !in m`, and read one with `m['a']!` or
+`m['a'] or { json2.Any(0) }` (probed in V 0.5.2;
+[main_test.v](../main_test.v), the water report).
 
 **Reflection happens at compile time.** Go's `reflect` inspects values at
 run time, through `interface{}`, and a mistake is a run-time panic. V's
@@ -1506,6 +1747,13 @@ for name, call in bad {
 	assert false, '${name} was accepted'
 }
 ```
+
+Nor can a result be an argument: `fn kind_of(r !State) Failure` is refused,
+"result type arguments are not supported". The other way to check many
+calls' refusals is a small function per call that handles its own
+`or {}` and returns what's checked, as
+[water/if97/functions_test.v](../water/if97/functions_test.v)'s `pt_fails`
+does: `_ := state_pt(p, t) or { return kind(err) }`.
 
 **Interface methods and function types can take `mut` parameters**, so a
 callback can fill buffers the caller owns, with no allocation and no

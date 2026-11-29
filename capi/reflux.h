@@ -46,6 +46,7 @@
 #define REFLUX_RK 1
 #define REFLUX_SRK 2
 #define REFLUX_PR 3
+#define REFLUX_IAPWS95 4 /* water alone, by IAPWS-95 (M5a): no alpha, no kij */
 
 /* α functions. */
 #define REFLUX_ALPHA_EQUATION 0        /* the equation's own: Soave's, for SRK and PR */
@@ -62,6 +63,7 @@
 #define REFLUX_POINT_OUTSIDE_ENVELOPE 6 /* no such point on the phase envelope */
 #define REFLUX_POINT_SUPERCRITICAL 7    /* at or above Tc: no vapour pressure */
 #define REFLUX_POINT_NOT_FINITE 8       /* an answer that isn't finite: beyond the model */
+#define REFLUX_POINT_NO_VALUE 9         /* reflux_transport: a property with no value at a phase */
 
 /* A phase's label, by its phase identification parameter. */
 #define REFLUX_NO_PHASE (-1)
@@ -136,15 +138,18 @@ int32_t reflux_compound(int64_t db, char *query, char *buf, int32_t len, int32_t
 /* ---- Fluids ---- */
 
 /* reflux_fluid_new builds a fluid of the nc compounds named, for an equation
-   of state (REFLUX_VDW, REFLUX_RK, REFLUX_SRK or REFLUX_PR), and writes its
-   handle to *fluid.
+   of state (REFLUX_VDW, REFLUX_RK, REFLUX_SRK, REFLUX_PR or REFLUX_IAPWS95),
+   and writes its handle to *fluid.
    - alpha is REFLUX_ALPHA_EQUATION or REFLUX_ALPHA_MATHIAS_COPEMAN (PR only);
      a compound mc-PR.lib lacks keeps the equation's own.
    - kij is 1 for ChemSep's kij for the equation (PR and SRK have a bank),
      taking a pair's first listing, or 0 for none.
    - n_overrides pairs set by hand follow: the compounds pair_a[k] and
      pair_b[k], both in the fluid and named any way the database knows, get
-     the kij pair_k[k]. */
+     the kij pair_k[k].
+   REFLUX_IAPWS95 is water alone (nc 1, by any of its names), with alpha
+   REFLUX_ALPHA_EQUATION, kij 0 and no overrides; its H and S are on the
+   formation basis, as a cubic's (M5a's D6). Every call below takes it. */
 int32_t reflux_fluid_new(int64_t db, int32_t equation, char **names, int32_t nc, int32_t alpha,
                          int32_t kij, char **pair_a, char **pair_b, double *pair_k,
                          int32_t n_overrides, int64_t *fluid, char *err, int32_t err_len);
@@ -255,5 +260,36 @@ int32_t reflux_stability(int64_t fluid, int64_t n, double *t, int64_t t_len, dou
 int32_t reflux_flash(int64_t fluid, int32_t spec, int64_t n, double *a, int64_t a_len, double *b,
                      int64_t b_len, double *z, int64_t z_rows, double *out, double *phase,
                      double *x, int32_t *n_phases, int32_t *status, char *err, int32_t err_len);
+
+/* ---- Transport (M5b) ---- */
+
+/* reflux_transport's values per point, out[k * n + i], each with its own
+   status, status[k * n + i]. */
+#define REFLUX_TRANSPORT_VISCOSITY 0       /* Pa s */
+#define REFLUX_TRANSPORT_CONDUCTIVITY 1    /* thermal conductivity, W/(m K) */
+#define REFLUX_TRANSPORT_SURFACE_TENSION 2 /* N/m, a liquid's */
+#define REFLUX_TRANSPORT_VALUES 3          /* how many there are */
+
+/* reflux_transport evaluates one phase's viscosity, thermal conductivity and
+   surface tension at n points (T in K, P in Pa, and the mole amounts z, nc
+   per point, normalised by their sum). The phase is label's, REFLUX_LIQUID
+   or REFLUX_VAPOR, at its volume root: the smallest volume for a liquid,
+   the largest for a vapour. It writes the REFLUX_TRANSPORT_VALUES values to
+   out and each value's status to status (REFLUX_TRANSPORT_VALUES * n each).
+   - A cubic fluid's are its compounds' correlations by mixing rules, each
+     pair's Grunberg-Nissan G 0 (docs/design.md, "Transport of mixtures");
+     IAPWS-95 water's are IAPWS's (R12-08, R15-11 and R1-76).
+   - A point with no phase there (a bad input, no volume root) has every
+     status that failure's, and NaN.
+   - A property with no value has REFLUX_POINT_NO_VALUE and NaN: a compound
+     without its correlation, a method beyond its range, a liquid whose
+     compounds above their Tc are more than 10% of it. A vapour's surface
+     tension always has.
+   - err gets the first point's reasons, each once with the properties it's
+     for, among points lacking a value but a vapour's surface tension.
+   A new function: the ABI version is unchanged. */
+int32_t reflux_transport(int64_t fluid, int32_t label, int64_t n, double *t, int64_t t_len,
+                         double *p, int64_t p_len, double *z, int64_t z_rows, double *out,
+                         int32_t *status, char *err, int32_t err_len);
 
 #endif
