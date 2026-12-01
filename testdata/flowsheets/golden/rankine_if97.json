@@ -1,6 +1,6 @@
 {
   "format": 6,
-  "reflux": "0.7.0",
+  "reflux": "0.8.0",
   "file": "testdata/flowsheets/rankine_if97.toml",
   "status": "solved",
   "error": null,

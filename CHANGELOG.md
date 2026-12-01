@@ -37,6 +37,95 @@ From 0.2.0 on:
    the entry, and the full check passes. Then it prints the tag command.
 3. Tag on `main`, and push the tag.
 
+## [0.8.0]
+
+Columns: the roadmap's M7. A distillation column, absorber or stripper is
+now a unit of a flowsheet, solved stage by stage on any of reflux's phase
+models by Russell's inside-out method and then Naphtali and Sandholm's, its
+specs equations over the column's names, every answer checked from scratch;
+a shortcut column designs one by Fenske, Underwood, Gilliland and
+Kirkbride. A flowsheet may give each unit its own model, and gains a heat
+exchanger. 1,200 seeded columns, ChemSep LITE 8.50 on its own examples and
+on reflux's models, the textbooks' printed columns and DWSIM 9 are each
+compared state by state, every difference put down to a cause or held as a
+number that can't grow. Like 0.7.0, it's a source release
+(`v -prod -cc gcc -o reflux .`).
+
+### Added
+
+- **The `columns` module:** the shortcut column (Fenske, Underwood's
+  distributing non-keys, Gilliland by Molokanov's fit, Kirkbride) and the
+  equilibrium-stage column: the MESH equations in Naphtali and Sandholm's
+  variables with their exact Jacobian, block tridiagonal and bordered by
+  the duties and ratios; Russell's inside-out method, then
+  Naphtali–Sandholm; each answer checked from scratch (balances, ln f,
+  specs, each liquid's stability). Absorbers, strippers, reboiled
+  absorbers, refluxed strippers, total, partial and mixed condensers,
+  subcooled reflux, side draws (free ones too) and heaters.
+- **Specs as equations** over a column's names: `reflux_ratio`,
+  `boilup_ratio`, the duties, each product's `F`, `T`, `n[…]` and `x[…]`,
+  `feeds.F` and `feeds.n[…]`, a stage's `T`, with units, as many as its
+  degrees of freedom; refused at their line when they don't bind.
+- **The solver's fallbacks:** Naphtali–Sandholm from the start where
+  inside-out fails; continuation in the stages, a shorter column solved and
+  its answer stretched back through its pinches; and all of it again from a
+  second start, T linear between the products' ends, where everything from
+  the first fails.
+- **File format 6:** the `column` and `shortcut_column` units; models per
+  unit, `[model.NAME]` and a unit's `model`; the `heat_exchanger`; the
+  splitter by an outlet's flow, `flows = { recycle = "3 mol/s" }`. Formats 1
+  to 5 read as before.
+- **Report format 6:** a unit's `column` (its stages, specs and solve),
+  `shortcut` (a shortcut column's design) and `exchanger` (its duty, UA,
+  least approach and curves); the report's `models` and `crossings` (each
+  stream that enters a unit of another model, with its enthalpy's jump);
+  the failure `"column_failed"`.
+- **Golden flowsheets** with columns, in `testdata/flowsheets/golden/columns/`:
+  `depropanizer.json` (a PR column and a shortcut column),
+  `two_columns.json` (a deethanizer and a depropanizer), `butanol.json`
+  (water and 1-butanol across their heteroazeotrope, two reboiled
+  strippers, a condenser, a decanter and a recycle) and
+  `methanol_column.json` (Tutorial 2's reactor on PR, its methanol
+  distilled on NRTL); and `reactors/cat1.json`, the owner's CAT 1 (a Gibbs
+  reformer, a fuel cell and afterburner as conversion reactors, a water
+  recycle).
+- **The column sweep,** `tools/column_sweep.vsh` and
+  `docs/column-robustness.md`: 1,200 seeded columns of hydrocarbons, polar
+  mixtures and absorbers, each answer checked again, each failure
+  classified, ChemSep LITE's outcomes beside: 872 solved, 7 splits proved,
+  273 refused on the pairs that needn't have an answer, 48 unexplained.
+- **Comparisons,** each by state: ChemSep LITE 8.50 on reflux's models and
+  on 26 of its own examples (`tools/gen_m7_chemsep.py`), the textbooks'
+  printed columns (Seader, Henley and Roper; Wankat), and DWSIM 9's
+  column, absorber, shortcut column, exchanger and CAT 1
+  (`tools/gen_m7_dwsim.py`).
+- **Speed** (docs/benchmarks.md): a 20-stage depropanizer in 33.5 ms with
+  gcc `-prod`, against ChemSep's 46 ms by its own clock and DWSIM's 908 ms;
+  a 50-point study of its reflux ratio in 0.95 s, each point from its
+  neighbour, where DWSIM's loop of solves hangs at its 28th point.
+
+### Changed
+
+- **The golden flowsheets' reports** were written again, all ten
+  (`reference.json`, `every_unit.json`, `no_recycle.json`,
+  `interlocking.json`, `saturated_loop.json`, `decanter.json`,
+  `rankine.json`, `rankine_if97.json`, `reactors/reformer.json` and
+  `reactors/methanol.json`), in report format 6 and for this version: with
+  its new keys taken out (each unit's `column`, `shortcut` and `exchanger`,
+  all null, and the report's empty `models` and `crossings`), each is its
+  format-5 report number for number.
+- **A conversion reactor warns of an outlet past equilibrium** only where
+  it's past it by more than a millionth of its flow in extent: complete
+  combustion, whose Q is infinite, no longer warns (CAT 1's afterburner).
+  Tutorial 2's warning is unchanged.
+
+### Fixed
+
+- **A γ–φ fluid's PH flash of one compound** stepped from its saturation
+  temperature to a T below a correlation's range and failed (pure liquid
+  water at 330 K and 1 atm on NRTL): the fluid now says where it has no
+  state, `thermo.NoState`, and the search steps back.
+
 ## [0.7.0]
 
 Transport of mixtures, and IF97 behind the flash: the roadmap's M5b. Every

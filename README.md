@@ -834,7 +834,31 @@ And from M5b, transport of mixtures and IF97 behind the flash:
 - [x] A seventh release, v0.7.0, to be tagged on `main` after M5b's merge
       ([CHANGELOG.md](CHANGELOG.md)).
 
-By the roadmap, next is M7, columns, or M10b, flowsheets from Python.
+And from M7, columns:
+
+- [x] Distillation columns, absorbers and strippers, solved stage by stage
+      on any phase model by inside-out and then Naphtali–Sandholm's Newton
+      on the exact Jacobian, every answer checked from scratch; total,
+      partial and mixed condensers, side draws and heaters.
+- [x] A column's specs as equations with units over its names
+      (`distillate.x[propane] = 0.95`, `reboiler.duty = 2 MW`), refused at
+      their line when they don't bind.
+- [x] A shortcut column: Fenske, Underwood, Gilliland and Kirkbride.
+- [x] Columns in a flowsheet file (format 6) and its report (report format
+      6), each unit on a model of its own if it likes, and a heat exchanger.
+- [x] 1,200 seeded columns solved and classified, ChemSep LITE's outcomes
+      on the same cases beside reflux's
+      ([docs/column-robustness.md](docs/column-robustness.md)).
+- [x] Compared with ChemSep LITE on reflux's models and 26 of its own
+      examples, with the textbooks' printed columns, and with DWSIM 9's
+      column, absorber, shortcut column, exchanger and the owner's CAT 1,
+      by state, every difference explained or held.
+- [x] A 20-stage column in 33.5 ms, against ChemSep's 46 ms and DWSIM's
+      908 ms ([docs/benchmarks.md](docs/benchmarks.md)).
+- [x] An eighth release, v0.8.0, to be tagged on `main` after M7's merge
+      ([CHANGELOG.md](CHANGELOG.md)).
+
+By the roadmap, next is M10b, flowsheets from Python.
 
 ## Roadmap
 
@@ -846,8 +870,8 @@ how they get replaced, and CAPE-OPEN / FMI interop. The critical path:
 (ChemSep) ✓ → **M3** flash ✓ → **M4** first flowsheet, compared with DWSIM 9
 ✓ → **M10a** thermo and flash from Python ✓. **M9** equations, kinetics and
 reactors ✓, **M8** specifications, studies and optimisation ✓, **M6**
-activity models and liquid–liquid equilibrium ✓, **M5a** water and steam ✓
-and **M5b** transport of mixtures ✓ build on M4. Next, **M7** columns, and
+activity models and liquid–liquid equilibrium ✓, **M5a** water and steam ✓,
+**M5b** transport of mixtures ✓ and **M7** columns ✓ build on M4. Next,
 **M10b** makes the flowsheets callable from Python.
 
 ## Development

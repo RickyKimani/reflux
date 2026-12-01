@@ -901,7 +901,15 @@ Keep this section current: update it whenever a step is committed.
     the splitter takes a flow spec, as DWSIM's does, is the owner's to
     decide.
   - It is M7's D18 and step 11 (below).
-- **M7 (columns) is planned,** in `docs/m7-plan.md`, approved on
+- **M7 (columns) is done,** steps 0 to 17, its exit review at the end of
+  its plan; bundle E (steps 16–17, 2026-12-01) is built, not committed:
+  v.mod and the package at 0.8.0, its CHANGELOG entry undated (0.7.0 to be
+  tagged first), every golden written again (the old ones' version alone,
+  three column goldens at rounding), the release gate refusing for the
+  tree, branch and date alone, the README, roadmap and exit review (170
+  planted mistakes: 160 caught, 5 deleted, 5 explained). CI passed on
+  `5dae67f` (run 46643362606). Next: commit, push, then the PR into `main`
+  when asked; the plan was approved on
   2026-11-26 as drafted, every decision as written: exit criteria 1–14,
   decisions D1–D23, steps 0–17 in bundles A to E. M5 came first, as the
   owner wanted: M5a (v0.6.0) and M5b (PRs #11 and #12, 0.7.0 untagged)
@@ -984,7 +992,10 @@ Keep this section current: update it whenever a step is committed.
       the two worktrees inside the tree), fmt, vet, build and smoke runs.
   - **Steps 0–7 are committed** at `ef65407` on `m7-columns` and pushed
     (2026-11-29); CI run 46239308552 passed, all four jobs.
-  - **Bundle C (steps 8–11) is built, not committed** (2026-11-30): the
+  - **Bundles C and D (steps 8–15) are committed** at `5dae67f` on
+    `m7-columns` (2026-12-01), not pushed; the full tcc check passed (453
+    test files with the worktrees). Their notes:
+  - **Bundle C (steps 8–11)** (2026-11-30): the
     column and shortcut column in files (format 6, report format 6),
     models per unit, the heat exchanger, the splitter by flow, the warning
     by extent, four new flowsheets and goldens; every old golden's numbers
@@ -994,7 +1005,7 @@ Keep this section current: update it whenever a step is committed.
     worktrees): 159 passed, and `columns/mesh_test.v` (side draws named
     like the column's own `vapour`, which step 8 now refuses) passed alone
     once renamed; fmt, vet, build and smoke by hand.
-  - **Bundle D (steps 12–15) is built, not committed** (2026-11-30 to
+  - **Bundle D (steps 12–15)** (2026-11-30 to
     12-01, "Start D"): write-ups in the plan. D7 and D8 amended in step 12,
     approved on 2026-12-01; criteria 4, 5 and 7 amended, approved the
     same day (4's ChemSep examples now done). Planted mistakes 20: 18

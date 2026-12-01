@@ -1246,7 +1246,7 @@ survivors run again.
     found that A's rows needed equilibrating (step 4, found); once they
     were, the columns' scaling survived again, and went.
 
-### 8. Format 6, report format 6 and the flowsheet — done, not committed
+### 8. Format 6, report format 6 and the flowsheet — done
 The makers for `column` and `shortcut_column` (D14) and report format 6
 (D15); D13's `vapour_pressure` was dropped in step 0. Then the column in
 the flowsheet:
@@ -1284,7 +1284,7 @@ golden written again in report format 6: number for number the same.
 cast as a C function it never wrote (v-for-go); `expr`'s unknown-scope
 message wants nouns, so a column's scopes are `end`, `product`, `stage`.
 
-### 9. Models per unit (D16) — done, not committed
+### 9. Models per unit (D16) — done
 `[model.NAME]` tables, a unit's `model`, the crossing rule and its
 reported jump.
 
@@ -1310,7 +1310,7 @@ constants present even at zero flow, so pure methanol can't cross into
 NRTL with CO and H₂ as solutes (the methanol flowsheet mixes in its water
 first).
 
-### 10. The heat exchanger (D17) — done, not committed
+### 10. The heat exchanger (D17) — done
 `flowsheet/exchanger.v`: each spec kind, zones along the H–T curves, and
 the cross check.
 
@@ -1329,7 +1329,7 @@ format 6's `exchanger`. `tools/gen_m7_exchanger.py`, `testdata/m7_exchanger.json
 by UA, approach and duty; every spec on PR liquids; condensing steam, its
 plateau on the curve; an internal cross refused with where; the file.
 
-### 11. Reference flowsheets and CAT 1
+### 11. Reference flowsheets and CAT 1 — done
 Goldens:
 - a two-column train;
 - water and 1-butanol across their heteroazeotrope: two reboiled strippers,
@@ -1337,7 +1337,7 @@ Goldens:
 - methanol and water after Tutorial 2's reactor (D16);
 - CAT 1 with D18's splitter and the reactor's warning fixed.
 
-**Done, not committed,** with D18 amended, approved on 2026-11-30.
+**Done,** with D18 amended, approved on 2026-11-30.
 `two_columns`, `butanol`, `methanol_column` and `cat1` flowsheets and
 goldens; the splitter by an outlet's flow (`flowsheet/split_test.v`); the
 warning by extent (`reactors/flowsheet_test.v`). CAT 1's duties are DWSIM's
@@ -1373,12 +1373,12 @@ product, so a spec `vapour.F` can't mean two streams. Renamed `side liquid`
 and `side vapour`, it passed alone; the build and the smoke runs (with the
 depropanizer solved) then passed by hand.
 
-### 12. Robustness
+### 12. Robustness — done, with D7, D8 and criterion 7 amended, approved on 2026-12-01
 `tools/column_sweep.vsh` and `docs/column-robustness.md` (D20).
 - Every unexplained failure becomes a test case, and is fixed or explained.
 - ChemSep's outcomes on the same cases are recorded beside reflux's.
 
-**Done, not committed,** with D7 and D8 amended, approved on 2026-12-01,
+**Done,** with D7 and D8 amended, approved on 2026-12-01,
 and criterion 7 amended, approved the same day (below). `columns/robustness`
 (`robustness.v`, `report.v`, `robustness_test.v`), `tools/column_sweep.vsh`,
 `docs/column-robustness.md`, `columns/continuation.v` and its test
@@ -1516,8 +1516,7 @@ there accepted), and `stretched` copying each missing stage's neighbour
 above where it meant its run's pinch.
 
 **More solver work, at the owner's word (2026-12-01): D8's linear-T start,
-tried second.** D7 and D8 amended again, approved on 2026-12-01; not
-committed.
+tried second.** D7 and D8 amended again, approved on 2026-12-01.
 
 - **Why the three missed:** in 408, 650 and 1006, which converge from
   ChemSep's answers, the real profile jumps within a stage or two of the
@@ -1653,7 +1652,7 @@ grow, each listed with how far the solver got (the criterion's table).
 Pseudo-arclength continuation, which would settle the 7 that stop
 part-way, is left for later.
 
-### 13. ChemSep and the textbooks
+### 13. ChemSep and the textbooks — done, with criteria 4 and 5 amended, approved on 2026-12-01
 `tools/gen_m7_chemsep.py` writes `testdata/m7_chemsep.json`:
 - cases set to reflux's own models (criterion 4);
 - ChemSep's examples on their own settings, with the books' printed
@@ -1661,7 +1660,7 @@ part-way, is left for later.
 
 Its tests compare by state, every difference explained.
 
-**Done, not committed.** `tools/gen_m7_chemsep.py` (its `models` and
+**Done.** `tools/gen_m7_chemsep.py` (its `models` and
 `sweep` parts, on step 0's `spike/chemsep/sep.py` and `pcd.py`),
 `testdata/m7_chemsep.json` and `m7_chemsep/components/` (the library's
 numbers as component files), `columns/chemsep_test.v`,
@@ -1809,7 +1808,7 @@ amended, approved on 2026-12-01: they go with the pseudo-components.
 
 Planted mistakes: with step 12's (above).
 
-### 14. DWSIM references
+### 14. DWSIM references — done
 `tools/gen_m7_dwsim.py` writes `testdata/m7_dwsim.json`:
 - the reference distillation column and absorber;
 - the shortcut column;
@@ -1818,7 +1817,7 @@ Planted mistakes: with step 12's (above).
 
 Each is compared by state, every difference explained (criterion 6).
 
-**Done, not committed.** `tools/gen_m7_dwsim.py`, `testdata/m7_dwsim.json`
+**Done.** `tools/gen_m7_dwsim.py`, `testdata/m7_dwsim.json`
 and `m7_dwsim/components/` (DWSIM's constants for eight compounds),
 `columns/dwsim_test.v`. reflux runs on DWSIM's constants and kᵢⱼ, by its
 own PR and by a PR on DWSIM's rounded Ωa = 0.45724 and Ωb = 0.0778 (M3).
@@ -1867,12 +1866,12 @@ fuel cell's is its syngas's extra H2 (about 0.11 kW) and that water Cp on
 its `Vout` and `Lout` 0. Its sensitivity form can't vary a column's spec
 (step 15).
 
-### 15. Speed
+### 15. Speed — done
 `tools/gen_m7_bench.py`, `tools/bench_m7.v` and `benchmarks/m7.v`: column
 solves against ChemSep's and DWSIM's, and the 50-point study against DWSIM's
 form (D21).
 
-**Done, not committed.** `tools/bench_m7.v` (gcc `-prod`),
+**Done.** `tools/bench_m7.v` (gcc `-prod`),
 `tools/gen_m7_bench.py`, `testdata/m7_bench.json`, `benchmarks/m7.v` and its
 section of `docs/benchmarks.md`. Step 0's depropanizer, recorded with no
 target (criterion 13):
@@ -1895,12 +1894,30 @@ moved reflux's solve between 27 and 40 ms across runs.
 v.mod and the package at D22's version, the CHANGELOG entry undated until
 the tag, every golden report written again, and the release gate.
 
+**Done.** v.mod and `python/pyproject.toml` at 0.8.0; 0.8.0's CHANGELOG
+entry, undated until the tag, above 0.7.0's (itself untagged: 0.7.0 is to
+be tagged on `main` first). Every golden report written again
+(`tools/golden.vsh`): the ten from M4 to M5b and `reactors/cat1.json` and
+`columns/methanol_column.json` moved their version alone. The three other
+column goldens, new in 0.8.0 and written in bundle C, moved at rounding,
+bundle D's start and Newton's step having taken another path since: every
+number above 1e-3 within 1.3e-13 of itself, those below by 7.5e-9 at most
+(butanol's 2e-8 W of a zero duty), and two_columns' deethanizer in 21
+iterations, not 22. The release gate refuses for the tree, the branch and
+the entry's date alone; every golden changed since v0.6.0 is named.
+
 ### 17. Docs and exit review
 - The README, the roadmap (M7 done; D6's amendment of B3 to M13; G2 if
   D17 stands), design.md (every formula), the file and report formats,
   `testdata/README.md` and the V notes.
 - The criterion-by-criterion exit review, with the planted mistakes by
   step.
+
+**Done.** The README (M7's list, the roadmap line, the layout), the roadmap
+(M7 done; B3 to M13 by D6; G2 done in M7 by D17; D6, pseudo-components,
+taking Seader's 10.4 and 10.8), design.md (each formula as its step added
+it), the report format's column methods, `testdata/README.md` and the V
+notes, each kept as the steps went; and the exit review, below.
 
 ## With M5
 
@@ -1949,3 +1966,128 @@ after both. What they change for M7:
 - **Total-reflux operation:** for FRI's test data, later.
 - **Petroleum fractions** (the roadmap's track D, item D6): after M7.
 - **Columns from Python:** with M10b, in ABI 2.
+
+## Exit review
+
+Each criterion against what was built and measured, with the steps that
+hold it. Steps 0 to 17 are done. Amended, each approved: D7, D8, D13 and
+criteria 4 and 5 in step 0 (2026-11-28); D6, D7, D8, D10 and criterion 3
+in bundle B (2026-11-29); D18 in step 11 (2026-11-30); D7, D8 and
+criterion 7 in step 12, criteria 4 and 5 in step 13 (2026-12-01); D14, D15
+and D22 after M5b's merge (2026-11-28).
+
+1. **The shortcut column is right: met** (steps 1 and 14). FUG against
+   mpmath to 1.3e-14 on eight cases; Wankat's 7-1 to 7-3 and Seader's 9.2,
+   9.5 to 9.7 to their printed digits from the K values each prints
+   (Wankat's N is Liddle's fit, held beside Molokanov's). DWSIM's shortcut
+   column, read from its source, is explained to its digits: on its K, its
+   products and its thermal q, reflux's Fenske gives its N_min exactly,
+   Underwood its R_min to 1.84e-6, N and the feed stage to 5.7e-7.
+2. **Every column answer is shown right: met** (step 2, and every step
+   since). D9's check from scratch: each stage's and the column's balances
+   to 1e-10, ln f to 1e-10 of its rounding (with a denormal flow's), each
+   spec, each liquid's stability by M3's tangent-plane test, the products
+   their stages' phases. A failure is a `SolveError` with the method, the
+   iteration, the worst residual and where; every answer the sweep, the
+   comparisons and the goldens report has passed it.
+3. **Exact references: met** (step 4, as amended). Six idealised columns
+   against mpmath at 40 digits to 5.6e-15; R = 1e5's to 3.2e-10, within
+   100ε of its flows; Kremser to 5.0e-7 (step 7) and Fenske's N_min as
+   checks.
+4. **Against ChemSep LITE 8.50, by script: met, as amended** (steps 0 and
+   13). On reflux's models: PR, SRK and NRTL to 1.05e-7 K, 1.4e-11 and
+   8.1e-9 with constant molar overflow, and with the equations of state's
+   enthalpies once ChemSep's R (8.3143 for departures, 8.3144 for NRTL's τ)
+   was found. Its own examples, 26 of 48 read from their files: on K
+   values alone 17 within 1e-6 K and 1e-8, four held to 2.6e-5 K
+   (unexplained below that), five refused with reasons; on their own
+   settings with the library's vapour pressure and Cp the nine cubics
+   within 2.6e-5 K, the γ–φ ones on ChemSep's DECHEMA enthalpy held at
+   0.0035 to 0.21 K, explained by elimination. The other 22 each have why.
+5. **Textbook examples are reproduced: met, as amended** (step 13).
+   Seader's 10.2, 10.9, 11.4 and 11.6 and Wankat's 4-3, each printed answer
+   recorded against reflux's as a deviation that can't grow; Table 11.3's
+   duties found to be cal/s. Seader's 10.4 and 10.8 go with
+   pseudo-components (the roadmap's D6).
+6. **Against DWSIM 9: met** (step 14). Its depropanizer and absorber by
+   state, within 6.74 mK and 1.15 mK on reflux's PR and 0.12 and 0.45 mK
+   on DWSIM's rounded Ωa and Ωb, the rest its ideal-gas enthalpy's
+   integration (M4); its shortcut column (criterion 1), exchanger
+   (criterion 12) and CAT 1 (its Gibbs reactor loses 3.5e-4 mol/s of
+   carbon). Recorded: its column's answer only in its own arrays, its
+   sensitivity form unable to vary a column's spec, its loop of solves
+   hanging at R = 2.878.
+7. **Robustness is reported: met, as amended** (step 12).
+   `docs/column-robustness.md`: 1,200 seeded columns, each answer checked
+   again, each failure classified; 872 solved, 7 splits proved, 273
+   refused with reasons, 48 unexplained (153 in the first run), held as a
+   number that can't grow; ChemSep's outcomes beside, which converge on 6
+   of the 48 (reflux converges from two of their answers). Continuation
+   from constant molar overflow showed the two pairs feasible by
+   construction in their flows only.
+8. **Specs are equations: met** (step 6). Every kind in the criterion,
+   typed with units, each refused at its line when it doesn't bind, has the
+   wrong dimension or the count is wrong; each met and checked from the
+   solution; every name re-specified from one answer gives it back to
+   1.4e-12, its derivatives exact to 3.6e-9.
+9. **Absorbers and strippers: met** (step 7). Every configuration on PR and
+   NRTL, by inside-out then Naphtali–Sandholm; ChemSep's acetone absorber,
+   NRTL with Henry's law.
+10. **Files, reports and the flowsheet: met** (steps 8 and 11). Format 6
+    and report format 6; a column warm in a recycle and along a study
+    (`Naphtali–Sandholm, from the last answer`); M8's studies, specs and
+    optimisations over a column's inputs; the four reference flowsheets
+    with goldens (two columns, butanol with a decanter and a recycle,
+    methanol after Tutorial 2's reactor, CAT 1 within 0.3 kW of DWSIM's
+    duties).
+11. **Models per unit: met** (step 9). A PR cooler feeding NRTL units and
+    a PR reactor feeding an NRTL column; each crossing's jump against the
+    two models apart to 1e-9, the balance closing only with it; every M4 to
+    M9 golden's numbers unmoved.
+12. **The heat exchanger: met** (steps 10 and 14). Every spec kind met; no
+    internal cross, checked along both curves; 24 ε–NTU cases to 3.3e-13
+    of mpmath's closed form; DWSIM's exchanger by state, its UA from one
+    LMTD over the whole exchanger.
+13. **Speed is measured: met** (step 15). One solve 33.5 ms, ChemSep 46 ms
+    by its own clock, DWSIM 908 ms; 50 reflux ratios in 0.95 s warm, 1.88 s
+    cold, 0.71 s on 4 workers; DWSIM's study a loop of solves, hung at its
+    28th point.
+14. **CI is green, the docs updated, the release made: met but the tag.**
+    CI passed on `5dae67f` (steps 0 to 15), all four jobs (run
+    46643362606); the docs as step 17 lists. 0.8.0's entry is written, the
+    release gate refusing for the tree, the branch and the date alone; the
+    tag waits for the merge into `main`, after 0.7.0's.
+
+**Planted mistakes, by step,** each in a scratch copy, every survivor given
+a test, its code deleted, or explained:
+
+| Steps | Planted | Caught | After a test | Deleted | Explained |
+|---|---:|---:|---:|---:|---:|
+| 0 (the prototype) | 6 | 6 | | | |
+| 1 to 3 | 42 | 41 | 7 | | 1 |
+| 4 to 7 | 50 | 46 | 2 | 4 | |
+| 8 to 11 | 30 | 30 | | | |
+| 12 to 15 | 20 | 18 | 4 | | 2 |
+| 12, the second start | 12 | 10 | 2 | | 2 |
+| 13, ChemSep's examples and the balance | 10 | 9 | 3 | 1 | |
+| **All** | **170** | **160** | **18** | **5** | **5** |
+
+"Caught" counts those caught once their test was added; "After a test"
+is how many of them that took.
+
+**Carried forward:**
+- **The sweep's 48 unexplained:** pseudo-arclength continuation in the heat
+  effects for the 7 that stop part-way; a start that reaches 360's and
+  703's answers, which ChemSep's does; Wankat's 6D1 (two answers to its one
+  spec) and Seader's 10-39 absorber with constant molar overflow.
+- **ChemSep's examples reflux can't yet model:** subcooled condensers
+  given by a margin (FRI's), stage efficiencies, Henry's law on ChemSep's
+  own constants, a reboiler-duty spec on ChemSep's enthalpies, a feed at a
+  negative vapour fraction, phenol's vapour pressure below its fitted range.
+- **Pseudo-components** (D6), with Seader's 10.4 and 10.8.
+- **General sparse matrices** (B3) in M13, with pumparounds and
+  interconnected columns.
+- **Columns from Python,** with M10b, in ABI 2.
+- **Reports upstream:** to DWSIM (its sensitivity form and a column's spec,
+  its column hanging in a loop, its Gibbs reactor's carbon); to ChemSep
+  (its two gas constants).

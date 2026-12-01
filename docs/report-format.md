@@ -211,7 +211,7 @@ each heater's by its name.
 |---|---|
 | `stages` | Each stage, from the top: a condenser is stage 1, a reboiler the last. |
 | `specs` | Each spec as met, in the file's order. |
-| `method` | What finished it: `"inside-out, then Naphtali–Sandholm"`, `"Naphtali–Sandholm"` (from D8's start, or forced), or `"Naphtali–Sandholm, from the last answer"` (a warm start, in a study or a recycle). |
+| `method` | What finished it: `"inside-out, then Naphtali–Sandholm"`, `"Naphtali–Sandholm"` (from D8's start, or forced), `"Naphtali–Sandholm, from fewer stages (N)"` (continuation in the stages, from a column of N), any of these followed by `", from the linear-T start"` (D8's second start, where everything from the first failed), or `"Naphtali–Sandholm, from the last answer"` (a warm start, in a study or a recycle). |
 | `iterations` | Naphtali–Sandholm's iterations. |
 | `residuals` | Naphtali–Sandholm's worst row at each iteration, over the size of its terms, and at the end. |
 | `outer` | Inside-out's outer iterations, 0 if it didn't run. |
