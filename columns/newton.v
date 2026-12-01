@@ -84,6 +84,7 @@ mut:
 	jac ColumnJacobian
 	lu  numeric.BlockLU
 	rs  []f64   // each row's: 1 over its largest entry, the columns scaled
+	cs  []f64   // each column's scale: a flow's its value, a T's 1
 	fs  []f64   // F, the rows scaled
 	xs  [][]f64 // A⁻¹ times each border column
 	y   []f64
@@ -94,6 +95,7 @@ fn (col &Column) work() Work {
 		jac: col.new_jacobian()
 		lu:  numeric.new_block_lu(col.sizes) or { panic("a column's sizes are positive") }
 		rs:  []f64{len: col.nvar}
+		cs:  []f64{len: col.nvar}
 		fs:  []f64{len: col.nvar}
 		xs:  [][]f64{len: col.nb, init: []f64{len: col.nvar}}
 		y:   []f64{len: col.nvar}
@@ -137,6 +139,12 @@ fn (col &Column) row_scales(x []f64, u []f64) ([]f64, []f64) {
 		}
 		for r in 2 * col.c .. col.sizes[j] {
 			fs[o + r] = through[j]
+		}
+		// An E row's logs of flows so small they're denormal (the sweep's
+		// 72-stage stripper: 1e-316 mol/s of ethylene at its bottom) are
+		// rounded to 5e-324 of the flow, not ε of itself.
+		for k in 0 .. col.c {
+			fs[o + col.c + k] = log_rounding(x[col.v_at(j, k)], x[col.l_at(j, k)])
 		}
 	}
 	mut gs := []f64{}
@@ -183,6 +191,15 @@ fn (col &Column) where_worst(f []f64, g []f64, fs []f64, gs []f64) (f64, int, st
 	return worst, stage, row
 }
 
+// log_rounding is the rounding of ln v − ln l over ε's, at least 1: a
+// denormal flow has its last bit at 5e-324, so its log is rounded to
+// 5e-324/v, more than ε below 2.2e-308.
+pub fn log_rounding(v f64, l f64) f64 {
+	m := math.min(v, l)
+	// Divided in this order: ε·m would itself be denormal, and round to 0.
+	return math.max(1.0, (4.9406564584124654e-324 / m) / 2.220446049250313e-16)
+}
+
 fn norm2_of(f []f64, g []f64) f64 {
 	mut s := 0.0
 	for v in f {
@@ -194,10 +211,55 @@ fn norm2_of(f []f64, g []f64) f64 {
 	return math.sqrt(s)
 }
 
-// step is Newton's step at u, from the residuals and Jacobians in w.
-fn (col &Column) step(u []f64, f []f64, g []f64, mut w Work) !([]f64, []f64) {
+// step is Newton's step at (x, u), from the residuals and Jacobians in w,
+// which it scales in place. Scaled, each flow's column of A and C is
+// multiplied by the flow, so that the step is solved for each flow relative
+// to itself: unscaled, its rounding is relative to the largest flows, and a
+// trace's step (5.7e-42 mol/s given 1.4e-26 in the sweep's case 53) can be
+// 1e15 times the trace, which its E row's logarithm can't follow, so that
+// no step along it lowers the residual. Newton takes the scaled step first,
+// and the step unscaled only where the scaled one can't be solved or no
+// step along it lowers the residual: the deethanizer of the two-column
+// golden, from D8's start, has its reboiler's methane at 1e-10 mol/s, a
+// block singular to the scaled step's working precision, and the unscaled
+// step goes through.
+fn (col &Column) step(x []f64, u []f64, f []f64, g []f64, scaled bool, mut w Work) !([]f64, []f64) {
 	n := col.nvar
 	nb := col.nb
+	for q in 0 .. n {
+		w.cs[q] = if !scaled || col.is_t(q) { 1.0 } else { x[q] }
+	}
+	for j in 0 .. col.n {
+		if !scaled {
+			break
+		}
+		sj := col.sizes[j]
+		oj := col.offsets[j]
+		for r in 0 .. sj {
+			for q in 0 .. sj {
+				w.jac.a.diag[j][r * sj + q] *= w.cs[oj + q]
+			}
+			if j > 0 {
+				sp := col.sizes[j - 1]
+				op := col.offsets[j - 1]
+				for q in 0 .. sp {
+					w.jac.a.lower[j][r * sp + q] *= w.cs[op + q]
+				}
+			}
+			if j < col.n - 1 {
+				sn := col.sizes[j + 1]
+				on := col.offsets[j + 1]
+				for q in 0 .. sn {
+					w.jac.a.upper[j][r * sn + q] *= w.cs[on + q]
+				}
+			}
+		}
+	}
+	for r in 0 .. nb {
+		for q in 0 .. n {
+			w.jac.c[r][q] *= w.cs[q]
+		}
+	}
 	// Each of A's rows by its largest entry, F's and B's with it.
 	for j in 0 .. col.n {
 		sj := col.sizes[j]
@@ -288,12 +350,65 @@ fn (col &Column) step(u []f64, f []f64, g []f64, mut w Work) !([]f64, []f64) {
 		for k in 0 .. nb {
 			v -= w.xs[k][q] * du[k]
 		}
-		dx[q] = v
+		dx[q] = v * w.cs[q]
 	}
 	for k in 0 .. nb {
 		du[k] *= su[k]
 	}
 	return dx, du
+}
+
+// line_search takes the longest of 1, 1/2, 1/4, … of the step (dx, du)
+// from (x, u) that lowers |(F, G)| from f0 enough, within D7's limits: 10 K
+// in T, the whole step scaled; each flow and ratio held to a tenth of
+// itself. It returns the new point, the step's length, and whether one was
+// found.
+fn (col &Column) line_search(x []f64, u []f64, dx []f64, du []f64, f0 f64, worst f64) ([]f64, []f64, f64, bool) {
+	mut alpha := 1.0
+	for q in 0 .. col.nvar {
+		if col.is_t(q) && math.abs(dx[q]) > 10.0 {
+			alpha = math.min(alpha, 10.0 / math.abs(dx[q]))
+		}
+	}
+	mut xn := x.clone()
+	mut un := u.clone()
+	for _ in 0 .. 40 {
+		for q in 0 .. col.nvar {
+			xn[q] = x[q] + alpha * dx[q]
+			if !col.is_t(q) && xn[q] < 0.1 * x[q] {
+				// A flow the step takes below a tenth of itself falls to a
+				// tenth times e^(r + 0.9), r = α·dx/x the step in its log to
+				// first order, but never below a hundredth (D7 as amended in
+				// step 12): continuous with the step at a tenth, and two
+				// flows' logs keep their steps' difference, so that a trace
+				// in a long pinch, both its phases' flows asked to vanish,
+				// keeps its E row's correction (the sweep's 72-stage
+				// stripper, whose ethylene fell a tenth an iteration in both
+				// phases at once, its E row stuck at 8.9e-8). Unbounded, the
+				// two-column golden's deethanizer lost its reboiler's methane
+				// in one step, from D8's start, and couldn't bring it back.
+				xn[q] = x[q] * math.max(0.01, 0.1 * math.exp(alpha * dx[q] / x[q] + 0.9))
+			}
+		}
+		for k in 0 .. col.nb {
+			un[k] = u[k] + alpha * du[k]
+			if k in col.ratios {
+				un[k] = math.max(un[k], 0.1 * u[k])
+			}
+		}
+		fn_, gn := col.rows(xn, un) or {
+			alpha *= 0.5
+			continue
+		}
+		// Within 1e-6 of every row's terms Newton's step is quadratic, and a
+		// residual near its rounding can't judge it (at R = 1e5 a step from
+		// 6.2e-11 was halved): the step is taken whole.
+		if worst <= 1e-6 || norm2_of(fn_, gn) <= (1.0 - 1e-4 * alpha) * f0 {
+			return xn, un, alpha, true
+		}
+		alpha *= 0.5
+	}
+	return xn, un, alpha, false
 }
 
 // newton solves the column by Naphtali and Sandholm's method from (x0, u0).
@@ -341,53 +456,30 @@ pub fn (col &Column) newton(x0 []f64, u0 []f64, params NewtonParams) !Solution {
 				reason:    'no convergence'
 			}
 		}
-		dx, du := col.step(u, f, g, mut w) or {
-			return SolveError{
-				method:    method
-				iteration: it
-				residual:  worst
-				stage:     stage
-				row:       row
-				reason:    "the step can't be solved: ${err.msg()}"
-			}
-		}
-		// D7's limits: 10 K in T, the whole step scaled; each flow and ratio
-		// held to a tenth of itself.
-		mut alpha := 1.0
-		for q in 0 .. col.nvar {
-			if col.is_t(q) && math.abs(dx[q]) > 10.0 {
-				alpha = math.min(alpha, 10.0 / math.abs(dx[q]))
-			}
-		}
 		f0 := norm2_of(f, g)
 		mut xn := x.clone()
 		mut un := u.clone()
+		mut alpha := 0.0
 		mut taken := false
-		for _ in 0 .. 40 {
-			for q in 0 .. col.nvar {
-				xn[q] = x[q] + alpha * dx[q]
-				if !col.is_t(q) {
-					xn[q] = math.max(xn[q], 0.1 * x[q])
+		mut why := ''
+		// The step scaled, then unscaled (step's comment). Each scales A and
+		// C in place, so the second makes them again.
+		for scaled in [true, false] {
+			if !scaled {
+				col.jacobian(x, u, mut w.jac) or {
+					why = "the equations can't be evaluated: ${err.msg()}"
+					break
 				}
 			}
-			for k in 0 .. col.nb {
-				un[k] = u[k] + alpha * du[k]
-				if k in col.ratios {
-					un[k] = math.max(un[k], 0.1 * u[k])
-				}
-			}
-			fn_, gn := col.rows(xn, un) or {
-				alpha *= 0.5
+			dx, du := col.step(x, u, f, g, scaled, mut w) or {
+				why = "the step can't be solved: ${err.msg()}"
 				continue
 			}
-			// Within 1e-6 of every row's terms Newton's step is quadratic, and
-			// a residual near its rounding can't judge it (at R = 1e5 a step
-			// from 6.2e-11 was halved): the step is taken whole.
-			if worst <= 1e-6 || norm2_of(fn_, gn) <= (1.0 - 1e-4 * alpha) * f0 {
-				taken = true
+			xn, un, alpha, taken = col.line_search(x, u, dx, du, f0, worst)
+			if taken {
 				break
 			}
-			alpha *= 0.5
+			why = "no step along Newton's direction lowers the residual"
 		}
 		if !taken {
 			return SolveError{
@@ -396,7 +488,7 @@ pub fn (col &Column) newton(x0 []f64, u0 []f64, params NewtonParams) !Solution {
 				residual:  worst
 				stage:     stage
 				row:       row
-				reason:    "no step along Newton's direction lowers the residual"
+				reason:    why
 			}
 		}
 		steps << alpha

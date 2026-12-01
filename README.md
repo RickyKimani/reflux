@@ -337,15 +337,28 @@ columns/            columns (M7)
   specs.v           specs as equations over the column's names, on one tape;
                     their rows and exact derivatives
   newton.v          Naphtali–Sandholm: Newton by the Schur complement on the
-                    block LU, D7's limits and line search, then the check
-  start.v           D8's start: the products' split at their bubble points,
-                    or the balances at constant K with bubble-point passes
+                    block LU, the step solved with the flows' columns scaled,
+                    D7's limits and line search, then the check
+  start.v           D8's starts: the products' split at their bubble points,
+                    or T linear between their ends with the balances at
+                    constant K (the second start); D from a spec or a
+                    balance on two; one end's balances with bubble-point
+                    passes
   inside_out.v      Russell's inside-out method, and the strategy (solve):
-                    inside-out, then Naphtali–Sandholm, or it from the start
+                    inside-out, then Naphtali–Sandholm, or it from the start,
+                    or from fewer stages; all again from the second start
+  continuation.v    continuation in the stages: a shorter column solved, its
+                    answer stretched back through its pinches
   check.v           D9's check of an answer, from scratch; its products and
                     duties
+  unit.v            a column and a shortcut column as flowsheet units: feeds
+                    from inlets, products as their stages' phases, warm
+  makers.v          the columns' tables in a flowsheet file (format 6)
   idealised/        test-only phase models for the column tests: constant α,
-                    constant K, one phase twice (columns.idealised)
+                    constant K, one phase twice, a model's K with constant
+                    molar overflow, its departures scaled (columns.idealised)
+  robustness/       the column sweep (D20): 1,200 seeded columns solved,
+                    checked and classified, and docs/column-robustness.md
 reactors/           the reactors (M9): flowsheet units with makers for the file
   reactor.v         what every reactor shares: its elements, its errors, and
                     the temperature an energy balance sets
@@ -373,13 +386,15 @@ flowsheet/
   spec.v            design specs: read, linked in planning, and met by Brent
                     or Broyden with the tears, each checked again (M8)
   warm.v            a solve started from a neighbouring point's: Start, and
-                    the Warm interface for units (M8)
+                    the Warm interface for units (M8); Resumes, a unit
+                    starting each pass from its last (M7)
   studies.v         a file's [study.NAME], read (M8)
   optimize.v        a file's [optimize.NAME], read (M8)
   fits.v            a file's [fit.NAME], with its reactions and its model
                     (M8)
   mixer.v           mixer: flows and enthalpy add, then a PH flash
-  splitter.v        splitter: fractions of the flow, the inlet's state
+  splitter.v        splitter: fractions of the flow, or an outlet's flow
+                    (M7), the inlet's state
   pressure.v        outlet P or ΔP, for whatever changes pressure
   valve.v           valve: isenthalpic, by a PH flash
   heater.v          heater and cooler: outlet T, ΔT, β or duty
@@ -388,6 +403,11 @@ flowsheet/
   drum.v            flash drum: mixed inlets, saturated vapour and liquid out
   decanter.v        decanter: a flash drum with vapour, light and heavy outlets (M6)
   separator.v       component separator: a fraction of each component
+  exchanger.v       heat exchanger: outlet T, duty, approach or UA by zones
+                    along both H–T curves, every answer checked for a
+                    cross (M7)
+  staged.v          what a column gives the flowsheet: its stages, specs and
+                    solve, a shortcut design, a stream of one phase (M7)
   sheet.v           Flowsheet: units joined by named streams, and its plan
   graph.v           strongly connected components, elementary cycles, order
   tear.v            tear selection: fewest streams, fewest second breaks
@@ -426,9 +446,9 @@ sweep/              the flash robustness sweep: seeded database mixtures,
 benchmarks/         the benchmark harness: reflux, thermo and DWSIM timed on
                     the same flashes, and reflux and DWSIM on the reference
                     flowsheet, on the owner's reforming PFR, on M8's study,
-                    optimisation and spec, on M6's γ–φ flashes, and M5a's
-                    water against DWSIM, CoolProp and the iapws package
-                    (docs/benchmarks.md)
+                    optimisation and spec, on M6's γ–φ flashes, M5a's
+                    water against DWSIM, CoolProp and the iapws package, and
+                    M7's column against ChemSep and DWSIM (docs/benchmarks.md)
 release/            what must hold before a version is tagged, for
                     tools/release.vsh
 capi/               the C API (M10a): reflux.h, and the functions it declares,
@@ -498,8 +518,14 @@ tools/              check.vsh (the CI checks), gen_m*_fixtures.py (references),
                     9's two water packages by state and its Rankine cycle),
                     gen_m5_bench.py and bench_m5.v (M5a's speed against
                     DWSIM, CoolProp and the iapws package), gen_m7_fug.py
-                    (the shortcut column's formulas by mpmath), gen_m7_mesh.py
-                    (columns' equations on idealised models, solved by mpmath)
+                    (the shortcut column's formulas by mpmath), gen_m7_exchanger.py
+                    (ε–NTU's closed form by mpmath), gen_m7_mesh.py
+                    (columns' equations on idealised models, solved by mpmath),
+                    gen_m7_chemsep.py (ChemSep LITE by script: columns on
+                    reflux's models, the sweep's cases), gen_m7_dwsim.py
+                    (DWSIM 9's columns, shortcut, exchanger and CAT 1),
+                    gen_m7_bench.py and bench_m7.v (M7's speed against
+                    ChemSep and DWSIM), column_sweep.vsh (the column sweep)
 testdata/           reference fixtures from thermo, CoolProp, chemicals, mpmath,
                     RDKit and DWSIM 9, with provenance, and flowsheets/ (TOML files,
                     and the golden flowsheets' results, those with reactors in

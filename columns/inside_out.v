@@ -580,11 +580,37 @@ pub:
 	method     Method = .auto
 	newton     NewtonParams
 	inside_out InsideOutParams
+	start      StartKind = .products // D8's start the strategy begins from
+	// second_start lets the strategy, where everything from its start fails,
+	// try again from the other start (D7 as amended in step 12).
+	second_start bool = true
 }
 
 // solve solves the column by D7's strategy from D8's start.
 pub fn (col &Column) solve(params SolveParams) !Solution {
-	x0, u0 := col.start()!
+	return col.solve_from(params.start, params) or {
+		first := err
+		if params.method != .auto || !params.second_start || col.config.condenser == .none
+			|| col.config.reboiler == .none {
+			return first
+		}
+		other := if params.start == .products { StartKind.linear_t } else { StartKind.products }
+		sol := col.solve_from(other, SolveParams{
+			...params
+			start:        other
+			second_start: false
+		}) or { return first }
+		return Solution{
+			...sol
+			method:   '${sol.method}, from the ${other} start'
+			fallback: 'from the ${params.start} start: ${first.msg()}'
+		}
+	}
+}
+
+// solve_from is D7's strategy from D8's start of the kind given.
+fn (col &Column) solve_from(kind StartKind, params SolveParams) !Solution {
+	x0, u0 := col.start_as(kind)!
 	if params.method == .newton {
 		return col.newton(x0, u0, params.newton)!
 	}
@@ -592,19 +618,42 @@ pub fn (col &Column) solve(params SolveParams) !Solution {
 		if params.method == .inside_out {
 			return err
 		}
-		return col.from_start(x0, u0, params.newton, err.msg())
+		return col.from_start_or_fewer(x0, u0, params, err.msg())
 	}
 	sol := col.newton(io.x, io.u, params.newton) or {
 		if params.method == .inside_out {
 			return err
 		}
-		return col.from_start(x0, u0, params.newton, 'Naphtali–Sandholm from its profile: ${err.msg()}')
+		return col.from_start_or_fewer(x0, u0, params, 'Naphtali–Sandholm from its profile: ${err.msg()}')
 	}
 	return Solution{
 		...sol
 		method: 'inside-out, then Naphtali–Sandholm'
 		outer:  io.outer
 		inner:  io.inner
+	}
+}
+
+// from_start_or_fewer is Naphtali–Sandholm from D8's start, after
+// inside-out failed for the reason given, and where that fails too, from
+// the answer of fewer stages (continuation.v).
+fn (col &Column) from_start_or_fewer(x0 []f64, u0 []f64, params SolveParams, why string) !Solution {
+	return col.from_start(x0, u0, params.newton, why) or {
+		first := err
+		sol := col.from_fewer_stages(params) or {
+			if first is SolveError {
+				e := first as SolveError
+				return SolveError{
+					...e
+					reason: '${e.reason}; and from fewer stages: ${err.msg()}'
+				}
+			}
+			return first
+		}
+		return Solution{
+			...sol
+			fallback: "${why}; Naphtali–Sandholm from D8's start: ${first.msg()}"
+		}
 	}
 }
 

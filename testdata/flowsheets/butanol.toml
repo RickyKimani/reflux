@@ -1,0 +1,67 @@
+# M7's heteroazeotropic separation (step 11), Luyben's arrangement (Energy &
+# Fuels 22, 2008) with numbers of its own: water and 1-butanol by UNIFAC-LLE
+# at 1 atm. (Not NRTL on ChemSep's bank: its organic layer is 0.40 to 0.41
+# butanol from 300 K to 366 K, the binodal hardly moving, so the organic
+# layer is a split again on the butanol column's top stage. UNIFAC-LLE's
+# opens towards water as it heats, 0.457 at 320 K to 0.436 at 366 K, as
+# the real system does.) The feed and the condensed overheads meet in a decanter; its
+# organic layer feeds a reboiled stripper whose bottoms are the butanol,
+# and its aqueous layer another whose bottoms are the water. Both columns'
+# vapours, near the heteroazeotrope, are condensed into two liquids and go
+# back to the decanter: a recycle through both columns.
+format = 6
+
+[components]
+names = ["water", "1-butanol"]
+
+[model]
+liquid = "UNIFAC-LLE"
+
+[feed.feed]
+T = "320 K"
+P = "1 atm"
+flow = "100 mol/s"
+mole_fractions = { water = 0.75, 1-butanol = 0.25 }
+
+[unit.decanter]
+type = "decanter"
+in = ["feed", "condensate"]
+vapour = "vent"
+light = "organic"
+heavy = "aqueous"
+T = "320 K"
+
+[unit."butanol column"]
+type = "column"
+stages = 10
+feeds = { organic = 1 }
+organic = "organic"
+vapour = "butanol overhead"
+bottoms = "butanol"
+condenser = "none"
+reboiler = "partial"
+pressure = "1 atm"
+specs = ["boilup_ratio = 3"]
+
+[unit."water column"]
+type = "column"
+stages = 8
+feeds = { aqueous = 1 }
+aqueous = "aqueous"
+vapour = "water overhead"
+bottoms = "water"
+condenser = "none"
+reboiler = "partial"
+pressure = "1 atm"
+specs = ["boilup_ratio = 0.5"]
+
+[unit.overheads]
+type = "mixer"
+in = ["butanol overhead", "water overhead"]
+out = "vapours"
+
+[unit.condenser]
+type = "heater"
+in = "vapours"
+out = "condensate"
+outlet_T = "320 K"

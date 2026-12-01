@@ -174,9 +174,20 @@ fn bad(reason string) IError {
 	}
 }
 
-// new_column checks a Config and lays out its variables.
+// new_column checks a Config and lays out its variables, on the fluid.
 pub fn new_column(fluid thermo.Fluid, config Config) !Column {
-	nc := fluid.model.components().len
+	col := layout(config, fluid.model.components().map(it.name))!
+	return Column{
+		...col
+		fluid: fluid
+	}
+}
+
+// layout checks a Config over components of these names and lays out its
+// variables, with no fluid: a file's maker refuses a column at its table
+// this way, before there's a fluid or a feed (step 8).
+fn layout(config Config, members []string) !Column {
+	nc := members.len
 	n := config.stages
 	ends := (if config.condenser != .none { 1 } else { 0 }) + (if config.reboiler != .none {
 		1
@@ -186,16 +197,9 @@ pub fn new_column(fluid thermo.Fluid, config Config) !Column {
 	if n < 1 || n < ends {
 		return bad('a column with ${ends} of a condenser and a reboiler needs at least ${math.max(1, ends)} stages, not ${n}')
 	}
-	unfixed := config.draws.filter(it.rate == 0.0 && it.fraction == 0.0).len
-	nb := (if config.condenser != .none { 1 } else { 0 }) + (if config.reboiler != .none {
-		1
-	} else {
-		0
-	}) + (if config.condenser in [.total, .partial_mixed] { 1 } else { 0 }) + unfixed
-	dof := nb - (if config.condenser == .total { 1 } else { 0 })
-	if config.specs.len != dof {
-		return bad('this column has ${dof} degrees of freedom (one for a condenser, one for a reboiler, one more for a mixed condenser, one for each draw with neither a rate nor a fraction), so it takes ${dof} specs, not ${config.specs.len}')
-	}
+	nb := border_size(config)
+	check_count(config)!
+	check_names(config)!
 	if config.condenser != .total && (config.subcool_t != 0.0 || config.subcool_margin != 0.0) {
 		return bad("only a total condenser's liquid can be subcooled")
 	}
@@ -358,19 +362,7 @@ pub fn new_column(fluid thermo.Fluid, config Config) !Column {
 	}
 	// The components' names in specs: each one's own, lower-cased too, and
 	// the keys given.
-	comps := fluid.model.components()
-	members := comps.map(it.name)
-	mut keys := map[string]int{}
-	for i, m in members {
-		keys[m] = i
-		keys[m.to_lower()] = i
-	}
-	for k, i in config.keys {
-		if i < 0 || i >= nc {
-			return bad('key ${k} names component ${i}, outside 0 to ${nc - 1}')
-		}
-		keys[k] = i
-	}
+	keys := component_keys(members, config.keys)!
 	mut offsets := []int{len: n}
 	mut nvar := 0
 	for j in 0 .. n {
@@ -378,7 +370,6 @@ pub fn new_column(fluid thermo.Fluid, config Config) !Column {
 		nvar += sizes[j]
 	}
 	mut col := Column{
-		fluid:    fluid
 		config:   config
 		nc:       nc
 		active:   active
@@ -413,6 +404,76 @@ pub fn new_column(fluid thermo.Fluid, config Config) !Column {
 		...col
 		specs: specs
 	}
+}
+
+// border_size is how many unknowns a column of this config has in its
+// border: a condenser's duty, a reboiler's, a total or mixed condenser's s,
+// and each free draw's ratio.
+fn border_size(config Config) int {
+	unfixed := config.draws.filter(it.rate == 0.0 && it.fraction == 0.0).len
+	return (if config.condenser != .none { 1 } else { 0 }) + (if config.reboiler != .none {
+		1
+	} else {
+		0
+	}) + (if config.condenser in [.total, .partial_mixed] { 1 } else { 0 }) + unfixed
+}
+
+// degrees_of_freedom is how many specs a column of this config takes (D10):
+// its border less a total condenser's energy balance.
+pub fn degrees_of_freedom(config Config) int {
+	return border_size(config) - (if config.condenser == .total { 1 } else { 0 })
+}
+
+fn check_count(config Config) ! {
+	dof := degrees_of_freedom(config)
+	if config.specs.len != dof {
+		return bad('this column has ${dof} degrees of freedom (one for a condenser, one for a reboiler, one more for a mixed condenser, one for each draw with neither a rate nor a fraction), so it takes ${dof} specs, not ${config.specs.len}')
+	}
+}
+
+// reserved are the names a draw can't take: the column's own products and
+// the scopes its specs read.
+const reserved = ['distillate', 'vapour', 'bottoms', 'feeds', 'condenser', 'reboiler', 'reflux_ratio',
+	'boilup_ratio']
+
+// check_names refuses a draw or heater named twice, or a draw named like
+// one of the column's own names.
+fn check_names(config Config) ! {
+	mut seen := []string{}
+	for d in config.draws {
+		if d.name in reserved || (d.name.starts_with('stage') && d.name[5..].len > 0
+			&& d.name[5..].bytes().all(it.is_digit())) {
+			return bad("draw ${d.name} is named like the column's own ${d.name}")
+		}
+		if d.name in seen {
+			return bad('two draws are named ${d.name}')
+		}
+		seen << d.name
+	}
+	mut heaters := []string{}
+	for h in config.heaters {
+		if h.name in ['condenser', 'reboiler'] || h.name in heaters {
+			return bad('heater ${h.name} is named twice, or like the condenser or the reboiler')
+		}
+		heaters << h.name
+	}
+}
+
+// component_keys is each name a spec may give a component by: its own, its
+// own lower-cased, and the keys given.
+fn component_keys(members []string, given map[string]int) !map[string]int {
+	mut keys := map[string]int{}
+	for i, m in members {
+		keys[m] = i
+		keys[m.to_lower()] = i
+	}
+	for k, i in given {
+		if i < 0 || i >= members.len {
+			return bad('key ${k} names component ${i}, outside 0 to ${members.len - 1}')
+		}
+		keys[k] = i
+	}
+	return keys
 }
 
 // The variables' places in x.

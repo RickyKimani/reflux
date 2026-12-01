@@ -562,12 +562,12 @@ fn test_draws_by_fraction() {
 	col := new_column(mc.column.fluid, Config{
 		...mc.column.config
 		draws: [Draw{
-			name:     'liquid'
+			name:     'side liquid'
 			stage:    3
 			phase:    .liquid
 			fraction: 0.2
 		}, Draw{
-			name:     'vapour'
+			name:     'side vapour'
 			stage:    6
 			phase:    .vapour
 			fraction: 0.1
@@ -576,7 +576,7 @@ fn test_draws_by_fraction() {
 	x := mc.x
 	for p in col.products(x, mc.u) {
 		j := p.stage - 1
-		if p.name == 'liquid' {
+		if p.name == 'side liquid' {
 			mut l := 0.0
 			for k in 0 .. col.c {
 				l += x[col.l_at(j, k)]
@@ -584,7 +584,7 @@ fn test_draws_by_fraction() {
 			u := sum(p.flows)
 			assert math.abs(u / (u + l) - 0.2) <= 1e-15
 		}
-		if p.name == 'vapour' {
+		if p.name == 'side vapour' {
 			mut v := 0.0
 			for k in 0 .. col.c {
 				v += x[col.v_at(j, k)]

@@ -54,6 +54,14 @@ fn (s Section) record(key string, value f64, d quantity.Dim, named ?quantity.Dim
 	})
 }
 
+// note records a number a maker read itself, at a key of this section, in
+// SI: what a study may vary, as a column's spec's right side,
+// `unit.col.specs[0]` (M7). The key's value must write back as the number
+// (vary.v's written).
+pub fn (s Section) note(key string, value f64, d quantity.Dim) {
+	s.record(s.full(key), value, d, none)
+}
+
 fn (mut r Readings) add(x Reading) {
 	r.list << x
 }

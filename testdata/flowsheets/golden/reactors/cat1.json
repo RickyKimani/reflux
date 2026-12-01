@@ -1,0 +1,1566 @@
+{
+  "format": 6,
+  "reflux": "0.7.0",
+  "file": "testdata/flowsheets/cat1.toml",
+  "status": "solved",
+  "error": null,
+  "components": [
+    {
+      "name": "methane",
+      "compound": "Methane",
+      "molar_mass": 0.0160425
+    },
+    {
+      "name": "water",
+      "compound": "Water",
+      "molar_mass": 0.0180153
+    },
+    {
+      "name": "hydrogen",
+      "compound": "Hydrogen",
+      "molar_mass": 0.00201588
+    },
+    {
+      "name": "carbon monoxide",
+      "compound": "Carbon monoxide",
+      "molar_mass": 0.0280101
+    },
+    {
+      "name": "carbon dioxide",
+      "compound": "Carbon dioxide",
+      "molar_mass": 0.0440095
+    },
+    {
+      "name": "oxygen",
+      "compound": "Oxygen",
+      "molar_mass": 0.0319988
+    }
+  ],
+  "model": {
+    "equation": "PR",
+    "liquid": "",
+    "vapour": "",
+    "poynting": false,
+    "solutes": [],
+    "pairs": [
+      {
+        "a": "methane",
+        "b": "water",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.485"
+          }
+        ],
+        "source": "pr.ipd line 311: Methane/Water Whitson Table 9.3"
+      },
+      {
+        "a": "methane",
+        "b": "hydrogen",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0263"
+          }
+        ],
+        "source": "pr.ipd line 25: Hydrogen/Methane T=90.3-127K p219"
+      },
+      {
+        "a": "methane",
+        "b": "carbon monoxide",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.03"
+          }
+        ],
+        "source": "pr.ipd line 97: Carbon Monoxide/Methane p353"
+      },
+      {
+        "a": "methane",
+        "b": "carbon dioxide",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0793"
+          }
+        ],
+        "source": "pr.ipd line 121: Methane/Carbon Dioxide T=173-220K P=26-66bar p398"
+      },
+      {
+        "a": "methane",
+        "b": "oxygen",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "water",
+        "b": "hydrogen",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "water",
+        "b": "carbon monoxide",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "water",
+        "b": "carbon dioxide",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0063"
+          }
+        ],
+        "source": "pr.ipd line 232: Carbon Dioxide/Water T=523-623K p633"
+      },
+      {
+        "a": "water",
+        "b": "oxygen",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "hydrogen",
+        "b": "carbon monoxide",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0919"
+          }
+        ],
+        "source": "pr.ipd line 23: Hydrogen/Carbon Monoxide T=68.2-88.2K p215"
+      },
+      {
+        "a": "hydrogen",
+        "b": "carbon dioxide",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "-0.1622"
+          }
+        ],
+        "source": "pr.ipd line 37: Hydrogen/Carbon Dioxide p242"
+      },
+      {
+        "a": "hydrogen",
+        "b": "oxygen",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "carbon monoxide",
+        "b": "carbon dioxide",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "carbon monoxide",
+        "b": "oxygen",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "carbon dioxide",
+        "b": "oxygen",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      }
+    ],
+    "notes": [],
+    "warnings": [],
+    "transport": {
+      "methods": [
+        {
+          "property": "viscosity",
+          "phase": "vapour",
+          "method": "Wilke's rule on each compound's vapour viscosity, times Lucas's (1980) high-pressure factor taken against its value at zero pressure; also a phase whose every compound is above its Tc"
+        },
+        {
+          "property": "thermal_conductivity",
+          "phase": "vapour",
+          "method": "Wassiljewa's form with Mason and Saxena's Aᵢⱼ on each compound's vapour conductivity, plus Stiel and Thodos' (1964) residual on Yorizane's pseudo-critical constants; also a phase whose every compound is above its Tc"
+        },
+        {
+          "property": "viscosity",
+          "phase": "liquid",
+          "method": "Grunberg and Nissan's rule, with each pair's G, on each compound's liquid viscosity times Lucas's (1981) compressed-liquid factor; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        },
+        {
+          "property": "thermal_conductivity",
+          "phase": "liquid",
+          "method": "Li's rule on each compound's liquid conductivity times Missenard's (1970) compressed-liquid factor, its volume by its liquid density; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        },
+        {
+          "property": "surface_tension",
+          "phase": "liquid",
+          "method": "Winterfeld, Scriven and Davis's rule on each compound's surface tension, its volume by its liquid density; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        }
+      ],
+      "pairs": [
+        {
+          "a": "methane",
+          "b": "water",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "methane",
+          "b": "hydrogen",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "methane",
+          "b": "carbon monoxide",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "methane",
+          "b": "carbon dioxide",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "methane",
+          "b": "oxygen",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "water",
+          "b": "hydrogen",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "water",
+          "b": "carbon monoxide",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "water",
+          "b": "carbon dioxide",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "water",
+          "b": "oxygen",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "hydrogen",
+          "b": "carbon monoxide",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "hydrogen",
+          "b": "carbon dioxide",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "hydrogen",
+          "b": "oxygen",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "carbon monoxide",
+          "b": "carbon dioxide",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "carbon monoxide",
+          "b": "oxygen",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "carbon dioxide",
+          "b": "oxygen",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        }
+      ]
+    }
+  },
+  "streams": [
+    {
+      "name": "methane",
+      "from": null,
+      "to": "mix",
+      "T": 298.15,
+      "P": 101325,
+      "vapour_fraction": 1,
+      "molar_flow": 1,
+      "mass_flow": 0.0160425,
+      "volume_flow": 0.02441041776422332,
+      "H": -74538.38774468141,
+      "S": 186.11758527130425,
+      "V": 0.02441041776422332,
+      "molar_flows": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "mass_flows": [
+        0.0160425,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "mole_fractions": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "mass_fractions": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "H": -74538.38774468141,
+          "S": 186.11758527130425,
+          "V": 0.02441041776422332,
+          "viscosity": 0.000011149571822166247,
+          "thermal_conductivity": 0.03428691184481244,
+          "surface_tension": null,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "oxygen",
+      "from": null,
+      "to": "oxygen heater",
+      "T": 298.15,
+      "P": 101325,
+      "vapour_fraction": 1,
+      "molar_flow": 2,
+      "mass_flow": 0.0639976,
+      "volume_flow": 0.04888508591149756,
+      "H": -9.570133046520368,
+      "S": 204.90923845298025,
+      "V": 0.02444254295574878,
+      "molar_flows": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        2
+      ],
+      "mass_flows": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.0639976
+      ],
+      "mole_fractions": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "mass_fractions": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            1
+          ],
+          "H": -9.570133046520368,
+          "S": 204.90923845298025,
+          "V": 0.02444254295574878,
+          "viscosity": 0.00002066323020494594,
+          "thermal_conductivity": 0.026551189900481935,
+          "surface_tension": null,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "reformer feed",
+      "from": "mix",
+      "to": "preheater",
+      "T": 846.0521242073655,
+      "P": 101325,
+      "vapour_fraction": 1,
+      "molar_flow": 4,
+      "mass_flow": 0.07008840000000001,
+      "volume_flow": 0.27761230141738513,
+      "H": -178222.09870818513,
+      "S": 233.04231706983217,
+      "V": 0.06940307535434628,
+      "molar_flows": [
+        1,
+        3,
+        0,
+        0,
+        0,
+        0
+      ],
+      "mass_flows": [
+        0.0160425,
+        0.05404590000000001,
+        0,
+        0,
+        0,
+        0
+      ],
+      "mole_fractions": [
+        0.25,
+        0.75,
+        0,
+        0,
+        0,
+        0
+      ],
+      "mass_fractions": [
+        0.22888951666752272,
+        0.7711104833324773,
+        0,
+        0,
+        0,
+        0
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            0.25,
+            0.75,
+            0,
+            0,
+            0,
+            0
+          ],
+          "H": -178222.09870818513,
+          "S": 233.04231706983217,
+          "V": 0.06940307535434628,
+          "viscosity": 0.00002969931744617741,
+          "thermal_conductivity": 0.09137213667985135,
+          "surface_tension": null,
+          "transport_notes": [
+            "Methane's vapor_thermal_conductivity at 846.052 K, outside its fitted range, 90.694 K to 600.0 K"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "hot feed",
+      "from": "preheater",
+      "to": "reformer",
+      "T": 1073.15,
+      "P": 101325,
+      "vapour_fraction": 1,
+      "molar_flow": 4,
+      "mass_flow": 0.07008840000000001,
+      "volume_flow": 0.35222532849050986,
+      "H": -167257.5193815163,
+      "S": 244.50066656016477,
+      "V": 0.08805633212262746,
+      "molar_flows": [
+        1,
+        3,
+        0,
+        0,
+        0,
+        0
+      ],
+      "mass_flows": [
+        0.0160425,
+        0.05404590000000001,
+        0,
+        0,
+        0,
+        0
+      ],
+      "mole_fractions": [
+        0.25,
+        0.75,
+        0,
+        0,
+        0,
+        0
+      ],
+      "mass_fractions": [
+        0.22888951666752272,
+        0.7711104833324773,
+        0,
+        0,
+        0,
+        0
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            0.25,
+            0.75,
+            0,
+            0,
+            0,
+            0
+          ],
+          "H": -167257.5193815163,
+          "S": 244.50066656016477,
+          "V": 0.08805633212262746,
+          "viscosity": 0.00003753933293231195,
+          "thermal_conductivity": 0.1281758780012981,
+          "surface_tension": null,
+          "transport_notes": [
+            "Methane's vapor_viscosity at 1073.15 K, outside its fitted range, 90.0 K to 1000.0 K",
+            "Methane's vapor_thermal_conductivity at 1073.15 K, outside its fitted range, 90.694 K to 600.0 K"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "syngas",
+      "from": "reformer",
+      "to": "anode mix",
+      "T": 1073.15,
+      "P": 101325,
+      "vapour_fraction": 1,
+      "molar_flow": 5.995031593085118,
+      "mass_flow": 0.07008833319302317,
+      "volume_flow": 0.5279873254450781,
+      "H": -75986.4873624573,
+      "S": 209.3574844587351,
+      "V": 0.08807081618286673,
+      "molar_flows": [
+        0.002484203457456314,
+        1.6546827469118708,
+        3.3403488461732462,
+        0.6497143399969609,
+        0.3478014565455843,
+        0
+      ],
+      "mass_flows": [
+        0.000039852833966242924,
+        0.029809606090441428,
+        0.006733742432023723,
+        0.018198563634748876,
+        0.015306568201842893,
+        0
+      ],
+      "mole_fractions": [
+        0.00041437704186941777,
+        0.2760090119992763,
+        0.5571861956534346,
+        0.10837546556824897,
+        0.058014949737170834,
+        0
+      ],
+      "mass_fractions": [
+        0.0005686086706683162,
+        0.42531480964664714,
+        0.09607508304526242,
+        0.25965182514228236,
+        0.21838967349513974,
+        0
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            0.00041437704186941777,
+            0.2760090119992763,
+            0.5571861956534346,
+            0.10837546556824897,
+            0.058014949737170834,
+            0
+          ],
+          "H": -75986.4873624573,
+          "S": 209.3574844587351,
+          "V": 0.08807081618286673,
+          "viscosity": 0.00003879361335195648,
+          "thermal_conductivity": 0.2594443447353291,
+          "surface_tension": null,
+          "transport_notes": [
+            "Methane's vapor_viscosity at 1073.15 K, outside its fitted range, 90.0 K to 1000.0 K",
+            "Methane's vapor_thermal_conductivity at 1073.15 K, outside its fitted range, 90.694 K to 600.0 K"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "hot oxygen",
+      "from": "oxygen heater",
+      "to": "anode mix",
+      "T": 1073.15,
+      "P": 101325,
+      "vapour_fraction": 1,
+      "molar_flow": 2,
+      "mass_flow": 0.0639976,
+      "volume_flow": 0.1761556756963199,
+      "H": 25259.490321952246,
+      "S": 245.82767815066302,
+      "V": 0.08807783784815995,
+      "molar_flows": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        2
+      ],
+      "mass_flows": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.0639976
+      ],
+      "mole_fractions": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "mass_fractions": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            1
+          ],
+          "H": 25259.490321952246,
+          "S": 245.82767815066302,
+          "V": 0.08807783784815995,
+          "viscosity": 0.00005119828768662358,
+          "thermal_conductivity": 0.07770857031195327,
+          "surface_tension": null,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "anode feed",
+      "from": "anode mix",
+      "to": "fuel cell",
+      "T": 1073.148333936291,
+      "P": 101325,
+      "vapour_fraction": 1,
+      "molar_flow": 7.995031593085118,
+      "mass_flow": 0.13408593319302317,
+      "volume_flow": 0.7041448598656072,
+      "H": -50659.2634470504,
+      "S": 223.15759710656252,
+      "V": 0.08807280517498145,
+      "molar_flows": [
+        0.002484203457456314,
+        1.6546827469118708,
+        3.3403488461732462,
+        0.6497143399969609,
+        0.3478014565455843,
+        2
+      ],
+      "mass_flows": [
+        0.000039852833966242924,
+        0.029809606090441428,
+        0.006733742432023723,
+        0.018198563634748876,
+        0.015306568201842893,
+        0.0639976
+      ],
+      "mole_fractions": [
+        0.00031071840411548785,
+        0.20696387845959252,
+        0.4178030827373222,
+        0.0812647620503335,
+        0.043502199146579594,
+        0.2501553592020568
+      ],
+      "mass_fractions": [
+        0.0002972186046456704,
+        0.22231717660889203,
+        0.05021960373971651,
+        0.13572313815015305,
+        0.11415491422063156,
+        0.4772879486759612
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            0.00031071840411548785,
+            0.20696387845959252,
+            0.4178030827373222,
+            0.0812647620503335,
+            0.043502199146579594,
+            0.2501553592020568
+          ],
+          "H": -50659.2634470504,
+          "S": 223.15759710656252,
+          "V": 0.08807280517498145,
+          "viscosity": 0.000044165059460753454,
+          "thermal_conductivity": 0.2052962430644921,
+          "surface_tension": null,
+          "transport_notes": [
+            "Methane's vapor_viscosity at 1073.15 K, outside its fitted range, 90.0 K to 1000.0 K",
+            "Methane's vapor_thermal_conductivity at 1073.15 K, outside its fitted range, 90.694 K to 600.0 K"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "exhaust",
+      "from": "fuel cell",
+      "to": "afterburner",
+      "T": 1073.15,
+      "P": 101325,
+      "vapour_fraction": 1,
+      "molar_flow": 6.74240077577015,
+      "mass_flow": 0.13408598329825586,
+      "volume_flow": 0.5937413202863124,
+      "H": -152350.52302963406,
+      "S": 240.14454115037418,
+      "V": 0.08806081691554332,
+      "molar_flows": [
+        0.002484203457456314,
+        4.159944381541806,
+        0.8350872115433114,
+        0.6497143399969609,
+        0.3478014565455843,
+        0.7473691826850326
+      ],
+      "mass_flows": [
+        0.000039852833966242924,
+        0.0749426460167901,
+        0.0016834356080059306,
+        0.018198563634748876,
+        0.015306568201842893,
+        0.023914917002901822
+      ],
+      "mole_fractions": [
+        0.0003684449412119908,
+        0.6169826623909992,
+        0.12385606244949503,
+        0.0963624622155077,
+        0.05158421578786329,
+        0.11084615221492294
+      ],
+      "mass_fractions": [
+        0.00029721849358106103,
+        0.5589148408606623,
+        0.012554896243415383,
+        0.13572308743314854,
+        0.11415487156323813,
+        0.17835508540595454
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            0.0003684449412119908,
+            0.6169826623909992,
+            0.12385606244949503,
+            0.0963624622155077,
+            0.05158421578786329,
+            0.11084615221492294
+          ],
+          "H": -152350.52302963406,
+          "S": 240.14454115037418,
+          "V": 0.08806081691554332,
+          "viscosity": 0.000042536013705027484,
+          "thermal_conductivity": 0.12682641480083434,
+          "surface_tension": null,
+          "transport_notes": [
+            "Methane's vapor_viscosity at 1073.15 K, outside its fitted range, 90.0 K to 1000.0 K",
+            "Methane's vapor_thermal_conductivity at 1073.15 K, outside its fitted range, 90.694 K to 600.0 K"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "flue",
+      "from": "afterburner",
+      "to": "separator",
+      "T": 1073.15,
+      "P": 101325,
+      "vapour_fraction": 1,
+      "molar_flow": 6.000000000000031,
+      "mass_flow": 0.1340860000000006,
+      "volume_flow": 0.5282969176138018,
+      "H": -236677.82921630127,
+      "S": 245.4183580781774,
+      "V": 0.08804948626896651,
+      "molar_flows": [
+        0,
+        5.000000000000029,
+        0,
+        0,
+        1.0000000000000016,
+        0
+      ],
+      "mass_flows": [
+        0,
+        0.09007650000000053,
+        0,
+        0,
+        0.04400950000000007,
+        0
+      ],
+      "mole_fractions": [
+        0,
+        0.8333333333333339,
+        0,
+        0,
+        0.16666666666666607,
+        0
+      ],
+      "mass_fractions": [
+        0,
+        0.6717815431887006,
+        0,
+        0,
+        0.32821845681129924,
+        0
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            0,
+            0.8333333333333339,
+            0,
+            0,
+            0.16666666666666607,
+            0
+          ],
+          "H": -236677.82921630127,
+          "S": 245.4183580781774,
+          "V": 0.08804948626896651,
+          "viscosity": 0.00004157349842765436,
+          "thermal_conductivity": 0.09990226562085594,
+          "surface_tension": null,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "water",
+      "from": "separator",
+      "to": "splitter",
+      "T": 1073.15,
+      "P": 101325,
+      "vapour_fraction": 1,
+      "molar_flow": 5.000000000000029,
+      "mass_flow": 0.09007650000000053,
+      "volume_flow": 0.44020578165892504,
+      "H": -212783.33569606434,
+      "S": 235.43838147531667,
+      "V": 0.0880411563317845,
+      "molar_flows": [
+        0,
+        5.000000000000029,
+        0,
+        0,
+        0,
+        0
+      ],
+      "mass_flows": [
+        0,
+        0.09007650000000053,
+        0,
+        0,
+        0,
+        0
+      ],
+      "mole_fractions": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "mass_fractions": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "H": -212783.33569606434,
+          "S": 235.43838147531667,
+          "V": 0.0880411563317845,
+          "viscosity": 0.000040652470050278285,
+          "thermal_conductivity": 0.10682133524665793,
+          "surface_tension": null,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "gas",
+      "from": "separator",
+      "to": null,
+      "T": 1073.15,
+      "P": 101325,
+      "vapour_fraction": 1,
+      "molar_flow": 1.0000000000000016,
+      "mass_flow": 0.04400950000000007,
+      "volume_flow": 0.08808011103030908,
+      "H": -356152.69164240407,
+      "S": 272.84000373263865,
+      "V": 0.08808011103030894,
+      "molar_flows": [
+        0,
+        0,
+        0,
+        0,
+        1.0000000000000016,
+        0
+      ],
+      "mass_flows": [
+        0,
+        0,
+        0,
+        0,
+        0.04400950000000007,
+        0
+      ],
+      "mole_fractions": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      "mass_fractions": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          "H": -356152.69164240407,
+          "S": 272.84000373263865,
+          "V": 0.08808011103030894,
+          "viscosity": 0.00004217796221259911,
+          "thermal_conductivity": 0.07219502066722067,
+          "surface_tension": null,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "steam",
+      "from": "splitter",
+      "to": "mix",
+      "T": 1073.15,
+      "P": 101325,
+      "vapour_fraction": 1,
+      "molar_flow": 3.0000000000000004,
+      "mass_flow": 0.054045900000000015,
+      "volume_flow": 0.26412346899535355,
+      "H": -212783.33569606434,
+      "S": 235.43838147531667,
+      "V": 0.0880411563317845,
+      "molar_flows": [
+        0,
+        3.0000000000000004,
+        0,
+        0,
+        0,
+        0
+      ],
+      "mass_flows": [
+        0,
+        0.054045900000000015,
+        0,
+        0,
+        0,
+        0
+      ],
+      "mole_fractions": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "mass_fractions": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "H": -212783.33569606434,
+          "S": 235.43838147531667,
+          "V": 0.0880411563317845,
+          "viscosity": 0.000040652470050278285,
+          "thermal_conductivity": 0.10682133524665793,
+          "surface_tension": null,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "purge",
+      "from": "splitter",
+      "to": null,
+      "T": 1073.15,
+      "P": 101325,
+      "vapour_fraction": 1,
+      "molar_flow": 2.000000000000029,
+      "mass_flow": 0.03603060000000052,
+      "volume_flow": 0.17608231266357155,
+      "H": -212783.33569606434,
+      "S": 235.43838147531667,
+      "V": 0.0880411563317845,
+      "molar_flows": [
+        0,
+        2.000000000000029,
+        0,
+        0,
+        0,
+        0
+      ],
+      "mass_flows": [
+        0,
+        0.03603060000000052,
+        0,
+        0,
+        0,
+        0
+      ],
+      "mole_fractions": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "mass_fractions": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "H": -212783.33569606434,
+          "S": 235.43838147531667,
+          "V": 0.0880411563317845,
+          "viscosity": 0.000040652470050278285,
+          "thermal_conductivity": 0.10682133524665793,
+          "surface_tension": null,
+          "transport_notes": []
+        }
+      ]
+    }
+  ],
+  "units": [
+    {
+      "name": "mix",
+      "type": "mixer",
+      "inlets": [
+        "methane",
+        "steam"
+      ],
+      "outlets": [
+        "reformer feed"
+      ],
+      "energy": [],
+      "balance": {
+        "component": 0,
+        "energy": 3.751054525709283e-12
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
+    },
+    {
+      "name": "preheater",
+      "type": "heater",
+      "inlets": [
+        "reformer feed"
+      ],
+      "outlets": [
+        "hot feed"
+      ],
+      "energy": [
+        {
+          "name": "duty",
+          "rate": 43858.317306675366
+        }
+      ],
+      "balance": {
+        "component": 0,
+        "energy": 0
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
+    },
+    {
+      "name": "reformer",
+      "type": "gibbs_reactor",
+      "inlets": [
+        "hot feed"
+      ],
+      "outlets": [
+        "syngas"
+      ],
+      "energy": [
+        {
+          "name": "duty",
+          "rate": 213488.68514057063
+        }
+      ],
+      "balance": {
+        "component": 1.4876988529977098e-14,
+        "energy": 0
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
+    },
+    {
+      "name": "oxygen heater",
+      "type": "heater",
+      "inlets": [
+        "oxygen"
+      ],
+      "outlets": [
+        "hot oxygen"
+      ],
+      "energy": [
+        {
+          "name": "duty",
+          "rate": 50538.12090999753
+        }
+      ],
+      "balance": {
+        "component": 0,
+        "energy": 0
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
+    },
+    {
+      "name": "anode mix",
+      "type": "mixer",
+      "inlets": [
+        "syngas",
+        "hot oxygen"
+      ],
+      "outlets": [
+        "anode feed"
+      ],
+      "energy": [],
+      "balance": {
+        "component": 0,
+        "energy": 8.159533845785273e-16
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
+    },
+    {
+      "name": "fuel cell",
+      "type": "conversion_reactor",
+      "inlets": [
+        "anode feed"
+      ],
+      "outlets": [
+        "exhaust"
+      ],
+      "energy": [
+        {
+          "name": "duty",
+          "rate": -622185.8729224028
+        }
+      ],
+      "balance": {
+        "component": 0,
+        "energy": 0
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
+    },
+    {
+      "name": "afterburner",
+      "type": "conversion_reactor",
+      "inlets": [
+        "exhaust"
+      ],
+      "outlets": [
+        "flue"
+      ],
+      "energy": [
+        {
+          "name": "duty",
+          "rate": -392858.6906338221
+        }
+      ],
+      "balance": {
+        "component": 4.775223067402412e-15,
+        "energy": 0
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
+    },
+    {
+      "name": "separator",
+      "type": "component_separator",
+      "inlets": [
+        "flue"
+      ],
+      "outlets": [
+        "water",
+        "gas"
+      ],
+      "energy": [
+        {
+          "name": "duty",
+          "rate": -2.394824917661026
+        }
+      ],
+      "balance": {
+        "component": 0,
+        "energy": 2.1745243627300075e-15
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
+    },
+    {
+      "name": "splitter",
+      "type": "splitter",
+      "inlets": [
+        "water"
+      ],
+      "outlets": [
+        "steam",
+        "purge"
+      ],
+      "energy": [],
+      "balance": {
+        "component": 0,
+        "energy": 2.6094292352760075e-15
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
+    }
+  ],
+  "solver": {
+    "method": "wegstein",
+    "tol": 1e-9,
+    "max_iterations": 100
+  },
+  "blocks": [
+    {
+      "units": [
+        "oxygen heater"
+      ],
+      "tears": [],
+      "cycles": 0,
+      "residuals": [],
+      "specs": [],
+      "spec_residuals": []
+    },
+    {
+      "units": [
+        "mix",
+        "preheater",
+        "reformer",
+        "anode mix",
+        "fuel cell",
+        "afterburner",
+        "separator",
+        "splitter"
+      ],
+      "tears": [
+        "steam"
+      ],
+      "cycles": 1,
+      "residuals": [
+        [
+          1.480297366166875e-16
+        ]
+      ],
+      "specs": [],
+      "spec_residuals": []
+    }
+  ],
+  "notes": [],
+  "balance": {
+    "component": 1.924386576016938e-14,
+    "energy": 1.8033182119624388e-11
+  },
+  "worst_unit": {
+    "component": 1.4876988529977098e-14,
+    "energy": 3.751054525709283e-12
+  },
+  "specs": [],
+  "models": [],
+  "crossings": []
+}

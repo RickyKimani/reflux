@@ -49,7 +49,7 @@ pub:
 	balance f64 // the worst stage's component balance, over the flows through it
 	column  f64 // the column's, over its feeds
 	energy  f64 // the worst energy balance, over the enthalpy through the stage
-	lnf     f64 // the worst |ln fᵢⱽ − ln fᵢᴸ|
+	lnf     f64 // the worst |ln fᵢⱽ − ln fᵢᴸ|, over its rounding where a flow is denormal (log_rounding)
 	spec    f64 // the worst spec, over its scale
 	// the duties as results, W: the condenser's and the reboiler's, 0
 	// without one
@@ -251,10 +251,10 @@ pub fn (col &Column) check(x []f64, u []f64) !Checked {
 		mut apart := 0.0
 		for k, i in col.active {
 			ef := math.abs(math.log(v[k] / vt) + vs.ln_phi[i] - math.log(l[k] / lt) - ls.ln_phi[i])
-			if !(ef <= check_tol) {
+			if !(ef <= check_tol * log_rounding(v[k], l[k])) {
 				return refused(j + 1, "component ${i}'s ln f differs between the phases by ${ef:.2e}")
 			}
-			lnf = math.max(lnf, ef)
+			lnf = math.max(lnf, ef / log_rounding(v[k], l[k]))
 			apart = math.max(apart, math.abs(v[k] / vt - l[k] / lt))
 		}
 		// The two phases distinct: not one phase twice, as near a critical

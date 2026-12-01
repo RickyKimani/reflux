@@ -1,5 +1,5 @@
 {
-  "format": 5,
+  "format": 6,
   "reflux": "0.7.0",
   "file": "testdata/flowsheets/saturated_loop.toml",
   "status": "solved",
@@ -350,7 +350,10 @@
         "energy": 0
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     },
     {
       "name": "condense",
@@ -372,7 +375,10 @@
         "energy": 0
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     },
     {
       "name": "share",
@@ -390,7 +396,10 @@
         "energy": 0
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     }
   ],
   "solver": {
@@ -436,5 +445,7 @@
     "component": 0,
     "energy": 0
   },
-  "specs": []
+  "specs": [],
+  "models": [],
+  "crossings": []
 }

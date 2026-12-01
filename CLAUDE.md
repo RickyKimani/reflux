@@ -925,7 +925,7 @@ Keep this section current: update it whenever a step is committed.
     - The owner's books are Seader, Henley and Roper's 3rd edition and
       Wankat's 3rd edition (no Holland). ChemSep's Seader files cite
       exercises, which print no answers.
-  - **Bundle A (steps 1–3) is done, not committed:** the new `columns`
+  - **Bundle A (steps 1–3) is done,** committed with step 0 and bundle B: the new `columns`
     module (`shortcut.v`, `stage.v`, `mesh.v`, `check.v`) and
     `numeric/block_tridiagonal.v`; `tools/gen_m7_fug.py` and
     `tools/gen_m7_mesh.py` with their fixtures.
@@ -945,7 +945,7 @@ Keep this section current: update it whenever a step is committed.
     - Bundle A runs its own tests, `v fmt -verify` and `v vet`, with no
       full check (allowed with the plan's approval); `numeric`'s 17 test
       files all pass with its new names.
-  - **Bundle B (steps 4–7) is done, not committed,** and amends D6, D7,
+  - **Bundle B (steps 4–7) is done,** and amends D6, D7,
     D8, D10 and criterion 3, approved on 2026-11-29 (each in the plan's
     table, its step's write-up giving why). `columns/newton.v`,
     `start.v`, `inside_out.v`, `specs.v`, `columns/idealised/` (the
@@ -982,6 +982,70 @@ Keep this section current: update it whenever a step is committed.
       its test, a 1e-20 mol/s trace, found the rows needed it).
     - The full tcc check passed: 155 test files of reflux's own (442 with
       the two worktrees inside the tree), fmt, vet, build and smoke runs.
+  - **Steps 0–7 are committed** at `ef65407` on `m7-columns` and pushed
+    (2026-11-29); CI run 46239308552 passed, all four jobs.
+  - **Bundle C (steps 8–11) is built, not committed** (2026-11-30): the
+    column and shortcut column in files (format 6, report format 6),
+    models per unit, the heat exchanger, the splitter by flow, the warning
+    by extent, four new flowsheets and goldens; every old golden's numbers
+    unmoved. Write-ups in the plan. D18 amended (threshold 1e-6 of the
+    flow), approved on 2026-11-30. Planted mistakes 30, all caught.
+    The full tcc check ran 160 test files of reflux's own (447 with the
+    worktrees): 159 passed, and `columns/mesh_test.v` (side draws named
+    like the column's own `vapour`, which step 8 now refuses) passed alone
+    once renamed; fmt, vet, build and smoke by hand.
+  - **Bundle D (steps 12–15) is built, not committed** (2026-11-30 to
+    12-01, "Start D"): write-ups in the plan. D7 and D8 amended in step 12,
+    approved on 2026-12-01; criteria 4, 5 and 7 amended, approved the
+    same day (4's ChemSep examples now done). Planted mistakes 20: 18
+    caught, 2 explained (then 12 and 10 more, below).
+    - Step 12: `columns/robustness`, `tools/column_sweep.vsh`,
+      `docs/column-robustness.md`, 1,200 seeded columns. Found and fixed:
+      the start's R from a boil-up ignored the feeds' vapour; a trace's
+      Newton step (the step now solved with the flows' columns scaled,
+      unscaled as the fallback); D7's tenth-a-step flow limit lost a
+      trace's E row in long pinches (a log step, a hundredth at least);
+      long pinched columns (continuation in the stages,
+      `columns/continuation.v`); a stage without a bubble point in the
+      start; E rows at denormal flows (`log_rounding`). Unexplained 153 →
+      74, nearly all wide-boiling hydrocarbons on (D, R) and
+      (B, boil-up); from ChemSep's answers reflux converges on 3 of 4
+      tried, so its start is short there.
+    - Then more solver work, at the owner's word (2026-12-01): D8's
+      linear-T start (T linear between the products' ends, Seader's
+      §10.3.2, flows from constant-K balances), tried second when
+      everything from the products' start fails, so every earlier answer
+      keeps its bits. Unexplained 74 → 48 (872 solved); D7 and D8 amended
+      again, approved on 2026-12-01. From ChemSep's answers 360 and 703 still
+      converge. Planted mistakes 12: 10 caught, 2 explained (cost only).
+    - Then continuation in the heat effects (owner's word, 2026-12-01),
+      tried and taken out: of the 48, 7 stop part-way in θ (two on a
+      singular block, as at a fold), 41 fail with constant molar overflow
+      itself, so the sweep's premise (feasible by construction) holds for
+      the flows only. Criterion 7 amended, approved on 2026-12-01: the
+      48 held as a number that can't grow, each listed with its failure;
+      pseudo-arclength for the 7 left for later.
+    - Step 13: criterion 4 on PR, SRK and NRTL to 1.05e-7 K, 1.4e-11 and
+      8.1e-9 with constant molar overflow; ChemSep's departures take
+      R = 8.3143 and its NRTL 8.3144 (step 0's 3.4e-5 K explained). The
+      textbooks' columns recorded; Table 11.3's duties are cal/s. Not done:
+      ChemSep's examples on their own settings; Seader's 10.4 and 10.8
+      need a pseudo-component.
+    - Then criterion 4's ChemSep examples (owner's word, 2026-12-01,
+      criterion 4 amended to narrow it; criterion 5 amended: Seader 10.4
+      and 10.8 go with pseudo-components): `gen_m7_chemsep.py examples`,
+      `testdata/m7_chemsep_examples.json`, `columns/chemsep_examples_test.v`.
+      26 of 48 compared three ways; 17 agree on K values alone within
+      criterion 4's bounds, 4 held to 2.6e-5 K, 5 refused with reasons.
+      Found ChemSep's split-feed and no-enthalpy feed conventions, and a
+      start gap: D from a balance on two specs (D8 as approved), which
+      solves Wankat's 7D3. Planted mistakes 10: 9 caught, 1 deleted.
+    - Step 14: DWSIM's depropanizer, absorber, shortcut (explained to its
+      digits from its source), exchanger and CAT 1, by state.
+    - Step 15: `tools/bench_m7.v`, `tools/gen_m7_bench.py`,
+      `benchmarks/m7.v`: one solve 33.5 ms (ChemSep 46, DWSIM 908); the
+      50-point study 0.95 s warm. DWSIM's sensitivity form can't vary a
+      column's spec, and its loop hangs at R = 2.878.
   - **Amended after M5b's merge,** approved on 2026-11-28: M5b took file
     format 5, report format 5 and 0.7.0, so M7's are format 6 (D14),
     report format 6 (D15) and v0.8.0 (D22). Nothing else changes.

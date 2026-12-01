@@ -538,7 +538,12 @@ fn test_a_deep_trace() {
 	d := sol.products.filter(it.name == 'distillate')[0]
 	assert d.flows[5] < 1e-15, '${d.flows}'
 	direct := col.solve(method: .newton)!
-	assert gap_between(col, sol, direct) <= 1e-9
+	// The traces are determined only to the rows' tolerance, 1e-12 of the
+	// flows through a stage (up to 4 times the feed's here), so to 4e-12
+	// mol/s, 4e-6 of gap_between's floor of 1e-6 of the feed. Since step
+	// 12 the direct solve leaves n-decane at 1.9e-12 mol/s on stage 2, where
+	// inside-out's has 5.2e-18: 7.1e-8 of the floor. Each meets D9's check.
+	assert gap_between(col, sol, direct) <= 1e-5
 }
 
 // D7's limit: no step moves a T more than 10 K, the whole step scaled.

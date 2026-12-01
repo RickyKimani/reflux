@@ -2,7 +2,6 @@ module main
 
 import flowsheet
 import quantity
-import reactors
 import study
 import time
 
@@ -137,7 +136,7 @@ fn study_command(args []string, mut c Console) int {
 		c.complain('reflux study: ${err.msg()}\n\n${usage}')
 		return 2
 	}
-	loaded := flowsheet.load(o.file, makers: reactors.makers()) or {
+	loaded := flowsheet.load(o.file, makers: unit_makers()) or {
 		r := study.load_failure(o.file, err)
 		e := r.error or { flowsheet.ErrorReport{} }
 		c.complain('reflux: ${located(o.file, e)}')
@@ -174,7 +173,7 @@ fn optimize_command(args []string, mut c Console) int {
 		c.complain('reflux optimize: ${err.msg()}\n\n${usage}')
 		return 2
 	}
-	loaded := flowsheet.load(o.file, makers: reactors.makers()) or {
+	loaded := flowsheet.load(o.file, makers: unit_makers()) or {
 		r := study.optimize_load_failure(o.file, err)
 		e := r.error or { flowsheet.ErrorReport{} }
 		c.complain('reflux: ${located(o.file, e)}')

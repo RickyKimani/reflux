@@ -1,5 +1,5 @@
 {
-  "format": 5,
+  "format": 6,
   "reflux": "0.7.0",
   "file": "testdata/flowsheets/reference.toml",
   "status": "solved",
@@ -1196,7 +1196,10 @@
         "energy": 1.329455483584039e-13
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     },
     {
       "name": "cooler",
@@ -1218,7 +1221,10 @@
         "energy": 5.975459530044685e-15
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     },
     {
       "name": "drum",
@@ -1241,7 +1247,10 @@
         "energy": 0
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     },
     {
       "name": "split",
@@ -1259,7 +1268,10 @@
         "energy": 0
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     },
     {
       "name": "pump",
@@ -1281,7 +1293,10 @@
         "energy": 0
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     },
     {
       "name": "valve",
@@ -1298,7 +1313,10 @@
         "energy": 0
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     },
     {
       "name": "second",
@@ -1321,7 +1339,10 @@
         "energy": 7.719637942691962e-15
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     }
   ],
   "solver": {
@@ -1389,5 +1410,7 @@
     "component": 1.3177046681354434e-16,
     "energy": 1.329455483584039e-13
   },
-  "specs": []
+  "specs": [],
+  "models": [],
+  "crossings": []
 }

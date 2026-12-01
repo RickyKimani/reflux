@@ -180,7 +180,7 @@ fn test_the_json_reads_back_as_the_report() {
 
 fn test_the_json_is_laid_out_a_value_to_a_line() {
 	_, _, r := solved(cases['reference'].text)!
-	assert r.json().starts_with('{\n  "format": 5,\n  "reflux": "')
+	assert r.json().starts_with('{\n  "format": 6,\n  "reflux": "')
 	assert r.json().contains('\n      "molar_flows": [\n        70,\n        10,\n')
 	assert r.json().ends_with('\n}\n')
 }
@@ -190,7 +190,7 @@ fn test_the_json_is_the_solution() {
 		types := sheet.types
 		l, sol, r := solved(sheet.text)!
 		j := parse(r.json())
-		assert j['format']!.int() == 5 && j['status']!.str() == 'solved'
+		assert j['format']!.int() == 6 && j['status']!.str() == 'solved'
 		assert j['reflux']!.str() == flowsheet.version()
 		assert j['error']! is json2.Null
 		// The components, from the database itself.
@@ -556,11 +556,13 @@ until = "gas.F = 60 mol/s"
 		mut all := doc.keys()
 		all.sort()
 		// A profile's keys are checked with a reactor's report, in
-		// reactors/flowsheet_test.v.
-		assert all == ['', 'balance', 'blocks[]', 'components[]', 'error', 'model', 'model.pairs[]',
-			'model.transport', 'model.transport.methods[]', 'solver', 'specs[]', 'streams[]',
-			'streams[].phases[]', 'units[]', 'units[].balance', 'units[].energy[]', 'units[].profile[]',
-			'worst_unit']
+		// reactors/flowsheet_test.v, and a column's with a column's, in
+		// columns/flowsheet_test.v.
+		assert all == ['', 'balance', 'blocks[]', 'components[]', 'crossings[]', 'error', 'model',
+			'model.pairs[]', 'model.transport', 'model.transport.methods[]', 'models[]', 'solver',
+			'specs[]', 'streams[]', 'streams[].phases[]', 'units[]', 'units[].balance', 'units[].column',
+			'units[].column.specs[]', 'units[].column.stages[]', 'units[].energy[]', 'units[].exchanger',
+			'units[].exchanger.curves[]', 'units[].profile[]', 'units[].shortcut', 'worst_unit']
 		return
 	}
 	assert false, 'format 2 loaded'

@@ -1,5 +1,5 @@
 {
-  "format": 5,
+  "format": 6,
   "reflux": "0.7.0",
   "file": "testdata/flowsheets/decanter.toml",
   "status": "solved",
@@ -580,7 +580,10 @@
         "energy": 0
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     },
     {
       "name": "decanter",
@@ -604,7 +607,10 @@
         "energy": 0
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     }
   ],
   "solver": {
@@ -643,5 +649,7 @@
     "component": 1.3322676295501878e-16,
     "energy": 0
   },
-  "specs": []
+  "specs": [],
+  "models": [],
+  "crossings": []
 }

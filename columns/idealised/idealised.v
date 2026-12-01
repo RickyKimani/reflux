@@ -258,3 +258,109 @@ fn total(a []f64) f64 {
 	}
 	return s
 }
+
+// Cmo is a phase model's K values with constant molar overflow, ChemSep's
+// "Enthalpy None" (M7 step 13, criterion 4): ln φ the inner model's, but
+// each phase's enthalpy a constant a mole, the liquid's −λ and the vapour's
+// 0 (with an ideal gas of no Cp, idealised.gases(n, 0)), so that every h̄ᵢ
+// is that too and each section's flows are constant. The liquid's ∂ln φᵢ/∂T
+// is reported as λ/(RT²) to match its enthalpy, the vapour's as 0: not the
+// inner model's, so a column's Jacobian is K's T-dependence only roughly
+// (Clausius and Clapeyron's), and Naphtali–Sandholm converges on it more
+// slowly, to the same equations' answer.
+pub struct Cmo {
+pub:
+	inner  thermo.PhaseModel
+	lambda f64 // J/mol
+}
+
+// components is the inner model's (thermo.PhaseModel).
+pub fn (m Cmo) components() []thermo.Component {
+	return m.inner.components()
+}
+
+// phase is the inner model's (thermo.PhaseModel).
+pub fn (m Cmo) phase(t f64, p f64, n []f64, root thermo.Root) !thermo.State {
+	return m.inner.phase(t, p, n, root)!
+}
+
+fn (m Cmo) liquid(st thermo.State) bool {
+	return m.inner.phase_label(st) != .vapor
+}
+
+// ln_phi_derivs is the inner model's in P and n, and constant molar
+// overflow's in T (thermo.PhaseModel).
+pub fn (m Cmo) ln_phi_derivs(st thermo.State) !thermo.LnPhiDerivs {
+	d := m.inner.ln_phi_derivs(st)!
+	dt := if m.liquid(st) { m.lambda / (thermo.r_gas * st.t * st.t) } else { 0.0 }
+	return thermo.LnPhiDerivs{
+		dt: []f64{len: st.n.len, init: dt}
+		dp: d.dp
+		dn: d.dn
+	}
+}
+
+// phase_label is the inner model's (thermo.PhaseModel).
+pub fn (m Cmo) phase_label(st thermo.State) thermo.PhaseLabel {
+	return m.inner.phase_label(st)
+}
+
+// phase_residual is −λ a mole for a liquid, 0 for a vapour
+// (thermo.PhaseModel).
+pub fn (m Cmo) phase_residual(st thermo.State) thermo.PhaseResidual {
+	return thermo.PhaseResidual{
+		h:     if m.liquid(st) { -m.lambda * total(st.n) } else { 0.0 }
+		s:     0.0
+		cp:    0.0
+		cv:    0.0
+		dv_dt: 0.0
+		dp_dv: -1.0
+	}
+}
+
+// ScaledDeparture is a model with its enthalpy departures scaled by f, its
+// ln φ unchanged (M7 step 13): ChemSep's departures take R = 8.3143
+// J/(mol·K), which ln φ doesn't depend on, so a cubic's are reflux's times
+// 8.3143/R. Each ∂ln φᵢ/∂T is scaled with them, so that the column's h̄ᵢ
+// are the scaled ones too.
+pub struct ScaledDeparture {
+pub:
+	inner thermo.PhaseModel
+	f     f64
+}
+
+// components is the inner model's (thermo.PhaseModel).
+pub fn (m ScaledDeparture) components() []thermo.Component {
+	return m.inner.components()
+}
+
+// phase is the inner model's (thermo.PhaseModel).
+pub fn (m ScaledDeparture) phase(t f64, p f64, n []f64, root thermo.Root) !thermo.State {
+	return m.inner.phase(t, p, n, root)!
+}
+
+// ln_phi_derivs is the inner model's, ∂/∂T scaled by f (thermo.PhaseModel).
+pub fn (m ScaledDeparture) ln_phi_derivs(st thermo.State) !thermo.LnPhiDerivs {
+	d := m.inner.ln_phi_derivs(st)!
+	return thermo.LnPhiDerivs{
+		dt: d.dt.map(it * m.f)
+		dp: d.dp
+		dn: d.dn
+	}
+}
+
+// phase_label is the inner model's (thermo.PhaseModel).
+pub fn (m ScaledDeparture) phase_label(st thermo.State) thermo.PhaseLabel {
+	return m.inner.phase_label(st)
+}
+
+// phase_residual is the inner model's, its enthalpy and Cp scaled by f
+// (thermo.PhaseModel).
+pub fn (m ScaledDeparture) phase_residual(st thermo.State) thermo.PhaseResidual {
+	r := m.inner.phase_residual(st)
+	return thermo.PhaseResidual{
+		...r
+		h:  r.h * m.f
+		cp: r.cp * m.f
+	}
+}

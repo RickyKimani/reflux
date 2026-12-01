@@ -1,11 +1,17 @@
 module flowsheet
 
+import thermo
+
 // Placed is a unit in a flowsheet, with the stream on each of its ports.
 pub struct Placed {
 pub:
 	unit    Unit
 	inlets  []string // stream names, in the order of inlet_ports
 	outlets []string // stream names, in the order of outlet_ports
+	// model is the unit's model, a file's [model.NAME], and fluid its fluid;
+	// '' and none for the flowsheet's own (M7's D16).
+	model string
+	fluid ?thermo.Fluid
 }
 
 // Feed is a stream that enters the flowsheet from outside.
@@ -39,6 +45,28 @@ pub fn (mut f Flowsheet) add_feed(name string, s Stream) ! {
 
 // add_unit adds a unit, with ports mapping each of its port names to a
 // stream's name. Every port needs a stream, and no others may be given.
+// taker_fluid is the fluid of the unit that takes a stream, if it has a
+// model of its own (D16).
+fn (f Flowsheet) taker_fluid(name string) ?thermo.Fluid {
+	for p in f.units {
+		if name in p.inlets {
+			return p.fluid
+		}
+	}
+	return none
+}
+
+// maker_fluid is the fluid of the unit that makes a stream, if it has a
+// model of its own.
+fn (f Flowsheet) maker_fluid(name string) ?thermo.Fluid {
+	for p in f.units {
+		if name in p.outlets {
+			return p.fluid
+		}
+	}
+	return none
+}
+
 pub fn (mut f Flowsheet) add_unit(u Unit, ports map[string]string) ! {
 	if u.name == '' {
 		return bad_sheet('', 'a unit has no name')

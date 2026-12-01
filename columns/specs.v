@@ -42,8 +42,14 @@ pub:
 // product_defs is every stream leaving the column: the top's, the draws'
 // and the bottoms.
 pub fn (col &Column) product_defs() []ProductDef {
+	return products_of(col.config)
+}
+
+// products_of is every stream leaving a column of this config, in the
+// order of its outlet ports: the top's, the draws' and the bottoms.
+pub fn products_of(config Config) []ProductDef {
 	mut out := []ProductDef{}
-	match col.config.condenser {
+	match config.condenser {
 		.total {
 			out << ProductDef{'distillate', .liquid_distillate, 0}
 		}
@@ -55,14 +61,14 @@ pub fn (col &Column) product_defs() []ProductDef {
 			out << ProductDef{'distillate', .liquid_distillate, 0}
 		}
 	}
-	for d in col.config.draws {
+	for d in config.draws {
 		out << ProductDef{d.name, if d.phase == .liquid {
 			ProductKind.liquid_draw
 		} else {
 			.vapour_draw
 		}, d.stage - 1}
 	}
-	out << ProductDef{'bottoms', .bottoms, col.n - 1}
+	out << ProductDef{'bottoms', .bottoms, config.stages - 1}
 	return out
 }
 
@@ -141,7 +147,7 @@ fn (col &Column) names() (expr.Context, []NameSlot, []string) {
 		scalar << NameSlot{
 			kind: .duty_c
 		}
-		scopes << expr.Scope{'condenser', "the column's condenser"}
+		scopes << expr.Scope{'condenser', 'end'}
 	}
 	if col.config.reboiler != .none {
 		variables << expr.Variable{'boilup_ratio', none_}
@@ -152,10 +158,10 @@ fn (col &Column) names() (expr.Context, []NameSlot, []string) {
 		scalar << NameSlot{
 			kind: .duty_r
 		}
-		scopes << expr.Scope{'reboiler', "the column's reboiler"}
+		scopes << expr.Scope{'reboiler', 'end'}
 	}
 	for p, d in col.product_defs() {
-		scopes << expr.Scope{d.name, 'a product of the column'}
+		scopes << expr.Scope{d.name, 'product'}
 		variables << expr.Variable{'${d.name}.F', flow}
 		scalar << NameSlot{
 			kind:    .product_f
@@ -183,7 +189,7 @@ fn (col &Column) names() (expr.Context, []NameSlot, []string) {
 			}
 		}
 	}
-	scopes << expr.Scope{'feeds', "the column's feeds, together"}
+	scopes << expr.Scope{'feeds', 'set of feeds'}
 	variables << expr.Variable{'feeds.F', flow}
 	scalar << NameSlot{
 		kind: .feeds_f
@@ -196,7 +202,7 @@ fn (col &Column) names() (expr.Context, []NameSlot, []string) {
 		}
 	}
 	for j in 0 .. col.n {
-		scopes << expr.Scope{'stage${j + 1}', 'a stage, numbered from the top'}
+		scopes << expr.Scope{'stage${j + 1}', 'stage'}
 		variables << expr.Variable{'stage${j + 1}.T', temperature}
 		scalar << NameSlot{
 			kind:  .stage_t

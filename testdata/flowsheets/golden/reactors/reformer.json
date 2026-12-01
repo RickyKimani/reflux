@@ -1,5 +1,5 @@
 {
-  "format": 5,
+  "format": 6,
   "reflux": "0.7.0",
   "file": "testdata/flowsheets/reformer.toml",
   "status": "solved",
@@ -6581,7 +6581,10 @@
           ]
         }
       ],
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     }
   ],
   "solver": {
@@ -6610,5 +6613,7 @@
     "component": 8.908296985649018e-15,
     "energy": 0
   },
-  "specs": []
+  "specs": [],
+  "models": [],
+  "crossings": []
 }

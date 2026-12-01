@@ -1,5 +1,5 @@
 {
-  "format": 5,
+  "format": 6,
   "reflux": "0.7.0",
   "file": "testdata/flowsheets/interlocking.toml",
   "status": "solved",
@@ -1097,7 +1097,10 @@
         "energy": 1.6618193544801818e-13
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     },
     {
       "name": "cooler",
@@ -1119,7 +1122,10 @@
         "energy": 0
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     },
     {
       "name": "drum",
@@ -1142,7 +1148,10 @@
         "energy": 7.225301541218175e-15
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     },
     {
       "name": "split",
@@ -1161,7 +1170,10 @@
         "energy": 6.995886323878758e-15
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     },
     {
       "name": "pump",
@@ -1183,7 +1195,10 @@
         "energy": 0
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     },
     {
       "name": "pump2",
@@ -1205,7 +1220,10 @@
         "energy": 8.744857904848445e-15
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     }
   ],
   "solver": {
@@ -1257,5 +1275,7 @@
     "component": 7.906228008813289e-17,
     "energy": 1.6618193544801818e-13
   },
-  "specs": []
+  "specs": [],
+  "models": [],
+  "crossings": []
 }
