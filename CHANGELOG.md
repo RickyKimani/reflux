@@ -126,7 +126,7 @@ number that can't grow. Like 0.7.0, it's a source release
   water at 330 K and 1 atm on NRTL): the fluid now says where it has no
   state, `thermo.NoState`, and the search steps back.
 
-## [0.7.0]
+## [0.7.0] — 2026-12-01
 
 Transport of mixtures, and IF97 behind the flash: the roadmap's M5b. Every
 phase of every stream now reports its viscosity and thermal conductivity,
