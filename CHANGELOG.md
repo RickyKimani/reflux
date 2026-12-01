@@ -37,7 +37,7 @@ From 0.2.0 on:
    the entry, and the full check passes. Then it prints the tag command.
 3. Tag on `main`, and push the tag.
 
-## [0.8.0]
+## [0.8.0] — 2026-12-01
 
 Columns: the roadmap's M7. A distillation column, absorber or stripper is
 now a unit of a flowsheet, solved stage by stage on any of reflux's phase

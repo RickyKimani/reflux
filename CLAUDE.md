@@ -20,9 +20,11 @@ before they're written. He works on Windows with nushell. His Go package
 
 Keep this section current: update it whenever a step is committed.
 
-- **M0 to M4, M10a, M9, M8, M6, M5a and M5b are done** and merged into
-  `main` (PRs #1 to #8, #10, and #11 with #12 for M5b), with one fix after
-  M6 (PR #9, below) and CI's 60-minute limit for every job (PR #13).
+- **M0 to M4, M10a, M9, M8, M6, M5a, M5b and M7 are done** and merged
+  into `main` (PRs #1 to #8, #10, #11 with #12 for M5b, and #14 for M7),
+  with one fix after M6 (PR #9, below) and CI's 60-minute limit for every
+  job (PR #13). Next, by the owner's choice: M10b, flowsheets from Python,
+  its plan first.
   `docs/roadmap.md` has every milestone (M0–M14) and its exit criteria.
   Each milestone's plan, `docs/mN-plan.md`, ends with its exit review, and
   each finished step there has its write-up: the record of what it did.
@@ -103,8 +105,8 @@ Keep this section current: update it whenever a step is committed.
     differences were held two-sided). The full tcc check passed (148
     test files).
   - Committed at `7b8f117` (all four bundles), PR #11, CI passed (all
-    eight checks), merged into `main` as `9b9d2e0`; 0.7.0's date and tag
-    wait. After it, from the owner's copy of Poling et al. (5th ed.,
+    eight checks), merged into `main` as `9b9d2e0`; tagged v0.7.0 on
+    2026-12-01 (below). After it, from the owner's copy of Poling et al. (5th ed.,
     kept out of the repository): criterion 3's worked examples and the
     mixing rules' (`transport/poling_test.v`, nine examples, each to its
     printed figures, every gap the book's rounding or slips, shown);
@@ -624,8 +626,12 @@ Keep this section current: update it whenever a step is committed.
 - **Released:** v0.1.0 (M0 to M4), tagged on 2026-11-03 at `45d4ce6`,
   v0.2.0 (M10a), tagged on 2026-11-08, v0.3.0 (M9), tagged on 2026-11-15,
   v0.4.0 (M8), tagged on 2026-11-18 at `18eb317`, v0.5.0 (M6), tagged
-  on 2026-11-25 at `862cd2c`, and v0.6.0 (M5a), tagged on 2026-11-27, all
-  on `main`: source releases, annotated tags, pushed. The
+  on 2026-11-25 at `862cd2c`, v0.6.0 (M5a), tagged on 2026-11-27, and
+  v0.7.0 (M5b) and v0.8.0 (M7), both tagged on 2026-12-01, all on `main`:
+  source releases, annotated tags, pushed. v0.7.0 came after M7 had moved
+  `main` to 0.8.0, so its entry was dated on a commit on top of `main`'s
+  last 0.7.0 commit (`90b169d`), tagged there (`b3a1ba3`, the owner's
+  choice), and merged into `main`. The
   next release starts with a new CHANGELOG entry and its version in `v.mod`
   and the package, and a changed golden report goes in that entry by name.
 - **`test_memory.py` was flaky on Ubuntu,** and M8's step 0 fixed it, now
@@ -902,14 +908,12 @@ Keep this section current: update it whenever a step is committed.
     decide.
   - It is M7's D18 and step 11 (below).
 - **M7 (columns) is done,** steps 0 to 17, its exit review at the end of
-  its plan; bundle E (steps 16–17, 2026-12-01) is built, not committed:
-  v.mod and the package at 0.8.0, its CHANGELOG entry undated (0.7.0 to be
-  tagged first), every golden written again (the old ones' version alone,
-  three column goldens at rounding), the release gate refusing for the
-  tree, branch and date alone, the README, roadmap and exit review (170
-  planted mistakes: 160 caught, 5 deleted, 5 explained). CI passed on
-  `5dae67f` (run 46643362606). Next: commit, push, then the PR into `main`
-  when asked; the plan was approved on
+  its plan, merged in PR #14 (`e954d2a`) and released as v0.8.0. Bundle E
+  (steps 16–17, committed at `fcb4972`): v.mod and the package at 0.8.0,
+  every golden written again (the old ones' version alone, three column
+  goldens at rounding), the README, roadmap and exit review (170 planted
+  mistakes: 160 caught, 5 deleted, 5 explained). CI passed on `5dae67f`
+  (run 46643362606) and on the PR. The plan was approved on
   2026-11-26 as drafted, every decision as written: exit criteria 1–14,
   decisions D1–D23, steps 0–17 in bundles A to E. M5 came first, as the
   owner wanted: M5a (v0.6.0) and M5b (PRs #11 and #12, 0.7.0 untagged)
