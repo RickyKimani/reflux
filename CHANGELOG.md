@@ -37,7 +37,7 @@ From 0.2.0 on:
    the entry, and the full check passes. Then it prints the tag command.
 3. Tag on `main`, and push the tag.
 
-## [0.7.0]
+## [0.7.0] — 2026-12-01
 
 Transport of mixtures, and IF97 behind the flash: the roadmap's M5b. Every
 phase of every stream now reports its viscosity and thermal conductivity,
