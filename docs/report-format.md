@@ -1,7 +1,7 @@
 # The report format
 
 `reflux solve plant.toml --json results.json` writes a flowsheet's results as
-JSON, and `--csv streams.csv` its streams as CSV. This is format 5 of the
+JSON, and `--csv streams.csv` its streams as CSV. This is format 6 of the
 JSON, and of the CSV, which is format 1's. It changes only with a new
 `format` number, so that what reads a report can rely on it. Format 2 (M9)
 adds a reactor's profile to its unit, a unit's warnings, an element balance
@@ -11,7 +11,11 @@ failure `"spec_not_met"`. Format 4 (M6) adds `model`, how the fluid was
 built, and a phase `"liquid2"`, so that a stream may have three phases.
 Format 5 (M5b) adds each phase's viscosity, thermal conductivity and
 surface tension, with why any is missing, and `model.transport`, how they
-were had.
+were had. Format 6 (M7) adds a column's stages, specs and solve, a shortcut
+column's design and a heat exchanger's answer to its unit (`column`,
+`shortcut`, `exchanger`); the file's
+models of their own and each stream that crosses between two
+(`models`, `crossings`); and the failure `"column_failed"`.
 
 - **Every number is SI:** K, Pa, mol/s, kg/s, m³/s, J/mol, J/(mol·K), m³/mol
   and W.
@@ -40,7 +44,7 @@ table = pd.read_csv("streams.csv", index_col="stream")
 
 | Key | |
 |---|---|
-| `format` | 5. |
+| `format` | 6. |
 | `reflux` | The version of reflux that wrote it. |
 | `file` | The flowsheet file, as the command line named it. |
 | `status` | `"solved"` or `"failed"`. |
@@ -55,6 +59,8 @@ table = pd.read_csv("streams.csv", index_col="stream")
 | `balance` | How far the whole flowsheet is from closing its balances, or `null` on a failure. |
 | `worst_unit` | The worst unit's, for each balance, or `null` on a failure. |
 | `specs` | Each spec of the file as it was met, in the file's order. Empty without specs, and on a failure. |
+| `models` | The file's `[model.NAME]`, each a unit's by its `model` (format 6, M7's D16). Empty for a file with `[model]` alone. |
+| `crossings` | Each stream that enters a unit of another model than the one it was made in (format 6). Empty with one model, and on a failure. |
 
 ### `components[]`
 
@@ -172,6 +178,9 @@ liquid with more has none. A stream as a whole has none: its phases' μ and
 | `balance` | How far it closes its balances, on the inlets it was calculated from. Where an inlet is a tear, those are a pass behind the stream in `streams`, by no more than `tol`. |
 | `profile` | A PFR's state along it, or `null` for a unit without one. |
 | `warnings` | What its results should be read with, though they stand, each a sentence: a conversion reactor's outlet past equilibrium, say, with its Q/K, or a flash drum's liquid outlet of two liquids. Empty for most units. The text report lists them under the unit table. |
+| `column` | A column's answer (format 6, M7's D15), or `null` for a unit that isn't one. |
+| `shortcut` | A shortcut column's design (format 6), or `null`. |
+| `exchanger` | A heat exchanger's answer (format 6, M7's D17), or `null`. |
 
 ### `units[].energy[]`
 
@@ -191,6 +200,107 @@ The PFR's inlet, then each point its integrator stepped to.
 | `T` | K. |
 | `P` | Pa. |
 | `molar_flows` | mol/s. |
+
+### `units[].column`
+
+A column's answer. Its products are in `streams`, each the state of its
+stage's phase, and its duties in `energy`: `"condenser"`, `"reboiler"`, and
+each heater's by its name.
+
+| Key | |
+|---|---|
+| `stages` | Each stage, from the top: a condenser is stage 1, a reboiler the last. |
+| `specs` | Each spec as met, in the file's order. |
+| `method` | What finished it: `"inside-out, then Naphtali–Sandholm"`, `"Naphtali–Sandholm"` (from D8's start, or forced), `"Naphtali–Sandholm, from fewer stages (N)"` (continuation in the stages, from a column of N), any of these followed by `", from the linear-T start"` (D8's second start, where everything from the first failed), or `"Naphtali–Sandholm, from the last answer"` (a warm start, in a study or a recycle). |
+| `iterations` | Naphtali–Sandholm's iterations. |
+| `residuals` | Naphtali–Sandholm's worst row at each iteration, over the size of its terms, and at the end. |
+| `outer` | Inside-out's outer iterations, 0 if it didn't run. |
+| `inner` | Its inner iterations, in all. |
+| `fallback` | Why inside-out didn't give the start, if Naphtali–Sandholm ran from D8's start after it; else `""`. |
+
+### `units[].column.stages[]`
+
+| Key | |
+|---|---|
+| `T` | K. |
+| `P` | Pa. |
+| `V` | The vapour leaving it for the stage above, mol/s, draws apart; 0 for a total condenser, whose vapour is only incipient. |
+| `L` | The liquid leaving it for the stage below, mol/s, draws apart. |
+| `x` | Each component's mole fraction in its liquid. |
+| `y` | In its vapour (a total condenser's incipient vapour). |
+| `K` | y/x, 0 for a component in no feed. |
+| `H_liquid` | The liquid's molar enthalpy as it leaves, J/mol: a total condenser's at its subcooled T. |
+| `H_vapour` | The vapour's, J/mol. |
+
+### `units[].column.specs[]`
+
+| Key | |
+|---|---|
+| `spec` | As the file gives it, `"reflux_ratio = 2.5"`. |
+| `lhs` | Its left side, SI. |
+| `rhs` | Its right side, SI. |
+| `residual` | lhs − rhs over its scale (a flow's the feeds', a power's the feeds' times 10⁴ J/mol, a temperature's 100 K, else 1) or |rhs|, the larger. |
+
+### `units[].shortcut`
+
+A shortcut column's design (M7's D4): Fenske, Underwood, Gilliland by
+Molokanov's fit, and Kirkbride.
+
+| Key | |
+|---|---|
+| `N_min` | The minimum number of equilibrium stages, at total reflux. |
+| `R_min` | The minimum reflux ratio. |
+| `R` | The reflux ratio it was designed at. |
+| `N` | Its equilibrium stages, a partial reboiler's among them, a total condenser's not. |
+| `N_rectifying` | Kirkbride's stages above the feed. |
+| `N_stripping` | Below it. |
+| `feed_stage` | The feed's stage, numbered from 1 at the top, a total condenser stage 1. |
+| `alpha` | Each component's volatility relative to the heavy key, the geometric mean of the top's and the bottom's; 0 for one not in the feed. |
+| `q` | The feed's liquid fraction, by its enthalpy. |
+| `T_top` | The distillate's bubble point (its dew point from a partial condenser), K. |
+| `T_bottom` | The bottoms' bubble point, K. |
+
+### `units[].exchanger`
+
+A heat exchanger's answer (M7's D17). Its outlets are in `streams`; it has
+no energy streams, its duty going from one side to the other.
+
+| Key | |
+|---|---|
+| `duty` | W, from the hot side to the cold. |
+| `UA` | W/K: each zone's duty over its log-mean temperature difference, the zones between `curves`' points. |
+| `min_approach` | K: the least of the hot side's T less the cold side's along the curves. |
+| `approach_at` | Where, as a fraction of the duty from the hot inlet. |
+| `curves` | Both sides' T at points along it, from the hot inlet: 24 equal steps of the duty, and each side's bubble and dew points where they fall inside. |
+
+### `units[].exchanger.curves[]`
+
+| Key | |
+|---|---|
+| `duty` | W exchanged from the hot inlet to here. |
+| `T_hot` | K. |
+| `T_cold` | K. |
+
+### `models[]`
+
+| Key | |
+|---|---|
+| `name` | As the file names it, `[model.NAME]`. |
+| `model` | How it was built, as `model` is. |
+
+### `crossings[]`
+
+A stream's H is in the model of the unit that made it, and a feed's in that
+of the unit that takes it. Where it enters a unit of another model, it's
+flashed again there at its T and P, and its enthalpy jumps by the two
+models' residual enthalpies' difference (both share the ideal gas).
+
+| Key | |
+|---|---|
+| `stream` | Its name. |
+| `from` | The model it was made in, by name: `""` for `[model]`. |
+| `to` | The model of the unit it enters. |
+| `jump` | W into the flowsheet: its flow times its molar enthalpy in `to` less that in `from`. The whole flowsheet's energy balance counts it. |
 
 ### `solver`
 
@@ -235,7 +345,7 @@ The PFR's inlet, then each point its integrator stepped to.
 
 | Key | |
 |---|---|
-| `kind` | `"bad_file"`, `"bad_flowsheet"`, `"bad_specification"`, `"flash_failed"`, `"no_convergence"`, `"unbalanced"`, `"reaction_failed"` (a reactor's equilibrium, integration or Newton) or `"spec_not_met"` (a spec's target out of reach of its bounds, or not met), and `"other"` for anything else. |
+| `kind` | `"bad_file"`, `"bad_flowsheet"`, `"bad_specification"`, `"flash_failed"`, `"no_convergence"`, `"unbalanced"`, `"reaction_failed"` (a reactor's equilibrium, integration or Newton), `"spec_not_met"` (a spec's target out of reach of its bounds, or not met) or `"column_failed"` (a column's solve, saying how far it got), and `"other"` for anything else. |
 | `message` | All of it, as one line. |
 | `unit` | The unit at fault, or `""`. |
 | `reason` | Why, in words. |

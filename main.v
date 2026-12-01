@@ -12,6 +12,7 @@
 // From the source, `v run . solve testdata/flowsheets/reference.toml`.
 module main
 
+import columns
 import flowsheet
 import os
 import quantity
@@ -218,7 +219,7 @@ fn solve(args []string, mut c Console) int {
 		c.complain('reflux solve: ${err.msg()}\n\n${usage}')
 		return 2
 	}
-	loaded := flowsheet.load(o.file, makers: reactors.makers()) or {
+	loaded := flowsheet.load(o.file, makers: unit_makers()) or {
 		return failed(o, flowsheet.load_failure(err), mut c)
 	}
 	sol := loaded.solve() or { return failed(o, loaded.failure(err), mut c) }
@@ -290,4 +291,14 @@ fn write(path string, text string, mut c Console) bool {
 		return false
 	}
 	return true
+}
+
+// unit_makers is every unit type the command line's files may use beyond
+// M4's: the reactors' (M9) and the columns' (M7).
+fn unit_makers() map[string]flowsheet.Maker {
+	mut makers := reactors.makers()
+	for kind, maker in columns.makers() {
+		makers[kind] = maker
+	}
+	return makers
 }

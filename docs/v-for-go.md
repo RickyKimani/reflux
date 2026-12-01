@@ -183,6 +183,11 @@ fn check_tpn() {}     // private
   tests can import it ([water/if97_95_test.v](../water/if97_95_test.v)), as
   long as it imports nothing of the parent's, and `v test water` runs both
   folders' tests.
+- **Helpers that several test files share** go in such a submodule, since
+  each test file builds alone (§9): `columns/idealised/` holds the test-only
+  phase models that `columns`' three test files use, where a non-test file
+  in `columns` would have made them part of the library, with notices for
+  every function its own build doesn't call.
 - Struct fields have visibility sections instead of per-field capitals:
 
 ```v
@@ -251,6 +256,9 @@ Two relatives of that rule:
 - A parameter can't take an imported module's name either:
   `fn csv_names(components []string)` in a file that imports `components` is
   "duplicate of an import symbol".
+- A local named like a builtin function is a notice, "variable `free`
+  shadows a function declaration": V's `free()` is builtin. A column's count
+  of free draws became `unfixed` (probed; M7 step 6).
 
 **Closures capture explicitly, and by value.** A Go closure silently
 captures variables by reference, so a loop variable or a later assignment
@@ -698,6 +706,16 @@ is what the PFR uses to keep Wilke's viscosities
 ([reactors/pfr.v](../reactors/pfr.v)): `if visc is Wilke { … } else { … }`
 as an expression, with statements and a `!` call in its branches.
 
+**But not to an interface that embeds another, for the embedded methods.**
+With `interface Resumes { Warm; resumes() bool }`, `if u is Resumes {
+u.calculate_from(…) }` compiles, and then the C compiler stops: V 0.5.2
+writes the call as `Unit__calculate_from`, a function it never wrote
+("implicit declaration of function"; tcc's "unresolved reference"). Probed
+with three interfaces and one struct. Go's type assertion reaches embedded
+methods like any other. So `flowsheet.Resumes` has a method of its own,
+`resume`, which a column's answers by calling its `calculate_from`
+([flowsheet/warm.v](../flowsheet/warm.v), M7 step 8).
+
 **An interface can hold a pointer, and sees what's done to its target
 later,** as a Go interface holding a `*T` does. Boxing a struct value as an
 interface copies it to the heap, every time; boxing a pointer doesn't.
@@ -999,6 +1017,14 @@ like Go. The stability iteration hit the first case, keeping last step's
 array (`last_step = step.clone()` in
 [flash/stability.v](../flash/stability.v)).
 
+**A slice of a `mut` array is a copy, with a notice.** `y := x[0..2]` with
+`mut x` is "an implicit clone of the slice was done here": V won't let `y`
+alias what `x` may still change, so it copies, and says so. Write
+`x[0..2].clone()` when the copy is meant, or `unsafe { x[0..2] }` when it
+isn't. A slice of an immutable array shares, as a Go slice does, with no
+notice. Probed; the inside-out loop's state builds x as it goes, and its
+slices became `.clone()` ([columns/inside_out.v](../columns/inside_out.v)).
+
 **`clone` on an array of arrays is deep,** where Go's `slices.Clone` copies
 only the outer slice. Probed: after `c := b.clone()` on a `[][]f64`,
 `c[0][0] = 9` leaves `b` as it was. A row taken out still shares, as in Go:
@@ -1225,6 +1251,14 @@ m := {
   A struct can't be a map key at all ("map key type not supported"). Go
   allows a comparable struct as a key, and would have caught the duplicates
   in a literal of constants, but not of calls either.
+- **`-run-only` filters every file in the call,** like `go test -run`
+  across packages: `v test -run-only test_the_second_start a_test.v
+  b_test.v` runs that function in whichever file has it and nothing in the
+  other, which passes with no tests run ("0 total" for that file alone). A
+  mutation script that ran a file's whole test with another file's one
+  function, in one call, saw two planted mistakes in M7's start survive that
+  the first file's test catches (step 12, after the owner chose more solver
+  work). Give each file its own call.
 - The thermo tests are mostly **identities**, not stored numbers: derivatives
   against finite differences, Euler homogeneity, Σ nᵢ ln φᵢ = Gʳ/RT, and the
   Newton solver against the polynomial roots. Identities catch bugs that
@@ -1797,3 +1831,12 @@ and two Options are equal when neither has one or both have equal ones, as a
 probe showed. Go would compare two `*string` by address, so you'd write a
 helper; [flowsheet/golden_test.v](../flowsheet/golden_test.v) just writes
 `g.from == w.from`.
+
+**`v -o FILE script.vsh` builds the script and runs it too.** A `.vsh` is a
+script: building it with `-o`, as you'd `go build -o` a command, also runs it
+once, with no arguments. M7's step 12 had a ChemSep script build
+`tools/column_sweep.vsh` with `-o` to run it later with `--cases`, and the
+build ran the whole 1,200-column sweep first (probed on a one-line `.vsh`:
+the build printed its output). `v run script.vsh args` is the way; it writes
+`script.exe` beside the script, which a copy already running holds on
+Windows, so a second `v run` of it fails to replace the binary.

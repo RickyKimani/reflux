@@ -1,0 +1,194 @@
+module columns
+
+import math
+
+// Continuation in the stages (step 12): a column that neither inside-out
+// nor Naphtali–Sandholm from D8's start solves is solved with fewer stages
+// first, each run of stages between two that something enters, leaves or
+// heats halved, and its answer stretched back to the column's stages, each
+// added stage a copy of the shorter profile's stage that differs least from
+// its neighbour. That's where a long column is pinched, its stages alike,
+// and where stages added change least: the sweep's long columns (60 to 80
+// stages) pinch for most of their length, and from D8's linear start
+// neither method finds the pinch. The shorter column is solved the same
+// way, so it may be shorter again, down to its fixed stages.
+
+// fixed_stages are a config's stages, 1-based, that can't move: the top and
+// the bottom, and every stage a feed enters, a draw leaves or a heater
+// heats.
+fn fixed_stages(config Config) []int {
+	mut out := [1, config.stages]
+	for f in config.feeds {
+		out << f.stage
+	}
+	for d in config.draws {
+		out << d.stage
+	}
+	for h in config.heaters {
+		out << h.stage
+	}
+	mut sorted := []int{}
+	for s in out {
+		if s !in sorted {
+			sorted << s
+		}
+	}
+	sorted.sort()
+	return sorted
+}
+
+// Shorter is a config with fewer stages, and where each of its stages is
+// in the longer: its stage k (1-based) is the longer's at[k − 1].
+struct Shorter {
+	config Config
+	at     []int
+}
+
+// shorter halves each run of stages between two fixed ones, or none if no
+// run is longer than a stage, or a spec names a stage (stageK.T), which
+// moves.
+fn shorter(config Config) ?Shorter {
+	for s in config.specs {
+		if s.contains('stage') {
+			return none
+		}
+	}
+	fixed := fixed_stages(config)
+	mut at := []int{}
+	mut renumber := map[int]int{}
+	for q, s in fixed {
+		at << s
+		renumber[s] = at.len
+		if q + 1 < fixed.len {
+			run := fixed[q + 1] - s - 1
+			for g in 0 .. run / 2 {
+				// Evenly spread over the run.
+				at << s + 1 + int(f64(g) * f64(run) / f64(run / 2))
+			}
+		}
+	}
+	if at.len == config.stages {
+		return none
+	}
+	n := at.len
+	p := config.pressure
+	// The shorter column's stages keep their pressures at the ends, the
+	// profile linear between them as the longer's is.
+	mut drop := 0.0
+	mut bottom := p.bottom
+	if p.drop > 0.0 {
+		first := if config.condenser == .none { 0 } else { 1 }
+		bottom = p.top + p.drop * f64(config.stages - 1 - first)
+		drop = 0.0
+	}
+	return Shorter{
+		config: Config{
+			...config
+			stages:   n
+			feeds:    config.feeds.map(Feed{
+				...it
+				stage: renumber[it.stage]
+			})
+			draws:    config.draws.map(Draw{
+				...it
+				stage: renumber[it.stage]
+			})
+			heaters:  config.heaters.map(Heater{
+				...it
+				stage: renumber[it.stage]
+			})
+			pressure: Pressure{
+				...p
+				drop:   drop
+				bottom: bottom
+			}
+		}
+		at:     at
+	}
+}
+
+// stretched is a start for col from the shorter column's answer (x, u):
+// each fixed stage a copy of its own, and each run between two fixed
+// stages the shorter's interior stages of that run in order, the one whose
+// liquid differs least from the next stage's (the pinch) repeated as often
+// as the run needs, or the fixed stage above where the shorter kept none.
+fn (col &Column) stretched(short &Column, sh Shorter, x []f64, u []f64) ([]f64, []f64) {
+	fixed := fixed_stages(col.config)
+	mut src := []int{len: col.n} // each stage's source in the shorter, 0-based
+	for q, s in fixed {
+		ks := sh.at.index(s)
+		src[s - 1] = ks
+		if q + 1 == fixed.len {
+			break
+		}
+		e := fixed[q + 1]
+		ke := sh.at.index(e)
+		run := e - s - 1 // the run's stages in col
+		kept := ke - ks - 1 // and in the shorter
+		mut j := s // stage s + 1's place, 0-based
+		if kept == 0 {
+			for _ in 0 .. run {
+				src[j] = ks
+				j++
+			}
+			continue
+		}
+		mut pinch := ks + 1
+		mut least := math.inf(1)
+		for k in ks + 1 .. ke {
+			d := short.liquid_change(x, k)
+			if d < least {
+				least = d
+				pinch = k
+			}
+		}
+		for k in ks + 1 .. ke {
+			copies := if k == pinch { run - kept + 1 } else { 1 }
+			for _ in 0 .. copies {
+				src[j] = k
+				j++
+			}
+		}
+	}
+	mut xs := []f64{len: col.nvar}
+	for jj in 0 .. col.n {
+		k := src[jj]
+		for q in 0 .. col.c {
+			xs[col.l_at(jj, q)] = x[short.l_at(k, q)]
+			xs[col.v_at(jj, q)] = x[short.v_at(k, q)]
+		}
+		xs[col.t_at(jj)] = x[short.t_at(k)]
+	}
+	return xs, u.clone()
+}
+
+// liquid_change is Σ|xᵢ − x'ᵢ| between stage k's liquid and stage k + 1's.
+fn (col &Column) liquid_change(x []f64, k int) f64 {
+	mut lk := 0.0
+	mut lk1 := 0.0
+	for q in 0 .. col.c {
+		lk += x[col.l_at(k, q)]
+		lk1 += x[col.l_at(k + 1, q)]
+	}
+	mut d := 0.0
+	for q in 0 .. col.c {
+		d += math.abs(x[col.l_at(k, q)] / lk - x[col.l_at(k + 1, q)] / lk1)
+	}
+	return d
+}
+
+// from_fewer_stages solves the column from the shorter column's answer, by
+// Naphtali–Sandholm, the shorter solved by solve itself.
+fn (col &Column) from_fewer_stages(params SolveParams) !Solution {
+	sh := shorter(col.config) or { return error('no shorter column: no run of stages to halve') }
+	short := new_column(col.fluid, sh.config)!
+	ss := short.solve(params) or {
+		return error('the column of ${sh.config.stages} stages: ${err.msg()}')
+	}
+	x0, u0 := col.stretched(short, sh, ss.x, ss.u)
+	sol := col.newton(x0, u0, params.newton)!
+	return Solution{
+		...sol
+		method: 'Naphtali–Sandholm, from fewer stages (${sh.config.stages})'
+	}
+}

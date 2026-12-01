@@ -20,6 +20,12 @@ before they're written. He works on Windows with nushell. His Go package
 
 Keep this section current: update it whenever a step is committed.
 
+- **M0 to M4, M10a, M9, M8, M6, M5a and M5b are done** and merged into
+  `main` (PRs #1 to #8, #10, and #11 with #12 for M5b), with one fix after
+  M6 (PR #9, below) and CI's 60-minute limit for every job (PR #13).
+  `docs/roadmap.md` has every milestone (M0–M14) and its exit criteria.
+  Each milestone's plan, `docs/mN-plan.md`, ends with its exit review, and
+  each finished step there has its write-up: the record of what it did.
 - **M5b (transport of mixtures, IF97 behind the flash) is done,** merged
   in PR #11 (`9b9d2e0`), its exit review at the end of its plan, built on
   branch `claude/dazzling-lehmann-3ad069` from `main` at v0.6.0
@@ -105,14 +111,10 @@ Keep this section current: update it whenever a step is committed.
     `transport.lucas_mixture` out of `lucas_factor`, the same bits; the
     book's Eq. 9-6.7 has 6.990, so Cantera's 0.6990 is the slip; the 5th
     edition has neither Li's rule nor Winterfeld–Scriven–Davis. Planted
-    mistakes 14, all caught. Not committed.
+    mistakes 14, all caught. Committed at `b54cd75`, merged in PR #12
+    (`8f777ee`).
   - Found, for the owner: 622 usable liquid viscosities (not 637); 49
     compounds with no dipole moment, so no gas viscosity with one.
-- **M0 to M4, M10a, M9 and M8 are done** and merged into `main` (PRs #1 to
-  #7).
-  `docs/roadmap.md` has every milestone (M0–M14) and its exit criteria.
-  Each milestone's plan, `docs/mN-plan.md`, ends with its exit review, and
-  each finished step there has its write-up: the record of what it did.
 - **M5a (water and steam) is done,** merged in PR #10 (`4bf65d5`) and
   released as v0.6.0, with its exit review at the end of its plan; built on
   branch `m5a-water`, from
@@ -858,8 +860,9 @@ Keep this section current: update it whenever a step is committed.
   - M10b (flowsheets from Python) follows; M5 to M8 build on M4.
 - **The owner's own benchmark,** for M8 and M9: a one-PFR methane steam
   reforming flowsheet, 15 to 18 s a solve in DWSIM, in `docs/roadmap.md`.
-- **One gas constant, after M6,** at the owner's word on 2026-11-25, on
-  branch `r-exact`, for its PR into `main`: R is `quantity.molar_gas_constant`,
+- **One gas constant, after M6,** at the owner's word on 2026-11-25,
+  merged in PR #9 (`e63ebc3`, from `2479a4f`), CI green on both (runs
+  45692571591 and 45696876382): R is `quantity.molar_gas_constant`,
   N_A·k_B = 8.31446261815324, the SI's exact value, and `thermo.r_gas`,
   `activity.r_gas`, `kinetics.gas_constant`, an expression's `R` and the
   fits' are that one constant (`fit/gas_constant_test.v`). The first two
@@ -897,6 +900,176 @@ Keep this section current: update it whenever a step is committed.
   - The owner's DWSIM file and the paper stay out of the repository. Whether
     the splitter takes a flow spec, as DWSIM's does, is the owner's to
     decide.
+  - It is M7's D18 and step 11 (below).
+- **M7 (columns) is done,** steps 0 to 17, its exit review at the end of
+  its plan; bundle E (steps 16–17, 2026-12-01) is built, not committed:
+  v.mod and the package at 0.8.0, its CHANGELOG entry undated (0.7.0 to be
+  tagged first), every golden written again (the old ones' version alone,
+  three column goldens at rounding), the release gate refusing for the
+  tree, branch and date alone, the README, roadmap and exit review (170
+  planted mistakes: 160 caught, 5 deleted, 5 explained). CI passed on
+  `5dae67f` (run 46643362606). Next: commit, push, then the PR into `main`
+  when asked; the plan was approved on
+  2026-11-26 as drafted, every decision as written: exit criteria 1–14,
+  decisions D1–D23, steps 0–17 in bundles A to E. M5 came first, as the
+  owner wanted: M5a (v0.6.0) and M5b (PRs #11 and #12, 0.7.0 untagged)
+  have merged, so M7 starts from `main` (2026-11-28), on branch
+  `m7-columns`. The plan and this note are carried over, not committed yet.
+  - **Step 0 is done, not committed** (`spike/chemsep/`,
+    `spike/dwsim_column/`, `spike/column/`). It amends D7 (each flow's
+    step limit on its own, columns scaled by flows), D8 (stages started from
+    the products' compositions at their bubble points), D13 (dropped) and
+    criteria 4 and 5, approved on 2026-11-28.
+    - ChemSep's solver reads a binary library in float32 whose correlations
+      have digits the XML lacks (up to 7.2e-6). Its PR is PR to 1e-8. On
+      its own numbers it agrees with a Naphtali–Sandholm prototype to 1e-7 K
+      with constant molar overflow, and to 3.4e-5 K with its enthalpies
+      (not its R alone, nor its forward difference): for step 13.
+    - DWSIM 9.0.5 has three column solvers (Burningham–Otto's `Name`
+      throws). Its absorber fails as `ConnectTopProduct` builds it. Its
+      shortcut's Gilliland is Eduljee's fit.
+    - The prototype: the Jacobian exact, PR in 10 iterations, NRTL in 6,
+      each answer checked from scratch; D8's start as written fails on PR.
+    - The owner's books are Seader, Henley and Roper's 3rd edition and
+      Wankat's 3rd edition (no Holland). ChemSep's Seader files cite
+      exercises, which print no answers.
+  - **Bundle A (steps 1–3) is done,** committed with step 0 and bundle B: the new `columns`
+    module (`shortcut.v`, `stage.v`, `mesh.v`, `check.v`) and
+    `numeric/block_tridiagonal.v`; `tools/gen_m7_fug.py` and
+    `tools/gen_m7_mesh.py` with their fixtures.
+    - Step 1: FUG against mpmath to 1.3e-14 on eight cases, Wankat's 7-1
+      to 7-3 and Seader's 9.2, 9.5–9.7 to their printed digits. Wankat's N
+      is Liddle's fit, not Molokanov's (D4's), held beside it.
+    - Step 2: MESH for every D11 configuration, its Jacobian exact (PR,
+      NRTL, idealised models), D9's check refusing each planted defect;
+      mpmath's seven answers on idealised models are answers in reflux's
+      equations to 2.7e-15. The condenser's and reboiler's built-in spec
+      rows came forward from step 4, since two duties aren't square on
+      constant molar overflow.
+    - Step 3: block Thomas against the dense LU (backward 1.35ε), Seader's
+      Example 10.7, a singular block named, no allocation after the first.
+    - Planted mistakes: 42, 41 caught (7 after tests were added or
+      tightened), 1 explained (a transposed symmetric matrix).
+    - Bundle A runs its own tests, `v fmt -verify` and `v vet`, with no
+      full check (allowed with the plan's approval); `numeric`'s 17 test
+      files all pass with its new names.
+  - **Bundle B (steps 4–7) is done,** and amends D6, D7,
+    D8, D10 and criterion 3, approved on 2026-11-29 (each in the plan's
+    table, its step's write-up giving why). `columns/newton.v`,
+    `start.v`, `inside_out.v`, `specs.v`, `columns/idealised/` (the
+    test-only models, a submodule); `thermo.GammaPhi.no_state`.
+    - Step 4: the system is bordered (duties, s, free draws' ratios; a
+      total condenser's energy balance and the specs as rows), solved by
+      the Schur complement on the block LU, A's rows equilibrated (in
+      place of step 0's columns by flows); converged when each row is
+      within 1e-12 of its terms' size. Criterion 3 from D8's start: six
+      columns to 5.6e-15 in 2 to 9 iterations, R = 1e5's to 3.2e-10
+      (criterion 3 amended: 100ε of its flows). PR and NRTL: the
+      prototype's answers in its 10 and 6 iterations.
+    - Step 5: Russell's inside-out (Newton on differences inside, the
+      ideal-gas H linear about T*, handing over at 1e-2: D7 amended), and
+      the strategy `solve`. PR 5 outer + 3 Newton; a vapour purity Newton
+      alone can't solve; constant K refused, falling back.
+    - Step 6: specs over the column's names (`stage5.T`, products' `.F`
+      `.T` `.n[]` `.x[]`, draws by name, `feeds.F`, a free draw takes a
+      spec: D10 amended); every kind re-specified from one answer gives it
+      back to 1.4e-12; every name's derivatives exact to 3.6e-9.
+    - Step 7: every configuration on PR and NRTL by inside-out, then 2 or
+      3 Newton; Kremser to 5.0e-7; ChemSep's acetone absorber; the one-end
+      start's bubble-point passes and an unflashable feed as vapour (D8
+      amended).
+    - Found: `Expr.uses()` lists definitions, not names (the start missed
+      every spec); a total condenser's block singular with s in it; a pure
+      PH flash on γ–φ failing below a correlation's range, fixed by
+      `thermo.NoState` (its nine dependents' tests pass); an end stage's T
+      spec beyond inside-out's first models (for step 12).
+    - Planted mistakes: 50 (two rounds), 44 caught, 2 after tests were
+      added (the 10 K limit, the check's free vapour draw), 4 whose code
+      went (inside-out's base value, which cancels; two scalings no test
+      needs; the flows' column scaling, once A's rows were equilibrated:
+      its test, a 1e-20 mol/s trace, found the rows needed it).
+    - The full tcc check passed: 155 test files of reflux's own (442 with
+      the two worktrees inside the tree), fmt, vet, build and smoke runs.
+  - **Steps 0–7 are committed** at `ef65407` on `m7-columns` and pushed
+    (2026-11-29); CI run 46239308552 passed, all four jobs.
+  - **Bundles C and D (steps 8–15) are committed** at `5dae67f` on
+    `m7-columns` (2026-12-01), not pushed; the full tcc check passed (453
+    test files with the worktrees). Their notes:
+  - **Bundle C (steps 8–11)** (2026-11-30): the
+    column and shortcut column in files (format 6, report format 6),
+    models per unit, the heat exchanger, the splitter by flow, the warning
+    by extent, four new flowsheets and goldens; every old golden's numbers
+    unmoved. Write-ups in the plan. D18 amended (threshold 1e-6 of the
+    flow), approved on 2026-11-30. Planted mistakes 30, all caught.
+    The full tcc check ran 160 test files of reflux's own (447 with the
+    worktrees): 159 passed, and `columns/mesh_test.v` (side draws named
+    like the column's own `vapour`, which step 8 now refuses) passed alone
+    once renamed; fmt, vet, build and smoke by hand.
+  - **Bundle D (steps 12–15)** (2026-11-30 to
+    12-01, "Start D"): write-ups in the plan. D7 and D8 amended in step 12,
+    approved on 2026-12-01; criteria 4, 5 and 7 amended, approved the
+    same day (4's ChemSep examples now done). Planted mistakes 20: 18
+    caught, 2 explained (then 12 and 10 more, below).
+    - Step 12: `columns/robustness`, `tools/column_sweep.vsh`,
+      `docs/column-robustness.md`, 1,200 seeded columns. Found and fixed:
+      the start's R from a boil-up ignored the feeds' vapour; a trace's
+      Newton step (the step now solved with the flows' columns scaled,
+      unscaled as the fallback); D7's tenth-a-step flow limit lost a
+      trace's E row in long pinches (a log step, a hundredth at least);
+      long pinched columns (continuation in the stages,
+      `columns/continuation.v`); a stage without a bubble point in the
+      start; E rows at denormal flows (`log_rounding`). Unexplained 153 →
+      74, nearly all wide-boiling hydrocarbons on (D, R) and
+      (B, boil-up); from ChemSep's answers reflux converges on 3 of 4
+      tried, so its start is short there.
+    - Then more solver work, at the owner's word (2026-12-01): D8's
+      linear-T start (T linear between the products' ends, Seader's
+      §10.3.2, flows from constant-K balances), tried second when
+      everything from the products' start fails, so every earlier answer
+      keeps its bits. Unexplained 74 → 48 (872 solved); D7 and D8 amended
+      again, approved on 2026-12-01. From ChemSep's answers 360 and 703 still
+      converge. Planted mistakes 12: 10 caught, 2 explained (cost only).
+    - Then continuation in the heat effects (owner's word, 2026-12-01),
+      tried and taken out: of the 48, 7 stop part-way in θ (two on a
+      singular block, as at a fold), 41 fail with constant molar overflow
+      itself, so the sweep's premise (feasible by construction) holds for
+      the flows only. Criterion 7 amended, approved on 2026-12-01: the
+      48 held as a number that can't grow, each listed with its failure;
+      pseudo-arclength for the 7 left for later.
+    - Step 13: criterion 4 on PR, SRK and NRTL to 1.05e-7 K, 1.4e-11 and
+      8.1e-9 with constant molar overflow; ChemSep's departures take
+      R = 8.3143 and its NRTL 8.3144 (step 0's 3.4e-5 K explained). The
+      textbooks' columns recorded; Table 11.3's duties are cal/s. Not done:
+      ChemSep's examples on their own settings; Seader's 10.4 and 10.8
+      need a pseudo-component.
+    - Then criterion 4's ChemSep examples (owner's word, 2026-12-01,
+      criterion 4 amended to narrow it; criterion 5 amended: Seader 10.4
+      and 10.8 go with pseudo-components): `gen_m7_chemsep.py examples`,
+      `testdata/m7_chemsep_examples.json`, `columns/chemsep_examples_test.v`.
+      26 of 48 compared three ways; 17 agree on K values alone within
+      criterion 4's bounds, 4 held to 2.6e-5 K, 5 refused with reasons.
+      Found ChemSep's split-feed and no-enthalpy feed conventions, and a
+      start gap: D from a balance on two specs (D8 as approved), which
+      solves Wankat's 7D3. Planted mistakes 10: 9 caught, 1 deleted.
+    - Step 14: DWSIM's depropanizer, absorber, shortcut (explained to its
+      digits from its source), exchanger and CAT 1, by state.
+    - Step 15: `tools/bench_m7.v`, `tools/gen_m7_bench.py`,
+      `benchmarks/m7.v`: one solve 33.5 ms (ChemSep 46, DWSIM 908); the
+      50-point study 0.95 s warm. DWSIM's sensitivity form can't vary a
+      column's spec, and its loop hangs at R = 2.878.
+  - **Amended after M5b's merge,** approved on 2026-11-28: M5b took file
+    format 5, report format 5 and 0.7.0, so M7's are format 6 (D14),
+    report format 6 (D15) and v0.8.0 (D22). Nothing else changes.
+  - The approval settled the full scope:
+    - models per unit (D16) and the heat exchanger (D17) are in;
+    - CAT 1's splitter takes an outlet's flow (D18);
+    - B3's general sparse matrices move to M13 (D6);
+    - bundle A skips its full check.
+  - Found for it: ChemSep LITE's solver runs from a script.
+    `bin\gf-col2.exe CASE.sep` solves a case with no window and writes the
+    results into the file. Its 48 examples (43 solved, from Seader, Wankat
+    and Holland) and cases on reflux's own models are criteria 4 and 5's
+    references.
 
 ## How we work
 

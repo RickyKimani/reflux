@@ -25,6 +25,13 @@ pub:
 	// warnings are what its results should be read with, though they stand:
 	// a conversion reactor's outlet past equilibrium, say (M9 step 10).
 	warnings []string
+	// column is a column's stages, specs and solve, and shortcut a shortcut
+	// column's design, if it is one (M7's D15).
+	column   ?ColumnResult
+	shortcut ?ShortcutResult
+	// exchanger is a heat exchanger's duty, UA, approach and curves (M7's
+	// D17).
+	exchanger ?ExchangerResult
 }
 
 // Profile is a reactor's state along it: the inlet, then each point its

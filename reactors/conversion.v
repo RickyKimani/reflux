@@ -222,10 +222,22 @@ fn (a ConversionAt) outlet_at(t f64) !flowsheet.Stream {
 // about 1e-12.
 const equilibrium_tol = 1e-8
 
+// extent_tol is how far, in extent over the outlet's flow, an outlet may
+// be past its equilibrium and not be warned of (M7's D18, as amended in
+// step 11): a millionth, a few tenths of a ppm in a mole fraction, which
+// no report shows. CAT 1's afterburner burns its carbon monoxide and
+// hydrogen completely, with stoichiometric oxygen at 800 °C, 1.4e-7 and
+// 4.2e-7 of its flow past equilibrium (K 1.7e18), its methane 3e-14; the
+// flows' rounding, 1e-12, would have warned of the first two.
+const extent_tol = 1e-6
+
 // past_equilibrium warns of each step's reaction that the outlet is past
 // equilibrium for (D10, as amended before step 10): its Q, from the outlet's
-// fugacities in bar, above its K at 1 bar from the Gibbs energies (D7). A
-// reaction whose species lack formation data is noted as unchecked.
+// fugacities in bar, above its K at 1 bar from the Gibbs energies (D7), and
+// (M7's D18) by an extent more than a millionth of the flow. Complete
+// combustion leaves a reactant at exactly 0, so Q is infinite, but its
+// equilibrium is a few tenths of a ppm short of it. A reaction whose
+// species lack formation data is noted as unchecked.
 fn (c ConversionReactor) past_equilibrium(outlet flowsheet.Stream) []string {
 	mut out := []string{}
 	st := outlet.result.phases[0].state
@@ -247,10 +259,59 @@ fn (c ConversionReactor) past_equilibrium(outlet flowsheet.Stream) []string {
 			ln_q += r.nu[q] * (math.log(st.n[j] / total) + st.ln_phi[j] + ln_p)
 		}
 		gap := ln_q - std.ln_k
-		if gap > equilibrium_tol {
+		if gap > equilibrium_tol && extent_past(st, r, total, ln_p, std.ln_k) > extent_tol * total {
 			ratio := if gap < 700 { kinetics.sig(math.exp(gap)) } else { 'beyond 1e304' }
 			out << '${r.name} is past equilibrium at the outlet: Q/K = ${ratio} at ${kinetics.sig(st.t)} K and ${kinetics.sig(st.p / 1e5)} bar, so no reactor could convert this much'
 		}
 	}
 	return out
+}
+
+// ln_q_back is ln Q, on fugacities in bar, with the outlet taken back along
+// its reaction by an extent δ, n − δν, its ln φ held.
+fn ln_q_back(st thermo.State, r kinetics.Reaction, total f64, ln_p f64, delta f64) f64 {
+	mut nt := total
+	for q, _ in r.species {
+		nt -= delta * r.nu[q]
+	}
+	mut ln_q := 0.0
+	for q, j in r.species {
+		ln_q += r.nu[q] * (math.log((st.n[j] - delta * r.nu[q]) / nt) + st.ln_phi[j] + ln_p)
+	}
+	return ln_q
+}
+
+// extent_past is how far back along its reaction an outlet past its
+// equilibrium must go to reach it, mol/s of extent (D18): the δ at which
+// n − δν has ln Q = ln K, by bisection in ln δ, from 1e-300 of the flow to
+// the most its products allow. Going back lowers ln Q, products leaving and
+// reactants coming back.
+fn extent_past(st thermo.State, r kinetics.Reaction, total f64, ln_p f64, ln_k f64) f64 {
+	mut hi := math.inf(1)
+	for q, j in r.species {
+		if r.nu[q] > 0.0 {
+			hi = math.min(hi, st.n[j] / r.nu[q])
+		}
+	}
+	if !math.is_finite(hi) || ln_q_back(st, r, total, ln_p, hi * (1.0 - 1e-12)) - ln_k > 0.0 {
+		return hi
+	}
+	mut lo := 1e-300 * total
+	if ln_q_back(st, r, total, ln_p, lo) - ln_k <= 0.0 {
+		return lo
+	}
+	mut a := math.log(lo)
+	mut b := math.log(hi * (1.0 - 1e-12))
+	for _ in 0 .. 200 {
+		m := 0.5 * (a + b)
+		if ln_q_back(st, r, total, ln_p, math.exp(m)) - ln_k > 0.0 {
+			a = m
+		} else {
+			b = m
+		}
+		if b - a <= 1e-12 {
+			break
+		}
+	}
+	return math.exp(b)
 }

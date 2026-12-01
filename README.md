@@ -158,6 +158,8 @@ numeric/
   rachford_rice.v   two-phase Rachford–Rice, negative flash, extreme K
   multiphase.v      Michelsen's multiphase Rachford–Rice: Q minimised over the
                     phases' fractions, β ≥ 0 (M6)
+  block_tridiagonal.v  block LU by Thomas's algorithm, pivoting within each
+                    block, its growth, a singular block named (M7)
   ode.v             initial-value problems (M9): the interfaces, Hairer's
                     error norm and first step
   dopri5.v          Dormand and Prince's 5(4) pair, with stiffness detection
@@ -322,6 +324,41 @@ equilibrium/        chemical equilibrium (M9), one phase, ideal gas or a cubic
                     equilibrium over chosen reactions, each shown right
   consistency.v     each reversible rate held to the equilibrium from a
                     state: where it stops along its reaction
+columns/            columns (M7)
+  shortcut.v        the shortcut column: Fenske, Underwood's distributing
+                    non-keys, Molokanov's Gilliland, Kirkbride; α's iterated
+                    with the products' bubble points
+  stage.v           a column as a file describes it: stages, condenser and
+                    reboiler, feeds, draws (free ones too), heaters,
+                    pressures, specs; its variables' and border's layout
+  mesh.v            the MESH equations in Naphtali and Sandholm's variables,
+                    bordered by the duties and ratios, and their exact
+                    Jacobian: block tridiagonal, and the border's
+  specs.v           specs as equations over the column's names, on one tape;
+                    their rows and exact derivatives
+  newton.v          Naphtali–Sandholm: Newton by the Schur complement on the
+                    block LU, the step solved with the flows' columns scaled,
+                    D7's limits and line search, then the check
+  start.v           D8's starts: the products' split at their bubble points,
+                    or T linear between their ends with the balances at
+                    constant K (the second start); D from a spec or a
+                    balance on two; one end's balances with bubble-point
+                    passes
+  inside_out.v      Russell's inside-out method, and the strategy (solve):
+                    inside-out, then Naphtali–Sandholm, or it from the start,
+                    or from fewer stages; all again from the second start
+  continuation.v    continuation in the stages: a shorter column solved, its
+                    answer stretched back through its pinches
+  check.v           D9's check of an answer, from scratch; its products and
+                    duties
+  unit.v            a column and a shortcut column as flowsheet units: feeds
+                    from inlets, products as their stages' phases, warm
+  makers.v          the columns' tables in a flowsheet file (format 6)
+  idealised/        test-only phase models for the column tests: constant α,
+                    constant K, one phase twice, a model's K with constant
+                    molar overflow, its departures scaled (columns.idealised)
+  robustness/       the column sweep (D20): 1,200 seeded columns solved,
+                    checked and classified, and docs/column-robustness.md
 reactors/           the reactors (M9): flowsheet units with makers for the file
   reactor.v         what every reactor shares: its elements, its errors, and
                     the temperature an energy balance sets
@@ -349,13 +386,15 @@ flowsheet/
   spec.v            design specs: read, linked in planning, and met by Brent
                     or Broyden with the tears, each checked again (M8)
   warm.v            a solve started from a neighbouring point's: Start, and
-                    the Warm interface for units (M8)
+                    the Warm interface for units (M8); Resumes, a unit
+                    starting each pass from its last (M7)
   studies.v         a file's [study.NAME], read (M8)
   optimize.v        a file's [optimize.NAME], read (M8)
   fits.v            a file's [fit.NAME], with its reactions and its model
                     (M8)
   mixer.v           mixer: flows and enthalpy add, then a PH flash
-  splitter.v        splitter: fractions of the flow, the inlet's state
+  splitter.v        splitter: fractions of the flow, or an outlet's flow
+                    (M7), the inlet's state
   pressure.v        outlet P or ΔP, for whatever changes pressure
   valve.v           valve: isenthalpic, by a PH flash
   heater.v          heater and cooler: outlet T, ΔT, β or duty
@@ -364,6 +403,11 @@ flowsheet/
   drum.v            flash drum: mixed inlets, saturated vapour and liquid out
   decanter.v        decanter: a flash drum with vapour, light and heavy outlets (M6)
   separator.v       component separator: a fraction of each component
+  exchanger.v       heat exchanger: outlet T, duty, approach or UA by zones
+                    along both H–T curves, every answer checked for a
+                    cross (M7)
+  staged.v          what a column gives the flowsheet: its stages, specs and
+                    solve, a shortcut design, a stream of one phase (M7)
   sheet.v           Flowsheet: units joined by named streams, and its plan
   graph.v           strongly connected components, elementary cycles, order
   tear.v            tear selection: fewest streams, fewest second breaks
@@ -402,9 +446,9 @@ sweep/              the flash robustness sweep: seeded database mixtures,
 benchmarks/         the benchmark harness: reflux, thermo and DWSIM timed on
                     the same flashes, and reflux and DWSIM on the reference
                     flowsheet, on the owner's reforming PFR, on M8's study,
-                    optimisation and spec, on M6's γ–φ flashes, and M5a's
-                    water against DWSIM, CoolProp and the iapws package
-                    (docs/benchmarks.md)
+                    optimisation and spec, on M6's γ–φ flashes, M5a's
+                    water against DWSIM, CoolProp and the iapws package, and
+                    M7's column against ChemSep and DWSIM (docs/benchmarks.md)
 release/            what must hold before a version is tagged, for
                     tools/release.vsh
 capi/               the C API (M10a): reflux.h, and the functions it declares,
@@ -473,7 +517,15 @@ tools/              check.vsh (the CI checks), gen_m*_fixtures.py (references),
                     cycle by hand from its states), gen_m5_dwsim.py (DWSIM
                     9's two water packages by state and its Rankine cycle),
                     gen_m5_bench.py and bench_m5.v (M5a's speed against
-                    DWSIM, CoolProp and the iapws package)
+                    DWSIM, CoolProp and the iapws package), gen_m7_fug.py
+                    (the shortcut column's formulas by mpmath), gen_m7_exchanger.py
+                    (ε–NTU's closed form by mpmath), gen_m7_mesh.py
+                    (columns' equations on idealised models, solved by mpmath),
+                    gen_m7_chemsep.py (ChemSep LITE by script: columns on
+                    reflux's models, the sweep's cases), gen_m7_dwsim.py
+                    (DWSIM 9's columns, shortcut, exchanger and CAT 1),
+                    gen_m7_bench.py and bench_m7.v (M7's speed against
+                    ChemSep and DWSIM), column_sweep.vsh (the column sweep)
 testdata/           reference fixtures from thermo, CoolProp, chemicals, mpmath,
                     RDKit and DWSIM 9, with provenance, and flowsheets/ (TOML files,
                     and the golden flowsheets' results, those with reactors in
@@ -507,6 +559,13 @@ spike/transport/    DWSIM 9's transport of mixtures from its own code, what
                     ThermoML holds, the candidate methods against it,
                     ChemSep's water against IAPWS's, and IF97's two
                     equations on region 4's line (M5b step 0)
+spike/chemsep/      ChemSep LITE 8.50's column solver by script: its cases
+                    written from reflux's data, its examples re-solved, its
+                    binary library read, its PR checked (M7 step 0)
+spike/dwsim_column/ DWSIM 9's rigorous, absorption and shortcut columns,
+                    headless (M7 step 0)
+spike/column/       a Naphtali–Sandholm prototype through the phase seam,
+                    against ChemSep's answer (M7 step 0)
 .v-version          the V commit CI builds
 ```
 
@@ -775,7 +834,31 @@ And from M5b, transport of mixtures and IF97 behind the flash:
 - [x] A seventh release, v0.7.0, to be tagged on `main` after M5b's merge
       ([CHANGELOG.md](CHANGELOG.md)).
 
-By the roadmap, next is M7, columns, or M10b, flowsheets from Python.
+And from M7, columns:
+
+- [x] Distillation columns, absorbers and strippers, solved stage by stage
+      on any phase model by inside-out and then Naphtali–Sandholm's Newton
+      on the exact Jacobian, every answer checked from scratch; total,
+      partial and mixed condensers, side draws and heaters.
+- [x] A column's specs as equations with units over its names
+      (`distillate.x[propane] = 0.95`, `reboiler.duty = 2 MW`), refused at
+      their line when they don't bind.
+- [x] A shortcut column: Fenske, Underwood, Gilliland and Kirkbride.
+- [x] Columns in a flowsheet file (format 6) and its report (report format
+      6), each unit on a model of its own if it likes, and a heat exchanger.
+- [x] 1,200 seeded columns solved and classified, ChemSep LITE's outcomes
+      on the same cases beside reflux's
+      ([docs/column-robustness.md](docs/column-robustness.md)).
+- [x] Compared with ChemSep LITE on reflux's models and 26 of its own
+      examples, with the textbooks' printed columns, and with DWSIM 9's
+      column, absorber, shortcut column, exchanger and the owner's CAT 1,
+      by state, every difference explained or held.
+- [x] A 20-stage column in 33.5 ms, against ChemSep's 46 ms and DWSIM's
+      908 ms ([docs/benchmarks.md](docs/benchmarks.md)).
+- [x] An eighth release, v0.8.0, to be tagged on `main` after M7's merge
+      ([CHANGELOG.md](CHANGELOG.md)).
+
+By the roadmap, next is M10b, flowsheets from Python.
 
 ## Roadmap
 
@@ -787,8 +870,8 @@ how they get replaced, and CAPE-OPEN / FMI interop. The critical path:
 (ChemSep) ✓ → **M3** flash ✓ → **M4** first flowsheet, compared with DWSIM 9
 ✓ → **M10a** thermo and flash from Python ✓. **M9** equations, kinetics and
 reactors ✓, **M8** specifications, studies and optimisation ✓, **M6**
-activity models and liquid–liquid equilibrium ✓, **M5a** water and steam ✓
-and **M5b** transport of mixtures ✓ build on M4. Next, **M7** columns, and
+activity models and liquid–liquid equilibrium ✓, **M5a** water and steam ✓,
+**M5b** transport of mixtures ✓ and **M7** columns ✓ build on M4. Next,
 **M10b** makes the flowsheets callable from Python.
 
 ## Development

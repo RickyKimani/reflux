@@ -41,6 +41,9 @@ pub:
 	conserved [][]f64 // what a unit that reacts conserves: see Outcome
 	profile   ?Profile
 	warnings  []string
+	column    ?ColumnResult
+	shortcut  ?ShortcutResult
+	exchanger ?ExchangerResult
 }
 
 // TearHistory is how a block's tears converged, and its specs (M8's D5).
@@ -78,6 +81,21 @@ pub:
 	balance  Balance      // of the whole flowsheet
 	worst    Balance      // of the worst unit, for each balance
 	specs    []SpecResult // each spec met, in the file's order (M8's D5)
+	// crossings are the streams that enter a unit of another model than
+	// their own, each flashed again in its consumer's (M7's D16)
+	crossings []Crossing
+}
+
+// Crossing is a stream entering a unit of another model than the one it
+// was made in (M7's D16): flashed again at its T and P in the unit's model,
+// its enthalpy jumps by the two models' residual enthalpies' difference, W
+// into the flowsheet, which the whole balance counts.
+pub struct Crossing {
+pub:
+	stream string
+	from   string // the model it was made in, by name: '' the flowsheet's own
+	to     string // the model it enters
+	jump   f64    // W
 }
 
 // How far a unit's own balances may be from closing (criterion 2), and how
@@ -146,6 +164,14 @@ fn (f Flowsheet) run(fl thermo.Fluid, params SolveParams, plan Plan, file ?Loade
 	for feed in s.sheet.feeds {
 		s.streams[feed.name] = feed.stream
 	}
+	for i, p in s.sheet.units {
+		for name in p.outlets {
+			s.makers[name] = i
+		}
+		for name in p.inlets {
+			s.takers[name] = i
+		}
+	}
 	for b in plan.blocks {
 		if b.specs.len > 0 {
 			s.with_specs(b)!
@@ -170,6 +196,11 @@ mut:
 	streams map[string]Stream
 	runs    []UnitResult
 	history []TearHistory
+	// Each stream's unit, by name: the one that makes it, and the one that
+	// takes it; and each crossing's jump, as its last pass had it (D16).
+	makers map[string]int
+	takers map[string]int
+	jumps  map[string]f64
 	// The block in hand.
 	block Block
 	flow  f64 // what enters it, mol/s
@@ -202,7 +233,7 @@ mut:
 fn (mut s Solver) pass(b Block) ! {
 	for i in b.units {
 		p := s.sheet.units[i]
-		inlets := p.inlets.map(s.streams[it])
+		inlets := s.crossed(i, p.inlets.map(s.streams[it]))!
 		o := s.calculated(i, p.unit, inlets)!
 		if o.outlets.len != p.outlets.len {
 			return bad_spec(p.unit.name, 'it gave ${o.outlets.len} outlets for ${p.outlets.len} ports')
@@ -218,6 +249,9 @@ fn (mut s Solver) pass(b Block) ! {
 			conserved: o.conserved
 			profile:   o.profile
 			warnings:  o.warnings
+			column:    o.column
+			shortcut:  o.shortcut
+			exchanger: o.exchanger
 		}
 	}
 }
@@ -233,18 +267,20 @@ fn (mut s Solver) begin(b Block) ! {
 		}
 	}
 	mix := blend('', s.fl, entering, entering.len)!
-	r := flash.ph(s.fl, mix.p, mix.enthalpy / mix.total, mix.flows, estimate: mix.t) or {
-		return flash_failed('', err)
-	}
-	full := of_flash(s.fl, mix.flows, r)
-	empty := Stream{
-		...full
-		flows: []f64{len: s.nc}
-	}
 	s.block = b
 	s.flow = mix.total
 	s.rows = [][]f64{}
 	for name in b.tears {
+		// A tear starts in the model of the unit that makes it (D16).
+		fl := s.stream_fluid(name)
+		r := flash.ph(fl, mix.p, mix.enthalpy / mix.total, mix.flows, estimate: mix.t) or {
+			return flash_failed('', err)
+		}
+		full := of_flash(fl, mix.flows, r)
+		empty := Stream{
+			...full
+			flows: []f64{len: s.nc}
+		}
 		s.streams[name] = s.warm_tear(name) or {
 			s.params.estimates[name] or {
 				inlets := s.sheet.units.filter(name in it.inlets)[0].inlets
@@ -381,14 +417,15 @@ fn (mut s Solver) set_tears(x []f64) ! {
 			}
 			continue
 		}
-		r := flash.ph(s.fl, v[s.nc], v[s.nc + 1], flows, estimate: last.t) or {
+		fl := s.stream_fluid(name)
+		r := flash.ph(fl, v[s.nc], v[s.nc + 1], flows, estimate: last.t) or {
 			return FlowsheetError{
 				kind:   .flash_failed
 				reason: 'tear ${name}: ${err.msg()}'
 				cause:  if err is flash.FlashError { err.kind } else { none }
 			}
 		}
-		s.streams[name] = of_flash(s.fl, flows, r)
+		s.streams[name] = of_flash(fl, flows, r)
 	}
 }
 
@@ -625,6 +662,56 @@ pub fn (r UnitResult) balance() Balance {
 	return Balance{comp / flow, energy / (flow * thermo.r_gas * t)}
 }
 
+// unit_fluid is a unit's fluid: its model's (D16), or the flowsheet's.
+fn (s Solver) unit_fluid(i int) thermo.Fluid {
+	return s.sheet.units[i].fluid or { s.fl }
+}
+
+// stream_model is the model a stream is in, by name: that of the unit that
+// makes it, or for a feed, that of the unit that takes it, which the file
+// reads it in (D16).
+fn (s Solver) stream_model(name string) string {
+	if i := s.makers[name] {
+		return s.sheet.units[i].model
+	}
+	if i := s.takers[name] {
+		return s.sheet.units[i].model
+	}
+	return ''
+}
+
+// stream_fluid is a stream's model's fluid.
+fn (s Solver) stream_fluid(name string) thermo.Fluid {
+	if i := s.makers[name] {
+		return s.unit_fluid(i)
+	}
+	if i := s.takers[name] {
+		return s.unit_fluid(i)
+	}
+	return s.fl
+}
+
+// crossed is unit i's inlets in its own model (D16): each made in another
+// model is flashed again at its T and P in the unit's, and its enthalpy's
+// jump kept. An empty stream has nothing to flash, and crosses as it is.
+fn (mut s Solver) crossed(i int, inlets []Stream) ![]Stream {
+	p := s.sheet.units[i]
+	mut out := []Stream{cap: inlets.len}
+	for k, x in inlets {
+		name := p.inlets[k]
+		if s.stream_model(name) == p.model || x.total() == 0.0 {
+			out << x
+			continue
+		}
+		y := feed_tp(s.unit_fluid(i), x.flows, x.t, x.p) or {
+			return flash_failed(p.unit.name, err)
+		}
+		s.jumps[name] = (y.h - x.h) * x.total()
+		out << y
+	}
+	return out
+}
+
 // solution checks every balance and gives the answer (D8). A unit closes to
 // 1e-10 on the inlets it was calculated from. The whole closes to what the
 // tears left open, within what rounding and the units' own tolerance allow.
@@ -670,6 +757,16 @@ fn (s Solver) solution(plan Plan) !Solution {
 	for r in s.runs {
 		q += added(r.energy)
 	}
+	mut crossings := []Crossing{}
+	for name, jump in s.jumps {
+		q += jump
+		crossings << Crossing{
+			stream: name
+			from:   s.sheet.units[s.makers[name] or { 0 }].model
+			to:     s.sheet.units[s.takers[name] or { 0 }].model
+			jump:   jump
+		}
+	}
 	comp, energy := imbalance(feeds, outs, q, s.nc, conserved)
 	if comp > open_flow || energy > open_energy {
 		return FlowsheetError{
@@ -679,13 +776,14 @@ fn (s Solver) solution(plan Plan) !Solution {
 		}
 	}
 	sol := Solution{
-		streams:  s.streams
-		units:    s.runs
-		products: products
-		plan:     plan
-		history:  s.history
-		balance:  Balance{comp / flow, energy / (flow * rt)}
-		worst:    Balance{worst_comp, worst_energy}
+		streams:   s.streams
+		units:     s.runs
+		products:  products
+		plan:      plan
+		history:   s.history
+		balance:   Balance{comp / flow, energy / (flow * rt)}
+		worst:     Balance{worst_comp, worst_energy}
+		crossings: crossings
 	}
 	if s.file == none {
 		return sol

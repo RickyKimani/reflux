@@ -1,6 +1,6 @@
 {
-  "format": 5,
-  "reflux": "0.7.0",
+  "format": 6,
+  "reflux": "0.8.0",
   "file": "testdata/flowsheets/no_recycle.toml",
   "status": "solved",
   "error": null,
@@ -845,7 +845,10 @@
         "energy": 3.920432577371049e-13
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     },
     {
       "name": "chill",
@@ -867,7 +870,10 @@
         "energy": 0
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     },
     {
       "name": "separator",
@@ -890,7 +896,10 @@
         "energy": 2.240247187069171e-15
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     },
     {
       "name": "boost",
@@ -912,7 +921,10 @@
         "energy": 0
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     },
     {
       "name": "knockout",
@@ -935,7 +947,10 @@
         "energy": 0
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     },
     {
       "name": "stabilise",
@@ -957,7 +972,10 @@
         "energy": 0
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     }
   ],
   "solver": {
@@ -1036,5 +1054,7 @@
     "component": 1.3322676295501878e-16,
     "energy": 3.920432577371049e-13
   },
-  "specs": []
+  "specs": [],
+  "models": [],
+  "crossings": []
 }

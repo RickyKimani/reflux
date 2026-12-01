@@ -118,10 +118,12 @@ pub fn (l Loaded) with(inputs []Input, values []f64) !Loaded {
 		table := tree as map[string]ast.Value
 		mut s := l.section(input.table, input.name, table)
 		if input.table == 'feed' {
-			stream := read_stream(mut s, l.fluid) or { return s.located(err) }
+			stream := read_stream(mut s, l.sheet.taker_fluid(input.name) or { l.fluid }) or {
+				return s.located(err)
+			}
 			sheet.feeds[input.index] = Feed{input.name, stream}
 		} else {
-			u, _, _ := make_unit(mut s, input.name, l.makers)!
+			u, _, _, _ := make_unit(mut s, input.name, l.makers)!
 			sheet.units[input.index] = Placed{
 				...sheet.units[input.index]
 				unit: u
@@ -177,7 +179,7 @@ fn (l Loaded) section(table string, name string, tree map[string]ast.Value) Sect
 fn (l Loaded) readings(table string, name string, tree map[string]ast.Value) ![]Reading {
 	mut s := l.section(table, name, tree)
 	if table == 'feed' {
-		read_stream(mut s, l.fluid) or { return s.located(err) }
+		read_stream(mut s, l.sheet.taker_fluid(name) or { l.fluid }) or { return s.located(err) }
 	} else {
 		make_unit(mut s, name, l.makers)!
 	}
@@ -255,8 +257,18 @@ fn replaced(v ast.Value, path []string, new ast.Value) !ast.Value {
 
 // written is a value as the file would give it, where the old one was: a
 // pure number as a number, anything else with its SI unit, so that the
-// maker reads it back to the bit.
+// maker reads it back to the bit. Where the old one was an equation,
+// "lhs = rhs" (a column's spec, M7), its right side is the number, and its
+// left side stays.
 fn written(old ast.Value, value f64, d quantity.Dim) ast.Value {
+	if old is ast.Quoted && old.text.contains('=') {
+		rhs := if d.is_dimensionless() { value.str() } else { '${value.str()} ${si_text(d)}' }
+		return ast.Value(ast.Quoted{
+			pos:   old.pos
+			text:  '${old.text.all_before('=').trim_space()} = ${rhs}'
+			quote: old.quote
+		})
+	}
 	if d.is_dimensionless() {
 		return match old {
 			ast.Quoted, ast.Number {

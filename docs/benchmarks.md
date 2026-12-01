@@ -214,6 +214,30 @@ What each phase's transport costs a report (D11: worked out for the report, afte
 | `reference.toml` | 21 | 265 µs | 142 µs | 5.84 µs |
 | `rankine_if97.toml` | 6 | 36.4 µs | 20.0 µs | 2.74 µs |
 
+## A column
+
+M7 step 15, D21, exit criterion 13: step 0's depropanizer (ethane to n-pentane on PR, 20 stages, the feed on 10, R = 2.5, B = 60 mol/s, 15 bar), `testdata/flowsheets/depropanizer.toml`'s column, by reflux, ChemSep LITE and DWSIM, in one session. `tools/gen_m7_bench.py` writes `testdata/m7_bench.json`, on AMD Ryzen 5 PRO 3500U w/ Radeon Vega Mobile Gfx, Windows-11-10.0.26300-SP0, on 2026-12-01, with DWSIM 9.0.5.0 and reflux built with gcc 16.2.0 -prod. reflux ran before ChemSep's runs and again after, each the best of three after an untimed run; the faster is shown. DWSIM ran last. Recorded, with no target.
+
+### One solve
+
+| | Time | Over reflux |
+|---|---|---|
+| reflux, inside-out then Naphtali–Sandholm, to 1e-12 | 33.5 ms | 1 |
+| ChemSep, Naphtali–Sandholm to 1e-6, by its own clock | 46.0 ms | 1.4 |
+| ChemSep, the program's run, its start included | 231 ms | 6.9 |
+| DWSIM, Naphtali–Sandholm at its defaults | 908 ms | 27 |
+
+### Its reflux ratio, 1.5 to 4 in 50 points
+
+| | All 50 | Over reflux, warm |
+|---|---|---|
+| reflux, warm | 945 ms | 1.0 |
+| reflux, cold | 1.88 s | 2.0 |
+| reflux, warm, 4 workers | 708 ms | 0.75 |
+| DWSIM, 50 solves in a loop | hung at R = 2.878, its 27 points before in 21.9 s | 43, by their rate |
+
+A study's warm points start from their neighbours (M8's D6); DWSIM's loop starts each from its last answer. DWSIM's sensitivity form can't vary a column's spec, so its study is the loop, in a thread: a point not done in 120 s is where it hung (its solve can't be interrupted).
+
 ## From Python
 
 M10a step 7, exit criterion 10: what a call from Python costs over V's own loop doing the same work. Methane, ethane and n-butane, 30/30/40, at 20 bar, from 220 to 400 K (one point at 300 K), with Peng–Robinson and the database's kᵢⱼ. `tools/gen_m10a_bench.py` writes `testdata/m10a_bench.json`, timing V and Python alternately, on AMD Ryzen 5 PRO 3500U w/ Radeon Vega Mobile Gfx, Windows-11-10.0.26300-SP0, on 2026-11-05, with Python 3.13.17 and NumPy 2.5.4.

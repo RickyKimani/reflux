@@ -1,6 +1,6 @@
 {
-  "format": 5,
-  "reflux": "0.7.0",
+  "format": 6,
+  "reflux": "0.8.0",
   "file": "testdata/flowsheets/methanol.toml",
   "status": "solved",
   "error": null,
@@ -258,7 +258,10 @@
       "profile": null,
       "warnings": [
         "synthesis is past equilibrium at the outlet: Q/K = 4.5574 at 593.15 K and 30 bar, so no reactor could convert this much"
-      ]
+      ],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     }
   ],
   "solver": {
@@ -287,5 +290,7 @@
     "component": 9.227465511685296e-17,
     "energy": 0
   },
-  "specs": []
+  "specs": [],
+  "models": [],
+  "crossings": []
 }

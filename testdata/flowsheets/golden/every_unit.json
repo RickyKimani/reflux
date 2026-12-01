@@ -1,6 +1,6 @@
 {
-  "format": 5,
-  "reflux": "0.7.0",
+  "format": 6,
+  "reflux": "0.8.0",
   "file": "testdata/flowsheets/every_unit.toml",
   "status": "solved",
   "error": null,
@@ -966,7 +966,10 @@
         "energy": 0
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     },
     {
       "name": "squeeze",
@@ -988,7 +991,10 @@
         "energy": 0
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     },
     {
       "name": "warm",
@@ -1010,7 +1016,10 @@
         "energy": 0
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     },
     {
       "name": "turbine",
@@ -1032,7 +1041,10 @@
         "energy": 0
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     },
     {
       "name": "part",
@@ -1055,7 +1067,10 @@
         "energy": 1.6794215549965467e-15
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     },
     {
       "name": "ease",
@@ -1072,7 +1087,10 @@
         "energy": 5.37568161420348e-15
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     },
     {
       "name": "share",
@@ -1090,7 +1108,10 @@
         "energy": 5.3814514923478785e-15
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     },
     {
       "name": "settle",
@@ -1114,7 +1135,10 @@
         "energy": 1.8477518560864857e-15
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     },
     {
       "name": "lift",
@@ -1136,7 +1160,10 @@
         "energy": 0
       },
       "profile": null,
-      "warnings": []
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
     }
   ],
   "solver": {
@@ -1236,5 +1263,7 @@
     "component": 1.2313295387472512e-16,
     "energy": 5.3814514923478785e-15
   },
-  "specs": []
+  "specs": [],
+  "models": [],
+  "crossings": []
 }

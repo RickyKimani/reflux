@@ -1,0 +1,105 @@
+# The owner's CAT 1 (M7's D18, step 11), a timed test of 2026-11-18: methane
+# steam reforming feeding a solid oxide fuel cell, on PR at 1 atm and
+# 800 °C. Methane at 1 mol/s and its recycled steam, 3 mol/s (S/C 3), are
+# preheated and reformed in an isothermal Gibbs reactor; the syngas, with
+# 2 mol/s of oxygen preheated, feeds the fuel cell, which converts 75% of
+# the hydrogen; an afterburner burns what's left of the methane, the carbon
+# monoxide and the hydrogen, completely; a component separator takes the
+# water out, and a splitter sends 3 mol/s of it back as the steam (D18's
+# flow spec, DWSIM's), the rest purged. The oxygen is stoichiometric
+# overall. The owner's DWSIM answer and the paper stay out of the
+# repository.
+format = 6
+
+[components]
+names = ["methane", "water", "hydrogen", "carbon monoxide", "carbon dioxide", "oxygen"]
+
+[model]
+equation = "PR"
+
+[feed.methane]
+T = "298.15 K"
+P = "1 atm"
+flow = "1 mol/s"
+mole_fractions = { methane = 1, water = 0, hydrogen = 0, "carbon monoxide" = 0, "carbon dioxide" = 0, oxygen = 0 }
+
+[feed.oxygen]
+T = "298.15 K"
+P = "1 atm"
+flow = "2 mol/s"
+mole_fractions = { methane = 0, water = 0, hydrogen = 0, "carbon monoxide" = 0, "carbon dioxide" = 0, oxygen = 1 }
+
+# The steam's first value: the recycle's answer, 3 mol/s of steam.
+[estimate.steam]
+T = "800 degC"
+P = "1 atm"
+flow = "3 mol/s"
+mole_fractions = { methane = 0, water = 1, hydrogen = 0, "carbon monoxide" = 0, "carbon dioxide" = 0, oxygen = 0 }
+
+[unit.mix]
+type = "mixer"
+in = ["methane", "steam"]
+out = "reformer feed"
+
+[unit.preheater]
+type = "heater"
+in = "reformer feed"
+out = "hot feed"
+outlet_T = "800 degC"
+
+[unit.reformer]
+type = "gibbs_reactor"
+in = "hot feed"
+out = "syngas"
+T = "800 degC"
+inert = ["oxygen"]
+
+[unit."oxygen heater"]
+type = "heater"
+in = "oxygen"
+out = "hot oxygen"
+outlet_T = "800 degC"
+
+[unit."anode mix"]
+type = "mixer"
+in = ["syngas", "hot oxygen"]
+out = "anode feed"
+
+[unit."fuel cell"]
+type = "conversion_reactor"
+in = "anode feed"
+out = "exhaust"
+T = "800 degC"
+conversions = [{ reaction = "hydrogen", key = "hydrogen", conversion = 0.75 }]
+
+[unit.afterburner]
+type = "conversion_reactor"
+in = "exhaust"
+out = "flue"
+T = "800 degC"
+conversions = [{ reaction = "methane", key = "methane", conversion = 1 },
+	{ reaction = "carbon monoxide", key = "carbon monoxide", conversion = 1 },
+	{ reaction = "hydrogen", key = "hydrogen", conversion = 1 }]
+
+[unit.separator]
+type = "component_separator"
+in = "flue"
+out = ["water", "gas"]
+fractions = { water = 1 }
+T = "800 degC"
+P = "1 atm"
+
+[unit.splitter]
+type = "splitter"
+in = "water"
+out = ["steam", "purge"]
+flows = { steam = "3 mol/s" }
+
+[reaction.hydrogen]
+equation = "2 H2 + O2 = 2 H2O"
+
+[reaction.methane]
+equation = "CH4 + 2 O2 = CO2 + 2 H2O"
+
+[reaction."carbon monoxide"]
+equation = "2 CO + O2 = 2 CO2"

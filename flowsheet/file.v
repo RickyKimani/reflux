@@ -14,10 +14,10 @@ import transport
 
 // The formats this reflux reads (D9): 1, M4's; 2, which adds M9's
 // reactions and reactors (D11); 3, which adds M8's specs (D16); 4, which
-// adds M6's γ–φ fluids and the decanter (D12); and 5, which adds M5b's IF97
-// and liquid pairs' Grunberg–Nissan G (D15). A later one comes with a
-// migration.
-const file_formats = [1, 2, 3, 4, 5]
+// adds M6's γ–φ fluids and the decanter (D12); 5, which adds M5b's IF97
+// and liquid pairs' Grunberg–Nissan G (D15); and 6, which adds M7's columns
+// (D14). A later one comes with a migration.
+const file_formats = [1, 2, 3, 4, 5, 6]
 
 // How deep arrays and inline tables may nest. No flowsheet goes past 2, and
 // V's parser recurses, so it's what stops a file overflowing the stack.
@@ -78,6 +78,19 @@ pub:
 	// fluid's compounds' correlations with the file's pairs, or water's own.
 	// A Loaded made by hand may have none, and its phases then have none.
 	transport ?transport.Model
+	// models are the file's [model.NAME], each a unit's by its `model`
+	// (M7's D16); [model] is the flowsheet's own, fluid's.
+	models []NamedModel
+}
+
+// NamedModel is one of a file's [model.NAME] (M7's D16): a model of its
+// own, which a unit takes by name, with the same components as [model].
+pub struct NamedModel {
+pub:
+	name      string
+	fluid     thermo.Fluid
+	report    ModelReport
+	transport ?transport.Model
 }
 
 // load reads a flowsheet file. See load_text.
@@ -108,7 +121,7 @@ pub fn load_text(text string, params LoadParams) !Loaded {
 	}
 	given := top.integer('format')!
 	if given !in file_formats.map(i64(it)) {
-		return top.fail('format', 'this reflux reads format 1, 2, 3, 4 or 5, not ${given}', [])
+		return top.fail('format', 'this reflux reads format 1, 2, 3, 4, 5 or 6, not ${given}', [])
 	}
 	mut names := top.child('components')!
 	component_names := names.strings('names')!
@@ -125,6 +138,32 @@ pub fn load_text(text string, params LoadParams) !Loaded {
 	db := database(params, data) or { return top.fail('components', err.msg(), []) }
 
 	mut model := top.child('model')!
+	// [model.NAME]: each a model of its own (M7's D16), which a unit takes
+	// by name, read before [model]'s own keys.
+	mut own := []string{}
+	for key, v in model.table {
+		if v is map[string]ast.Value {
+			own << key
+		}
+	}
+	mut named := []NamedModel{}
+	for key in own {
+		if given < 6 {
+			return model.fail(key, 'a model of its own, [model.${key}], needs format 6 (M7), and this file is format ${given}',
+				[])
+		}
+		mut ms := model.child(key)!
+		m := read_model(mut ms, db, component_names, names.line('names'), int(given))!
+		named << NamedModel{
+			name:      key
+			fluid:     m.fluid
+			report:    ModelReport{
+				...m.report
+				transport: transport_report(m.transport, component_names, [])
+			}
+			transport: m.transport
+		}
+	}
 	modelled := read_model(mut model, db, component_names, names.line('names'), int(given))!
 	fl := modelled.fluid
 	mut transported := modelled.transport
@@ -208,7 +247,27 @@ pub fn load_text(text string, params LoadParams) !Loaded {
 		mut s := units.child(name)!
 		s.components = component_names
 		s.context = context
-		types << read_unit(mut s, name, makers, mut sheet)!
+		types << read_unit(mut s, name, makers, named, mut sheet)!
+	}
+	// A feed is read in the model of the unit that takes it, and a tear's
+	// estimate in that of the unit that makes it (D16): read again where
+	// that's a model of its own.
+	for k, f in sheet.feeds {
+		if fl2 := sheet.taker_fluid(f.name) {
+			mut s := feeds.child(f.name)!
+			s.components = component_names
+			sheet.feeds[k] = Feed{f.name, read_stream(mut s, fl2) or { return s.located(err) }}
+		}
+	}
+	if top.has('estimate') {
+		mut es := top.child('estimate')!
+		for name, _ in estimates {
+			if fl2 := sheet.maker_fluid(name) {
+				mut s := es.child(name)!
+				s.components = component_names
+				estimates[name] = read_stream(mut s, fl2) or { return s.located(err) }
+			}
+		}
 	}
 	solve_params := SolveParams{
 		...settings
@@ -222,6 +281,7 @@ pub fn load_text(text string, params LoadParams) !Loaded {
 			transport: transport_report(transported, component_names, given_pairs)
 		}
 		transport: transported
+		models:    named
 		sheet:     sheet
 		params:    solve_params
 		root:      root
@@ -1029,23 +1089,53 @@ fn read_flows(mut s Section, fl thermo.Fluid) ![]f64 {
 	return flows
 }
 
-// read_unit builds one unit and adds it to the flowsheet, and returns its type.
-fn read_unit(mut s Section, name string, makers map[string]Maker, mut sheet Flowsheet) !string {
-	u, kind, ports := make_unit(mut s, name, makers)!
+// read_unit builds one unit and adds it to the flowsheet, on its model,
+// and returns its type.
+fn read_unit(mut s Section, name string, makers map[string]Maker, models []NamedModel, mut sheet Flowsheet) !string {
+	u, kind, ports, model := make_unit(mut s, name, makers)!
+	mut fluid := ?thermo.Fluid(none)
+	if model != '' {
+		found := models.filter(it.name == model)
+		if found.len == 0 {
+			listed := if models.len > 0 {
+				'its models are ${models.map(it.name).join(', ')}'
+			} else {
+				'it has no [model.NAME]'
+			}
+			return s.fail('model', 'no model ${model} in the file: ${listed}', quantity.closest(model,
+				models.map(it.name)))
+		}
+		fluid = found[0].fluid
+	}
 	sheet.add_unit(u, ports) or { return s.located(err) }
+	last := sheet.units.len - 1
+	sheet.units[last] = Placed{
+		...sheet.units[last]
+		model: model
+		fluid: fluid
+	}
 	return kind
 }
 
 // make_unit builds a unit from its table by its type's maker: the unit, its
-// type, and the stream on each port.
-fn make_unit(mut s Section, name string, makers map[string]Maker) !(Unit, string, map[string]string) {
+// type, the stream on each port, and its model's name, '' for [model]'s.
+fn make_unit(mut s Section, name string, makers map[string]Maker) !(Unit, string, map[string]string, string) {
 	kind := s.text('type')!
 	maker := makers[kind] or {
 		return s.fail('type', 'no unit type ${kind}', quantity.closest(kind, makers.keys()))
 	}
 	s.name = name
+	model := if s.has('model') {
+		if s.context.format < 6 {
+			return s.fail('model', 'a unit of its own model needs format 6 (M7), and this file is format ${s.context.format}',
+				[])
+		}
+		s.text('model')!
+	} else {
+		''
+	}
 	u := maker(mut s) or { return s.located(err) }
 	ports := s.ports(u)!
 	s.finish()!
-	return u, kind, ports
+	return u, kind, ports, model
 }

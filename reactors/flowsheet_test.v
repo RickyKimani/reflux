@@ -105,7 +105,7 @@ fn test_the_profile_in_the_report() {
 	l := load(chain + reactions())!
 	sol := l.solve()!
 	j := json2.decode[json2.Any](json2.encode(l.report(sol)))!.as_map()
-	assert j['format']!.int() == 5
+	assert j['format']!.int() == 6
 	units := j['units']!.as_array()
 	for u in units {
 		m := u.as_map()
@@ -431,4 +431,24 @@ fn test_a_pfr_allocates_little_a_step() {
 	steps := (out.profile or { flowsheet.Profile{} }).points.len - 1
 	// Measured: 1,162 bytes a step over 471 steps, which can't grow.
 	assert bytes / steps <= 1200, '${bytes / steps} bytes a step'
+}
+
+// CAT 1's afterburner (M7 step 11, D18) burns its methane, carbon monoxide
+// and hydrogen completely, with stoichiometric oxygen at 800 °C: Q is
+// infinite, a reactant being at 0, but equilibrium is 3e-14, 1.4e-7 and
+// 4.2e-7 of the flow short of it, so it isn't warned of. At 2500 K the
+// same burner is past equilibrium by more than a millionth, and is.
+fn test_complete_combustion_is_not_past_equilibrium() {
+	text := os.read_file(os.join_path(@VMODROOT, 'testdata', 'flowsheets', 'cat1.toml'))!
+	l := load(text)!
+	sol := l.solve()!
+	for u in sol.units {
+		assert u.warnings.len == 0, '${u.name}: ${u.warnings}'
+	}
+	hot := text.replace('[unit.afterburner]\ntype = "conversion_reactor"\nin = "exhaust"\nout = "flue"\nT = "800 degC"',
+		'[unit.afterburner]\ntype = "conversion_reactor"\nin = "exhaust"\nout = "flue"\nT = "2500 K"')
+	assert hot != text
+	hs := load(hot)!.solve()!
+	burner := hs.units.filter(it.name == 'afterburner')[0]
+	assert burner.warnings.any(it.starts_with('carbon monoxide is past equilibrium')), '${burner.warnings}'
 }
