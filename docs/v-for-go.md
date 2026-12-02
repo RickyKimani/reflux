@@ -615,6 +615,15 @@ if _ := qp(p) {
   Result"). Put the dispatch in a function that returns `!T`, each arm
   `return f(…)!`, and handle that call once (probed in V 0.5.2;
   `state97` in [water_command.v](../water_command.v)).
+- **A `!= none` check unwraps the Option in its branch.** After
+  `if o != none { … }`, `o` is its value inside the braces, as after
+  `if v := o { … }`, so `o or { … }` there is refused: "cannot use `or {}`
+  block on non-option variable `o` (it was already unwrapped … by an
+  earlier none check)". Go's `if p != nil` changes no type. Use `o` as the
+  value, or test with `if v := o` and keep `o` an Option (probed in V 0.5.2;
+  `proto_solve` in
+  [spike/python_units/proto/proto.v](../spike/python_units/proto/proto.v),
+  M10b step 0).
 
 ---
 
@@ -1431,6 +1440,25 @@ What M1's spike and M10a learned, in V terms:
     Linux the library unregisters that thread at the end of its first call,
     unless it's the process's first thread, as Boehm allows once for the main
     thread ([capi/gc_threads.h](../capi/gc_threads.h)).
+- **A C function pointer is a V function type.** Declare the type,
+  `type Callback = fn (ctx voidptr, x f64, out &f64) int`, take the pointer
+  as `voidptr`, and cast it, `f := unsafe { Callback(p) }`: V calls it as C
+  would, from any thread. A `ctypes` callback, a Python function, is such a
+  pointer, and ctypes takes the GIL itself on whichever thread calls it, a
+  thread V spawned included (M10b step 0's probe,
+  [spike/python_units/probe/probe.v](../spike/python_units/probe/probe.v)).
+  Go's cgo can't call a C function pointer at all without a C wrapper. Two
+  cautions:
+  - a struct field of the type needs `@[required]` (§14's "uninitialized
+    `fn` struct fields");
+  - a Python exception the callback doesn't catch is printed by ctypes, and
+    the C caller gets whatever was in the return register: 435378750, then
+    40, in the probe, never a clean failure. So the Python side catches
+    everything and returns a code, and the V side checks every output.
+- **`usize` is deprecated** in V 0.5.2, an error under `-W` ("use `uint`
+  instead"); `uint` is 8 bytes on 64-bit Windows. For a C function returning
+  `size_t` or the collector's `GC_word`, declare `u64` on the 64-bit targets
+  CI builds: `fn C.GC_get_gc_no() u64` (probed in V 0.5.2).
 - **`defer { … }`** runs at function exit, as in Go, except that it takes a
   block rather than a call.
 - **tcc can't build usable shared libraries** on Windows or Linux; use gcc.

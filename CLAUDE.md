@@ -23,8 +23,26 @@ Keep this section current: update it whenever a step is committed.
 - **M0 to M4, M10a, M9, M8, M6, M5a, M5b and M7 are done** and merged
   into `main` (PRs #1 to #8, #10, #11 with #12 for M5b, and #14 for M7),
   with one fix after M6 (PR #9, below) and CI's 60-minute limit for every
-  job (PR #13). Next, by the owner's choice: M10b, flowsheets from Python,
-  its plan first.
+  job (PR #13). Next, by the owner's choice: M10b, flowsheets from Python.
+  Its plan, `docs/m10b-plan.md`, on branch `m10b-python` (from `main` at
+  `3ffa907`), was approved on 2026-12-01 as drafted: criteria 1–13,
+  decisions D1–D13, steps 0–14 in bundles A (0), B (1–5), C (6–9),
+  D (10–14), ending in v0.9.0 with ABI 2. It's committed with bundle A.
+  Next: bundle B (steps 1–5), when the owner says.
+  - **Bundle A (step 0) is done and committed** (2026-12-02):
+    `spike/python_units/` (the callback probe on capi's `gc_threads.h`, a
+    prototype flowsheet handle and `python` unit as a library of its own,
+    a V loop, `cost.py`, `bits.py`, DWSIM's Python Script block). Callbacks
+    pass on Windows and on Linux (CI run 46881081087 on a throwaway
+    branch, `m10b-probe`, deleted after; tcc's libraries don't load, as
+    known). A call costs 3.8 µs; a Python loop of warm solves is 1.03× the
+    built-in study (criterion 5's 1.2 stands); a Python unit 1.05× the
+    heater. D8 amended, approved on 2026-12-02: a duty left NaN is the
+    energy balance's, and an outlet with its inlet's flows is flashed on
+    the inlet's composition (else 33 report numbers off the heater's by
+    ≤3.3e-15; then none). An uncaught ctypes exception returns garbage,
+    not a failure. DWSIM's block: a new IronPython engine a call (240 ms),
+    no balance check, a raise silent to the solver.
   `docs/roadmap.md` has every milestone (M0–M14) and its exit criteria.
   Each milestone's plan, `docs/mN-plan.md`, ends with its exit review, and
   each finished step there has its write-up: the record of what it did.

@@ -566,6 +566,9 @@ spike/dwsim_column/ DWSIM 9's rigorous, absorption and shortcut columns,
                     headless (M7 step 0)
 spike/column/       a Naphtali–Sandholm prototype through the phase seam,
                     against ChemSep's answer (M7 step 0)
+spike/python_units/ ctypes callbacks on V's threads (the probe), a prototype
+                    flowsheet handle and `python` unit timed from Python and
+                    in V, and DWSIM 9's Python Script block (M10b step 0)
 .v-version          the V commit CI builds
 ```
 
