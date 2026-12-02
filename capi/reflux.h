@@ -19,8 +19,8 @@
  *   *needed unless needed is NULL. Text that doesn't fit is REFLUX_TOO_SMALL,
  *   with nothing written to buf: call again with *needed bytes.
  * - A handle is an int64_t id that is never used twice, so a stale or freed
- *   one is REFLUX_BAD_HANDLE rather than a crash. A database and a fluid are
- *   independent: freeing one leaves the other as it was.
+ *   one is REFLUX_BAD_HANDLE rather than a crash. A database, a fluid and a
+ *   flowsheet are independent: freeing one leaves the others as they were.
  * - Any thread may call, and several at once. But the library starts itself
  *   on its first call, and that start must not race: make one call, such as
  *   reflux_abi_version(), from one thread before calling from several. That
@@ -40,6 +40,8 @@
 #define REFLUX_NOT_FOUND (-3)    /* no compound by that name, or more than one */
 #define REFLUX_DATA_ERROR (-4)   /* data it can't read, or can't build from */
 #define REFLUX_TOO_SMALL (-5)    /* text that doesn't fit: see *needed */
+#define REFLUX_FLOWSHEET_ERROR (-6) /* a flowsheet the file's reader refused, or a solve that failed (M10b) */
+#define REFLUX_BUSY (-7)            /* a flowsheet another call is using: one thread at a time (M10b) */
 
 /* Equations of state. */
 #define REFLUX_VDW 0
@@ -291,5 +293,102 @@ int32_t reflux_flash(int64_t fluid, int32_t spec, int64_t n, double *a, int64_t 
 int32_t reflux_transport(int64_t fluid, int32_t label, int64_t n, double *t, int64_t t_len,
                          double *p, int64_t p_len, double *z, int64_t z_rows, double *out,
                          int32_t *status, char *err, int32_t err_len);
+
+/* ---- Flowsheets (M10b) ----
+
+   A flowsheet crosses as a flowsheet file's text, formats 1 to 7
+   (docs/flowsheet-format.md), read by the file's own reader with every
+   unit type the command line knows, and its results cross as the command
+   line's reports, JSON (docs/report-format.md): `reflux solve`'s, and
+   `reflux study`'s, `reflux optimize`'s and `reflux fit`'s. A flowsheet's
+   handle holds it and its last two solutions. It's used by one thread at a
+   time: a call while another thread's call on it runs is REFLUX_BUSY, never
+   a race. Different flowsheets solve on different threads at once.
+   New functions: the ABI version is unchanged. */
+
+/* reflux_flowsheet_load reads a flowsheet from its text and writes its
+   handle to *flowsheet. Its data directories are relative to dir (NULL or
+   "" for the working directory), its compounds db's, a database's handle,
+   or the data root's for 0 (reflux_data_root), and file is the name its
+   reports give it (the path, as the command line's do), NULL or "" for
+   none. A text the reader refuses is REFLUX_FLOWSHEET_ERROR with the reason
+   in err, and its failure report goes to buf as text out does (nothing is
+   written there when it loads, and *needed is 0): REFLUX_TOO_SMALL if it
+   doesn't fit, so call again with *needed bytes. */
+int32_t reflux_flowsheet_load(int64_t db, char *text, char *dir, char *file, int64_t *flowsheet,
+                              char *buf, int32_t len, int32_t *needed, char *err, int32_t err_len);
+
+/* reflux_flowsheet_solve solves a flowsheet with its file's solver and
+   specs. warm 1 starts it from its last solution, and the one before for a
+   secant predictor through the two, as a study's next point starts (M8's
+   D6): the answer is checked as a cold one is, and agrees with it to the
+   solver's tolerance. warm 0, or a flowsheet with no solution to start
+   from, solves cold, the same bits as the command line's on the same
+   build. A solve that fails is REFLUX_FLOWSHEET_ERROR with its reason in
+   err, and reflux_flowsheet_report then gives its failure report; the next
+   warm solve starts cold. */
+int32_t reflux_flowsheet_solve(int64_t flowsheet, int32_t warm, char *err, int32_t err_len);
+
+/* reflux_flowsheet_report writes the last solve's report, `reflux solve
+   --json`'s: the solution's, or the failure's. Before any solve it's
+   REFLUX_BAD_ARGUMENT. */
+int32_t reflux_flowsheet_report(int64_t flowsheet, char *buf, int32_t len, int32_t *needed,
+                                char *err, int32_t err_len);
+
+/* reflux_flowsheet_text writes the flowsheet as a file, which loads to the
+   same flowsheet: its tables in a fixed order, its numbers and units as
+   given, or as set since, without its comments. */
+int32_t reflux_flowsheet_text(int64_t flowsheet, char *buf, int32_t len, int32_t *needed,
+                              char *err, int32_t err_len);
+
+/* reflux_flowsheet_inputs writes the numbers the flowsheet's feeds and
+   units read, which reflux_flowsheet_set may change, as a JSON array: each
+   one's key (such as "unit.cooler.outlet_T", as a study names it), value
+   in SI, SI unit ("" for a pure number), text as the file writes it, and
+   line in the text loaded (0 for one set since). key NULL or "" gives every
+   one, the feeds' then the units', each in its file's order; a key gives
+   that one, or REFLUX_FLOWSHEET_ERROR with the file's reason it isn't one,
+   naming those like it. */
+int32_t reflux_flowsheet_inputs(int64_t flowsheet, char *key, char *buf, int32_t len,
+                                int32_t *needed, char *err, int32_t err_len);
+
+/* reflux_flowsheet_set sets n inputs, keys[k] to values[k] in SI, each
+   feed or unit they touch made again by its reader, which checks each
+   value as it checks the file's. A key that isn't an input, or a value the
+   reader refuses, is REFLUX_FLOWSHEET_ERROR with its reason, and changes
+   nothing; a value that isn't finite, or a key twice, is
+   REFLUX_BAD_ARGUMENT. The next solve may start warm, from the solutions
+   before. */
+int32_t reflux_flowsheet_set(int64_t flowsheet, char **keys, double *values, int32_t n,
+                             char *err, int32_t err_len);
+
+/* reflux_flowsheet_study runs a study on workers threads, and writes its
+   report, `reflux study --json`'s: every point with its status and, where
+   it has no value, why. The study is the file's own named name, or its
+   only one for NULL or "", or else, where text isn't NULL or "", one of
+   the caller's: text holds [study.NAME] tables as a file has them, read
+   against this flowsheet as its own are, and name picks one. A text the
+   reader refuses is REFLUX_FLOWSHEET_ERROR, its failure report to buf as
+   for reflux_flowsheet_load; a name that isn't one is REFLUX_BAD_ARGUMENT,
+   naming those there are. The points are the same bits on any number of
+   workers. */
+int32_t reflux_flowsheet_study(int64_t flowsheet, char *name, char *text, int32_t workers,
+                               char *buf, int32_t len, int32_t *needed, char *err,
+                               int32_t err_len);
+
+/* reflux_flowsheet_optimize runs one of the file's optimisations, named
+   name (or its only one), its gradients on workers threads, and writes its
+   report, `reflux optimize --json`'s, with its optimum or why there's
+   none. */
+int32_t reflux_flowsheet_optimize(int64_t flowsheet, char *name, int32_t workers, char *buf,
+                                  int32_t len, int32_t *needed, char *err, int32_t err_len);
+
+/* reflux_fit reads a file's fits from its text, as reflux_flowsheet_load
+   reads a flowsheet (db, dir and file alike), runs the one named name (or
+   its only one), and writes its report, `reflux fit --json`'s: each
+   constant with its interval, or why there's no fit. A text the reader
+   refuses is REFLUX_FLOWSHEET_ERROR, its failure report to buf. */
+int32_t reflux_fit(int64_t db, char *text, char *dir, char *file, char *name, char *buf,
+                   int32_t len, int32_t *needed, char *err, int32_t err_len);
 
 #endif

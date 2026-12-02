@@ -53,13 +53,16 @@ fn declared() []string {
 fn test_the_header_and_the_code_agree() {
 	// Every #define is the code's own value, and the code has no other.
 	mut want := {
-		'REFLUX_ABI_VERSION':  int(abi_version)
-		'REFLUX_OK':           ok
-		'REFLUX_BAD_ARGUMENT': bad_argument
-		'REFLUX_BAD_HANDLE':   bad_handle
-		'REFLUX_NOT_FOUND':    not_found
-		'REFLUX_DATA_ERROR':   data_error
-		'REFLUX_TOO_SMALL':    too_small
+		'REFLUX_ABI_VERSION':     int(abi_version)
+		'REFLUX_OK':              ok
+		'REFLUX_BAD_ARGUMENT':    bad_argument
+		'REFLUX_BAD_HANDLE':      bad_handle
+		'REFLUX_NOT_FOUND':       not_found
+		'REFLUX_DATA_ERROR':      data_error
+		'REFLUX_TOO_SMALL':       too_small
+		// M10b's flowsheets.
+		'REFLUX_FLOWSHEET_ERROR': flowsheet_error
+		'REFLUX_BUSY':            busy
 	}
 	for code, kind in equations {
 		want['REFLUX_' + components.equation_name(kind).to_upper()] = code

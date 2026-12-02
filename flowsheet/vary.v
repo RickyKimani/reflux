@@ -362,3 +362,22 @@ fn text_of(v ast.Value) string {
 pub fn (l Loaded) readings_of(table string, name string) []Reading {
 	return l.readings(table, name, l.table_of(table, name)) or { []Reading{} }
 }
+
+// inputs is every number the file's feeds and units read, each as input
+// gives it: the feeds in the file's order, then the units, each one's in
+// the order its maker reads them. What a study, or a caller of with, may
+// vary (M10b step 4).
+pub fn (l Loaded) inputs() []Input {
+	mut out := []Input{}
+	for f in l.sheet.feeds {
+		for r in l.readings_of('feed', f.name) {
+			out << l.input(r.key) or { continue }
+		}
+	}
+	for p in l.sheet.units {
+		for r in l.readings_of('unit', p.unit.name) {
+			out << l.input(r.key) or { continue }
+		}
+	}
+	return out
+}

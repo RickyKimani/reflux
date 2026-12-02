@@ -20,6 +20,8 @@ BAD_HANDLE = -2
 NOT_FOUND = -3
 DATA_ERROR = -4
 TOO_SMALL = -5
+FLOWSHEET_ERROR = -6
+BUSY = -7
 
 # Equations of state and α functions, as reflux.h numbers them.
 EQUATIONS = {"VDW": 0, "RK": 1, "SRK": 2, "PR": 3, "IAPWS-95": 4}
@@ -74,6 +76,16 @@ FUNCTIONS = {
                             _doubles, _doubles, _doubles, _ints, _ints, *_err]),
     "reflux_transport": (_i32, [_i64, _i32, _i64, _doubles, _i64, _doubles, _i64, _doubles, _i64,
                                 _doubles, _ints, *_err]),
+    # M10b's flowsheets.
+    "reflux_flowsheet_load": (_i32, [_i64, _text, _text, _text, ctypes.POINTER(_i64), *_out, *_err]),
+    "reflux_flowsheet_solve": (_i32, [_i64, _i32, *_err]),
+    "reflux_flowsheet_report": (_i32, [_i64, *_out, *_err]),
+    "reflux_flowsheet_text": (_i32, [_i64, *_out, *_err]),
+    "reflux_flowsheet_inputs": (_i32, [_i64, _text, *_out, *_err]),
+    "reflux_flowsheet_set": (_i32, [_i64, _texts, _doubles, _i32, *_err]),
+    "reflux_flowsheet_study": (_i32, [_i64, _text, _text, _i32, *_out, *_err]),
+    "reflux_flowsheet_optimize": (_i32, [_i64, _text, _i32, *_out, *_err]),
+    "reflux_fit": (_i32, [_i64, _text, _text, _text, _text, *_out, *_err]),
 }
 
 # Room for a reason. A longer one is cut at a character boundary.
@@ -108,8 +120,32 @@ class DataError(RefluxError):
     the constants an equation of state needs."""
 
 
+class FlowsheetError(RefluxError):
+    """A flowsheet's failure (M10b): a file its reader refuses, a solve that
+    fails, an input that isn't one. Where there's a report, its error's
+    fields are the exception's: kind (such as "bad_file" or
+    "no_convergence"), unit, reason, line and key, as the command line's
+    report gives them."""
+
+    def __init__(self, code, message, report=None):
+        super().__init__(code, message)
+        self.report = report
+        error = (report or {}).get("error") or {}
+        self.kind = error.get("kind")
+        self.unit = error.get("unit") or None
+        self.reason = error.get("reason", message)
+        self.line = error.get("line") or None
+        self.key = error.get("key") or None
+        self.suggestions = error.get("suggestions", [])
+        self.cause = error.get("cause")
+
+
+class Busy(RefluxError):
+    """A flowsheet another thread is using: one uses it at a time."""
+
+
 _ERRORS = {BAD_ARGUMENT: BadArgument, BAD_HANDLE: BadHandle, NOT_FOUND: NotFound,
-           DATA_ERROR: DataError}
+           DATA_ERROR: DataError, FLOWSHEET_ERROR: FlowsheetError, BUSY: Busy}
 
 
 def check(code, buf):
@@ -193,6 +229,23 @@ def text_out(f, *args, reason=True):
             continue
         check(code, buf)
         return out.value.decode("utf-8")
+
+
+def text_or_failure(f, *args):
+    """Call f(*args, buf, len, needed, err, err_len), a function that writes
+    text, or on REFLUX_FLOWSHEET_ERROR the failure's report there. Returns
+    the code, the text and the reason, after asking for more room as often
+    as it takes."""
+    size = TEXT_SIZE
+    while True:
+        out = ctypes.create_string_buffer(size)
+        needed = ctypes.c_int32()
+        buf = message_buffer()
+        code = f(*args, out, size, ctypes.byref(needed), buf, MESSAGE_SIZE)
+        if code == TOO_SMALL and needed.value > size:
+            size = needed.value
+            continue
+        return code, out.value.decode("utf-8"), buf.value.decode("utf-8", "replace")
 
 
 def text_in(s, what):

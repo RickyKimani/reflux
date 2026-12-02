@@ -3,6 +3,7 @@ module flowsheet
 import expr
 import math
 import quantity
+import toml
 import toml.ast
 
 // The most points a study may have, all its inputs' values together.
@@ -215,4 +216,29 @@ fn (i Input) value_in(t Section, key string, v ast.Value) !f64 {
 // unit_of is a dimension's SI unit for a report, '' for a pure number.
 fn unit_of(d quantity.Dim) string {
 	return if d.is_dimensionless() { '' } else { si_text(d) }
+}
+
+// studies_from reads studies given apart from the file (M10b step 5): text
+// holding [study.NAME] tables, as a file holds them and nothing else, each
+// read against this flowsheet as the file's own are. A refusal's line is
+// the text's.
+pub fn (l Loaded) studies_from(text string) ![]StudyPlan {
+	check_text(text)!
+	doc := toml.parse_text(text) or {
+		line, reason := syntax_error(err.msg())
+		return file_error(line, '', reason, [])
+	}
+	root := doc.ast.table as map[string]ast.Value
+	mut top := Section{
+		path:  ''
+		table: root
+		text:  text
+	}
+	if !top.has('study') {
+		return top.fail('study', 'the text has no [study.NAME] table', [])
+	}
+	mut studies := top.child('study')!
+	plans := read_studies(mut studies, l)!
+	top.finish()!
+	return plans
 }

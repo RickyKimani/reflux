@@ -85,7 +85,9 @@ prefixes, and how a compound unit is written.
 
 Required: 1, 2 for a file with reactions or reactors, 3 for a file with
 specs, 4 for a file with an activity model, a decanter or IAPWS-95, 5
-for a file with IF97 or `[transport]`, or 6 for a file with a column. A
+for a file with IF97 or `[transport]`, or 6 for a file with a column.
+Format 7 is format 6, as the Python package writes it (M10b's D11); it
+adds the `python` unit, a unit written in Python, from M10b step 7. A
 later format will come with a way to migrate.
 
 ## `[components]`

@@ -15,9 +15,11 @@ import transport
 // The formats this reflux reads (D9): 1, M4's; 2, which adds M9's
 // reactions and reactors (D11); 3, which adds M8's specs (D16); 4, which
 // adds M6's γ–φ fluids and the decanter (D12); 5, which adds M5b's IF97
-// and liquid pairs' Grunberg–Nissan G (D15); and 6, which adds M7's columns
-// (D14). A later one comes with a migration.
-const file_formats = [1, 2, 3, 4, 5, 6]
+// and liquid pairs' Grunberg–Nissan G (D15); 6, which adds M7's columns
+// (D14); and 7, M10b's (its D11), which the Python package writes, and which
+// adds its `python` unit from M10b step 7. A later one comes with a
+// migration.
+const file_formats = [1, 2, 3, 4, 5, 6, 7]
 
 // How deep arrays and inline tables may nest. No flowsheet goes past 2, and
 // V's parser recurses, so it's what stops a file overflowing the stack.
@@ -121,7 +123,7 @@ pub fn load_text(text string, params LoadParams) !Loaded {
 	}
 	given := top.integer('format')!
 	if given !in file_formats.map(i64(it)) {
-		return top.fail('format', 'this reflux reads format 1, 2, 3, 4, 5 or 6, not ${given}', [])
+		return top.fail('format', 'this reflux reads format 1, 2, 3, 4, 5, 6 or 7, not ${given}', [])
 	}
 	mut names := top.child('components')!
 	component_names := names.strings('names')!

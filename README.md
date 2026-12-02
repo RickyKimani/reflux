@@ -461,12 +461,19 @@ capi/               the C API (M10a): reflux.h, and the functions it declares,
                     the place of its label
   transport.v       a phase's viscosity, conductivity and surface tension,
                     many points at once, each value with its status (M5b)
+  flowsheet.v       flowsheets (M10b): a file's text loaded into a handle,
+                    solved cold or warm, its inputs set by key, its studies,
+                    optimisations and fits run, each result the command
+                    line's report
   gc_threads.h      registering a thread the collector doesn't know
 python/             the Python package over the C API (M10a): reflux/
                     (Database, Fluid, and points.py's results on NumPy arrays,
-                    over _native's ctypes), with the library built into
-                    reflux/_lib/; tests/; and examples/phase_diagrams.py, M10a's
-                    exit script (docs/python.md is its guide)
+                    over _native's ctypes; flowsheet.py's Flowsheet, read or
+                    built, and results.py's Solution, streams as arrays, and
+                    study, optimisation and fit results, M10b), with the
+                    library built into reflux/_lib/; tests/; and
+                    examples/phase_diagrams.py, M10a's exit script
+                    (docs/python.md is its guide)
 docs/               roadmap, milestone plans, design notes, data format,
                     data-quality report, spike write-ups, V notes, the
                     Python guide (python.md, its figure in images/)

@@ -16,10 +16,12 @@
 // collector's symbols, which come from an object V built beforehand.
 
 // The Python tests' dependencies, pinned (D11). matplotlib is the exit
-// script's (python/examples/phase_diagrams.py), which a test runs.
+// script's (python/examples/phase_diagrams.py), which a test runs; pandas is
+// Solution.to_dataframe's (M10b step 2), which the package doesn't need.
 const pytest_version = '9.2.0'
 const numpy_version = '2.5.4'
 const matplotlib_version = '3.11.2'
+const pandas_version = '3.1.2'
 
 // run executes one command and stops the script if it fails. Commands are
 // argument arrays, as in check.vsh: no shell parses them.
@@ -150,8 +152,8 @@ match command {
 			}]
 		}
 		cmd << ['--with', 'pytest==${pytest_version}', '--with', 'numpy==${numpy_version}', '--with',
-			'matplotlib==${matplotlib_version}', 'python', '-m', 'pytest',
-			join_path('python', 'tests'), '-q']
+			'matplotlib==${matplotlib_version}', '--with', 'pandas==${pandas_version}', 'python',
+			'-m', 'pytest', join_path('python', 'tests'), '-q']
 		run(cmd)
 	}
 	else {

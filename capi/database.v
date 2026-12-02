@@ -126,6 +126,8 @@ fn what(item Item) string {
 		'a database'
 	} else if item is FluidItem {
 		'a fluid'
+	} else if item is FlowsheetItem {
+		'a flowsheet'
 	} else {
 		'something else'
 	}

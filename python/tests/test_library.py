@@ -47,7 +47,8 @@ def test_the_codes_are_the_headers():
     # Every number the package uses is the header's, and every one of the
     # header's has its place in the package.
     want = {"ABI_VERSION": _native.ABI_VERSION}
-    for name in ("OK", "BAD_ARGUMENT", "BAD_HANDLE", "NOT_FOUND", "DATA_ERROR", "TOO_SMALL"):
+    for name in ("OK", "BAD_ARGUMENT", "BAD_HANDLE", "NOT_FOUND", "DATA_ERROR", "TOO_SMALL",
+                 "FLOWSHEET_ERROR", "BUSY"):
         want[name] = getattr(_native, name)
     for name, code in _native.EQUATIONS.items():
         # The package's "IAPWS-95", as a file names it, is REFLUX_IAPWS95.

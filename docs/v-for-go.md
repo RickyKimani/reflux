@@ -615,6 +615,12 @@ if _ := qp(p) {
   Result"). Put the dispatch in a function that returns `!T`, each arm
   `return f(…)!`, and handle that call once (probed in V 0.5.2;
   `state97` in [water_command.v](../water_command.v)).
+- **There's no Result of an Option.** `fn find(x int) !?int`, Go's
+  `(*int, error)`, is refused: "the type must be Option or Result", and its
+  `return ?int(none)` "cannot use `?int` as type `!?int`" (probed in V
+  0.5.2). Return the Option and an error code as a tuple, or make "none" a
+  value of its own: `database_or_default` in
+  [capi/flowsheet.v](../capi/flowsheet.v) returns `(?Database, i32)`.
 - **A `!= none` check unwraps the Option in its branch.** After
   `if o != none { … }`, `o` is its value inside the braces, as after
   `if v := o { … }`, so `o or { … }` there is refused: "cannot use `or {}`
@@ -1214,7 +1220,12 @@ padding. Right-align is `'${s:8}'` and left-align is `'${s:-8}'`.
   building ("cannot register struct `Problem`, another type with this name
   exists"), and running `sqp_test.v` alone didn't show it. The interface is
   `Constrained` now (M8 step 9). After adding a name to a module, run all
-  of its tests, not the new file's.
+  of its tests, not the new file's. A function clashes the same way:
+  `capi`'s `pick` for a flowsheet's study broke `fuzz_test.v`, which has a
+  generic `pick` of its own ("redefinition of function `pick`"), and a
+  local in `capi` named `inputs`, like a function of that test's, is a
+  notice there ("variable `inputs` shadows a function declaration"), which
+  the checks don't allow (M10b's bundle B; now `plan_index` and `chosen`).
 - `math.tolerance(a, b, tol)` is the relative-or-absolute float compare.
 - **An expensive fixture, computed once.** A `const` whose value is a
   function call is evaluated when the program starts, so every test function
@@ -1533,6 +1544,16 @@ prevents, with 8 threads:
 So a test of a lock must make the map grow while it reads, and more than
 once: [capi/capi_test.v](../capi/capi_test.v) runs 20 rounds, each on an
 empty map. It then catches the unlocked read in every run.
+
+**`Mutex.try_lock` always fails on Windows** unless the program is built
+with `-d windows_7`: V 0.5.2's Windows mutex is an SRW lock, and its
+`try_lock` is `TryAcquireSRWLockExclusive` only behind that flag, `false`
+otherwise, on a free mutex too (probed: `false`, then `true` with the
+flag). Go's `TryLock` works everywhere. On Linux it's `pthread_mutex_trylock`
+and works. So refusing a second caller, rather than waiting, is a flag
+guarded by a lock that's held only to look and set it: `claim` in
+[capi/registry.v](../capi/registry.v), one thread at a time on a
+flowsheet's handle (M10b's D4).
 
 ---
 

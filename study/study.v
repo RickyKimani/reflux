@@ -87,8 +87,12 @@ fn values(plan flowsheet.StudyPlan, index int) []f64 {
 
 // ratio is the predictor's ratio for c after b after a (flowsheet.Start):
 // this step over the last along the one input that moved in both, or none
-// where the two steps aren't along one input in one direction.
-fn ratio(a []f64, b []f64, c []f64) ?f64 {
+// where the two steps aren't along one input in one direction, or the
+// three aren't points of the same inputs.
+pub fn ratio(a []f64, b []f64, c []f64) ?f64 {
+	if a.len != b.len || b.len != c.len {
+		return none
+	}
 	mut axis := -1
 	for k in 0 .. a.len {
 		if a[k] != b[k] || b[k] != c[k] {

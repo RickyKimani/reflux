@@ -28,7 +28,8 @@ Keep this section current: update it whenever a step is committed.
   `3ffa907`), was approved on 2026-12-01 as drafted: criteria 1–13,
   decisions D1–D13, steps 0–14 in bundles A (0), B (1–5), C (6–9),
   D (10–14), ending in v0.9.0 with ABI 2. It's committed with bundle A.
-  Next: bundle B (steps 1–5), when the owner says.
+  Bundle B is built and checked, D3 and D7 approved, awaiting the
+  owner's word to commit; then bundle C (steps 6–9).
   - **Bundle A (step 0) is done and committed** (2026-12-02):
     `spike/python_units/` (the callback probe on capi's `gc_threads.h`, a
     prototype flowsheet handle and `python` unit as a library of its own,
@@ -43,6 +44,29 @@ Keep this section current: update it whenever a step is committed.
     ≤3.3e-15; then none). An uncaught ctypes exception returns garbage,
     not a failure. DWSIM's block: a new IronPython engine a call (240 ms),
     no balance check, a raise silent to the solver.
+  - **Bundle B (steps 1–5) is built, not committed** (2026-12-02):
+    `capi/flowsheet.v` (load, solve cold or warm with a study's predictor,
+    report, text, inputs, set, study, optimize, fit; `REFLUX_FLOWSHEET_ERROR`
+    −6, `REFLUX_BUSY` −7, a busy flag per handle under the registry's lock;
+    ABI still 1), `Loaded.inputs()`, `Loaded.studies_from()`, `study.ratio`
+    public, format 7 read as 6; `python/reflux/flowsheet.py` (read,
+    read_text, the builder, solve, inputs/get/set, run_study, sweep,
+    run_optimize, run_fit, fit) and `results.py` (Solution, Streams as
+    arrays, StudyResult and the others, each with its report's text);
+    `tools/capi_reference.v` writes the goldens', a study's, an
+    optimisation's and a fit's reports for the bit-for-bit tests; pandas
+    3.1.2 pinned for `to_dataframe`. D3 amended (a quantity is a string with
+    its unit: the file refuses a bare number) and D7 amended (run_study,
+    sweep, run_optimize, run_fit), both approved on 2026-12-02. Found and fixed:
+    `Loaded.write()` left out every table since format 2 (reactions,
+    specs, studies, …). Every golden through the C API and built in Python
+    is the file's report byte for byte; warm solves are a study's points to
+    the bit (direct substitution, uneven steps). Planted mistakes 43: 38
+    caught, 3 after tests were added or tightened, 1 whose code went (fit
+    in `write()`: a flowsheet can't hold fits), 1 explained. The full tcc
+    check ran 456 files: 455 passed, and `capi/fuzz_test.v` (its own
+    `pick` clashed with capi's, renamed `plan_index`) passed alone; fmt,
+    vet, build and smoke by hand. `tools/python.vsh test` passed (149).
   `docs/roadmap.md` has every milestone (M0–M14) and its exit criteria.
   Each milestone's plan, `docs/mN-plan.md`, ends with its exit review, and
   each finished step there has its write-up: the record of what it did.

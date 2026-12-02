@@ -3,18 +3,26 @@ module flowsheet
 import strings
 import toml.ast
 
+// The file's tables, in the order write writes them: those it has one of,
+// then those it has by name, [unit.NAME] and the like. The reader refuses
+// any other, [fit.NAME] among them: fits are a fit file's (load_fits).
+const single_tables = ['components', 'model', 'transport', 'solver', 'definitions']
+const named_tables = ['feed', 'estimate', 'unit', 'site', 'reaction', 'spec', 'study', 'optimize']
+
 // write is the file again, in a fixed order, with its numbers and units as
 // they were given, so that loading it gives the same flowsheet (criterion 6).
-// Its comments are gone: V's parser doesn't tie them to anything.
+// Its comments are gone: V's parser doesn't tie them to anything. Every
+// table is written, those of later formats too: until M10b step 1 found it,
+// a file's reactions, specs, studies, optimisations and fits were left out.
 pub fn (l Loaded) write() string {
 	mut b := strings.new_builder(1024)
 	b.write_string('format = ${value_text(l.root['format'] or { ast.Null{} })}\n')
-	for name in ['components', 'model', 'transport', 'solver'] {
+	for name in single_tables {
 		if v := l.root[name] {
 			write_table(mut b, name, v as map[string]ast.Value)
 		}
 	}
-	for name in ['feed', 'estimate', 'unit'] {
+	for name in named_tables {
 		if v := l.root[name] {
 			for key, t in v as map[string]ast.Value {
 				write_table(mut b, '${name}.${key_text(key)}', t as map[string]ast.Value)

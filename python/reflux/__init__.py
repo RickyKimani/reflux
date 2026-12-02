@@ -9,21 +9,33 @@ through reflux's C API, capi/reflux.h. Units are SI throughout: K, Pa, mol, J.
 
 It has component data, fluids, properties, vapour pressures, stability
 and every flash: PT, PH, PS, TV, UV and the vapour-fraction flashes, with
-bubble and dew points (docs/m10a-plan.md).
+bubble and dew points (docs/m10a-plan.md). And flowsheets (M10b,
+docs/m10b-plan.md): read from a file or built here, solved cold or warm,
+their inputs changed by key, their studies, optimisations and fits run:
+
+    fs = reflux.read("testdata/flowsheets/reference.toml")
+    sol = fs.solve()
+    sol.streams["gas"].T, sol.to_dataframe()
 """
 
 import ctypes
 
-from ._native import (ABI_VERSION, BadArgument, BadHandle, DataError, NotFound, RefluxError,
-                      check, lib)
+from ._native import (ABI_VERSION, BadArgument, BadHandle, Busy, DataError, FlowsheetError,
+                      NotFound, RefluxError, check, lib)
 from .database import Database, data_root
+from .flowsheet import Flowsheet, LoadError, SolveError, fit, read, read_text
 from .fluid import Fluid
 from .points import (FlashResult, Phase, PhaseView, Properties, Saturation, Stability,
                      Status, Transport)
+from .results import (FitResult, Input, OptimizeResult, PhaseArrays, Solution, Stream, Streams,
+                      StudyResult)
 
-__all__ = ["ABI_VERSION", "BadArgument", "BadHandle", "DataError", "Database", "FlashResult",
-           "Fluid", "NotFound", "Phase", "PhaseView", "Properties", "RefluxError", "Saturation",
-           "Stability", "Status", "Transport", "abi_version", "collect", "data_root", "version"]
+__all__ = ["ABI_VERSION", "BadArgument", "BadHandle", "Busy", "DataError", "Database",
+           "FitResult", "FlashResult", "Flowsheet", "FlowsheetError", "Fluid", "Input",
+           "LoadError", "NotFound", "OptimizeResult", "Phase", "PhaseArrays", "PhaseView",
+           "Properties", "RefluxError", "Saturation", "Solution", "SolveError", "Stability",
+           "Status", "Stream", "Streams", "StudyResult", "Transport", "abi_version", "collect",
+           "data_root", "fit", "read", "read_text", "version"]
 
 
 def abi_version():

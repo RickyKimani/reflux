@@ -14,7 +14,8 @@ in [roadmap.md](roadmap.md), M10a's plan in [m10a-plan.md](m10a-plan.md).
 Status: **approved** by the owner on 2026-12-01, as drafted: exit criteria
 1–13, decisions D1–D13 and steps 0–14 in bundles A to D. Bundle A (step 0)
 is done and committed: callbacks into Python pass on Windows and Linux,
-and it amends D8, approved on 2026-12-02.
+and it amends D8, approved on 2026-12-02. Bundle B (steps 1 to 5) is done,
+not committed, and amends D3 and D7, approved on 2026-12-02.
 
 ## Goal
 
@@ -180,11 +181,11 @@ Python tests against the library in the gcc jobs, on Windows and Linux.
 |---|---|---|---|
 | D1 | Scope | One milestone: flowsheets, their studies, optimisations and fits, Python units, and ABI 2 (γ–φ fluids, water, three phases). Kinetics' `check` and `explain` stay on the command line (they print text, with no JSON to cross); a flowsheet's reactions work from Python as from a file. | What M6, M7, M8 and M9 left to M10b, and one ABI break, not two. |
 | D2 | What crosses | A flowsheet crosses as file text, format 7 (D11), loaded by `flowsheet.load_text` with the command line's makers. Results cross as the report's JSON for a solve, and as arrays for a study's points. No unit, stream or spec has a C type. | Every unit type, key and check the file has, Python has, with nothing to keep in step but the format, which is versioned. |
-| D3 | The Python API | `reflux.read(path)` or `reflux.Flowsheet(components=..., model=...)`, built with `.feed(name, **keys)`, `.add(kind, name, **keys)` and the file's other tables (`.spec`, `.study`, `.optimize`, `.fit`, `.model`, `.reactions`), each keyword the file's own key, each value a number in SI or a string with its unit (`"320 K"`), as the file takes. `.to_toml()` gives the text; `.solve()` loads it the first time. The file's documentation is the API's. | One vocabulary for the file and the script, so `docs/flowsheet-format.md` serves both, and units of measure stay reflux's own (M4, M9). |
+| D3 | The Python API | `reflux.read(path)` or `reflux.Flowsheet(components=..., model=...)`, built with `.feed(name, **keys)`, `.add(kind, name, **keys)` and the file's other tables (`.spec`, `.study`, `.optimize`, `.fit`, `.model`, `.reactions`), each keyword the file's own key, each value a number in SI or a string with its unit (`"320 K"`), as the file takes. `.to_toml()` gives the text; `.solve()` loads it the first time. The file's documentation is the API's.<br><br>**Amended in step 3,** approved on 2026-12-02. Each value is as the file takes it: a quantity a string with its unit (`"320 K"`), a pure number a number. The file refuses a bare number for a quantity ("it needs a unit, as a string"), so a number in SI isn't one; `set()` and `sweep()` take numbers in SI (`sweep` writes each with its input's SI unit). A key that's Python's own word takes a trailing `_` (`in_`, `from_`), and a dict before the keywords gives any key; `table(kind, name, ...)` adds any table, and each kind has its method, `components` the constructor's. Reactions are `.site`, `.reaction` and `.definitions`, the file's tables. A flowsheet read from a file has its file's tables: its structure isn't built on. | One vocabulary for the file and the script, so `docs/flowsheet-format.md` serves both, and units of measure stay reflux's own (M4, M9).<br><br>The amendment: an SI number would need the builder to know each key's dimension, which only the file's reader knows; and a unit in the text is what the file's own rule asks for. |
 | D4 | A loaded flowsheet | A handle (M10a's D4) to a `Loaded` and its last solution. `solve(warm=True)` starts from the last solution where there is one (M8's D6); `warm=False`, or a changed structure, starts cold. A handle is used by one thread at a time, behind its own lock; flowsheets on different threads don't share. | Warm solves are what make a Python loop as fast as a study (criterion 5); a lock per handle makes misuse an error, not a race. |
 | D5 | Results | A `Solution` with `streams` (a dict of NumPy arrays by stream: T, P, F, H, S, V, molar flows by compound, each phase's fraction and composition, in the report's order), `units` (each unit's results as the report has them), `report` (the whole report as a dict) and `to_dataframe()`. A failure raises `reflux.SolveError` carrying the failure report. SI throughout. | The report is the one struct every result comes from (M4), so Python gets what the command line writes, arranged for NumPy. |
 | D6 | Changing inputs | `inputs()` lists `Loaded.input`'s keys, values and units; `set({key: value})` is `Loaded.with`, one remake for all the keys; `get(key)`. A structural change (a unit added) means building the flowsheet again. | M8's D4 already remakes a unit to the bit; nothing new in V. |
-| D7 | Studies, optimisations, fits | `run_study(name)`, `optimize(name)` and `fit(name)` run a file's own; `study(inputs={key: values}, outputs=[expressions], workers=N)` runs one defined in the script, by `study.run`. A study's points come back as arrays with a status per point (M8's D9), not as a report each. | Inside the library, M8's warm starts and workers serve Python as they serve the command line. |
+| D7 | Studies, optimisations, fits | `run_study(name)`, `optimize(name)` and `fit(name)` run a file's own; `study(inputs={key: values}, outputs=[expressions], workers=N)` runs one defined in the script, by `study.run`. A study's points come back as arrays with a status per point (M8's D9), not as a report each.<br><br>**Amended in step 5,** approved on 2026-12-02: the names. D3's `.study`, `.optimize` and `.fit` add a file's tables, so running is `run_study(name)`, `run_optimize(name)` and `run_fit(name)`, a file's own (its only one for no name), and `sweep(vary={key: values}, report={name: expression}, workers=N)` runs one defined in the script; `reflux.fit(path)` runs a fit file's. A script's study crosses as the text of a `[study.NAME]` table, read against the loaded flowsheet by the file's own study reader (D2). Each result keeps its report, `reflux study --json`'s and the others', as text and parsed. | Inside the library, M8's warm starts and workers serve Python as they serve the command line.<br><br>The amendment: one name can't both add a table and run one. |
 | D8 | Python units | A file's `type = "python"` unit (format 7) names the Python class registered with the flowsheet; the C API's maker for it calls a callback (a C function pointer from `ctypes`) with each inlet's molar flows, T, P, H and phases, and takes each outlet's molar flows and two values of its state (T and P, or H and P), plus a duty and any warnings. reflux flashes the outlets and checks the unit's balances, on its elements if it says it reacts. A Python exception becomes the unit's failure with its traceback; nothing a callback returns can reach a panic. The command line refuses the file, saying a Python unit needs the package. The V side holds the callback in a struct with a method, never a closure (V never frees closures).<br><br>**Amended in step 0,** approved on 2026-12-02. A duty the callback leaves out (NaN) is the one the unit's energy balance closes on, ΣF·H out less ΣF·H in; a duty it gives is checked against that balance, as any unit's. An outlet whose molar flows are an inlet's, bit for bit, is flashed on that inlet's composition, as the built-in units flash theirs; any other on its flows normalised. | The probe: callbacks work on V's threads and re-enter safely. A black box with streams in and out is the roadmap's G7; a unit with its own Jacobian comes with M13's equation-oriented solve.<br><br>The amendment: a unit that sets its outlet by T and P can't know its duty without a flash of its own, which the prototype unit didn't have. Flashed on its flows, a unit doing the cooler's work is 33 numbers of the report off the heater's (3.3e-15 at most); on its inlet's composition, none (step 0). |
 | D9 | ABI 2 | Version 2, and the package refuses 1. New: flowsheet handles, studies, optimisations, fits, the Python unit's callback, and γ–φ and water fluids (`reflux_fluid_gamma_phi`, the equations `REFLUX_IAPWS95` and `REFLUX_IF97`). Changed: a flash's phases in three places, liquid (0), vapour (1) and liquid2 (2), and `n_phases` up to 3; `REFLUX_POINT_MORE_PHASES` only for a fourth phase. Every other function keeps its arguments and its numbers. | The one break M6's D14 promised, with everything since that needs one. |
 | D10 | References and tests | V tests of the new C functions in process under tcc and gcc, a V function standing in for a Python callback. Python tests in the gcc jobs on both OSes. The command line's answers, built by `tools/python.vsh` with the library's compiler and flags as M10a's V reference is (D12 there), for the bit-for-bit criteria; never committed. | M10a's: bits differ between compilers and OSes' maths libraries. |
@@ -391,7 +392,7 @@ hold. Each finding above was checked against its opposite, the probe's
 failing callback, the bits by both callbacks and all three flashes, the
 report with and without other solves first.
 
-### 1. Flowsheet handles
+### 1. Flowsheet handles — done
 `reflux_flowsheet_load` (text, with the directory its data paths are
 relative to, or a path), `reflux_flowsheet_solve` (cold or warm),
 `reflux_flowsheet_report` (the last solution's JSON, or the failure's) and
@@ -399,30 +400,217 @@ relative to, or a path), `reflux_flowsheet_solve` (cold or warm),
 **Tests:** every golden flowsheet loaded and solved in process, its report
 the golden's; every failure kind a report; the handles' misuse refused.
 
-### 2. Results in Python
+Steps 1 to 5 were built together, as bundle B, at the owner's word ("Start
+bundle B", 2026-12-02); every C function is in
+[capi/flowsheet.v](../capi/flowsheet.v), declared in
+[capi/reflux.h](../capi/reflux.h)'s "Flowsheets (M10b)", and every Python
+one in [python/reflux/flowsheet.py](../python/reflux/flowsheet.py) and
+[results.py](../python/reflux/results.py). The ABI stays 1: these are new
+functions, and step 6's three phases are the break (D9).
+
+**What was built:**
+- `reflux_flowsheet_load(db, text, dir, file, …)`: the text read by
+  `flowsheet.load_text` with the command line's unit types (the reactors'
+  and the columns', as main.v's), its data relative to `dir`, its compounds
+  `db`'s or the data root's for 0, and `file` the name its reports give it.
+  A text the reader refuses is the new `REFLUX_FLOWSHEET_ERROR` (−6), its
+  reason in `err` and its failure report, `reflux solve --json`'s, in the
+  text buffer, `REFLUX_TOO_SMALL` if it doesn't fit, as any text out.
+  The plan's "or a path" became Python's: the package reads the file's
+  bytes and passes them, which is what the command line's reader reads.
+- `reflux_flowsheet_solve(fs, warm)`: cold, or from the last two
+  solutions as a study's next point starts (M8's D6), the predictor's
+  ratio from the inputs set between them (`study.ratio`, made public, now
+  refusing points of different inputs). A cold solve starts afresh as a
+  chunk does; a failure leaves nothing to start from, as in a study.
+- `reflux_flowsheet_report` and `reflux_flowsheet_text`
+  (`Loaded.write()`, the file as it stands, inputs set since included).
+- **A handle is used by one thread at a time (D4):** a busy flag, set and
+  cleared under the registry's lock (`claim` and `release` in
+  [capi/registry.v](../capi/registry.v)), and a call while another runs is
+  the new `REFLUX_BUSY` (−7), never a wait or a race. Not a mutex per
+  handle: V 0.5.2's `Mutex.try_lock` always fails on Windows unless built
+  with `-d windows_7` (a V note).
+
+**Found and fixed:** `Loaded.write()` wrote M4's tables alone, so a file's
+reactions, sites, definitions, specs, studies and optimisations were left
+out of what it wrote, since format 2 (CAT 1's written text didn't
+load: "a reactor of this type needs the file's reactions"). It now writes
+every table the reader takes, and
+[flowsheet/write_test.v](../flowsheet/write_test.v) holds every file in
+`testdata/flowsheets/` to writing what loads to the same tables, specs,
+studies and optimisations, and the same text again, and methanol.toml's
+conversion as a definition to the same report. (A flowsheet can't hold
+`[fit.NAME]`: its reader refuses one, "no key fit here", where the fit
+reader leaves a flowsheet's tables alone. So fits are a fit file's.)
+
+**Tests** ([capi/flowsheet_test.v](../capi/flowsheet_test.v), in process,
+11; tcc runs them in 74 s):
+- every golden flowsheet (15) loaded and solved through the C API: its
+  report the V API's, byte for byte, and the text it writes loads to the
+  same report;
+- load failures (a TOML error, a format, a misspelt type, a stream that
+  joins nothing, a wrong unit) each the V API's reason and report; a
+  report too big for the buffer, and one that loads writing nothing;
+- solve failures, each kind a file reaches (`no_convergence`,
+  `bad_specification`, `flash_failed`, `spec_not_met`), each the V API's
+  report; `unbalanced` and the reactors' and columns' kinds come from the
+  same `Loaded.failure`, which these hold;
+- misuse: NULLs, a database's handle that isn't one, `warm` 2, a key
+  twice, NaN, workers 0, a study it hasn't, a handle of another kind and
+  one freed, and a busy one.
+
+### 2. Results in Python — done
 `reflux.read`, `Flowsheet.solve`, `Solution` (D5), `SolveError`, and
 `to_dataframe`. **Tests:** each golden's streams and units read into arrays
 equal to its report's numbers; pandas optional.
 
-### 3. Building in Python
+**What was built:** `reflux.read(path)` and `read_text(text, dir=, file=)`,
+which load at once; `Flowsheet.solve(warm=True)`; `Solution` (D5) with
+`streams`, a `Streams` mapping by name (`streams["gas"].T`) that is also
+arrays across the streams in the report's order (`streams.T`,
+`streams.molar_flows[:, j]`, `streams.F`), each phase label's values
+(`streams.phases["liquid"].fraction`, NaN where a stream lacks it), `units`
+by name, `specs`, `report` (parsed) and `json` (the text, `reflux solve
+--json`'s); `to_dataframe()`, which alone needs pandas. `LoadError` and
+`SolveError` (both `FlowsheetError`) carry the failure report, its `kind`,
+`unit`, `line`, `key`, `reason`, `cause` and `suggestions` as attributes;
+`Busy` is another call's flowsheet.
+
+**Tests** ([python/tests/test_flowsheet.py](../python/tests/test_flowsheet.py)):
+- every golden: each array the report's numbers exactly, each unit its
+  entry, each phase's values or NaN, and the report the golden's to its
+  V test's 1e-9;
+- a load failure's line, key and suggestion, a solve failure's passes and
+  a flash failure's unit and cause;
+- the stream table as a DataFrame (pandas 3.1.2, pinned in
+  `tools/python.vsh`), and in a process where pandas can't import,
+  everything but `to_dataframe`, which says to install it.
+
+### 3. Building in Python — done: D3 amended, approved
 `reflux.Flowsheet` and its tables (D3), writing format 7's text. **Tests:**
 every golden flowsheet built from Python objects writes text that loads to
 the same flowsheet, and its report is the file's; each table and key the
 format documents reachable; a bad value refused with the file's reason,
 naming the table and key.
 
-### 4. Inputs and warm solves
+**What was built:** the builder (D3 as amended): `Flowsheet(components,
+model, …)`, `table(kind, name, …)` and each kind's method (`feed`, `add`,
+`model`, `solver`, `transport`, `definitions`, `estimate`, `site`,
+`reaction`, `spec`, `study`, `optimize`, `fit`), and `to_toml()`, format 7:
+dicts as inline tables, keys quoted where TOML needs it, strings with
+TOML's own escapes (a control character without one is refused, since
+reflux's reader refuses `\u`). A change after loading closes the handle,
+and the next call loads it again, cold. Format 7 is read as format 6
+(`flowsheet/file.v`, docs/flowsheet-format.md).
+
+**D3 amended:** a quantity is a string with its unit, as the file takes it;
+the file refuses a bare number for one, which the first builder test found.
+
+**Tests** ([python/tests/test_build.py](../python/tests/test_build.py)):
+every golden built from its file's tables by the builder's methods writes
+format 7 that reads back to the same text, and solves to the file's report
+byte for byte (neither names a file); each table the format documents has
+its method; a wrong unit is a `LoadError` naming `unit.cooler.outlet_T`, a
+bare number one naming `feed.hot feed.flow`; names with spaces, a
+backslash and a quote survive the trip; a change reloads it cold.
+
+### 4. Inputs and warm solves — done
 `reflux_flowsheet_inputs`, `reflux_flowsheet_set`; `inputs()`, `set()`,
 `get()`, `solve(warm=...)`. **Tests:** every input key of the reference
 flowsheet changed and solved cold equals the changed file loaded afresh;
 warm solves within the tolerance of cold; an unknown key refused.
 
-### 5. Studies, optimisations and fits
+**What was built:** `Loaded.inputs()` in
+[flowsheet/vary.v](../flowsheet/vary.v), every number the feeds and units
+read, as `input` gives each; `reflux_flowsheet_inputs` (all as JSON, or
+one by key with the file's refusal) and `reflux_flowsheet_set` (keys and
+SI values, by `Loaded.with`, refused whole or done whole);
+`inputs()`, `get()` and `set()` in Python.
+
+**Measured:** with Wegstein, the reference flowsheet's method, a warm solve
+is the cold one to the bit: its tears start cold (M8's D6), and nothing
+else in it starts warm. With direct substitution along the cooler's sweep,
+warm within 6.8e-10 of the feed's flow, 3.7e-10 of T and 2.2e-8 RT in H of
+cold, in fewer passes at every point; with a spec, its value from the last
+point, 1 pass against 27.
+
+**Tests:** in V, through the C API, warm solves are a study's points to the
+bit, by direct substitution over uneven steps (so the predictor's ratio
+isn't 1), each in fewer passes than cold; a warm solve after a failure is a
+cold one to the bit; every input of the reference flowsheet moved 1% is
+either refused as `Loaded.with` refuses it (the seven fractions, whose sum
+breaks), changing nothing, or solved cold to the changed file's report,
+byte for byte; `Loaded.inputs()`'s keys and order
+([flowsheet/inputs_test.v](../flowsheet/inputs_test.v)). In Python, the
+same for every input, warm against cold within bounds of 15, 27 and 4.6
+times what was measured, a spec warm in fewer evaluations, and unknown keys,
+NaN and refused values.
+
+### 5. Studies, optimisations and fits — done: D7 amended, approved
 `reflux_study`, `reflux_optimize`, `reflux_fit` (a file's by name, or a
 study defined by its inputs, values and outputs), the points as arrays with
 statuses and reasons. **Tests:** M8's studies, optimisations and fits from
 Python equal the command line's reports bit for bit; 1 to 8 workers the same
 bits; a point that fails, and one with no value, each with its reason.
+
+**What was built:** `Loaded.studies_from(text)` in
+[flowsheet/studies.v](../flowsheet/studies.v), `[study.NAME]` tables read
+against a loaded flowsheet by the file's own reader, and refused if the text
+holds anything else; `reflux_flowsheet_study` (the file's study, or the
+caller's as text), `reflux_flowsheet_optimize` and `reflux_fit` (a fit
+file's text, no handle), each writing the command line's report.
+`run_study`, `sweep`, `run_optimize`, `run_fit` and `reflux.fit` (D7 as
+amended), and `StudyResult` (inputs and outputs as arrays, a status, the
+reasons and the errors per point), `OptimizeResult` and `FitResult`.
+[tools/capi_reference.v](../tools/capi_reference.v) now writes the V API's
+reports of every golden, methanol_study's study, series.toml's `best` and
+ethylene's fit, for the Python tests to hold the library to, bit for bit
+(D10).
+
+**D7 amended:** the names, since `.study` and the others add tables (D3).
+A builder's `.fit` tables make a fit file, not a flowsheet (the flowsheet
+reader refuses them): `run_fit` reads its text as one, which needs format 3
+(or 4 or 5 for an activity model), so it's built with `format=3`; a test
+builds ethane_propane.toml's fit so and gets the file's report.
+
+**Tests:** in V, a file's study on 1 and 3 workers, and the same study given
+as text, the V API's report byte for byte; an optimisation and a fit the
+same; a text with no study, one with a flowsheet's table and one naming no
+input each refused. In Python
+([test_flowsheet_reference.py](../python/tests/test_flowsheet_reference.py)),
+every golden's report, the study on 1, 2 and 4 workers, the optimisation on
+1 and 3 and the fit, each the V reference's bit for bit; a sweep of 4
+chunks on 1, 2 and 8 workers, the same report to the byte (methanol's study
+is one chunk, so its workers have nothing to share); a sweep the file's own
+study, its SI numbers given their units; a failed point and outputs
+with no value, each with its reason; optimisations named, one with no
+optimum, and a fit.
+
+**Bundle B's planted mistakes:** 43, each alone in a copy of the tree, its
+V tests under tcc or its Python tests against the built library:
+- 38 caught as planted, one of them after it was written again, since it
+  left a variable unused and didn't build;
+- 3 caught once a test was added or tightened: a study's `workers` check
+  (the test's call was refused for having no study, not for its workers),
+  `[definitions]` dropped from what `write()` writes (no file in
+  `testdata/flowsheets/` has one: methanol.toml's conversion made one), and
+  `close()` keeping its inputs-set flag (the test loaded it again first);
+- 1 whose code went: `[fit.NAME]` in `write()`, which no flowsheet can
+  hold;
+- 1 explained: Python's workers defaulting to one rather than every
+  processor gives the same bits, as criterion 5 says it must.
+
+Before them, reading the warm-start test found it blind: on Wegstein a warm
+solve is the cold one, so mistakes in the predictor couldn't show. It runs
+by direct substitution over uneven steps now, and the mistakes there were
+caught.
+
+**Bundle B's checks:** the full tcc check ran 456 test files (with the two
+worktrees inside the tree): 455 passed, and `capi/fuzz_test.v` didn't build,
+its own generic `pick` clashing with the C API's new one (a V note); renamed
+`plan_index`, it and the C API's other tests passed alone, with no notices,
+and fmt, vet, the build and the smoke runs by hand.
 
 ### 6. ABI 2: γ–φ fluids, water and three phases
 `reflux_fluid_gamma_phi` (the liquid model, the vapour, Poynting, Henry's-law
