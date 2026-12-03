@@ -1779,6 +1779,21 @@ takes an integer as a float only when it's exact (|i| ≤ 2⁵³).
 
 ## 14. V limits that shaped this code
 
+**V's compiler has a 32 MB stack on Windows and 8 MB on Linux,** and
+some programs need more than 8. V's `makev.bat` links V with
+`-Wl,-stack=33554432`; on Linux it gets the default `ulimit -s`, 8 MB. So a
+program V compiles on Windows can overflow V on Linux: "V panic: stack
+overflow", in the compiler, before any C. M10b's bundle B did it with one
+expression: `(item as Thing).n`, an `as` cast from `capi`'s `Item`
+interface, once one of `Item`'s types held a whole `flowsheet.Loaded`. CI's
+Ubuntu jobs both failed on `capi/capi_test.v`; the smart cast,
+`if item is Thing { item.n }`, compiles. To reproduce it on Windows, copy
+`v.exe` with its PE header's stack reserve set to 8 MiB, beside a
+`<copy>.vroot` file naming V's folder (how V's own `v1_fallback.exe` finds
+its root): the copy overflowed where Linux did, and bisecting the test
+under it found the cast. Go's goroutine stacks grow, so Go has no such
+limit.
+
 **Operator overloading needs both operands to be the same type.** `2.0 * x`
 doesn't compile when `x` is a user-defined `Dual`. That's why the models use
 hand-written derivatives rather than automatic differentiation (see

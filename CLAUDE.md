@@ -28,8 +28,9 @@ Keep this section current: update it whenever a step is committed.
   `3ffa907`), was approved on 2026-12-01 as drafted: criteria 1–13,
   decisions D1–D13, steps 0–14 in bundles A (0), B (1–5), C (6–9),
   D (10–14), ending in v0.9.0 with ABI 2. It's committed with bundle A.
-  Bundle B is built and checked, D3 and D7 approved, awaiting the
-  owner's word to commit; then bundle C (steps 6–9).
+  Bundle B is committed (`9095ee5`) and pushed; its CI run failed on
+  Ubuntu (V's 8 MB stack, below), and the fix waits for the owner's word
+  to commit and push. Then bundle C (steps 6–9).
   - **Bundle A (step 0) is done and committed** (2026-12-02):
     `spike/python_units/` (the callback probe on capi's `gc_threads.h`, a
     prototype flowsheet handle and `python` unit as a library of its own,
@@ -44,7 +45,7 @@ Keep this section current: update it whenever a step is committed.
     ≤3.3e-15; then none). An uncaught ctypes exception returns garbage,
     not a failure. DWSIM's block: a new IronPython engine a call (240 ms),
     no balance check, a raise silent to the solver.
-  - **Bundle B (steps 1–5) is built, not committed** (2026-12-02):
+  - **Bundle B (steps 1–5) is done, committed at `9095ee5`** (2026-12-02):
     `capi/flowsheet.v` (load, solve cold or warm with a study's predictor,
     report, text, inputs, set, study, optimize, fit; `REFLUX_FLOWSHEET_ERROR`
     −6, `REFLUX_BUSY` −7, a busy flag per handle under the registry's lock;
@@ -67,6 +68,11 @@ Keep this section current: update it whenever a step is committed.
     check ran 456 files: 455 passed, and `capi/fuzz_test.v` (its own
     `pick` clashed with capi's, renamed `plan_index`) passed alone; fmt,
     vet, build and smoke by hand. `tools/python.vsh test` passed (149).
+    CI (run 46972289964): Windows passed; both Ubuntu jobs failed, V's
+    compiler overflowing its 8 MB Linux stack (Windows' V has 32 MB) on
+    `capi_test.v`'s `(item as Thing).n`, an `as` cast from `Item` now that
+    `Item` holds a flowsheet. Fixed by a smart cast (`thing_n`), checked
+    with a copy of v.exe whose stack is 8 MiB; not committed yet.
   `docs/roadmap.md` has every milestone (M0–M14) and its exit criteria.
   Each milestone's plan, `docs/mN-plan.md`, ends with its exit review, and
   each finished step there has its write-up: the record of what it did.

@@ -612,6 +612,15 @@ its own generic `pick` clashing with the C API's new one (a V note); renamed
 `plan_index`, it and the C API's other tests passed alone, with no notices,
 and fmt, vet, the build and the smoke runs by hand.
 
+**CI on bundle B's commit** (`9095ee5`, run 46972289964): both Windows jobs
+passed, the Python tests with them; both Ubuntu jobs failed on one file,
+`capi/capi_test.v`, which V's compiler couldn't build: "V panic: stack
+overflow". V on Windows has a 32 MB stack and on Linux 8 MB. A copy of V with
+its stack set to 8 MiB overflowed here too, and bisecting the test under it
+found `(item as Thing).n`, an `as` cast from the registry's `Item`, deep
+since `Item` holds a flowsheet's handle (a V note). Its three casts are a
+smart cast now (`thing_n`), and every C API test builds under that copy.
+
 ### 6. ABI 2: γ–φ fluids, water and three phases
 `reflux_fluid_gamma_phi` (the liquid model, the vapour, Poynting, Henry's-law
 solutes, a file's pairs), IAPWS-95 and IF97 by equation, and the flash's
