@@ -28,9 +28,9 @@ Keep this section current: update it whenever a step is committed.
   `3ffa907`), was approved on 2026-12-01 as drafted: criteria 1–13,
   decisions D1–D13, steps 0–14 in bundles A (0), B (1–5), C (6–9),
   D (10–14), ending in v0.9.0 with ABI 2. It's committed with bundle A.
-  Bundle B is committed (`9095ee5`) and pushed; its CI run failed on
-  Ubuntu (V's 8 MB stack, below), and the fix waits for the owner's word
-  to commit and push. Then bundle C (steps 6–9).
+  Bundle B is committed (`9095ee5`, its CI fix `e230475`) and pushed;
+  CI passed on it (run 47039846929). Next: bundle C (steps 6–9), when the
+  owner says.
   - **Bundle A (step 0) is done and committed** (2026-12-02):
     `spike/python_units/` (the callback probe on capi's `gc_threads.h`, a
     prototype flowsheet handle and `python` unit as a library of its own,
@@ -72,7 +72,8 @@ Keep this section current: update it whenever a step is committed.
     compiler overflowing its 8 MB Linux stack (Windows' V has 32 MB) on
     `capi_test.v`'s `(item as Thing).n`, an `as` cast from `Item` now that
     `Item` holds a flowsheet. Fixed by a smart cast (`thing_n`), checked
-    with a copy of v.exe whose stack is 8 MiB; not committed yet.
+    with a copy of v.exe whose stack is 8 MiB; committed at `e230475`,
+    and CI passed, all four jobs (run 47039846929).
   `docs/roadmap.md` has every milestone (M0–M14) and its exit criteria.
   Each milestone's plan, `docs/mN-plan.md`, ends with its exit review, and
   each finished step there has its write-up: the record of what it did.
@@ -1184,9 +1185,39 @@ REFLUX_FUZZ_SEED=3 REFLUX_FUZZ_CALLS=20000 v -cc gcc -prod test capi/fuzz_test.v
   slower: about an hour on this laptop by M6. Run any full check in the
   background, and don't edit or regenerate anything it compiles or reads
   until it finishes.
+- **WSL:** the owner's machine has Ubuntu 26.04.1 under WSL 2 (since
+  2026-12-03), the release CI's `ubuntu-latest` runs, gcc 15.2 as CI's, and
+  Linux's 8 MB stack: Linux-only failures reproduce there (it overflowed V's
+  compiler on bundle B's `as` cast as CI did). Run from the Windows tree:
+  `wsl -e bash -lc 'cd /mnt/c/Users/Ricky/dev/reflux && v -W test …'`.
+  - V 0.5.2 `eab77e7` is in `~/vlang`, on PATH by `~/.local/bin/v`. V's
+    `make` pulls the newest `vlang/vc` bootstrap C, which no longer builds
+    the pinned V (its `v1` calls a `string__split_next` the old vlib lacks),
+    so `vc` is checked out at `0781dbf8`, the snapshot made from `eab77e7`
+    (its message names it), and built with `make local=1`. CI now builds V
+    the same way (below).
+  - uv 0.13.12 in a venv (`~/.local/share/uv-venv`, from PyPI), on PATH by
+    `~/.local/bin/uv`; Python is the system's 3.14. `build-essential` and
+    `python3-venv` came from apt (the owner's sudo).
+  - Checked there on 2026-12-03: `capi/capi_test.v` and
+    `capi/flowsheet_test.v` pass, and `tools/python.vsh test` passed (149,
+    Python 3.14); its `reflux.so` sits in `python/reflux/_lib/` beside the
+    `.dll`, both ignored. Reading the tree through `/mnt/c` is slow: the
+    flowsheet test took 13 minutes there against 74 s on Windows, each load
+    reading 640 component files over WSL's file bridge.
 - **CI** (`.github/workflows/ci.yml`) runs `check.vsh` on Ubuntu and Windows
   with both tcc and gcc. The gcc jobs also run `tools/python.vsh test`. V is
   pinned to the commit in `.v-version` (0.5.2, eab77e7).
+  - V is cached by OS, commit and build recipe (`-vc`). On a miss CI builds
+    it from `vlang/vc`'s snapshot of that commit, the one whose message
+    names it, without pulling: `make fresh_tcc` then `make local=1` on
+    Linux, `makev.bat latest_tcc` then `makev.bat -tcc --local` on Windows.
+    V's own scripts pull the newest `vc`, which stopped building `eab77e7`
+    on 2026-12-03 (found in WSL); only the cache had kept CI going. Both
+    recipes were tried from clean checkouts before the change.
+  - Locally, cmd here has `NoDefaultCurrentDirectoryInExePath` set, so a
+    script in the current folder runs only as `.\name.cmd`, and Git Bash
+    rewrites a `/d` in what it hands to cmd: run cmd from PowerShell.
 - **The Python tests** need the library, which only gcc can build, so
   `check.vsh` doesn't run them: `v run tools/python.vsh test`. It also builds
   `tools/capi_reference.v` with the library's compiler and flags, for the
