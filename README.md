@@ -398,6 +398,8 @@ flowsheet/
   pressure.v        outlet P or ΔP, for whatever changes pressure
   valve.v           valve: isenthalpic, by a PH flash
   heater.v          heater and cooler: outlet T, ΔT, β or duty
+  external.v        a python unit (M10b): a class's work through the
+                    Classes interface, its outlets flashed and checked
   pump.v            pump: v·ΔP/η, liquid only
   compressor.v      compressor and expander: isentropic by PS, then η
   drum.v            flash drum: mixed inlets, saturated vapour and liquid out
@@ -465,12 +467,15 @@ capi/               the C API (M10a): reflux.h, and the functions it declares,
                     solved cold or warm, its inputs set by key, its studies,
                     optimisations and fits run, each result the command
                     line's report
+  units.v           python units' callback (M10b): inlets in reflux_flash's
+                    layout, outlets and text read back and checked
   gc_threads.h      registering a thread the collector doesn't know
 python/             the Python package over the C API (M10a): reflux/
                     (Database, Fluid, and points.py's results on NumPy arrays,
                     over _native's ctypes; flowsheet.py's Flowsheet, read or
                     built, and results.py's Solution, streams as arrays, and
-                    study, optimisation and fit results, M10b), with the
+                    study, optimisation and fit results, and units.py's
+                    reflux.Unit, a unit written in Python, M10b), with the
                     library built into reflux/_lib/; tests/; and
                     examples/phase_diagrams.py, M10a's exit script
                     (docs/python.md is its guide)

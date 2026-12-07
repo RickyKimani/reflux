@@ -2,9 +2,10 @@ module capi
 
 // Stability and flashes at many points (M10a step 4), in one layout for every
 // flash (D6): the whole's β, T, P, H, S and V; each phase's fraction, V, H, S
-// and composition, in the place of its label; and the number of phases. Each
-// point is the V API's answer, with H, S and V summed over the phases in the
-// order the flash gives them, as flowsheet.Stream does.
+// and composition, in the place of its label, liquid, vapour or, since ABI 2
+// (M10b's D9), liquid2; and the number of phases. Each point is the V API's
+// answer, with H, S and V summed over the phases in the order the flash gives
+// them, as flowsheet.Stream does.
 import flash
 import math
 import numeric
@@ -35,6 +36,19 @@ const flash_names = ['beta', 't', 'p', 'h', 's', 'v']
 const phase_names = ['fraction', 'v', 'h', 's']
 const n_flash = flash_names.len
 const n_phase = phase_names.len
+
+// A flash's places for its phases, by label (reflux.h's REFLUX_PHASES):
+// liquid, vapour and liquid2.
+const n_places = 3
+
+// place is a phase's place in the layout, its label's number in reflux.h.
+fn place(l thermo.PhaseLabel) int {
+	return match l {
+		.liquid { int(liquid) }
+		.vapor { int(vapor) }
+		.liquid2 { int(liquid2) }
+	}
+}
 
 // flash_status is the point status of a flash's failure: its kind's, in
 // flash.Failure's order, which reflux.h's numbers follow from 1.
@@ -175,12 +189,6 @@ fn flash_at(spec i32, f thermo.Fluid, a f64, b f64, z []f64) !flash.FlashResult 
 		flash_tvf { flash.tvf(f.model, a, b, z)! }
 		else { flash.pvf(f.model, a, b, z)! }
 	}
-	// The layout has a liquid and a vapour (M10a's D6). Three phases, or two
-	// liquids, have no place in it until ABI 2 (M6's D14, as settled in step
-	// 7): the point is MORE_PHASES, saying which phases there are.
-	if r.phases.len > 2 || r.phases.any(it.label == .liquid2) {
-		return point_error(point_more_phases, 'flash: ${r.phases.map(it.label.name()).join(', ')} at ${r.t} K and ${r.p} Pa, and the C API takes one liquid and one vapour until ABI 2')
-	}
 	return r
 }
 
@@ -207,8 +215,8 @@ fn check_beta(beta f64) ! {
 fn flash_point(spec i32, f thermo.Fluid, a f64, b f64, z []f64) !FlashPoint {
 	res := flash_at(spec, f, a, b, z)!
 	nc := z.len
-	mut phase := [][]f64{len: 2, init: []f64{len: n_phase, init: math.nan()}}
-	mut x := [][]f64{len: 2, init: []f64{len: nc, init: math.nan()}}
+	mut phase := [][]f64{len: n_places, init: []f64{len: n_phase, init: math.nan()}}
+	mut x := [][]f64{len: n_places, init: []f64{len: nc, init: math.nan()}}
 	mut h, mut s, mut v := 0.0, 0.0, 0.0
 	for ph in res.phases {
 		pr := f.props(ph.state)
@@ -216,7 +224,7 @@ fn flash_point(spec i32, f thermo.Fluid, a f64, b f64, z []f64) !FlashPoint {
 		h += ph.fraction * pr.h
 		s += ph.fraction * pr.s
 		v += ph.fraction * ph.state.v
-		j := if ph.label == .liquid { 0 } else { 1 }
+		j := place(ph.label)
 		phase[j] = [ph.fraction, ph.state.v, pr.h, pr.s]
 		x[j] = ph.state.n.clone()
 	}
@@ -257,6 +265,14 @@ pub fn reflux_flash(fluid i64, spec i32, n i64, a &f64, a_len i64, b &f64, b_len
 	pts.check(a_len, 'a') or { return failed(err, buf, buf_len) }
 	pts.check(b_len, 'b') or { return failed(err, buf, buf_len) }
 	pts.check(z_rows, 'z') or { return failed(err, buf, buf_len) }
+	// TV and UV minimise F(T, V, n) (M3's D5), which a γ–φ fluid and IF97
+	// haven't (M6's D3, M5b's D14): the spec is one the fluid can't take.
+	if spec in [flash_tv, flash_uv] {
+		_ := s.fluid.helmholtz() or {
+			name := if spec == flash_tv { 'TV' } else { 'UV' }
+			return fail(bad_argument, buf, buf_len, 'a ${name} flash needs F(T, V, n): ${err.msg()}')
+		}
+	}
 	nc := s.records.len
 	nn := int(n)
 	mut reasons := Reasons{}
@@ -271,12 +287,12 @@ pub fn reflux_flash(fluid i64, spec i32, n i64, a &f64, a_len i64, b &f64, b_len
 					out[k * nn + i] = math.nan()
 				}
 				for k in 0 .. n_phase {
-					for j in 0 .. 2 {
-						phase[(k * nn + i) * 2 + j] = math.nan()
+					for j in 0 .. n_places {
+						phase[(k * nn + i) * n_places + j] = math.nan()
 					}
 				}
-				for c in 0 .. 2 * nc {
-					x[i * 2 * nc + c] = math.nan()
+				for c in 0 .. n_places * nc {
+					x[i * n_places * nc + c] = math.nan()
 				}
 				n_phases[i] = 0
 				status[i] = flash_status(err)
@@ -288,13 +304,13 @@ pub fn reflux_flash(fluid i64, spec i32, n i64, a &f64, a_len i64, b &f64, b_len
 				out[k * nn + i] = res.values[k]
 			}
 			for k in 0 .. n_phase {
-				for j in 0 .. 2 {
-					phase[(k * nn + i) * 2 + j] = res.phase[j][k]
+				for j in 0 .. n_places {
+					phase[(k * nn + i) * n_places + j] = res.phase[j][k]
 				}
 			}
-			for j in 0 .. 2 {
+			for j in 0 .. n_places {
 				for c in 0 .. nc {
-					x[(i * 2 + j) * nc + c] = res.x[j][c]
+					x[(i * n_places + j) * nc + c] = res.x[j][c]
 				}
 			}
 			n_phases[i] = i32(res.n_phases)

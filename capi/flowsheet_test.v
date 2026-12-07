@@ -60,7 +60,7 @@ fn load(text string, file string) Load {
 	mut needed := i32(-1)
 	mut reason := []u8{len: 4096}
 	mut out := []u8{len: 1 << 20}
-	code := reflux_flowsheet_load(0, cs(text), cs(flowsheets), cs(file), &id, &char(out.data),
+	code := reflux_flowsheet_load(0, cs(text), cs(flowsheets), cs(file), unsafe { nil }, unsafe { nil }, unsafe { nil }, 0, &id, &char(out.data),
 		i32(out.len), &needed, &char(reason.data), 4096)
 	return Load{code, id, c_string(reason), if code == flowsheet_error { c_string(out) } else { '' }}
 }
@@ -181,17 +181,17 @@ fn test_a_flowsheet_that_doesnt_load_is_its_report() {
 	mut needed := i32(-1)
 	mut small := []u8{len: 16, init: 0xff}
 	mut reason := []u8{len: 4096}
-	code := reflux_flowsheet_load(0, cs(text), cs(flowsheets), unsafe { nil }, &id, &char(small.data),
+	code := reflux_flowsheet_load(0, cs(text), cs(flowsheets), unsafe { nil }, unsafe { nil }, unsafe { nil }, unsafe { nil }, 0, &id, &char(small.data),
 		16, &needed, &char(reason.data), 4096)
 	assert code == too_small && id == 0 && needed > 16 && small.all(it == 0xff)
 	mut out := []u8{len: int(needed)}
-	again := reflux_flowsheet_load(0, cs(text), cs(flowsheets), unsafe { nil }, &id, &char(out.data),
+	again := reflux_flowsheet_load(0, cs(text), cs(flowsheets), unsafe { nil }, unsafe { nil }, unsafe { nil }, unsafe { nil }, 0, &id, &char(out.data),
 		needed, &needed, &char(reason.data), 4096)
 	assert again == flowsheet_error && json2.decode[flowsheet.Report](c_string(out))!.status == 'failed'
 	assert c_string(reason).contains('heatre')
 	// One that loads writes nothing there, and needs nothing.
 	mut untouched := []u8{len: 16, init: 0xff}
-	assert reflux_flowsheet_load(0, cs(reference), cs(flowsheets), unsafe { nil }, &id,
+	assert reflux_flowsheet_load(0, cs(reference), cs(flowsheets), unsafe { nil }, unsafe { nil }, unsafe { nil }, unsafe { nil }, 0, &id,
 		&char(untouched.data), 16, &needed, &char(reason.data), 4096) == ok
 	assert needed == 0 && untouched.all(it == 0xff) && id > 0
 	free(id)
@@ -470,12 +470,12 @@ fn test_misuse_is_refused() {
 	mut id := i64(0)
 	r := &char(reason.data)
 	// NULLs where a value belongs.
-	assert reflux_flowsheet_load(0, unsafe { nil }, unsafe { nil }, unsafe { nil }, &id,
+	assert reflux_flowsheet_load(0, unsafe { nil }, unsafe { nil }, unsafe { nil }, unsafe { nil }, unsafe { nil }, unsafe { nil }, 0, &id,
 		unsafe { nil }, 0, &needed, r, 4096) == bad_argument
-	assert reflux_flowsheet_load(0, cs(reference), unsafe { nil }, unsafe { nil }, unsafe { nil },
+	assert reflux_flowsheet_load(0, cs(reference), unsafe { nil }, unsafe { nil }, unsafe { nil }, unsafe { nil }, unsafe { nil }, 0, unsafe { nil },
 		unsafe { nil }, 0, &needed, r, 4096) == bad_argument
 	// A database's handle that isn't one.
-	assert reflux_flowsheet_load(99999, cs(reference), unsafe { nil }, unsafe { nil }, &id,
+	assert reflux_flowsheet_load(99999, cs(reference), unsafe { nil }, unsafe { nil }, unsafe { nil }, unsafe { nil }, unsafe { nil }, 0, &id,
 		unsafe { nil }, 0, &needed, r, 4096) == bad_handle
 	a := load(reference, '')
 	// warm is 0 or 1.
@@ -524,7 +524,7 @@ fn test_a_flowsheet_loads_with_a_database() {
 	assert reflux_database_open(unsafe { nil }, unsafe { nil }, 0, &db, &char(reason.data), 4096) == ok
 	mut id := i64(0)
 	mut needed := i32(0)
-	assert reflux_flowsheet_load(db, cs(reference), cs(flowsheets), unsafe { nil }, &id,
+	assert reflux_flowsheet_load(db, cs(reference), cs(flowsheets), unsafe { nil }, unsafe { nil }, unsafe { nil }, unsafe { nil }, 0, &id,
 		unsafe { nil }, 0, &needed, &char(reason.data), 4096) == ok
 	code, why := solve(id, 0)
 	assert code == ok, why

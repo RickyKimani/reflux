@@ -11,7 +11,8 @@ It has component data, fluids, properties, vapour pressures, stability
 and every flash: PT, PH, PS, TV, UV and the vapour-fraction flashes, with
 bubble and dew points (docs/m10a-plan.md). And flowsheets (M10b,
 docs/m10b-plan.md): read from a file or built here, solved cold or warm,
-their inputs changed by key, their studies, optimisations and fits run:
+their inputs changed by key, their studies, optimisations and fits run,
+and units written in Python (reflux.Unit) solved inside them:
 
     fs = reflux.read("testdata/flowsheets/reference.toml")
     sol = fs.solve()
@@ -29,13 +30,15 @@ from .points import (FlashResult, Phase, PhaseView, Properties, Saturation, Stab
                      Status, Transport)
 from .results import (FitResult, Input, OptimizeResult, PhaseArrays, Solution, Stream, Streams,
                       StudyResult)
+from .units import Inlet, InletPhase, Outcome, Outlet, Unit
 
 __all__ = ["ABI_VERSION", "BadArgument", "BadHandle", "Busy", "DataError", "Database",
-           "FitResult", "FlashResult", "Flowsheet", "FlowsheetError", "Fluid", "Input",
-           "LoadError", "NotFound", "OptimizeResult", "Phase", "PhaseArrays", "PhaseView",
-           "Properties", "RefluxError", "Saturation", "Solution", "SolveError", "Stability",
-           "Status", "Stream", "Streams", "StudyResult", "Transport", "abi_version", "collect",
-           "data_root", "fit", "read", "read_text", "version"]
+           "FitResult", "FlashResult", "Flowsheet", "FlowsheetError", "Fluid", "Inlet",
+           "InletPhase", "Input", "LoadError", "NotFound", "OptimizeResult", "Outcome", "Outlet",
+           "Phase", "PhaseArrays", "PhaseView", "Properties", "RefluxError", "Saturation",
+           "Solution", "SolveError", "Stability", "Status", "Stream", "Streams", "StudyResult",
+           "Transport", "Unit", "abi_version", "collect", "data_root", "fit", "read",
+           "read_text", "version"]
 
 
 def abi_version():

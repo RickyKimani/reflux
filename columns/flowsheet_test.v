@@ -62,7 +62,7 @@ fn test_a_column_in_a_file() {
 	sol := l.solve()!
 	assert sol.balance.component <= 1e-12 && sol.balance.energy <= 1e-12, '${sol.balance}'
 	r := l.report(sol)
-	assert r.format == 6
+	assert r.format == 7
 	u := unit_named(r, 'column')
 	c := u.column or { panic('no column in the report') }
 	assert c.stages.len == 20

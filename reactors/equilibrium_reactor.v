@@ -84,7 +84,7 @@ pub fn (e EquilibriumReactor) calculate_from(fl thermo.Fluid, inlets []flowsheet
 fn (e EquilibriumReactor) outcome(fl thermo.Fluid, inlets []flowsheet.Stream, from ?f64) !flowsheet.Outcome {
 	inlet := one_inlet(e.name, fl, inlets, e.species.len)!
 	at := EquilibriumAt{e, fl, inlet.flows, pressure_out(e.name, inlet, e.drop)!}
-	return thermal_outcome(e.name, at, inlet, e.thermal, e.t, e.duty, element_rows(e.species),
+	return thermal_outcome(e.name, at, inlet, e.thermal, e.t, e.duty, kinetics.element_rows(e.species),
 		from)
 }
 

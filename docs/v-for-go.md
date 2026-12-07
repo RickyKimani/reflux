@@ -259,6 +259,10 @@ Two relatives of that rule:
 - A local named like a builtin function is a notice, "variable `free`
   shadows a function declaration": V's `free()` is builtin. A column's count
   of free draws became `unfixed` (probed; M7 step 6).
+- A method named `free` must take no arguments ("`.free()` methods should
+  have 0 arguments"): V reserves the name for its manual memory management,
+  whatever the type. Go has no such word. The flowsheet fuzzer's
+  `Sheets.free(k)` became `drop` (probed; M10b step 9).
 
 **Closures capture explicitly, and by value.** A Go closure silently
 captures variables by reference, so a loop variable or a later assignment
@@ -306,6 +310,19 @@ As in Go, a type satisfies an interface just by having the methods; there's
 no `implements`. A struct that already has a method of the right name and
 signature can be passed as it is: `flash.StateFlash` has
 `eval(x, mut f, mut jac)`, which makes it a `numeric.System`.
+
+The leak hides in small places: a comparator for `sort_with_compare` that
+captures (`fn [cycles] (a &int, b &int) int`), a predicate passed to a
+helper (`fn [k] (i int) bool`), a local helper (`feedish := fn [sp] ...`).
+M10b's step 9 found five, which ran on every load or solve: planning's tear
+search sorted its cycles with one, once per block, so 5,000 solves of one
+flowsheet held 900 KiB more at the end than after the first 500 (about 140
+bytes a solve). Sorting keyed structs with a plain function
+(`keyed.sort_with_compare(shorter_cycle)`), passing a list (`?[]int`)
+instead of a predicate, and passing what was captured as an argument kept
+it flat. `grep -rn "fn \["` lists every capturing closure. A `fn (x int)
+bool { ... }` with no capture list is a plain function, and costs nothing
+(probed: 200,000 of each passed in a loop held 0 KiB and 22.7 MiB).
 
 `mut` in the capture list doesn't change this: `fn [mut n] () { n++ }`
 increments the closure's *own* copy, and the outer `n` stays where it was.
@@ -1157,6 +1174,18 @@ it. V 0.5.2's `toml` can panic on a `\u` escape, in a slice that's off by one,
 and [flowsheet/file.v](../flowsheet/file.v) scans a file for those first. Fuzz a
 library you hand user input to.
 
+A hang is as bad, and the fuzz found one (M10b step 9). V 0.5.2's
+`toml.parse_text` never returns on a key of digits and a dash with no `=`
+after it: `1-b`, `1-`, `a = { 1-b }`, a text cut after `1-butanol`. Its
+`Parser.key()` reads tokens until an `=`, a `.` or a `]`, and at the end of
+the text the next token is always `eof`, so it spins. A probe of
+`toml.parse_text('1-b')` under a 5 s timeout never returned, where `x-b`,
+`1b` and `1-b = 2` were refused or read at once. `check_text` refuses such a
+key unless an `=` or a `]` follows on its line, outside strings and comments.
+To find where a fuzz hangs, have it print each call to stderr before making
+it, and build the test as a program (`v -o fz.exe capi/fuzz_test.v`): `v
+test` keeps a test's output until it ends.
+
 **A library's TOML tree has line numbers.** `toml.parse_text(text)!.ast.table` is
 a tree of `ast.Value`, and its leaves keep `pos.line_nr`, where `doc.value(...)`
 keeps nothing. Strings in it are decoded, so writing one back means escaping it
@@ -1255,6 +1284,10 @@ const imported = import_files(@VMODROOT, vendored) or { panic(err) }
   a local in one of the module's files makes that local a notice ("shadows a
   function") in the test's build: the fuzzer's `text` did, against
   `database.v`'s `text`, and became `c_text`.
+  A test's *const* is worse: a local named like it in any of the module's
+  files is an error, "duplicate of a const name", in that file, so the
+  test breaks code it never touches. The fuzzer's `const names` broke
+  `units.v`'s local `names` and became `fuzz_names` (probed; M10b step 9).
 - **A table of cases is an array of structs, not a map.** A map literal keyed
   by calls runs every call and keeps one entry per distinct key, so cases
   that all return the same code collapse into the last, and only it is

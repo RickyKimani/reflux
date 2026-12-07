@@ -15,7 +15,7 @@ import v.vmod
 // phase may be liquid2; format 5 (M5b) adds each phase's transport, and how
 // it was had; format 6 (M7) adds a column's stages, specs and solve, and a
 // shortcut column's design, to its unit.
-pub const report_format = 6
+pub const report_format = 7
 
 // Report is a solve's results, or its failure: what the command line writes as
 // JSON and CSV, and prints as a stream table. Every number is SI, and every

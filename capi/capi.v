@@ -30,8 +30,9 @@ $if windows {
 fn C.capi_gc_enter() int
 fn C.capi_gc_leave(registered int)
 
-// abi_version is reflux.h's REFLUX_ABI_VERSION.
-const abi_version = i32(1)
+// abi_version is reflux.h's REFLUX_ABI_VERSION: 2 since M10b, whose flash
+// layout has a place for a second liquid (its D9).
+const abi_version = i32(2)
 
 // A call's result (reflux.h).
 const ok = i32(0)

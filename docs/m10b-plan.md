@@ -189,7 +189,7 @@ Python tests against the library in the gcc jobs, on Windows and Linux.
 | D8 | Python units | A file's `type = "python"` unit (format 7) names the Python class registered with the flowsheet; the C API's maker for it calls a callback (a C function pointer from `ctypes`) with each inlet's molar flows, T, P, H and phases, and takes each outlet's molar flows and two values of its state (T and P, or H and P), plus a duty and any warnings. reflux flashes the outlets and checks the unit's balances, on its elements if it says it reacts. A Python exception becomes the unit's failure with its traceback; nothing a callback returns can reach a panic. The command line refuses the file, saying a Python unit needs the package. The V side holds the callback in a struct with a method, never a closure (V never frees closures).<br><br>**Amended in step 0,** approved on 2026-12-02. A duty the callback leaves out (NaN) is the one the unit's energy balance closes on, ΣF·H out less ΣF·H in; a duty it gives is checked against that balance, as any unit's. An outlet whose molar flows are an inlet's, bit for bit, is flashed on that inlet's composition, as the built-in units flash theirs; any other on its flows normalised. | The probe: callbacks work on V's threads and re-enter safely. A black box with streams in and out is the roadmap's G7; a unit with its own Jacobian comes with M13's equation-oriented solve.<br><br>The amendment: a unit that sets its outlet by T and P can't know its duty without a flash of its own, which the prototype unit didn't have. Flashed on its flows, a unit doing the cooler's work is 33 numbers of the report off the heater's (3.3e-15 at most); on its inlet's composition, none (step 0). |
 | D9 | ABI 2 | Version 2, and the package refuses 1. New: flowsheet handles, studies, optimisations, fits, the Python unit's callback, and γ–φ and water fluids (`reflux_fluid_gamma_phi`, the equations `REFLUX_IAPWS95` and `REFLUX_IF97`). Changed: a flash's phases in three places, liquid (0), vapour (1) and liquid2 (2), and `n_phases` up to 3; `REFLUX_POINT_MORE_PHASES` only for a fourth phase. Every other function keeps its arguments and its numbers. | The one break M6's D14 promised, with everything since that needs one. |
 | D10 | References and tests | V tests of the new C functions in process under tcc and gcc, a V function standing in for a Python callback. Python tests in the gcc jobs on both OSes. The command line's answers, built by `tools/python.vsh` with the library's compiler and flags as M10a's V reference is (D12 there), for the bit-for-bit criteria; never committed. | M10a's: bits differ between compilers and OSes' maths libraries. |
-| D11 | Formats | File format 7: format 6 and the `python` unit type. Report format 7 if a Python unit's report needs a key the others don't; otherwise report format 6 is unchanged (step 7 decides). Formats 1 to 6 read as before. | A new unit type has been a new format each time (format 2's reactors, 6's columns). |
+| D11 | Formats | File format 7: format 6 and the `python` unit type. Report format 7 if a Python unit's report needs a key the others don't; otherwise report format 6 is unchanged (step 7 decides). Formats 1 to 6 read as before.<br><br>**Decided in step 7:** report format 7. A `python` unit's results need no key of their own, but its failures are a new kind, `unit_failed`, a value a format-6 reader doesn't know; format 6 added `column_failed` so. | A new unit type has been a new format each time (format 2's reactors, 6's columns).<br><br>The decision: a class's failure isn't a flash's, a balance's or a reaction's, and a caller tells them apart by the kind. |
 | D12 | Version | M10b ends with v0.9.0, a minor release before 1.0 for an addition (the CHANGELOG's rules), its ABI 2 in the entry. | |
 | D13 | Who writes what | As before, I write it all unless you claim a step. | |
 
@@ -621,14 +621,96 @@ found `(item as Thing).n`, an `as` cast from the registry's `Item`, deep
 since `Item` holds a flowsheet's handle (a V note). Its three casts are a
 smart cast now (`thing_n`), and every C API test builds under that copy.
 
-### 6. ABI 2: γ–φ fluids, water and three phases
+### 6. ABI 2: γ–φ fluids, water and three phases — done
 `reflux_fluid_gamma_phi` (the liquid model, the vapour, Poynting, Henry's-law
 solutes, a file's pairs), IAPWS-95 and IF97 by equation, and the flash's
 three places (D9); `reflux_transport` for the second liquid. The package's
 `db.fluid('NRTL', ...)`. **Tests:** M6's γ–φ and three-phase states, M5's
 water states, bit for bit with the V reference; M6's 125 refused points.
 
-### 7. Python units: the V side
+Steps 6 to 9 were built together, as bundle C, at the owner's word ("Start
+bundle C", 2026-12-03). `REFLUX_ABI_VERSION` is 2 from here, and the package
+refuses a library of 1.
+
+**What was built:**
+- `reflux_fluid_gamma_phi(db, liquid, names, nc, vapour, kij, poynting,
+  henry, n_henry, missing, pair_a, pair_b, pair_values, n_pairs, …)` in
+  [capi/database.v](../capi/database.v): `Database.gamma_phi` with a file's
+  `[model]` choices. The liquid is `REFLUX_NRTL` (0) to
+  `REFLUX_UNIFAC_DORTMUND` (5), the vapour `REFLUX_IDEAL_GAS` (−1) or a
+  cubic, `missing` 1 to take a pair the bank lacks as ideal, and each pair
+  its parameters as expressions in T, as `[[model.pairs]]` writes them
+  (three for NRTL, two for UNIQUAC and Wilson, none for UNIFAC). Every
+  mistake is refused before the data are read (`REFLUX_BAD_ARGUMENT`), so
+  that what `components` refuses after is the data's (a pair the bank lacks
+  is `REFLUX_DATA_ERROR`, naming it).
+- `REFLUX_IF97` (5), water by IF97's phases (M5b), as `REFLUX_IAPWS95` (4)
+  has been since M5a.
+- The flash's three places (D9): each point's phases are `phase[(k·n + i)·3
+  + j]` and `x[(i·3 + j)·nc + c]`, liquid (0), vapour (1), liquid2 (2);
+  `n_phases` up to 3; `REFLUX_POINT_MORE_PHASES` only for a fourth phase or
+  a third liquid. β is the vapour's fraction, 0 for two liquids.
+  `reflux_transport` takes `REFLUX_LIQUID2` (2).
+- **What a γ–φ fluid or IF97 can't give** is said, not guessed. A γ–φ
+  liquid is incompressible ((∂P/∂V)_T = −∞, M6's seam), so it has no Cv
+  and no speed of sound: `reflux_props` gives those two NaN at a point it
+  otherwise answers (the rest are finite as ever). Neither has F(T, V, n),
+  so TV and UV are refused (`REFLUX_BAD_ARGUMENT`, "a TV flash needs F(T,
+  V, n)", before any point). A γ–φ fluid has no vapour pressure of its own
+  (its solvents' are their correlations'), so `reflux_psat` is
+  `REFLUX_DATA_ERROR` there; IF97's is region 4's, from 273.15 K.
+- The package: `db.fluid("NRTL", names, vapour=None, kij=None,
+  poynting=True, henry=(), missing="refuse", pairs=None)` for each liquid
+  model, `db.fluid("IF97", ["water"])`, `Fluid.vapour` and
+  `Fluid.solutes`, `FlashResult.liquid2` and `Phase.LIQUID2`, the flash's
+  arrays with an axis of three places; `_native`'s `LIQUIDS`, `IDEAL_GAS`
+  and `PHASES`. [docs/python.md](python.md) has both kinds of fluid, with
+  the ethanol–water azeotrope and water–1-butanol's two liquids.
+- [tools/capi_reference.v](../tools/capi_reference.v) writes five more
+  fluids for the bit-for-bit tests: PR water, n-decane and methane at two
+  three-phase states; IF97 water; NRTL ethanol–water with a pair given,
+  ideal-gas vapour and Poynting; NRTL water–1-butanol with a PR vapour, at
+  a state with two liquids; and UNIQUAC methane–water with methane by
+  Henry's law. Each fluid's every function but those it refuses.
+
+**Criterion 8's 125 points:** the exit script's map (M10a) at points where
+M6's D14 had the C API refuse two liquids. Every one of the 6,480 is
+answered now, the 125 with two liquids and β = 0, held by
+[test_examples.py](../python/tests/test_examples.py); M3's 39 splits by
+`thermo` are 39 again, one of them two liquids.
+
+**Tests:** in V,
+[capi/database_test.v](../capi/database_test.v) (each γ–φ fluid the V
+API's setup, by model, vapour, Poynting, Henry's law, a pair and `missing`;
+IF97; 17 mistakes each with its reason), [flash_test.v](../capi/flash_test.v)
+(PT, PH, PS, TVF and PVF on NRTL ethanol–water and IF97 the V API's, TV and
+UV refused with nothing written), [props_test.v](../capi/props_test.v) (a
+γ–φ fluid's two roots, Cv and w NaN; IF97's vapour pressure, refused below
+273.15 K and at Tc), [transport_test.v](../capi/transport_test.v) (water–
+1-butanol's liquid, liquid2 and vapour, and IF97's, the V API's), and the
+header's new names ([capi_test.v](../capi/capi_test.v)). In Python, every
+new fluid of the reference bit for bit through each function
+([test_reference.py](../python/tests/test_reference.py)), the fluids and
+their mistakes ([test_database.py](../python/tests/test_database.py)), the
+flash's three places and its liquid2 view
+([test_flash.py](../python/tests/test_flash.py),
+[test_flashes.py](../python/tests/test_flashes.py)), and the docs' examples.
+
+**Found:** inside water–1-butanol's three-phase band at one atmosphere the
+V API's PH flash doesn't converge (`no_convergence`). Two components and
+three phases at a fixed P leave no freedom: the band is one T, where H
+jumps, as a pure component's is at its Tsat, and M3's PH flash gives a pure
+component inside its jump its β from the energy balance but has nothing of
+the kind for a binary's three phases. The reference skips PH there, and it
+is carried forward, for M6's flash, not M10b's.
+
+**Planted mistakes** (run with step 9's): 16, in `capi/database.v`'s
+checks and what it passes on, the flash's liquid2 place and its TV/UV
+refusal, `reflux_props`' NaN Cv and w and IF97's saturation line, and the
+package's γ–φ arguments. 15 caught; 1 after a test was added: `missing`
+(`ideal`) of 2, refused as −1 was.
+
+### 7. Python units: the V side — done: D11 decided, report format 7
 The `python` unit type and its maker over a callback (D8), format 7, the
 command line's refusal; the V struct holding the callback. **Tests,** with a
 V function as the callback: a heater's work gives the heater's flowsheet bit
@@ -636,17 +718,241 @@ for bit in a recycle; a reacting unit checked on its elements; a broken
 balance, a NaN, a wrong length and a failure code each refused with its
 reason; a study over it on workers.
 
-### 8. Python units: the Python side
+**What was built:**
+- [flowsheet/external.v](../flowsheet/external.v): `ExternalUnit`, a unit
+  whose work is a class's, run through the `Classes` interface (`names()`,
+  `run(class, ExternalCall) !ExternalAnswer`), which `load_text` takes as
+  `LoadParams.classes`. The command line passes none, so its refusal is
+  the maker's, at the unit's `type` line: "a python unit's class is
+  Python's: reflux's Python package loads such a file, with the class
+  registered, and the command line can't" (`reflux solve`, `study` and
+  `optimize` alike).
+- Its maker reads `class` (refused if it isn't registered, naming those
+  that are and the closest), `in` and `out` (one each at least), `reacts`,
+  and `parameters`, each a number or a quantity of any dimension as a
+  string (`Section.any_quantity`: `"230 K"`, `"1226.85 degC"` as 1500 K,
+  `"2 L"` as 0.002), given to the class in SI and an input like any
+  other, so `set()` and a study vary `unit.cooler.parameters.T`.
+- Its `calculate` runs the class, checks what it gave (each outlet's
+  count, its flows finite and not negative, T and P positive and finite,
+  H finite, the duty finite or NaN), and flashes each outlet as the
+  heater does: PT, or PH from the inlet's T, on the inlet's composition
+  where its flows are that inlet's (D8 as amended). Its duty is the one
+  given, or, left NaN, the energy balance's: for one inlet and one outlet
+  with the same flows the heater's own F·(h_out − h_in), so a cooler's
+  duty is the heater's to the bit, else ΣF·H out less ΣF·H in.
+- The solver checks its balances as any unit's: a duty given that the
+  balance doesn't close on, or flows that don't balance, are `unbalanced`
+  with the closure. A unit with `reacts = true` is checked on its
+  elements: `kinetics.element_rows`, moved out of `reactors` so that
+  `flowsheet` can use it (the five reactors' makers now call it).
+- `FlowsheetError`'s kind `unit_failed`: the class failed (its reason, a
+  traceback from Python) or gave what reflux can't use (saying what).
+  **D11 decided:** the report moves to format 7 for this one failure kind,
+  a value a format-6 reader doesn't know; a `python` unit's results are
+  any unit's, with no key of its own. Format 6 added `column_failed` the
+  same way. Every golden report was written again, only `format` moved.
+- [capi/units.v](../capi/units.v): `PyClasses`, the `Classes` over one
+  callback, `reflux_unit_fn` (a C function pointer) with a context for each
+  class. The library calls it with each inlet's row of `nc + 6 + 3·(4 +
+  nc)` numbers (its molar flows, the six of `REFLUX_FLASH_VALUES`, then
+  each place's fraction, V, H, S and composition, NaN for a phase it
+  hasn't: `reflux_flash`'s own layout), the unit's parameters by name, and
+  room for its outlets (`nc + 2` each), their specs (`REFLUX_FLASH_PT` or
+  `REFLUX_FLASH_PH`), its duty (NaN unless given) and 16 KiB of text: its
+  warnings, a line each, or why it failed. A code other than 0 is the
+  unit's failure, with its text as the reason, or the code where it left
+  none; text that isn't UTF-8, and a spec of neither kind, are refused
+  saying so. It's a struct with a method, never a closure (D8).
+- `reflux_flowsheet_load` takes the callback, the classes' names and their
+  contexts (`NULL`, `NULL`, `NULL`, 0 for none); each is checked first
+  (`REFLUX_BAD_ARGUMENT`): a callback for the classes, no name empty,
+  twice or not UTF-8. [reflux.h](../capi/reflux.h) documents the contract
+  on `reflux_unit_fn`.
+- File format 7 and the `python` unit in
+  [flowsheet-format.md](flowsheet-format.md); report format 7 and
+  `unit_failed` in [report-format.md](report-format.md).
+
+**Tests:** [flowsheet/external_test.v](../flowsheet/external_test.v), with V
+classes standing in for Python's: the reference flowsheet with its cooler
+a python unit doing the heater's work by T is the heater's report bit for
+bit, but for the unit's type, and its parameter varied by `with` is the
+heater's `outlet_T` varied; a methane burner that says it reacts balances
+on its elements (to 1e-15, its duty between −230 and −210 kW), and is
+refused `unbalanced` said not to react, or making CO₂ from nothing; nine
+mistakes each refused with its reason (a raise, two outlets for one, four
+flows for five, a NaN and a negative flow, 0 K, no P, an infinite H and
+duty), a wrong duty refused by the balance, warnings in the report;
+the file's refusals at their lines (the command line's, format 6, an
+unregistered class with the closest, `reacts = 1`, a parameter with no
+unit or a bool, an empty `out`), and parameters on an offset scale.
+[capi/units_test.v](../capi/units_test.v), through the C API with a V
+function as the callback: by T and by duty, the heater's report bit for
+bit in the reference recycle; each inlet's row the inlet's `reflux_flash`
+exactly, by place; a traceback, a failure code with no text, specs −1 and
+9, and text that isn't UTF-8, each `unit_failed` with its reason; a study
+over the unit on 1 and 4 workers `reflux study`'s over the heater bit for
+bit but for the key; the load's seven mistakes in its classes, and a class
+not registered. [main_test.v](../main_test.v): the command line's refusal.
+
+### 8. Python units: the Python side — done
 `reflux.Unit` (subclass it, write `calculate(inlets) -> outlets`), its
 registration with a flowsheet, inlets and outlets as NumPy arrays, the
 traceback of an exception. **Tests:** criterion 7 from Python, with NumPy and
 SciPy (a unit solving its own equation by `scipy.optimize.brentq`); a Python
 unit under 8 Python threads and under a study's workers.
 
-### 9. Threads, memory and fuzzing
+**What was built:** [python/reflux/units.py](../python/reflux/units.py):
+- `reflux.Unit`, subclassed with a `calculate(self, inlets, **parameters)`
+  that returns an `Outlet` for each outlet port (one alone for one), or an
+  `Outcome` with them, its duty (W, `None` for the balance's) and its
+  warnings. An instance is made for each unit of the class, by name, the
+  first time it's calculated, and kept for the flowsheet's life.
+- `Inlet`: `molar_flows` (a NumPy array), T, P, `vapour_fraction`, H, S
+  and V per mole, `mole_fractions`, F, and `phases`, an `InletPhase` by
+  label ("liquid", "vapour", "liquid2"), each with its fraction, V, H, S
+  and composition. `Inlet.F` sums the flows in order, as reflux's
+  `numeric.sum` does, so `H + Q/F` is the heater's outlet H to the bit
+  (NumPy's pairwise sum isn't).
+- `Outlet(molar_flows, P=..., T=...)` or `(..., P=..., H=...)`, checked as
+  it's made (one of T and H, one value per compound).
+- Registration: `reflux.read(path, units=[Cooler])`, `read_text` and
+  `Flowsheet(..., units=...)` take the classes, a list by their names or a
+  dict by the file's; `Flowsheet.register` adds more, and the builder's
+  `.add("python", name, class_=Cooler, ...)` registers its class and writes
+  its name. Each load registers its classes under fresh contexts, released
+  with the flowsheet.
+- The callback, `_dispatch`, one ctypes function for every flowsheet: it
+  finds the class by its context, gives `calculate` its inlets and
+  parameters, checks what it returns and writes the outlets. Nothing it
+  raises crosses into the library: an exception in `calculate`, a
+  `KeyboardInterrupt` too, is the unit's failure with its traceback from
+  `calculate`'s frame down (the package's own frames aren't the user's);
+  a mistake in what it returns is one line, saying what.
+- `tools/python.vsh` pins SciPy 1.18.1 for the tests, as pandas.
+
+**Tests** ([test_units.py](../python/tests/test_units.py), 19): a unit by
+T and by duty is the heater's flowsheet bit for bit inside the recycle;
+one cooling to a duty by finding its T with `scipy.optimize.brentq` on
+the package's own PT flash (NumPy, SciPy and the C API from inside the
+callback) converges there, its duty −1.5 MW to 1e-6 of it and its T the
+heater's to 1e-7 K; the burner on its elements, refused said not to react
+or making CO₂; a study over a unit on 1 and 4 workers is the heater's
+bit for bit; 8 Python threads, each loading and solving its own flowsheet
+cold and warm three times, get the serial answers bit for bit; an inlet
+is its own flash, every phase; twelve mistakes, each the unit's failure
+saying what (a ZeroDivisionError's traceback, two outlets for one, four
+flows for five, `None` or a str returned, a NaN T, a negative flow, an
+outlet with both T and H, a duty off the balance, the flowsheet's own
+solve inside calculate (`Busy`), a `KeyboardInterrupt`), with one that
+does its work right; registration's mistakes (none registered, the wrong
+one, a class that isn't a `reflux.Unit`), a dict naming a class, the
+builder's class. [test_library.py](../python/tests/test_library.py) holds
+`UNIT_FN` to the header's typedef.
+
+**Found:**
+- The heater by duty is H + Q/F, and NumPy's `sum` of the flows adds
+  pairwise: an F one ulp off moved the outlet's H, and the recycle's
+  answer, by its last bits. `Inlet.F` adds in order.
+- An exception's traceback through ctypes shows the package's frames above
+  the user's; the reason now starts at `calculate`.
+
+### 9. Threads, memory and fuzzing — done
 M10a's step 6 for every new function: seeded fuzzing (bad text, keys,
 values, handles, callbacks), 8 threads with their own flowsheets, and the
 heap over 10,000 loads and solves.
+
+**What was built:**
+- [capi/fuzz_test.v](../capi/fuzz_test.v): M10a's fuzz gains ABI 2's fluids
+  (NRTL ethanol–water on an ideal gas, UNIFAC water–1-butanol on PR,
+  UNIQUAC methane–water with methane by Henry's law, IAPWS-95 and IF97
+  water) through every point function, γ–φ's cv and w allowed NaN, and a
+  second test for every flowsheet function: load, free, solve cold and
+  warm, set, report, text, inputs, study, optimize and fit, with handles
+  live, freed, never made or of the wrong kind, keys and values garbage or
+  nearly right, buffers too small, and files mutated byte by byte from six
+  seeds (the reference, the reference with a Python cooler honest and
+  with one returning garbage, the decanter, a two-in two-out box both
+  ways, a reacting burner). Each call's code must be one its function
+  may return, its reason valid UTF-8 inside the buffer, a report or text
+  that comes back JSON or TOML that parses, every number in a solution
+  finite. The callback draws its garbage from a hash of its own inputs,
+  so a study's workers get the same bits, and checks everything the
+  library promises it (the rows' layout, NaN in an absent phase, its
+  text's room). Seed 20261207, 400 flowsheets by default
+  (`REFLUX_FUZZ_SHEETS`), about 20 s. Seeds 1 to 4 at 2,500 each passed
+  too, once the two fixes below were in: about 230 loads, 200 solves, 20
+  studies and 50 fits answered a seed, every other call refused with a
+  code its function may return and its reason.
+- [capi/units_test.v](../capi/units_test.v): 8 threads, three rounds
+  each, every thread loading and solving its own flowsheet cold and warm,
+  Python units and heaters mixed, each answer the serial one bit for bit;
+  a callback that fills its whole text buffer.
+- [python/tests/test_memory.py](../python/tests/test_memory.py): 10,000
+  flowsheets read with a Python unit, each solved, one input set and
+  solved warm (its T checked), every hundredth left to Python's collector,
+  not closed; the library's live bytes after a full collection in the
+  second half held within 256 KiB of the first half's most, and no
+  context left registered.
+
+**Found and fixed:**
+- *A feed with no finite H.* Seed 1, set to 10¹² K, made a feed whose
+  ideal-gas Cp overflows: its H was +∞, the balance checks' `>` let the
+  NaN through, and the solution held infinities. A stream read from a
+  file, and every unit's outlet, must now have a finite H, S and V
+  (`Stream.unfinite`), refused at its line or as the unit's
+  `flash_failed`; the balance checks are written `!(x <= bound)`.
+- *A load that never returned.* Seed 2 cut a file after
+  `mole_fractions = { water = 0.75, 1-butanol`, and V 0.5.2's TOML parser
+  spun on it for ever: its `Parser.key()` reads a key of digits and a dash
+  until an `=`, `.` or `]` and never checks for the text's end. As with the
+  `\u` escape's panic, `check_text` now refuses such a key unless an `=` or
+  `]` follows on its line ([file_test.v](../flowsheet/file_test.v): eleven
+  texts that hung, seven that read). `REFLUX_FUZZ_TRACE=1` prints each call,
+  and each load's text, to stderr first, which found it.
+- *A parameter of `nan` or `-inf`.* A bare number in a quantity's place
+  took either (TOML has both); refused now, as an expression giving one
+  (`1/0 K`) already was.
+- *Memory growing with every solve:* about 140 bytes a plan, and
+  `Loaded.solve` plans on every call without specs, so 5,000 re-solves of
+  one flowsheet grew the live bytes from 870 KiB to 1,472, and the
+  10,000-load test failed (8.55 MB against 4.87 MB). V never frees a
+  capturing closure: the tear search's sort (`sort_with_compare` by a
+  closure over the cycles' lengths), a reactor maker's filter, the column
+  start's helper and the activity banks' text builder each made one. Each
+  is now a plain function or inlined, the same bits (every golden, the
+  touched tests); the re-solves hold at 870 KiB. In v-for-go, with where
+  else closures hide.
+
+**Planted mistakes** (steps 7 to 9; step 6's are in its write-up): 54, in
+`flowsheet/external.v`, the stream and balance checks, `capi/units.v`,
+`capi/flowsheet.v`, `python/reflux/units.py` and the TOML guard. 41 caught
+(three of the guard's four as the hang itself, at a 240 s limit); 12
+caught after tests were added or tightened:
+- an outlet's P of zero, and an empty outlet's composition;
+- a measure's value finite (the exchanger's UA, `(1/0) [kW/K]`);
+- `unfinite` on an infinite H, S and V, each;
+- a callback filling its whole text buffer;
+- `Inlet.F` in order, on flows where NumPy's and Python's sums differ;
+- one instance kept for a unit's calls and solves;
+- `calculate`'s traceback for a `KeyboardInterrupt`, not one line;
+- a closed flowsheet's contexts released;
+- an outlet that isn't an `Outlet`;
+- one class given alone;
+- an inlet at its bubble point keeping its incipient vapour.
+
+1 explained: the balance checks written `b > tol` again. Every stream now
+has a finite H, S and V before its balance is taken, so the balance can't
+be NaN there, and `!(x <= tol)` is defence in depth that no test can reach.
+
+**The bundle's checks.** The full tcc check ran 458 test files (with the
+worktrees inside the tree): 457 passed, and `reactors/flowsheet_test.v`,
+which still held the report at format 6, passed alone once it held
+`flowsheet.report_format` (M5b's same miss, so no longer a literal); fmt,
+vet, build and smoke by hand. `tools/python.vsh test` built the library
+and the reference, then stopped where uv couldn't reach PyPI; its pytest
+run, `--offline` from uv's cache, passed (192, the heap's 10,000 loads and
+the install among them).
 
 ### 10. The command line's bits
 `tools/python.vsh` builds the command line with the library's compiler and

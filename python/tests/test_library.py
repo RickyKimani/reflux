@@ -12,7 +12,8 @@ import pytest
 
 import reflux
 from reflux import _native
-from support import ROOT, header_declarations, header_defines, header_functions, v_mod_version
+from support import (HEADER, ROOT, header_declarations, header_defines, header_functions,
+                     v_mod_version)
 
 
 def exported(path):
@@ -55,6 +56,10 @@ def test_the_codes_are_the_headers():
         want[name.replace("-", "")] = code
     for name, code in _native.ALPHAS.items():
         want[f"ALPHA_{name.upper()}"] = code
+    # ABI 2's γ–φ liquids, as a file names them, and the ideal-gas vapour.
+    for name, code in _native.LIQUIDS.items():
+        want[name.replace("-", "_")] = code
+    want["IDEAL_GAS"] = _native.IDEAL_GAS
     for status in reflux.Status:
         want[f"POINT_{status.name}"] = status.value
     for phase in reflux.Phase:
@@ -72,6 +77,7 @@ def test_the_codes_are_the_headers():
     for k, name in enumerate(_native.PHASE_VALUES):
         want[f"PHASE_{name.upper()}"] = k
     want["PHASE_VALUES"] = len(_native.PHASE_VALUES)
+    want["PHASES"] = _native.PHASES
     for k, name in enumerate(_native.TRANSPORT_VALUES):
         want[f"TRANSPORT_{name.upper()}"] = k
     want["TRANSPORT_VALUES"] = len(_native.TRANSPORT_VALUES)
@@ -91,7 +97,7 @@ def test_the_library_exports_exactly_the_header():
 C_TYPES = [(ctypes.c_int32, "int32_t"), (ctypes.c_int64, "int64_t"), (ctypes.c_double, "double"),
            (ctypes.c_char_p, "char*"), (ctypes.POINTER(ctypes.c_char_p), "char**"),
            (ctypes.POINTER(ctypes.c_int32), "int32_t*"), (ctypes.POINTER(ctypes.c_int64), "int64_t*"),
-           (ctypes.POINTER(ctypes.c_double), "double*")]
+           (ctypes.POINTER(ctypes.c_double), "double*"), (_native.UNIT_FN, "reflux_unit_fn")]
 
 
 def c_type(t):
@@ -114,6 +120,19 @@ def test_the_header_takes_fixed_widths_and_ctypes_declares_them_so():
         assert set(params) <= allowed, (name, params)
         restype, argtypes = _native.FUNCTIONS[name]
         assert (c_type(restype), [c_type(t) for t in argtypes]) == (result, params), name
+
+
+def test_the_unit_callback_is_the_headers():
+    # reflux_unit_fn as ctypes declares it, type for type (M10b step 8): its
+    # text, a buffer the callback writes, a void pointer to ctypes (a
+    # c_char_p would be read as bytes) and char* to C.
+    m = re.search(r"typedef int32_t \(\*reflux_unit_fn\)\(([^)]*)\);", HEADER)
+    params = [re.match(r"^(.*?)\w+$", " ".join(p.split()))[1].replace(" ", "")
+              for p in m[1].split(",")]
+    got = [c_type(t) for t in _native.UNIT_FN._argtypes_]
+    assert got.count(repr(ctypes.c_void_p)) == 1 and params[got.index(repr(ctypes.c_void_p))] == "char*"
+    got[got.index(repr(ctypes.c_void_p))] = "char*"
+    assert (c_type(_native.UNIT_FN._restype_), got) == ("int32_t", params)
 
 
 def test_a_reason_is_cut_to_fit():

@@ -2,8 +2,8 @@ module capi
 
 // Stability and the PT flash at many points (M10a step 4), called in process:
 // every point is the V API's answer, bit for bit; each phase is in the place
-// of its label, and a split's balances close; and a point that fails gets the
-// status of its kind.
+// of its label, liquid, vapour or (ABI 2) liquid2, and a split's balances
+// close; and a point that fails gets the status of its kind.
 import components
 import math
 import flash
@@ -18,7 +18,7 @@ fn c_string(buf []u8) string {
 fn fluid_of(names []string, opts components.FluidOptions) !(i64, components.Setup) {
 	db := components.load_default()!
 	s := db.setup(.pr, names, opts)!
-	return add(FluidItem{s}), s
+	return add(fluid_item(s)), s
 }
 
 // FlashOut is reflux_flash's outputs for n points of nc compounds.
@@ -34,8 +34,8 @@ struct FlashOut {
 
 fn call_flash(fl i64, spec i32, nc int, a []f64, b []f64, z []f64, n int) FlashOut {
 	mut out := []f64{len: n_flash * n, init: 7.0}
-	mut phase := []f64{len: n_phase * n * 2, init: 7.0}
-	mut x := []f64{len: n * 2 * nc, init: 7.0}
+	mut phase := []f64{len: n_phase * n * n_places, init: 7.0}
+	mut x := []f64{len: n * n_places * nc, init: 7.0}
 	mut n_phases := []i32{len: n, init: 9}
 	mut status := []i32{len: n, init: 9}
 	mut buf := []u8{len: 1024, init: 0xff}
@@ -53,11 +53,11 @@ fn (o FlashOut) value(k int, i int, n int) f64 {
 
 // of_phase is phase value k of the phase labelled j at point i of n.
 fn (o FlashOut) of_phase(k int, i int, j int, n int) f64 {
-	return o.phase[(k * n + i) * 2 + j]
+	return o.phase[(k * n + i) * n_places + j]
 }
 
 fn (o FlashOut) comp(i int, j int, nc int) []f64 {
-	return o.x[(i * 2 + j) * nc..(i * 2 + j + 1) * nc]
+	return o.x[(i * n_places + j) * nc..(i * n_places + j + 1) * nc]
 }
 
 // expect checks point i against the V API's PT flash.
@@ -68,19 +68,24 @@ fn expect(f thermo.Fluid, t f64, p f64, z []f64, got FlashOut, i int, n int) ! {
 // expect_result checks point i against a V API flash's result.
 fn expect_result(f thermo.Fluid, r flash.FlashResult, nc int, got FlashOut, i int, n int) {
 	mut h, mut s, mut v := 0.0, 0.0, 0.0
-	mut seen := [false, false]
+	mut seen := [false, false, false]
 	for ph in r.phases {
 		pr := f.props(ph.state)
 		h += ph.fraction * pr.h
 		s += ph.fraction * pr.s
 		v += ph.fraction * ph.state.v
-		j := if ph.label == .liquid { liquid } else { vapor }
+		j := match ph.label {
+			.liquid { 0 }
+			.vapor { 1 }
+			.liquid2 { 2 }
+		}
+		assert !seen[j], 'two phases labelled ${ph.label}'
 		seen[j] = true
 		assert got.of_phase(0, i, j, n) == ph.fraction && got.of_phase(1, i, j, n) == ph.state.v
 		assert got.of_phase(2, i, j, n) == pr.h && got.of_phase(3, i, j, n) == pr.s
 		assert got.comp(i, j, nc) == ph.state.n
 	}
-	for j in [liquid, vapor] {
+	for j in 0 .. n_places {
 		if !seen[j] {
 			for k in 0 .. n_phase {
 				assert math.is_nan(got.of_phase(k, i, j, n))
@@ -199,11 +204,11 @@ fn test_a_flash_that_fails_says_why() {
 			assert math.is_nan(got.of_phase(k, i, liquid, 3))
 			assert math.is_nan(got.of_phase(k, i, vapor, 3))
 		}
-		assert got.x[i * 4..i * 4 + 4].all(math.is_nan(it))
+		assert got.x[i * 6..i * 6 + 6].all(math.is_nan(it))
 	}
 	// Water, n-decane and methane with a large water–hydrocarbon kᵢⱼ have a
 	// third phase at 350 K and 5 bar: a two-phase flash refuses it.
-	three, _ := fluid_of(['water', 'n-decane', 'methane'],
+	three, three_s := fluid_of(['water', 'n-decane', 'methane'],
 		kij:       false
 		overrides: [
 			components.Kij{
@@ -227,15 +232,27 @@ fn test_a_flash_that_fails_says_why() {
 		remove(three) or {}
 	}
 	got3 := call_flash(three, flash_pt, 3, [350.0], [5e5], [0.5, 0.3, 0.2], 1)
-	assert got3.status == [point_more_phases]
-	// The flash finds the three phases (M6's D8), which the layout has no
-	// place for until ABI 2 (D14).
-	assert got3.reason == 'flash: vapour, liquid, liquid2 at 350.0 K and 500000.0 Pa, and the C API takes one liquid and one vapour until ABI 2', got3.reason
-	// Water and n-decane alone at 300 K and 10 bar: two liquids, which the
-	// layout has no place for either.
+	// The flash finds the three phases (M6's D8), each in its place since ABI
+	// 2 (M10b's D9), which ABI 1's layout refused (M6's D14).
+	assert got3.status == [point_ok] && got3.n_phases == [i32(3)] && got3.reason == ''
+	expect(three_s.fluid, 350.0, 5e5, [0.5, 0.3, 0.2], got3, 0, 1)!
+	// Water and n-decane alone at 300 K and 10 bar: two liquids, the vapour's
+	// place empty, the denser liquid2.
 	ll := call_flash(three, flash_pt, 3, [300.0], [10e5], [0.6, 0.4, 0.0], 1)
-	assert ll.status == [point_more_phases]
-	assert ll.reason == 'flash: liquid, liquid2 at 300.0 K and 1e+06 Pa, and the C API takes one liquid and one vapour until ABI 2', ll.reason
+	assert ll.status == [point_ok] && ll.n_phases == [i32(2)]
+	expect(three_s.fluid, 300.0, 10e5, [0.6, 0.4, 0.0], ll, 0, 1)!
+	assert math.is_nan(ll.of_phase(0, 0, vapor, 1))
+	// liquid2 is the denser, by mass (M6's D9): here the water.
+	comps := three_s.fluid.model.components()
+	mut rho := []f64{}
+	for j in [liquid, liquid2] {
+		mut m := 0.0
+		for c, xc in ll.comp(0, j, 3) {
+			m += xc * comps[c].mw
+		}
+		rho << m / ll.of_phase(1, 0, j, 1)
+	}
+	assert rho[1] > rho[0] && ll.comp(0, liquid2, 3)[0] > 0.99, '${rho}'
 	// Beyond the model: H is NaN above 1e10 K, and at 1e-300 Pa the vapour's
 	// volume is past what a float holds.
 	hot := call_flash(fl, flash_pt, 2, [1e10], [1e5], [0.5, 0.5], 1)
@@ -437,4 +454,65 @@ fn test_each_flash_checks_its_values() {
 	// own bad input.
 	far := call_flash(fl, flash_ph, 2, [1e5], [1e10], z, 1)
 	assert far.status == [point_bad_input] && far.reason.starts_with('flash: '), far.reason
+}
+
+// flashes_from checks each flash from a PT answer against the V API's, bit
+// for bit: PH and PS at its P, and TVF and PVF where it splits in two.
+fn flashes_from(fl i64, f thermo.Fluid, t f64, p f64, z []f64) ! {
+	r := flash.pt(f.model, t, p, z)!
+	mut h, mut en := 0.0, 0.0
+	for ph in r.phases {
+		pr := f.props(ph.state)
+		h += ph.fraction * pr.h
+		en += ph.fraction * pr.s
+	}
+	mut cases := [[f64(flash_pt), t, p], [f64(flash_ph), p, h], [f64(flash_ps), p, en]]
+	if r.phases.len == 2 {
+		cases << [f64(flash_tvf), t, r.beta]
+		cases << [f64(flash_pvf), p, r.beta]
+	}
+	for c in cases {
+		spec := i32(c[0])
+		got := call_flash(fl, spec, z.len, [c[1]], [c[2]], z, 1)
+		assert got.code == ok && got.status == [point_ok], '${spec}: ${got.reason}'
+		expect_result(f, v_api(spec, f, c[1], c[2], z)!, z.len, got, 0, 1)
+	}
+}
+
+// A γ–φ fluid's flashes and IF97's (ABI 2) are the V API's, bit for bit,
+// but TV and UV: neither has F(T, V, n), so the call is refused as a whole.
+fn test_gamma_phi_and_if97_flashes_are_the_v_apis() {
+	db := components.load_default()!
+	gp := db.gamma_phi(['64-17-5', '7732-18-5'])!
+	w := db.if97('water')!
+	g := add(fluid_item(gp))
+	wf := add(fluid_item(w))
+	defer {
+		remove(g) or {}
+		remove(wf) or {}
+	}
+	// Ethanol and water at 1 atm: liquid, split, vapour.
+	for t in [340.0, 360.0, 380.0] {
+		flashes_from(g, gp.fluid, t, 101325.0, [0.3, 0.7])!
+	}
+	// Water by IF97: liquid and steam at 10 bar, and inside the dome.
+	for t in [450.0, 500.0] {
+		flashes_from(wf, w.fluid, t, 10e5, [1.0])!
+	}
+	for c in [[f64(flash_tvf), 450.0, 0.5], [f64(flash_pvf), 10e5, 0.25]] {
+		got := call_flash(wf, i32(c[0]), 1, [c[1]], [c[2]], [1.0], 1)
+		assert got.code == ok && got.n_phases == [i32(2)], got.reason
+		expect_result(w.fluid, v_api(i32(c[0]), w.fluid, c[1], c[2], [1.0])!, 1, got, 0, 1)
+	}
+	for fl in [g, wf] {
+		nc := if fl == g { 2 } else { 1 }
+		for spec, name in {
+			flash_tv: 'TV'
+			flash_uv: 'UV'
+		} {
+			got := call_flash(fl, spec, nc, [300.0], [1e-3], []f64{len: nc, init: 1.0}, 1)
+			assert got.code == bad_argument && got.out.all(it == 7.0), got.reason
+			assert got.reason.starts_with('a ${name} flash needs F(T, V, n): '), got.reason
+		}
+	}
 }

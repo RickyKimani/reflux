@@ -26,13 +26,13 @@ import weakref
 
 import numpy as np
 
-from . import _native
+from . import _native, units as _units
 from .results import FitResult, Input, OptimizeResult, Solution, StudyResult
 
 __all__ = ["FORMAT", "Flowsheet", "LoadError", "SolveError", "fit", "read", "read_text"]
 
-# The format a Flowsheet writes (D11): format 6's tables, and from M10b step
-# 7 the `python` unit.
+# The format a Flowsheet writes (D11): format 6's tables and the `python`
+# unit (M10b step 7).
 FORMAT = 7
 
 
@@ -58,23 +58,25 @@ def _database_handle(database):
     return 0 if database is None else database.handle
 
 
-def read(path, *, database=None):
+def read(path, *, database=None, units=None):
     """A flowsheet from its file, loaded now: LoadError if its reader refuses
     it. Its data directories are relative to the file's, and its reports
     give its path as the command line's do. database is a Database for its
-    compounds, or None for the data root's."""
+    compounds, or None for the data root's. units are the classes its
+    `python` units name: a list of reflux.Unit subclasses, by their names,
+    or a dict of them by the names its file gives."""
     path = os.fspath(path)
     with open(path, "rb") as f:
         text = f.read().decode("utf-8")
-    return read_text(text, dir=os.path.dirname(path), file=path, database=database)
+    return read_text(text, dir=os.path.dirname(path), file=path, database=database, units=units)
 
 
-def read_text(text, *, dir=None, file=None, database=None):
+def read_text(text, *, dir=None, file=None, database=None, units=None):
     """A flowsheet from a file's text, loaded now: its data directories
     relative to dir (the working directory if None), file the name its
-    reports give it."""
+    reports give it, units the classes its `python` units name."""
     fs = Flowsheet.__new__(Flowsheet)
-    fs._init(dir=dir, file=file, database=database)
+    fs._init(dir=dir, file=file, database=database, units=units)
     fs._source = _native.text_in(text, "text").decode("utf-8")
     fs._load()
     return fs
@@ -188,6 +190,10 @@ class Flowsheet:
     the file's text, and the file's reader checks it when the flowsheet is
     first solved, or read: docs/flowsheet-format.md is this API's reference.
 
+    A unit written in Python is a `python` unit whose class is registered
+    with the flowsheet: units=[Cooler] here or in reflux.read, or
+    register(Cooler), or the class itself as add("python", ..., class_=Cooler).
+
     Solved, it holds its last two solutions, so a solve after set() starts
     warm from them unless asked to be cold (D4). Close it with close(), or use
     it in a `with` block; otherwise it's freed when it's garbage. One thread
@@ -195,8 +201,8 @@ class Flowsheet:
     """
 
     def __init__(self, components=None, model=None, *, data=None, solver=None, dir=None,
-                 file=None, database=None, format=FORMAT):
-        self._init(dir=dir, file=file, database=database)
+                 file=None, database=None, format=FORMAT, units=None):
+        self._init(dir=dir, file=file, database=database, units=units)
         self._format = format
         self._tables = {}
         if components is not None:
@@ -212,10 +218,11 @@ class Flowsheet:
         if solver is not None:
             self.solver(solver)
 
-    def _init(self, *, dir, file, database):
+    def _init(self, *, dir, file, database, units=None):
         self.dir = os.fspath(dir) if dir is not None else os.getcwd()
         self.file = os.fspath(file) if file is not None else ""
         self.database = database
+        self.units = _units.classes(units)
         self._source = None  # a read flowsheet's text
         self._tables = None
         self._handle = None
@@ -275,8 +282,23 @@ class Flowsheet:
 
     def add(self, kind, name, mapping=None, /, **keys):
         """[unit.NAME] of type kind: "mixer", "heater", "flash_drum",
-        "pfr", "column", … with its ports (in_, out, …) and specification."""
+        "pfr", "column", … with its ports (in_, out, …) and specification. A
+        "python" unit's class_ may be the class itself, which is registered."""
+        cls = keys.get("class_")
+        if kind == "python" and isinstance(cls, type):
+            self.register(cls)
+            keys["class_"] = cls.__name__
         return self.table("unit", name, mapping, type=kind, **keys)
+
+    def register(self, *units, **named):
+        """Register the classes `python` units name: reflux.Unit subclasses,
+        by their names, or by keyword the names a file gives. A registered
+        name is replaced. The flowsheet loads again, cold, when next used."""
+        added = _units.classes(list(units))
+        added.update(_units.classes(named))
+        self.units.update(added)
+        self._changed()
+        return self
 
     def site(self, name, mapping=None, /, **keys):
         """[site.NAME]: a catalyst site's adsorption terms (format 2)."""
@@ -340,15 +362,17 @@ class Flowsheet:
     def _load(self):
         text = self.to_toml() if self._tables is not None else self._source
         handle = ctypes.c_int64()
+        fn, names, contexts, n, ids = _units.register(self.units)
         code, report, reason = _native.text_or_failure(
             lambda *rest: _native.lib.reflux_flowsheet_load(
                 _database_handle(self.database), _native.text_in(text, "text"),
                 _native.text_in(self.dir, "dir"), _native.text_in(self.file, "file"),
-                ctypes.byref(handle), *rest))
+                fn, names, contexts, n, ctypes.byref(handle), *rest))
         if code != _native.OK:
+            _units.release(ids)
             raise _code_error(code, reason, report, LoadError)
         self._handle = handle.value
-        self._finalizer = weakref.finalize(self, _native.free_quietly, self._handle)
+        self._finalizer = weakref.finalize(self, _free, self._handle, ids)
         self._set = False
 
     @property
@@ -493,6 +517,13 @@ class Flowsheet:
         file (reflux.fit's), and return its FitResult (D7). It needs no
         flowsheet, so it's never loaded as one."""
         return _fit(self.to_toml(), self.dir, self.file, name, self.database)
+
+
+def _free(handle, ids):
+    """Free a flowsheet, then forget its classes' contexts, which the library
+    no longer calls."""
+    _native.free_quietly(handle)
+    _units.release(ids)
 
 
 def _workers(workers):

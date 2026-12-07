@@ -1,5 +1,5 @@
 /*
- * reflux.h: reflux's C API (M10a), ABI version 1.
+ * reflux.h: reflux's C API (M10a), ABI version 2 (M10b).
  *
  * The library is built from the V module `capi` by `v run tools/python.vsh
  * build`, with gcc, and exports exactly the functions declared here.
@@ -31,7 +31,10 @@
 
 #include <stdint.h>
 
-#define REFLUX_ABI_VERSION 1
+/* ABI version 2 (M10b's D9) is the first break: a flash's phases have three
+   places, liquid, vapour and liquid2, where ABI 1 had two. It adds γ–φ
+   fluids, IF97's water, flowsheets, and units calculated by the caller. */
+#define REFLUX_ABI_VERSION 2
 
 /* A call's result. */
 #define REFLUX_OK 0
@@ -49,6 +52,19 @@
 #define REFLUX_SRK 2
 #define REFLUX_PR 3
 #define REFLUX_IAPWS95 4 /* water alone, by IAPWS-95 (M5a): no alpha, no kij */
+#define REFLUX_IF97 5    /* water alone, by IAPWS-IF97 (M5b): no alpha, no kij */
+
+/* A γ–φ fluid's liquid, an activity model (M6), for reflux_fluid_gamma_phi. */
+#define REFLUX_NRTL 0
+#define REFLUX_UNIQUAC 1
+#define REFLUX_WILSON 2
+#define REFLUX_UNIFAC 3
+#define REFLUX_UNIFAC_LLE 4
+#define REFLUX_UNIFAC_DORTMUND 5
+
+/* A γ–φ fluid's vapour: the ideal gas, or a cubic's equation, REFLUX_VDW to
+   REFLUX_PR. */
+#define REFLUX_IDEAL_GAS (-1)
 
 /* α functions. */
 #define REFLUX_ALPHA_EQUATION 0        /* the equation's own: Soave's, for SRK and PR */
@@ -60,17 +76,20 @@
 #define REFLUX_POINT_BAD_INPUT 1        /* a value it can't use: see the call */
 #define REFLUX_POINT_NO_CONVERGENCE 2   /* an iteration ran out of steps */
 #define REFLUX_POINT_NO_VOLUME_ROOT 3   /* no volume root at a state it needed */
-#define REFLUX_POINT_MORE_PHASES 4      /* a flash's phase is itself unstable */
+#define REFLUX_POINT_MORE_PHASES 4      /* a flash's phase is itself unstable: a fourth phase, or a third liquid */
 #define REFLUX_POINT_PHASES_SWAPPED 5   /* a vapour-fraction flash's phases swapped */
 #define REFLUX_POINT_OUTSIDE_ENVELOPE 6 /* no such point on the phase envelope */
 #define REFLUX_POINT_SUPERCRITICAL 7    /* at or above Tc: no vapour pressure */
 #define REFLUX_POINT_NOT_FINITE 8       /* an answer that isn't finite: beyond the model */
 #define REFLUX_POINT_NO_VALUE 9         /* reflux_transport: a property with no value at a phase */
 
-/* A phase's label, by its phase identification parameter. */
+/* A phase's label, by its phase identification parameter, and in a split
+   of two liquids by mass density: liquid2 is the denser (M6's D9). */
 #define REFLUX_NO_PHASE (-1)
 #define REFLUX_LIQUID 0
 #define REFLUX_VAPOR 1
+#define REFLUX_LIQUID2 2
+#define REFLUX_PHASES 3 /* how many places a flash has for its phases */
 
 /* Volume roots, for reflux_props. Where there's one root, it's that one. */
 #define REFLUX_ROOT_LIQUID 0 /* the smallest volume */
@@ -140,8 +159,8 @@ int32_t reflux_compound(int64_t db, char *query, char *buf, int32_t len, int32_t
 /* ---- Fluids ---- */
 
 /* reflux_fluid_new builds a fluid of the nc compounds named, for an equation
-   of state (REFLUX_VDW, REFLUX_RK, REFLUX_SRK, REFLUX_PR or REFLUX_IAPWS95),
-   and writes its handle to *fluid.
+   of state (REFLUX_VDW, REFLUX_RK, REFLUX_SRK, REFLUX_PR, REFLUX_IAPWS95 or
+   REFLUX_IF97), and writes its handle to *fluid.
    - alpha is REFLUX_ALPHA_EQUATION or REFLUX_ALPHA_MATHIAS_COPEMAN (PR only);
      a compound mc-PR.lib lacks keeps the equation's own.
    - kij is 1 for ChemSep's kij for the equation (PR and SRK have a bank),
@@ -149,12 +168,41 @@ int32_t reflux_compound(int64_t db, char *query, char *buf, int32_t len, int32_t
    - n_overrides pairs set by hand follow: the compounds pair_a[k] and
      pair_b[k], both in the fluid and named any way the database knows, get
      the kij pair_k[k].
-   REFLUX_IAPWS95 is water alone (nc 1, by any of its names), with alpha
-   REFLUX_ALPHA_EQUATION, kij 0 and no overrides; its H and S are on the
-   formation basis, as a cubic's (M5a's D6). Every call below takes it. */
+   REFLUX_IAPWS95 and REFLUX_IF97 are water alone (nc 1, by any of its
+   names), with alpha REFLUX_ALPHA_EQUATION, kij 0 and no overrides; their H
+   and S are on the formation basis, as a cubic's (M5a's D6). Every call
+   below takes them, but the TV and UV flashes IF97, which has no F(T, V, n):
+   its vapour pressure is its own line's, region 4's. */
 int32_t reflux_fluid_new(int64_t db, int32_t equation, char **names, int32_t nc, int32_t alpha,
                          int32_t kij, char **pair_a, char **pair_b, double *pair_k,
                          int32_t n_overrides, int64_t *fluid, char *err, int32_t err_len);
+
+/* reflux_fluid_gamma_phi builds a γ–φ fluid of the nc compounds named (M6),
+   as a flowsheet file's [model] with `liquid` builds one
+   (docs/flowsheet-format.md), and writes its handle to *fluid:
+   - liquid is its activity model, REFLUX_NRTL to REFLUX_UNIFAC_DORTMUND, on
+     ChemSep's banks or UNIFAC's tables, each solvent's vapour pressure and
+     liquid density its correlations';
+   - vapour is REFLUX_IDEAL_GAS, or a cubic's equation, REFLUX_VDW to
+     REFLUX_PR, whose kij is ChemSep's for kij 1 (0 for the ideal gas);
+   - poynting is 1 for the Poynting factor, 0 for none;
+   - the n_henry compounds henry names are Henry's-law solutes, beside any
+     above every solvent's range, which are anyway;
+   - ideal is 1 for a pair the bank doesn't list to be ideal (NRTL, Wilson)
+     or of no residual interaction (UNIQUAC), 0 for the call to refuse it;
+   - n_pairs pairs given by hand replace the bank's: the compounds pair_a[k]
+     and pair_b[k], each by any name, and the model's parameters, a's with b
+     first, as expressions in T, pair_values[k * m] to [k * m + m - 1]: m is
+     3 for NRTL (tau_ab, tau_ba, alpha), 2 for UNIQUAC (tau_ab, tau_ba) and
+     Wilson (lambda_ab, lambda_ba). UNIFAC takes none.
+   reflux_fluid_setup writes how it was built. Every call below takes it,
+   but the TV and UV flashes, which need F(T, V, n), and reflux_psat: its
+   solvents' vapour pressures are their correlations'. New in ABI 2. */
+int32_t reflux_fluid_gamma_phi(int64_t db, int32_t liquid, char **names, int32_t nc,
+                               int32_t vapour, int32_t kij, int32_t poynting, char **henry,
+                               int32_t n_henry, int32_t ideal, char **pair_a, char **pair_b,
+                               char **pair_values, int32_t n_pairs, int64_t *fluid, char *err,
+                               int32_t err_len);
 
 /* reflux_fluid_setup writes how a fluid was built, as TOML: the equation, the
    kij bank's file, then each compound's CAS number, name, Tc (K), Pc (Pa),
@@ -162,8 +210,14 @@ int32_t reflux_fluid_new(int64_t db, int32_t equation, char **names, int32_t nc,
    J/mol and S° in J/(mol K), at 298.15 K and 1 bar, where it has them) and
    alpha function, then each pair i < j's kij and where it came from: "file"
    (with its line and comment, and the lines of any listings not used),
-   "override" or "missing". Floats are written so that they read back
-   exactly. */
+   "override" or "missing". A γ–φ fluid's equation is its activity model's
+   name (NRTL, UNIQUAC, Wilson, UNIFAC, UNIFAC-LLE or UNIFAC-Dortmund), with
+   its vapour ("ideal gas" or the cubic's), poynting and any notes; each
+   compound says whether it's a Henry's-law solute (solute) in place of an
+   alpha; the pairs are the vapour's kij, a cubic's; and liquid_pairs give
+   each solvent pair i, j's parameters, as expressions, with where they came
+   from: "bank" (with its line and comment), "file" (the caller's), "ideal"
+   or "no_residual". Floats are written so that they read back exactly. */
 int32_t reflux_fluid_setup(int64_t fluid, char *buf, int32_t len, int32_t *needed, char *err,
                            int32_t err_len);
 
@@ -186,7 +240,11 @@ int32_t reflux_fluid_setup(int64_t fluid, char *buf, int32_t len, int32_t *neede
    finite, non-negative and not all zero: anything else is
    REFLUX_POINT_BAD_INPUT. H, S, G, U and A are on the ideal gas's formation
    basis (ΔHf and S° at 298.15 K and 1 bar), which needs every compound's
-   ΔHf and S°: see reflux_fluid_setup. */
+   ΔHf and S°: see reflux_fluid_setup. A γ–φ fluid's liquid is
+   incompressible, so it has no Cv and no speed of sound: those two are NaN
+   at a point that is otherwise answered (ABI 2). The liquid root is the
+   liquid's, the vapour root the vapour model's, the stable one the lower
+   in G. */
 int32_t reflux_props(int64_t fluid, int32_t root, int64_t n, double *t, int64_t t_len, double *p,
                      int64_t p_len, double *z, int64_t z_rows, double *out, double *ln_phi,
                      int32_t *phase, int32_t *status, char *err, int32_t err_len);
@@ -195,9 +253,10 @@ int32_t reflux_props(int64_t fluid, int32_t root, int64_t n, double *t, int64_t 
    temperatures, in K: out[i] at t[i], with its status in status[i]. The
    compound is the fluid's component'th, counting from 0, and its vapour
    pressure is the fluid's equation and alpha for it alone, where its liquid
-   and vapour fugacities are equal. A temperature at or above its Tc is
-   REFLUX_POINT_SUPERCRITICAL, and one that isn't finite and above zero
-   REFLUX_POINT_BAD_INPUT. */
+   and vapour fugacities are equal, or IF97's own saturation line, region
+   4's. A temperature at or above its Tc is REFLUX_POINT_SUPERCRITICAL, and
+   one that isn't finite and above zero, or below IF97's line,
+   REFLUX_POINT_BAD_INPUT. A γ–φ fluid is REFLUX_DATA_ERROR. */
 int32_t reflux_psat(int64_t fluid, int32_t component, int64_t n, double *t, double *out,
                     int32_t *status, char *err, int32_t err_len);
 
@@ -235,11 +294,13 @@ int32_t reflux_stability(int64_t fluid, int64_t n, double *t, int64_t t_len, dou
 #define REFLUX_FLASH_V 5      /* m3/mol */
 #define REFLUX_FLASH_VALUES 6 /* how many there are */
 
-/* A phase's values per point, phase[(k * n + i) * 2 + j], per mole of the
-   phase except the fraction, which is of the feed's moles. j is the phase's
-   label, REFLUX_LIQUID (0) or REFLUX_VAPOR (1): a split's phase of lower mass
-   density is the vapour, and a single phase takes the place of its label,
-   the other's values being NaN. */
+/* A phase's values per point, phase[(k * n + i) * REFLUX_PHASES + j], per
+   mole of the phase except the fraction, which is of the feed's moles. j is
+   the phase's label, REFLUX_LIQUID (0), REFLUX_VAPOR (1) or REFLUX_LIQUID2
+   (2): in a split, the phase of lowest mass density is the vapour, unless
+   the test of its phase identification parameter calls both liquids, and
+   then the denser liquid is liquid2 (M6's D9). Each phase takes the place
+   of its label, and a place with no phase has NaN. ABI 1 had two places. */
 #define REFLUX_PHASE_FRACTION 0
 #define REFLUX_PHASE_V 1      /* m3/mol */
 #define REFLUX_PHASE_H 2      /* J/mol */
@@ -250,12 +311,14 @@ int32_t reflux_stability(int64_t fluid, int64_t n, double *t, int64_t t_len, dou
    its two values a and b, whose meaning spec gives (REFLUX_FLASH_*). For
    each point it writes the REFLUX_FLASH_VALUES values to out, the
    REFLUX_PHASE_VALUES values of each phase to phase (REFLUX_PHASE_VALUES *
-   n * 2), each phase's composition to x, as mole fractions (x[(i * 2 + j)
-   * nc + c]), and the number of phases, 1 or 2, to n_phases. A flash that
-   fails at a point gives that point the status of its kind: no
-   convergence, no volume root, more phases than two, and for the
-   vapour-fraction flashes phases that came out swapped or a point outside
-   the phase envelope. A value it can't reach, such as an H no temperature
+   n * REFLUX_PHASES), each phase's composition to x, as mole fractions
+   (x[(i * REFLUX_PHASES + j) * nc + c]), and the number of phases, 1, 2 or
+   3, to n_phases. A flash that fails at a point gives that point the status
+   of its kind: no convergence, no volume root, more phases than the flash
+   takes (a fourth, or a third liquid), and for the vapour-fraction flashes
+   phases that came out swapped or a point outside the phase envelope. A TV
+   or UV flash of a fluid without F(T, V, n), a γ–φ fluid or IF97's, is
+   REFLUX_BAD_ARGUMENT. A value it can't reach, such as an H no temperature
    from 10 K to 10000 K gives, is REFLUX_POINT_BAD_INPUT. A vapour-fraction
    flash gives both phases, even one with no moles at a vapour fraction of 0
    or 1: its composition is the incipient phase's. */
@@ -274,10 +337,11 @@ int32_t reflux_flash(int64_t fluid, int32_t spec, int64_t n, double *a, int64_t 
 
 /* reflux_transport evaluates one phase's viscosity, thermal conductivity and
    surface tension at n points (T in K, P in Pa, and the mole amounts z, nc
-   per point, normalised by their sum). The phase is label's, REFLUX_LIQUID
-   or REFLUX_VAPOR, at its volume root: the smallest volume for a liquid,
-   the largest for a vapour. It writes the REFLUX_TRANSPORT_VALUES values to
-   out and each value's status to status (REFLUX_TRANSPORT_VALUES * n each).
+   per point, normalised by their sum). The phase is label's, REFLUX_LIQUID,
+   REFLUX_VAPOR or REFLUX_LIQUID2, at its volume root: the smallest volume
+   for a liquid, the largest for a vapour. It writes the
+   REFLUX_TRANSPORT_VALUES values to out and each value's status to status
+   (REFLUX_TRANSPORT_VALUES * n each).
    - A cubic fluid's are its compounds' correlations by mixing rules, each
      pair's Grunberg-Nissan G 0 (docs/design.md, "Transport of mixtures");
      IAPWS-95 water's are IAPWS's (R12-08, R15-11 and R1-76).
@@ -289,7 +353,9 @@ int32_t reflux_flash(int64_t fluid, int32_t spec, int64_t n, double *a, int64_t 
      tension always has.
    - err gets the first point's reasons, each once with the properties it's
      for, among points lacking a value but a vapour's surface tension.
-   A new function: the ABI version is unchanged. */
+   A γ–φ fluid's are its compounds' correlations, as a cubic's. Since ABI 2
+   label may be REFLUX_LIQUID2, a liquid at the smallest volume, as
+   REFLUX_LIQUID is. */
 int32_t reflux_transport(int64_t fluid, int32_t label, int64_t n, double *t, int64_t t_len,
                          double *p, int64_t p_len, double *z, int64_t z_rows, double *out,
                          int32_t *status, char *err, int32_t err_len);
@@ -303,20 +369,50 @@ int32_t reflux_transport(int64_t fluid, int32_t label, int64_t n, double *t, int
    `reflux study`'s, `reflux optimize`'s and `reflux fit`'s. A flowsheet's
    handle holds it and its last two solutions. It's used by one thread at a
    time: a call while another thread's call on it runs is REFLUX_BUSY, never
-   a race. Different flowsheets solve on different threads at once.
-   New functions: the ABI version is unchanged. */
+   a race. Different flowsheets solve on different threads at once. */
+
+/* reflux_unit_fn is a `python` unit's calculate (file format 7), called
+   for each of its unit's calculations with the context its class was
+   registered with (reflux_flowsheet_load), from whichever thread solves:
+   a study's workers among them, so it must be safe to call from any thread.
+   unit is the unit's name. inlets holds n_in rows, each nc +
+   REFLUX_FLASH_VALUES + REFLUX_PHASES * (REFLUX_PHASE_VALUES + nc) doubles:
+   the inlet's molar flows (mol/s), then a point of reflux_flash's (the
+   whole's β, T, P, H, S, V, then each place's fraction, V, H, S and
+   composition, liquid, vapour, liquid2, NaN for a place with no phase). Its
+   n_params parameters are names[k] = params[k], in SI, in the file's order.
+   It writes, for each of its n_out outlets, nc + 2 doubles to outlets, the
+   molar flows and two values of the state, and specs[j], how they're
+   given: REFLUX_FLASH_PT (T in K, P in Pa) or REFLUX_FLASH_PH (P in Pa,
+   molar H in J/mol, H on the fluid's basis, as an inlet's); and *duty, the
+   heat into the unit (W), or leaves it NaN for the energy balance's. It
+   returns 0, with any warnings in text (text_len bytes with the NUL, one a
+   line), or else its failure, the reason in text (a traceback, say).
+   Everything it writes is checked: outlets, specs (both come NaN and -1)
+   and the text's UTF-8. reflux flashes each outlet, on an inlet's
+   composition where its flows are that inlet's, bit for bit, and checks the
+   unit's balances, on its elements if its file says it reacts. */
+typedef int32_t (*reflux_unit_fn)(int64_t context, char *unit, int32_t nc, int32_t n_in,
+                                  double *inlets, int32_t n_params, char **names, double *params,
+                                  int32_t n_out, double *outlets, int32_t *specs, double *duty,
+                                  char *text, int32_t text_len);
 
 /* reflux_flowsheet_load reads a flowsheet from its text and writes its
    handle to *flowsheet. Its data directories are relative to dir (NULL or
    "" for the working directory), its compounds db's, a database's handle,
    or the data root's for 0 (reflux_data_root), and file is the name its
    reports give it (the path, as the command line's do), NULL or "" for
-   none. A text the reader refuses is REFLUX_FLOWSHEET_ERROR with the reason
-   in err, and its failure report goes to buf as text out does (nothing is
-   written there when it loads, and *needed is 0): REFLUX_TOO_SMALL if it
-   doesn't fit, so call again with *needed bytes. */
-int32_t reflux_flowsheet_load(int64_t db, char *text, char *dir, char *file, int64_t *flowsheet,
-                              char *buf, int32_t len, int32_t *needed, char *err, int32_t err_len);
+   none. Its `python` units' classes are classes[k], each called through
+   unit_fn with contexts[k] (ABI 2): unit_fn NULL with n_classes 0 for none,
+   which refuses a file with a `python` unit, as the command line does. A
+   text the reader refuses is REFLUX_FLOWSHEET_ERROR with the reason in err,
+   and its failure report goes to buf as text out does (nothing is written
+   there when it loads, and *needed is 0): REFLUX_TOO_SMALL if it doesn't
+   fit, so call again with *needed bytes. */
+int32_t reflux_flowsheet_load(int64_t db, char *text, char *dir, char *file,
+                              reflux_unit_fn unit_fn, char **classes, int64_t *contexts,
+                              int32_t n_classes, int64_t *flowsheet, char *buf, int32_t len,
+                              int32_t *needed, char *err, int32_t err_len);
 
 /* reflux_flowsheet_solve solves a flowsheet with its file's solver and
    specs. warm 1 starts it from its last solution, and the one before for a

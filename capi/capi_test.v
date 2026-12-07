@@ -78,6 +78,12 @@ fn test_the_header_and_the_code_agree() {
 		want['REFLUX_' + components.equation_name(kind).to_upper()] = code
 	}
 	want['REFLUX_IAPWS95'] = iapws95
+	// ABI 2's: IF97, a γ–φ fluid's liquids and its ideal-gas vapour.
+	want['REFLUX_IF97'] = if97
+	for code, model in liquids {
+		want['REFLUX_' + components.liquid_name(model).replace('-', '_').to_upper()] = code
+	}
+	want['REFLUX_IDEAL_GAS'] = ideal_gas
 	for code, a in alphas {
 		want['REFLUX_ALPHA_' + a.str().to_upper()] = code
 	}
@@ -98,6 +104,8 @@ fn test_the_header_and_the_code_agree() {
 	want['REFLUX_NO_PHASE'] = no_phase
 	want['REFLUX_LIQUID'] = liquid
 	want['REFLUX_VAPOR'] = vapor
+	want['REFLUX_LIQUID2'] = liquid2
+	want['REFLUX_PHASES'] = n_places
 	for code, root in roots {
 		want['REFLUX_ROOT_' + root.str().to_upper()] = code
 	}

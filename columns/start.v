@@ -294,21 +294,21 @@ fn (col &Column) fixed_by_specs() map[int]f64 {
 			}
 		}
 	}
-	feedish := fn [sp] (i int) bool {
-		return sp.slots[i].kind in [.feeds_f, .feeds_n]
-	}
 	mut out := map[int]f64{}
 	for s in sp.specs {
 		for side in [0, 1] {
 			e := if side == 0 { s.equation.lhs } else { s.equation.rhs }
 			other := if side == 0 { s.equation.rhs } else { s.equation.lhs }
 			root := e.nodes[e.root]
-			if root.kind !in [.var, .member] || feedish(root.index) {
+			if root.kind !in [.var, .member] || sp.slots[root.index].kind in [
+				.feeds_f,
+				.feeds_n,
+			] {
 				continue
 			}
 			mut os := []int{}
 			slots_in(other, other.root, mut os)
-			if os.all(feedish(it)) {
+			if os.all(sp.slots[it].kind in [.feeds_f, .feeds_n]) {
 				out[root.index] = other.eval(&sp.defs, known)
 			}
 		}

@@ -1,7 +1,7 @@
 # The report format
 
 `reflux solve plant.toml --json results.json` writes a flowsheet's results as
-JSON, and `--csv streams.csv` its streams as CSV. This is format 6 of the
+JSON, and `--csv streams.csv` its streams as CSV. This is format 7 of the
 JSON, and of the CSV, which is format 1's. It changes only with a new
 `format` number, so that what reads a report can rely on it. Format 2 (M9)
 adds a reactor's profile to its unit, a unit's warnings, an element balance
@@ -15,7 +15,9 @@ were had. Format 6 (M7) adds a column's stages, specs and solve, a shortcut
 column's design and a heat exchanger's answer to its unit (`column`,
 `shortcut`, `exchanger`); the file's
 models of their own and each stream that crosses between two
-(`models`, `crossings`); and the failure `"column_failed"`.
+(`models`, `crossings`); and the failure `"column_failed"`. Format 7
+(M10b) adds the failure `"unit_failed"`, a unit written in Python
+failing, and nothing else: a `python` unit reports as any unit does.
 
 - **Every number is SI:** K, Pa, mol/s, kg/s, m³/s, J/mol, J/(mol·K), m³/mol
   and W.
@@ -44,7 +46,7 @@ table = pd.read_csv("streams.csv", index_col="stream")
 
 | Key | |
 |---|---|
-| `format` | 6. |
+| `format` | 7. |
 | `reflux` | The version of reflux that wrote it. |
 | `file` | The flowsheet file, as the command line named it. |
 | `status` | `"solved"` or `"failed"`. |
@@ -345,7 +347,7 @@ models' residual enthalpies' difference (both share the ideal gas).
 
 | Key | |
 |---|---|
-| `kind` | `"bad_file"`, `"bad_flowsheet"`, `"bad_specification"`, `"flash_failed"`, `"no_convergence"`, `"unbalanced"`, `"reaction_failed"` (a reactor's equilibrium, integration or Newton), `"spec_not_met"` (a spec's target out of reach of its bounds, or not met) or `"column_failed"` (a column's solve, saying how far it got), and `"other"` for anything else. |
+| `kind` | `"bad_file"`, `"bad_flowsheet"`, `"bad_specification"`, `"flash_failed"`, `"no_convergence"`, `"unbalanced"`, `"reaction_failed"` (a reactor's equilibrium, integration or Newton), `"spec_not_met"` (a spec's target out of reach of its bounds, or not met), `"column_failed"` (a column's solve, saying how far it got) or `"unit_failed"` (a `python` unit's class raised, its traceback the reason, or gave an outlet it can't use), and `"other"` for anything else. |
 | `message` | All of it, as one line. |
 | `unit` | The unit at fault, or `""`. |
 | `reason` | Why, in words. |

@@ -239,6 +239,15 @@ fn (mut s Solver) pass(b Block) ! {
 			return bad_spec(p.unit.name, 'it gave ${o.outlets.len} outlets for ${p.outlets.len} ports')
 		}
 		for k, name in p.outlets {
+			why := o.outlets[k].unfinite()
+			if why != '' {
+				return FlowsheetError{
+					kind:    .flash_failed
+					unit:    p.unit.name
+					reason:  'outlet ${name}: ${why}'
+					history: s.history
+				}
+			}
 			s.streams[name] = o.outlets[k]
 		}
 		s.runs[i] = UnitResult{
@@ -721,7 +730,7 @@ fn (s Solver) solution(plan Plan) !Solution {
 		b := r.balance()
 		worst_comp = math.max(worst_comp, b.component)
 		worst_energy = math.max(worst_energy, b.energy)
-		if b.component > unit_tolerance || b.energy > unit_tolerance {
+		if !(b.component <= unit_tolerance) || !(b.energy <= unit_tolerance) {
 			return FlowsheetError{
 				kind:    .unbalanced
 				unit:    r.name
@@ -768,7 +777,7 @@ fn (s Solver) solution(plan Plan) !Solution {
 		}
 	}
 	comp, energy := imbalance(feeds, outs, q, s.nc, conserved)
-	if comp > open_flow || energy > open_energy {
+	if !(comp <= open_flow) || !(energy <= open_energy) {
 		return FlowsheetError{
 			kind:    .unbalanced
 			reason:  'the flowsheet closes to ${comp} mol/s and ${energy} W, with ${open_flow} mol/s and ${open_energy} W left open by its tears'

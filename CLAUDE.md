@@ -29,8 +29,9 @@ Keep this section current: update it whenever a step is committed.
   decisions D1–D13, steps 0–14 in bundles A (0), B (1–5), C (6–9),
   D (10–14), ending in v0.9.0 with ABI 2. It's committed with bundle A.
   Bundle B is committed (`9095ee5`, its CI fix `e230475`) and pushed;
-  CI passed on it (run 47039846929). Next: bundle C (steps 6–9), when the
-  owner says.
+  CI passed on it (run 47039846929). CI's V build was then fixed (`bdc1d88`,
+  below), and passed building V from scratch (run 47514463122). Next:
+  bundle C (steps 6–9), when the owner says.
   - **Bundle A (step 0) is done and committed** (2026-12-02):
     `spike/python_units/` (the callback probe on capi's `gc_threads.h`, a
     prototype flowsheet handle and `python` unit as a library of its own,
@@ -74,6 +75,29 @@ Keep this section current: update it whenever a step is committed.
     `Item` holds a flowsheet. Fixed by a smart cast (`thing_n`), checked
     with a copy of v.exe whose stack is 8 MiB; committed at `e230475`,
     and CI passed, all four jobs (run 47039846929).
+  - **Bundle C (steps 6–9) is done, not committed** (2026-12-03 to 12-07):
+    ABI 2 (`REFLUX_ABI_VERSION` 2, the package refuses 1):
+    `reflux_fluid_gamma_phi`, `REFLUX_IF97`, the flash's three places
+    (liquid, vapour, liquid2), `db.fluid("NRTL", …)`; M10a's 125 refused
+    map points now answered. The `python` unit (`flowsheet/external.v`,
+    `capi/units.v`, `reflux_unit_fn`), D11 decided: file and report
+    format 7, `unit_failed`; `reflux.Unit` in `python/reflux/units.py`
+    (NumPy inlets, SciPy inside a callback, tracebacks from `calculate`).
+    Step 9: the fuzz over every flowsheet function and the callback, 8
+    threads on their own flowsheets, the heap over 10,000 loads and
+    solves. Found and fixed: a feed with infinite H passing the balance
+    checks (every stream now has a finite H, S and V); `nan` as a bare
+    parameter; V's TOML parser spinning for ever on a key like `1-b` with
+    no `=` (`check_text` refuses it first); about 140 bytes leaked a plan by closures (the tear
+    search's sort, a reactor maker's filter, the column start, the
+    activity banks), now plain functions, the same bits. Found and carried
+    forward: water–1-butanol's PH flash inside its three-phase band at
+    1 atm doesn't converge (M6's flash). Write-ups in the plan. The full
+    tcc check ran 458 files: 457 passed, and `reactors/flowsheet_test.v`
+    (the report still at format 6, now `flowsheet.report_format`) passed
+    alone once fixed; fmt, vet, build and smoke by hand.
+    `tools/python.vsh test`'s pytest run passed (192), run `--offline`
+    from uv's cache when PyPI didn't resolve.
   `docs/roadmap.md` has every milestone (M0–M14) and its exit criteria.
   Each milestone's plan, `docs/mN-plan.md`, ends with its exit review, and
   each finished step there has its write-up: the record of what it did.
@@ -1214,7 +1238,8 @@ REFLUX_FUZZ_SEED=3 REFLUX_FUZZ_CALLS=20000 v -cc gcc -prod test capi/fuzz_test.v
     Linux, `makev.bat latest_tcc` then `makev.bat -tcc --local` on Windows.
     V's own scripts pull the newest `vc`, which stopped building `eab77e7`
     on 2026-12-03 (found in WSL); only the cache had kept CI going. Both
-    recipes were tried from clean checkouts before the change.
+    recipes were tried from clean checkouts before the change, committed at
+    `bdc1d88`, and CI built V so in all four jobs (run 47514463122).
   - Locally, cmd here has `NoDefaultCurrentDirectoryInExePath` set, so a
     script in the current folder runs only as `.\name.cmd`, and Git Bash
     rewrites a `/d` in what it hands to cmd: run cmd from PowerShell.
@@ -1751,6 +1776,8 @@ or a test:
   catches it), never a count of work. Count the work itself.
 - **A panic can't be caught.** There's no `recover`, so what a library might
   panic on must be kept from it: `toml.parse_text` on a `\u` escape, for one.
+  It hangs for ever on a key of digits and a dash with no `=` after it
+  (`1-b`): `flowsheet.check_text` refuses both first.
 - **Module `main`'s functions keep their C names,** unprefixed: one named
   like a C library function (`finite`, in MinGW's `math.h`) builds under
   tcc and fails under Windows' gcc. Build `main` with gcc when you add one.

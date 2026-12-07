@@ -22,7 +22,7 @@ class Status(enum.IntEnum):
     BAD_INPUT = 1  # a value it can't use: not finite, T or P ≤ 0, z negative or all 0
     NO_CONVERGENCE = 2  # an iteration ran out of steps
     NO_VOLUME_ROOT = 3  # no volume root at a state it needed
-    MORE_PHASES = 4  # a phase is itself unstable, or two liquids or three phases, which the layout can't hold
+    MORE_PHASES = 4  # a phase is itself unstable: a fourth phase, or a third liquid
     PHASES_SWAPPED = 5  # a vapour-fraction flash's phases swapped
     OUTSIDE_ENVELOPE = 6  # no such point on the phase envelope
     SUPERCRITICAL = 7  # at or above Tc: no vapour pressure
@@ -36,6 +36,7 @@ class Phase(enum.IntEnum):
     NONE = -1
     LIQUID = 0
     VAPOR = 1
+    LIQUID2 = 2  # the second liquid, the denser by mass (M6's D9)
 
 
 def doubles(a):
@@ -270,7 +271,8 @@ def stability(fluid, T, P, z):
 
 
 class PhaseView:
-    """One phase of a flash, the liquid or the vapour, at every point:
+    """One phase of a flash, the liquid, the vapour or the second liquid, at
+    every point:
     fraction, its share of the feed's moles; x, its mole fractions (one more
     axis, the compounds'); and v (m³/mol), h (J/mol) and s (J/(mol·K)) per
     mole of the phase. NaN where it's absent; present says where it isn't."""
@@ -297,12 +299,13 @@ class FlashResult:
 
     - beta, the vapour fraction; t (K) and p (Pa); h (J/mol), s (J/(mol·K))
       and v (m³/mol) per mole of feed;
-    - phases, how many there are: 1 or 2, or 0 without an answer;
-    - fraction and x, with an axis of two phases indexed by label,
-      Phase.LIQUID (0) and Phase.VAPOR (1), and x a last axis of compounds;
-      liquid and vapor are PhaseViews of each. In a split, the phase of lower
-      mass density is the vapour; a single phase is in its label's place,
-      the other NaN;
+    - phases, how many there are: 1, 2 or 3, or 0 without an answer;
+    - fraction and x, with an axis of three phases indexed by label,
+      Phase.LIQUID (0), Phase.VAPOR (1) and Phase.LIQUID2 (2), and x a last
+      axis of compounds; liquid, vapor and liquid2 are PhaseViews of each. In
+      a split, the phase of lower mass density is the vapour, unless both
+      are liquid-like, when they're liquid and liquid2, the denser (M6's
+      D9); each phase is in its label's place, the others NaN;
     - status, ok and reason(index), as for Properties.
     """
 
@@ -310,13 +313,15 @@ class FlashResult:
         self._fluid, self._spec, self._inputs, self._why = fluid, spec, inputs, why
         for k, name in enumerate(_native.FLASH_VALUES):
             setattr(self, name, out[k].reshape(shape))
-        self._phase = [phase[k].reshape(shape + (2,)) for k in range(len(_native.PHASE_VALUES))]
+        places = _native.PHASES
+        self._phase = [phase[k].reshape(shape + (places,)) for k in range(len(_native.PHASE_VALUES))]
         self.fraction = self._phase[0]
-        self.x = x.reshape(shape + (2, x.shape[-1]))
+        self.x = x.reshape(shape + (places, x.shape[-1]))
         self.phases = n_phases.reshape(shape)
         self.status = status.reshape(shape)
         self.liquid = PhaseView(self, Phase.LIQUID)
         self.vapor = PhaseView(self, Phase.VAPOR)
+        self.liquid2 = PhaseView(self, Phase.LIQUID2)
 
     @property
     def ok(self):
@@ -332,7 +337,7 @@ class FlashResult:
 
     def __repr__(self):
         return (f"FlashResult({self._spec.upper()}, {self.status.shape}, {int(self.ok.sum())} of "
-                f"{self.status.size} ok, {int((self.phases == 2).sum())} split)")
+                f"{self.status.size} ok, {int((self.phases >= 2).sum())} split)")
 
 
 def flash(fluid, spec, a, b, z):
@@ -340,8 +345,8 @@ def flash(fluid, spec, a, b, z):
     nc = fluid.nc
     shape, n, (aa, a_len), (bb, b_len), (zz, z_rows) = broadcast(fluid, a, b, z)
     out = np.empty((len(_native.FLASH_VALUES), n))
-    phase = np.empty((len(_native.PHASE_VALUES), n, 2))
-    x = np.empty((n, 2, nc))
+    phase = np.empty((len(_native.PHASE_VALUES), n, _native.PHASES))
+    x = np.empty((n, _native.PHASES, nc))
     n_phases = np.empty(n, dtype=np.int32)
     status = np.empty(n, dtype=np.int32)
     why = call(_native.lib.reflux_flash, fluid.handle, _native.FLASHES[spec], n, doubles(aa),
@@ -355,7 +360,7 @@ class Transport:
     """A phase's transport at many points, each an array of the points'
     shape, in SI (M5b): viscosity (Pa·s), thermal_conductivity (W/(m·K)) and
     surface_tension (N/m, a liquid's), by the fluid's compounds' correlations
-    and mixing rules, or IAPWS's own for IAPWS-95 water.
+    and mixing rules, or IAPWS's own for water.
 
     status has one more axis, the property's in that order, each a Status:
     NO_VALUE where that property has none and NaN for its value (a vapour's
@@ -394,7 +399,8 @@ class Transport:
 def transport(fluid, T, P, z, phase):
     """Fluid.transport's work: broadcast, call, shape."""
     if isinstance(phase, Phase):
-        phase = {Phase.LIQUID: "liquid", Phase.VAPOR: "vapor"}.get(phase, phase)
+        phase = {Phase.LIQUID: "liquid", Phase.VAPOR: "vapor",
+                 Phase.LIQUID2: "liquid2"}.get(phase, phase)
     if phase not in _native.LABELS:
         raise ValueError(f"no phase {phase!r}: {', '.join(map(repr, _native.LABELS))}")
     shape, n, (t, t_len), (p, p_len), (zz, z_rows) = broadcast(fluid, T, P, z)

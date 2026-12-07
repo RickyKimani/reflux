@@ -11,7 +11,7 @@ import os
 import pathlib
 import sys
 
-ABI_VERSION = 1
+ABI_VERSION = 2
 
 # A call's result (reflux.h).
 OK = 0
@@ -24,8 +24,13 @@ FLOWSHEET_ERROR = -6
 BUSY = -7
 
 # Equations of state and α functions, as reflux.h numbers them.
-EQUATIONS = {"VDW": 0, "RK": 1, "SRK": 2, "PR": 3, "IAPWS-95": 4}
+EQUATIONS = {"VDW": 0, "RK": 1, "SRK": 2, "PR": 3, "IAPWS-95": 4, "IF97": 5}
 ALPHAS = {"equation": 0, "mathias_copeman": 1}
+
+# A γ–φ fluid's liquid models, and its ideal-gas vapour (ABI 2).
+LIQUIDS = {"NRTL": 0, "UNIQUAC": 1, "WILSON": 2, "UNIFAC": 3, "UNIFAC-LLE": 4,
+           "UNIFAC-DORTMUND": 5}
+IDEAL_GAS = -1
 
 # Volume roots, for reflux_props.
 ROOTS = {"liquid": 0, "vapor": 1, "stable": 2}
@@ -37,13 +42,15 @@ PROPS = ("z", "v", "h", "s", "g", "u", "a", "cp", "cv", "w", "mu_jt")
 FLASHES = {"pt": 0, "ph": 1, "ps": 2, "tv": 3, "uv": 4, "tvf": 5, "pvf": 6}
 
 # A flash's values per point, and a phase's, in the order reflux_flash
-# writes them (REFLUX_FLASH_BETA..., REFLUX_PHASE_FRACTION...).
+# writes them (REFLUX_FLASH_BETA..., REFLUX_PHASE_FRACTION...), and how many
+# places a flash has for its phases (REFLUX_PHASES): liquid, vapour, liquid2.
 FLASH_VALUES = ("beta", "t", "p", "h", "s", "v")
 PHASE_VALUES = ("fraction", "v", "h", "s")
+PHASES = 3
 
 # reflux_transport's labels, and its values in the order it writes them
 # (REFLUX_TRANSPORT_VISCOSITY...), by reflux.h's names.
-LABELS = {"liquid": 0, "vapor": 1}
+LABELS = {"liquid": 0, "vapor": 1, "liquid2": 2}
 TRANSPORT_VALUES = ("viscosity", "conductivity", "surface_tension")
 
 _i32, _i64, _f64 = ctypes.c_int32, ctypes.c_int64, ctypes.c_double
@@ -53,6 +60,11 @@ _text = ctypes.c_char_p
 _texts = ctypes.POINTER(ctypes.c_char_p)
 _out = [_text, _i32, ctypes.POINTER(_i32)]  # text out: buf, len, needed
 _err = [_text, _i32]  # a reason: err, err_len
+
+# reflux_unit_fn, a python unit's calculate, which the library calls back
+# (M10b's D8): text is a buffer to write, so a void pointer, not c_char_p.
+UNIT_FN = ctypes.CFUNCTYPE(_i32, _i64, _text, _i32, _i32, _doubles, _i32, _texts, _doubles, _i32,
+                           _doubles, _ints, _doubles, ctypes.c_void_p, _i32)
 
 # Every function in reflux.h: its result's type and its arguments' types.
 FUNCTIONS = {
@@ -66,6 +78,9 @@ FUNCTIONS = {
     "reflux_compound": (_i32, [_i64, _text, *_out, *_err]),
     "reflux_fluid_new": (_i32, [_i64, _i32, _texts, _i32, _i32, _i32, _texts, _texts,
                                 ctypes.POINTER(_f64), _i32, ctypes.POINTER(_i64), *_err]),
+    "reflux_fluid_gamma_phi": (_i32, [_i64, _i32, _texts, _i32, _i32, _i32, _i32, _texts, _i32,
+                                      _i32, _texts, _texts, _texts, _i32, ctypes.POINTER(_i64),
+                                      *_err]),
     "reflux_fluid_setup": (_i32, [_i64, *_out, *_err]),
     "reflux_props": (_i32, [_i64, _i32, _i64, _doubles, _i64, _doubles, _i64, _doubles, _i64,
                             _doubles, _doubles, _ints, _ints, *_err]),
@@ -77,7 +92,9 @@ FUNCTIONS = {
     "reflux_transport": (_i32, [_i64, _i32, _i64, _doubles, _i64, _doubles, _i64, _doubles, _i64,
                                 _doubles, _ints, *_err]),
     # M10b's flowsheets.
-    "reflux_flowsheet_load": (_i32, [_i64, _text, _text, _text, ctypes.POINTER(_i64), *_out, *_err]),
+    "reflux_flowsheet_load": (_i32, [_i64, _text, _text, _text, UNIT_FN, _texts,
+                                     ctypes.POINTER(_i64), _i32, ctypes.POINTER(_i64), *_out,
+                                     *_err]),
     "reflux_flowsheet_solve": (_i32, [_i64, _i32, *_err]),
     "reflux_flowsheet_report": (_i32, [_i64, *_out, *_err]),
     "reflux_flowsheet_text": (_i32, [_i64, *_out, *_err]),

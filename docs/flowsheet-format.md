@@ -85,10 +85,10 @@ prefixes, and how a compound unit is written.
 
 Required: 1, 2 for a file with reactions or reactors, 3 for a file with
 specs, 4 for a file with an activity model, a decanter or IAPWS-95, 5
-for a file with IF97 or `[transport]`, or 6 for a file with a column.
-Format 7 is format 6, as the Python package writes it (M10b's D11); it
-adds the `python` unit, a unit written in Python, from M10b step 7. A
-later format will come with a way to migrate.
+for a file with IF97 or `[transport]`, 6 for a file with a column, or 7
+for a file with a `python` unit, a unit written in Python (M10b's D11), as
+the Python package writes every file. A later format will come with a way
+to migrate.
 
 ## `[components]`
 
@@ -551,6 +551,30 @@ condenser's and reboiler's duties.
 | `reflux_factor`, `reflux_ratio` | Exactly one: R over R_min, or R. |
 | `pressure` | Required. Throughout. |
 | `condenser` | Required. `"total"` or `"partial"`. |
+
+### `python` (format 7)
+
+A unit whose work is a Python class's (M10b's D8): a subclass of
+`reflux.Unit`, registered with the flowsheet by the Python package that
+loads the file (`docs/python.md`). Its `calculate` is given each inlet and
+the unit's parameters, and gives back each outlet's molar flows and two
+values of its state, T and P or P and H, with a duty and any warnings if it
+has them. reflux flashes each outlet, on an inlet's composition where the
+outlet's flows are that inlet's bit for bit, else on its flows normalised;
+a duty it leaves out is the one the energy balance closes on; and the
+solver checks the unit's balances as any unit's, on its elements if it
+reacts. The command line refuses the file: it has no Python to run.
+
+| Key | |
+|---|---|
+| `class` | Required. The registered class's name. |
+| `in`, `out` | Required. An inlet or a list, and an outlet or a list: ports `in` and `out` for one, `in1`, `in2`, … for more. |
+| `reacts` | `true` if it changes the components, so that it's checked on their elements (as a reactor is, M9). By default `false`, each component's balance closing. |
+| `parameters` | A table of numbers given to `calculate`, each a number or a quantity with its unit, of any dimension, in SI there: `parameters = { k = "0.2 1/s", order = 1 }`. Each can be varied: `unit.NAME.parameters.k`. |
+
+A failure of its class, an exception's traceback or an outlet it can't
+use (a flow below 0 or not finite, a state not finite), is the unit's,
+`unit_failed`, with the reason it gave.
 
 ## Reactions (format 2)
 

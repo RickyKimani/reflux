@@ -88,7 +88,7 @@ fn load_failed(report string, reason string, out &char, out_len i32, needed &i32
 
 // reflux_flowsheet_load reads a flowsheet from its text.
 @[export: 'reflux_flowsheet_load']
-pub fn reflux_flowsheet_load(db i64, text &char, dir &char, file &char, fs &i64, out &char, out_len i32, needed &i32, buf &char, buf_len i32) i32 {
+pub fn reflux_flowsheet_load(db i64, text &char, dir &char, file &char, unit_fn UnitFn, classes &&char, contexts &i64, n_classes i32, fs &i64, out &char, out_len i32, needed &i32, buf &char, buf_len i32) i32 {
 	r := enter()
 	defer {
 		leave(r)
@@ -104,11 +104,20 @@ pub fn reflux_flowsheet_load(db i64, text &char, dir &char, file &char, fs &i64,
 	t := text_in(text, 'text') or { return failed(err, buf, buf_len) }
 	d := optional_text(dir, 'dir') or { return failed(err, buf, buf_len) }
 	name := optional_text(file, 'file') or { return failed(err, buf, buf_len) }
+	py, has := classes_of(unit_fn, classes, contexts, n_classes) or {
+		return failed(err, buf, buf_len)
+	}
 	database, code := database_or_default(db, buf, buf_len)
 	if code != ok {
 		return code
 	}
-	l := flowsheet.load_text(t, db: database, dir: d, makers: unit_makers()) or {
+	registered := if has { ?flowsheet.Classes(py) } else { none }
+	l := flowsheet.load_text(t,
+		db:      database
+		dir:     d
+		makers:  unit_makers()
+		classes: registered
+	) or {
 		report := flowsheet.Report{
 			...flowsheet.load_failure(err)
 			file: name

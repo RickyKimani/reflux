@@ -50,9 +50,30 @@ def db():
         yield d
 
 
+def gamma_phi(c):
+    """Whether a reference fluid is γ–φ (ABI 2): its equation is a liquid's."""
+    return c["equation"].upper() in _native.LIQUIDS
+
+
 def fluid_of(db, c):
+    if gamma_phi(c):
+        keys = {"NRTL": ("tau_ab", "tau_ba", "alpha"), "UNIQUAC": ("tau_ab", "tau_ba")}
+        pairs = {(p[0], p[1]): dict(zip(keys[c["equation"]], p[2:])) for p in c["pairs"]}
+        return db.fluid(c["equation"], c["names"], kij=c["kij"],
+                        vapour=None if c["vapour"] == "ideal gas" else c["vapour"],
+                        poynting=c["poynting"], henry=c["henry"],
+                        missing="ideal" if c["ideal"] else "refuse", pairs=pairs)
     overrides = {(a, b): value(k) for (a, b), k in zip(c["overrides"], c["ks"])}
     return db.fluid(c["equation"], c["names"], alpha=c["alpha"], kij=c["kij"], overrides=overrides)
+
+
+def test_the_reference_has_abi_2s_fluids(ref):
+    # IF97, γ–φ fluids, two liquids and three phases are all in it.
+    equations = {c["equation"] for c in ref["fluids"]}
+    assert {"IAPWS-95", "IF97", "NRTL", "UNIQUAC"} <= equations
+    flashes = [p for c in ref["fluids"] for p in c["flash"]]
+    assert any(p["n_phases"] == 3 for p in flashes)
+    assert any(p["n_phases"] == 2 and not np.isnan(value(p["liquid2"][0])) for p in flashes)
 
 
 def test_the_text_is_the_v_apis(ref, db):
@@ -78,19 +99,28 @@ def test_properties_are_the_v_apis(ref, db):
                     assert same(r.ln_phi[i], p["ln_phi"]) and r.phase[i] == p["phase"], at
                     checked += 1
     assert checked == len(ref["fluids"]) * 3 * 20
+    # A γ–φ liquid is incompressible: no cv nor w, at a point that's answered.
+    assert any(gamma_phi(c) and p["status"] == 0 and np.isnan(value(p["values"][8]))
+               for c in ref["fluids"] for p in c["props"])
 
 
 def test_vapour_pressures_are_the_v_apis(ref, db):
     checked = 0
     for c in ref["fluids"]:
         with fluid_of(db, c) as f:
+            if gamma_phi(c):
+                # None of the fluid's own: the call is refused (ABI 2).
+                assert c["psat"] == []
+                with pytest.raises(reflux.DataError, match="a vapour pressure needs a pure fluid"):
+                    f.psat(300.0, 0)
+                continue
             for j in range(len(c["names"])):
                 pts = [p for p in c["psat"] if p["component"] == j]
                 r = f.psat(values([p["t"] for p in pts]), j)
                 for i, p in enumerate(pts):
                     assert r.status[i] == p["status"] and same([r.p[i]], [p["p"]])
                     checked += 1
-    assert checked == 4 * sum(len(c["names"]) for c in ref["fluids"])
+    assert checked == 4 * sum(len(c["names"]) for c in ref["fluids"] if not gamma_phi(c))
 
 
 def test_stability_is_the_v_apis(ref, db):
@@ -109,7 +139,7 @@ def test_transport_is_the_v_apis(ref, db):
     checked = 0
     for c in ref["fluids"]:
         with fluid_of(db, c) as f:
-            for label in ("liquid", "vapor"):
+            for label in ("liquid", "vapor", "liquid2"):
                 pts = [p for p in c["transport"] if p["label"] == label]
                 r = f.transport(values([p["t"] for p in pts]), values([p["p"] for p in pts]),
                                 np.array([values(p["z"]) for p in pts]), phase=label)
@@ -119,7 +149,7 @@ def test_transport_is_the_v_apis(ref, db):
                     assert same([getattr(r, n)[i] for n in r.PROPERTIES], p["values"]), at
                     assert r.reason(i) == p["reason"], at
                     checked += 1
-    assert checked == len(ref["fluids"]) * 2 * 20
+    assert checked == len(ref["fluids"]) * 3 * 20
 
 
 def test_every_flash_is_the_v_apis(ref, db):
@@ -136,9 +166,24 @@ def test_every_flash_is_the_v_apis(ref, db):
                     at = f"{c['names']} {spec} point {i}"
                     assert r.status[i] == p["status"] and r.phases[i] == p["n_phases"], at
                     assert same([getattr(r, n)[i] for n in _native.FLASH_VALUES], p["out"]), at
-                    for view, name in ((r.liquid, "liquid"), (r.vapor, "vapor")):
+                    for view, name in ((r.liquid, "liquid"), (r.vapor, "vapor"),
+                                       (r.liquid2, "liquid2")):
                         assert same([view.fraction[i], view.v[i], view.h[i], view.s[i]], p[name]), at
                         assert same(view.x[i], p["x_" + name]), at
                     seen[spec] = seen.get(spec, 0) + (p["status"] == 0)
     # Every flash has answers among them, not only failures.
     assert set(seen) == set(_native.FLASHES) and all(n > 0 for n in seen.values()), seen
+
+
+def test_tv_and_uv_need_f_of_t_v_n(ref, db):
+    # IF97's phases and a γ–φ fluid's have none (ABI 2): the reference has no
+    # TV or UV point for them, and the call is refused as a whole.
+    for c in ref["fluids"]:
+        if c["equation"] != "IF97" and not gamma_phi(c):
+            continue
+        assert not any(p["spec"] in ("tv", "uv") for p in c["flash"])
+        with fluid_of(db, c) as f:
+            z = [1.0 / f.nc] * f.nc
+            for name, call in (("TV", f.flash_tv), ("UV", f.flash_uv)):
+                with pytest.raises(reflux.BadArgument, match=f"a {name} flash needs F\\(T, V, n\\)"):
+                    call(300.0, 1e-3, z)

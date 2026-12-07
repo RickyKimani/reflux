@@ -124,8 +124,89 @@ def test_water_by_iapws95(db):
     assert f.status[0] == reflux.Status.OK and 300.0 < f.t[0] < 373.2
 
 
+def test_water_by_if97(db):
+    # ABI 2 (M5b's D14): IF97's phases, region 4's saturation line (R7-97's
+    # Table 35: 3.53658941e-3 MPa at 300 K), no F(T, V, n) for TV or UV.
+    fl = db.fluid("IF97", ["water"])
+    assert fl.equation == "IF97" and fl.names == ["Water"] and fl.vapour is None
+    assert not fl.kij.any() and "pairs" not in fl.setup
+    sat = fl.psat([300.0, 260.0, 700.0], 0)
+    assert abs(sat.p[0] - 3.53658941e3) <= 1e-5
+    assert sat.status[1:].tolist() == [reflux.Status.BAD_INPUT, reflux.Status.SUPERCRITICAL]
+    assert sat.reason(1).startswith("IF97's saturation line runs from 273.15 K")
+    # Steam at 1 bar and 400 K is region 2's, a vapour.
+    r = fl.props(400.0, 1e5)
+    assert r.phase == reflux.Phase.VAPOR and r.ok
+    with pytest.raises(reflux.BadArgument, match=r"a TV flash needs F\(T, V, n\)"):
+        fl.flash_tv(400.0, 0.03)
+
+
+def test_a_gamma_phi_fluid(db):
+    # ABI 2: a liquid's activity model with a vapour, as a file's [model]
+    # builds it. NRTL's ethanol and water on the ideal gas boil between their
+    # pure ends at one atmosphere, the azeotrope near 351.3 K below both.
+    fl = db.fluid("nrtl", ["ethanol", "water"])
+    assert fl.equation == "NRTL" and fl.vapour == "ideal gas" and fl.solutes == []
+    assert fl.setup["poynting"] is True and not fl.kij.any()
+    pair = fl.setup["liquid_pairs"][0]
+    assert (pair["i"], pair["j"], pair["source"]) == (0, 1, "bank") and "alpha" in pair
+    b = fl.bubble_t(101325.0, [0.3, 0.7])
+    assert b.ok and 351.0 < b.t < 373.15
+    # Its liquid is incompressible: no cv nor w, and no TV flash.
+    liq = fl.props(330.0, 1e5, [0.3, 0.7], root="liquid")
+    assert liq.ok and liq.phase == reflux.Phase.LIQUID and np.isnan(liq.cv) and np.isnan(liq.w)
+    assert np.isfinite(liq.cp) and np.isfinite(liq.mu_jt)
+    with pytest.raises(reflux.BadArgument, match=r"a UV flash needs F\(T, V, n\)"):
+        fl.flash_uv(-2e5, 1e-3, [0.3, 0.7])
+    with pytest.raises(reflux.DataError, match="a vapour pressure needs a pure fluid"):
+        fl.psat(300.0)
+    # A pair given in place of the bank's, and a missing pair ideal.
+    given = {"tau_ab": "3.4578 - 586.081 K / T", "tau_ba": "-0.8009 + 246.18 K / T",
+             "alpha": "0.3"}
+    mine = db.fluid("NRTL", ["ethanol", "water"], pairs={("water", "ethanol"): given})
+    pair = mine.setup["liquid_pairs"][0]
+    assert pair["source"] == "file" and pair["tau_ab"] == given["tau_ba"]
+    ideal = db.fluid("NRTL", ["water", "n-hexane"], missing="ideal")
+    assert ideal.setup["liquid_pairs"][0]["source"] == "ideal"
+    # PR's vapour with its kᵢⱼ, and methane dissolved by Henry's law.
+    gas = db.fluid("UNIQUAC", ["methane", "water"], vapour="PR", henry=["methane"])
+    assert gas.vapour == "PR" and gas.solutes == ["Methane"] and gas.kij[0, 1] != 0
+    assert gas.setup["kij_bank"] == "pr.ipd"
+    # Two liquids: water and 1-butanol at 300 K, the denser by mass liquid2.
+    wb = db.fluid("NRTL", ["water", "1-butanol"])
+    r = wb.flash_pt(300.0, 101325.0, [0.8, 0.2])
+    assert r.ok and r.phases == 2 and r.beta == 0 and not r.vapor.present
+    assert r.liquid2.x[0] > 0.95 and r.liquid.x[1] > 0.3
+    tr = wb.transport(300.0, 101325.0, r.liquid2.x, phase=reflux.Phase.LIQUID2)
+    assert tr.ok[..., :2].all()
+
+
 @pytest.mark.parametrize("args, kwargs, error, message", [
-    (("PRX", ["methane"]), {}, ValueError, "no equation 'PRX': PR, SRK, RK, vdW or IAPWS-95"),
+    (("PRX", ["methane"]), {}, ValueError, "no equation 'PRX': PR, SRK, RK, vdW, IAPWS-95 or IF97, or "
+     "a liquid's NRTL, UNIQUAC, Wilson, UNIFAC, UNIFAC-LLE or UNIFAC-Dortmund"),
+    (("IF97", ["water"]), {"kij": True}, reflux.BadArgument, "IF97 is water's alone, with no kij"),
+    (("PR", ["methane"]), {"vapour": "PR"}, ValueError, "vapour is a γ–φ fluid's"),
+    (("PR", ["methane"]), {"missing": "ideal"}, ValueError, "missing and poynting are a γ–φ"),
+    (("NRTL", ["ethanol", "water"]), {"vapour": "IAPWS-95"}, ValueError, "no vapour 'IAPWS-95'"),
+    (("NRTL", ["ethanol", "water"]), {"kij": True}, reflux.BadArgument,
+     "the vapour is the ideal gas: kij is 0"),
+    (("NRTL", ["ethanol", "water"]), {"missing": "zero"}, ValueError,
+     "missing is 'refuse' or 'ideal'"),
+    (("NRTL", ["ethanol", "water"]), {"alpha": "mathias_copeman"}, ValueError,
+     "alpha is a cubic's"),
+    (("NRTL", ["ethanol", "water"]), {"overrides": {("ethanol", "water"): 0.1}}, ValueError,
+     "overrides are a cubic's kij"),
+    (("NRTL", ["ethanol", "water"]), {"pairs": {("water", "ethanol"): {"tau_ab": "1"}}},
+     ValueError, "has tau_ab, and needs tau_ab, tau_ba, alpha"),
+    (("UNIFAC", ["ethanol", "water"]), {"pairs": {("water", "ethanol"): {}}}, ValueError,
+     "UNIFAC's parameters are its groups'"),
+    (("NRTL", ["ethanol", "water"]),
+     {"pairs": {("water", "ethanol"): {"tau_ab": "1 K", "tau_ba": "1", "alpha": "0.3"}}},
+     reflux.BadArgument, "pair 0: tau_ab = 1 K: "),
+    (("NRTL", ["water", "n-hexane"]), {}, reflux.DataError,
+     "nrtl.ipd doesn't list Water with N-hexane"),
+    (("NRTL", ["ethanol", "water"]), {"henry": ["methane"]}, reflux.BadArgument,
+     r"henry\[0\] is Methane \(74-82-8\), which isn't in the fluid"),
     (("IAPWS-95", ["water"]), {"kij": True}, reflux.BadArgument, "IAPWS-95 is water's alone, with no kij"),
     (("IAPWS-95", ["water"]), {"alpha": "mathias_copeman"}, reflux.BadArgument, "IAPWS-95 has no α"),
     (("IAPWS-95", ["water", "methane"]), {}, reflux.BadArgument, "nc is 1, not 2"),

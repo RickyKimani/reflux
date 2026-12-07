@@ -7,6 +7,7 @@ module capi
 import components
 import math
 import thermo
+import water.if97
 
 // c_string reads a NUL-terminated string out of a buffer. (Each _test.v file
 // is a program of its own.)
@@ -19,7 +20,7 @@ fn c_string(buf []u8) string {
 fn fluid_handle(kind thermo.CubicKind, names []string, opts components.FluidOptions) !(i64, components.Setup) {
 	db := components.load_default()!
 	s := db.setup(kind, names, opts)!
-	return add(FluidItem{s}), s
+	return add(fluid_item(s)), s
 }
 
 // PropsCall is reflux_props' inputs, with counts of 1 or n.
@@ -297,7 +298,7 @@ fn test_vapour_pressure_is_each_compounds_own() {
 fn test_vapour_pressure_by_iapws95() {
 	db := components.load_default()!
 	s := db.iapws95('water')!
-	fl := add(FluidItem{s})
+	fl := add(fluid_item(s))
 	defer {
 		remove(fl) or {}
 	}
@@ -307,4 +308,52 @@ fn test_vapour_pressure_by_iapws95() {
 	assert out[0] == thermo.saturation_pressure(m, 300.0)!
 	assert out[1] == thermo.saturation_pressure(m, 500.0)!
 	assert math.is_nan(out[2]) && math.is_nan(out[3])
+}
+
+// IF97's vapour pressure is region 4's (M5b's D13), by thermo.Saturates:
+// none below 273.15 K, nor at or above Tc.
+fn test_vapour_pressure_by_if97() {
+	db := components.load_default()!
+	s := db.if97('water')!
+	fl := add(fluid_item(s))
+	defer {
+		remove(fl) or {}
+	}
+	code, out, status, why := psat_of(fl, 0, [300.0, 500.0, 260.0, 647.096])
+	assert code == ok && status == [point_ok, point_ok, point_bad_input, point_supercritical], why
+	assert out[0] == if97.psat97(300.0) && out[1] == if97.psat97(500.0)
+	assert math.is_nan(out[2]) && math.is_nan(out[3])
+	assert why.starts_with("IF97's saturation line runs from 273.15 K"), why
+}
+
+// A γ–φ fluid's phases are the V API's, bit for bit; its compounds have no
+// vapour pressure of their own model's to give, so reflux_psat refuses.
+fn test_a_gamma_phi_fluids_phases() {
+	db := components.load_default()!
+	s := db.gamma_phi(['64-17-5', '7732-18-5'], vapour: .pr)!
+	fl := add(fluid_item(s))
+	defer {
+		remove(fl) or {}
+	}
+	z := [0.3, 0.7]
+	for root, rt in {
+		i32(0): thermo.Root.liquid
+		1:      .vapor
+	} {
+		got := call_props(fl, 2, PropsCall{root, 1, [350.0], [1e5], z})
+		assert got.code == ok && got.status == [point_ok], got.reason
+		st := s.fluid.model.phase(350.0, 1e5, z, rt)!
+		pr := s.fluid.props(st)
+		assert got.ln_phi == st.ln_phi && got.out[1] == st.v && got.out[2] == pr.h
+		assert got.phase[0] == i32(place(s.fluid.model.phase_label(st)))
+		// The liquid has no Cv nor speed of sound; the vapour, PR's, has.
+		if rt == .liquid {
+			assert math.is_nan(got.out[8]) && math.is_nan(got.out[9]) && got.out[10] == pr.mu_jt
+		} else {
+			assert got.out[8] == pr.cv && got.out[9] == pr.w
+		}
+	}
+	code, out, status, why := psat_of(fl, 0, [300.0])
+	assert code == data_error && status == [i32(9)] && out == [7.0], why
+	assert why.starts_with('a vapour pressure needs a pure fluid or an equation of state: '), why
 }

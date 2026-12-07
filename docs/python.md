@@ -110,19 +110,23 @@ A `FlashResult` has, for every point:
 
 | Field | What it is |
 |---|---|
-| `beta` | the vapour fraction: in a split, the fraction of the less dense phase; for one phase, 1 if it's labelled vapour and 0 if liquid |
+| `beta` | the vapour fraction: the fraction of the phase labelled vapour, 0 with none (one liquid, or two) |
 | `t`, `p` | T (K) and P (Pa), given or found |
 | `h`, `s`, `v` | the whole's enthalpy (J/mol), entropy (J/(mol·K)) and volume (m³/mol), per mole of feed |
-| `phases` | how many phases: 1 or 2, or 0 without an answer |
-| `liquid`, `vapor` | each phase, as a `PhaseView` |
-| `fraction`, `x` | both phases at once, along an axis indexed by `reflux.Phase`: `LIQUID` (0) then `VAPOR` (1) |
+| `phases` | how many phases: 1, 2 or 3, or 0 without an answer |
+| `liquid`, `vapor`, `liquid2` | each phase, as a `PhaseView` |
+| `fraction`, `x` | every phase at once, along an axis indexed by `reflux.Phase`: `LIQUID` (0), `VAPOR` (1), then `LIQUID2` (2) |
 | `status`, `ok` | each point's `Status`, and where it's `OK` |
 
 A `PhaseView` has `fraction`, its share of the feed's moles; `x`, its mole
 fractions; `v`, `h` and `s` per mole of the phase; and `present`. A phase that
-isn't there is NaN. A single phase sits in its label's place, so a vapour's
+isn't there is NaN. Each phase sits in its label's place, so a vapour's
 composition is always `r.vapor.x`, and a supercritical fluid is labelled by
-its phase identification parameter.
+its phase identification parameter. In a split the less dense phase by mass
+is the vapour, unless the identification parameter calls both phases
+liquid-like: then they're `liquid` and `liquid2`, the denser (M6's D9). Three
+phases are a vapour and two liquids. Before ABI 2 (M10b), two liquids and
+three phases were `MORE_PHASES`.
 
 ```python
 r = fluid.flash_pt([300.0, 450.0], 20e5, [0.5, 0.5])
@@ -319,7 +323,7 @@ one of `reflux.Status`:
 | `BAD_INPUT` (1) | a value it can't use: not finite, T or P ≤ 0, an amount below 0, or none at all |
 | `NO_CONVERGENCE` (2) | an iteration ran out of steps |
 | `NO_VOLUME_ROOT` (3) | no volume root at a state it needed |
-| `MORE_PHASES` (4) | three phases, or two liquids (M6), which the layout of one liquid and one vapour can't hold until ABI 2; or a fourth phase |
+| `MORE_PHASES` (4) | a phase that is itself unstable: a fourth phase, or a third liquid |
 | `PHASES_SWAPPED` (5) | a vapour-fraction flash's phases swapped |
 | `OUTSIDE_ENVELOPE` (6) | there's no such point on the phase envelope |
 | `SUPERCRITICAL` (7) | at or above Tc, where there's no vapour pressure |
@@ -413,6 +417,76 @@ print(w.equation, round(sat.p.item()), round(0.018015268 / sat.liquid.v.item(), 
 
 ```text
 IAPWS-95 2639196 831.313 13.1989
+```
+
+Or by IF97 (M5b), IAPWS's industrial formulation, whose phases have no
+F(T, V, n): it takes every call but `flash_tv` and `flash_uv`, which it
+refuses (`BadArgument`). Its vapour pressure is region 4's, from 273.15 K:
+
+```python
+w97 = db.fluid("IF97", ["water"])
+print(w97.equation, w97.psat([373.15, 500.0], "water").p.round(1))
+```
+
+```text
+IF97 [ 101418.  2638897.8]
+```
+
+### γ–φ fluids
+
+A liquid's activity model with a vapour (M6), as a flowsheet file's
+`[model]` builds one: `"NRTL"`, `"UNIQUAC"`, `"Wilson"`, `"UNIFAC"`,
+`"UNIFAC-LLE"` or `"UNIFAC-Dortmund"` for the equation, on ChemSep's banks
+and tables. Ethanol and water's bubble points at one atmosphere, and the
+first bubble's ethanol, with the azeotrope near 351.3 K:
+
+```python
+eth = db.fluid("NRTL", ["ethanol", "water"])
+b = eth.bubble_t(101325.0, [[0.1, 0.9], [0.5, 0.5], [0.9, 0.1]])
+print(eth.vapour, b.t.round(2))
+print(b.vapor.x[:, 0].round(4))
+pair = eth.setup["liquid_pairs"][0]
+print(pair["tau_ab"], "|", pair["source"], pair["line"])
+```
+
+```text
+ideal gas [359.85 352.98 351.55]
+[0.437  0.6556 0.8963]
+-57.9601 K / (1.98721*T) | bank 191
+```
+
+- `vapour` is `None`, the ideal gas, or a cubic's name, `"PR"` say, whose
+  kᵢⱼ come from its bank with `kij=True` (its default for a cubic vapour).
+- `poynting=False` leaves out the Poynting factor.
+- `henry` names compounds dissolved by Henry's law: a gas in water that
+  IAPWS's guideline covers takes IAPWS's constants (M6).
+- `missing="ideal"` takes a pair the bank lacks as ideal; by default it's
+  refused (`DataError`, naming the pair).
+- `pairs` gives a binary model's pairs in place of the bank's, each solvent
+  pair's parameters as expressions in T, as `[[model.pairs]]` does:
+  `pairs={("water", "ethanol"): {"tau_ab": "3.4578 - 586.081 K / T",
+  "tau_ba": "-0.8009 + 246.18 K / T", "alpha": "0.3"}}`. NRTL's are
+  `tau_ab`, `tau_ba` and `alpha`, UNIQUAC's `tau_ab` and `tau_ba`, Wilson's
+  `lambda_ab` and `lambda_ba`; UNIFAC's are its groups'.
+- `setup` has each compound's `solute`, the vapour's kᵢⱼ as `pairs`, and
+  each solvent pair's parameters as `liquid_pairs`, with where they came
+  from: `"bank"` (with its line), `"file"`, `"ideal"` or `"no_residual"`.
+
+Its liquid is incompressible, so `props` gives it no `cv` nor `w` (NaN, the
+point still `OK`), and it has no F(T, V, n), so no `flash_tv` or `flash_uv`;
+nor a vapour pressure of the fluid's own, so `psat` refuses (`DataError`).
+Two liquids are `liquid` and `liquid2`, the denser by mass, with β = 0:
+
+```python
+wb = db.fluid("NRTL", ["water", "1-butanol"], vapour="PR")
+r = wb.flash_pt(300.0, 101325.0, [0.8, 0.2])
+print(r.phases, r.beta, r.liquid.present, r.liquid2.present)
+print(r.liquid.x.round(4), r.liquid2.x.round(4))
+```
+
+```text
+2 0.0 True True
+[0.5997 0.4003] [0.9943 0.0057]
 ```
 
 ## Closing
@@ -518,8 +592,8 @@ where the fluid is neither, at about 275 to 305 K.
 
 Its tests check that its numbers are the V API's bit for bit, that the T–x–y's
 ends are each compound's saturation and its tie lines close, and that the map
-splits exactly where the feed is unstable. Since M6, 125 of the map's points,
-near the critical point at 225 to 228 K and 73 to 77 bar, are `MORE_PHASES`:
-there the dense vapour is liquid-like by its phase identification parameter,
-so the split is two liquids (M6's D9), which the layout can't hold until ABI 2.
-The figure was drawn before.
+splits exactly where the feed is unstable. 125 of the map's points, near the
+critical point at 225 to 228 K and 73 to 77 bar, are two liquids: there the
+dense vapour is liquid-like by its phase identification parameter (M6's D9),
+so β is 0. From M6 until ABI 2 (M10b) they were `MORE_PHASES`. The figure was
+drawn before M6.

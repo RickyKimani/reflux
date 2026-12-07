@@ -193,7 +193,7 @@ pub fn (c ConversionReactor) calculate_from(fl thermo.Fluid, inlets []flowsheet.
 fn (c ConversionReactor) outcome(fl thermo.Fluid, inlets []flowsheet.Stream, from ?f64) !flowsheet.Outcome {
 	inlet := one_inlet(c.name, fl, inlets, c.species.len)!
 	at := ConversionAt{c, fl, inlet.flows, pressure_out(c.name, inlet, c.drop)!}
-	o := thermal_outcome(c.name, at, inlet, c.thermal, c.t, c.duty, element_rows(c.species),
+	o := thermal_outcome(c.name, at, inlet, c.thermal, c.t, c.duty, kinetics.element_rows(c.species),
 		from)!
 	return flowsheet.Outcome{
 		...o

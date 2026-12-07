@@ -19,10 +19,13 @@ const point_no_value = i32(9)
 const transport_names = ['viscosity', 'conductivity', 'surface_tension']
 const n_transport = transport_names.len
 
-// Labels reflux_transport takes, and the volume root each is had at.
+// Labels reflux_transport takes, each had at its volume root: a liquid's,
+// either liquid's since ABI 2 (M10b's D9), the smallest volume, a vapour's
+// the largest.
 const transport_labels = {
-	i32(0): thermo.PhaseLabel.liquid
-	1:      .vapor
+	liquid:  thermo.PhaseLabel.liquid
+	vapor:   .vapor
+	liquid2: .liquid2
 }
 
 // TransportPoint is one point of reflux_transport: each property's value
@@ -66,7 +69,7 @@ pub fn reflux_transport(fluid i64, label i32, n i64, t &f64, t_len i64, p &f64, 
 	}
 	s := setup_of(fluid) or { return failed(err, buf, buf_len) }
 	lb := transport_labels[label] or {
-		return fail(bad_argument, buf, buf_len, 'no label ${label}: REFLUX_LIQUID (0) or REFLUX_VAPOR (1)')
+		return fail(bad_argument, buf, buf_len, 'no label ${label}: REFLUX_LIQUID (0), REFLUX_VAPOR (1) or REFLUX_LIQUID2 (2)')
 	}
 	pts := check_points(n, [voidptr(t), p, z, out, status], ['t', 'p', 'z', 'out', 'status']) or {
 		return failed(err, buf, buf_len)

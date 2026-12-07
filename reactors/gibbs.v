@@ -98,7 +98,7 @@ pub fn (g Gibbs) calculate_from(fl thermo.Fluid, inlets []flowsheet.Stream, last
 fn (g Gibbs) outcome(fl thermo.Fluid, inlets []flowsheet.Stream, from ?f64) !flowsheet.Outcome {
 	inlet := one_inlet(g.name, fl, inlets, g.species.len)!
 	at := GibbsAt{g, fl, inlet.flows, pressure_out(g.name, inlet, g.drop)!}
-	return thermal_outcome(g.name, at, inlet, g.thermal, g.t, g.duty, element_rows(g.species),
+	return thermal_outcome(g.name, at, inlet, g.thermal, g.t, g.duty, kinetics.element_rows(g.species),
 		from)
 }
 

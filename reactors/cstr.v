@@ -274,6 +274,6 @@ fn (c Cstr) outcome(fl thermo.Fluid, inlets []flowsheet.Stream, from ?flowsheet.
 	return flowsheet.Outcome{
 		outlets:   [outlet]
 		energy:    energy
-		conserved: element_rows(c.k.species)
+		conserved: kinetics.element_rows(c.k.species)
 	}
 }
