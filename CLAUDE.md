@@ -20,11 +20,14 @@ before they're written. He works on Windows with nushell. His Go package
 
 Keep this section current: update it whenever a step is committed.
 
-- **M0 to M4, M10a, M9, M8, M6, M5a, M5b and M7 are done** and merged
-  into `main` (PRs #1 to #8, #10, #11 with #12 for M5b, and #14 for M7),
-  with one fix after M6 (PR #9, below) and CI's 60-minute limit for every
-  job (PR #13). Next, by the owner's choice: M10b, flowsheets from Python.
-  Its plan, `docs/m10b-plan.md`, on branch `m10b-python` (from `main` at
+- **M0 to M4, M10a, M9, M8, M6, M5a, M5b, M7 and M10b are done** and
+  merged into `main` (PRs #1 to #8, #10, #11 with #12 for M5b, #14 for M7
+  and #15 for M10b), with one fix after M6 (PR #9, below) and CI's
+  60-minute limit for every job (PR #13). What's next is the owner's to
+  choose.
+- **M10b (flowsheets from Python) is done,** merged in PR #15 (`cdc96af`,
+  CI passed on the PR, all eight checks), with 0.9.0's entry dated
+  2026-12-08 on `main` for its tag. Its plan, `docs/m10b-plan.md`, on branch `m10b-python` (from `main` at
   `3ffa907`), was approved on 2026-12-01 as drafted: criteria 1–13,
   decisions D1–D13, steps 0–14 in bundles A (0), B (1–5), C (6–9),
   D (10–14), ending in v0.9.0 with ABI 2. It's committed with bundle A.
@@ -33,8 +36,8 @@ Keep this section current: update it whenever a step is committed.
   below), and passed building V from scratch (run 47514463122). Bundle C
   is committed at `1acc7be` (2026-12-07) and pushed; CI passed on it, all
   four jobs (run 47906733774). Bundle D (steps 10–14) and the fallback
-  are committed together (2026-12-08), pushed, and in a PR into `main`
-  (the owner's word: "Commit, push and open PR into main"); below.
+  are committed together at `c4c888d` (2026-12-08), pushed, and merged in
+  PR #15; below.
   - **Bundle A (step 0) is done and committed** (2026-12-02):
     `spike/python_units/` (the callback probe on capi's `gc_threads.h`, a
     prototype flowsheet handle and `python` unit as a library of its own,
@@ -729,7 +732,8 @@ Keep this section current: update it whenever a step is committed.
   v0.2.0 (M10a), tagged on 2026-11-08, v0.3.0 (M9), tagged on 2026-11-15,
   v0.4.0 (M8), tagged on 2026-11-18 at `18eb317`, v0.5.0 (M6), tagged
   on 2026-11-25 at `862cd2c`, v0.6.0 (M5a), tagged on 2026-11-27, and
-  v0.7.0 (M5b) and v0.8.0 (M7), both tagged on 2026-12-01, all on `main`:
+  v0.7.0 (M5b) and v0.8.0 (M7), both tagged on 2026-12-01, and v0.9.0
+  (M10b), dated 2026-12-08, all on `main`:
   source releases, annotated tags, pushed. v0.7.0 came after M7 had moved
   `main` to 0.8.0, so its entry was dated on a commit on top of `main`'s
   last 0.7.0 commit (`90b169d`), tagged there (`b3a1ba3`, the owner's

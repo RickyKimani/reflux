@@ -37,7 +37,7 @@ From 0.2.0 on:
    the entry, and the full check passes. Then it prints the tag command.
 3. Tag on `main`, and push the tag.
 
-## [0.9.0]
+## [0.9.0] — 2026-12-08
 
 Flowsheets from Python: the roadmap's M10b. A flowsheet file, or one built
 from Python objects with the file's own keys, is read, solved, changed by
