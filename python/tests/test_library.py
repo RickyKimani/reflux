@@ -81,6 +81,8 @@ def test_the_codes_are_the_headers():
     for k, name in enumerate(_native.TRANSPORT_VALUES):
         want[f"TRANSPORT_{name.upper()}"] = k
     want["TRANSPORT_VALUES"] = len(_native.TRANSPORT_VALUES)
+    want["STREAM_VALUES"] = _native.STREAM_VALUES
+    want["STREAM_PHASE_VALUES"] = _native.STREAM_PHASE_VALUES
     assert header_defines() == want
 
 

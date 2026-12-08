@@ -954,13 +954,46 @@ fn finite_numbers(a json2.Any, path string) {
 }
 
 // sheet_text is one of the calls that write a flowsheet's text: its report,
-// its file, its inputs (all or by key).
+// its file, its inputs (all or by key), its stream table's layout.
 fn sheet_text(which int, id i64, key &char, out &char, len int, needed &i32, buf &char) i32 {
 	return match which {
 		0 { reflux_flowsheet_report(id, out, len, needed, buf, 256) }
 		1 { reflux_flowsheet_text(id, out, len, needed, buf, 256) }
-		else { reflux_flowsheet_inputs(id, key, out, len, needed, buf, 256) }
+		2 { reflux_flowsheet_inputs(id, key, out, len, needed, buf, 256) }
+		else { reflux_flowsheet_layout(id, out, len, needed, buf, 256) }
 	}
+}
+
+// streamed is a stream table written, at the edge of its room or anywhere,
+// with nothing written past the room given, and no number infinite (NaN is
+// a phase's absence, or a null).
+fn streamed(id i64) i32 {
+	mut buf := []u8{len: 256}
+	mut room := i64(0)
+	reflux_flowsheet_streams(id, unsafe { nil }, 0, &room, &char(buf.data), 256)
+	len := if room > 0 && chance(0.7) {
+		room + pick([i64(-1), 0, 0, 1])
+	} else {
+		pick([i64(0), 1, 64, -1])
+	}
+	mut out := []f64{len: int(math.max(len, 0)) + 1, init: -7.5}
+	mut needed := i64(0)
+	code := reflux_flowsheet_streams(id, if len == 0 && chance(0.5) {
+		unsafe { nil }
+	} else {
+		unsafe { &f64(out.data) }
+	}, len, &needed, &char(buf.data), 256)
+	assert code in sheet_codes, 'streams: code ${code}'
+	assert out[out.len - 1] == -7.5
+	if code != ok {
+		assert c_string(buf) != '', 'streams: code ${code} without a reason'
+		return code
+	}
+	assert needed <= len && needed == room
+	for x in out[..needed] {
+		assert !math.is_inf(x, 0) && x != -7.5, 'streams: ${x}'
+	}
+	return code
 }
 
 // texted is a text call's output, at the edge of its room or anywhere,
@@ -1226,8 +1259,12 @@ fn test_every_flowsheet_function_keeps_its_contract_whatever_its_arguments() {
 				s.solve()
 			}
 			9, 10 {
-				which := rand.intn(3) or { 0 }
+				which := rand.intn(5) or { 0 }
 				id, _ := s.handle()
+				if which == 4 {
+					s.seen['streams ${streamed(id)}']++
+					continue
+				}
 				key := pick(['', 'feed.feed.T', 'unit.nothing.T', 'unit.cooler.parameters.T'])
 				code, _ := texted(which, id, if key == '' { unsafe { nil } } else { &char(key.str) })
 				s.seen['text ${which} ${code}']++

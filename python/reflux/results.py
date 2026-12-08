@@ -27,6 +27,10 @@ VECTORS = ("molar_flows", "mass_flows", "mole_fractions", "mass_fractions")
 PHASE_SCALARS = ("fraction", "H", "S", "V", "viscosity", "thermal_conductivity",
                  "surface_tension")
 
+# Each label's place in reflux_flowsheet_streams' row (reflux.h): liquid,
+# vapour, liquid2, as reflux_flash's.
+PLACES = {"liquid": 0, "vapour": 1, "liquid2": 2}
+
 
 def _number(x):
     """A report's number, or NaN for its null."""
@@ -63,7 +67,9 @@ class Stream:
     """One stream of a solution: its state and flows, as the report gives
     them. T, P, H, S, V and the flows are numbers; molar_flows, mass_flows,
     mole_fractions and mass_fractions arrays by compound; phases each a dict
-    as the report has it, the less dense first."""
+    as the report has it, the less dense first. data is its report's entry;
+    from a solve with report=False, the same but for each phase's
+    transport_notes, which only the report has."""
 
     def __init__(self, entry):
         self.name = entry["name"]
@@ -129,13 +135,68 @@ class Streams(Mapping):
         self.phases = {label: PhaseArrays(label, entries, nc) for label in LABELS}
         self._streams = {e["name"]: Stream(e) for e in entries}
 
+    @classmethod
+    def _of_rows(cls, rows, layout):
+        """The streams from reflux_flowsheet_streams' rows (reflux.h), a
+        solve's without its report: the same doubles as the report's, by
+        slices of one array, each Stream made when it's first asked for."""
+        self = cls.__new__(cls)
+        ends = layout["streams"]
+        self.names = [e["name"] for e in ends]
+        self.components = list(layout["components"])
+        self.from_ = [e["from"] for e in ends]
+        self.to = [e["to"] for e in ends]
+        nc = len(self.components)
+        rows = rows.reshape(len(ends), -1)
+        rows.flags.writeable = False
+        for k, name in enumerate(SCALARS):
+            setattr(self, name, rows[:, k])
+        at = len(SCALARS)
+        for name in VECTORS:
+            setattr(self, name, rows[:, at:at + nc])
+            at += nc
+        self.phases = {}
+        for label in LABELS:
+            base = at + PLACES[label] * (len(PHASE_SCALARS) + nc)
+            ph = PhaseArrays.__new__(PhaseArrays)
+            ph.label = label
+            for k, name in enumerate(PHASE_SCALARS):
+                setattr(ph, name, rows[:, base + k])
+            ph.mole_fractions = rows[:, base + len(PHASE_SCALARS):base + len(PHASE_SCALARS) + nc]
+            self.phases[label] = ph
+        self._streams = {}
+        return self
+
+    def _entry(self, i):
+        """Stream i as its report's entry, but for transport_notes."""
+        e = {"name": self.names[i], "from": self.from_[i], "to": self.to[i]}
+        for k in SCALARS:
+            e[k] = float(getattr(self, k)[i])
+        for k in VECTORS:
+            e[k] = getattr(self, k)[i].tolist()
+        e["phases"] = []
+        for label in LABELS:  # the less dense first, as the report has them
+            ph = self.phases[label]
+            if np.isnan(ph.fraction[i]):
+                continue
+            p = {"phase": label, "fraction": float(ph.fraction[i]),
+                 "mole_fractions": ph.mole_fractions[i].tolist()}
+            for k in PHASE_SCALARS[1:]:
+                x = float(getattr(ph, k)[i])
+                p[k] = None if np.isnan(x) else x
+            e["phases"].append(p)
+        return e
+
     @property
     def F(self):
         """The molar flows, mol/s."""
         return self.molar_flow
 
     def __getitem__(self, name):
-        return self._streams[name]
+        s = self._streams.get(name)
+        if s is None:
+            s = self._streams[name] = Stream(self._entry(self.names.index(name)))
+        return s
 
     def __iter__(self):
         return iter(self.names)
@@ -172,7 +233,11 @@ class Solution:
     """A flowsheet solved (D5): its streams as arrays (Streams), its units'
     results as the report has them, by name, the whole report as a dict
     (report) and as `reflux solve --json` writes it (json), and
-    to_dataframe() for the stream table. SI throughout."""
+    to_dataframe() for the stream table. SI throughout. A solve with
+    report=False has its streams alone (has_report False), the same numbers:
+    its report, units, specs, balance and worst_unit aren't made."""
+
+    has_report = True
 
     def __init__(self, text):
         self.json = text
@@ -185,11 +250,30 @@ class Solution:
         self.worst_unit = report["worst_unit"]
         self.specs = {s["name"]: s for s in report["specs"]}
 
+    @classmethod
+    def _of_streams(cls, streams):
+        """A solve's streams alone, without its report."""
+        self = cls.__new__(cls)
+        self.has_report = False
+        self.status = "solved"
+        self.components = streams.components
+        self.streams = streams
+        return self
+
+    def __getattr__(self, name):
+        # Only for what a solve with report=False hasn't: the report's parts.
+        if name in ("json", "report", "units", "balance", "worst_unit", "specs"):
+            raise AttributeError(f"this solution has its streams alone (solve(report=False)), "
+                                 f"so no {name}: solve(report=True) for its report")
+        raise AttributeError(name)
+
     def to_dataframe(self):
         """The stream table as a pandas.DataFrame: see Streams.to_dataframe."""
         return self.streams.to_dataframe()
 
     def __repr__(self):
+        if not self.has_report:
+            return f"Solution({len(self.streams)} streams, without its report)"
         return f"Solution({len(self.streams)} streams, {len(self.units)} units)"
 
 

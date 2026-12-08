@@ -30,8 +30,11 @@ Keep this section current: update it whenever a step is committed.
   D (10–14), ending in v0.9.0 with ABI 2. It's committed with bundle A.
   Bundle B is committed (`9095ee5`, its CI fix `e230475`) and pushed;
   CI passed on it (run 47039846929). CI's V build was then fixed (`bdc1d88`,
-  below), and passed building V from scratch (run 47514463122). Next:
-  bundle C (steps 6–9), when the owner says.
+  below), and passed building V from scratch (run 47514463122). Bundle C
+  is committed at `1acc7be` (2026-12-07) and pushed; CI passed on it, all
+  four jobs (run 47906733774). Bundle D (steps 10–14) and the fallback
+  are committed together (2026-12-08), pushed, and in a PR into `main`
+  (the owner's word: "Commit, push and open PR into main"); below.
   - **Bundle A (step 0) is done and committed** (2026-12-02):
     `spike/python_units/` (the callback probe on capi's `gc_threads.h`, a
     prototype flowsheet handle and `python` unit as a library of its own,
@@ -75,7 +78,8 @@ Keep this section current: update it whenever a step is committed.
     `Item` holds a flowsheet. Fixed by a smart cast (`thing_n`), checked
     with a copy of v.exe whose stack is 8 MiB; committed at `e230475`,
     and CI passed, all four jobs (run 47039846929).
-  - **Bundle C (steps 6–9) is done, not committed** (2026-12-03 to 12-07):
+  - **Bundle C (steps 6–9) is done, committed at `1acc7be`** (2026-12-03
+    to 12-07; pushed):
     ABI 2 (`REFLUX_ABI_VERSION` 2, the package refuses 1):
     `reflux_fluid_gamma_phi`, `REFLUX_IF97`, the flash's three places
     (liquid, vapour, liquid2), `db.fluid("NRTL", …)`; M10a's 125 refused
@@ -98,6 +102,31 @@ Keep this section current: update it whenever a step is committed.
     alone once fixed; fmt, vet, build and smoke by hand.
     `tools/python.vsh test`'s pytest run passed (192), run `--offline`
     from uv's cache when PyPI didn't resolve.
+  - **Bundle D (steps 10–14) is done and committed** (2026-12-07 to
+    12-08): M10b is finished, its exit review at the end of its plan.
+    `tools/python.vsh` builds the command line alike (`REFLUX_COMMAND`), and
+    `python/tests/test_command_line.py` holds every golden, read and built
+    in Python, the studies, optimisation, fit, two failures and the exit
+    script to `reflux … --json` byte for byte; `capi_reference.v` writes no
+    flowsheets now. The exit script `python/examples/reference_flowsheet.py`
+    and `docs/python.md`'s Flowsheets chapter. Speed (`gen_m10b_bench.py`,
+    `bench_m10b.v`, `benchmarks/m10b.v`; run again on 2026-12-08): a solve
+    20.3 ms in V, 28.5 from Python, 131 by the command line; the loop 1.07×
+    the study from Python. v0.9.0: v.mod, the package, the CHANGELOG entry
+    undated, the fifteen goldens (only the version moved); the gate refuses
+    for tree, branch and date alone. Found: a Python loop over the
+    reformer's PFR was 1.75× its study (its 182 kB report made, copied and
+    parsed every point); and V compiles `'''x'''` to `''` (v-for-go).
+    Planted mistakes 20: 16 caught, 3 after tests were added, 1 explained.
+  - **Then the fallback** (2026-12-08, the owner's "Build the fallback",
+    step 12, committed with bundle D): `solve(report=False)`, the stream table
+    without the report, from `reflux_flowsheet_layout` and
+    `reflux_flowsheet_streams` (rows of doubles, `REFLUX_STREAM_VALUES`,
+    `REFLUX_STREAM_PHASE_VALUES`; ABI still 2) over
+    `Loaded.stream_reports` and `layout()`; the PFR's loop 1.04×. D5
+    amended, approved on 2026-12-08. Planted mistakes 22: 21 caught, 1
+    after a test was added (the layout kept across a reload). The full tcc
+    check passed (459 files); `tools/python.vsh test` passed (232).
   `docs/roadmap.md` has every milestone (M0–M14) and its exit criteria.
   Each milestone's plan, `docs/mN-plan.md`, ends with its exit review, and
   each finished step there has its write-up: the record of what it did.

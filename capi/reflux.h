@@ -431,6 +431,36 @@ int32_t reflux_flowsheet_solve(int64_t flowsheet, int32_t warm, char *err, int32
 int32_t reflux_flowsheet_report(int64_t flowsheet, char *buf, int32_t len, int32_t *needed,
                                 char *err, int32_t err_len);
 
+/* reflux_flowsheet_layout writes the shape of the flowsheet's stream table,
+   which no solve or input changes, as JSON: "components", the compounds as
+   the file names them, and "streams", each one's "name", "from" and "to"
+   (the units at its ends, null for a feed's start or a product's end), in
+   the report's order: the feeds, then each unit's outlets. */
+int32_t reflux_flowsheet_layout(int64_t flowsheet, char *buf, int32_t len, int32_t *needed,
+                                char *err, int32_t err_len);
+
+/* A stream's values in reflux_flowsheet_streams' row, in this order: T (K),
+   P (Pa), β, the molar flow (mol/s), mass flow (kg/s), volume flow (m³/s),
+   and molar H (J/mol), S (J/(mol K)) and V (m³/mol). */
+#define REFLUX_STREAM_VALUES 9
+/* A phase's: its fraction of the stream's moles, its molar H, S and V, its
+   viscosity (Pa s), thermal conductivity (W/(m K)) and surface tension
+   (N/m), NaN where the report has none. */
+#define REFLUX_STREAM_PHASE_VALUES 7
+
+/* reflux_flowsheet_streams writes the last solution's stream table, every
+   number the report's own, without making the rest of the report: for a
+   loop of solves, where a PFR's profile makes each report large (M10b step
+   12). Each stream, in the layout's order, is a row of REFLUX_STREAM_VALUES
+   + 4 * nc + REFLUX_PHASES * (REFLUX_STREAM_PHASE_VALUES + nc) doubles: its
+   values, its molar flows, mass flows, mole fractions and mass fractions,
+   then each place's values and composition, liquid, vapour, liquid2, NaN
+   for a place with no phase. len and *needed count doubles: room for fewer
+   than the table is REFLUX_TOO_SMALL. Before a solve, or after one that
+   failed, it's REFLUX_BAD_ARGUMENT. */
+int32_t reflux_flowsheet_streams(int64_t flowsheet, double *out, int64_t len, int64_t *needed,
+                                 char *err, int32_t err_len);
+
 /* reflux_flowsheet_text writes the flowsheet as a file, which loads to the
    same flowsheet: its tables in a fixed order, its numbers and units as
    given, or as set since, without its comments. */

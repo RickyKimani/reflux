@@ -11,38 +11,7 @@ import pytest
 
 import reflux
 from reflux import flowsheet as fsm
-from support import ROOT
-
-FLOWSHEETS = ROOT / "testdata" / "flowsheets"
-
-
-def goldens():
-    top = FLOWSHEETS / "golden"
-    names = sorted(p.stem for d in (top, top / "reactors", top / "columns") for p in d.glob("*.json"))
-    return [FLOWSHEETS / f"{n}.toml" for n in names]
-
-
-def built(path):
-    """The flowsheet a file holds, built in Python: each of its tables by the
-    builder's method for it, each key a keyword or the dict's."""
-    d = tomllib.loads(path.read_text(encoding="utf-8"))
-    fs = reflux.Flowsheet(dir=path.parent)
-    for kind, table in d.items():
-        if kind == "format":
-            continue
-        if kind in ("components", "transport", "solver", "definitions"):
-            fs.table(kind, None, table)
-        elif kind == "model":
-            fs.model(table)
-        elif kind == "unit":
-            for name, t in table.items():
-                t = dict(t)
-                fs.add(t.pop("type"), name, t)
-        else:
-            method = getattr(fs, kind)
-            for name, t in table.items():
-                method(name, t)
-    return fs
+from support import FLOWSHEETS, ROOT, built, goldens
 
 
 @pytest.mark.parametrize("path", goldens(), ids=lambda p: p.stem)

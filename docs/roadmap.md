@@ -493,6 +493,30 @@ Results match the V API bit for bit.
 Python, sweeps one parameter, and gets the same numbers as the CLI. A unit
 written in Python converges inside a flowsheet.
 
+**M10b is done,** on its branch `m10b-python`, for the release 0.9.0 once
+it merges (its D12). Its plan, with its decisions and the
+criterion-by-criterion exit review, is in [m10b-plan.md](m10b-plan.md), and
+the guide is [python.md](python.md)'s chapter on flowsheets. A flowsheet
+crosses the C API as its file's text (its D2), read by the file's own
+reader with the command line's unit types, and comes back as the command
+line's report, so every unit, key and check the file has, Python has. It
+went further than the list above:
+- studies, optimisations and fits from Python, a file's own or a sweep
+  defined in the script, on the command line's workers;
+- ABI 2: γ–φ fluids, IAPWS-95 and IF97 water, and a flash's second liquid
+  in its own place, so M10a's 125 refused points of its natural gas's map
+  are answered;
+- every golden flowsheet, read from its file or built in Python, held
+  against the command line's report byte for byte, and its failures too;
+- seeded fuzzing of every flowsheet function and the callback, 8 threads on
+  their own flowsheets, and the heap flat over 10,000 loads and solves,
+  which found a closure leak in the tear search, a TOML key that hung V's
+  parser, and a feed with an infinite H passing the balances.
+A Python loop of warm solves over M4's reference flowsheet takes 1.07 times
+the built-in study, against criterion 5's 1.2 ([benchmarks.md](benchmarks.md));
+over a PFR, whose report carries its profile, 1.04 with `solve(report=False)`,
+the stream table without the report, and 1.75 with it.
+
 ### M11 — CAPE-OPEN and FMI
 - reflux as a CAPE-OPEN 1.1 property package, tested inside COCO and
   DWSIM (I3).
@@ -645,7 +669,8 @@ golden flowsheet; a dynamic flash drum step test matches a reference.
     with reflux taking finite-difference Jacobians. A unit that supplies
     its own residuals and Jacobian, from JAX for example, comes later.
   - It's meant for a few custom units, since each evaluation is a Python
-    call. **M10b**
+    call. **M10b** (done: a `reflux.Unit` subclass, a file's `type = "python"`
+    unit, its balances checked as any unit's)
 
 ### H — Analysis
 - H1 Sensitivity analysis: warm starts, parallel cases, derivatives by
@@ -662,7 +687,7 @@ golden flowsheet; a dynamic flash drum step test matches a reference.
 ### I — Interoperability
 - I1 C ABI shared library: zero-copy arrays, vectorised calls. **M10a** (done)
 - I2 Python package (`ctypes` first, wheels later); flowsheet objects. **M10a** (the
-  `ctypes` package, done), **M10b**
+  `ctypes` package, done), **M10b** (flowsheet objects, done); wheels later
 - I3 CAPE-OPEN 1.1 property package; then unit operations; then reflux
   as a host for other vendors' CAPE-OPEN components. **M11**
 - I4 FMI 3.0 export (co-simulation first, model exchange after M13). **M11**

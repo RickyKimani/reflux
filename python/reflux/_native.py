@@ -48,6 +48,11 @@ FLASH_VALUES = ("beta", "t", "p", "h", "s", "v")
 PHASE_VALUES = ("fraction", "v", "h", "s")
 PHASES = 3
 
+# A stream's values in reflux_flowsheet_streams' row, and a phase's, in the
+# order it writes them (REFLUX_STREAM_VALUES, REFLUX_STREAM_PHASE_VALUES).
+STREAM_VALUES = 9
+STREAM_PHASE_VALUES = 7
+
 # reflux_transport's labels, and its values in the order it writes them
 # (REFLUX_TRANSPORT_VISCOSITY...), by reflux.h's names.
 LABELS = {"liquid": 0, "vapor": 1, "liquid2": 2}
@@ -97,6 +102,8 @@ FUNCTIONS = {
                                      *_err]),
     "reflux_flowsheet_solve": (_i32, [_i64, _i32, *_err]),
     "reflux_flowsheet_report": (_i32, [_i64, *_out, *_err]),
+    "reflux_flowsheet_layout": (_i32, [_i64, *_out, *_err]),
+    "reflux_flowsheet_streams": (_i32, [_i64, _doubles, _i64, ctypes.POINTER(_i64), *_err]),
     "reflux_flowsheet_text": (_i32, [_i64, *_out, *_err]),
     "reflux_flowsheet_inputs": (_i32, [_i64, _text, *_out, *_err]),
     "reflux_flowsheet_set": (_i32, [_i64, _texts, _doubles, _i32, *_err]),

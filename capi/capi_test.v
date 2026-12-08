@@ -128,6 +128,8 @@ fn test_the_header_and_the_code_agree() {
 		want['REFLUX_TRANSPORT_' + name.to_upper()] = k
 	}
 	want['REFLUX_TRANSPORT_VALUES'] = n_transport
+	want['REFLUX_STREAM_VALUES'] = stream_values
+	want['REFLUX_STREAM_PHASE_VALUES'] = stream_phase_values
 	assert defines() == want
 	assert reflux_abi_version() == abi_version
 	// Every @[export] in this module is declared, and every declaration

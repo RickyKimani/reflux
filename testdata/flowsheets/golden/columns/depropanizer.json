@@ -1,6 +1,6 @@
 {
   "format": 7,
-  "reflux": "0.8.0",
+  "reflux": "0.9.0",
   "file": "testdata/flowsheets/depropanizer.toml",
   "status": "solved",
   "error": null,

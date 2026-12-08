@@ -224,6 +224,111 @@ pub fn reflux_flowsheet_report(fs i64, out &char, out_len i32, needed &i32, buf 
 	return write_text(report.json(), out, out_len, needed, buf, buf_len)
 }
 
+// What reflux_flowsheet_streams writes of each stream (reflux.h): the
+// stream's own values, and each phase's beside its composition.
+const stream_values = 9
+const stream_phase_values = 7
+
+// stream_width is a stream's row: its values, four values per compound, and
+// each place's values and composition.
+fn stream_width(nc int) int {
+	return stream_values + 4 * nc + n_places * (stream_phase_values + nc)
+}
+
+// or_nan is a report's number, or NaN for its null.
+fn or_nan(x ?f64) f64 {
+	return x or { math.nan() }
+}
+
+// stream_rows is a stream table's numbers, a row each, as reflux.h has
+// them: every one the report's own, NaN for its null and a place with no
+// phase.
+fn stream_rows(streams []flowsheet.StreamReport, nc int) []f64 {
+	w := stream_width(nc)
+	mut out := []f64{len: streams.len * w, init: math.nan()}
+	for i, s in streams {
+		mut k := i * w
+		for x in [s.t, s.p, s.vapour_fraction, s.molar_flow, s.mass_flow, s.volume_flow, s.h, s.s,
+			s.v] {
+			out[k] = x
+			k++
+		}
+		for v in [s.molar_flows, s.mass_flows, s.mole_fractions, s.mass_fractions] {
+			for x in v {
+				out[k] = x
+				k++
+			}
+		}
+		for ph in s.phases {
+			j := match ph.phase {
+				'liquid' { 0 }
+				'vapour' { 1 }
+				else { 2 }
+			}
+			mut at := i * w + stream_values + 4 * nc + j * (stream_phase_values + nc)
+			for x in [ph.fraction, ph.h, ph.s, ph.v, or_nan(ph.viscosity),
+				or_nan(ph.thermal_conductivity), or_nan(ph.surface_tension)] {
+				out[at] = x
+				at++
+			}
+			for x in ph.mole_fractions {
+				out[at] = x
+				at++
+			}
+		}
+	}
+	return out
+}
+
+// reflux_flowsheet_layout writes the shape of the flowsheet's stream table,
+// which no solve or input changes.
+@[export: 'reflux_flowsheet_layout']
+pub fn reflux_flowsheet_layout(fs i64, out &char, out_len i32, needed &i32, buf &char, buf_len i32) i32 {
+	r := enter()
+	defer {
+		leave(r)
+	}
+	mut st := claim(fs) or { return failed(err, buf, buf_len) }
+	defer {
+		release(mut st)
+	}
+	return write_text(json2.encode(st.loaded.layout()), out, out_len, needed, buf, buf_len)
+}
+
+// reflux_flowsheet_streams writes the last solution's stream table as
+// numbers, without the rest of its report (M10b step 12's fallback).
+@[export: 'reflux_flowsheet_streams']
+pub fn reflux_flowsheet_streams(fs i64, out &f64, out_len i64, needed &i64, buf &char, buf_len i32) i32 {
+	r := enter()
+	defer {
+		leave(r)
+	}
+	mut st := claim(fs) or { return failed(err, buf, buf_len) }
+	defer {
+		release(mut st)
+	}
+	if st.failure != none {
+		return fail(bad_argument, buf, buf_len, 'flowsheet ${fs} failed its last solve: its report says why')
+	}
+	sol := st.last or {
+		return fail(bad_argument, buf, buf_len, 'flowsheet ${fs} has no solution: solve it first')
+	}
+	streams := st.loaded.stream_reports(sol)
+	nc := if streams.len > 0 { streams[0].molar_flows.len } else { 0 }
+	n := i64(streams.len) * stream_width(nc)
+	if needed != unsafe { nil } {
+		unsafe {
+			*needed = n
+		}
+	}
+	if out == unsafe { nil } || out_len < n {
+		return fail(too_small, buf, buf_len, 'the stream table takes ${n} numbers, and the room is ${out_len}')
+	}
+	rows := stream_rows(streams, nc)
+	unsafe { vmemcpy(out, rows.data, int(n) * int(sizeof(f64))) }
+	return ok
+}
+
 // reflux_flowsheet_text writes the flowsheet's file as it stands.
 @[export: 'reflux_flowsheet_text']
 pub fn reflux_flowsheet_text(fs i64, out &char, out_len i32, needed &i32, buf &char, buf_len i32) i32 {

@@ -1,33 +1,29 @@
 // capi_reference writes the V API's answers for a reference set of states,
 // for the Python tests to compare with the C API's bit for bit (M10a, D12 and
-// exit criterion 3), and since M10b the reports of flowsheets solved, a
-// study, an optimisation and a fit, by the V API as the command line makes
-// them (M10b's D10). It calls components, thermo and flash directly, never
+// exit criterion 3). It calls components, thermo and flash directly, never
 // capi, and computes each point as reflux.h documents: properties per mole as
 // the extensive ones over Σz, a phase in the place of its label (liquid,
 // vapour, liquid2 since ABI 2), the whole summed over the phases in the
 // flash's order, and an answer that isn't finite as none, but an
-// incompressible liquid's Cv and speed of sound, which it hasn't. tools/python.vsh builds it with the library's compiler and
-// flags, runs it, and points the tests at what it wrote:
+// incompressible liquid's Cv and speed of sound, which it hasn't.
+// tools/python.vsh builds it with the library's compiler and flags, runs it,
+// and points the tests at what it wrote:
 //
 //     v -cc gcc -prod -o capi_reference tools/capi_reference.v
 //     capi_reference reference.json
 //
 // Floats are written as the hex of their bits, so that NaN and -0 compare too.
 // It's never committed: bits differ between compilers and maths libraries.
+// Flowsheets, studies, optimisations and fits are held to the command line
+// itself, built the same way (M10b step 10), not to a copy of it here.
 module main
 
-import columns
 import components
-import fit
 import flash
-import flowsheet
 import math
 import numeric
 import os
-import reactors
 import strings
-import study
 import thermo
 import transport
 
@@ -608,51 +604,6 @@ fn examples_json(db components.Database) !string {
 	return '{"bubble": [\n  ${bubble.join(',\n  ')}],\n "dew": [\n  ${dew.join(',\n  ')}],\n "map": [\n  ${grid.join(',\n  ')}]}'
 }
 
-// unit_makers is the command line's unit types beyond M4's (main.v's).
-fn unit_makers() map[string]flowsheet.Maker {
-	mut makers := reactors.makers()
-	for kind, maker in columns.makers() {
-		makers[kind] = maker
-	}
-	return makers
-}
-
-// flowsheets_json is M10b's references: each golden flowsheet's report, as
-// `reflux solve --json` writes it for the path it's named by, and the
-// reports of methanol_study.toml's study on one worker, series.toml's
-// optimisation `best` on one, and ethylene.toml's fit.
-fn flowsheets_json() !string {
-	root := os.join_path(@VMODROOT, 'testdata', 'flowsheets', 'golden')
-	mut files := []string{}
-	for dir in ['', 'reactors', 'columns'] {
-		for f in os.ls(os.join_path(root, dir))!.sorted() {
-			if f.ends_with('.json') {
-				files << 'testdata/flowsheets/${f.all_before('.json')}.toml'
-			}
-		}
-	}
-	mut reports := []string{}
-	for file in files {
-		l := flowsheet.load(os.join_path(@VMODROOT, file), makers: unit_makers())!
-		r := flowsheet.Report{
-			...l.report(l.solve()!)
-			file: file
-		}
-		reports << '  ${quote(file)}: ${quote(r.json())}'
-	}
-	sf := 'testdata/flowsheets/methanol_study.toml'
-	ls := flowsheet.load(os.join_path(@VMODROOT, sf), makers: unit_makers())!
-	studied := study.run(ls, ls.studies[0], workers: 1).report(sf, ls.specs.map(it.name)).json()
-	of := 'testdata/flowsheets/series.toml'
-	lo := flowsheet.load(os.join_path(@VMODROOT, of), makers: unit_makers())!
-	k := lo.optimizations.map(it.name).index('best')
-	optimum := study.optimize(lo, lo.optimizations[k], workers: 1).report(of, lo.specs.map(it.name)).json()
-	ff := 'testdata/m8_fit/ethylene.toml'
-	fits := flowsheet.load_fits(os.join_path(@VMODROOT, ff))!
-	fitted := fit.run(fits, fits.fits[0]).report(ff, fits).json()
-	return '{"reports": {\n${reports.join(',\n')}},\n "study": ${quote(studied)},\n "optimize": ${quote(optimum)},\n "fit": ${quote(fitted)}}'
-}
-
 fn main() {
 	if os.args.len != 2 {
 		eprintln('usage: capi_reference <file to write>')
@@ -678,12 +629,8 @@ fn main() {
 		eprintln('the exit script: ${err.msg()}')
 		exit(1)
 	}
-	sheets := flowsheets_json() or {
-		eprintln('the flowsheets: ${err.msg()}')
-		exit(1)
-	}
 	how := $if prod { 'prod' } $else { 'debug' }
-	text := '{"built": ${quote(how)}, "fluids": [\n${parts.join(',\n')}\n], "compounds": {${compounds.join(', ')}},\n"examples": ${examples},\n"flowsheets": ${sheets}}\n'
+	text := '{"built": ${quote(how)}, "fluids": [\n${parts.join(',\n')}\n], "compounds": {${compounds.join(', ')}},\n"examples": ${examples}}\n'
 	os.write_file(os.args[1], text) or {
 		eprintln(err.msg())
 		exit(1)

@@ -333,12 +333,7 @@ pub fn version() string {
 
 // report is a solved flowsheet's report.
 pub fn (l Loaded) report(sol Solution) Report {
-	from, to := l.sheet.ends()
-	mut streams := []StreamReport{}
-	for name in l.sheet.stream_order() {
-		streams << stream_report(l.stream_fluid(name), l.stream_transport(name), name, sol.streams[name],
-			end(from, name), end(to, name))
-	}
+	streams := l.stream_reports(sol)
 	mut units := []UnitReport{}
 	for i, p in l.sheet.units {
 		units << UnitReport{
@@ -371,6 +366,46 @@ pub fn (l Loaded) report(sol Solution) Report {
 		specs:      l.spec_reports(sol)
 		models:     l.models.map(NamedModelReport{it.name, it.report})
 		crossings:  sol.crossings.map(CrossingReport{it.stream, it.from, it.to, it.jump})
+	}
+}
+
+// stream_reports is a solution's stream table, as its report has it: the
+// feeds, then each unit's outlets. The C API gives it alone, without the
+// rest of the report (M10b step 12's fallback).
+pub fn (l Loaded) stream_reports(sol Solution) []StreamReport {
+	from, to := l.sheet.ends()
+	mut streams := []StreamReport{}
+	for name in l.sheet.stream_order() {
+		streams << stream_report(l.stream_fluid(name), l.stream_transport(name), name, sol.streams[name],
+			end(from, name), end(to, name))
+	}
+	return streams
+}
+
+// StreamEnds is a stream's name and the units at its ends, as its report
+// gives them.
+pub struct StreamEnds {
+pub:
+	name string
+	from ?string @[json_null] // the unit it leaves, or none for a feed
+	to   ?string @[json_null] // the unit it enters, or none for a product
+}
+
+// Layout is the shape of a flowsheet's stream table, which no solve or
+// input changes: its compounds as the file names them, and its streams in
+// the report's order.
+pub struct Layout {
+pub:
+	components []string
+	streams    []StreamEnds
+}
+
+// layout is the flowsheet's stream table's shape.
+pub fn (l Loaded) layout() Layout {
+	from, to := l.sheet.ends()
+	return Layout{
+		components: l.component_reports().map(it.name)
+		streams:    l.sheet.stream_order().map(StreamEnds{it, end(from, it), end(to, it)})
 	}
 }
 

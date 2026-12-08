@@ -1,8 +1,8 @@
 """Flowsheets from Python (M10b steps 2, 4 and 5): read, solved, their
 results as arrays equal to their reports' numbers, a failure as an exception
 carrying its report, inputs changed by key, warm solves, and studies,
-optimisations and fits. Bit for bit against the V API is
-test_flowsheet_reference.py's, and built in Python test_build.py's."""
+optimisations and fits. Bit for bit against the command line is
+test_command_line.py's, and built in Python test_build.py's."""
 
 import json
 import threading
@@ -269,6 +269,16 @@ def test_a_sweep_is_the_study_the_file_would_hold():
     assert np.array_equal(si.outputs[:, 0], files["T_out"])
 
 
+def test_a_sweep_takes_its_numbers_to_the_bit():
+    # A number crosses as text, its shortest repr, so it reads back to the
+    # same double: 230 + 1/3 needs all 17 digits, and 0.1 + 0.2 isn't 0.3.
+    fs = read("reference.toml")
+    values = [230.0 + 1.0 / 3.0, 230.1 + 0.2]
+    r = fs.sweep({"unit.cooler.outlet_T": values}, {"T": "cold.T"}, workers=1)
+    assert r.inputs[:, 0].tolist() == values
+    assert r.outputs[:, 0].tolist() == values
+
+
 def test_a_point_that_fails_and_one_with_no_value_say_why():
     fs = read("reference.toml")
     r = fs.sweep({"unit.cooler.outlet_T": [230.0, 1.0, 231.0]},
@@ -349,3 +359,83 @@ def test_a_flowsheet_closed_loads_again_cold():
     with fs:
         pass
     assert fs._handle is None
+
+
+@pytest.mark.parametrize("golden", goldens(), ids=lambda p: p.stem)
+def test_a_solve_without_its_report_has_the_reports_streams(golden):
+    # The risk table's fallback for criterion 5: the stream table straight
+    # from the solution, the report's own doubles, every one, NaN where the
+    # report has null or no phase.
+    want = json.loads(golden.read_text(encoding="utf-8"))
+    path = ROOT / want["file"]
+    fs = reflux.read_text(path.read_text(encoding="utf-8"), dir=path.parent, file=want["file"])
+    full = fs.solve(warm=False)
+    bare = fs.solve(warm=False, report=False)
+    assert full.has_report and not bare.has_report and bare.status == "solved"
+    a, b = full.streams, bare.streams
+    assert b.names == a.names and b.from_ == a.from_ and b.to == a.to
+    assert b.components == a.components == bare.components
+    for k in results.SCALARS + results.VECTORS:
+        assert np.array_equal(getattr(b, k), getattr(a, k)), k
+        assert not getattr(b, k).flags.writeable, k
+    for label in results.LABELS:
+        for k in results.PHASE_SCALARS + ("mole_fractions",):
+            assert np.array_equal(getattr(b.phases[label], k), getattr(a.phases[label], k),
+                                  equal_nan=True), (label, k)
+    # Each stream is its report's entry but for transport_notes, which only
+    # the report has; phases in the report's order.
+    for e in full.report["streams"]:
+        e = dict(e, phases=[{k: v for k, v in p.items() if k != "transport_notes"} for p in e["phases"]])
+        assert b[e["name"]].data == e, e["name"]
+        assert b[e["name"]] is b[e["name"]]
+    assert list(b) == a.names and len(b) == len(a)
+    assert bare.to_dataframe().equals(full.to_dataframe())
+    fs.close()
+
+
+def test_a_solution_without_its_report_says_so():
+    fs = read("reference.toml")
+    sol = fs.solve(report=False)
+    for name in ("json", "report", "units", "balance", "worst_unit", "specs"):
+        with pytest.raises(AttributeError, match=f"no {name}: solve.report=True"):
+            getattr(sol, name)
+    with pytest.raises(AttributeError):
+        sol.nothing
+    assert repr(sol) == "Solution(11 streams, without its report)"
+    # A failed solve raises with its report, whatever was asked.
+    fs.set({"unit.cooler.outlet_T": 1.0})
+    with pytest.raises(reflux.SolveError) as e:
+        fs.solve(report=False)
+    assert e.value.kind == "flash_failed" and e.value.report["status"] == "failed"
+
+
+def test_a_loop_without_reports_is_the_loop_with_them():
+    # Warm solves give the same bits whether or not each makes its report,
+    # and the layout follows a flowsheet loaded again after close.
+    with_ = reflux.read_text(DIRECT, dir=FLOWSHEETS)
+    bare = reflux.read_text(DIRECT, dir=FLOWSHEETS)
+    for t in np.arange(220.0, 232.0, 1.0):
+        with_.set({"unit.cooler.outlet_T": t})
+        bare.set({"unit.cooler.outlet_T": t})
+        w, b = with_.solve(), bare.solve(report=False)
+        assert np.array_equal(w.streams.molar_flows, b.streams.molar_flows)
+        assert np.array_equal(w.streams.H, b.streams.H)
+    bare.close()
+    again = bare.solve(report=False)
+    assert again.streams.names == w.streams.names
+
+
+def test_a_flowsheet_built_on_solves_without_its_report_in_its_new_layout():
+    # A unit added loads the flowsheet again, with a stream table of another
+    # shape: the layout kept for the old handle mustn't serve the new one.
+    plant = reflux.Flowsheet(["methane", "ethane", "propane"], model="PR")
+    plant.feed("feed", T="300 K", P="30 bar", flow="100 mol/s",
+               mole_fractions={"methane": 0.8, "ethane": 0.15, "propane": 0.05})
+    plant.add("heater", "cooler", in_="feed", out="cold", outlet_T="200 K")
+    assert plant.solve(report=False).streams.names == ["feed", "cold"]
+    plant.add("flash_drum", "drum", in_="cold", vapour="gas", liquid="liquid", duty="0 W")
+    bare = plant.solve(report=False).streams
+    full = plant.solve(warm=False).streams
+    assert bare.names == full.names == ["feed", "cold", "gas", "liquid"]
+    assert bare.to == full.to and np.array_equal(bare.molar_flows, full.molar_flows)
+    plant.close()

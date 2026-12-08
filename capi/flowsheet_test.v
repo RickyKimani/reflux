@@ -231,8 +231,123 @@ fn test_a_report_needs_a_solve() {
 	free(a.id)
 }
 
-// The study whose points a warm loop follows: the reference flowsheet's
-// cooler from 220 to 231 K, in chunks of 4.
+// stream_table is reflux_flowsheet_streams' table, called twice as
+// reflux.h says: first for its size, then with that room.
+fn stream_table(id i64) ![]f64 {
+	mut needed := i64(-1)
+	mut reason := []u8{len: 4096}
+	code := reflux_flowsheet_streams(id, unsafe { nil }, 0, &needed, &char(reason.data), 4096)
+	if code != too_small {
+		return error('code ${code}: ${c_string(reason)}')
+	}
+	mut out := []f64{len: int(needed), init: -7.0}
+	again := reflux_flowsheet_streams(id, out.data, needed, unsafe { nil }, &char(reason.data),
+		4096)
+	if again != ok {
+		return error('code ${again}: ${c_string(reason)}')
+	}
+	return out
+}
+
+// same is a and b as the same double, NaN for none.
+fn same(a f64, b ?f64) bool {
+	x := b or { return math.is_nan(a) }
+	return a == x && math.signbit(a) == math.signbit(x)
+}
+
+fn test_every_goldens_stream_table_is_its_reports() {
+	for g in goldens() {
+		file := json2.decode[flowsheet.Report](os.read_file(g)!)!.file
+		path := os.join_path(@VMODROOT, file)
+		l := flowsheet.load(path, makers: unit_makers())!
+		want := l.report(l.solve()!)
+		a := load(os.read_file(path)!, file)
+		code, reason := solve(a.id, 0)
+		assert code == ok, '${file}: ${reason}'
+		// The layout is the report's compounds and streams, ends and all.
+		layout := json2.decode[flowsheet.Layout](text_of(fn [a] (o &char, l i32, n &i32, b &char, bl i32) i32 {
+			return reflux_flowsheet_layout(a.id, o, l, n, b, bl)
+		})!)!
+		assert layout.components == want.components.map(it.name), file
+		assert layout.streams.map(it.name) == want.streams.map(it.name), file
+		assert layout.streams.map(it.from or { '-' }) == want.streams.map(it.from or { '-' }), file
+		assert layout.streams.map(it.to or { '-' }) == want.streams.map(it.to or { '-' }), file
+		// Each row is its stream's report, every number the same double, in
+		// reflux.h's order, a place with no phase NaN.
+		nc := want.components.len
+		w := stream_values + 4 * nc + n_places * (stream_phase_values + nc)
+		rows := stream_table(a.id)!
+		assert rows.len == want.streams.len * w, file
+		for i, s in want.streams {
+			row := rows[i * w..(i + 1) * w]
+			mut values := [s.t, s.p, s.vapour_fraction, s.molar_flow, s.mass_flow, s.volume_flow,
+				s.h, s.s, s.v]
+			values << s.molar_flows
+			values << s.mass_flows
+			values << s.mole_fractions
+			values << s.mass_fractions
+			for k, x in values {
+				assert same(row[k], x), '${file} ${s.name} ${k}'
+			}
+			for j, label in ['liquid', 'vapour', 'liquid2'] {
+				at := values.len + j * (stream_phase_values + nc)
+				place := row[at..at + stream_phase_values + nc]
+				phases := s.phases.filter(it.phase == label)
+				if phases.len == 0 {
+					assert place.all(math.is_nan(it)), '${file} ${s.name} ${label}'
+					continue
+				}
+				ph := phases[0]
+				for k, x in [?f64(ph.fraction), ?f64(ph.h), ?f64(ph.s), ?f64(ph.v), ph.viscosity,
+					ph.thermal_conductivity, ph.surface_tension] {
+					assert same(place[k], x), '${file} ${s.name} ${label} ${k}'
+				}
+				for c, x in ph.mole_fractions {
+					assert same(place[stream_phase_values + c], x), '${file} ${s.name} ${label}'
+				}
+			}
+		}
+		free(a.id)
+	}
+}
+
+fn test_a_stream_table_needs_a_solution_and_room() {
+	a := load(reference, '')
+	mut reason := []u8{len: 4096}
+	mut needed := i64(-1)
+	mut room := []f64{len: 4096}
+	// The layout is there before a solve; the table isn't.
+	assert text_of(fn [a] (o &char, l i32, n &i32, b &char, bl i32) i32 {
+		return reflux_flowsheet_layout(a.id, o, l, n, b, bl)
+	})!.contains('"name":"gas","from":"drum","to":null')
+	assert reflux_flowsheet_streams(a.id, room.data, room.len, &needed, &char(reason.data),
+		4096) == bad_argument
+	assert c_string(reason).contains('solve it first') && needed == -1
+	code, _ := solve(a.id, 0)
+	assert code == ok
+	// One double short is too small, nothing written; then it fits.
+	reflux_flowsheet_streams(a.id, unsafe { nil }, 0, &needed, &char(reason.data), 4096)
+	n := int(needed)
+	assert n == 11 * (9 + 4 * 5 + 3 * (7 + 5)), '${n}'
+	room = []f64{len: n, init: -7.0}
+	assert reflux_flowsheet_streams(a.id, room.data, n - 1, &needed, &char(reason.data),
+		4096) == too_small
+	assert c_string(reason).contains('takes ${n} numbers') && room.all(it == -7.0)
+	assert reflux_flowsheet_streams(a.id, room.data, n, unsafe { nil }, &char(reason.data),
+		4096) == ok
+	assert !room.any(it == -7.0)
+	// After a failed solve, the table is refused: its report says why.
+	set(a.id, 'unit.cooler.outlet_T', 1.0)
+	code2, _ := solve(a.id, 0)
+	assert code2 == flowsheet_error
+	assert reflux_flowsheet_streams(a.id, room.data, n, &needed, &char(reason.data), 4096) == bad_argument
+	assert c_string(reason).contains('failed its last solve')
+	// A handle that isn't one, and a database's, are refused as ever.
+	assert reflux_flowsheet_streams(987654321, room.data, n, &needed, &char(reason.data),
+		4096) == bad_handle
+	free(a.id)
+}
+
 // The study whose points a warm loop follows: the reference flowsheet by
 // direct substitution, whose tears start from a warm start's (with Wegstein
 // they start cold, M8's D6, and a warm solve is a cold one to the bit), its

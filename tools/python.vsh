@@ -145,6 +145,19 @@ match command {
 		reference := join_path(ref_dir, 'reference.json')
 		run([$if windows { exe + '.exe' } $else { exe }, reference])
 		setenv('REFLUX_REFERENCE', reference, true)
+		// M10b step 10: the command line itself, built as the library is, for
+		// test_command_line.py to hold every golden flowsheet's report, a
+		// study's, an optimisation's and a fit's, and the exit script's, to
+		// `reflux solve --json` and the others bit for bit.
+		command_exe := join_path(ref_dir, 'reflux')
+		mut command_cmd := ['v', '-cc', 'gcc', '-nocache', '-W']
+		command_cmd << no_contraction
+		if prod {
+			command_cmd << '-prod'
+		}
+		command_cmd << ['-o', command_exe, '.']
+		run(command_cmd)
+		setenv('REFLUX_COMMAND', $if windows { command_exe + '.exe' } $else { command_exe }, true)
 		mut cmd := ['uv', 'run', '--no-project']
 		i := args.index('--python')
 		if i >= 0 {

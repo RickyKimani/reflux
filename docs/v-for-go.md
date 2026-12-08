@@ -1100,6 +1100,15 @@ which they are by name. In V:
   `''`. [release/release.v](../release/release.v) checks that a version's parts
   are digits itself.
 
+**Multi-line text: a plain literal, never `'''`.** Go writes multi-line text
+in backquotes. V's `'...'`, `"..."` and raw `r'...'` may all run over
+lines, the newlines kept, and the first two still interpolate. There are no
+triple quotes, and V 0.5.2 doesn't refuse them: `t := '''x'''` compiles under
+`-W`, and `t` is `''`, the `x` dropped without a word (probed). A Python
+habit turns a whole block of text into nothing, so a test of text built so
+should check what it holds, as `benchmarks/m10b_test.v` checks the study's
+text.
+
 **`strings.levenshtein_distance(a, b)`** is in V's standard library, while
 Go's has no edit distance. It counts bytes, not runes, so dropping the
 two-byte `°` from `°C` is two edits. `quantity` and `components` use it

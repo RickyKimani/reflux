@@ -14,8 +14,13 @@ in [roadmap.md](roadmap.md), M10a's plan in [m10a-plan.md](m10a-plan.md).
 Status: **approved** by the owner on 2026-12-01, as drafted: exit criteria
 1–13, decisions D1–D13 and steps 0–14 in bundles A to D. Bundle A (step 0)
 is done and committed: callbacks into Python pass on Windows and Linux,
-and it amends D8, approved on 2026-12-02. Bundle B (steps 1 to 5) is done,
-not committed, and amends D3 and D7, approved on 2026-12-02.
+and it amends D8, approved on 2026-12-02. Bundle B (steps 1 to 5) is done
+and committed, and amends D3 and D7, approved on 2026-12-02. Bundle C
+(steps 6 to 9) is done and committed, D11 decided. Bundle D (steps 10 to
+14) is done, not committed: M10b is finished, its exit review at the end.
+Then the risk table's fallback, at the owner's word, in step 12: a PFR's
+loop within criterion 5 by `solve(report=False)`, D5 amended, approved
+on 2026-12-08.
 
 ## Goal
 
@@ -183,7 +188,7 @@ Python tests against the library in the gcc jobs, on Windows and Linux.
 | D2 | What crosses | A flowsheet crosses as file text, format 7 (D11), loaded by `flowsheet.load_text` with the command line's makers. Results cross as the report's JSON for a solve, and as arrays for a study's points. No unit, stream or spec has a C type. | Every unit type, key and check the file has, Python has, with nothing to keep in step but the format, which is versioned. |
 | D3 | The Python API | `reflux.read(path)` or `reflux.Flowsheet(components=..., model=...)`, built with `.feed(name, **keys)`, `.add(kind, name, **keys)` and the file's other tables (`.spec`, `.study`, `.optimize`, `.fit`, `.model`, `.reactions`), each keyword the file's own key, each value a number in SI or a string with its unit (`"320 K"`), as the file takes. `.to_toml()` gives the text; `.solve()` loads it the first time. The file's documentation is the API's.<br><br>**Amended in step 3,** approved on 2026-12-02. Each value is as the file takes it: a quantity a string with its unit (`"320 K"`), a pure number a number. The file refuses a bare number for a quantity ("it needs a unit, as a string"), so a number in SI isn't one; `set()` and `sweep()` take numbers in SI (`sweep` writes each with its input's SI unit). A key that's Python's own word takes a trailing `_` (`in_`, `from_`), and a dict before the keywords gives any key; `table(kind, name, ...)` adds any table, and each kind has its method, `components` the constructor's. Reactions are `.site`, `.reaction` and `.definitions`, the file's tables. A flowsheet read from a file has its file's tables: its structure isn't built on. | One vocabulary for the file and the script, so `docs/flowsheet-format.md` serves both, and units of measure stay reflux's own (M4, M9).<br><br>The amendment: an SI number would need the builder to know each key's dimension, which only the file's reader knows; and a unit in the text is what the file's own rule asks for. |
 | D4 | A loaded flowsheet | A handle (M10a's D4) to a `Loaded` and its last solution. `solve(warm=True)` starts from the last solution where there is one (M8's D6); `warm=False`, or a changed structure, starts cold. A handle is used by one thread at a time, behind its own lock; flowsheets on different threads don't share. | Warm solves are what make a Python loop as fast as a study (criterion 5); a lock per handle makes misuse an error, not a race. |
-| D5 | Results | A `Solution` with `streams` (a dict of NumPy arrays by stream: T, P, F, H, S, V, molar flows by compound, each phase's fraction and composition, in the report's order), `units` (each unit's results as the report has them), `report` (the whole report as a dict) and `to_dataframe()`. A failure raises `reflux.SolveError` carrying the failure report. SI throughout. | The report is the one struct every result comes from (M4), so Python gets what the command line writes, arranged for NumPy. |
+| D5 | Results | A `Solution` with `streams` (a dict of NumPy arrays by stream: T, P, F, H, S, V, molar flows by compound, each phase's fraction and composition, in the report's order), `units` (each unit's results as the report has them), `report` (the whole report as a dict) and `to_dataframe()`. A failure raises `reflux.SolveError` carrying the failure report. SI throughout.<br><br>**Amended in step 12,** at the owner's word to build the risk table's fallback, approved on 2026-12-08: `solve(report=False)` gives a `Solution` with its `streams` alone (`has_report` False), read from `reflux_flowsheet_layout` (the compounds, and each stream's name and ends, as JSON) and `reflux_flowsheet_streams` (the last solution's stream table, a row of doubles a stream), without the report made; its `units`, `report`, `json`, `balance`, `worst_unit` and `specs` refuse with why, and a stream's `data` is its report entry but for each phase's `transport_notes`. `solve()` is unchanged. Both are new within ABI 2, which no release has had. | The report is the one struct every result comes from (M4), so Python gets what the command line writes, arranged for NumPy.<br><br>The amendment: a PFR's report carries its profile, and a loop that makes, copies and parses it every point missed criterion 5 (1.71). The rows are `Loaded.stream_reports`, the report's own entries, so the numbers are still the report's. |
 | D6 | Changing inputs | `inputs()` lists `Loaded.input`'s keys, values and units; `set({key: value})` is `Loaded.with`, one remake for all the keys; `get(key)`. A structural change (a unit added) means building the flowsheet again. | M8's D4 already remakes a unit to the bit; nothing new in V. |
 | D7 | Studies, optimisations, fits | `run_study(name)`, `optimize(name)` and `fit(name)` run a file's own; `study(inputs={key: values}, outputs=[expressions], workers=N)` runs one defined in the script, by `study.run`. A study's points come back as arrays with a status per point (M8's D9), not as a report each.<br><br>**Amended in step 5,** approved on 2026-12-02: the names. D3's `.study`, `.optimize` and `.fit` add a file's tables, so running is `run_study(name)`, `run_optimize(name)` and `run_fit(name)`, a file's own (its only one for no name), and `sweep(vary={key: values}, report={name: expression}, workers=N)` runs one defined in the script; `reflux.fit(path)` runs a fit file's. A script's study crosses as the text of a `[study.NAME]` table, read against the loaded flowsheet by the file's own study reader (D2). Each result keeps its report, `reflux study --json`'s and the others', as text and parsed. | Inside the library, M8's warm starts and workers serve Python as they serve the command line.<br><br>The amendment: one name can't both add a table and run one. |
 | D8 | Python units | A file's `type = "python"` unit (format 7) names the Python class registered with the flowsheet; the C API's maker for it calls a callback (a C function pointer from `ctypes`) with each inlet's molar flows, T, P, H and phases, and takes each outlet's molar flows and two values of its state (T and P, or H and P), plus a duty and any warnings. reflux flashes the outlets and checks the unit's balances, on its elements if it says it reacts. A Python exception becomes the unit's failure with its traceback; nothing a callback returns can reach a panic. The command line refuses the file, saying a Python unit needs the package. The V side holds the callback in a struct with a method, never a closure (V never frees closures).<br><br>**Amended in step 0,** approved on 2026-12-02. A duty the callback leaves out (NaN) is the one the unit's energy balance closes on, ΣF·H out less ΣF·H in; a duty it gives is checked against that balance, as any unit's. An outlet whose molar flows are an inlet's, bit for bit, is flashed on that inlet's composition, as the built-in units flash theirs; any other on its flows normalised. | The probe: callbacks work on V's threads and re-enter safely. A black box with streams in and out is the roadmap's G7; a unit with its own Jacobian comes with M13's equation-oriented solve.<br><br>The amendment: a unit that sets its outlet by T and P can't know its duty without a flash of its own, which the prototype unit didn't have. Flashed on its flows, a unit doing the cooler's work is 33 numbers of the report off the heater's (3.3e-15 at most); on its inlet's composition, none (step 0). |
@@ -578,7 +583,8 @@ builds ethane_propane.toml's fit so and gets the file's report.
 as text, the V API's report byte for byte; an optimisation and a fit the
 same; a text with no study, one with a flowsheet's table and one naming no
 input each refused. In Python
-([test_flowsheet_reference.py](../python/tests/test_flowsheet_reference.py)),
+(`test_flowsheet_reference.py`, step 10's
+[test_command_line.py](../python/tests/test_command_line.py) since),
 every golden's report, the study on 1, 2 and 4 workers, the optimisation on
 1 and 3 and the fit, each the V reference's bit for bit; a sweep of 4
 chunks on 1, 2 and 8 workers, the same report to the byte (methanol's study
@@ -954,29 +960,266 @@ and the reference, then stopped where uv couldn't reach PyPI; its pytest
 run, `--offline` from uv's cache, passed (192, the heap's 10,000 loads and
 the install among them).
 
-### 10. The command line's bits
+### 10. The command line's bits — done
 `tools/python.vsh` builds the command line with the library's compiler and
 flags; the Python tests compare every golden's report, M8's studies,
 optimisations and fits, and the exit script's numbers bit for bit.
 
-### 11. The exit script and the docs
+**Built.** `tools/python.vsh test` builds `reflux` itself, gcc
+`-nocache -W -ffp-contract=off` and `-prod` as the library is, into its
+temporary folder, and points `REFLUX_COMMAND` at it (3 min 17 s here).
+`python/tests/test_command_line.py` (it was `test_flowsheet_reference.py`)
+runs it as a process from the source root, `reflux … --json OUT`, and
+compares what it wrote, byte for byte:
+- every golden flowsheet (15), read from its file through the library and
+  built from Python objects (`support.built`, named as the command line
+  names the file), each cold solve's report;
+- `methanol_study.toml`'s study, from Python on 1, 2 and 4 workers, against
+  `reflux study --workers 1`;
+- `series.toml`'s optimisation `best` on 1 and 3 workers;
+- `ethylene.toml`'s fit, through its text and by `reflux.fit` (which names
+  the path it's given, the rest the same);
+- two failures, carried by the exception against `reflux solve`'s exit 1
+  and its JSON: a file refused (`outlet_T = "230 bar"`, `LoadError`) and a
+  solve that stops at two passes (`SolveError`, `no_convergence`), each
+  written outside the tree and named by its whole path;
+- the exit script's solve and sweep (step 11).
+
+`tools/capi_reference.v` no longer writes flowsheets' reports: its copy of
+what `main.v` does (`flowsheets_json`, its own `unit_makers`) is gone, so
+the command line's own path, its options and makers included, is what's
+held. `goldens()` and `built()` moved from `test_build.py` to
+`support.py`, `built` taking the file's name.
+
+**Measured.** All 24 of the file's tests pass; none needed a tolerance.
+
+### 11. The exit script and the docs — done
 `python/examples/reference_flowsheet.py`, notebook-style (`# %%` cells): M4's
 reference flowsheet built in Python, solved, one input swept, a plot, and the
 command line's numbers; `docs/python.md`'s flowsheet chapters, each example
 run in CI.
 
-### 12. Speed
+**Built.** `python/examples/reference_flowsheet.py`, four cells: the
+flowsheet from Python objects (`build()`, each table of `reference.toml` by
+its method), its solve and stream table, a sweep of the cooler's outlet T
+from 210 to 250 K in 17 points (each T exact in binary), and a plot of the
+drums' flows and the cooler's duty (`docs/images/reference-flowsheet.png`).
+It runs as a script, its figure named on the command line (a name ending
+`.png`, `.svg` or `.pdf`, so an editor's own arguments aren't taken for
+one). `docs/python.md` gains a chapter, Flowsheets, with Results, Building
+one in Python, Failures, Changing inputs, Studies, Optimisations and fits,
+and Units written in Python, each example run by `test_docs.py` (which now
+runs the page from the source root, its examples reading files by paths
+from there); its opening, Closing (a flowsheet's handle), Threads (one
+thread at a time on a flowsheet, `Busy`; flowsheets on threads of their
+own) and the exit scripts.
+
+**Tests.** `python/tests/test_reference_flowsheet.py`: the script runs and
+prints its stream table, its 17 points solved, and a PNG of 1210 × 462; its
+flowsheet's inputs are `reference.toml`'s, value and unit, and its text reads
+back to itself; at every point what leaves is the feed's 100 mol/s, to the
+tears' tolerance (8.4e-13 measured); colder, the cooler takes more heat,
+less leaves as gas and more goes back. `test_command_line.py`: its solve is
+`reflux solve reference.toml`'s and its sweep `reflux study`'s on the same
+flowsheet with a `[study.sweep]` table, byte for byte with the file's name
+left out.
+
+**Found.** The sweep's 230 K point is the cold solve's to the bit, and every
+point takes four passes: M4's units have no warm start (only the reactors
+and the column do), and with Wegstein's method a point's tears start cold
+(M8's D6), so each point is its cold solve. The test holds it so. NumPy
+prints the gas's flows in scientific notation (they span more than 10³), so
+the page prints them as a list; every number
+on the page is rounded, so it reads the same on both OSes.
+
+### 12. Speed — done
 `tools/gen_m10b_bench.py`, `testdata/m10b_bench.json`, `benchmarks/m10b.v`
 and its part of `docs/benchmarks.md` (criterion 12).
 
-### 13. Release v0.9.0
+**Built.** [tools/bench_m10b.v](../tools/bench_m10b.v), V's side: the text
+timed (`--text`, reference.toml at format 3 with a 50-point study of the
+cooler's outlet T, 210 to 259 K), its build, and n cold solves with their
+reports or n runs of the study, each after one untimed.
+[tools/gen_m10b_bench.py](../tools/gen_m10b_bench.py) builds the library,
+the bench and the command line alike (gcc `-prod`, `-ffp-contract=off`),
+then times in 8 rounds, each kind in turn: a cold solve in V, from Python
+and by `reflux solve --json`; the study in V, from Python (`run_study`) and
+as a Python loop of `set()` and a warm `solve()`, with each solve's
+report and without; the reformer's PFR over 20 points of its feed's T, a
+sweep from Python and the loop both ways; and a cold solve from Python with
+the cooler the heater and a `reflux.Unit` doing its work, counting its
+calls and the time inside them. [benchmarks/m10b.v](../benchmarks/m10b.v)
+reads the fixture and writes "Flowsheets from Python" in
+[benchmarks.md](benchmarks.md); `tools/benchmarks.vsh` adds it.
+
+**Measured** (the laptop, 2026-12-08, run again with the fallback; the
+first run, on 2026-12-07, had every time about 1.6 times these, the
+laptop's power state, and the same ratios to 0.01):
+
+| | |
+|---|---|
+| a cold solve and its report, in V | 20.3 ms |
+| the same from Python, parsed into a `Solution` | 28.5 ms |
+| `reflux solve --json`, a process | 131 ms |
+| the study, 50 points on one worker, in V | 1.02 s |
+| the same from Python | 1.32 s |
+| a Python loop of `set()` and a warm `solve()` | 1.42 s: 1.07 times the study from Python |
+| the same, `solve(report=False)` | 1.34 s: 1.01 times |
+| the reformer's PFR, 20 points, a sweep from Python | 246 ms |
+| its Python loop | 431 ms: 1.75 times |
+| the same, `solve(report=False)` | 255 ms: 1.04 times |
+| a Python unit doing the heater's work | the heater's bits, 4 calls a solve, 10.2 µs inside each |
+
+What Python adds to a solve is mostly V's code running slower inside the
+library in a Python process (M10a's finding, carried forward from its step
+7): the study, whose points never cross, is 1.30 times V's from Python, a
+solve 1.41 times. A call's cost through a Python unit is below what a whole
+solve resolves: the two medians differ by 0.59 ms a solve, inside the
+heater's own spread (a middle half of 3.4 ms); step 0 timed the crossing
+alone, 3.8 µs.
+
+**Tests** ([benchmarks/m10b_test.v](../benchmarks/m10b_test.v), 5):
+everything timed, the Python unit with the heater's bits and calls
+counted; the loops within criterion 5's 1.2, the median of each round's
+ratio (the reference's with reports and without, the PFR's without); the
+text timed being reference.toml with its one study; the V
+timings leaving out their first run; the committed report holding the
+section the fixture writes.
+
+**Found: a PFR's report makes a loop slow.** Step 0 left a larger report to
+this step. On one worker, over 20 points of its feed's T:
+
+| flowsheet | its report | the study, a point | a Python loop, a point | loop/study |
+|---|---|---|---|---|
+| `reference.toml` | 36 kB | | | 1.07 (above) |
+| `depropanizer.toml`, a column | 33 kB | 18.1 ms | 16.8 ms | 0.93 |
+| `reformer.toml`, a PFR | 182 kB | 12.8 ms | 21.9 ms | 1.71 |
+
+A point of the reformer's loop is its solve (12.2 ms), the report made and
+copied out (4.3 ms) and parsed into a `Solution` (3.4 ms): its PFR's
+472-step profile, in every report. Criterion 5's 1.2 held on M4's
+reference flowsheet, the exit script's, and on a column, and not on a
+PFR's.
+
+**The fallback** (after bundle D, at the owner's word, 2026-12-08: "Build
+the fallback"), the risk table's: the stream table straight from the
+solution, the report only when asked. D5 is amended for it, approved on
+2026-12-08.
+- `flowsheet/report.v`: `Loaded.stream_reports(sol)`, the report's stream
+  entries, which `report()` now takes its own from, and `Loaded.layout()`,
+  the compounds and each stream's name and ends, which no solve changes.
+- `capi/flowsheet.v`, `capi/reflux.h`: `reflux_flowsheet_layout` (the
+  layout as JSON, before any solve) and `reflux_flowsheet_streams` (the
+  last solution's table, a row of doubles a stream:
+  `REFLUX_STREAM_VALUES` 9, four values a compound, then each place's
+  `REFLUX_STREAM_PHASE_VALUES` 7 and composition, liquid, vapour, liquid2,
+  NaN for no phase or a null; the room it needs in `*needed`,
+  `REFLUX_TOO_SMALL` with nothing written, refused before a solve and
+  after a failed one). New within ABI 2, which no release has had.
+- `python/reflux/flowsheet.py`, `results.py`: `solve(report=False)`, a
+  `Solution` with its streams alone (`has_report` False), the same
+  `Streams`, its arrays read-only slices of one array, each `Stream` made
+  when asked for, its `data` the report's entry but for `transport_notes`;
+  `units`, `report`, `json`, `balance`, `worst_unit` and `specs` refuse,
+  saying to solve with the report. A failed solve raises `SolveError` with
+  its report either way. `solve()` is as it was.
+
+Over 20 points of each flowsheet's feed T on one worker, loop over study,
+with each solve's report and with `report=False` (the scratch loop; the
+bench's own runs above): the reformer 1.69 and 1.06, `depropanizer.toml`
+0.96 and 0.87, `methanol_column.toml` 1.02 and 0.91, the reference 1.09
+and 1.03. A PFR's loop is now within criterion 5's 1.2.
+
+**Tests.** `capi/flowsheet_test.v`: every golden's layout its report's
+compounds and stream ends, and every number of its table the report's, NaN
+for null and no phase (4,652 asserts); before a solve, one room short,
+after a failed solve and a bad handle each refused as it should be.
+`capi/fuzz_test.v`: the layout among the texts, the table with room at
+the edge or anywhere, never written past, `*needed` exact.
+`capi_test.v` and `test_library.py`: the two constants, the header's.
+`python/tests/test_flowsheet.py`: every golden's `solve(report=False)`
+streams the report's arrays bit for bit (NaN where it has none), read-only,
+each stream its report entry but for `transport_notes`, and the same
+DataFrame; the refusals' message and a failure's `SolveError`; a warm
+loop's flows and H the same bits either way, and the layout again after
+`close()`; a flowsheet built on, a unit added, solved without its report
+in its new layout. `benchmarks/m10b_test.v` holds the PFR's loop within 1.2
+without reports.
+
+**Planted mistakes (the fallback):** 22, in `capi/flowsheet.v` (a row's
+width, a place's index, a block written twice, a null as 0, a failed
+solve's rows served, the room and `*needed` off by one, a row's offset,
+absent places as 0), `flowsheet/report.v` (a stream's ends swapped, the
+compounds reversed), `results.py`, `flowsheet.py` and `_native.py`, each
+alone in a copy of the tree, the library built again for a V mistake:
+- 21 caught as planted;
+- 1 caught once a test was added: the layout kept whatever the handle,
+  which no test reloaded between two solves without the report; a
+  flowsheet built on, a unit added, now is.
+
+The full tcc check passed (459 test files, fmt, vet, build and smoke), and
+`tools/python.vsh test` passed (232).
+
+**Planted mistakes:** with steps 10 and 11's, in step 14's write-up.
+
+### 13. Release v0.9.0 — done
 v.mod and the package at 0.9.0, the CHANGELOG entry undated until the tag,
 every golden written again, and the release gate.
 
-### 14. Docs and exit review
+**Built.** v.mod and `python/pyproject.toml` at 0.9.0 (the package's
+`__version__` is the library's, v.mod's).
+[CHANGELOG.md](../CHANGELOG.md)'s 0.9.0 entry, undated: Added (flowsheets
+from Python, units written in Python, file format 7, report format 7, the
+C API's flowsheets, γ–φ fluids and IF97 water from C and Python, the
+goldens held against the command line, the exit script, speed), Changed (ABI 2, the fifteen goldens by name, finite
+H, S and V, finite parameters) and Fixed (`Loaded.write()`'s tables, the
+infinite H, the TOML hang, the closures' leak). `tools/golden.vsh` wrote
+all fifteen goldens again: only `"reflux"` moved, 0.8.0 to 0.9.0 (they
+were at report format 7 since step 7).
+
+**The release gate** refuses for the working tree, the branch
+(`m10b-python`, not `main`) and the entry's date alone.
+
+### 14. Docs and exit review — done
 The README, roadmap (M10b done; I2's flowsheet objects; G7), design.md, the
 formats, `capi/reflux.h`, `docs/python.md`, `testdata/README.md`, the V notes,
 and the criterion-by-criterion review with the planted mistakes by step.
+
+**Written.** The README (its status, M10b's list, the plans and the guide,
+the layout), the roadmap (M10b done, what it went further than, the loop's
+ratios; G7 done; I2's flowsheet objects done, wheels later), design.md
+(the goldens held to the command line), `testdata/README.md`
+(`m10b_bench.json`), `docs/benchmarks.md` (step 12's section), and a V note
+(`'''x'''` is `''`, probed). The file and report formats, `capi/reflux.h`
+and `docs/python.md` were written with steps 1 to 11; the review below read
+each against what was built.
+
+**Bundle D's planted mistakes:** 20, in the command line's makers and
+report (`main.v`), the library's (`capi/flowsheet.v`), `results.py`, the
+sweep's numbers in `flowsheet.py`, the exit script, `support.built` and
+`benchmarks/m10b.v`, each alone in a copy of the tree, a mistake in the
+command line or the library built into its own `reflux` or library:
+- 16 caught as planted, one of them (the command line without the
+  columns' makers) once its text was written again, since it reached past
+  `main.v`'s end and planted nothing;
+- 3 caught once a test was added:
+  - `sweep` writing its numbers to 12 digits, not their repr: every test's
+    values were short decimals, so a test now sweeps 230 + 1/3 and
+    230.1 + 0.2, each read back to the bit;
+  - the exit script without its `[solver]` table: Wegstein is the default,
+    so the flowsheet was the same and only its text differed; its test now
+    holds every table to `reference.toml`'s, all but the format;
+  - its sweep's points moved to 212.5–252.5 K: the tests compared the
+    script with itself, and now hold the 17 points the page promises,
+    210 to 250 K;
+- 1 explained: the bench's guard on the study's points weakened to failed
+  points only. Its outputs (two flows and a duty) always have a value, so
+  only a failure could reach it, which the guard still catches.
+
+**The bundle's checks.** The full tcc check passed: 459 test files (with the
+worktrees inside the tree), fmt, vet, the build and the smoke runs.
+`tools/python.vsh test` built the library, the reference and the command
+line, and its pytest run passed (214).
 
 ## Risks
 
@@ -1000,3 +1243,133 @@ and the criterion-by-criterion review with the planted mistakes by step.
   takes, and SI numbers out.
 - **A flowsheet's structure changed in place** (a unit added to a loaded
   one): build it again from Python objects; only inputs change in place.
+
+## Exit review
+
+Each criterion against what was built and measured, with the steps that
+hold it. Steps 0 to 14 are done. D3 and D7 were amended in bundle B and D8
+in step 0, all approved on 2026-12-02; D11 was decided in step 7 (report
+format 7). No criterion moved.
+
+1. **ABI 2 is what its header says: met** (steps 6 and 7). `reflux.h`
+   declares every function; `test_the_library_exports_exactly_the_header`
+   holds the library's symbol table to it on both OSes, and the header's
+   types to ctypes' (`UNIT_FN` among them); `reflux_abi_version()` is 2 in
+   V and Python, and the package refuses a library of another version,
+   saying which it has and which it needs.
+2. **A flowsheet from Python is the file's: met** (steps 1, 3 and 10).
+   Every golden flowsheet (15), read from its file or built from Python
+   objects, loads through the file's own reader; built, it writes format 7
+   that reads back to the same text, and its cold solve is `reflux solve
+   --json`'s report byte for byte, the command line built by
+   `tools/python.vsh` with the library's compiler and flags.
+3. **Results are data: met** (step 2). A solution's streams are arrays
+   equal to the report's numbers (T, P, F, H, S, V, flows by compound,
+   each phase's fraction and composition, NaN where a stream lacks the
+   phase); units, specs and a column's profile as the report has them;
+   `LoadError` and `SolveError` carry the failure report and its kind,
+   unit, line, key, reason, cause and suggestions; `to_dataframe()` needs
+   pandas and nothing else does, tested in a process where pandas can't
+   import.
+4. **Inputs change by key: met** (step 4). `inputs()` lists every number
+   the feeds and units read, with its unit; every input of the reference
+   flowsheet moved 1% is refused as the file would refuse it (the seven
+   fractions, changing nothing) or solved cold to the changed file's
+   report, byte for byte; an unknown key is refused with the file's
+   reason; a warm solve is a study's next point, to the bit.
+5. **Sweeps keep their warm starts: met,** a PFR's loop by
+   `solve(report=False)` (steps 5 and 12, D5 as amended). A file's
+   study and a sweep defined in the script are `reflux study`'s report byte
+   for byte on 1, 2, 4 and 8 workers, each point's status and reason with
+   it. A Python loop of `set()` and a warm `solve()` over the reference
+   flowsheet's 50 points takes 1.07 times the study run from Python on one
+   worker (1.01 with `report=False`), and over a column's 20, 0.96. Over
+   the reformer's PFR it took 1.75: its 182 kB report (the profile) made,
+   copied and parsed at every point. With `solve(report=False)`, the
+   stream table alone, the report's own doubles, it's 1.04. The study from
+   Python is itself 1.30 times V's own, V's code being slower inside a
+   library in Python (M10a's finding).
+6. **Optimisations and fits from Python: met** (steps 5 and 10).
+   `series.toml`'s optimum on 1 and 3 workers and `ethylene.toml`'s fit,
+   through its text and by `reflux.fit`, are `reflux optimize`'s and
+   `reflux fit`'s reports byte for byte.
+7. **A unit written in Python converges inside a flowsheet: met** (steps 0,
+   7 and 8). A `reflux.Unit` doing the heater's work, by T or by duty,
+   inside the reference recycle is the heater's flowsheet bit for bit; one
+   finding its T by `scipy.optimize.brentq` on the package's own flash
+   converges there; a burner that says it reacts balances on its elements,
+   and is refused `unbalanced` otherwise; twelve mistakes and an exception
+   are each the unit's failure with its reason or traceback, never a
+   crash; a study over one runs on 1 and 4 workers, the heater's bits; the
+   command line refuses the file at its `type` line, saying why.
+8. **γ–φ fluids, water and three phases from Python: met** (step 6). NRTL,
+   UNIQUAC and UNIFAC fluids, IAPWS-95 and IF97 water, and a flash's
+   second liquid in its own place, each function the V API's bit for bit
+   through the library; M10a's 125 refused points of the natural gas's
+   map answered, two liquids at β = 0. Held point by point: NRTL (two
+   fluids) and UNIQUAC with a Henry's-law solute; Wilson's and the three
+   UNIFACs' fluids are held to the V API's setup, and UNIFAC's is fuzzed
+   through every point function.
+9. **Nothing panics, and memory is flat: met** (step 9). Seeded fuzzing
+   of every flowsheet function and the callback (handles live, freed,
+   never made or of the wrong kind; garbage keys, values and buffers; files
+   mutated byte by byte; a callback returning garbage), each code one its
+   function may return; the library's live bytes level off over 10,000
+   loads and solves with a Python unit. It found the TOML parser's hang
+   and the infinite H, both fixed.
+10. **Threads are safe: met** (steps 8 and 9). 8 threads, in V through the
+    C API and in Python, each loading and solving its own flowsheet cold
+    and warm three times, Python units and heaters mixed, get the serial
+    answers bit for bit; a flowsheet's second caller is `REFLUX_BUSY`.
+11. **The exit script: met** (steps 10 and 11).
+    `python/examples/reference_flowsheet.py` builds M4's reference
+    flowsheet from Python objects, sweeps the cooler's outlet T over 17
+    points and plots it; its solve and sweep are `reflux solve`'s and
+    `reflux study`'s byte for byte; it runs in CI, and so does every example
+    in `docs/python.md`.
+12. **Speed is measured: met** (step 12). A cold solve of the reference
+    flowsheet 20.3 ms in V, 28.5 ms from Python, 131 ms by the command
+    line; the study 1.02 s in V and 1.32 s from Python; the reformer's PFR
+    looped from Python with reports and without; a Python unit doing the
+    heater's work the heater's bits, 10.2 µs a call inside its
+    `calculate`, its cost below what a whole solve resolves; all in
+    `docs/benchmarks.md` (run again on 2026-12-08 with the fallback).
+13. **CI and the docs: the docs met; CI and the release wait for the
+    push, the merge and the tag.** CI passed on bundles B and C (runs
+    47039846929 and 47906733774), and on step 0's probe on both OSes
+    (46881081087). README, roadmap, design notes, the file and report
+    formats, `capi/reflux.h`, `docs/python.md`, `testdata/README.md`, the V
+    notes, `benchmarks.md` and 0.9.0's entry are written; the release gate
+    refuses for the tree, the branch and the date alone.
+
+**Planted mistakes:** step 0 none (measurements); bundle B 43 (38 caught,
+3 after a test was added or tightened, 1 whose code went, 1 explained);
+bundle C 70 (56 caught, 13 after a test was added or tightened, 1
+explained); bundle D 20 (16 caught, 3 after a test was added, 1
+explained); the fallback 22 (21 caught, 1 after a test was added).
+
+**For the owner:**
+- **D5 amended in step 12, approved on 2026-12-08:** the fallback the
+  owner asked for, `solve(report=False)` and two C functions within ABI 2
+  (`reflux_flowsheet_layout`, `reflux_flowsheet_streams`), which brought
+  the PFR's loop from 1.75 times its study to 1.04. `solve()` itself is
+  unchanged.
+- **Warm starts on M4's flowsheets do nothing:** M4's units have no warm
+  start, and with Wegstein's method the tears start cold (M8's D6), so on
+  the reference flowsheet a warm solve is the cold one to the bit and the
+  Python loop's speed is the study's for that reason too. Warm starts
+  pay where a spec, direct substitution, a reactor or a column is in the
+  flowsheet (step 4: a spec's 27 passes to 1).
+
+**Carried forward:**
+- Water–1-butanol's PH flash inside its three-phase band at 1 atm doesn't
+  converge (step 6): for M6's flash, a binary's three phases at fixed P
+  given β by the energy balance as a pure component's jump is.
+- Kinetics' `check` and `explain` from Python, a unit with its own
+  Jacobian (M13), wheels and PyPI (I2), units as Python objects, and a
+  structure changed in place: "Not in M10b".
+- Reports to V: `'''x'''` compiling to `''`, `Mutex.try_lock` on Windows,
+  the compiler's stack on a deep `as` cast, and the TOML parser's hang on a
+  key with no `=`.
+- The release: CI on the push, the PR into `main` when the owner asks,
+  then 0.9.0's date and its tag.

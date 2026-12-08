@@ -27,7 +27,7 @@ import weakref
 import numpy as np
 
 from . import _native, units as _units
-from .results import FitResult, Input, OptimizeResult, Solution, StudyResult
+from .results import FitResult, Input, OptimizeResult, Solution, Streams, StudyResult
 
 __all__ = ["FORMAT", "Flowsheet", "LoadError", "SolveError", "fit", "read", "read_text"]
 
@@ -227,6 +227,7 @@ class Flowsheet:
         self._tables = None
         self._handle = None
         self._finalizer = None
+        self._layout = None  # (handle, the stream table's layout), once asked for
         self._set = False  # inputs set since it was loaded
 
     # ---- Building ---------------------------------------------------------
@@ -408,19 +409,48 @@ class Flowsheet:
 
     # ---- Solving --------------------------------------------------------------
 
-    def solve(self, warm=True):
+    def solve(self, warm=True, report=True):
         """Solve, and return its Solution. warm starts from the last solution,
         and the one before for a predictor, as a study's next point does (M8's
         D6), agreeing with a cold solve to the solver's tolerance; warm=False,
-        or nothing to start from, solves cold, the command line's bits. A solve
-        that fails raises SolveError with its report."""
+        or nothing to start from, solves cold, the command line's bits.
+        report=False gives the streams alone, the report's own numbers,
+        without making the report: for a loop of solves, where a reactor's
+        profile makes each report large. A solve that fails raises SolveError
+        with its report."""
         handle = self.handle
         code, reason = self._call(_native.lib.reflux_flowsheet_solve, handle, 1 if warm else 0)
-        report = _native.text_out(_native.lib.reflux_flowsheet_report, handle) \
+        if code == _native.OK and not report:
+            return Solution._of_streams(Streams._of_rows(self._stream_rows(handle),
+                                                         self._stream_layout(handle)))
+        text = _native.text_out(_native.lib.reflux_flowsheet_report, handle) \
             if code in (_native.OK, _native.FLOWSHEET_ERROR) else None
         if code != _native.OK:
-            raise _code_error(code, reason, report, SolveError)
-        return Solution(report)
+            raise _code_error(code, reason, text, SolveError)
+        return Solution(text)
+
+    def _stream_layout(self, handle):
+        """The stream table's shape, which no solve or input changes: kept
+        for the handle it came from."""
+        if self._layout is None or self._layout[0] != handle:
+            text = _native.text_out(_native.lib.reflux_flowsheet_layout, handle)
+            self._layout = (handle, json.loads(text))
+        return self._layout[1]
+
+    def _stream_rows(self, handle):
+        """The last solution's stream table, a row a stream (reflux.h)."""
+        layout = self._stream_layout(handle)
+        nc = len(layout["components"])
+        n = len(layout["streams"]) * (_native.STREAM_VALUES + 4 * nc + _native.PHASES
+                                      * (_native.STREAM_PHASE_VALUES + nc))
+        out = np.empty(n, dtype=np.float64)
+        needed = ctypes.c_int64()
+        buf = _native.message_buffer()
+        code = _native.lib.reflux_flowsheet_streams(
+            handle, out.ctypes.data_as(ctypes.POINTER(ctypes.c_double)), n, ctypes.byref(needed),
+            buf, _native.MESSAGE_SIZE)
+        _native.check(code, buf)
+        return out
 
     # ---- Inputs ---------------------------------------------------------------
 

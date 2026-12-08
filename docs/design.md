@@ -3620,9 +3620,33 @@ which is versioned, is the only thing to keep in step.
 - **Inputs by key** (D6) are `Loaded.input` and `Loaded.with`, which remake a
   feed or unit by its maker to the bit (M8's D4); a structural change is a
   new load.
+- **The stream table without the report** (step 12, D5 as amended): a
+  report is the one struct every result comes from, but it carries every
+  unit's results, and a PFR's its profile, 182 kB for the reformer's 472
+  steps, made, copied and parsed at every solve of a loop.
+  `reflux_flowsheet_streams` gives the last solution's streams as doubles,
+  a row a stream in the report's order: its 9 values (T, P, β, the molar,
+  mass and volume flows, H, S, V), its molar and mass flows and mole and
+  mass fractions by compound, then each place's 7 values (fraction, H, S,
+  V, μ, λ, σ) and composition, liquid, vapour, liquid2 as a flash's, NaN
+  for an absent phase or a null. They're `Loaded.stream_reports`, the
+  report's own entries, so the same doubles; `reflux_flowsheet_layout`
+  gives the compounds and the streams' names and ends, which no solve
+  changes. The package's `solve(report=False)` reads both into the same
+  `Streams`, slices of one array.
 - **Studies, optimisations and fits** run inside the library, on its
   workers, as the command line runs them (D7); a study given as text is read
   against the loaded flowsheet by the file's own study reader.
+- **Held to the command line bit for bit** (step 10). `tools/python.vsh
+  test` builds `reflux` itself with the library's compiler and flags, and
+  the Python tests run it as a process: every golden flowsheet's report,
+  read from its file and built in Python, a study's on 1, 2 and 4 workers,
+  an optimisation's, a fit's, a refused file's and a failed solve's, and the
+  exit script's solve and sweep, each byte for byte as `reflux … --json`
+  writes it (a report from Python names no file, so the exit script's are
+  compared with the file's name left out). The command line, not a copy of
+  what `main.v` does, so that its own path, `main.v`'s options and makers
+  included, is what's held.
 
 ### Units written in Python
 
