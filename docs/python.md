@@ -1,15 +1,18 @@
 # reflux from Python
 
-reflux's thermodynamics and flashes can be called from Python, with NumPy
-arrays in and out. One call evaluates or flashes a whole array of states, and
-every point gets its own status, so one point that fails doesn't cost you the
-rest. The package is `ctypes` over reflux's C API, `capi/reflux.h`, which any
-other language can load too. Flowsheets from Python come next (M10b).
+reflux's thermodynamics, flashes and flowsheets can be called from Python,
+with NumPy arrays in and out. One call evaluates or flashes a whole array of
+states, and every point gets its own status, so one point that fails doesn't
+cost you the rest. The package is `ctypes` over reflux's C API,
+`capi/reflux.h`, which any other language can load too.
 
-It covers the component database and fluids built from it, a phase's
-properties, vapour pressures, the stability test, and every flash reflux has:
-PT, PH, PS, TV, UV and the vapour-fraction flashes, with bubble and dew points.
-Units are SI throughout: K, Pa, mol, J, m³.
+It covers the component database and fluids built from it (equations of
+state, activity models and water), a phase's properties, vapour pressures,
+the stability test, and every flash reflux has: PT, PH, PS, TV, UV and the
+vapour-fraction flashes, with bubble and dew points. And flowsheets (M10b):
+read from a file or built in Python, solved, their inputs changed and solved
+again warm, their studies, optimisations and fits, with units written in
+Python solved inside them. Units are SI throughout: K, Pa, mol, J, m³.
 
 Every example on this page runs in CI, in order, as one session
 ([python/tests/test_docs.py](../python/tests/test_docs.py)), and the block
@@ -110,19 +113,23 @@ A `FlashResult` has, for every point:
 
 | Field | What it is |
 |---|---|
-| `beta` | the vapour fraction: in a split, the fraction of the less dense phase; for one phase, 1 if it's labelled vapour and 0 if liquid |
+| `beta` | the vapour fraction: the fraction of the phase labelled vapour, 0 with none (one liquid, or two) |
 | `t`, `p` | T (K) and P (Pa), given or found |
 | `h`, `s`, `v` | the whole's enthalpy (J/mol), entropy (J/(mol·K)) and volume (m³/mol), per mole of feed |
-| `phases` | how many phases: 1 or 2, or 0 without an answer |
-| `liquid`, `vapor` | each phase, as a `PhaseView` |
-| `fraction`, `x` | both phases at once, along an axis indexed by `reflux.Phase`: `LIQUID` (0) then `VAPOR` (1) |
+| `phases` | how many phases: 1, 2 or 3, or 0 without an answer |
+| `liquid`, `vapor`, `liquid2` | each phase, as a `PhaseView` |
+| `fraction`, `x` | every phase at once, along an axis indexed by `reflux.Phase`: `LIQUID` (0), `VAPOR` (1), then `LIQUID2` (2) |
 | `status`, `ok` | each point's `Status`, and where it's `OK` |
 
 A `PhaseView` has `fraction`, its share of the feed's moles; `x`, its mole
 fractions; `v`, `h` and `s` per mole of the phase; and `present`. A phase that
-isn't there is NaN. A single phase sits in its label's place, so a vapour's
+isn't there is NaN. Each phase sits in its label's place, so a vapour's
 composition is always `r.vapor.x`, and a supercritical fluid is labelled by
-its phase identification parameter.
+its phase identification parameter. In a split the less dense phase by mass
+is the vapour, unless the identification parameter calls both phases
+liquid-like: then they're `liquid` and `liquid2`, the denser (M6's D9). Three
+phases are a vapour and two liquids. Before ABI 2 (M10b), two liquids and
+three phases were `MORE_PHASES`.
 
 ```python
 r = fluid.flash_pt([300.0, 450.0], 20e5, [0.5, 0.5])
@@ -319,7 +326,7 @@ one of `reflux.Status`:
 | `BAD_INPUT` (1) | a value it can't use: not finite, T or P ≤ 0, an amount below 0, or none at all |
 | `NO_CONVERGENCE` (2) | an iteration ran out of steps |
 | `NO_VOLUME_ROOT` (3) | no volume root at a state it needed |
-| `MORE_PHASES` (4) | three phases, or two liquids (M6), which the layout of one liquid and one vapour can't hold until ABI 2; or a fourth phase |
+| `MORE_PHASES` (4) | a phase that is itself unstable: a fourth phase, or a third liquid |
 | `PHASES_SWAPPED` (5) | a vapour-fraction flash's phases swapped |
 | `OUTSIDE_ENVELOPE` (6) | there's no such point on the phase envelope |
 | `SUPERCRITICAL` (7) | at or above Tc, where there's no vapour pressure |
@@ -415,10 +422,388 @@ print(w.equation, round(sat.p.item()), round(0.018015268 / sat.liquid.v.item(), 
 IAPWS-95 2639196 831.313 13.1989
 ```
 
+Or by IF97 (M5b), IAPWS's industrial formulation, whose phases have no
+F(T, V, n): it takes every call but `flash_tv` and `flash_uv`, which it
+refuses (`BadArgument`). Its vapour pressure is region 4's, from 273.15 K:
+
+```python
+w97 = db.fluid("IF97", ["water"])
+print(w97.equation, w97.psat([373.15, 500.0], "water").p.round(1))
+```
+
+```text
+IF97 [ 101418.  2638897.8]
+```
+
+### γ–φ fluids
+
+A liquid's activity model with a vapour (M6), as a flowsheet file's
+`[model]` builds one: `"NRTL"`, `"UNIQUAC"`, `"Wilson"`, `"UNIFAC"`,
+`"UNIFAC-LLE"` or `"UNIFAC-Dortmund"` for the equation, on ChemSep's banks
+and tables. Ethanol and water's bubble points at one atmosphere, and the
+first bubble's ethanol, with the azeotrope near 351.3 K:
+
+```python
+eth = db.fluid("NRTL", ["ethanol", "water"])
+b = eth.bubble_t(101325.0, [[0.1, 0.9], [0.5, 0.5], [0.9, 0.1]])
+print(eth.vapour, b.t.round(2))
+print(b.vapor.x[:, 0].round(4))
+pair = eth.setup["liquid_pairs"][0]
+print(pair["tau_ab"], "|", pair["source"], pair["line"])
+```
+
+```text
+ideal gas [359.85 352.98 351.55]
+[0.437  0.6556 0.8963]
+-57.9601 K / (1.98721*T) | bank 191
+```
+
+- `vapour` is `None`, the ideal gas, or a cubic's name, `"PR"` say, whose
+  kᵢⱼ come from its bank with `kij=True` (its default for a cubic vapour).
+- `poynting=False` leaves out the Poynting factor.
+- `henry` names compounds dissolved by Henry's law: a gas in water that
+  IAPWS's guideline covers takes IAPWS's constants (M6).
+- `missing="ideal"` takes a pair the bank lacks as ideal; by default it's
+  refused (`DataError`, naming the pair).
+- `pairs` gives a binary model's pairs in place of the bank's, each solvent
+  pair's parameters as expressions in T, as `[[model.pairs]]` does:
+  `pairs={("water", "ethanol"): {"tau_ab": "3.4578 - 586.081 K / T",
+  "tau_ba": "-0.8009 + 246.18 K / T", "alpha": "0.3"}}`. NRTL's are
+  `tau_ab`, `tau_ba` and `alpha`, UNIQUAC's `tau_ab` and `tau_ba`, Wilson's
+  `lambda_ab` and `lambda_ba`; UNIFAC's are its groups'.
+- `setup` has each compound's `solute`, the vapour's kᵢⱼ as `pairs`, and
+  each solvent pair's parameters as `liquid_pairs`, with where they came
+  from: `"bank"` (with its line), `"file"`, `"ideal"` or `"no_residual"`.
+
+Its liquid is incompressible, so `props` gives it no `cv` nor `w` (NaN, the
+point still `OK`), and it has no F(T, V, n), so no `flash_tv` or `flash_uv`;
+nor a vapour pressure of the fluid's own, so `psat` refuses (`DataError`).
+Two liquids are `liquid` and `liquid2`, the denser by mass, with β = 0:
+
+```python
+wb = db.fluid("NRTL", ["water", "1-butanol"], vapour="PR")
+r = wb.flash_pt(300.0, 101325.0, [0.8, 0.2])
+print(r.phases, r.beta, r.liquid.present, r.liquid2.present)
+print(r.liquid.x.round(4), r.liquid2.x.round(4))
+```
+
+```text
+2 0.0 True True
+[0.5997 0.4003] [0.9943 0.0057]
+```
+
+## Flowsheets
+
+A flowsheet file ([flowsheet-format.md](flowsheet-format.md)) reads and
+solves from Python as `reflux solve` does it, and gives the same report, bit
+for bit, on the same build (M10b). The examples run from the source tree's
+root:
+
+```python
+fs = reflux.read("testdata/flowsheets/reference.toml")
+sol = fs.solve()
+print(sol)
+print(sol.streams)
+print(round(sol.streams["gas"].F, 4), sol.streams["gas"].P)
+```
+
+```text
+Solution(11 streams, 7 units)
+Streams(feed, mixed, cold, gas, liquid, back, on, recycle, let down, flash gas, product)
+65.1931 3000000.0
+```
+
+### Results
+
+A `Solution`'s `streams` are arrays across the streams, in the report's order
+(the feeds, then each unit's outlets), and each stream by name: `T`, `P`,
+`F` (the molar flow), `vapour_fraction`, `H`, `S` and `V` per mole, and
+`molar_flows`, `mass_flows`, `mole_fractions` and `mass_fractions` with a
+column per compound. `phases["vapour"]`, `["liquid"]` and `["liquid2"]` are
+each phase's values, NaN where a stream lacks it:
+
+```python
+s = sol.streams
+print(s.components)
+print(s.T.round(2))
+print(s.molar_flows.shape, [round(f, 3) for f in s["gas"].molar_flows.tolist()])
+print(s.phases["vapour"].fraction.round(4))
+```
+
+```text
+['methane', 'ethane', 'propane', 'n-butane', 'n-pentane']
+[300.   278.11 230.   230.   230.   230.   230.   230.07 208.44 208.44
+ 208.44]
+(11, 5) [60.009, 3.953, 0.992, 0.203, 0.037]
+[0.9071 0.6915 0.4836 1.     0.     0.     0.        nan 0.2847 1.
+ 0.    ]
+```
+
+The drums' liquids, and the splits of the first, are at their bubble points
+and keep their incipient vapour, a fraction of 0; the recycle, pumped above
+its bubble pressure, is liquid alone, with no vapour phase, so NaN. `units` has
+each unit's results as the report has them, by name; `report` is the whole
+report as a dict and `json` as `reflux solve --json` writes it
+([report-format.md](report-format.md)). `to_dataframe()` gives the stream
+table as a `pandas.DataFrame`, each column's SI unit in its name. Only it
+needs pandas:
+
+```python
+print(round(sol.units["cooler"]["energy"][0]["rate"] / 1e3, 3), "kW")
+df = sol.to_dataframe()
+print(df[["T [K]", "molar_flow [mol/s]"]].round(2).head(4))
+```
+
+```text
+-696.335 kW
+         T [K]  molar_flow [mol/s]
+stream                            
+feed    300.00              100.00
+mixed   278.11              134.81
+cold    230.00              134.81
+gas     230.00               65.19
+```
+
+### Building one in Python
+
+`reflux.Flowsheet` builds a flowsheet from Python objects. Each table of the
+file has a method (`feed`, `add` for a unit, `spec`, `study`, `optimize`,
+`fit`, `model`, `solver`, `reaction`, …), and each keyword is the file's own
+key, so [flowsheet-format.md](flowsheet-format.md) is this API's reference
+too. A quantity is a string with its unit, as the file takes it; a key
+that's Python's own word takes a trailing `_` (`in_`, `from_`). `to_toml()`
+is the file's text, which the file's own reader checks when the flowsheet is
+first solved:
+
+```python
+plant = reflux.Flowsheet(["methane", "ethane", "propane"], model="PR")
+plant.feed("feed", T="300 K", P="30 bar", flow="100 mol/s",
+           mole_fractions={"methane": 0.8, "ethane": 0.15, "propane": 0.05})
+plant.add("heater", "cooler", in_="feed", out="cold", outlet_T="200 K")
+plant.add("flash_drum", "drum", in_="cold", vapour="gas", liquid="liquid", duty="0 W")
+print(plant.to_toml().split("\n\n")[3])
+print(round(plant.solve().streams["liquid"].F, 4))
+```
+
+```text
+[feed.feed]
+T = "300 K"
+P = "30 bar"
+flow = "100 mol/s"
+mole_fractions = { methane = 0.8, ethane = 0.15, propane = 0.05 }
+37.5221
+```
+
+### Failures
+
+What the file's reader refuses raises `reflux.LoadError`, and a solve that
+fails `reflux.SolveError`, each with the failure's report (`report`) and its
+error's `kind`, `unit`, `key`, `line` and `reason`, as the command line gives
+them. Adding a unit by a name it has replaces it:
+
+```python
+plant.add("heater", "cooler", in_="feed", out="cold", outlet_T="200 bar")
+try:
+    plant.solve()
+except reflux.LoadError as e:
+    print(e.kind, e.key, e.line)
+    print(e.reason)
+plant.add("heater", "cooler", in_="feed", out="cold", outlet_T="200 K")
+
+text = open("testdata/flowsheets/reference.toml", encoding="utf-8").read()
+short = text.replace('method = "wegstein"', 'method = "wegstein"\nmax_iterations = 2')
+try:
+    reflux.read_text(short).solve()
+except reflux.SolveError as e:
+    print(e.kind, e.report["status"], len(e.report["blocks"][0]["residuals"]))
+```
+
+```text
+bad_file unit.cooler.outlet_T 19
+bar is a unit of pressure, not temperature
+no_convergence failed 2
+```
+
+### Changing inputs
+
+`inputs()` lists every number the flowsheet's feeds and units read, by the
+key a study names it by, each with its value in SI and its unit. `set()`
+changes any of them, each feed or unit it touches made again by its reader,
+which checks the value as it checks the file's. The next solve starts warm
+from the solutions before it, as a study's next point does;
+`solve(warm=False)` solves cold, which is loading the changed file afresh,
+bit for bit:
+
+```python
+inputs = fs.inputs()
+print(len(inputs), inputs["unit.cooler.outlet_T"])
+fs.set({"unit.cooler.outlet_T": 220.0})
+print(round(fs.solve().streams["gas"].F, 4))
+fs.set({"unit.cooler.outlet_T": 230.0})
+print(fs.solve(warm=False).json == sol.json)
+```
+
+```text
+16 Input('unit.cooler.outlet_T', 230.0 K)
+60.1391
+True
+```
+
+A change to its structure, a unit added say, is a new flowsheet: build it
+again, or `add` to one built in Python, which loads it again, cold.
+
+### Studies
+
+`run_study()` runs a file's study, the one named or its only one, inside the
+library on worker threads, each point warm from its neighbour as `reflux
+study` runs it, and gives a `StudyResult`: the points' inputs and outputs as
+arrays, a row each, with each point's status (`"solved"`, `"no_value"` or
+`"failed"`) and, where an output has no value, why. The points are the same
+bits on any number of workers. Tutorial 2's methanol conversion has none,
+since the feed has no methanol to divide by:
+
+```python
+meth = reflux.read("testdata/flowsheets/methanol_study.toml")
+r = meth.run_study(workers=2)
+print(r, r.input_keys, r.output_names)
+print(r.status)
+print(r.reasons[0][1])
+```
+
+```text
+StudyResult('temperature', 4 points) ['feed.syngas.T'] ['CO_conversion', 'methanol_conversion', 'T_out']
+['no_value', 'no_value', 'no_value', 'no_value']
+it divides by syngas.n[CH4O], which is zero here
+```
+
+`sweep()` runs one defined in the script, without adding it to the file:
+`vary` maps an input's key to its values (one input, or two for a grid),
+each a number in SI or a string with its unit, and `report` maps a name to
+an expression over the flowsheet's variables:
+
+```python
+swept = fs.sweep({"unit.cooler.outlet_T": [210.0, 220.0, "230 K"]},
+                 {"gas": "gas.F", "duty": "cooler.duty"})
+print(swept, swept.status)
+print(swept.inputs[:, 0], swept["gas"].round(4), (swept["duty"] / 1e3).round(1))
+```
+
+```text
+StudyResult('sweep', 3 points) ['solved', 'solved', 'solved']
+[210. 220. 230.] [53.2997 60.1391 65.1931] [-898.  -793.3 -696.3]
+```
+
+A loop of `set()` and `solve()` in Python does the same, about as fast on
+one worker; the built-in study runs its points on several. Each `solve()`
+makes its report, though, and a reactor's carries its profile: a loop over
+the reformer's PFR takes 1.75 times its study so. `solve(report=False)`
+gives the streams alone, the report's own numbers taken from the solution
+as they are, and such a loop takes 1.04 times. Its other parts
+aren't made, and it says so:
+
+```python
+bare = fs.solve(report=False)
+print(bare, bare.has_report, round(bare.streams["gas"].F, 4))
+try:
+    bare.units
+except AttributeError as e:
+    print(e)
+```
+
+```text
+Solution(11 streams, without its report) False 65.1931
+this solution has its streams alone (solve(report=False)), so no units: solve(report=True) for its report
+```
+
+A stream's `data` is its report entry but for each phase's
+`transport_notes`, which only the report has. A solve that fails raises
+`SolveError` with its report either way.
+
+### Optimisations and fits
+
+`run_optimize()` runs a file's optimisation, and `reflux.fit(path)` a fit
+file's; `run_fit()` a fit among a flowsheet's tables. Each gives the
+command line's report, its optimum with its multipliers or each constant
+with its 95% interval, or why there's none:
+
+```python
+best = reflux.read("testdata/flowsheets/series.toml").run_optimize("best")
+print(best.ok, round(best.objective, 6), {k: round(v, 4) for k, v in best.inputs.items()})
+fitted = reflux.fit("testdata/m8_fit/ethylene.toml")
+ea = fitted.parameters["k1.Ea"]
+print(fitted, round(ea["value"]), round(ea["lower"]), round(ea["upper"]), ea["unit"])
+```
+
+```text
+True 0.541413 {'unit.tube.volume': 0.3194, 'feed.f.T': 420.0}
+FitResult('rates', 7 parameters) 56374 50716 62031 J/mol
+```
+
+### Units written in Python
+
+A unit can be a Python class (M10b's D8), DWSIM's Python Script block made a
+unit like any other: subclass `reflux.Unit` and write `calculate`, which is
+given the unit's inlets, each an `Inlet` with its flows, T, P, H and phases
+as NumPy arrays and numbers, and its file's `parameters` as keywords in SI,
+and returns an `Outlet` for each port: its molar flows, and T and P, or P
+and H. reflux flashes each outlet and checks the unit's balances as any
+unit's. A file names the class with `type = "python"` (format 7), and the
+flowsheet is given the class with `units=`. Here a cooler, which is the
+heater's work, so the flowsheet's answer is the heater's, bit for bit:
+
+```python
+class Cooler(reflux.Unit):
+    def calculate(self, inlets, T):
+        feed = inlets[0]
+        return reflux.Outlet(feed.molar_flows, T=T, P=feed.P)
+
+py_text = text.replace("format = 1", "format = 7").replace(
+    'type = "heater"\nin = "mixed"\nout = "cold"\noutlet_T = "230 K"',
+    'type = "python"\nclass = "Cooler"\nin = "mixed"\nout = "cold"\nparameters = { T = "230 K" }')
+with reflux.read_text(py_text, units=[Cooler]) as py:
+    p = py.solve()
+    print(p.units["cooler"]["type"], round(p.units["cooler"]["energy"][0]["rate"] / 1e3, 3))
+    print(np.array_equal(p.streams.molar_flows, sol.streams.molar_flows))
+```
+
+```text
+python -696.335
+True
+```
+
+Left out, its duty is the one its energy balance closes on; given (return
+`reflux.Outcome(outlets, duty=...)`), it's checked against it. NumPy and
+SciPy work inside it, and a study over it runs on workers, one call at a
+time, as Python runs. It's called many times in a solve, so it should give
+the same outlets for the same inlets and keep nothing between calls.
+
+An outlet that breaks a balance, or isn't finite, is the unit's failure
+(`unit_failed`), saying why; an exception in `calculate` is too, with its
+traceback in the reason, never a crash:
+
+```python
+class Raises(reflux.Unit):
+    def calculate(self, inlets, T):
+        raise ValueError("no such T")
+
+with reflux.read_text(py_text.replace('"Cooler"', '"Raises"'), units=[Raises]) as py:
+    try:
+        py.solve()
+    except reflux.SolveError as e:
+        print(e.kind, e.unit, e.reason.splitlines()[-1])
+```
+
+```text
+unit_failed cooler ValueError: no such T
+```
+
+The command line refuses a file with a Python unit, saying it needs the
+package.
+
 ## Closing
 
-A fluid or database holds a handle into the library. It's freed when the
-object is garbage, or at once by `close()` or a `with` block:
+A fluid, database or flowsheet holds a handle into the library. It's freed
+when the object is garbage, or at once by `close()` or a `with` block:
 
 ```python
 with db.fluid("SRK", ["nitrogen"]) as n2:
@@ -478,6 +863,12 @@ True
 They don't run much faster, though: with 8 threads, 1.3 to 2.3 times one
 thread's rate. Every point allocates, and the collector's lock is shared.
 
+A flowsheet is used by one thread at a time: a call on one another thread is
+using raises `reflux.Busy`, never a race. Flowsheets on different threads,
+each its own, solve at once and get the serial answers bit for bit, a Python
+unit among them. A study's workers are the library's own threads, which call
+a Python unit one at a time, as Python runs.
+
 ## Speed
 
 A call costs about 0.1 to 0.2 ms more than V's own loop over the same points,
@@ -498,7 +889,7 @@ property-major outputs, `out[k*n + i]`, with a status for each point. Make one
 call from one thread before any other, since that's where V's runtime starts.
 The header documents every function and every number.
 
-## The exit script
+## The exit scripts
 
 [python/examples/phase_diagrams.py](../python/examples/phase_diagrams.py)
 draws two phase diagrams with matplotlib: a T–x–y of methane and n-butane at
@@ -518,8 +909,30 @@ where the fluid is neither, at about 275 to 305 K.
 
 Its tests check that its numbers are the V API's bit for bit, that the T–x–y's
 ends are each compound's saturation and its tie lines close, and that the map
-splits exactly where the feed is unstable. Since M6, 125 of the map's points,
-near the critical point at 225 to 228 K and 73 to 77 bar, are `MORE_PHASES`:
-there the dense vapour is liquid-like by its phase identification parameter,
-so the split is two liquids (M6's D9), which the layout can't hold until ABI 2.
-The figure was drawn before.
+splits exactly where the feed is unstable. 125 of the map's points, near the
+critical point at 225 to 228 K and 73 to 77 bar, are two liquids: there the
+dense vapour is liquid-like by its phase identification parameter (M6's D9),
+so β is 0. From M6 until ABI 2 (M10b) they were `MORE_PHASES`. The figure was
+drawn before M6.
+
+[python/examples/reference_flowsheet.py](../python/examples/reference_flowsheet.py),
+M10b's, is notebook-style: its cells (`# %%`) run one at a time in an editor
+that knows them, or all at once as a script. It builds M4's reference
+flowsheet from Python objects (a feed of five light hydrocarbons cooled,
+flashed, half its liquid pumped back, the rest let down to a second drum),
+solves it and prints its streams, sweeps the cooler's outlet temperature
+from 210 to 250 K, and plots what the drums make and what the cooler takes:
+
+```bash
+python python/examples/reference_flowsheet.py docs/images/reference-flowsheet.png
+```
+
+![The reference flowsheet's drum flows and cooler duty over the cooler's outlet temperature](images/reference-flowsheet.png)
+
+Its tests hold its solution and its sweep to `reflux solve` and `reflux
+study` on the same flowsheet, byte for byte, the command line built with
+the library's compiler and flags (`tools/python.vsh test`); and they check
+from the claims alone that every point closes its balance and that its 230 K
+point is the solve's. Its units have no warm start, and with Wegstein's
+method a point's tears start cold, so each point is its own cold solve, in
+four passes.

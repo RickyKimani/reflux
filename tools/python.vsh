@@ -16,10 +16,14 @@
 // collector's symbols, which come from an object V built beforehand.
 
 // The Python tests' dependencies, pinned (D11). matplotlib is the exit
-// script's (python/examples/phase_diagrams.py), which a test runs.
+// script's (python/examples/phase_diagrams.py), which a test runs; pandas is
+// Solution.to_dataframe's (M10b step 2), which the package doesn't need;
+// SciPy is a Python unit's in the tests (M10b step 8, criterion 7).
 const pytest_version = '9.2.0'
 const numpy_version = '2.5.4'
 const matplotlib_version = '3.11.2'
+const pandas_version = '3.1.2'
+const scipy_version = '1.18.1'
 
 // run executes one command and stops the script if it fails. Commands are
 // argument arrays, as in check.vsh: no shell parses them.
@@ -141,6 +145,19 @@ match command {
 		reference := join_path(ref_dir, 'reference.json')
 		run([$if windows { exe + '.exe' } $else { exe }, reference])
 		setenv('REFLUX_REFERENCE', reference, true)
+		// M10b step 10: the command line itself, built as the library is, for
+		// test_command_line.py to hold every golden flowsheet's report, a
+		// study's, an optimisation's and a fit's, and the exit script's, to
+		// `reflux solve --json` and the others bit for bit.
+		command_exe := join_path(ref_dir, 'reflux')
+		mut command_cmd := ['v', '-cc', 'gcc', '-nocache', '-W']
+		command_cmd << no_contraction
+		if prod {
+			command_cmd << '-prod'
+		}
+		command_cmd << ['-o', command_exe, '.']
+		run(command_cmd)
+		setenv('REFLUX_COMMAND', $if windows { command_exe + '.exe' } $else { command_exe }, true)
 		mut cmd := ['uv', 'run', '--no-project']
 		i := args.index('--python')
 		if i >= 0 {
@@ -150,8 +167,9 @@ match command {
 			}]
 		}
 		cmd << ['--with', 'pytest==${pytest_version}', '--with', 'numpy==${numpy_version}', '--with',
-			'matplotlib==${matplotlib_version}', 'python', '-m', 'pytest',
-			join_path('python', 'tests'), '-q']
+			'matplotlib==${matplotlib_version}', '--with', 'pandas==${pandas_version}', '--with',
+			'scipy==${scipy_version}', 'python', '-m', 'pytest', join_path('python', 'tests'),
+			'-q']
 		run(cmd)
 	}
 	else {

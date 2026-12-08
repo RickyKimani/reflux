@@ -1,5 +1,6 @@
-"""Fluids (M10a step 2): a cubic equation of state over compounds from a
-Database, which later steps flash and evaluate on NumPy arrays."""
+"""Fluids (M10a step 2): an equation of state over compounds from a
+Database, or since ABI 2 a liquid's activity model with a vapour (γ–φ),
+flashed and evaluated on NumPy arrays."""
 
 import tomllib
 import weakref
@@ -18,9 +19,12 @@ def _frozen(values):
 
 
 class Fluid:
-    """An equation of state over compounds from a Database, a cubic or
-    IAPWS-95's water: make one with Database.fluid. Its compounds' constants and kᵢⱼ are read-only arrays, in
-    SI, and setup says how it was built.
+    """An equation of state over compounds from a Database, a cubic, or water
+    by IAPWS-95 or IF97; or a γ–φ fluid, a liquid's activity model with a
+    vapour: make one with Database.fluid. Its compounds' constants and kᵢⱼ
+    (a γ–φ fluid's vapour's) are read-only arrays, in SI, and setup says how
+    it was built: a γ–φ fluid's has its vapour, its Henry's-law solutes and
+    each solvent pair's parameters, with where they came from.
 
     Close it with close(), or use it in a `with` block; otherwise it's freed
     when it's garbage.
@@ -39,6 +43,10 @@ class Fluid:
         comps = setup["components"]
         self.setup = setup
         self.equation = setup["equation"]
+        # A γ–φ fluid's vapour, "ideal gas" or a cubic's name; None for an
+        # equation of state.
+        self.vapour = setup.get("vapour")
+        self.solutes = [c["name"] for c in comps if c.get("solute")]
         self.names = [c["name"] for c in comps]
         self.cas = [c["cas"] for c in comps]
         self.tc = _frozen([c["tc"] for c in comps])
@@ -78,7 +86,8 @@ class Fluid:
 
     def props(self, T, P, z=None, *, root="stable"):
         """A phase's properties at many points: a Properties of arrays, per mole
-        and in SI.
+        and in SI. A γ–φ fluid's liquid is incompressible: it has no cv nor
+        w, which are NaN at a point that's otherwise answered.
 
         T (K), P (Pa) and z broadcast together by NumPy's rules, z's last axis
         being the compounds' mole amounts (normalised by their sum), so one
@@ -86,6 +95,8 @@ class Fluid:
         already of the points' shape, C-contiguous float64, aren't copied.
         root is "liquid" (the smallest volume), "vapor" (the largest) or
         "stable" (the lower Gibbs energy); where there's one root, it's that.
+        A γ–φ fluid's liquid root is its liquid, its vapour root the vapour
+        model's.
         """
         from .points import props
         return props(self, T, P, z, root)
@@ -118,13 +129,14 @@ class Fluid:
 
     def flash_tv(self, T, V, z=None):
         """The flash at temperature T (K) and molar volume V (m³ per mole of
-        feed): it finds P."""
+        feed): it finds P. It needs F(T, V, n), so a γ–φ fluid and IF97 water
+        refuse it (BadArgument)."""
         from .points import flash
         return flash(self, "tv", T, V, z)
 
     def flash_uv(self, U, V, z=None):
         """The flash at molar internal energy U (J/mol) and molar volume V
-        (m³/mol): it finds T and P."""
+        (m³/mol): it finds T and P. Refused as flash_tv is."""
         from .points import flash
         return flash(self, "uv", U, V, z)
 
@@ -164,11 +176,12 @@ class Fluid:
         surface tension (N/m) at many points: a Transport of arrays, each
         value with its own status (M5b).
 
-        T (K), P (Pa) and z broadcast as for props. phase is "liquid" or
-        "vapor" (or a Phase): the phase at that label's volume root, the
-        smallest volume for a liquid, the largest for a vapour, taken by
-        the liquid's methods or the gas's. A cubic fluid's are its compounds'
-        correlations by mixing rules, IAPWS-95 water's IAPWS's.
+        T (K), P (Pa) and z broadcast as for props. phase is "liquid",
+        "liquid2" or "vapor" (or a Phase): the phase at that label's volume
+        root, the smallest volume for a liquid, the largest for a vapour,
+        taken by the liquid's methods or the gas's. A cubic fluid's and a
+        γ–φ fluid's are its compounds' correlations by mixing rules, water's
+        IAPWS's (IF97's industrial forms for IF97).
         """
         from .points import transport
         return transport(self, T, P, z, phase)
@@ -176,8 +189,10 @@ class Fluid:
     def psat(self, T, compound=None):
         """Vapour pressures (Pa) at temperatures T (K): a Saturation, with each
         compound's along a last axis, or one compound's (an index, name or
-        CAS number). It's the fluid's equation and α for the compound alone;
-        at or above its Tc there's none (Status.SUPERCRITICAL)."""
+        CAS number). It's the fluid's equation and α for the compound alone,
+        or IF97's saturation line (none below 273.15 K, BAD_INPUT); at or
+        above its Tc there's none (Status.SUPERCRITICAL). A γ–φ fluid's
+        compounds have none of the fluid's own (DataError)."""
         from .points import psat
         return psat(self, T, compound)
 

@@ -72,7 +72,7 @@ fn test_a_decanter_sends_each_phase_out_of_its_port() {
 	// The report (format 4's model, now format 6) has three phases in the hot
 	// stream and the model's every pair from ChemSep's bank.
 	rep := l.report(sol)
-	assert rep.format == 6
+	assert rep.format == 7
 	streams := rep.streams.filter(it.name == 'hot')
 	assert streams[0].phases.map(it.phase) == ['vapour', 'liquid', 'liquid2']
 	m := rep.model or { panic('no model') }

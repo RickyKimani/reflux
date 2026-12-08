@@ -45,10 +45,11 @@ fn reactions_of(s flowsheet.Section) !kinetics.Kinetics {
 
 // named_reactions is the reactions a reactor runs, by index: those its
 // `reactions` names, or every one that keep allows.
-fn named_reactions(mut s flowsheet.Section, k kinetics.Kinetics, keep fn (int) bool) ![]int {
+fn named_reactions(mut s flowsheet.Section, k kinetics.Kinetics, keep ?[]int) ![]int {
 	names := k.reactions.map(it.name)
 	if !s.has('reactions') {
-		out := []int{len: names.len, init: index}.filter(keep(it))
+		all := []int{len: names.len, init: index}
+		out := if allowed := keep { all.filter(it in allowed) } else { all }
 		if out.len == 0 {
 			return s.fail('', "none of the file's reactions can run here: name them with reactions",
 				[])
@@ -147,9 +148,7 @@ fn make_gibbs(mut s flowsheet.Section) !flowsheet.Unit {
 fn make_equilibrium(mut s flowsheet.Section) !flowsheet.Unit {
 	format_2(s)!
 	k := reactions_of(s)!
-	which := named_reactions(mut s, k, fn (_ int) bool {
-		return true
-	})!
+	which := named_reactions(mut s, k, none)!
 	h := heat(mut s)!
 	return new_equilibrium_reactor(s.name,
 		species:   k.species
@@ -204,9 +203,7 @@ fn make_conversion(mut s flowsheet.Section) !flowsheet.Unit {
 fn make_cstr(mut s flowsheet.Section) !flowsheet.Unit {
 	format_2(s)!
 	k := reactions_of(s)!
-	which := named_reactions(mut s, k, fn [k] (i int) bool {
-		return i in k.rated
-	})!
+	which := named_reactions(mut s, k, k.rated)!
 	h := heat(mut s)!
 	return new_cstr(s.name,
 		k:         k
@@ -227,9 +224,7 @@ fn make_cstr(mut s flowsheet.Section) !flowsheet.Unit {
 fn make_pfr(mut s flowsheet.Section) !flowsheet.Unit {
 	format_2(s)!
 	k := reactions_of(s)!
-	which := named_reactions(mut s, k, fn [k] (i int) bool {
-		return i in k.rated
-	})!
+	which := named_reactions(mut s, k, k.rated)!
 	h := heat(mut s)!
 	mut cat := Catalyst{}
 	if s.has('catalyst') {

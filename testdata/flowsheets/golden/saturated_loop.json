@@ -1,6 +1,6 @@
 {
-  "format": 6,
-  "reflux": "0.8.0",
+  "format": 7,
+  "reflux": "0.9.0",
   "file": "testdata/flowsheets/saturated_loop.toml",
   "status": "solved",
   "error": null,

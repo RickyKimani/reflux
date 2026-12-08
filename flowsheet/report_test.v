@@ -180,7 +180,7 @@ fn test_the_json_reads_back_as_the_report() {
 
 fn test_the_json_is_laid_out_a_value_to_a_line() {
 	_, _, r := solved(cases['reference'].text)!
-	assert r.json().starts_with('{\n  "format": 6,\n  "reflux": "')
+	assert r.json().starts_with('{\n  "format": 7,\n  "reflux": "')
 	assert r.json().contains('\n      "molar_flows": [\n        70,\n        10,\n')
 	assert r.json().ends_with('\n}\n')
 }
@@ -190,7 +190,7 @@ fn test_the_json_is_the_solution() {
 		types := sheet.types
 		l, sol, r := solved(sheet.text)!
 		j := parse(r.json())
-		assert j['format']!.int() == 6 && j['status']!.str() == 'solved'
+		assert j['format']!.int() == 7 && j['status']!.str() == 'solved'
 		assert j['reflux']!.str() == flowsheet.version()
 		assert j['error']! is json2.Null
 		// The components, from the database itself.

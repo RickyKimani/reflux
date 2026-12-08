@@ -71,9 +71,12 @@ v run tools/python.vsh build   # the C API's library, for reflux from Python: do
   [docs/m8-plan.md](docs/m8-plan.md), specifications, studies, optimisation
   and fitting, and [docs/m6-plan.md](docs/m6-plan.md), activity models and
   liquid–liquid equilibrium. [docs/m5-plan.md](docs/m5-plan.md) is M5a's,
-  water and steam, in progress.
+  water and steam, [docs/m5b-plan.md](docs/m5b-plan.md) M5b's, transport of
+  mixtures, [docs/m7-plan.md](docs/m7-plan.md) M7's, columns, and
+  [docs/m10b-plan.md](docs/m10b-plan.md) M10b's, flowsheets from Python.
 - [docs/python.md](docs/python.md) is reflux from Python: NumPy arrays in
-  and out, many states in a call. Every example on it runs in CI.
+  and out, many states in a call, and flowsheets read, built, solved, swept
+  and given units written in Python. Every example on it runs in CI.
 - [docs/flash-robustness.md](docs/flash-robustness.md) is the flash on
   10,000 random mixtures from the database, every answer checked, and
   [docs/benchmarks.md](docs/benchmarks.md) is reflux timed against
@@ -398,6 +401,8 @@ flowsheet/
   pressure.v        outlet P or ΔP, for whatever changes pressure
   valve.v           valve: isenthalpic, by a PH flash
   heater.v          heater and cooler: outlet T, ΔT, β or duty
+  external.v        a python unit (M10b): a class's work through the
+                    Classes interface, its outlets flashed and checked
   pump.v            pump: v·ΔP/η, liquid only
   compressor.v      compressor and expander: isentropic by PS, then η
   drum.v            flash drum: mixed inlets, saturated vapour and liquid out
@@ -447,8 +452,10 @@ benchmarks/         the benchmark harness: reflux, thermo and DWSIM timed on
                     the same flashes, and reflux and DWSIM on the reference
                     flowsheet, on the owner's reforming PFR, on M8's study,
                     optimisation and spec, on M6's γ–φ flashes, M5a's
-                    water against DWSIM, CoolProp and the iapws package, and
-                    M7's column against ChemSep and DWSIM (docs/benchmarks.md)
+                    water against DWSIM, CoolProp and the iapws package,
+                    M7's column against ChemSep and DWSIM, and M10b's
+                    flowsheets from Python against V and the command line
+                    (docs/benchmarks.md)
 release/            what must hold before a version is tagged, for
                     tools/release.vsh
 capi/               the C API (M10a): reflux.h, and the functions it declares,
@@ -461,23 +468,37 @@ capi/               the C API (M10a): reflux.h, and the functions it declares,
                     the place of its label
   transport.v       a phase's viscosity, conductivity and surface tension,
                     many points at once, each value with its status (M5b)
+  flowsheet.v       flowsheets (M10b): a file's text loaded into a handle,
+                    solved cold or warm, its inputs set by key, its studies,
+                    optimisations and fits run, each result the command
+                    line's report
+  units.v           python units' callback (M10b): inlets in reflux_flash's
+                    layout, outlets and text read back and checked
   gc_threads.h      registering a thread the collector doesn't know
 python/             the Python package over the C API (M10a): reflux/
                     (Database, Fluid, and points.py's results on NumPy arrays,
-                    over _native's ctypes), with the library built into
-                    reflux/_lib/; tests/; and examples/phase_diagrams.py, M10a's
-                    exit script (docs/python.md is its guide)
+                    over _native's ctypes; flowsheet.py's Flowsheet, read or
+                    built, and results.py's Solution, streams as arrays, and
+                    study, optimisation and fit results, and units.py's
+                    reflux.Unit, a unit written in Python, M10b), with the
+                    library built into reflux/_lib/; tests/; and examples/:
+                    phase_diagrams.py, M10a's exit script, and
+                    reference_flowsheet.py, M10b's, notebook-style
+                    (docs/python.md is its guide)
 docs/               roadmap, milestone plans, design notes, data format,
                     data-quality report, spike write-ups, V notes, the
-                    Python guide (python.md, its figure in images/)
+                    Python guide (python.md, its figures in images/)
 tools/              check.vsh (the CI checks), gen_m*_fixtures.py (references),
                     gen_m3_dwsim.py, gen_m4_dwsim.py, gen_m3_bench.py and
                     gen_m4_bench.py (DWSIM 9's answers and timings, by hand on
                     Windows), golden.vsh (the golden flowsheets' results),
                     release.vsh (the release gate), python.vsh (the C API's
-                    library, and the Python tests), capi_reference.v (the V
-                    API's answers, for those tests to match bit for bit),
+                    library, and the Python tests, the command line built
+                    alike for them), capi_reference.v (the V API's answers,
+                    for those tests to match bit for bit),
                     gen_m10a_bench.py (the cost of a call from Python),
+                    gen_m10b_bench.py and bench_m10b.v (a flowsheet's solve
+                    and study from Python, and a Python unit's cost),
                     gen_m9_fixtures.py and expr_render.v (expressions against
                     SymPy, and the constants against NIST's), tape_bench.v
                     (the tape against rates written in V), gen_m9_reactions.py
@@ -566,6 +587,9 @@ spike/dwsim_column/ DWSIM 9's rigorous, absorption and shortcut columns,
                     headless (M7 step 0)
 spike/column/       a Naphtali–Sandholm prototype through the phase seam,
                     against ChemSep's answer (M7 step 0)
+spike/python_units/ ctypes callbacks on V's threads (the probe), a prototype
+                    flowsheet handle and `python` unit timed from Python and
+                    in V, and DWSIM 9's Python Script block (M10b step 0)
 .v-version          the V commit CI builds
 ```
 
@@ -858,7 +882,35 @@ And from M7, columns:
 - [x] An eighth release, v0.8.0, to be tagged on `main` after M7's merge
       ([CHANGELOG.md](CHANGELOG.md)).
 
-By the roadmap, next is M10b, flowsheets from Python.
+And from M10b, flowsheets from Python:
+
+- [x] A flowsheet read from its file or built from Python objects
+      (`fs.feed(...)`, `fs.add("heater", ...)`, each keyword the file's own
+      key), solved cold or warm, its streams NumPy arrays and a pandas
+      table, its failures exceptions carrying the command line's report.
+- [x] Inputs changed by key, studies, optimisations and fits from Python,
+      a file's own or a sweep defined in the script, on the command line's
+      workers.
+- [x] Units written in Python (`reflux.Unit`), NumPy and SciPy inside, their
+      balances checked as any unit's, their exceptions the unit's failure
+      with its traceback.
+- [x] ABI 2: γ–φ fluids, IAPWS-95 and IF97 water, and a flash's second
+      liquid from C and Python.
+- [x] Every golden flowsheet's report from Python the command line's, byte
+      for byte; the exit script builds M4's reference flowsheet in Python,
+      sweeps its cooler and plots it
+      ([python/examples/reference_flowsheet.py](python/examples/reference_flowsheet.py)).
+- [x] A Python loop of warm solves over M4's reference flowsheet 1.07
+      times the built-in study ([docs/benchmarks.md](docs/benchmarks.md)).
+      Over a PFR, whose report carries its profile, 1.04 with
+      `solve(report=False)`, the stream table without the report (1.75
+      with it).
+- [x] A ninth release, v0.9.0, to be tagged on `main` after M10b's merge
+      ([CHANGELOG.md](CHANGELOG.md)).
+
+By the roadmap, next is one of M11 (CAPE-OPEN and FMI), M12 (advanced
+thermodynamics), M13 (equation-oriented solving and dynamics) and M14 (the
+UI).
 
 ## Roadmap
 
@@ -871,8 +923,10 @@ how they get replaced, and CAPE-OPEN / FMI interop. The critical path:
 ✓ → **M10a** thermo and flash from Python ✓. **M9** equations, kinetics and
 reactors ✓, **M8** specifications, studies and optimisation ✓, **M6**
 activity models and liquid–liquid equilibrium ✓, **M5a** water and steam ✓,
-**M5b** transport of mixtures ✓ and **M7** columns ✓ build on M4. Next,
-**M10b** makes the flowsheets callable from Python.
+**M5b** transport of mixtures ✓, **M7** columns ✓ and **M10b** flowsheets
+from Python ✓ build on M4. Next is one of **M11** CAPE-OPEN and
+FMI, **M12** advanced thermodynamics, **M13** equation-oriented solving and
+**M14** the UI.
 
 ## Development
 

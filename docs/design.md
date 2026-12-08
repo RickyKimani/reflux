@@ -2563,6 +2563,12 @@ An empty stream, which a split fraction of 0 makes, has no flows but keeps
 its composition in its flash, so it has a state and passes through a valve
 or heater.
 
+A state whose h, s or v isn't finite is refused where it's made: a feed at
+its table, a unit's outlet as the unit's flash failure. Above about 1e10 K
+the ideal-gas Cp overflows, and a flash there returns such a state; a
+balance over it is NaN, and the solver's balance checks are written as
+`!(x <= bound)` so that NaN fails them too (M10b step 9's fuzzing).
+
 A unit takes its inlets and gives its outlets and any energy streams. A
 rate Q above zero goes into the unit's material, so with F the total flow,
 each unit balances as
@@ -3555,19 +3561,34 @@ language, so its conventions are the same for every function (M10a's D2):
   and ∞ pass.
 - **Properties per mole** are the V API's extensive ones divided by Σz, so a
   V program doing the same gets the same bits (criterion 3). A compound's
-  vapour pressure is the fluid's cubic for it alone, with its own α.
+  vapour pressure is the fluid's cubic for it alone, with its own α, or a
+  pure fluid's own model, or IF97's region 4 through `thermo.Saturates`; a
+  γ–φ fluid has none of its own, and the call is refused. An incompressible
+  phase ((∂P/∂V)_T = −∞, a γ–φ liquid) has no Cv and so no speed of sound
+  (the seam's NaN): those two are NaN at a point that is otherwise answered,
+  where any other value that isn't finite leaves the point without one.
+- **Fluids beyond the cubics** (ABI 2, M10b's D9): IAPWS-95 and IF97 water
+  by equation, and `reflux_fluid_gamma_phi`, a γ–φ fluid as a file's
+  `[model]` builds it (`components.Database.gamma_phi`): its liquid model,
+  its vapour (the ideal gas or a cubic, with its bank's kᵢⱼ or none),
+  Poynting, Henry's-law solutes, whether a pair the bank lacks is ideal, and
+  pairs given as expressions, each read by `activity.plain` before
+  `components` sees it, so a bad one is `REFLUX_BAD_ARGUMENT`. Its setup is
+  `GammaPhiSetup.to_toml`, each compound's `solute` in place of an α and
+  each solvent pair's parameters with their source. TV and UV need F(T, V,
+  n), which IF97 and a γ–φ fluid lack: the call is refused as a whole.
 - **One flash function, one layout** (M10a's D6). `reflux_flash` takes a
   spec saying what a point's two values are, (T, P) for the PT flash. It
   writes the whole's β, T, P, H, S and V per mole of feed, and each phase's
   fraction, V, H, S and composition in the place of its label: the
-  liquid's (0) then the vapour's (1). A single phase takes its label's
-  place, the other NaN, so the vapour's composition is always the same
-  column of the arrays. An answer with two liquids, which M6's D9 names
-  liquid and liquid2, or with three phases, has no place in the layout, so
-  it is `REFLUX_POINT_MORE_PHASES`, its reason naming the phases, until ABI 2
-  (M6's D14 as settled in step 7). The whole's
-  H, S and V are its phases', summed in the flash's order, as
-  `flowsheet.Stream` sums them.
+  liquid's (0), the vapour's (1), then since ABI 2 the second liquid's (2),
+  which M6's D9 names liquid2, the denser of two liquids by mass. Each phase
+  takes its label's place, the others NaN, so the vapour's composition is
+  always the same column of the arrays. In ABI 1 the layout had two places,
+  and two liquids or three phases were `REFLUX_POINT_MORE_PHASES` (M6's D14
+  as settled in its step 7); now that status is a fourth phase or a third
+  liquid alone. The whole's H, S and V are its phases', summed in the
+  flash's order, as `flowsheet.Stream` sums them.
 - **Held to the V API bit for bit.** `tools/capi_reference.v` computes a
   reference set of states with `components`, `thermo` and `flash` alone, as
   the header documents each point, and the Python tests compare the
@@ -3581,6 +3602,92 @@ language, so its conventions are the same for every function (M10a's D2):
   and PVF, whose β of 0 or 1 makes a bubble or dew point. Each checks its own
   two values before the feed. A vapour-fraction flash gives both phases,
   even one with no moles, whose composition is the incipient phase's.
+
+### Flowsheets through the C API
+
+M10b's flowsheets cross as text (its D2): a file's text in, loaded by
+`flowsheet.load_text` with the command line's unit types, and the command
+line's reports out, JSON. No unit, stream or spec has a C type, so every
+unit type, key and check the file has, a caller has, and the file's format,
+which is versioned, is the only thing to keep in step.
+
+- **A handle** holds a `Loaded`, its last two solutions and the inputs set
+  since it was loaded (D4). A warm solve starts from them as a study's next
+  point does (M8's D6): from the last solution alone, or along the line
+  through the last two where the same inputs moved. A handle is used by one
+  thread at a time: a busy flag, set and cleared under the registry's lock,
+  makes a second thread's call `REFLUX_BUSY`, never a race.
+- **Inputs by key** (D6) are `Loaded.input` and `Loaded.with`, which remake a
+  feed or unit by its maker to the bit (M8's D4); a structural change is a
+  new load.
+- **The stream table without the report** (step 12, D5 as amended): a
+  report is the one struct every result comes from, but it carries every
+  unit's results, and a PFR's its profile, 182 kB for the reformer's 472
+  steps, made, copied and parsed at every solve of a loop.
+  `reflux_flowsheet_streams` gives the last solution's streams as doubles,
+  a row a stream in the report's order: its 9 values (T, P, β, the molar,
+  mass and volume flows, H, S, V), its molar and mass flows and mole and
+  mass fractions by compound, then each place's 7 values (fraction, H, S,
+  V, μ, λ, σ) and composition, liquid, vapour, liquid2 as a flash's, NaN
+  for an absent phase or a null. They're `Loaded.stream_reports`, the
+  report's own entries, so the same doubles; `reflux_flowsheet_layout`
+  gives the compounds and the streams' names and ends, which no solve
+  changes. The package's `solve(report=False)` reads both into the same
+  `Streams`, slices of one array.
+- **Studies, optimisations and fits** run inside the library, on its
+  workers, as the command line runs them (D7); a study given as text is read
+  against the loaded flowsheet by the file's own study reader.
+- **Held to the command line bit for bit** (step 10). `tools/python.vsh
+  test` builds `reflux` itself with the library's compiler and flags, and
+  the Python tests run it as a process: every golden flowsheet's report,
+  read from its file and built in Python, a study's on 1, 2 and 4 workers,
+  an optimisation's, a fit's, a refused file's and a failed solve's, and the
+  exit script's solve and sweep, each byte for byte as `reflux … --json`
+  writes it (a report from Python names no file, so the exit script's are
+  compared with the file's name left out). The command line, not a copy of
+  what `main.v` does, so that its own path, `main.v`'s options and makers
+  included, is what's held.
+
+### Units written in Python
+
+A `python` unit (file format 7, M10b's D8) is a black box with streams in
+and out, the roadmap's G7: its work is a class's, outside reflux, and reflux
+does everything around it.
+
+- **`flowsheet.ExternalUnit`** runs a class through the `Classes` interface,
+  which a load is given (`LoadParams.classes`). The command line gives none,
+  so a file with such a unit is refused at its `type`, saying why. Its
+  parameters are numbers or quantities of any dimension, given to the class
+  in SI and inputs like any other's, so a study varies them.
+- **The class gives each outlet's molar flows and two values of its state,**
+  T and P or P and H, and optionally a duty and warnings. reflux checks each
+  value (flows finite and not negative, T and P above zero, H and the duty
+  finite) and flashes the outlet as the heater flashes its own: PT, or PH
+  from the inlet's T, on the inlet's composition where its flows are that
+  inlet's bit for bit, else on its flows normalised (D8 as amended). A unit
+  doing a heater's work is then the heater's flowsheet to the bit.
+- **Its duty** is the one given, or the energy balance's: for one inlet
+  and one outlet with the same flows the heater's own F·(h_out − h_in),
+  else ΣF·H out less ΣF·H in. The solver checks its balances as any unit's,
+  a duty given included, and on its elements where it says it reacts
+  (`kinetics.element_rows`, the reactors' rows).
+- **A failure** is the unit's, `unit_failed`: the class's own (a Python
+  traceback, from `calculate`'s frame down) or what it gave that can't be
+  used, saying what. Report format 7 is format 6 with that kind (D11).
+- **Through the C API** the class is one callback, `reflux_unit_fn`, and a
+  context for each class, given at load. Each inlet is a row in
+  `reflux_flash`'s layout (its flows, β, T, P, H, S and V, then each place's
+  fraction, V, H, S and composition, NaN for a phase it hasn't); the
+  outlets come back as `nc + 2` numbers and a spec each, the duty NaN unless
+  given, and up to 16 KiB of text. An uncaught ctypes exception returns
+  garbage (step 0), so the library takes nothing it's given on trust: a spec
+  of neither kind, text that isn't UTF-8 (its last byte is made a NUL
+  first), and every value above are refused with their reasons. The
+  callback is held in a struct with a method, never a closure.
+- **In Python,** `reflux.Unit`'s one callback, `_dispatch`, finds the class
+  by its context, makes an instance per unit name, and never lets an
+  exception cross into the library. A study's workers call it from V's
+  threads, each registered with the collector, one at a time in Python.
 
 ### Where the data comes from
 

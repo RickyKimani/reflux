@@ -13,6 +13,7 @@ pub enum Failure {
 	reaction_failed   // a reactor's equilibrium, integration or Newton failed (M9)
 	spec_not_met      // a spec's target out of reach of its bounds, or not met (M8)
 	column_failed     // a column's solve stopped, saying how far it got (M7)
+	unit_failed       // a python unit's class failed, or gave what it can't (M10b)
 }
 
 // FlowsheetError is every failure in this module, never a panic (D8). Test

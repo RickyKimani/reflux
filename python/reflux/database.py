@@ -78,28 +78,64 @@ class Database:
         index = tomllib.loads(_native.text_out(_native.lib.reflux_database_index, self.handle))
         return [{"cas": cas, **entry} for cas, entry in index.get("compounds", {}).items()]
 
-    def fluid(self, equation, names, *, alpha="equation", kij=None, overrides=None):
-        """A fluid of the named compounds for an equation of state.
+    def fluid(self, equation, names, *, alpha="equation", kij=None, overrides=None,
+              vapour=None, poynting=True, henry=(), missing="refuse", pairs=None):
+        """A fluid of the named compounds: an equation of state, or a liquid's
+        activity model with a vapour (γ–φ), as a flowsheet file's [model] has
+        them.
 
-        equation: "PR", "SRK", "RK" or "vdW", in any case, a cubic; or
-            "IAPWS-95", water alone by IAPWS's formulation.
+        equation: "PR", "SRK", "RK" or "vdW", in any case, a cubic;
+            "IAPWS-95" or "IF97", water alone by IAPWS's formulations (IF97's
+            phases have no F(T, V, n), so no TV or UV flash); or a liquid's
+            activity model, "NRTL", "UNIQUAC", "Wilson", "UNIFAC",
+            "UNIFAC-LLE" or "UNIFAC-Dortmund", with ChemSep's banks and tables.
         names: the compounds, each by CAS number, name, alias or InChIKey.
         alpha: "equation", the equation's own α (Soave's for SRK and PR), or
             "mathias_copeman", ChemSep's constants, for PR. A compound mc-PR.lib
             lacks keeps the equation's own, and Fluid.setup says so.
         kij: True takes ChemSep's kᵢⱼ for PR or SRK (a pair's first listing),
-            False none; by default True for a cubic, and IAPWS-95 has none.
+            False none; by default True for a cubic or a γ–φ fluid's cubic
+            vapour, and IAPWS-95, IF97 and an ideal gas have none.
         overrides: kᵢⱼ set by hand, {("methane", "n-butane"): 0.02, ...}.
+
+        A γ–φ fluid's own:
+        vapour: None for the ideal gas, or a cubic's name, "PR" say.
+        poynting: whether a solvent's fugacity has the Poynting factor.
+        henry: compounds dissolved by Henry's law (water's gases by IAPWS's
+            constants); one above every solvent's range is, named or not.
+        missing: "refuse" a pair the bank lacks, or take it as "ideal".
+        pairs: a binary model's pairs in place of the bank's, each solvent pair
+            its parameters as expressions in T, as a file's [[model.pairs]]:
+            {("water", "ethanol"): {"tau_ab": "3.46 - 586 K / T",
+            "tau_ba": "-0.80 + 246 K / T", "alpha": "0.3"}}. NRTL's are tau_ab,
+            tau_ba and alpha; UNIQUAC's tau_ab and tau_ba; Wilson's lambda_ab
+            and lambda_ba. UNIFAC's parameters are its groups'.
         """
-        code = _native.EQUATIONS.get(str(equation).upper())
-        if code is None:
-            raise ValueError(f"no equation {equation!r}: PR, SRK, RK, vdW or IAPWS-95")
-        if kij is None:
-            kij = code != _native.EQUATIONS["IAPWS-95"]
-        if alpha not in _native.ALPHAS:
-            raise ValueError(f"no alpha {alpha!r}: {' or '.join(map(repr, _native.ALPHAS))}")
         if isinstance(names, str):
             raise TypeError("names should be a list of compounds, not one str")
+        liquid = _native.LIQUIDS.get(str(equation).upper())
+        if liquid is not None:
+            if overrides:
+                raise ValueError("overrides are a cubic's kij: a γ–φ fluid's vapour takes the "
+                                 "bank's, or none")
+            if alpha != "equation":
+                raise ValueError(f"alpha is a cubic's: {equation} is a liquid's model")
+            return self._gamma_phi(liquid, names, vapour, kij, poynting, henry, missing, pairs)
+        for key, given in (("vapour", vapour), ("henry", henry or None), ("pairs", pairs)):
+            if given is not None:
+                raise ValueError(f"{key} is a γ–φ fluid's, and {equation!r} is an equation of state")
+        if missing != "refuse" or poynting is not True:
+            raise ValueError(f"missing and poynting are a γ–φ fluid's, and {equation!r} is an "
+                             "equation of state")
+        code = _native.EQUATIONS.get(str(equation).upper())
+        if code is None:
+            raise ValueError(f"no equation {equation!r}: PR, SRK, RK, vdW, IAPWS-95 or IF97, or "
+                             "a liquid's NRTL, UNIQUAC, Wilson, UNIFAC, UNIFAC-LLE or "
+                             "UNIFAC-Dortmund")
+        if kij is None:
+            kij = code not in (_native.EQUATIONS["IAPWS-95"], _native.EQUATIONS["IF97"])
+        if alpha not in _native.ALPHAS:
+            raise ValueError(f"no alpha {alpha!r}: {' or '.join(map(repr, _native.ALPHAS))}")
         pairs = list((overrides or {}).items())
         firsts, n = _native.texts_in([a for (a, _), _ in pairs], "an override's first")
         seconds, _ = _native.texts_in([b for (_, b), _ in pairs], "an override's second")
@@ -110,4 +146,45 @@ class Database:
         _native.check(_native.lib.reflux_fluid_new(
             self.handle, code, comps, nc, _native.ALPHAS[alpha], 1 if kij else 0, firsts,
             seconds, ks, n, ctypes.byref(handle), buf, _native.MESSAGE_SIZE), buf)
+        return Fluid._own(handle.value)
+
+    def _gamma_phi(self, liquid, names, vapour, kij, poynting, henry, missing, pairs):
+        """Database.fluid's γ–φ fluid (ABI 2)."""
+        if vapour is None or str(vapour).lower() == "ideal gas":
+            vap = _native.IDEAL_GAS
+        else:
+            vap = _native.EQUATIONS.get(str(vapour).upper())
+            if vap is None or vap > _native.EQUATIONS["PR"]:
+                raise ValueError(f"no vapour {vapour!r}: None for the ideal gas, or PR, SRK, RK "
+                                 "or vdW")
+        if kij is None:
+            kij = vap != _native.IDEAL_GAS
+        if missing not in ("refuse", "ideal"):
+            raise ValueError(f"missing is 'refuse' or 'ideal', not {missing!r}")
+        if isinstance(henry, str):
+            raise TypeError("henry should be a list of compounds, not one str")
+        keys = {0: ("tau_ab", "tau_ba", "alpha"), 1: ("tau_ab", "tau_ba"),
+                2: ("lambda_ab", "lambda_ba")}.get(liquid, ())
+        firsts, seconds, texts = [], [], []
+        for (a, b), given in (pairs or {}).items():
+            if not keys:
+                raise ValueError("UNIFAC's parameters are its groups', from its table: pairs "
+                                 "are NRTL's, UNIQUAC's and Wilson's")
+            if set(given) != set(keys):
+                raise ValueError(f"the pair {a!r}, {b!r} has {', '.join(sorted(given))}, and needs "
+                                 f"{', '.join(keys)}")
+            firsts.append(a)
+            seconds.append(b)
+            texts.extend(given[k] for k in keys)
+        comps, nc = _native.texts_in(list(names), "names")
+        solutes, n_henry = _native.texts_in(list(henry), "henry")
+        a_in, n_pairs = _native.texts_in(firsts, "a pair's first")
+        b_in, _ = _native.texts_in(seconds, "a pair's second")
+        values, _ = _native.texts_in(texts, "a pair's parameter")
+        handle = ctypes.c_int64()
+        buf = _native.message_buffer()
+        _native.check(_native.lib.reflux_fluid_gamma_phi(
+            self.handle, liquid, comps, nc, vap, 1 if kij else 0, 1 if poynting else 0, solutes,
+            n_henry, 1 if missing == "ideal" else 0, a_in, b_in, values, n_pairs,
+            ctypes.byref(handle), buf, _native.MESSAGE_SIZE), buf)
         return Fluid._own(handle.value)

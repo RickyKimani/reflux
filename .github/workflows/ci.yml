@@ -33,12 +33,15 @@ jobs:
         shell: bash
         run: echo "V_REF=$(tr -d '[:space:]' < .v-version)" >> "$GITHUB_ENV"
 
+      # The key names how V is built as well as which V, so that a change to
+      # the steps below builds V again rather than reusing a cache they
+      # didn't make: "-vc" since V is built from its own commit's bootstrap C.
       - name: Restore V
         id: cache-v
         uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/vlang
-          key: v-${{ runner.os }}-${{ env.V_REF }}
+          key: v-${{ runner.os }}-${{ env.V_REF }}-vc
 
       - name: Fetch V ${{ env.V_REF }}
         if: steps.cache-v.outputs.cache-hit != 'true'
@@ -50,19 +53,47 @@ jobs:
           git fetch -q --depth 1 origin "$V_REF"
           git checkout -q --detach FETCH_HEAD
 
+      # V builds itself from bootstrap C, vlang/vc, which its make and
+      # makev.bat pull at their newest. The newest stops building an older V
+      # once V moves on: on 2026-12-03 its first stage wrote calls to a
+      # `string__split_next` that eab77e7's vlib doesn't have, and the build
+      # failed. CI only built V because its cache held one from before. So vc
+      # is the snapshot made from the pinned commit, whose message names it
+      # ("[v:master] <commit> - ..."), and the builds are told not to pull
+      # (make local=1, makev.bat --local), fetching tcc apart, since that
+      # skips tcc too. Upgrading V needs nothing more than .v-version.
+      - name: Fetch V's bootstrap C for ${{ env.V_REF }}
+        if: steps.cache-v.outputs.cache-hit != 'true'
+        shell: bash
+        working-directory: ${{ runner.temp }}/vlang
+        run: |
+          git clone --filter=blob:none --quiet https://github.com/vlang/vc vc
+          vc_ref=$(git -C vc log --format=%H -n 1 --fixed-strings --grep="[v:master] $V_REF")
+          if [ -z "$vc_ref" ]; then
+            echo "no vlang/vc snapshot names V $V_REF"
+            exit 1
+          fi
+          git -C vc checkout --quiet --detach "$vc_ref"
+          git -C vc log -1 --format='vc %h: %s'
+
       - name: Build V (Linux)
         if: steps.cache-v.outputs.cache-hit != 'true' && runner.os == 'Linux'
         working-directory: ${{ runner.temp }}/vlang
-        run: make
+        run: |
+          make fresh_tcc
+          make local=1
 
       # V renamed make.bat to makev.bat in April 2026 (vlang/v#21497). This is
       # how V's own Windows CI builds it: the compiler itself with tcc, which
-      # still lets the gcc job compile reflux with gcc.
+      # still lets the gcc job compile reflux with gcc. A .bat run from cmd
+      # without `call` never returns, so each is called.
       - name: Build V (Windows)
         if: steps.cache-v.outputs.cache-hit != 'true' && runner.os == 'Windows'
         working-directory: ${{ runner.temp }}/vlang
         shell: cmd
-        run: .\makev.bat -tcc
+        run: |
+          call .\makev.bat latest_tcc || exit /b 1
+          call .\makev.bat -tcc --local || exit /b 1
 
       - name: Put V on PATH
         shell: bash

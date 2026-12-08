@@ -37,6 +37,119 @@ From 0.2.0 on:
    the entry, and the full check passes. Then it prints the tag command.
 3. Tag on `main`, and push the tag.
 
+## [0.9.0]
+
+Flowsheets from Python: the roadmap's M10b. A flowsheet file, or one built
+from Python objects with the file's own keys, is read, solved, changed by
+key and solved again warm, and its studies, optimisations and fits run
+inside the library on its workers, each result the command line's report
+bit for bit, the streams as NumPy arrays. A unit can be a Python class,
+DWSIM's Python Script block made a unit like any other: its balances
+checked, its exceptions its failure with their traceback, never a crash.
+And the C API's first break, ABI 2: activity-model fluids and IF97 water
+from Python, and a flash's second liquid in a place of its own. Like
+0.8.0, it's a source release (`v -prod -cc gcc -o reflux .`), and the
+package installs from the source tree.
+
+### Added
+
+- **Flowsheets from Python** (`python/reflux/flowsheet.py`,
+  `results.py`): `reflux.read(path)` and `reflux.read_text(text)`;
+  `reflux.Flowsheet(components, model)`, built with a method for each of
+  the file's tables (`feed`, `add`, `spec`, `study`, `optimize`, `fit`,
+  `reaction`, …), each keyword the file's key, each quantity a string with
+  its unit, `to_toml()` its text; `solve(warm=True)`, from the last two
+  solutions as a study's next point starts, or cold, the command line's
+  bits; `inputs()`, `get()` and `set()` by key; `run_study()`, `sweep()`
+  (a study defined in the script), `run_optimize()`, `run_fit()` and
+  `reflux.fit(path)`. A `Solution`'s streams are arrays (T, P, F, H, S, V,
+  flows and fractions by compound, each phase's values) and
+  `to_dataframe()` a pandas table where pandas is installed; a study's
+  points are arrays with each point's status and reason. A failure raises
+  `LoadError` or `SolveError` carrying the command line's failure report.
+  `solve(report=False)` gives the streams alone, the report's own numbers
+  without the report made, for a loop of solves over a flowsheet whose
+  report is large (a PFR's carries its profile).
+- **Units written in Python** (`python/reflux/units.py`): a file's
+  `type = "python"` unit names a `reflux.Unit` subclass registered with the
+  flowsheet; its `calculate` is given each `Inlet` (flows, T, P, H, S, V,
+  each phase) and its file's `parameters` in SI, and returns an `Outlet`
+  for each port (flows, and T and P, or P and H) or an `Outcome` with its
+  duty and warnings. reflux flashes each outlet, on its inlet's composition
+  where the flows are the inlet's, and checks the unit's balances; a duty
+  left out is the energy balance's. NumPy and SciPy work inside it, and a
+  study over it runs on workers, one call at a time.
+- **File format 7:** the `python` unit. Formats 1 to 6 read as before. The
+  command line refuses a file with a Python unit, saying it needs the
+  package.
+- **Report format 7:** the failure `"unit_failed"`, a unit written in
+  Python that raised, broke a balance or gave an outlet that isn't finite.
+- **The C API's flowsheets:** `reflux_flowsheet_load` (a file's text, with
+  the command line's unit types and a callback for Python units,
+  `reflux_unit_fn`), `_solve` (cold or warm), `_report`, `_text`,
+  `_inputs`, `_set`, `_study`, `_optimize`, and `reflux_fit`; each result
+  the command line's report as JSON. `_layout` and `_streams` give the
+  stream table without the report: its compounds and streams as JSON, then
+  a row of doubles a stream (`REFLUX_STREAM_VALUES`,
+  `REFLUX_STREAM_PHASE_VALUES`). `REFLUX_FLOWSHEET_ERROR` (−6) carries
+  the failure's report; a flowsheet is used by one thread at a time,
+  another's call `REFLUX_BUSY` (−7).
+- **γ–φ fluids and IF97 water from C and Python:**
+  `reflux_fluid_gamma_phi` (NRTL, UNIQUAC, Wilson and the three UNIFACs,
+  with an ideal-gas or cubic vapour, Poynting, Henry's-law solutes, a
+  bank's missing pairs refused or ideal, pairs given as expressions) and
+  `REFLUX_IF97`; in Python, `db.fluid("NRTL", ...)` and the others,
+  `db.fluid("IF97", ["water"])`.
+- **Golden flowsheets' reports from Python and the command line,** held
+  byte for byte against each other in the Python tests: `tools/python.vsh
+  test` builds the command line with the library's compiler and flags.
+- **The exit script,** `python/examples/reference_flowsheet.py`,
+  notebook-style: M4's reference flowsheet built in Python, solved, its
+  cooler swept and plotted, its numbers the command line's; and
+  `docs/python.md`'s chapter on flowsheets, every example run in CI.
+- **Speed** (docs/benchmarks.md): M4's reference flowsheet solves in
+  28.5 ms from Python, against 20.3 ms in a V program and 131 ms by the
+  command line, a process each; a Python loop of warm solves over a
+  50-point study takes 1.07 times the study run from Python. Over the
+  reformer's PFR it takes 1.75 times with each solve's report, and 1.04
+  with `solve(report=False)`.
+
+### Changed
+
+- **ABI 2** (`REFLUX_ABI_VERSION` 2; the package refuses a library of ABI
+  1, saying which): a flash's phases have three places, liquid (0), vapour
+  (1) and liquid2 (2), the denser of two liquids by mass, and `n_phases`
+  goes up to 3; `REFLUX_POINT_MORE_PHASES` is now only a fourth phase or a
+  third liquid. M10a's 125 refused points of its natural gas's map, two
+  liquids near its critical point, are answered. Every other function keeps
+  its arguments and its numbers.
+- **The golden flowsheets' reports** were written again, all fifteen
+  (`reference.json`, `every_unit.json`, `no_recycle.json`,
+  `interlocking.json`, `saturated_loop.json`, `decanter.json`,
+  `rankine.json`, `rankine_if97.json`, `reactors/reformer.json`,
+  `reactors/methanol.json`, `reactors/cat1.json`,
+  `columns/depropanizer.json`, `columns/two_columns.json`,
+  `columns/butanol.json` and `columns/methanol_column.json`), in report
+  format 7 and for this version: only the format and the version moved.
+- **Every stream has a finite H, S and V** before a unit's balances are
+  taken, and a feed or outlet without them is refused, saying which.
+- **A file's parameter or measure must be finite:** `nan`, `inf` and a
+  quantity such as `"(1/0) [kW/K]"` are refused at their key.
+
+### Fixed
+
+- **`Loaded.write()`** wrote M4's tables alone, so a file's reactions,
+  sites, definitions, specs, studies and optimisations were left out of
+  what it wrote, since format 2; it now writes every table the reader
+  takes.
+- **A feed with an infinite H** passed the balance checks, its balance NaN.
+- **A key of digits and a dash with no `=` after it** (`1-b`, as in a file
+  cut off after `1-butanol`) hung V 0.5.2's TOML parser for ever; it's
+  refused at its line first.
+- **About 140 bytes leaked a load** through closures (the tear search's
+  sort, a reactor maker's filter, the column's start, the activity banks),
+  which V never frees: each is a plain function now, with the same bits.
+
 ## [0.8.0] — 2026-12-01
 
 Columns: the roadmap's M7. A distillation column, absorber or stripper is

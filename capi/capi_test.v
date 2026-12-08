@@ -17,6 +17,16 @@ struct Thing {
 	n int
 }
 
+// thing_n is a Thing's n, or -1 for another item. By a smart cast, not
+// `item as Thing`: with a flowsheet's handle among Item's types (M10b),
+// that cast made V's compiler recurse past Linux's 8 MB stack (a V note).
+fn thing_n(item Item) int {
+	if item is Thing {
+		return item.n
+	}
+	return -1
+}
+
 // c_string reads a NUL-terminated string out of a buffer.
 fn c_string(buf []u8) string {
 	return unsafe { cstring_to_vstring(&char(buf.data)) }
@@ -53,18 +63,27 @@ fn declared() []string {
 fn test_the_header_and_the_code_agree() {
 	// Every #define is the code's own value, and the code has no other.
 	mut want := {
-		'REFLUX_ABI_VERSION':  int(abi_version)
-		'REFLUX_OK':           ok
-		'REFLUX_BAD_ARGUMENT': bad_argument
-		'REFLUX_BAD_HANDLE':   bad_handle
-		'REFLUX_NOT_FOUND':    not_found
-		'REFLUX_DATA_ERROR':   data_error
-		'REFLUX_TOO_SMALL':    too_small
+		'REFLUX_ABI_VERSION':     int(abi_version)
+		'REFLUX_OK':              ok
+		'REFLUX_BAD_ARGUMENT':    bad_argument
+		'REFLUX_BAD_HANDLE':      bad_handle
+		'REFLUX_NOT_FOUND':       not_found
+		'REFLUX_DATA_ERROR':      data_error
+		'REFLUX_TOO_SMALL':       too_small
+		// M10b's flowsheets.
+		'REFLUX_FLOWSHEET_ERROR': flowsheet_error
+		'REFLUX_BUSY':            busy
 	}
 	for code, kind in equations {
 		want['REFLUX_' + components.equation_name(kind).to_upper()] = code
 	}
 	want['REFLUX_IAPWS95'] = iapws95
+	// ABI 2's: IF97, a γ–φ fluid's liquids and its ideal-gas vapour.
+	want['REFLUX_IF97'] = if97
+	for code, model in liquids {
+		want['REFLUX_' + components.liquid_name(model).replace('-', '_').to_upper()] = code
+	}
+	want['REFLUX_IDEAL_GAS'] = ideal_gas
 	for code, a in alphas {
 		want['REFLUX_ALPHA_' + a.str().to_upper()] = code
 	}
@@ -85,6 +104,8 @@ fn test_the_header_and_the_code_agree() {
 	want['REFLUX_NO_PHASE'] = no_phase
 	want['REFLUX_LIQUID'] = liquid
 	want['REFLUX_VAPOR'] = vapor
+	want['REFLUX_LIQUID2'] = liquid2
+	want['REFLUX_PHASES'] = n_places
 	for code, root in roots {
 		want['REFLUX_ROOT_' + root.str().to_upper()] = code
 	}
@@ -107,6 +128,8 @@ fn test_the_header_and_the_code_agree() {
 		want['REFLUX_TRANSPORT_' + name.to_upper()] = k
 	}
 	want['REFLUX_TRANSPORT_VALUES'] = n_transport
+	want['REFLUX_STREAM_VALUES'] = stream_values
+	want['REFLUX_STREAM_PHASE_VALUES'] = stream_phase_values
 	assert defines() == want
 	assert reflux_abi_version() == abi_version
 	// Every @[export] in this module is declared, and every declaration
@@ -169,7 +192,7 @@ fn test_a_handle_once_freed_is_an_error() {
 	b := add(Thing{2})
 	assert b == a + 1
 	item := get(a)!
-	assert item is Thing && (item as Thing).n == 1
+	assert thing_n(item) == 1
 	mut buf := []u8{len: 128}
 	assert reflux_free(a, &char(buf.data), 128) == ok
 	for _ in 0 .. 2 {
@@ -226,7 +249,7 @@ fn registry_round() ! {
 			for i in 0 .. 500 {
 				id := add(Thing{k * 1000 + i})
 				item := get(id) or { panic(err) }
-				if item !is Thing || (item as Thing).n != k * 1000 + i {
+				if thing_n(item) != k * 1000 + i {
 					panic('handle ${id} has the wrong item')
 				}
 				ids << id
@@ -248,7 +271,7 @@ fn registry_round() ! {
 			seen[id] = true
 			if i >= 250 {
 				item := get(id)!
-				assert item is Thing && (item as Thing).n == k * 1000 + i
+				assert thing_n(item) == k * 1000 + i
 			}
 		}
 	}

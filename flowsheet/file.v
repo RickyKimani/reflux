@@ -15,9 +15,11 @@ import transport
 // The formats this reflux reads (D9): 1, M4's; 2, which adds M9's
 // reactions and reactors (D11); 3, which adds M8's specs (D16); 4, which
 // adds M6's γ–φ fluids and the decanter (D12); 5, which adds M5b's IF97
-// and liquid pairs' Grunberg–Nissan G (D15); and 6, which adds M7's columns
-// (D14). A later one comes with a migration.
-const file_formats = [1, 2, 3, 4, 5, 6]
+// and liquid pairs' Grunberg–Nissan G (D15); 6, which adds M7's columns
+// (D14); and 7, M10b's (its D11), which the Python package writes, and which
+// adds its `python` unit from M10b step 7. A later one comes with a
+// migration.
+const file_formats = [1, 2, 3, 4, 5, 6, 7]
 
 // How deep arrays and inline tables may nest. No flowsheet goes past 2, and
 // V's parser recurses, so it's what stops a file overflowing the stack.
@@ -35,17 +37,23 @@ pub:
 	dir string
 	// makers are unit types beyond the built-in ones (D1).
 	makers map[string]Maker
+	// classes are the units written in another language that a `python`
+	// unit may name (M10b's D8): the Python package's, registered with the
+	// flowsheet. Without them a file with one is refused.
+	classes ?Classes
 }
 
 // Context is what a unit's maker may need beyond its own table: the file's
 // format, its components as reactions know them, with their records, and
-// its reactions, built (format 2's, D11).
+// its reactions, built (format 2's, D11), and the classes a `python` unit
+// may name (M10b).
 pub struct Context {
 pub:
 	format   int
 	species  []kinetics.Species
 	records  []components.Record
 	kinetics ?kinetics.Kinetics
+	classes  ?Classes
 }
 
 // Loaded is a flowsheet file, read and checked: ready to solve, or to write
@@ -121,7 +129,7 @@ pub fn load_text(text string, params LoadParams) !Loaded {
 	}
 	given := top.integer('format')!
 	if given !in file_formats.map(i64(it)) {
-		return top.fail('format', 'this reflux reads format 1, 2, 3, 4, 5 or 6, not ${given}', [])
+		return top.fail('format', 'this reflux reads format 1, 2, 3, 4, 5, 6 or 7, not ${given}', [])
 	}
 	mut names := top.child('components')!
 	component_names := names.strings('names')!
@@ -209,6 +217,7 @@ pub fn load_text(text string, params LoadParams) !Loaded {
 		species:  species
 		records:  records
 		kinetics: built
+		classes:  params.classes
 	}
 
 	mut solver := if top.has('solver') {
@@ -344,18 +353,25 @@ pub fn load_text(text string, params LoadParams) !Loaded {
 
 // check_text refuses what would bring V's parser down, which nothing can catch:
 // a \u escape, whose check runs off the end of its string when it's the right
-// distance from it (a bug in V 0.5.2's toml.checker), and nesting deep enough
-// to overflow the stack. It walks strings and comments as TOML has them, so
-// that a Windows path in a 'literal string' is left alone.
+// distance from it (a bug in V 0.5.2's toml.checker); nesting deep enough
+// to overflow the stack; and a key of digits and a dash with no = or ] after
+// it, which V 0.5.2's toml.parser reads past the end of the text for ever
+// (its key() waits for =, . or ] and never for the end). It walks strings and
+// comments as TOML has them, so that a Windows path in a 'literal string' is
+// left alone.
 fn check_text(text string) ! {
 	mut line := 1
 	mut depth := 0
 	mut i := 0
+	// prev is the last character on the line outside strings and comments,
+	// 0 at its start: where a key may begin.
+	mut prev := u8(0)
 	for i < text.len {
 		c := text[i]
 		match c {
 			`\n` {
 				line++
+				prev = 0
 				i++
 			}
 			`#` {
@@ -365,26 +381,68 @@ fn check_text(text string) ! {
 			}
 			`'` {
 				i, line = skip_literal(text, i, line)
+				prev = c
 			}
 			`"` {
 				i, line = skip_basic(text, i, line)!
+				prev = c
 			}
 			`[`, `{` {
 				depth++
 				if depth > max_nesting {
 					return file_error(line, '', 'it nests more than ${max_nesting} deep', [])
 				}
+				prev = c
 				i++
 			}
 			`]`, `}` {
 				depth--
+				prev = c
 				i++
+			}
+			else {
+				if c.is_digit() && prev in [u8(0), `{`, `,`, `[`, `.`] {
+					for i < text.len && text[i].is_digit() {
+						i++
+					}
+					if i < text.len && text[i] == `-` && !assigned(text, i) {
+						return file_error(line, '', 'a key of digits and a dash needs its = after it on its line',
+							[])
+					}
+					prev = text[i - 1]
+					continue
+				}
+				if c != ` ` && c != `\t` && c != `\r` {
+					prev = c
+				}
+				i++
+			}
+		}
+	}
+}
+
+// assigned is whether an = or a ] follows on the line from i, outside strings
+// and comments: what V's parser waits for after a key of digits and a dash.
+fn assigned(text string, start int) bool {
+	mut i := start
+	for i < text.len && text[i] != `\n` && text[i] != `#` {
+		match text[i] {
+			`=`, `]` {
+				return true
+			}
+			`'` {
+				i, _ = skip_literal(text, i, 0)
+			}
+			`"` {
+				// A \u in it is refused when check_text reaches it.
+				i, _ = skip_basic(text, i, 0) or { return true }
 			}
 			else {
 				i++
 			}
 		}
 	}
+	return false
 }
 
 // skip_literal is past a literal string, single or triple quoted.
@@ -761,16 +819,6 @@ fn cubic_report(equation string, setup components.Setup, names []string) ModelRe
 	}
 }
 
-// The parameters of a binary model's pair, as a file names them (D12).
-fn pair_keys(liquid components.LiquidModel) []string {
-	return match liquid {
-		.nrtl { ['tau_ab', 'tau_ba', 'alpha'] }
-		.uniquac { ['tau_ab', 'tau_ba'] }
-		.wilson { ['lambda_ab', 'lambda_ba'] }
-		else { []string{} }
-	}
-}
-
 // read_gamma_phi builds a γ–φ fluid from format 4's [model] (D12): liquid,
 // the activity model; vapour, "ideal gas" or an equation; poynting; henry,
 // solutes beyond those above their Tc; missing, "refuse" or "ideal"; and
@@ -821,7 +869,8 @@ fn read_gamma_phi(mut s Section, db components.Database, names []string, names_l
 		return s.fail('missing', 'missing is "refuse" or "ideal", not ${missing}', quantity.closest(missing,
 			['refuse', 'ideal']))
 	}
-	keys := pair_keys(liquid)
+	// The parameters of a binary model's pair, as a file names them (D12).
+	keys := components.pair_parameters(liquid)
 	mut overrides := []components.PairOverride{}
 	if s.has('pairs') {
 		if keys.len == 0 {
@@ -1031,6 +1080,10 @@ fn read_stream(mut s Section, fl thermo.Fluid) !Stream {
 		p, b := s.quantity('P', .pressure)!, s.fraction('vapour_fraction')!
 		s.finish()!
 		out = feed_pvf(fl, flows, p, b)!
+	}
+	why := out.unfinite()
+	if why != '' {
+		return s.fail('', why, [])
 	}
 	return out
 }

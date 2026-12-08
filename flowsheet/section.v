@@ -247,6 +247,41 @@ pub fn (mut s Section) measure(key string, d quantity.Dim, what string) !f64 {
 	return v
 }
 
+// any_quantity is a number of any dimension (M10b's python unit): a
+// number, dimensionless, or a string with its unit as an expression reads
+// one, "2.5 m^3" or "4 kJ/mol", or a temperature on an offset scale,
+// "80 degC". It's recorded in SI with its dimension, so a study may vary it.
+pub fn (mut s Section) any_quantity(key string) !f64 {
+	v := s.require(key)!
+	if v is ast.Number {
+		x := v.f64()
+		if !math.is_finite(x) {
+			return s.fail(key, 'it is ${x}: a number should be finite', [])
+		}
+		s.record(s.full(key), x, quantity.Dim{}, none)
+		return x
+	}
+	if v is ast.Quoted {
+		defs := expr.Definitions{}
+		e := expr.parse(expr.Context{}, &defs, v.text) or {
+			// A temperature on an offset scale, which an expression reads
+			// only as (T in degC).
+			if t := quantity.parse(v.text, .temperature) {
+				s.record(s.full(key), t, quantity.Dimension.temperature.dim(), .temperature)
+				return t
+			}
+			return s.fail(key, reason_of(err), [])
+		}
+		x := e.eval(&defs, []f64{})
+		if !math.is_finite(x) {
+			return s.fail(key, '${v.text} is ${x}', [])
+		}
+		s.record(s.full(key), x, e.dim, none)
+		return x
+	}
+	return s.fail(key, 'it should be a number, or a quantity with its unit as a string', [])
+}
+
 // expression reads an expression in a context, with its definitions (M9
 // step 10): a number, or a string the expression language reads, such as
 // "0.85 - 0.0018*(T in degC)", of dimension d. what is what it's for, as a

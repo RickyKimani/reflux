@@ -221,6 +221,9 @@ fn test_from_a_file() {
 	assert refused(exchanger_file.replace('UA = "3 kW/K"', 'UA = "3 kW/K"\nduty = "1 kW"')).contains('unit.x')
 	assert refused(exchanger_file.replace('flow = "counter"', 'flow = "cross"')).contains("an exchanger's streams run counter or co")
 	assert refused(exchanger_file.replace('UA = "3 kW/K"', 'UA = "3 kW"')).contains('unit.x.UA')
+	// A measure must be finite.
+	infinite := refused(exchanger_file.replace('UA = "3 kW/K"', 'UA = "(1/0) [kW/K]"'))
+	assert infinite.contains('unit.x.UA: (1/0) [kW/K] is +inf'), infinite
 }
 
 // documented is each object's keys in docs/report-format.md, in order, by

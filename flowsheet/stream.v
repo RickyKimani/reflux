@@ -29,6 +29,23 @@ pub fn (s Stream) total() f64 {
 	return numeric.sum(s.flows)
 }
 
+// unfinite says why a stream's state can't be used: a flash's answer whose
+// H, S or V isn't finite, as the ideal-gas Cp's overflow above about 1e10 K
+// makes it. A balance over it would be NaN, which no check can trust (M10b
+// step 9's fuzzing found a feed so). '' for a state that can be used.
+fn (s Stream) unfinite() string {
+	for name, x in {
+		'H': s.h
+		'S': s.s
+		'V': s.v
+	} {
+		if !math.is_finite(x) {
+			return 'its state at ${s.t} K and ${s.p} Pa has no finite ${name}'
+		}
+	}
+	return ''
+}
+
 // of_flash is the stream that a flash produced, with the given flows.
 fn of_flash(fl thermo.Fluid, flows []f64, r flash.FlashResult) Stream {
 	mut h, mut s, mut v := 0.0, 0.0, 0.0

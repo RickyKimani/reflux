@@ -23,8 +23,110 @@ Keep this section current: update it whenever a step is committed.
 - **M0 to M4, M10a, M9, M8, M6, M5a, M5b and M7 are done** and merged
   into `main` (PRs #1 to #8, #10, #11 with #12 for M5b, and #14 for M7),
   with one fix after M6 (PR #9, below) and CI's 60-minute limit for every
-  job (PR #13). Next, by the owner's choice: M10b, flowsheets from Python,
-  its plan first.
+  job (PR #13). Next, by the owner's choice: M10b, flowsheets from Python.
+  Its plan, `docs/m10b-plan.md`, on branch `m10b-python` (from `main` at
+  `3ffa907`), was approved on 2026-12-01 as drafted: criteria 1–13,
+  decisions D1–D13, steps 0–14 in bundles A (0), B (1–5), C (6–9),
+  D (10–14), ending in v0.9.0 with ABI 2. It's committed with bundle A.
+  Bundle B is committed (`9095ee5`, its CI fix `e230475`) and pushed;
+  CI passed on it (run 47039846929). CI's V build was then fixed (`bdc1d88`,
+  below), and passed building V from scratch (run 47514463122). Bundle C
+  is committed at `1acc7be` (2026-12-07) and pushed; CI passed on it, all
+  four jobs (run 47906733774). Bundle D (steps 10–14) and the fallback
+  are committed together (2026-12-08), pushed, and in a PR into `main`
+  (the owner's word: "Commit, push and open PR into main"); below.
+  - **Bundle A (step 0) is done and committed** (2026-12-02):
+    `spike/python_units/` (the callback probe on capi's `gc_threads.h`, a
+    prototype flowsheet handle and `python` unit as a library of its own,
+    a V loop, `cost.py`, `bits.py`, DWSIM's Python Script block). Callbacks
+    pass on Windows and on Linux (CI run 46881081087 on a throwaway
+    branch, `m10b-probe`, deleted after; tcc's libraries don't load, as
+    known). A call costs 3.8 µs; a Python loop of warm solves is 1.03× the
+    built-in study (criterion 5's 1.2 stands); a Python unit 1.05× the
+    heater. D8 amended, approved on 2026-12-02: a duty left NaN is the
+    energy balance's, and an outlet with its inlet's flows is flashed on
+    the inlet's composition (else 33 report numbers off the heater's by
+    ≤3.3e-15; then none). An uncaught ctypes exception returns garbage,
+    not a failure. DWSIM's block: a new IronPython engine a call (240 ms),
+    no balance check, a raise silent to the solver.
+  - **Bundle B (steps 1–5) is done, committed at `9095ee5`** (2026-12-02):
+    `capi/flowsheet.v` (load, solve cold or warm with a study's predictor,
+    report, text, inputs, set, study, optimize, fit; `REFLUX_FLOWSHEET_ERROR`
+    −6, `REFLUX_BUSY` −7, a busy flag per handle under the registry's lock;
+    ABI still 1), `Loaded.inputs()`, `Loaded.studies_from()`, `study.ratio`
+    public, format 7 read as 6; `python/reflux/flowsheet.py` (read,
+    read_text, the builder, solve, inputs/get/set, run_study, sweep,
+    run_optimize, run_fit, fit) and `results.py` (Solution, Streams as
+    arrays, StudyResult and the others, each with its report's text);
+    `tools/capi_reference.v` writes the goldens', a study's, an
+    optimisation's and a fit's reports for the bit-for-bit tests; pandas
+    3.1.2 pinned for `to_dataframe`. D3 amended (a quantity is a string with
+    its unit: the file refuses a bare number) and D7 amended (run_study,
+    sweep, run_optimize, run_fit), both approved on 2026-12-02. Found and fixed:
+    `Loaded.write()` left out every table since format 2 (reactions,
+    specs, studies, …). Every golden through the C API and built in Python
+    is the file's report byte for byte; warm solves are a study's points to
+    the bit (direct substitution, uneven steps). Planted mistakes 43: 38
+    caught, 3 after tests were added or tightened, 1 whose code went (fit
+    in `write()`: a flowsheet can't hold fits), 1 explained. The full tcc
+    check ran 456 files: 455 passed, and `capi/fuzz_test.v` (its own
+    `pick` clashed with capi's, renamed `plan_index`) passed alone; fmt,
+    vet, build and smoke by hand. `tools/python.vsh test` passed (149).
+    CI (run 46972289964): Windows passed; both Ubuntu jobs failed, V's
+    compiler overflowing its 8 MB Linux stack (Windows' V has 32 MB) on
+    `capi_test.v`'s `(item as Thing).n`, an `as` cast from `Item` now that
+    `Item` holds a flowsheet. Fixed by a smart cast (`thing_n`), checked
+    with a copy of v.exe whose stack is 8 MiB; committed at `e230475`,
+    and CI passed, all four jobs (run 47039846929).
+  - **Bundle C (steps 6–9) is done, committed at `1acc7be`** (2026-12-03
+    to 12-07; pushed):
+    ABI 2 (`REFLUX_ABI_VERSION` 2, the package refuses 1):
+    `reflux_fluid_gamma_phi`, `REFLUX_IF97`, the flash's three places
+    (liquid, vapour, liquid2), `db.fluid("NRTL", …)`; M10a's 125 refused
+    map points now answered. The `python` unit (`flowsheet/external.v`,
+    `capi/units.v`, `reflux_unit_fn`), D11 decided: file and report
+    format 7, `unit_failed`; `reflux.Unit` in `python/reflux/units.py`
+    (NumPy inlets, SciPy inside a callback, tracebacks from `calculate`).
+    Step 9: the fuzz over every flowsheet function and the callback, 8
+    threads on their own flowsheets, the heap over 10,000 loads and
+    solves. Found and fixed: a feed with infinite H passing the balance
+    checks (every stream now has a finite H, S and V); `nan` as a bare
+    parameter; V's TOML parser spinning for ever on a key like `1-b` with
+    no `=` (`check_text` refuses it first); about 140 bytes leaked a plan by closures (the tear
+    search's sort, a reactor maker's filter, the column start, the
+    activity banks), now plain functions, the same bits. Found and carried
+    forward: water–1-butanol's PH flash inside its three-phase band at
+    1 atm doesn't converge (M6's flash). Write-ups in the plan. The full
+    tcc check ran 458 files: 457 passed, and `reactors/flowsheet_test.v`
+    (the report still at format 6, now `flowsheet.report_format`) passed
+    alone once fixed; fmt, vet, build and smoke by hand.
+    `tools/python.vsh test`'s pytest run passed (192), run `--offline`
+    from uv's cache when PyPI didn't resolve.
+  - **Bundle D (steps 10–14) is done and committed** (2026-12-07 to
+    12-08): M10b is finished, its exit review at the end of its plan.
+    `tools/python.vsh` builds the command line alike (`REFLUX_COMMAND`), and
+    `python/tests/test_command_line.py` holds every golden, read and built
+    in Python, the studies, optimisation, fit, two failures and the exit
+    script to `reflux … --json` byte for byte; `capi_reference.v` writes no
+    flowsheets now. The exit script `python/examples/reference_flowsheet.py`
+    and `docs/python.md`'s Flowsheets chapter. Speed (`gen_m10b_bench.py`,
+    `bench_m10b.v`, `benchmarks/m10b.v`; run again on 2026-12-08): a solve
+    20.3 ms in V, 28.5 from Python, 131 by the command line; the loop 1.07×
+    the study from Python. v0.9.0: v.mod, the package, the CHANGELOG entry
+    undated, the fifteen goldens (only the version moved); the gate refuses
+    for tree, branch and date alone. Found: a Python loop over the
+    reformer's PFR was 1.75× its study (its 182 kB report made, copied and
+    parsed every point); and V compiles `'''x'''` to `''` (v-for-go).
+    Planted mistakes 20: 16 caught, 3 after tests were added, 1 explained.
+  - **Then the fallback** (2026-12-08, the owner's "Build the fallback",
+    step 12, committed with bundle D): `solve(report=False)`, the stream table
+    without the report, from `reflux_flowsheet_layout` and
+    `reflux_flowsheet_streams` (rows of doubles, `REFLUX_STREAM_VALUES`,
+    `REFLUX_STREAM_PHASE_VALUES`; ABI still 2) over
+    `Loaded.stream_reports` and `layout()`; the PFR's loop 1.04×. D5
+    amended, approved on 2026-12-08. Planted mistakes 22: 21 caught, 1
+    after a test was added (the layout kept across a reload). The full tcc
+    check passed (459 files); `tools/python.vsh test` passed (232).
   `docs/roadmap.md` has every milestone (M0–M14) and its exit criteria.
   Each milestone's plan, `docs/mN-plan.md`, ends with its exit review, and
   each finished step there has its write-up: the record of what it did.
@@ -1136,9 +1238,40 @@ REFLUX_FUZZ_SEED=3 REFLUX_FUZZ_CALLS=20000 v -cc gcc -prod test capi/fuzz_test.v
   slower: about an hour on this laptop by M6. Run any full check in the
   background, and don't edit or regenerate anything it compiles or reads
   until it finishes.
+- **WSL:** the owner's machine has Ubuntu 26.04.1 under WSL 2 (since
+  2026-12-03), the release CI's `ubuntu-latest` runs, gcc 15.2 as CI's, and
+  Linux's 8 MB stack: Linux-only failures reproduce there (it overflowed V's
+  compiler on bundle B's `as` cast as CI did). Run from the Windows tree:
+  `wsl -e bash -lc 'cd /mnt/c/Users/Ricky/dev/reflux && v -W test …'`.
+  - V 0.5.2 `eab77e7` is in `~/vlang`, on PATH by `~/.local/bin/v`. V's
+    `make` pulls the newest `vlang/vc` bootstrap C, which no longer builds
+    the pinned V (its `v1` calls a `string__split_next` the old vlib lacks),
+    so `vc` is checked out at `0781dbf8`, the snapshot made from `eab77e7`
+    (its message names it), and built with `make local=1`. CI now builds V
+    the same way (below).
+  - uv 0.13.12 in a venv (`~/.local/share/uv-venv`, from PyPI), on PATH by
+    `~/.local/bin/uv`; Python is the system's 3.14. `build-essential` and
+    `python3-venv` came from apt (the owner's sudo).
+  - Checked there on 2026-12-03: `capi/capi_test.v` and
+    `capi/flowsheet_test.v` pass, and `tools/python.vsh test` passed (149,
+    Python 3.14); its `reflux.so` sits in `python/reflux/_lib/` beside the
+    `.dll`, both ignored. Reading the tree through `/mnt/c` is slow: the
+    flowsheet test took 13 minutes there against 74 s on Windows, each load
+    reading 640 component files over WSL's file bridge.
 - **CI** (`.github/workflows/ci.yml`) runs `check.vsh` on Ubuntu and Windows
   with both tcc and gcc. The gcc jobs also run `tools/python.vsh test`. V is
   pinned to the commit in `.v-version` (0.5.2, eab77e7).
+  - V is cached by OS, commit and build recipe (`-vc`). On a miss CI builds
+    it from `vlang/vc`'s snapshot of that commit, the one whose message
+    names it, without pulling: `make fresh_tcc` then `make local=1` on
+    Linux, `makev.bat latest_tcc` then `makev.bat -tcc --local` on Windows.
+    V's own scripts pull the newest `vc`, which stopped building `eab77e7`
+    on 2026-12-03 (found in WSL); only the cache had kept CI going. Both
+    recipes were tried from clean checkouts before the change, committed at
+    `bdc1d88`, and CI built V so in all four jobs (run 47514463122).
+  - Locally, cmd here has `NoDefaultCurrentDirectoryInExePath` set, so a
+    script in the current folder runs only as `.\name.cmd`, and Git Bash
+    rewrites a `/d` in what it hands to cmd: run cmd from PowerShell.
 - **The Python tests** need the library, which only gcc can build, so
   `check.vsh` doesn't run them: `v run tools/python.vsh test`. It also builds
   `tools/capi_reference.v` with the library's compiler and flags, for the
@@ -1672,6 +1805,8 @@ or a test:
   catches it), never a count of work. Count the work itself.
 - **A panic can't be caught.** There's no `recover`, so what a library might
   panic on must be kept from it: `toml.parse_text` on a `\u` escape, for one.
+  It hangs for ever on a key of digits and a dash with no `=` after it
+  (`1-b`): `flowsheet.check_text` refuses both first.
 - **Module `main`'s functions keep their C names,** unprefixed: one named
   like a C library function (`finite`, in MinGW's `math.h`) builds under
   tcc and fails under Windows' gcc. Build `main` with gcc when you add one.

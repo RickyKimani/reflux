@@ -229,7 +229,7 @@ fn sub(a string, b string) string {
 fn test_a_wrong_field_is_refused_with_its_line_and_reason() {
 	feed := '[feed.feed]\n'
 	// The format.
-	refused(sub('format = 1', 'format = 7'), lined('format = 1'), 'format', 'reads format 1, 2, 3, 4, 5 or 6, not 7',
+	refused(sub('format = 1', 'format = 8'), lined('format = 1'), 'format', 'reads format 1, 2, 3, 4, 5, 6 or 7, not 8',
 		'')
 	refused(sub('format = 1', 'format = "1"'), lined('format = 1'), 'format', 'a whole number',
 		'')
@@ -423,6 +423,26 @@ fn test_what_would_bring_the_parser_down_is_refused_first() {
 	deep := 'format = 1\na = ' + '['.repeat(100000)
 	refused(deep, 2, '', 'nests more than', '')
 	refused('format = 1\na = ' + '{ a = '.repeat(50000), 2, '', 'nests more than', '')
+	// V 0.5.2's parser reads a key of digits and a dash until an =, a . or a
+	// ], past the end of the text for ever (the fuzz's seed 2, a text cut
+	// after `1-butanol`). With neither = nor ] after it on its line, outside
+	// strings and comments, it's refused first.
+	for hangs in ['mole_fractions = { water = 0.75, 1-butanol', 'a = { 1-b }', '1-b', '12-b\n',
+		'1-', '1-2', '[1-b', '[t]\n  1-b', 'a.1-b', '1-b # = in a comment', '1-b "= in a string"'] {
+		refused('format = 1\n' + hangs, 2 + hangs.trim_right('\n').count('\n'), '', 'a key of digits and a dash needs its =',
+			'')
+	}
+	// With its = or ], it's the parser's to read: a table, a compound's
+	// fraction by its name, a key's value.
+	for reads in ['[1-b]', 'a = { 1-b = 2 }', '1-b = 2', '1-b.c = 2', '"1-b" = 2', "'1-b'", 'a = 0.5'] {
+		load('format = 1\n' + reads) or {
+			assert !err.msg().contains('a key of digits and a dash'), '${reads}: ${err.msg()}'
+			continue
+		}
+	}
+	load(sub('mole_fractions = {', 'mole_fractions = { 1-butanol = 0, ')) or {
+		assert err.msg().contains('1-butanol'), err.msg()
+	}
 }
 
 fn test_the_database_given_is_the_one_used() {

@@ -51,7 +51,7 @@ fn test_solve_a_reactor() {
 	code, _, err := quiet(['solve', file, '--json', json_path])
 	assert code == 0 && err == '', err
 	r := decode(json_path)!
-	assert r.format == 6 && r.units.len == 1 && r.units[0].kind == 'pfr'
+	assert r.format == 7 && r.units.len == 1 && r.units[0].kind == 'pfr'
 	profile := r.units[0].profile or { panic('no profile') }
 	product := r.streams.filter(it.name == 'product')[0]
 	assert profile[0].volume == 0 && profile.last().volume == 1 && profile.last().length == 1
@@ -239,6 +239,18 @@ fn test_a_file_that_does_not_load_exits_1_with_its_report() {
 	code2, _, err2 := quiet(['solve', missing])
 	assert code2 == 1
 	assert err2.starts_with("reflux: ${missing}: it can't be read: "), err2
+}
+
+fn test_a_python_unit_is_refused_saying_why() {
+	// Its class is Python's, which only the package registers (M10b's D8).
+	path := scratch('python.toml')
+	os.write_file(path, os.read_file(reference)!.replace('format = 1', 'format = 7').replace('type = "heater"\nin = "mixed"\nout = "cold"\noutlet_T = "230 K"',
+		'type = "python"\nclass = "Cooler"\nin = "mixed"\nout = "cold"\nparameters = { T = "230 K" }'))!
+	for command in ['solve', 'study', 'optimize'] {
+		code, out, err := quiet([command, path])
+		assert code == 1 && out == '', command
+		assert err == "reflux: ${path}:26: unit.cooler.type: a python unit's class is Python's: reflux's Python package loads such a file, with the class registered, and the command line can't\n", err
+	}
 }
 
 fn test_a_flowsheet_that_does_not_solve_exits_1_with_its_passes() {

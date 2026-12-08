@@ -61,3 +61,73 @@ def test_what_the_library_holds_levels_off_over_100000_calls():
 # after each of a round's 100 fluids is freed would add more than this in
 # one round.
 SLACK = 256 << 10
+
+
+FLOWSHEETS = """
+import gc
+import reflux
+from reflux import units
+
+class ByT(reflux.Unit):
+    def calculate(self, inlets, T):
+        f = inlets[0]
+        return reflux.Outlet(f.molar_flows, T=T, P=f.P)
+
+TEXT = '''format = 7
+
+[components]
+names = ["methane", "n-butane"]
+
+[model]
+equation = "PR"
+
+[feed.feed]
+T = "300 K"
+P = "20 bar"
+molar_flows = { methane = "6 mol/s", n-butane = "4 mol/s" }
+
+[unit.warm]
+type = "python"
+class = "ByT"
+in = "feed"
+out = "warmed"
+parameters = { T = "320 K" }
+
+[unit.cool]
+type = "heater"
+in = "warmed"
+out = "cold"
+outlet_T = "250 K"
+'''
+
+db = reflux.Database()
+live = [reflux.collect()]
+loads = solves = 0
+for _ in range(10):
+    for i in range(1_000):
+        with reflux.read_text(TEXT, database=db, units=[ByT]) as fs:
+            fs.solve()
+            fs.set({"unit.warm.parameters.T": 310.0 + 0.01 * (i % 100)})
+            if fs.solve().streams["cold"].T != 250.0:
+                raise AssertionError("cold")
+            loads += 1
+            solves += 2
+        if i % 100 == 0:
+            # A flowsheet freed by the collector, not by close().
+            fs = reflux.read_text(TEXT, database=db, units=[ByT])
+            fs.solve()
+            del fs
+            gc.collect()
+    live.append(reflux.collect())
+print(loads, solves, len(units._contexts), *live)
+"""
+
+
+def test_what_the_library_holds_levels_off_over_10000_loads_and_solves():
+    # M10b's criterion 9: 10,000 flowsheets with a python unit loaded,
+    # solved, set and solved warm, and freed, each releasing its classes'
+    # contexts too.
+    loads, solves, contexts, *live = map(int, isolated(FLOWSHEETS, timeout=1200).split())
+    assert (loads, solves, contexts) == (10_000, 20_000, 0)
+    first, second = max(live[1:6]), max(live[6:])
+    assert second <= first + SLACK, [n >> 10 for n in live]

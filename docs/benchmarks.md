@@ -259,3 +259,49 @@ M10a step 7, exit criterion 10: what a call from Python costs over V's own loop 
 Medians of each call; per point is the overhead over the points.
 
 What the overhead is (M10a step 7). A call costs about 0.1 to 0.2 ms more from Python, at any size: the package's arrays and result objects. Past that, the C API adds a few µs a point to properties (the inputs' checks, and copying the results out), and to the PT flash nothing measurable: V's own loop, run inside the library from Python, takes as long as the call. But V's code runs slower inside the library, in a Python process, than in a V program of its own, the flash 1.3 to 1.8 times as long. A heap made large enough that the collector rarely runs doesn't remove it, so it's more than the collections, and its cause isn't known yet: M8's question, with parallel speed.
+
+## Flowsheets from Python
+
+M10b step 12, exit criterion 12, and criterion 5's loop: M4's reference flowsheet (`testdata/flowsheets/reference.toml`, Wegstein's method) and a 50-point study of its cooler's outlet T, 210 to 259 K. `tools/gen_m10b_bench.py` writes `testdata/m10b_bench.json`, on AMD Ryzen 5 PRO 3500U w/ Radeon Vega Mobile Gfx, Windows-11-10.0.26300-SP0, on 2026-12-08, with Python 3.13.17 and NumPy 2.5.4. V's side is `tools/bench_m10b.v`, the library and the command line built alike, gcc 16.2.0 -prod with `-ffp-contract=off`, as `tools/python.vsh` builds them; each is timed in turn, round after round, so that the laptop's power state moves all alike.
+
+### A solve
+
+| | A cold solve and its report | Over V |
+|---|---|---|
+| V | 20.3 ms | |
+| From Python | 28.5 ms | 8.27 ms |
+| The command line | 131 ms | 110 ms |
+
+Medians. From Python is `Flowsheet.solve(warm=False)`, the report's JSON parsed into a `Solution` with its arrays; the command line is `reflux solve --json`, a process each, its start, the file's load and the report written included. Most of what Python adds isn't the crossing: V's code runs slower inside the library in a Python process than in a V program, M10a's finding (1.3 to 1.8 times, its step 7), and the study below, whose points never cross, is 1.30 times V's from Python, where a solve is 1.41 times.
+
+### A study
+
+| | 50 points, one worker | Per point |
+|---|---|---|
+| V, `study.run` | 1.02 s | 20.4 ms |
+| From Python, `run_study` | 1.32 s | 26.4 ms |
+| A Python loop of `set` and a warm `solve` | 1.42 s | 28.5 ms |
+| The same, `solve(report=False)` | 1.34 s | 26.8 ms |
+
+From Python, a study costs 6.04 ms a point over V's, the library's slower code. The loop takes 1.07 times the built-in study's time from Python, and 1.01 without each solve's report, the median of each round's ratio, against criterion 5's 1.2: both run in the same library, and the loop's extra is each solve crossing, its report as JSON and parsed, or its stream table as doubles, where the study's points stay in the library. Both start each point from its neighbour's solution, which here changes nothing: M4's units have no warm start, and with Wegstein's method the tears start cold (M8's D6).
+
+### A study of a PFR
+
+The reformer's PFR (`testdata/flowsheets/reformer.toml`), 20 points of its feed's T (`feed.feed.T`), 5 K either side of the file's, on one worker. Its report is 182 kB, nearly all its profile's steps.
+
+| | 20 points, one worker | Per point | Over the study |
+|---|---|---|---|
+| From Python, `sweep` | 246 ms | 12.3 ms | |
+| A Python loop of `set` and a warm `solve` | 431 ms | 21.6 ms | 1.75 |
+| The same, `solve(report=False)` | 255 ms | 12.7 ms | 1.04 |
+
+Each solve's report is made, copied out and parsed into a `Solution`, profile and all, where `solve(report=False)` takes the stream table alone, the report's own doubles: criterion 5's 1.2 holds on a PFR's loop only so.
+
+### A unit written in Python
+
+| | A cold solve from Python |
+|---|---|
+| The cooler as the built-in heater | 26.6 ms |
+| As a `reflux.Unit` doing its work | 27.2 ms |
+
+The Python cooler is called 4 times a solve, and gives the same streams, bit for bit, 10.2 µs a call inside its `calculate`. A whole solve can't resolve a call's cost beyond that: the two medians differ by 590 µs a solve, and the heater's own solves' middle half spans 3.36 ms. M10b's step 0 timed the crossing alone, 3.8 µs a call.
