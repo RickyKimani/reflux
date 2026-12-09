@@ -4200,6 +4200,65 @@ Tc (D6's floor: below it, in the solid, the solvers can miss the stable
 root, up to 0.33 Tc for nitric acid; `spike/m12/pcsaft_floor.v` over every
 compound reflux will carry).
 
+## EoS/Gᴱ mixing rules (M12)
+
+The `mixing` module (M12's D10 and D11, `ge_cubic.v`, `residual.v`) is a
+cubic whose a and b mix by an activity model's Gᴱ: one model for polar
+liquids and supercritical gases together. Nothing imports it until bundle E
+(D2). `GeCubic` is a `thermo.Model` over a `thermo.Cubic`'s pure aᵢ(T) (its
+Ωa and α functions) and bᵢ, and an `activity.Model`; the cubic's own kᵢⱼ
+must be 0, and `thermo.Cubic` is untouched. With Q = n²a/RT and B = n·b,
+
+    F = −n·ln(1 − B/V) − Q·f(V, B),    f = ln((V + δ₁B)/(V + δ₂B)) / (B(δ₁ − δ₂)),
+
+f's van der Waals limit 1/(V + δB), and αᵢ = aᵢ/(bᵢRT), gᴱ = Σxᵢ ln γᵢ at
+x = n/n.
+
+- **HV, MHV1, MHV2 and PSRK:** B = Σnᵢbᵢ and Q = B·n·α, where α solves
+
+      h(α) = Σxᵢh(αᵢ) + gᴱ + L·Σxᵢ ln(b/bᵢ),    h(α) = q₁α + q₂α²,
+
+  taken as α = −2φ/(−q₁ + √(q₁² + 4q₂φ)), φ the right side (the root that
+  is αᵢ for a pure i, with no cancellation since q₁ < 0; no root, refused,
+  where the square root's argument is negative).
+  - Huron and Vidal (1979): q₁ = −Λ, q₂ = 0, L = 0, with
+    Λ = ln((1 + δ₁)/(1 + δ₂))/(δ₁ − δ₂) (ln 2 for SRK, 0.6232 for PR, 1 for
+    van der Waals): the equation of state's Gᴱ at infinite pressure is gᴱ.
+  - Michelsen's MHV1 (1990): L = 1, q₁ −0.593 for SRK and RK, −0.53 for
+    PR, −0.85 for van der Waals; q₂ = 0.
+  - Dahl and Michelsen's MHV2 (1990): q₁ −0.478, q₂ −0.0047 for SRK; on
+    another cubic both must be given.
+  - PSRK (Holderbaum and Gmehling 1991, D11): MHV1 on SRK with
+    q₁ = A₁ = −0.64663 as printed, Mathias–Copeman α, and UNIFAC on PSRK's
+    table with the original combinatorial term. A₁ is ln(u/(u + 1)) at
+    u = 1.1 rounded to five figures; thermo carries it unrounded,
+    −0.6466271649…, which moves a·α by up to 5.6e-7 of itself.
+
+  α's derivatives come from φ's by dα/dφ = 1/h′(α) and
+  d²α/dφ² = −h″/h′³ = −2q₂/h′³; φ's from R = n·φ, whose
+  ∂R/∂nᵢ = h(αᵢ) + ln γᵢ + L(ln(b/bᵢ) + bᵢ/b − 1) and
+  ∂²R/∂nᵢ∂nⱼ = ∂ln γᵢ/∂nⱼ + L(bᵢ/B + bⱼ/B − 1/n − n·bᵢbⱼ/B²), with
+  φᵢ = (Rᵢ − φ)/n and φᵢⱼ = (Rᵢⱼ − φᵢ − φⱼ)/n. Then W = nα gives
+  Qᵢ = bᵢW + BWᵢ and the rest by the product rule.
+- **Wong and Sandler (1992):** the second virial coefficient stays
+  quadratic, b − a/RT = ΣΣxᵢxⱼ(b − a/RT)ᵢⱼ with
+  (b − a/RT)ᵢⱼ = (cᵢ + cⱼ)(1 − kᵢⱼ(T))/2, cᵢ = bᵢ(1 − αᵢ), and
+  α = Σxᵢαᵢ + gᴱ/C, C = −Λ. So W = n·α, D = ΣΣnᵢnⱼ(b − a/RT)ᵢⱼ,
+  B = D/(n − W) and Q = B·W, B's derivatives by the quotient's
+  (Bᵢ = (Dᵢ − B·Eᵢ)/E, E = n − W, and so on). kᵢⱼ is an expression in T
+  (D9). B depends on T, which `thermo.Model.min_volume(n)` has no place for:
+  until bundle E gives the contract a covolume at T (D3), Wong–Sandler has
+  no state for the volume solvers (`thermo.Branches`' `no_state`), and is
+  tested at given volumes.
+
+F's derivatives are the chain rule through B(T, n) and Q(T, n) on the
+cubic's g = ln(1 − B/V) and f, with f_B = −(f + V·f_V)/B and
+f_BB = −(2f_B + V·f_BV)/B by homogeneity (`residual.v` has each row). Every
+derivative is exact, ln γ's T-derivatives from `activity.eval`'s jets and
+its composition derivatives from its `dn` (n·∂ln γᵢ/∂nⱼ). A state the
+activity model refuses, an α with no root, or a B that isn't positive gives
+NaNs, which the volume solvers and flashes refuse.
+
 ## Performance
 
 These notes respond to the slow solves and slow sensitivity runs in DWSIM.

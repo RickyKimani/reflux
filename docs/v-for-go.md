@@ -656,6 +656,17 @@ if _ := qp(p) {
 
 ---
 
+**A Result isn't a value you can hold.** Go's `(T, error)` pair can sit in
+a map or a slice; V's `!T` can't. Probed (M12 step 6): a map literal
+`{'case': ge_cubic(...)}` of calls returning `!GeCubic` is a compile error
+at every entry, "should have either an `or {}` block, or `!` at the end".
+To test many calls that should each fail, hold the calls, not their
+results: [mixing/ge_cubic_test.v](../mixing/ge_cubic_test.v)'s `Try`
+struct has a name and a `fn () !GeCubic`, each a closure capturing what it
+needs (`fn [srk, nrtl] () !GeCubic { return ge_cubic(srk, nrtl, .hv) }`),
+and the loop runs `if m := tr.make() { … } else { … }`. Closures are fine
+in a test; it's per-flash code that mustn't make them (§3).
+
 ## 5. Interfaces vs sum types
 
 V has both, and reflux uses each where it fits.

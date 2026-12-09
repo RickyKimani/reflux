@@ -248,6 +248,17 @@ eos/                equations of state beyond the cubics (M12), imported by
   error.v           the models' refusals (ModelError)
   flash_test.v      every model behind the flash, checked from scratch, and
                     criterion 6's battery (step 5)
+mixing/             EoS/Gᴱ mixing rules (M12's D10, D11), imported by nothing
+                    until its bundle E
+  ge_cubic.v        GeCubic, a thermo.Model: a cubic's pure a and b mixed by
+                    an activity model's Gᴱ, HV, MHV1, MHV2, Wong–Sandler and
+                    PSRK, B and Q with their T and n derivatives
+  residual.v        F and its derivatives from B and Q
+  error.v           the rules' refusals (MixingError)
+  ge_cubic_test.v   each rule against mpmath, its limit, PSRK against its
+                    papers and thermo (steps 6 and 7)
+  flash_test.v      every rule behind the flash, checked from scratch, and
+                    criterion 6's battery
 transport/          a phase's viscosity, thermal conductivity and surface
                     tension (M5b): each compound's correlations by mixing
                     rules, with pressure corrections

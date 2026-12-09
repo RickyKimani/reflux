@@ -226,10 +226,19 @@ All checked by tests in CI on both compilers and both OSes, but criterion
 5. **Mixing rules are exact and do what they claim:**
    - HV, MHV1, MHV2, Wong–Sandler and PSRK within 1e-12 of an mpmath
      implementation of each paper;
-   - PSRK within 1e-10 of thermo's `PSRK`;
+   - PSRK within 1e-10 of thermo's `PSRK`; **amended in step 7,** for the
+     owner: on thermo's A₁, ln(1.1/2.1) = −0.6466271649… unrounded, where
+     D11 takes the paper's printed −0.64663, which moves a·α by up to
+     5.6e-7 of itself (recorded);
    - each limit holds: HV gives its Gᴱ at infinite pressure exactly, MHV1
      and MHV2 their zero-pressure approximations to the papers' stated
      error, and Wong–Sandler the quadratic second virial coefficient;
+     **amended in step 6,** for the owner: HV's limit to its extrapolation
+     in 1/P, within 1e-9 of gᴱ; MHV1's and MHV2's papers state their error
+     as figures, not numbers, so the exact identity behind both,
+     gᴱ_EOS(P → 0) + Σxᵢ ln(b/bᵢ) = q(α) − Σxᵢq(αᵢ), within 1e-9, and the
+     approximation's error recorded as a number that can't grow, MHV2's
+     worst below MHV1's;
    - PSRK's predictions of gases in solvents against ThermoML, recorded.
 6. **Every new model is a model like any other.**
    - LKP, CPA, PC-SAFT and each mixing rule pass the generic battery:
@@ -1074,7 +1083,7 @@ floor at 0.35 Tc:
 - For bundle E, in `flash`: a trial phase with no state taken as absent,
   not a refusal; UV's search past two liquids (M4's carried UV).
 
-### 6. HV, MHV1, MHV2 and Wong–Sandler
+### 6. HV, MHV1, MHV2 and Wong–Sandler — done: criterion 5 amended, for the owner
 
 `mixing/ge_cubic.v`: D10's `GeCubic` and its rules, each with a and b's
 composition derivatives to second order and T's to second, from
@@ -1086,7 +1095,77 @@ Tests:
 - the generic battery;
 - every flash on NRTL- and UNIFAC-based rules, checked from scratch.
 
-### 7. PSRK
+**Done** (bundle C, 2026-12-09): the new `mixing` module, `ge_cubic.v`
+(`GeCubic`, `Rule`, `ge_cubic`, B and Q with their T and n derivatives to
+second order), `residual.v` (F and its derivatives from them, the cubic's
+g and f terms copied from `thermo/cubic.v`, which keeps them private: D2)
+and `error.v` (`MixingError`). design.md's "EoS/Gᴱ mixing rules" has every
+formula.
+- mpmath (`tools/gen_m12_mixing.py`, `testdata/m12_mixing.json`): each
+  paper's rule written as printed, Ωa and Ωb solved, Soave's or
+  Mathias–Copeman α, NRTL and UNIFAC on PSRK's table; ten cases, 21
+  states, an absent component in two, F and every derivative by mpmath's
+  differentiation at 40 digits. reflux within 1e-12 of each family: HV
+  4.2e-14, MHV1 4.2e-14, MHV2 4.2e-14, Wong–Sandler 3.1e-14, PSRK 3.7e-15.
+  `residual` and `volume_function` give `residual2`'s first derivatives to
+  1e-15.
+- The limits (criterion 5, as amended):
+  - HV: the equation of state's gᴱ by Gʳ (stationary in V at the root, so
+    a root's error moves it only to second order: ln φ near B at 1e13 Pa
+    moved by 1e-6), at 1e12, 2e12 and 4e12 Pa, two Richardson steps in
+    1/P: within 1e-9 of gᴱ, measured 3.8e-10 over 18 states (P·Δ steady
+    to 1.2e-3).
+  - MHV1 and MHV2: the identity gᴱ_EOS(1e-6 Pa) + Σxᵢ ln(b/bᵢ) =
+    q(α) − Σxᵢq(αᵢ) within 1e-9, measured 9.9e-15, q from P = 0's smaller
+    root u. The approximation's error over acetone–water at 300 to 373 K
+    (α 9 to 17), numbers that can't grow: MHV1 0.0542, MHV2 0.0224 of RT
+    at worst. MHV2 is not better at every state: at 373 K and x 0.9 MHV1's
+    errors cancel to 5.5e-4 against MHV2's 1.9e-3.
+  - Wong–Sandler: B₂ = −V²F_V/n² as V → ∞ (Richardson at 100 and 200 m³)
+    is ΣΣxᵢxⱼ(b − a/RT)ᵢⱼ by the combining rule, within 1e-12 of the pure
+    terms, measured 3.3e-13 (the next virial term, b²/V²).
+  - Each rule's pure limit: F and its derivatives at n = eᵢ the cubic's,
+    measured 7.4e-15; F homogeneous of degree 1, at λ = 2 to the bit;
+    Λ for SRK, PR and van der Waals, and each published q.
+- Refused, each with its reason: an activity model of another size, a
+  cubic's kᵢⱼ, PSRK on another cubic, MHV2 on another cubic without both
+  q's, a q on a rule without one, q's of the wrong sign or not finite, a
+  Wong–Sandler kᵢⱼ on the same component, a third or twice; at a state, a
+  temperature that isn't positive and finite, a kᵢⱼ not finite at T, α
+  with no root (NaN through F, and the solvers refuse), a B that isn't
+  positive (Wong–Sandler with a strong Gᴱ, D < 0 < E).
+- **Wong–Sandler waits for bundle E.** Its B depends on T, and
+  `thermo.Model.min_volume(n)` has no T, so the volume solvers would walk
+  from a covolume that isn't its own. Until bundle E gives the contract a
+  covolume at T (D3: "if a model can't fit, the contract changes in bundle
+  E, flagged to the owner"), Wong–Sandler says it has no state
+  (`thermo.Branches`), the solvers refuse it, and it's tested at given
+  volumes: against mpmath, its virial limit, homogeneity. Its flashes and
+  battery come in bundle E.
+- The flashes (`mixing/flash_test.v`, eos's step-5 harness on the rules):
+  HV on PR ethanol–water and MHV1 on SRK acetone–water with ChemSep's NRTL
+  bank; MHV2 on SRK acetone–n-hexane with UNIFAC; PSRK methanol–water and
+  methane–CO₂–n-hexane (step 7). Each at 14 states (7 T by 2 P): a PT
+  flash, PH and PS back to its T, TV and UV, the vapour-fraction flashes
+  from a split; every answer checked from scratch (root of least G,
+  fugacities to 1e-10, balance to 1e-12, a TPD scan), every PT phase
+  through the battery. Sample (ends and middle, UV at the middle state):
+  30 states, 1,688 asserts, 8 s under tcc; the sweep (every state, UV
+  everywhere, the scan 1/400): 70 states, 4,257 asserts, 17 s under
+  `-cc gcc -cflags -O2`. Battery worst: ∂ln φ against differences 8.6e-9,
+  Cp − Cv 6.2e-16, F's derivatives 9.0e-9. The sweep: 52 states of one
+  phase, 18 of two; no answer elsewhere. Every refusal (16, all UV's) is
+  in the TV flash UV's search runs:
+  - a compressed liquid at 300 K, where the TV flash one ulp below the
+    state's T stops at the bubble pressure 1.5e-10 to 1.4e-9 off V (the
+    TV flash at the state itself answers): M4's carried UV (cold liquids
+    in its TV flash), 13;
+  - the search reaching 200 K, two liquids for acetone–n-hexane (8% off,
+    2) and past methanol–water's range (3.3e-8, 1): bundle B's "UV past
+    two liquids".
+  Both are `flash`'s, for bundle E.
+
+### 7. PSRK — done: criterion 5 amended, for the owner
 
 PSRK by D11, with PSRK's UNIFAC table as a fixture read by the test
 (`testdata/m12_psrk_table.json`), a `Table` with `Variant.original`'s
@@ -1096,6 +1175,72 @@ Tests: thermo's `PSRK` within 1e-10; the table against Holderbaum and
 Gmehling's Table 4 and Horstmann et al.'s Table 2, each difference one of
 step 0's ("The papers"). The papers' examples are figures, not numbers. Bundle C's write-ups and its affected
 check.
+
+**Done** (bundle C, 2026-12-09): PSRK is `Rule.psrk`, MHV1 on SRK with
+q₁ = A₁ = −0.64663 (`psrk_a1`), refused on another cubic; the test's
+fluids take Mathias–Copeman α and UNIFAC on the fixture's table.
+- `tools/gen_m12_psrk.py`, `testdata/m12_psrk_table.json`: thermo 0.6.1's
+  PSRK table with the papers' digits put back (12 corrections: five of
+  Holderbaum and Gmehling's b rounded to four decimals by thermo and
+  CO₂–H₂'s a in float32; three of Horstmann et al.'s in float32 and three
+  rounded), seven of thermo's kept where the 1991 paper prints others (six
+  later revisions, H₂S–CH₄, N₂–CH₂ and H₂–CH₂ both ways, and CO–CH₄'s a,
+  71.623 printed against thermo's and Clapeyron's 1.6233, unsettled); the
+  papers' tables as typed; Holderbaum and Gmehling's Table 1
+  Mathias–Copeman constants (SRK's); thermo's PSRK and UNIFAC at six
+  states.
+- The table against the papers (`ge_cubic_test.v`): Table 3's six gases'
+  R and Q (CH₄'s r 1.1292 in the table, 1.129 printed), Table 4's 40
+  directions (each difference one of the seven kept), Horstmann et al.'s
+  eight subgroups and 75 pairs, every value.
+- Against thermo's `PSRK`: ln γ and its T-derivatives 1.9e-14; a·α, its
+  two T-derivatives and b 2.6e-15, the volume roots 4.4e-16, on thermo's
+  A₁. Thermo's A₁ is ln(1.1/2.1) = −0.6466271649…, Holderbaum and
+  Gmehling's u = 1.1 unrounded, where the paper prints −0.64663 (D11's,
+  kept); on the printed one a·α differs from thermo's by up to 5.6e-7 of
+  itself: criterion 5 amended (for the owner). The paper's own b is
+  0.08664·RTc/Pc, its Ωb rounded; reflux and thermo take SRK's exact Ωa
+  and Ωb.
+- PSRK against mpmath (step 6's fixture, two cases): 3.7e-15. Its flashes:
+  step 6's list.
+- Found: `gen_m12_psrk.py` had numbered Table 3's gases by hand (the paper
+  prints no numbers) and four were wrong (N₂ as 121, SO₂'s subgroup; H₂S,
+  H₂, CO likewise), so the fixtures' nitrogen was SO₂. Now the table's
+  (N₂ 115, H₂S 114, H₂ 113, CO 112), and the generator asserts each
+  name; both fixtures regenerated.
+- Both generators reproduce their output byte for byte.
+- `tools/affected.vsh` (since `main`): fmt, vet, the two scripts checked,
+  and eight test files (`affected`, `eos`'s five, `mixing`'s two) under
+  tcc. It found `ge_cubic.v` unformatted (one `if` on a line); then all
+  passed.
+
+**Planted mistakes** (steps 6 and 7): 82, on `ge_cubic.v` (the
+constants, the refusals, αᵢ's T-derivatives, h's root and its
+derivatives, R's, φ's, α's, W's and Q's, Wong–Sandler's D, E, B and kᵢⱼ)
+and `residual.v` (g's and f's terms, each row of F's derivatives, the
+volume function): 77 caught by `ge_cubic_test.v`, 4 after tests were
+added or tightened (q's of −∞; h's refusal before a NaN's, the test's
+square-root argument now between −1 and 0; the temperature's refusal as
+the rule's own, not the activity model's; van der Waals' f, through the
+pure limit), 1 whose code went (the L term's guard at nᵢ = 0, where
+0·ln(b/bᵢ) is 0 anyway). Before the run, the tests gained homogeneity at
+λ = 2 (every fixture state had Σn = 1), Λ and the published q's, the
+covolume, and the refusals at a state.
+
+**For the owner** (bundle C):
+- Criterion 5 as amended in steps 6 and 7: HV's limit to its
+  extrapolation (1e-9 of gᴱ); MHV1's and MHV2's by their exact identity,
+  their approximation's error recorded (the papers give it as figures);
+  PSRK against thermo on thermo's unrounded A₁, the printed one's 5.6e-7
+  recorded.
+- Wong–Sandler needs a covolume at T in `thermo.Model` (D3's provision):
+  bundle E's change, proposed as an optional interface, a model's
+  `min_volume_at(t, n)`, which the volume solvers ask for first; until
+  then Wong–Sandler has no state for them.
+- MHV2 is not better than MHV1 at every state (at 373 K, x 0.9 acetone in
+  water MHV1's errors cancel): its worst is better.
+- For bundle E, in `flash` (with bundle B's): UV's TV flash on a
+  compressed liquid one ulp from the state's T (M4's carried UV).
 
 ### 8. Continuation
 

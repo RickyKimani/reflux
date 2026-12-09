@@ -98,6 +98,28 @@ Keep this section current: update it whenever a step is committed.
       absent; UV's search past two liquids.
     - Planted mistakes 150: 130 caught, 9 after tests were added, 3
       whose code went, 8 explained.
+  - **Bundle C (steps 6–7) is done and committed** (2026-12-09), with no
+    full check (D17): the new `mixing` module, its write-ups in the plan.
+    Criterion 5 amended in steps 6 and 7, not yet approved (the plan's
+    "For the owner", bundle C).
+    - Step 6: `mixing/ge_cubic.v` (`GeCubic`: HV, MHV1, MHV2,
+      Wong–Sandler, PSRK; B and Q with exact T and n derivatives),
+      `residual.v` (F from them); mpmath (`gen_m12_mixing.py`) to 4.2e-14;
+      HV's limit 3.8e-10 of gᴱ, MHV's identity 9.9e-15 (its error a
+      number that can't grow), WS's B₂ 3.3e-13; `mixing/flash_test.v`,
+      every flash on HV, MHV1, MHV2, PSRK, 16 UV refusals (`flash`'s).
+    - Step 7: PSRK, `gen_m12_psrk.py`'s table against the papers;
+      thermo's PSRK to 2.6e-15 on thermo's A₁ (ln(1.1/2.1) unrounded;
+      the printed −0.64663, D11's, moves a·α 5.6e-7).
+    - Wong–Sandler's B depends on T, which `Model.min_volume(n)` can't
+      say: no state for the solvers until bundle E's contract change (D3;
+      proposed `min_volume_at(t, n)`).
+    - Found: the PSRK generator's hand-numbered gases (nitrogen as SO₂);
+      fixed, both fixtures regenerated.
+    - For bundle E, in `flash`: UV's TV flash on a compressed liquid one
+      ulp from the state's T (M4's carried UV).
+    - Planted mistakes 82: 77 caught, 4 after tests were added, 1 whose
+      code went.
 - **M10b (flowsheets from Python) is done,** merged in PR #15 (`cdc96af`,
   CI passed on the PR, all eight checks), and released as v0.9.0, tagged
   on 2026-12-08 at `42caf80`. Its plan, `docs/m10b-plan.md`, on branch `m10b-python` (from `main` at
