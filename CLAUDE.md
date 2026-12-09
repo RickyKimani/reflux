@@ -100,8 +100,7 @@ Keep this section current: update it whenever a step is committed.
       whose code went, 8 explained.
   - **Bundle C (steps 6–7) is done and committed** (2026-12-09), with no
     full check (D17): the new `mixing` module, its write-ups in the plan.
-    Criterion 5 amended in steps 6 and 7, not yet approved (the plan's
-    "For the owner", bundle C).
+    Criterion 5 amended in steps 6 and 7, approved on 2026-12-09.
     - Step 6: `mixing/ge_cubic.v` (`GeCubic`: HV, MHV1, MHV2,
       Wong–Sandler, PSRK; B and Q with exact T and n derivatives),
       `residual.v` (F from them); mpmath (`gen_m12_mixing.py`) to 4.2e-14;

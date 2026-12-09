@@ -226,14 +226,14 @@ All checked by tests in CI on both compilers and both OSes, but criterion
 5. **Mixing rules are exact and do what they claim:**
    - HV, MHV1, MHV2, Wong–Sandler and PSRK within 1e-12 of an mpmath
      implementation of each paper;
-   - PSRK within 1e-10 of thermo's `PSRK`; **amended in step 7,** for the
-     owner: on thermo's A₁, ln(1.1/2.1) = −0.6466271649… unrounded, where
+   - PSRK within 1e-10 of thermo's `PSRK`; **amended in step 7,** approved
+     on 2026-12-09: on thermo's A₁, ln(1.1/2.1) = −0.6466271649… unrounded, where
      D11 takes the paper's printed −0.64663, which moves a·α by up to
      5.6e-7 of itself (recorded);
    - each limit holds: HV gives its Gᴱ at infinite pressure exactly, MHV1
      and MHV2 their zero-pressure approximations to the papers' stated
      error, and Wong–Sandler the quadratic second virial coefficient;
-     **amended in step 6,** for the owner: HV's limit to its extrapolation
+     **amended in step 6,** approved on 2026-12-09: HV's limit to its extrapolation
      in 1/P, within 1e-9 of gᴱ; MHV1's and MHV2's papers state their error
      as figures, not numbers, so the exact identity behind both,
      gᴱ_EOS(P → 0) + Σxᵢ ln(b/bᵢ) = q(α) − Σxᵢq(αᵢ), within 1e-9, and the
@@ -1083,7 +1083,7 @@ floor at 0.35 Tc:
 - For bundle E, in `flash`: a trial phase with no state taken as absent,
   not a refusal; UV's search past two liquids (M4's carried UV).
 
-### 6. HV, MHV1, MHV2 and Wong–Sandler — done: criterion 5 amended, for the owner
+### 6. HV, MHV1, MHV2 and Wong–Sandler — done: criterion 5 amended, approved
 
 `mixing/ge_cubic.v`: D10's `GeCubic` and its rules, each with a and b's
 composition derivatives to second order and T's to second, from
@@ -1165,7 +1165,7 @@ formula.
     two liquids".
   Both are `flash`'s, for bundle E.
 
-### 7. PSRK — done: criterion 5 amended, for the owner
+### 7. PSRK — done: criterion 5 amended, approved
 
 PSRK by D11, with PSRK's UNIFAC table as a fixture read by the test
 (`testdata/m12_psrk_table.json`), a `Table` with `Variant.original`'s
@@ -1198,7 +1198,7 @@ fluids take Mathias–Copeman α and UNIFAC on the fixture's table.
   A₁. Thermo's A₁ is ln(1.1/2.1) = −0.6466271649…, Holderbaum and
   Gmehling's u = 1.1 unrounded, where the paper prints −0.64663 (D11's,
   kept); on the printed one a·α differs from thermo's by up to 5.6e-7 of
-  itself: criterion 5 amended (for the owner). The paper's own b is
+  itself: criterion 5 amended, approved on 2026-12-09. The paper's own b is
   0.08664·RTc/Pc, its Ωb rounded; reflux and thermo take SRK's exact Ωa
   and Ωb.
 - PSRK against mpmath (step 6's fixture, two cases): 3.7e-15. Its flashes:
@@ -1228,7 +1228,7 @@ pure limit), 1 whose code went (the L term's guard at nᵢ = 0, where
 covolume, and the refusals at a state.
 
 **For the owner** (bundle C):
-- Criterion 5 as amended in steps 6 and 7: HV's limit to its
+- Criterion 5 as amended in steps 6 and 7, approved on 2026-12-09: HV's limit to its
   extrapolation (1e-9 of gᴱ); MHV1's and MHV2's by their exact identity,
   their approximation's error recorded (the papers give it as figures);
   PSRK against thermo on thermo's unrounded A₁, the printed one's 5.6e-7
