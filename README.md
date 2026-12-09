@@ -458,6 +458,8 @@ benchmarks/         the benchmark harness: reflux, thermo and DWSIM timed on
                     (docs/benchmarks.md)
 release/            what must hold before a version is tagged, for
                     tools/release.vsh
+affected/           what a change can reach by its imports, for
+                    tools/affected.vsh (M12 step 0)
 capi/               the C API (M10a): reflux.h, and the functions it declares,
   capi.v            each registering its thread with the collector
   registry.v        handles: ids into a registry behind a lock
@@ -488,7 +490,8 @@ python/             the Python package over the C API (M10a): reflux/
 docs/               roadmap, milestone plans, design notes, data format,
                     data-quality report, spike write-ups, V notes, the
                     Python guide (python.md, its figures in images/)
-tools/              check.vsh (the CI checks), gen_m*_fixtures.py (references),
+tools/              check.vsh (the CI checks), affected.vsh (the checks a
+                    change can reach), gen_m*_fixtures.py (references),
                     gen_m3_dwsim.py, gen_m4_dwsim.py, gen_m3_bench.py and
                     gen_m4_bench.py (DWSIM 9's answers and timings, by hand on
                     Windows), golden.vsh (the golden flowsheets' results),
@@ -590,6 +593,10 @@ spike/column/       a Naphtali–Sandholm prototype through the phase seam,
 spike/python_units/ ctypes callbacks on V's threads (the probe), a prototype
                     flowsheet handle and `python` unit timed from Python and
                     in V, and DWSIM 9's Python Script block (M10b step 0)
+spike/m12/          Lee–Kesler–Plöcker's two forms by mpmath, PC-SAFT's volume
+                    roots under thermo's solvers, which compounds each
+                    parameter source covers, DWSIM 9's LKP, PC-SAFT and
+                    envelope, thermo's PSRK (M12 step 0)
 .v-version          the V commit CI builds
 ```
 
@@ -924,9 +931,9 @@ how they get replaced, and CAPE-OPEN / FMI interop. The critical path:
 reactors ✓, **M8** specifications, studies and optimisation ✓, **M6**
 activity models and liquid–liquid equilibrium ✓, **M5a** water and steam ✓,
 **M5b** transport of mixtures ✓, **M7** columns ✓ and **M10b** flowsheets
-from Python ✓ build on M4. Next is one of **M11** CAPE-OPEN and
-FMI, **M12** advanced thermodynamics, **M13** equation-oriented solving and
-**M14** the UI.
+from Python ✓ build on M4. **M12** advanced thermodynamics is under way;
+**M11** CAPE-OPEN and FMI, **M13** equation-oriented solving and **M14** the
+UI follow.
 
 ## Development
 
@@ -936,6 +943,10 @@ v run tools/check.vsh            # what CI runs, with tcc (fast)
 
 ```bash
 v run tools/check.vsh -cc gcc    # also builds and runs an optimised -prod binary
+```
+
+```bash
+v run tools/affected.vsh         # only what a change since main can reach: its tests, fmt, vet, the build
 ```
 
 CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the same

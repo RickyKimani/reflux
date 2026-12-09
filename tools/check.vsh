@@ -5,6 +5,7 @@
 //
 //     v run tools/check.vsh            # tcc
 //     v run tools/check.vsh -cc gcc    # gcc, plus an optimised -prod build
+//     v run tools/check.vsh --list     # the paths it would check, and stop
 //
 // A .vsh file is a V script: top-level statements run in order, and the
 // `os` module is imported implicitly, so `system_args`, `chdir` and friends
@@ -47,6 +48,44 @@ fn smoke(exe string, reports string) {
 		'H2O=0.45', 'H2=0.2', 'CO=0.1', 'CO2=0.05'])
 	rm('${reports}.json') or {}
 	rm('${reports}.csv') or {}
+}
+
+// own_paths is the tree's own top-level paths, what CI's checkout holds:
+// every directory and file whose name doesn't start with a dot, that holds a
+// test (tests) or V source (otherwise). It's `.` without what a dot hides:
+// .claude/worktrees/ holds whole copies of reflux, one per worktree the
+// desktop app made, and `v test .` walks into them. On 2026-12-08 two merged
+// worktrees there held 287 of the 459 test files a full check compiled
+// (M12's step 0). V reads each directory recursively, as it read `.`.
+fn own_paths(tests bool) []string {
+	mut names := ls('.') or { [] }
+	names.sort()
+	mut paths := []string{}
+	for name in names {
+		if name.starts_with('.') {
+			continue
+		}
+		if is_dir(name) {
+			found := if tests { walk_ext(name, '_test.v') } else { walk_ext(name, '.v') }
+			if found.len > 0 || (!tests && walk_ext(name, '.vsh').len > 0) {
+				paths << name
+			}
+		} else if tests && name.ends_with('_test.v') {
+			paths << name
+		} else if !tests && (name.ends_with('.v') || name.ends_with('.vsh')) {
+			paths << name
+		}
+	}
+	return paths
+}
+
+// count_tests is how many test files the paths hold, for the log.
+fn count_tests(paths []string) int {
+	mut n := 0
+	for p in paths {
+		n += if is_dir(p) { walk_ext(p, '_test.v').len } else { 1 }
+	}
+	return n
 }
 
 // vcc is `v -cc <cc>` followed by args. With gcc, V 0.5.2's module cache
@@ -105,9 +144,23 @@ exe_prod := join_path(temp_dir(), 'reflux_check_${tag}_prod${ext}')
 if getenv('VJOBS') == '' {
 	setenv('VJOBS', '4', true)
 }
-run(['v', 'fmt', '-verify', '.'])
-run(['v', 'vet', '.'])
-run(vcc(cc, ['-W', 'test', '.']))
+sources := own_paths(false)
+tests := own_paths(true)
+println("checking the tree's own ${tests.len} test paths (${count_tests(tests)} test files), never .claude/")
+if '--list' in args {
+	println('sources: ${sources.join(' ')}')
+	println('tests: ${tests.join(' ')}')
+	exit(0)
+}
+mut fmt_cmd := ['v', 'fmt', '-verify']
+fmt_cmd << sources
+run(fmt_cmd)
+mut vet_cmd := ['v', 'vet']
+vet_cmd << sources
+run(vet_cmd)
+mut test_args := ['-W', 'test']
+test_args << tests
+run(vcc(cc, test_args))
 run(vcc(cc, ['-W', '-o', exe, '.']))
 smoke(exe, join_path(temp_dir(), 'reflux_check_${tag}'))
 if cc != 'tcc' {

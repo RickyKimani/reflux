@@ -23,11 +23,60 @@ Keep this section current: update it whenever a step is committed.
 - **M0 to M4, M10a, M9, M8, M6, M5a, M5b, M7 and M10b are done** and
   merged into `main` (PRs #1 to #8, #10, #11 with #12 for M5b, #14 for M7
   and #15 for M10b), with one fix after M6 (PR #9, below) and CI's
-  60-minute limit for every job (PR #13). What's next is the owner's to
-  choose.
+  60-minute limit for every job (PR #13). M12 is next, chosen on
+  2026-12-08 (below).
+- **M12 (advanced thermodynamics) is planned and approved:**
+  `docs/m12-plan.md`, drafted and approved as drafted on 2026-12-08, on
+  branch `m12-thermo` (from `main` at `42caf80`). One milestone, not split
+  (the owner's word), with related items grouped and as few full checks as
+  can be (the owner's word: 70–90 minutes each, and they load the laptop).
+  Criteria 1–14, decisions D1–D19, steps 0–18 in bundles A (0), B (1–5,
+  `eos`: LKP, association, CPA, PC-SAFT), C (6–7, `mixing`: HV, MHV1,
+  MHV2, WS, PSRK), D (8–11, `numeric.continuation` and `envelope`), E
+  (12–18, the wiring, references, v0.10.0). New modules until E (D2), so
+  one local full check, at E's end (D17).
+  - D5, approved, corrects the roadmap. Lee and Kesler interpolate Z at
+    the same (Tr, Pr), so LKP is a `PhaseModel`, not an F(T, V, n);
+    teqp's and TREND's Helmholtz form is a different model.
+  - **Bundle A (step 0) is done and committed** (2026-12-08; committed
+    with the plan on 2026-12-09). Its write-up is in the plan.
+    - `check.vsh` checks the tree's own top-level paths, never `.claude/`:
+      172 test files, not 459. `--list` prints them. Its time is measured
+      at bundle E's full check.
+    - `tools/affected.vsh` runs what a change since BASE can reach; the
+      new `affected` module decides. A change to `numeric` reaches 163 of
+      173 test files, a new module its own alone. Planted mistakes 17: 13
+      caught, 3 after tests were added, 1 whose code went.
+    - The spikes are in `spike/m12/`. LKP's two forms agree in a gas and
+      differ in a liquid by 1–10% in Z and 0.2–2.5 in ln φ; D5 kept,
+      approved on 2026-12-08. DWSIM's LKP is Lee and Kesler's form.
+    - Found: teqp's LKP has d₁ 0.155428e-4, from Plöcker's Table A-I,
+      which misprints Lee and Kesler's 0.155488e-4 (a report to make).
+    - PC-SAFT: thermo's solvers find the stable root at all 27,456 fluid
+      states of the 96 compounds. They miss only below 0.15–0.25 Tc, in
+      the solid. D6 is amended to a floor in T, no split, approved on
+      2026-12-08.
+    - Association: a warm X halves a liquid's Newton iterations.
+    - Data: FeOS's files (Apache-2.0), Clapeyron's CSVs (MIT) and thermo's
+      PSRK table (MIT). thermo's PSRK has no fugacities.
+    - ThermoC's `crit2` runs with DWSIM's folder as its working directory.
+    - The papers: the owner fetched 15 through his university
+      (2026-12-08; kept out of the repository), each table read from text
+      and image ("The papers" in step 0's write-up). Plöcker's kᵢⱼ are
+      Clapeyron's, all 142 (DWSIM's `lkp_ip.dat` differs in 13). Gross and
+      Sadowski's are FeOS's. CPA's come from the papers alone: Clapeyron's
+      CSVs match only water. PSRK is thermo's table but three values
+      rounded and CO–CH₄ (71.623 in 1991, 1.6233 in thermo and Clapeyron),
+      unsettled. D10 amended, approved on 2026-12-08: MHV2's q₂ is −0.0047.
+      Esper et al. 2023's supporting information (the owner's) is FeOS's
+      `esper2023.json` record for record. Its CSV swaps na and nb, and it
+      has each fit's T ranges; 39 of the 339 non-polar sit on a bound.
+      D7 amended, approved on 2026-12-08: Gross and Sadowski's first,
+      then Esper's for the 339 without a dipole; the 160 dipolar
+      refused.
 - **M10b (flowsheets from Python) is done,** merged in PR #15 (`cdc96af`,
-  CI passed on the PR, all eight checks), with 0.9.0's entry dated
-  2026-12-08 on `main` for its tag. Its plan, `docs/m10b-plan.md`, on branch `m10b-python` (from `main` at
+  CI passed on the PR, all eight checks), and released as v0.9.0, tagged
+  on 2026-12-08 at `42caf80`. Its plan, `docs/m10b-plan.md`, on branch `m10b-python` (from `main` at
   `3ffa907`), was approved on 2026-12-01 as drafted: criteria 1–13,
   decisions D1–D13, steps 0–14 in bundles A (0), B (1–5), C (6–9),
   D (10–14), ending in v0.9.0 with ABI 2. It's committed with bundle A.
@@ -733,7 +782,7 @@ Keep this section current: update it whenever a step is committed.
   v0.4.0 (M8), tagged on 2026-11-18 at `18eb317`, v0.5.0 (M6), tagged
   on 2026-11-25 at `862cd2c`, v0.6.0 (M5a), tagged on 2026-11-27, and
   v0.7.0 (M5b) and v0.8.0 (M7), both tagged on 2026-12-01, and v0.9.0
-  (M10b), dated 2026-12-08, all on `main`:
+  (M10b), tagged on 2026-12-08 at `42caf80`, all on `main`:
   source releases, annotated tags, pushed. v0.7.0 came after M7 had moved
   `main` to 0.8.0, so its entry was dated on a commit on top of `main`'s
   last 0.7.0 commit (`90b169d`), tagged there (`b3a1ba3`, the owner's
@@ -1218,6 +1267,8 @@ Keep this section current: update it whenever a step is committed.
 ```bash
 v run tools/check.vsh            # what CI runs, with tcc: about 4 min
 v run tools/check.vsh -cc gcc    # with gcc, plus a -prod build: about 8 min
+v run tools/affected.vsh [BASE]  # what a change since BASE (main) can reach: its tests, fmt, vet, build, smoke
+v run tools/affected.vsh --list   # which tests, and why, without running them
 v -W test flash/pt_test.v        # one test file
 v -W -stats test flash/pt_test.v # per-test results, and println output from passing tests
 v run . solve testdata/flowsheets/reference.toml --json out.json   # the CLI (docs/report-format.md)
@@ -1231,10 +1282,19 @@ v run tools/python.vsh test      # the C API's library (gcc), then the Python te
 REFLUX_FUZZ_SEED=3 REFLUX_FUZZ_CALLS=20000 v -cc gcc -prod test capi/fuzz_test.v   # a longer fuzz
 ```
 
-- **`check.vsh`** runs `v fmt -verify .`, `v vet .`, `v -cc <cc> -W test .`,
-  then builds reflux and runs `reflux demo`, solves the reference flowsheet
-  with both reports, and checks that a missing file exits 1. With gcc it
-  does the same with a `-prod` build.
+- **`check.vsh`** runs `v fmt -verify`, `v vet` and `v -cc <cc> -W test` on
+  the tree's own top-level paths (never `.claude/`, whose worktrees are
+  whole copies of reflux: M12's step 0), then builds reflux and runs
+  `reflux demo`, solves the reference flowsheet with both reports, and
+  checks that a missing file exits 1. With gcc it does the same with a
+  `-prod` build. `--list` prints the paths and stops.
+- **`affected.vsh`** (M12's D17) runs only what a change can reach: the
+  files changed since BASE's merge base (committed or not, untracked too),
+  every module whose code imports one by a chain (the `affected` module
+  decides, from the import lines), their tests and any test importing them
+  or naming a changed data file, fmt and vet on the changed files, `v
+  -check` on changed scripts, and the build and smoke runs if `main` is
+  reached. It isn't a full check; CI runs one at every push.
 - **Test builds are the slow part:** each `_test.v` file is compiled into a
   program of its own. `check.vsh` runs up to 4 at once (V's runner would
   allow one per 8 GiB of RAM: one here), and builds with `-nocache` under
@@ -1491,8 +1551,9 @@ The modules depend in one direction: `numeric` ← `tdep` ← `thermo` ←
 `components`, and `flash` uses `thermo` and `numeric` but not
 `components`. `quantity`, units of measure (M4) and M9's dimension algebra
 (compound units, exact rational exponents of kg, m, s, K, mol, A), depends
-on nothing, and so do `release`, the release gate's logic, and `chem`
-(M9), the elements, formulas and SMILES strings. `quantity` also holds
+on nothing, and so do `release`, the release gate's logic, `chem`
+(M9), the elements, formulas and SMILES strings, and `affected` (M12),
+what a change can reach by the imports, for `tools/affected.vsh`. `quantity` also holds
 reflux's one R, `quantity.molar_gas_constant`, which `thermo`, `activity`,
 `kinetics`, `expr` and `fit` take as theirs. `expr` (M9), the
 expression language, uses `quantity`, and has M8's dotted names for a

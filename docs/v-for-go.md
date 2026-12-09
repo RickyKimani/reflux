@@ -1920,6 +1920,15 @@ report (above). [tools/check.vsh](../tools/check.vsh) sets its job count
 to a constant instead. `v vet` wouldn't have warned about either this or
 `a + b` on arrays: it checks style, not types, so build what you change.
 
+**`v -check` type-checks without building,** as `go vet` does with types
+or `go build` with no output: `v -W -check tools/check.vsh` scans, parses
+and checks every function, makes no C and runs nothing. That last part
+matters for a `.vsh`, which a plain build would also run. It takes about
+0.8 s here. A probe, `x := 3` then `y := x + "a"`, failed with
+"operator `+` cannot concatenate `int` and `string`", exit 1.
+[tools/affected.vsh](../tools/affected.vsh) runs it on changed scripts and
+`tools/` programs, which no test compiles (M12 step 0).
+
 **Double-quoted strings interpolate too.** `'${x}'` and `"${x}"` are the
 same in V, unlike Go's `"..."` and backquoted raw strings. A script that
 builds V source as text has to use raw strings, `r'${x}'`, or it
