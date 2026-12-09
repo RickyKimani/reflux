@@ -228,6 +228,26 @@ water/              water and steam (M5a)
                     map, each side across the line, residuals against region
                     2's ideal gas, region 4 as its own saturation line, and
                     IF97 water's transport
+eos/                equations of state beyond the cubics (M12), imported by
+                    nothing until its bundle E
+  bwr.v             Lee and Kesler's two fluids, modified BWR equations in
+                    (Tr, Vr): each branch's root by its own walk, g = Gʳ/RT
+                    and its derivatives
+  lkp.v             Lee–Kesler–Plöcker as a thermo.PhaseModel (D5): Plöcker's
+                    pseudo-critical rules, both fluids on one branch at the
+                    mixture's (Tr, Pr), ln φ and its derivatives
+  hd.v              hyper-dual numbers: F once, every derivative exact
+  association.v     Wertheim's association in Michelsen and Hendriks' form
+                    (D4): sites, schemes, combining rules and cross pairs,
+                    X by substitution then scaled Newton, X's derivatives
+                    by one solve
+  cpa.v             CPA (D8): SRK's term plus association, a thermo.Model
+  pcsaft.v          PC-SAFT (D7): hard chain, dispersion and association, a
+                    thermo.Model
+  param.v           a binary parameter as an expression in T (D9)
+  error.v           the models' refusals (ModelError)
+  flash_test.v      every model behind the flash, checked from scratch, and
+                    criterion 6's battery (step 5)
 transport/          a phase's viscosity, thermal conductivity and surface
                     tension (M5b): each compound's correlations by mixing
                     rules, with pressure corrections
@@ -500,6 +520,10 @@ tools/              check.vsh (the CI checks), affected.vsh (the checks a
                     alike for them), capi_reference.v (the V API's answers,
                     for those tests to match bit for bit),
                     gen_m10a_bench.py (the cost of a call from Python),
+                    gen_m12_lkp.py, gen_m12_lk_tables.py,
+                    gen_m12_association.py, gen_m12_cpa.py and
+                    gen_m12_pcsaft.py (M12's models by mpmath, Lee and
+                    Kesler's printed tables, teqp's and FeOS's answers),
                     gen_m10b_bench.py and bench_m10b.v (a flowsheet's solve
                     and study from Python, and a Python unit's cost),
                     gen_m9_fixtures.py and expr_render.v (expressions against
@@ -596,7 +620,9 @@ spike/python_units/ ctypes callbacks on V's threads (the probe), a prototype
 spike/m12/          Lee–Kesler–Plöcker's two forms by mpmath, PC-SAFT's volume
                     roots under thermo's solvers, which compounds each
                     parameter source covers, DWSIM 9's LKP, PC-SAFT and
-                    envelope, thermo's PSRK (M12 step 0)
+                    envelope, thermo's PSRK (M12 step 0), and
+                    pcsaft_floor.v, PC-SAFT's floor in T over every
+                    compound of FeOS's files reflux carries (step 4)
 .v-version          the V commit CI builds
 ```
 

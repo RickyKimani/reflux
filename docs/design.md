@@ -4057,24 +4057,148 @@ y(x, p) then has dy/dp = ∂y/∂p + ∂y/∂x · dx/dp. An optimiser could also
 the stream variables as its own unknowns, the infeasible path, and meet the
 residuals only at its optimum (M8's D13).
 
-## How CPA will fit
+## Equations of state beyond the cubics (M12)
 
-```v
-pub struct Cpa {
-	srk   Cubic     // the physical part
-	sites []Sites   // association scheme per component (2B, 4C, …)
-	// association energy ε and volume β per component, combining rules
-}
-```
+The `eos` module holds M12's models: Lee–Kesler–Plöcker, Wertheim's
+association, CPA and PC-SAFT. Nothing imports it until bundle E (M12's D2).
+`thermo.Model` and `thermo.PhaseModel` are unchanged (D3): CPA and PC-SAFT
+are `Model`s, LKP is a `PhaseModel`.
 
-`residual` returns the SRK residual plus the association term, where the site
-fractions X_A come from the site balance at each (T, V, n). Michelsen &
-Hendriks (2001) showed that the association term is stationary with respect
-to X, so its *first* derivatives need no ∂X/∂(T, V, n). `min_volume` is the
-SRK covolume. `volume_function(t, n)` fixes what depends on T alone (the
-association strengths Δ_AB(T) and SRK's a(T, n)) and solves the site
-balance at each V it's asked for.
-`model.v`, `saturation.v` and every flash routine stay as they are.
+### Lee–Kesler–Plöcker
+
+Lee and Kesler's two fluids (AIChE J. 21, 510, 1975) are modified
+Benedict–Webb–Rubin equations in Tr = T/Tc and the reduced ideal volume
+Vr = Pc·v/(R·Tc) (`bwr.v`):
+
+    Z  = 1 + B/Vr + C/Vr² + D/Vr⁵ + c₄/(Tr³Vr²)·(β + γ/Vr²)·exp(−γ/Vr²),
+    αʳ = B/Vr + C/(2Vr²) + D/(5Vr⁵) + c₄/(2γTr³)·[β + 1 − (β + 1 + γ/Vr²)·exp(−γ/Vr²)],
+
+with B = b₁ − b₂/Tr − b₃/Tr² − b₄/Tr³, C = c₁ − c₂/Tr + c₃/Tr³ and
+D = d₁ + d₂/Tr, Table 1's constants (the simple fluid's d₁ is 0.155488e-4,
+which Plöcker et al.'s Table A-I misprints). At a root, with Pr fixed,
+
+    g = αʳ + Z − 1 − ln Z,    g_p = (Z − 1)/Pr,    g_t = α_t − (Z − 1)/Tr,
+
+g being Gʳ/RT. The model is Lee and Kesler's own form (D5): each fluid
+takes its own root at the mixture's (Tr, Pr), and
+
+    Gʳ/RT = n·[g⁽⁰⁾ + (ω_m/ω_r)·(g⁽ʳ⁾ − g⁽⁰⁾)],    ω_r = 0.3978,
+
+so Z, Hʳ = −RTc·Tr²·g_t and Sʳ = −R(Tr·g_t + g) are the paper's
+interpolated ones, and ln φᵢ = ∂(n·g)/∂nᵢ at T and P, through the
+pseudo-critical point's derivatives. Plöcker, Knapp and Prausnitz's rules
+(1978):
+
+    v_c,i  = (0.2905 − 0.085ωᵢ)·R·Tc,i/Pc,i,
+    v_c,ij = (v_c,i^⅓ + v_c,j^⅓)³/8,       T_c,ij = kᵢⱼ·√(Tc,i·Tc,j),
+    v_c,m  = ΣΣ xᵢxⱼ·v_c,ij,               T_c,m = ΣΣ xᵢxⱼ·v_c,ij^¼·T_c,ij / v_c,m^¼,
+    ω_m    = Σ xᵢωᵢ,                        P_c,m = (0.2905 − 0.085ω_m)·R·T_c,m/v_c,m.
+
+The liquid takes both fluids' liquid roots, the vapour both vapour roots,
+and the stable phase the lower Gʳ of the two. Where one fluid hasn't the
+branch asked for, both take the other branch's, never one of each: ω_m/ω_r
+above 1 extrapolates a liquid's Z and a vapour's below zero (D5 as amended
+in step 5). Each fluid's own root is taken only where no branch holds
+both, and a Z that isn't positive is refused. Each root is found by a walk
+on its own branch, the liquid's from Vr's lower bound (its step kept within
+half the way back to it, or it can leap the spinodal near Tc) and the
+vapour's from the ideal gas, each refused where its branch has no root. It
+has no F(T, V), so TV and UV refuse it, as they do IF97; below 0.3 Tc,m it
+has no state (Lee and Kesler's tables start there).
+
+### Hyper-dual numbers
+
+CPA's and PC-SAFT's F are written once, on hyper-duals (`hd.v`; Fike and
+Alonso, AIAA 2011-886):
+
+    a = re + e1·ε₁ + e2·ε₂ + e12·ε₁ε₂,    ε₁² = ε₂² = 0,
+
+so that f(x + h₁ε₁ + h₂ε₂) = f + h₁f′ε₁ + h₂f′ε₂ + h₁h₂f″ε₁ε₂ exactly, each
+part to rounding with no step. A model prepares what isn't differentiated
+(the association's fractions X at the state's real parts) and gives
+`f_hd(T, V, n)`. `residual_of` seeds two directions a sweep, 1 + ⌈(nc + 1)/2⌉
+sweeps for F, F_T, F_V, F_VV and every F_n; `residual2_of` seeds each pair of
+(T, V, n₁ … n_c), k(k + 1)/2 sweeps with k = nc + 2; `volume_derivs_of` one.
+
+### Association
+
+Wertheim's first-order term (D4) in Michelsen and Hendriks' form (Fluid
+Phase Equilib. 180, 165, 2001), shared by CPA and PC-SAFT
+(`association.v`). A component has nᴬ donors, nᴮ acceptors (which bond only
+with each other) and nᶜ sites that bond with each other (1A); a group g is
+one kind on one component, with mᵍ sites and a fraction Xᵍ not bonded. With
+the strengths Δᵢⱼ (m³/mol),
+
+    Q(X) = Σ_g nᵍmᵍ(ln Xᵍ − Xᵍ + 1) − 1/(2V)·Σ_g Σ_h c_gh·nᵍnʰmᵍmʰ·XᵍXʰ·Δᵍʰ.
+
+Its stationary point is the mass action law,
+Xᵍ = 1/(1 + Σ_h c_gh·(nʰ/V)·mʰXʰΔᵍʰ), and its value there is
+Fᵃˢˢᵒᶜ = Σ_g nᵍmᵍ(ln Xᵍ − Xᵍ/2 + ½). Since Q_X = 0 there, F's first
+derivatives are Q's at fixed X, and its second are
+
+    F_θφ = Q_θφ + Q_θX·X_φ,    X_φ = −Q_XX⁻¹·Q_Xφ:
+
+one LU of Q_XX, scaled as D·Q_XX·D with D = diag(X), gives X's first
+derivatives; Q on hyper-duals with them then carries F_θφ in its ε₁ε₂ part.
+Q_Xθ sums over every bonded group, an absent component's too, whose X then
+comes from the mass action law at the others'.
+
+X is solved in f64 at each state: five steps of substitution from X = 1,
+then Newton on Q in X scaled by itself, Xᵍ(1 + yᵍ), where the gradient is
+w(1 − X − X·S) and the Hessian −w on its diagonal and −wᵍwʰΔᵍʰXᵍXʰ/V off it
+(w = nm). Each step keeps 0 < X ≤ 1. It stops two steps after one of 1e-10,
+or once steps below 1e-6 stop contracting, and the answer must meet the mass
+action law to 1e-9 or it's refused. In a strong 2B or 4C fluid rounding
+leaves X uncertain by ε·√(ρΔ): Q's curvature along X_A − X_B is that much
+smaller.
+
+The strengths are Kᵢⱼ(T)·gᵢⱼ: the model gives the contact value g and a
+size sᵢⱼ, and Kᵢⱼ = sᵢⱼ·βᵢⱼ·(exp(εᵢⱼ/T) − 1), ε as ε/R in K, by CR-1
+(εᵢⱼ = (εᵢ + εⱼ)/2, βᵢⱼ = √(βᵢβⱼ)), ECR (Kᵢⱼ = √(KᵢᵢKⱼⱼ)), or a pair's own
+ε(T) and β(T) (solvation, or acceptor-only sites, D7).
+
+### CPA
+
+Kontogeorgis et al.'s simplified CPA ("Ten years with CPA", Ind. Eng. Chem.
+Res. 45, 2006), D8 (`cpa.v`):
+
+    F = −N·ln(1 − B/V) − A/(RTB)·ln(1 + B/V) + Fᵃˢˢᵒᶜ,
+    A = ΣΣ nᵢnⱼ√(aᵢaⱼ)(1 − kᵢⱼ(T)),    aᵢ = a₀ᵢ(1 + c₁ᵢ(1 − √(T/Tcᵢ)))²,    B = Σnᵢbᵢ,
+    g = 1/(1 − 1.9·B/(4V)),    sᵢⱼ = (bᵢ + bⱼ)/2.
+
+`min_volume` is B. The parameters are the papers' Table 4 (b in L/mol, a₀
+in bar·L²/mol², ε in bar·L/mol, β×10³) and, for an inert compound, Table
+A2's Tcm, Pcm and m: a₀ = 0.42748 R²Tcm²/Pcm, b = 0.08664 R·Tcm/Pcm,
+c₁ = m. No state below 0.15 of the mole-fraction mean Tc (D6's floor, by
+the root scan in `cpa_test.v`).
+
+### PC-SAFT
+
+Gross and Sadowski's (Ind. Eng. Chem. Res. 40, 1244, 2001; 41, 5510, 2002),
+D7 (`pcsaft.v`). With ρ = N·N_A·10⁻³⁰/V in Å⁻³ and xᵢ = nᵢ/N,
+
+    F = N(a_hc + a_disp) + Fᵃˢˢᵒᶜ,
+    dᵢ = σᵢ(1 − 0.12·exp(−3εᵢ/kT)),    ζₖ = (π/6)ρ·Σxᵢmᵢdᵢᵏ,    η = ζ₃,
+    a_hs = [3ζ₁ζ₂/(1 − ζ₃) + ζ₂³/(ζ₃(1 − ζ₃)²) + (ζ₂³/ζ₃² − ζ₀)·ln(1 − ζ₃)]/ζ₀,
+    gᵢⱼ = 1/(1 − ζ₃) + Dᵢⱼ·3ζ₂/(1 − ζ₃)² + Dᵢⱼ²·2ζ₂²/(1 − ζ₃)³,    Dᵢⱼ = dᵢdⱼ/(dᵢ + dⱼ),
+    a_hc = m̄·a_hs − Σxᵢ(mᵢ − 1)·ln gᵢᵢ,    m̄ = Σxᵢmᵢ,
+    a_disp = −2πρ·I₁·m²εσ³ − πρ·m̄·C₁·I₂·m²ε²σ³,
+    m²εᵏσ³ = ΣΣ xᵢxⱼmᵢmⱼ(εᵢⱼ/kT)ᵏσᵢⱼ³,    σᵢⱼ = (σᵢ + σⱼ)/2,    εᵢⱼ = √(εᵢεⱼ)(1 − kᵢⱼ(T)),
+    I₁ = Σₖ aₖ(m̄)ηᵏ,  I₂ = Σₖ bₖ(m̄)ηᵏ,  aₖ(m̄) = a₀ₖ + (m̄ − 1)/m̄·a₁ₖ + (m̄ − 1)(m̄ − 2)/m̄²·a₂ₖ,
+    C₁ = 1/(1 + m̄(8η − 2η²)/(1 − η)⁴ + (1 − m̄)(20η − 27η² + 12η³ − 2η⁴)/((1 − η)(2 − η))²),
+
+with Table 1's universal constants as printed (FeOS carries Gross's code's,
+the same to 13 or 14 digits, which move F by up to 1e-9 in a liquid). N·ρ
+times a sum over xᵢxⱼ is (N_A·10⁻³⁰/V)·ΣΣnᵢnⱼ…, so the code sums mole
+numbers and never forms x. The association's contact value is gᵢⱼ and its
+size N_A·10⁻³⁰·(σᵢσⱼ)^(3/2), with κ for β and εᴬᴮ/k for ε: CR-1 is then
+Wolbach and Sandler's rule, εᴬᴮᵢⱼ = (εᴬᴮᵢ + εᴬᴮⱼ)/2 and
+κᵢⱼ = √(κᵢκⱼ)·(2√(σᵢσⱼ)/(σᵢ + σⱼ))³ folded into the size. `min_volume` puts
+η at close packing, π/(3√2), with σ for d: d < σ, so the model's own η stays
+below it there and F is finite. No state below 0.35 of the mole-fraction mean
+Tc (D6's floor: below it, in the solid, the solvers can miss the stable
+root, up to 0.33 Tc for nitric acid; `spike/m12/pcsaft_floor.v` over every
+compound reflux will carry).
 
 ## Performance
 

@@ -74,6 +74,30 @@ Keep this section current: update it whenever a step is committed.
       D7 amended, approved on 2026-12-08: Gross and Sadowski's first,
       then Esper's for the 339 without a dipole; the 160 dipolar
       refused.
+  - **Bundle B (steps 1–5) is done and committed** (2026-12-09), with no
+    full check (D17): the new `eos` module, its write-ups in the plan.
+    D5 amended (LKP's two fluids on one branch), criteria 3 and 4
+    amended, the PC-SAFT floor at 0.35 Tc: all approved on 2026-12-09.
+    - Step 1: `eos/bwr.v`, `eos/lkp.v` (LKP as a `PhaseModel`), Lee and
+      Kesler's printed tables (`gen_m12_lk_tables.py`, the owner's PDF)
+      and mpmath's model (`gen_m12_lkp.py`).
+    - Step 2: `eos/hd.v` (hyper-duals: every derivative exact) and
+      `eos/association.v` (Michelsen and Hendriks' Q; X scaled Newton;
+      one LU for X's derivatives); mpmath to 2.6e-14.
+    - Step 3: `eos/cpa.v`; mpmath 8.1e-14, teqp's pure fluids 1.0e-13,
+      its mixtures 5.5e-11 (its own X); floor 0.15 Tc.
+    - Step 4: `eos/pcsaft.v`; mpmath 6.0e-14, teqp 5.2e-15, FeOS 7.2e-9
+      (its longer universal constants; on them 1.0e-13); floor 0.35 Tc
+      from `spike/m12/pcsaft_floor.v` over 356 compounds.
+    - Step 5: `eos/flash_test.v`, every model through every flash, each
+      answer checked from scratch, criterion 6's battery; a sample by
+      default (4 min under tcc), `REFLUX_EOS_SWEEP=1` the sweep (6 min
+      under `-cc gcc -cflags -O2`), outcomes as limits. Found: LKP's
+      mixed-branch Z = −0.03 (fixed); `v -prod test` drops asserts.
+    - For bundle E, in `flash`: a trial phase with no state taken as
+      absent; UV's search past two liquids.
+    - Planted mistakes 150: 130 caught, 9 after tests were added, 3
+      whose code went, 8 explained.
 - **M10b (flowsheets from Python) is done,** merged in PR #15 (`cdc96af`,
   CI passed on the PR, all eight checks), and released as v0.9.0, tagged
   on 2026-12-08 at `42caf80`. Its plan, `docs/m10b-plan.md`, on branch `m10b-python` (from `main` at
@@ -1279,7 +1303,8 @@ v run . water T=450degC P=40bar [--if97] [--json out.json]         # a steam tab
 v run . demo                     # the demo; `v run . demo 300 2.5` sets T (K) and P (bar)
 v run tools/release.vsh          # the release gate: why this commit can't be tagged, or the tag commands
 v run tools/python.vsh test      # the C API's library (gcc), then the Python tests (uv, pytest)
-REFLUX_FUZZ_SEED=3 REFLUX_FUZZ_CALLS=20000 v -cc gcc -prod test capi/fuzz_test.v   # a longer fuzz
+REFLUX_FUZZ_SEED=3 REFLUX_FUZZ_CALLS=20000 v -cc gcc -cflags -O2 test capi/fuzz_test.v   # a longer fuzz (never -prod: it drops asserts)
+REFLUX_EOS_SWEEP=1 v -cc gcc -cflags -O2 -W -stats test eos/flash_test.v   # M12's models through every flash, every grid state
 ```
 
 - **`check.vsh`** runs `v fmt -verify`, `v vet` and `v -cc <cc> -W test` on
@@ -1842,6 +1867,8 @@ or a test:
 - **Arrays:** a `mut` variable can't alias an immutable array, so use
   `.clone()`. Two `mut` variables share, as Go slices do. There's no `a + b`;
   `a << b` appends every element of b.
+- **`-prod` drops a test's asserts:** `v -prod test` passes a failing
+  `assert` ("0 asserts"). For an optimised test, `-cc gcc -cflags -O2`.
 - **`v vet` doesn't type-check**, so compile what you change, `.vsh`
   scripts included.
 - **On Windows, `import runtime` defeats V's default compiler** (tcc can't

@@ -205,11 +205,18 @@ All checked by tests in CI on both compilers and both OSes, but criterion
    - water–alkane mutual solubilities, methanol–alkane LLE, water–methanol
      VLE and one ternary against ThermoML, each deviation recorded as a
      number that can't grow, beside the papers' reported ones;
-   - F within 1e-12 of teqp's CPA.
+   - F within 1e-12 of teqp's CPA. **Amended in step 3,** approved on
+     2026-12-09: pure fluids within 1e-12; mixtures within 1e-10, teqp's
+     own fractions being solved only to 1.3e-11 (mpmath's mixtures within
+     1e-12, criterion 2).
 4. **PC-SAFT is Gross and Sadowski's** (the model; its parameters theirs,
    then Esper et al.'s, D7 as amended):
    - F and its derivatives within 1e-12 of teqp's and FeOS's for every
      compound with parameters, associating ones included;
+     **amended in step 4,** approved on 2026-12-09: FeOS's on its own
+     universal constants (Gross's code's, 13 or 14 digits), where mpmath's
+     model is FeOS's to 1e-12; against reflux on Table 1's (D7), within
+     1e-8 (measured 7.2e-9). teqp has no association: its within 1e-12;
    - pure compounds' Psat and liquid densities against ThermoML, each
      deviation recorded beside the paper's reported AAD;
    - every volume root it has, found by a brute-force scan of P(η) over a
@@ -306,7 +313,7 @@ All checked by tests in CI on both compilers and both OSes, but criterion
 | D2 | Where the code lives | New modules, imported by nothing until step 12: `eos` (LKP, association, CPA, PC-SAFT), `mixing` (the EoS/Gᴱ rules, over `thermo` and `activity`), `envelope` (critical points, envelopes, binary diagrams, over `flash`, `thermo` and `numeric`), and `numeric.continuation`, a submodule as `water.if97` is. No existing file changes before bundle E. | A change to `thermo`, `activity` or `flash` reaches nearly every test file; a new module reaches only its own. This is what lets bundles B to D skip the full check (D17). |
 | D3 | The contract | `thermo.Model` and `thermo.PhaseModel` unchanged. CPA, PC-SAFT and the mixing rules are `Model`s; LKP is a `PhaseModel` (D5). A model with a workspace (association's fractions between calls) uses `thermo.Scoped` as the γ–φ fluid does. If a model can't fit, the contract changes in bundle E, flagged to the owner. | CPA as "the proof that the contract is general" means proving it unchanged. |
 | D4 | Association | Wertheim's first-order theory in Michelsen and Hendriks' Q-function form: the site fractions X solve ∂Q/∂X = 0 by successive substitution then Newton, so F needs no ∂X for its first derivatives, and the second come from one linear solve. Schemes 1A, 2B, 3B and 4C. Combining rules CR-1 and ECR, and solvation (a cross ε and β for a non-self-associating compound). One implementation, shared by CPA and PC-SAFT. | Michelsen and Hendriks (2001) make the derivatives exact and cheap. |
-| D5 | LKP's form | Lee and Kesler's own: each fluid's volume root at the mixture's (Tr, Pr), Z, Hʳ, Sʳ and ln φ interpolated linearly in ω_m/ω_r, with Plöcker's pseudo-critical rules and kᵢⱼ. A `PhaseModel` like IF97: no TV or UV, which refuse it with why. Its liquid and vapour take each fluid's own root of that label. Critical points come from its envelope, not Heidemann–Khalil. | It's the model DWSIM, Aspen Plus and HYSYS ship, and the one Plöcker's kᵢⱼ were fitted with. Lee and Kesler's tables check it. The alternative, teqp's and TREND's Helmholtz form, is a different model. Step 0 measures how far apart they are; if the owner prefers the Helmholtz form, this is amended before step 1. |
+| D5 | LKP's form | Lee and Kesler's own: each fluid's volume root at the mixture's (Tr, Pr), Z, Hʳ, Sʳ and ln φ interpolated linearly in ω_m/ω_r, with Plöcker's pseudo-critical rules and kᵢⱼ. A `PhaseModel` like IF97: no TV or UV, which refuse it with why. Its liquid and vapour take each fluid's own root of that label. Critical points come from its envelope, not Heidemann–Khalil.<br><br>**Amended in step 5,** approved on 2026-12-09: a phase takes both fluids' roots on one branch: the branch asked for where both fluids have it, else the other where both have that, and each fluid's own root only where no branch holds both; a Z that isn't positive is refused. | It's the model DWSIM, Aspen Plus and HYSYS ship, and the one Plöcker's kᵢⱼ were fitted with. Lee and Kesler's tables check it. The alternative, teqp's and TREND's Helmholtz form, is a different model. Step 0 measures how far apart they are; if the owner prefers the Helmholtz form, this is amended before step 1.<br><br>The amendment: each fluid's own root mixed a vapour with a liquid where one fluid had no vapour root, and ω_m/ω_r above 1 extrapolated them to Z = −0.03 (methane–propane–n-decane at 400 K, 5 bar, 85% decane), which the stable phase chose: a negative volume (step 5's flash test). No fixture state moved. |
 | D6 | Volume roots | Every model keeps the solvers' two branches. PC-SAFT and CPA give a `Branches` split if step 0's scan finds the solvers leaving a branch, as IAPWS-95's does. The scan's grid becomes a test: wherever P(η) has more than two roots, the solvers' answer is the stable one.<br><br>**Amended in step 0,** approved on 2026-12-08: no split. On Gross and Sadowski's 96 compounds, from 0.3 to 1.2 of each model's own Tc and 1 kPa to 100 MPa (27,456 states), P(η) never has more than three roots and thermo's solvers, ported line for line, return the stable one at every state. They miss it only below 0.15 to 0.25 of Tc, where P at the liquid walk's start (vmin) is below p and a fourth root lies past the liquid's. That's below every probed compound's melting point (0.39 to 0.70 of Tc), in the solid. So PC-SAFT and CPA give a `Branches` with `no_state` below a floor in T, which step 4 sets from its own scan (step 3 for CPA), and the scan's grid becomes the test: inside the floor the solvers' answer is the stable root; below it, no state. | Privat et al.'s five roots; M5a's lesson.<br><br>The amendment: the scan found nothing for a split to do in the fluid. A floor refuses the solid's states, where a fluid answer would be wrong anyway. |
 | D7 | PC-SAFT | Gross and Sadowski's: hard chain and dispersion (2001), association (2002), Barker–Henderson diameters, their universal constants; kᵢⱼ on the dispersion energy. No polar terms. `min_volume` at η = π/(3√2).<br><br>**Amended in step 0,** approved on 2026-12-08: the parameters are Gross and Sadowski's where they have a compound, else Esper et al. 2023's (FeOS's `esper2023.json`, Apache-2.0, checked against the paper's supporting information), for compounds without a dipole: 339 of reflux's, against about 90. Esper's 160 dipolar records are refused with why (no polar term). Their acceptor-only sites are kept but used only where a pair gives its cross ε and β (D4's solvation). The 39 fits that stopped on a bound of the regression are listed in data-quality.md and noted in a report. | The published model and its parameter tables. Polar PC-SAFT needs dipole moments' fits that ChemSep doesn't carry.<br><br>The amendment: the owner's word, once the supporting information matched FeOS's file. |
 | D8 | CPA | Kontogeorgis's: SRK with a = a₀(1 + c₁(1 − √Tr))², the simplified radial distribution g = 1/(1 − 1.9η), η = b/(4v), parameters a₀, b, c₁, ε and β per compound; kᵢⱼ on a, and ε and β by D4's rules. | "Ten years with CPA"'s form, the one its parameters were fitted for. |
@@ -769,7 +776,7 @@ reflux's 642 component files:
   dodecanol a₀ and SMILES; to thermo, `PSRKIP`'s three rounded values
   and CO–CH₄, once a revision settles it.
 
-### 1. Lee–Kesler–Plöcker
+### 1. Lee–Kesler–Plöcker — done
 
 `eos/lkp.v`:
 - the simple and reference fluids' BWR equations, each with its exact
@@ -787,7 +794,44 @@ Tests:
 - ln φ's derivatives against central differences;
 - Gibbs–Duhem.
 
-### 2. Association
+
+**Done** (bundle B, 2026-12-09): `eos/bwr.v` (Lee and Kesler's two fluids:
+αʳ and its derivatives in (Tr, Vr), each branch's root by its own walk, g =
+Gʳ/RT with its derivatives through the root), `eos/lkp.v` (`eos.Lkp`, a
+`thermo.PhaseModel`: Plöcker's rules and their composition derivatives,
+D5's interpolation, ln φ and its T, P and n derivatives, the residual
+properties, labels by Lee and Kesler's critical volume, no state below
+Tr,m 0.30), `eos/param.v` (D9's T-dependent parameters), `eos/error.v`;
+`tools/gen_m12_lkp.py`, `tools/gen_m12_lk_tables.py` and their fixtures.
+- αʳ and its derivatives mpmath's to 1e-13; the roots to 6.9e-16 of Vr,
+  g's first derivatives to 6.7e-13 and its second to 5.6e-12 (they divide
+  by ∂Pr/∂Vr, small near a spinodal). The walks against a brute-force scan
+  of Pr(Vr) from Tr 0.30 to 4.0: each branch's root the scan's, the loop
+  beyond the vapour spinodal at low Tr (a spurious root) never taken.
+- Plöcker's mixtures, a T-dependent kᵢⱼ among them: Z, ln φ, Hʳ, Sʳ, Cpʳ
+  to 1.9e-15, ln φ's derivatives to 1.4e-14 of mpmath's.
+- Lee and Kesler's printed Tables 5 to 14 (ten rows each, every Pr):
+  Tables 5, 6, 7, 9 and 11 to rounding (0.57 of the last digit; one cell
+  of 11 at 0.87). The deviation tables part at Tr 0.3 and 0.5 below Pr 5
+  (up to 19 units, Table 10) where Z agrees: the printed reference fluid's
+  g there joins others' correlations (their p. 510), as the generator's
+  model shows too. The Cp tables part in the liquid and near Tc (up to 60
+  units, Table 14), a difference quotient's scatter. Each table's worst
+  and count past 0.6 units can't grow.
+- ln φ's T and P derivatives against central differences, Gibbs–Duhem,
+  Σn ln φ = Gʳ/RT, Hʳ and V from ln φ's derivatives, Cp − Cv.
+- Found and fixed: the liquid walk leapt the spinodal near Tc; its step is
+  now kept within half the way back to Vr's lower bound. Step 5 found
+  another (there).
+- Criterion 1's DWSIM and published comparisons are step 16's.
+- Planted mistakes 47: 38 caught, 7 after tests were added (the walk's
+  limits, the labels, Cvʳ, ∂V/∂P, the floor, a kᵢⱼ refused unless
+  positive), 2 explained:
+  each walk's spinodal guard (a walk past a spinodal ends without a root
+  by its other limits all the same, so the scan's roots are unchanged; the
+  guard ends it early).
+
+### 2. Association — done
 
 `eos/association.v`: D4's Wertheim term, sites and schemes, combining
 rules, Michelsen and Hendriks' Q-function, X's solve, and Aᵃˢˢᵒᶜ with its
@@ -799,7 +843,38 @@ Tests: mpmath's X and A (`tools/gen_m12_association.py`), each scheme and
 rule; derivatives against differences; X's solve to its limits (vanishing
 density, a fully associated liquid).
 
-### 3. CPA
+
+**Done** (bundle B, 2026-12-09): `eos/hd.v` (hyper-dual numbers, and
+`residual_of`, `residual2_of`, `volume_derivs_of`, which sweep a model's
+F on them for every derivative `thermo.Model` asks for) and
+`eos/association.v` (D4: sites as donors, acceptors and self-bonding
+sites, Huang and Radosz's schemes, CR-1, ECR and cross pairs in T; X by
+five substitutions then Newton on Q in X scaled by itself; X's first
+derivatives by one LU of Q_XX; Q on hyper-duals for F's second);
+`tools/gen_m12_association.py` and its fixture.
+- Against mpmath at 50 digits (2B, 3B, 4C, 1A; CR-1, ECR, solvation
+  constant and in T; a component absent): X to 6.0e-16, F to 1.2e-14,
+  every derivative to 2.6e-14 of its family's size (criterion 2's 1e-12).
+  The hyper-duals take no step, so criterion 2's central differences are
+  the battery's (step 5), not the bound's.
+- A pure 2B or 1A component's closed form, X = 2/(1 + √(1 + 4ρΔ)), from
+  ρΔ = 1e-12 to 1e11; 2B's X_A and X_B apart by up to 0.42 ε√(ρΔ) of X,
+  equal and opposite (Q's curvature along their difference), which F,
+  stationary, doesn't feel.
+- The solve on a grid of schemes, mixtures and strengths to ρΔ 1e11 meets
+  the mass action law to 1e-9 everywhere.
+- Found and fixed: Q_Xθ left out a group whose component is absent, whose
+  ln φ needs it; 3B's Newton stalled unscaled (1/X² 1e16 times the rest at
+  ρΔ = 1e8), hence X scaled by itself; a strong 2B or 4C fluid's last
+  steps never reached 1e-10 (rounding, ε√(ρΔ)), hence the stop once steps
+  below 1e-6 stop contracting.
+- Planted mistakes 39: 35 caught, 4 explained: `residual2_of`'s F_TV from
+  h[k] for h[1] (the matrix is filled symmetric, the same number); the
+  mass action check, the fifth-of-the-way step back and the cap at 1
+  (guards Newton never needs from substitution's start, which Michelsen
+  and Hendriks show converges, kept for a state none of the tests reach).
+
+### 3. CPA — done
 
 `eos/cpa.v`: SRK's physical term (its own copy of the attraction, D10's
 reason), D8's association with D4, D9's binary parameters, `volume_function`
@@ -810,7 +885,40 @@ Tests:
 - the papers' pure-compound deviations recomputed;
 - the generic battery (step 5 runs it on every model).
 
-### 4. PC-SAFT
+
+**Done** (bundle B, 2026-12-09): `eos/cpa.v` (D8: SRK's term on
+hyper-duals plus D4's association on g = 1/(1 − 1.9η), kᵢⱼ in T, CR-1,
+ECR and cross pairs; `min_volume` B; no state below 0.15 of the
+mole-fraction mean Tc); `tools/gen_m12_cpa.py` and its fixture.
+- Against mpmath (water 4C and 3B, methanol, ethanol, acetic acid, MEG,
+  hexane inert; mixtures with kᵢⱼ constant and in T, ECR, solvation, an
+  absent component): F and every derivative to 8.1e-14.
+- Against teqp 0.23.1's CPA (its Ar_nm from F at N = 1): pure fluids to
+  1.0e-13 of max(1, |Ar|), mixtures to 5.5e-11. teqp solves a mixture's
+  fractions to only 2e-12 to 1.3e-11 of mpmath's, and its F, not
+  stationary in X, carries that to first order; mpmath's mixtures, held
+  to 1e-12, are teqp's pure fluids exactly. Criterion 3's 1e-12 holds for
+  pure fluids alone (for the owner, below).
+- The root scan (each pure compound, 0.10 to 1.20 Tc, 1 kPa to 100 MPa, on
+  the model without its floor): the solvers miss the stable root only at
+  0.10 Tc (methanol, 51 K; it melts at 0.34 Tc), so D6's floor is 0.15
+  Tc, and above it every state has a root and the stable one.
+- Kontogeorgis et al.'s pure compounds against ChemSep's correlations from
+  0.50 to 0.90 Tc, AAD %, Psat and ρ: water 0.84 and 0.81, methanol 0.94
+  and 0.73, ethanol 2.41 and 0.73, acetic acid 0.74 and 0.21, MEG 1.12 and
+  1.49, n-hexane (Table A2's conventional parameters) 2.87 and 0.50, each
+  a number that can't grow. The papers say "typically <1%" and print no
+  compound's; ethanol's and hexane's Psat are above it. ThermoML's
+  mixtures are step 16's.
+- Found and fixed: a state whose fractions can't be solved gave finite
+  zeros for F's derivatives (`hd(nan)` carries NaN only in its real part);
+  `hd_nan()` is NaN in every part. The scan then counted 1,116 states with
+  more than one root, not 1,137: below the floor, methanol at 0.10 Tc
+  (exp(ε/T) ≈ 1e25) can't solve its fractions at 180 of the 1,000
+  volumes, whose finite P from the zero parts had made 21 false roots.
+- Planted mistakes 20, all caught.
+
+### 4. PC-SAFT — done
 
 `eos/pcsaft.v`: D7's hard chain, dispersion and association terms, the
 mixing of segments, D9's kᵢⱼ, `min_volume` at close packing, and D6's
@@ -824,7 +932,49 @@ Tests:
 - Gross and Sadowski's deviations recomputed against ThermoML, and
   Esper's beside their reported MARD.
 
-### 5. Behind the flash
+
+**Done** (bundle B, 2026-12-09): `eos/pcsaft.v` (D7: Barker–Henderson
+diameters, hard chain, dispersion with Table 1's constants, kᵢⱼ in T on
+ε, association on the hard-sphere gᵢⱼ with N_A·10⁻³⁰(σᵢσⱼ)^1.5 for size,
+κ and εᴬᴮ/k by CR-1 or a pair's own; sums over mole numbers, never x;
+`min_volume` at close packing; no state below 0.35 of the mole-fraction
+mean Tc); `tools/gen_m12_pcsaft.py` and its fixture (15 cases, FeOS's
+records copied in); `spike/m12/pcsaft_floor.v`.
+- Against mpmath on Table 1's constants: F and every derivative to
+  6.0e-14 of its family's size.
+- Against teqp 0.23.1 (no association): its Ar_nm to 5.2e-15, 7 states.
+- Against FeOS 0.11.0: FeOS carries Gross's code's universal constants,
+  13 or 14 digits where Table 1 prints 10 (read from its library), and
+  they move F by up to 7.2e-9 (∂F/∂V of a liquid). On FeOS's own
+  constants mpmath's model is FeOS's to 1.0e-13 at all 23 states, so the
+  model is FeOS's, and reflux keeps Table 1's (D7), as teqp does.
+  Criterion 4's 1e-12 of FeOS's holds only on FeOS's constants (for the
+  owner, below).
+- The root scan (13 compounds, Gross and Sadowski's and Esper's, 6,279
+  states, 2,181 with more than one root, none rootless): the solvers miss
+  the stable root up to 0.25 Tc. The spike over every compound reflux will
+  carry (Gross and Sadowski's 90, Esper et al.'s 266 more non-dipolar:
+  276,612 states from 0.20 Tc by 0.01, 98,492 with more than one root)
+  finds misses up to 0.33 Tc (nitric acid; 0.30–0.31 for six more), none
+  rootless from 0.30. D6's floor is 0.35 Tc, a step above the worst.
+  It refuses the liquid near the triple point of light compounds
+  (propane's is at 0.23 Tc), where neither paper fitted.
+- Psat and ρ against ChemSep's correlations from 0.50 to 0.90 Tc, beside
+  the paper's AAD (%): methane 0.37 and 0.24 (paper 0.36, 0.67), decane
+  8.1 and 0.68 (0.24, 1.18: ChemSep's decane correlation, 37% below
+  CoolProp at 0.95 Tr, data-quality.md), CO₂ 2.7 and 2.0 (2.78, 2.73),
+  cyclohexane 0.41 and 1.2, butane 0.12 and 0.50, 1-pentanol 0.41 and
+  0.32, water 1.2 and 5.9 (1.88, 6.83), methanol 2.0 and 0.35, ethanol 1.7
+  and 0.48, acetic acid 2.5 and 0.67, Esper's 2-ethoxyethanol 3.6 and 0.58
+  (1.44, 0.22), 2-butoxyethanol 1.8 and 0.50, octanal 7.1 and 1.8 (6.78,
+  0.41). ThermoML's are step 16's.
+- Planted mistakes 34: 33 caught, 1 after a test was added (the floor on
+  a mixture's mole-fraction mean Tc, tested only on pure fluids), 1
+  explained: F's association part failing after its fractions were solved
+  (Q_XX singular), which can't happen once the mass action law holds,
+  Q_XX then negative definite (Michelsen and Hendriks); the guard stays.
+
+### 5. Behind the flash — done: D5 amended, criteria 3 and 4 amended, all approved
 
 Every model of steps 1 to 4 through every flash, each answer checked from
 scratch (fugacities, balances, stability by a TPD from scratch), and the
@@ -832,6 +982,97 @@ generic battery (criterion 6).
 
 A flash sweep for each model, in `eos`'s tests or a tool over it, with its
 outcomes recorded. Bundle B's write-ups and its affected check.
+
+
+**Done** (bundle B, 2026-12-09): `eos/flash_test.v`. Nine fluids: LKP
+(methane–propane–n-decane, n-pentane), CPA (water–n-hexane,
+water–methanol with kᵢⱼ −0.09, water), PC-SAFT (methane–n-decane,
+methanol–cyclohexane and water–1-pentanol with Gross and Sadowski's kᵢⱼ,
+n-decane), each over a grid of T and P. At each state a PT flash, then
+PH and PS back to its T, TV and UV where the model has F(T, V), the
+vapour-fraction flashes from a split, and a pure fluid's saturation. Every
+answer is checked from scratch: each phase on a root whose G is the least
+to 1e-10 RT, the fugacities to 1e-10, the balance to 1e-12, and a TPD
+scan of compositions (no trial below −1e-9). Every phase of a PT answer
+runs criterion 6's battery: dn symmetric, Gibbs–Duhem, Σn ln φ = Gʳ/RT,
+Σn ∂ln φ/∂T = −Hʳ/RT², Σn ∂ln φ/∂P = Vʳ/RT, ∂ln φ against central
+differences, Cp − Cv by its identity, F's second derivatives against
+differences.
+- Two modes. By default a sample: each grid's ends and middle, UV at the
+  middle state alone, the TPD scan 1/100 (3,320 asserts, 4.3 minutes
+  under tcc). `REFLUX_EOS_SWEEP=1` runs every state, UV everywhere and
+  the scan 1/400: the sweep (criterion 6), 200 PT states, 10,814 asserts,
+  6.3 minutes under `-cc gcc -cflags -O2`. Each mode's outcomes
+  ([answered, refused, elsewhere] per fluid and flash) are numbers that
+  can't grow, in the test. UV costs the time: on an associating mixture
+  its search reaches two liquids, where each TV flash fails slowly
+  (seconds a state under gcc), so the sample runs it once a fluid.
+- The battery, worst over the sweep: ∂ln φ against differences 4.4e-8,
+  Cp − Cv 1.1e-15, F's derivatives against differences 2.4e-8, each the
+  differences' own error (h = 1e-5 relative).
+- The sweep: 81 states of two phases, 3 of three, 116 of one. Every
+  refusal is one of four, printed with its reason:
+  - a trial phase below its own composition's floor: PH's and PS's
+    searches reach a T where the feed has a state and a decane-rich trial
+    phase hasn't (LKP's Tr 0.3 of T_c,m, 10 refusals; PC-SAFT's 0.35 of
+    the mean Tc, 12), and the flash refuses rather than take that phase as
+    absent: `flash`'s, for bundle E;
+  - three liquids at 200 K and 5 MPa (LKP, 2), which D9 doesn't name;
+  - UV's search reaching a T where the state is two liquids, whose TV
+    flash stops off its V (50: CPA water–n-hexane 23, PC-SAFT
+    methanol–cyclohexane 15 and water–1-pentanol 12): M4's UV, carried,
+    for bundle E;
+  - one TV flash inside UV 1.3e-10 off V against its 1e-10 (CPA
+    water–methanol at 300 K): the fractions, solved to ε√(ρΔ), leave P
+    that much noise.
+  And n-pentane's saturation at 250 K under tcc only (Newton stops at
+  |F| = 2e-12 with a line search that can't reduce it; gcc answers). One
+  PVF answer is at the other T a vapour fraction has near the critical
+  locus (PC-SAFT methane–n-decane).
+- Found and fixed: LKP's vapour of methane–propane–n-decane at 400 K, 5
+  bar, 85% decane (a stability trial) took the simple fluid's vapour root
+  and the reference fluid's liquid root (it has no vapour there), which
+  ω_m/ω_r = 1.23 extrapolated to Z = −0.03, and the stable phase chose the
+  negative volume. Now both fluids take one branch (`fluid_roots`), and a
+  Z that isn't positive is refused: D5 amended (the table). A scan of Tr
+  0.30 to 3.3 and Pr 0.01 to 100 finds no state without a branch holding
+  both, so where there's none LKP refuses, and a liquid and a vapour asked
+  for fail together (the fallbacks between them deleted). No fixture value
+  moved (`gen_m12_lkp.py` takes the same rule, its output unchanged).
+- Found: the check of "a phase on its root of lower G" failed at a pure
+  fluid's saturation, where the two roots' G are equal: the check now
+  takes a root whose G is the least to 1e-10 RT.
+- Found: `v -prod test` compiles every `assert` out ("0 asserts"), so the
+  sweep's first gcc run passed having checked nothing; CLAUDE.md's
+  longer-fuzz command had it too (now `-cflags -O2`; v-for-go).
+- Planted mistakes 10, on `fluid_roots`, the Z refusal, the labels and the
+  stable phase: 5 caught, 1 after a test was added (ω = 3's negative Z), 3
+  whose code went (the fallbacks between a refused liquid and vapour), 1
+  explained (the own-root path, which the scan shows no state reaches).
+  The battery's checks are the test's own; the models under them are
+  steps 1 to 4's, mutated there.
+- `tools/affected.vsh` (since `main`): fmt, vet, the two scripts checked,
+  and six test files, `affected` and `eos`'s five, run under tcc. It
+  found two of the bundle's own: CPA's scan count (step 3, above) and
+  `affected_test.v`'s new-module case, which read the real tree before
+  `eos/` existed and now leaves `eos/` and the spikes out of it. Then all
+  six passed.
+
+**For the owner** (bundle B), all approved on 2026-12-09, with the
+floor at 0.35 Tc:
+- D5 as amended in step 5 (the table): both of LKP's fluids on one branch.
+- Criterion 3 as amended in step 3: teqp's CPA mixtures within 1e-10, its
+  pure fluids within 1e-12.
+- Criterion 4 as amended in step 4: FeOS's within 1e-12 on its own
+  universal constants, reflux's Table 1 within 1e-8 of FeOS.
+- D6's PC-SAFT floor is 0.35 Tc (step 4): it refuses the liquid of light
+  compounds near their triple points (propane's at 0.23 Tc).
+- CPA's ethanol and n-hexane Psat against ChemSep, 2.4% and 2.9% AAD,
+  above the papers' "typically <1%" (step 3).
+- ChemSep's n-decane vapour pressure is low at high Tr (PC-SAFT's 8.1%
+  against it, the paper's 0.24%): data-quality.md has it already.
+- For bundle E, in `flash`: a trial phase with no state taken as absent,
+  not a refusal; UV's search past two liquids (M4's carried UV).
 
 ### 6. HV, MHV1, MHV2 and Wong–Sandler
 

@@ -478,6 +478,12 @@ dhf := ig.dhf or { 0.0 }                 // a value either way
   `fluid(dhf ?f64, s0 ?f64)` (M5a) is called `fluid(-241814.0, 188.724)`
   where the data has water's formation values, and could be `fluid(none,
   none)` where it hasn't. Probed under tcc and gcc.
+- **An Option field of interface type refuses a pointer.** With
+  `struct Holder { shape ?Shape }` and `m := &Sq{2.0}`, `Holder{shape: m}`
+  is "cannot assign a pointer to option struct field", though a plain
+  `Shape` field takes `m` as Go's interface would. Convert first:
+  `Holder{shape: Shape(m)}`. M12's `eos/flash_test.v` keeps a fluid's
+  `helm ?thermo.Model` so (probed, M12 step 5).
 - **An Option of an interface works as a field**, `m ?thermo.Model`, set
   from a plain value and read with `m := s.m or { … }`, where Go would use
   a nil interface. `flash.StepBack` (M5a) holds the model a search may ask
@@ -1264,6 +1270,17 @@ padding. Right-align is `'${s:8}'` and left-align is `'${s:-8}'`.
   local in `capi` named `inputs`, like a function of that test's, is a
   notice there ("variable `inputs` shadows a function declaration"), which
   the checks don't allow (M10b's bundle B; now `plan_index` and `chosen`).
+  The other side of it: one test file can't use another's helpers. A
+  `helper()` in `a_test.v` is "unknown function: helper" in `b_test.v` of
+  the same module, where Go's test files share a package. So M12's
+  `eos/flash_test.v` builds its own fluids rather than call
+  `pcsaft_test.v`'s (probed, M12 step 5).
+- **`-prod` drops asserts.** `v -cc gcc -prod test` builds a test with
+  every `assert` compiled out: a test whose `assert 1 == 2` fails under a
+  plain build passes, reporting "0 asserts". Go's `go test` has no such
+  mode. For a long test that needs gcc's speed, build with
+  `-cc gcc -cflags -O2`, which keeps them (probed, M12 step 5; found when
+  `eos/flash_test.v`'s sweep "passed" with 0 asserts).
 - `math.tolerance(a, b, tol)` is the relative-or-absolute float compare.
 - **An expensive fixture, computed once.** A `const` whose value is a
   function call is evaluated when the program starts, so every test function
