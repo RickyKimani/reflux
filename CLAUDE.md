@@ -119,6 +119,37 @@ Keep this section current: update it whenever a step is committed.
       ulp from the state's T (M4's carried UV).
     - Planted mistakes 82: 77 caught, 4 after tests were added, 1 whose
       code went.
+  - **CI on bundle C's push failed** (run 48397552773): `mixing/flash_test.v`'s
+    UV sample state, a compressed liquid at 300 K whose TV flash one ulp
+    below T meets its 1e-10 or not by the compiler's rounding (Ubuntu's
+    gcc and tcc, Windows' gcc). Held refused-or-answered in the sample,
+    the sweep's HV and MHV1 one refusal more; committed (2026-12-10) on
+    its own, before bundle D.
+  - **Bundle D (steps 8–11) is done and committed** (2026-12-09 to
+    12-10; committed and pushed with the CI fix), with no full check (D17): `numeric.continuation` and the new
+    `envelope` module, write-ups in the plan. D13 and criteria 7, 8 and 9
+    amended, approved on 2026-12-10: the spinodal traced from
+    scans; a `PhaseModel`'s critical point by interpolation on its
+    envelope (Newton there singular, the trivial solution meeting it);
+    ThermoC, DWSIM's and measured envelopes and ThermoML's azeotropes to
+    step 16.
+    - Step 8: `numeric/continuation/` (D12: Michelsen's local
+      parametrisation, a Hermite predictor, steps by Newton and the
+      predictor's error, events by Illinois); counts held.
+    - Step 9: `envelope/critical.v` (Heidemann and Khalil in Michelsen's
+      form, the spinodal traced, C's jumps where eigenvalues cross
+      filtered), `eigen.v`; `gen_m12_critical.py`,
+      `testdata/m12_critical.json` (teqp's PR and PC-SAFT): pure 1.7e-13,
+      curves 7.4e-13 in T; unstable points marked.
+    - Step 10: `envelope.v` (Michelsen's envelope through the critical
+      point, 1.2e-9 from Heidemann and Khalil's for methane–ethane, 2.5e-8
+      for a natural gas; extrema offsets 1e-10; metastable points),
+      `saturation.v` (Psat from F to within 1e-14 of the model's Tc, and
+      to 1e-158 Pa; the line to its critical point).
+    - Step 11: `binary.v` (P–x–y and T–x–y, azeotropes by `azeotrope_t`
+      and `_p` to 2e-14 in x, splits, critical ends) on NRTL and PSRK.
+    - Planted mistakes 128: 98 caught, 14 after tests were added, 1 whose
+      code went, 15 explained.
 - **M10b (flowsheets from Python) is done,** merged in PR #15 (`cdc96af`,
   CI passed on the PR, all eight checks), and released as v0.9.0, tagged
   on 2026-12-08 at `42caf80`. Its plan, `docs/m10b-plan.md`, on branch `m10b-python` (from `main` at

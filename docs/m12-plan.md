@@ -261,6 +261,12 @@ All checked by tests in CI on both compilers and both OSes, but criterion
      PC-SAFT.
    - Each pure model's own critical point to 1e-10 in T, P and V.
    - Published mixtures' critical points against measured ones, recorded.
+   - **Amended in step 9,** approved on 2026-12-10: within 1e-8 of
+     teqp's (measured 7.4e-13 in T, 2.2e-12 in V); ThermoC's, which prints
+     four or five figures and whose parameters can't be read back exactly,
+     recorded at step 16, not held to 1e-8. "Every critical point" is every
+     one on the branches the scans reach (D13): a branch met only near the
+     covolume (methane–H₂S at half, 210 K and 9,300 bar) isn't held.
 8. **Envelopes trace through the critical point.**
    - A mixture's P–T envelope is traced from low pressure through its
      critical point and back. Its cricondenbar and cricondentherm are
@@ -275,6 +281,13 @@ All checked by tests in CI on both compilers and both OSes, but criterion
      item).
    - DWSIM's envelope, and measured envelopes of natural gases, are
      recorded.
+   - **Amended in step 10,** approved on 2026-12-10: a `PhaseModel`'s
+     critical point on its envelope is located to the envelope's own
+     conditioning, within 1e-8 of Heidemann and Khalil's for a binary and
+     5e-8 for seven components (D13 as amended); a saturation line is traced
+     to a thousandth in ln(Vⱽ/Vᴸ) of its critical point, which then ends it
+     exactly, the model's own; DWSIM's and measured envelopes are recorded
+     in step 16 (bundle E, with the data).
 9. **Binary diagrams find their azeotropes.**
    - P–x–y at T and T–x–y at P, traced by continuation.
    - Every azeotrope on them is found and finished by M6's `azeotrope_t` or
@@ -282,6 +295,10 @@ All checked by tests in CI on both compilers and both OSes, but criterion
      some.
    - The diagrams end where the trace ends: a critical point, a pure
      component, or a liquid–liquid split, which the trace reports.
+   - **Amended in step 11,** approved on 2026-12-10: ThermoML's
+     azeotropic data are recorded in step 16 (bundle E, with the data);
+     until then each azeotrope is checked from scratch and against
+     `azeotrope_t` or `azeotrope_p` from an independent start.
 10. **The carried-forward flash converges.** Water–1-butanol's PH flash
     inside its three-phase band at 1 atm (M6's flash, carried from M10b)
     converges at every state of a grid across the band, each answer
@@ -330,7 +347,7 @@ All checked by tests in CI on both compilers and both OSes, but criterion
 | D10 | Mixing rules | A `mixing.GeCubic`, a `Model` over a cubic's pure aᵢ(T) and bᵢ (`thermo.Cubic`'s fields and α) and an `activity.Model`'s Gᴱ: HV (Gᴱ at infinite pressure, the cubic's own constant), MHV1 (q₁ by equation: −0.593 SRK, −0.53 PR), MHV2 (q₁ −0.478, q₂ −0.0047 for SRK), Wong–Sandler (with its kᵢⱼ), and PSRK. `thermo.Cubic` is untouched, so vdW1's every answer keeps its bits.<br><br>**Amended in step 0,** approved on 2026-12-08: q₂ is −0.0047, as Dahl and Michelsen 1990 and Michelsen 1990 both print; the plan had dropped its sign. | Each rule is a function of Gᴱ and its derivatives, which `activity` gives exactly (M6). A cubic's own code path is what every golden rests on.<br><br>The amendment: the papers, read on 2026-12-08. |
 | D11 | PSRK | Holderbaum and Gmehling's: SRK, Mathias–Copeman α (the component files' constants; a compound without them takes Soave's, noted), MHV1 with q₁ = −0.64663, and UNIFAC on PSRK's table (Horstmann et al. 2005), gases among its groups. `activity.Variant.psrk` names it (step 12); before that its table is a fixture. | The published model; Mathias–Copeman constants are in reflux already. |
 | D12 | Continuation | `numeric.continuation`: pseudo-arclength on a system with one free variable and a specified one, Michelsen's (1980) choice of the specified variable as the one changing fastest, steps controlled by Newton's iterations and the predictor's error, extrapolated by cubic Hermite polynomials. | One tool for envelopes, saturation lines, binary diagrams and critical curves. M7's seven columns left for pseudo-arclength could use it later (Not in M12). |
-| D13 | Critical points | For a `Model`: Heidemann and Khalil's criteria in Michelsen's tangent-plane form (Michelsen and Mollerup, chapter 12), in (T, V), solved by Newton from the envelope's estimate or the composition's pseudo-critical. For a `PhaseModel`: where the envelope's ln K pass through zero, by interpolation then Newton on the envelope's equations. A composition may have more than one; each is returned with its kind. | Exact and checkable for Helmholtz models; the envelope's own limit for the rest. |
+| D13 | Critical points | For a `Model`: Heidemann and Khalil's criteria in Michelsen's tangent-plane form (Michelsen and Mollerup, chapter 12), in (T, V), solved by Newton from the envelope's estimate or the composition's pseudo-critical. For a `PhaseModel`: where the envelope's ln K pass through zero, by interpolation then Newton on the envelope's equations. A composition may have more than one; each is returned with its kind.<br><br>**Amended in steps 9 and 10,** approved on 2026-12-10: for a `Model`, the spinodal λ₁(B̃) = 0 is traced by continuation in (ln T, ln V) from every sign change of λ₁ on four isotherms, and C's zeros on it located, each marked stable or not; no Newton from a pseudo-critical start, which finds one point where a composition may have three. For a `PhaseModel`, the interpolation is the answer: the envelope's equations meet their trivial solution (every K one) at the critical point, so Newton there is singular. The line is corrected at ln K_ref = ±0.005 and the Hermite polynomial between gives T and P. | Exact and checkable for Helmholtz models; the envelope's own limit for the rest.<br><br>The amendments: a pseudo-critical start converges to whichever point is nearest and says nothing of the others (Heidemann and Khalil's methane–H₂S has two at half H₂S). Newton on the envelope's equations at K = 1 is a bifurcation; correcting nearer than ±0.005 lost more to conditioning than the polynomial gained (methane–ethane 1.5e-11 at 0.0059, 3.9e-8 at 0.00047). |
 | D14 | Envelopes | Michelsen's (1980) method: Newton on ln Kᵢ, ln T and ln P at a given vapour fraction, the specified variable chosen by D12, from a bubble or dew point at low pressure (Wilson's start, then `flash`'s), through the critical point where ln K change sign, the incipient phase's labels swapped there. Three-phase envelopes aren't in M12. | The standard method, and what DWSIM and every simulator draw. |
 | D15 | Binary diagrams | P–x–y at T and T–x–y at P, traced by D12 from one pure component's saturation point; an azeotrope found where x = y along the trace and finished by `flash.azeotrope_p` or `azeotrope_t`; the trace stops and says why at a critical point, the other pure component, or a liquid–liquid split found by stability. | M10a's exit script made T–x–y by a flash per point; a trace is exact and finds its azeotropes. |
 | D16 | Formats and API | File format 8: `equation = "LKP"`, `"CPA"`, `"PC-SAFT"` and `"PSRK"`; a cubic's `mixing = "HV"`, `"MHV1"`, `"MHV2"` or `"WS"` with format 4's `liquid` and `[[model.pairs]]` for its Gᴱ; `[[model.eos_pairs]]` for D9's parameters. Report format 8: each model's parameters and sources. `reflux envelope FILE [--stream NAME] [--json]` and `reflux envelope FILE --binary A B --at "300 K"`. The C API: new equation codes and `reflux_envelope`, `reflux_critical_points`, `reflux_binary_diagram`, within ABI 2. | As every milestone since M4: the file's documentation is the API's (M10b's D3). Adding functions breaks no caller (M5b and M8 did so within ABI 1). |
@@ -1164,6 +1181,12 @@ formula.
     2) and past methanol–water's range (3.3e-8, 1): bundle B's "UV past
     two liquids".
   Both are `flash`'s, for bundle E.
+  - CI's first run on it (48397552773) failed: the first kind's state in
+    the sample answers or refuses by the compiler's rounding (Ubuntu's
+    gcc and tcc refused HV's and MHV1's, Windows' gcc MHV1's and MHV2's,
+    Windows' tcc none; here MHV2's alone). The sample now holds that
+    state either way, and the sweep's HV and MHV1 take one refusal more
+    than measured here.
 
 ### 7. PSRK — done: criterion 5 amended, approved
 
@@ -1242,7 +1265,7 @@ covolume, and the refusals at a state.
 - For bundle E, in `flash` (with bundle B's): UV's TV flash on a
   compressed liquid one ulp from the state's T (M4's carried UV).
 
-### 8. Continuation
+### 8. Continuation — done
 
 `numeric/continuation/`: D12's pseudo-arclength. Its system is an
 interface (`numeric`'s rule: no closures).
@@ -1252,7 +1275,28 @@ Tests:
 - turning points passed;
 - the step control's counts recorded as numbers that can't grow.
 
-### 9. Critical points
+**Done** (bundle D, 2026-12-10): `numeric/continuation/continuation.v`, a
+submodule (`numeric.continuation`), D12 as design.md's "Continuation"
+writes it. A `Curve` gives F and its n × (n + 1) Jacobian and may stop a
+trace (`accept`); `trace` follows it from a point either way, `correct`
+puts a point on it with one variable held, `hermite` interpolates between
+two points, `locate` finds an `Event`'s sign change (the Illinois method,
+each trial corrected onto the curve). Every failure is a
+`ContinuationError`; a trace that can't go on returns its points and why.
+- Tests (`continuation_test.v`, 14): a circle all the way round (closed,
+  every point on it to 1e-15), the Hermite polynomial on it, its top and
+  bottom located to 1e-15 and a value on it, a fold and a cusp in a
+  projection passed, a trace backwards, a domain's edge ending a trace
+  unaccepted, the step control (no step turning 60° on a small circle
+  with the predictor's bound loosened, a first step far from its
+  prediction refused), Newton's count and its rounding, the refusals of
+  every parameter.
+- Counts held as numbers that can't grow: the circle 32 steps, 0 refused,
+  63 Newton iterations; the fold 33, 2, 57; the cusp 23, 1, 37; the
+  domain's edge 42 refusals; locating the circle's extrema and values 560
+  evaluations.
+
+### 9. Critical points — done: D13 and criterion 7 amended, approved
 
 `envelope/critical.v`: D13's two routes; a pure model's own critical point;
 every critical point of a composition.
@@ -1264,7 +1308,32 @@ Tests:
 - PR's pure critical point is the component's Tc and Pc, by its
   construction.
 
-### 10. Envelopes
+**Done** (bundle D, 2026-12-10): `envelope/critical.v` (`critical_points`,
+`Critical`), `eigen.v` (Jacobi), `error.v` (`EnvelopeError`); D13 amended
+(above). The `PhaseModel` route is the envelope's (step 10).
+- `tools/gen_m12_critical.py`, `testdata/m12_critical.json`: teqp 0.23.1's
+  pure critical points and binary critical curves on PR (methane, CO₂,
+  n-decane; ω under 0.491, so teqp's `canonical_PR` takes PR76's κ, as
+  reflux's does) and PC-SAFT (Gross and Sadowski's constants), every
+  twentieth point. It reproduces its output byte for byte.
+- Tests (`critical_test.v`, 5): each pure fluid's one point, PR's its Tc
+  and Pc to 1e-10 (1.7e-13 in T, 1.1e-12 in P, 2.1e-12 in V);
+  teqp's curves to 1e-8 (7.4e-13 in T, 1.8e-12 in P, 2.2e-12 in V), each
+  point's conditions from scratch (the scaled Hessian's determinant, the
+  second and third differences of A/RT along its null vector, against the
+  ideal gas's); Heidemann and Khalil's methane–H₂S on SRK, one point at
+  their two compositions and two at half; a ternary whose eigenvalues
+  cross, where C jumps through zero with no critical point, each point
+  returned critical from scratch; the refusals.
+- Found: on ternaries C changes sign where λ₁'s and λ₂'s eigenvectors
+  swap, so a point is kept only where |C| is within 1e-8 of its scale
+  (methane–n-decane–CO₂ gave two false points in four compositions
+  without it).
+- ThermoC (step 0's `crit2`) prints four or five figures and its PC-SAFT
+  parameters can't be read back exactly: recorded at step 16, not held to
+  1e-8 (criterion 7 amended).
+
+### 10. Envelopes — done: D13 and criterion 8 amended, approved
 
 `envelope/envelope.v`: D14's method; quality lines; the cricondenbar and
 cricondentherm; points marked metastable; a pure fluid's saturation line
@@ -1277,7 +1346,43 @@ Tests:
 - DWSIM's envelope by state (`tools/gen_m12_dwsim.py envelope`);
 - Psat at Tc(1 − 1e-6) for M10a's n-butane.
 
-### 11. Binary diagrams
+**Done** (bundle D, 2026-12-10): `envelope/envelope.v` (`envelope`,
+`Envelope`, `EnvelopePoint`, `Crossing`) and `saturation.v`
+(`saturation_pressure`, `saturation_line`), design.md's "Envelopes" and
+"Saturation lines"; D13 and criterion 8 amended (above).
+- Tests (`envelope_test.v`, 9), each point from scratch (the fugacity gap,
+  Σ = 1 to 1e-12, the feed as a phase or by the lever rule, a stability
+  test of the feed: a metastable point's finds tm below −1e-8, a stable
+  one's doesn't):
+  - methane–ethane on PR: the cricondenbar and cricondentherm where the
+    curve's slope, from scratch by central differences, is zero, its
+    offset over the curvature 9.7e-11 and 1.9e-11 in ln T and ln P (held
+    to 1e-9); the crossing 1.2e-9 from Heidemann and Khalil's (held to
+    5e-9); 56 points;
+  - quality lines β 0, 0.25, 0.5, 0.75 meeting at Heidemann and Khalil's
+    point within 1e-8;
+  - a seven-component natural gas, its crossing within 5e-8 (2.5e-8); 184
+    points;
+  - CO₂–n-hexadecane at 0.9: 19 points metastable, none with the
+    stability test off;
+  - LKP's envelope, its crossing 1.5% from PR's (held to 2%);
+  - PC-SAFT's methane–CO₂ through its crossing, 2.1e-9 from Heidemann and
+    Khalil's;
+  - a saturation line to its critical point, each point's e₁ and e₂ to
+    their floor; Psat against `thermo.saturation_pressure` to 1e-9 at 0.3
+    to 0.99 Tc, answers at Tc(1 − 1e-6) and Tc(1 − 1e-8) where thermo's
+    fails (M10a's carried item), 1.9e-158 Pa at 10 K, 2 K refused (below
+    the smallest double), above Tc and a mixture refused;
+  - the refusals.
+- The worst fugacity gap on any point 1.1e-11, the corrector's tolerance.
+- Found: the crossing's accuracy is the envelope's conditioning, not the
+  polynomial's (D13 amended); the saturation line stepped past the
+  critical point onto its mirror (now located by the gap); Psat's √-law
+  start from 0.95 Tc missed, from 0.85 Tc converges to Tc(1 − 1e-8).
+- DWSIM's envelope (`tools/gen_m12_dwsim.py envelope`) moves to step 16
+  with the measured ones (criterion 8 amended).
+
+### 11. Binary diagrams — done: criterion 9 amended, approved
 
 `envelope/binary.v`: D15's traces and their azeotropes.
 
@@ -1288,6 +1393,102 @@ Tests:
 - a trace that stops at a split (water–1-butanol) says so.
 
 Bundle D's write-ups and its affected check.
+
+**Done** (bundle D, 2026-12-10): `envelope/binary.v` (`pxy`, `txy`,
+`BinaryDiagram`, `Branch`, `BinaryPoint`, `BinaryAzeotrope`), design.md's
+"Binary diagrams"; criterion 9 amended (above). A point holds both
+components' fractions, since 1 − x₁ loses digits near x₁ = 1.
+- Tests (`binary_test.v`, 5): methanol–water (no azeotrope),
+  ethanol–water (minimum boiling) and acetone–chloroform (maximum boiling)
+  on NRTL and PSRK, T–x–y at 1 atm and P–x–y at 340 K; each point's gap
+  (worst 1.2e-11); each azeotrope from scratch (x = y, the trace's
+  extremum, y − x changing sign across it) and against `azeotrope_t` or
+  `azeotrope_p` from x 0.5, 2e-14 in x; water–1-butanol's T–x–y in two
+  branches ending at splits, x 0.5881 and 0.9821 at 366.19179828 K (the
+  ends' T 2.1e-10 apart, the two liquids' fugacities 2.5e-8); PR's
+  methane–ethane P–x–y at 250 K ending at a critical point, with
+  Heidemann and Khalil's Tc either side of 250 K; the refusals.
+- The azeotropes: NRTL ethanol–water x 0.86808 at 351.5307 K (P–x–y at
+  340 K: 0.87253, 63,302 Pa), acetone–chloroform 0.34631 at 337.465 K;
+  PSRK ethanol–water 0.91994 at 351.630 K, acetone–chloroform 0.33680 at
+  337.752 K. PSRK's ethanol and chloroform have no Mathias–Copeman
+  constants in Holderbaum and Gmehling's Table 1, so take Soave's α (D11).
+- Found: a start an ulp past an end gave a negative x (clamped); a failed
+  location at a critical point was skipped silently (now the trace ends
+  there, `.critical`); a second branch from a component above its Tc at P
+  was refused (now a note).
+- ThermoML's azeotropes move to step 16 (criterion 9 amended).
+- Bundle C's CI (run 48397552773) failed on `mixing/flash_test.v`'s UV
+  sample state, a compressed liquid at 300 K whose TV flash one ulp below
+  T meets 1e-10 or not by the compiler's rounding (bundle C's "For bundle
+  E"): held refused-or-answered in the sample, and the sweep's HV and
+  MHV1 limits one refusal more.
+- `tools/affected.vsh` (since `main`): fmt, vet, both scripts checked,
+  and 13 test files (`affected`, `continuation`, `envelope`'s four,
+  `eos`'s five, `mixing`'s two) under tcc: 12 passed; `affected_test.v`'s
+  new-module test, which reads the tree, found `envelope`'s tests reaching
+  `eos` (rightly), so it now leaves `envelope/` out as it does `eos/`, and
+  passes.
+
+**Planted mistakes** (steps 8 to 11): 128, on `continuation.v` (the
+orientation, the step's refusals and growth, the predictor, Newton's
+count, stall and tolerance, the tangent's variable, the Illinois method,
+the refusals), `critical.v` (the scans, the trace's bounds, the skip of
+traced branches, C's terms, its difference and its filter, the stable
+mark), `eigen.v`, `envelope.v` (the roots' swap, the crossing's δ and
+polynomial, the extrema, the metastable mark, the ends, the refusals),
+`saturation.v` (both equations and their Jacobian, the starts, the Gap
+event, the refusals) and `binary.v` (the equations, the Jacobian, the
+start, the azeotrope's location and finish, the split's bisection, the
+ends): 98 caught by the tests as written (one, the Jacobian's x₁
+column, once its pattern was put right), 14 after tests were added (a
+step's halving, the 60° bend and the predictor's bound on loosened
+circles, Newton's count and stall, the Illinois method's cost on a steep
+event, every parameter's refusal; a ternary whose eigenvalues cross,
+which also holds the scans' upper bound; Jacobi's angle, sweeps and sign
+on matrices with known eigenvalues; the envelope's refusals by their
+reasons), 1 whose code went (the step's upper clamp, which Newton's
+factor of at most 2 already keeps), 15 explained:
+- the scans overlap by design (`critical.v`): four isotherms, each traced
+  both ways, so a start's T 10% higher, one direction, a downward stop at
+  0.999 of its start, or a skip of starts 100 times as wide finds the same
+  points in every test (5);
+- the chord's bound (`continuation.v`) backs up the predictor's and the
+  bend's, and no test curve has a step that only it refuses;
+- the Illinois method on one side only costs 470 evaluations against 560
+  on the test's events (plain regula falsi on the other side 611,
+  bisection 838): kept for the stall it prevents, the cost held as a
+  number that can't grow;
+- the stable mark's tolerance: `flash.stability` calls a feed unstable
+  only below tm = −1e-10, and no test's critical point has a trial
+  between −1e-9 and −1e-10, the band where the critical phase found again
+  keeps it stable;
+- the cricondenbar search taking a minimum too: the largest is kept, so a
+  minimum wins only on a line with no maximum above it, none in the tests;
+- Psat's start from zero 10% off in ln Vⱽ: Newton converges from it; its
+  volumes-apart guard, never reached (Psat answers to within 1e-14 of PR's
+  own Tc, the volumes 1.4e-7 apart in ln); its P > 0 guard, unreachable
+  below the e⁷⁰⁰ refusal (3);
+- the binary trace's domain, its end within 1e-2 (the end is corrected to
+  x₁ = 1 either way) and its clamp of x₁ within 1e-14 past an end
+  (the start holds x₁ at 0 exactly): guards no test's trace reaches (3).
+
+**For the owner** (bundle D):
+- D13 amended in steps 9 and 10, and criteria 7, 8 and 9 amended in steps
+  9, 10 and 11, approved on 2026-12-10 (each in its table or list, its step giving
+  why): the spinodal traced from scans, not Newton from a pseudo-critical
+  start; a `PhaseModel`'s critical point by interpolation, Newton there
+  being singular; ThermoC's points, DWSIM's envelope and measured
+  envelopes, and ThermoML's azeotropes recorded in step 16, with the data.
+- LKP's critical point is its envelope's, 1.5% from PR's for
+  methane–ethane: two models, not an error.
+- On PR, water–hydrocarbon envelopes run to P above 1e9 Pa with no
+  cricondenbar: the line turns up a liquid–liquid boundary, as a type III
+  system's does, which M12 doesn't trace as three phases;
+  methane–H₂S at half has a third critical point at 210 K and 9,300 bar
+  that the scans may not reach.
+- For bundle E: `thermo.saturation_pressure`'s callers can take
+  `envelope.saturation_pressure` near Tc (step 12 wires it).
 
 ### 12. Data and components
 

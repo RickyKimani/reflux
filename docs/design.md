@@ -4259,6 +4259,146 @@ its composition derivatives from its `dn` (n·∂ln γᵢ/∂nⱼ). A state the
 activity model refuses, an α with no root, or a B that isn't positive gives
 NaNs, which the volume solvers and flashes refuse.
 
+## Continuation, critical points and phase diagrams (M12)
+
+### Continuation
+
+`numeric.continuation` (M12's D12) follows a curve F(x) = 0, F of n
+equations in n + 1 unknowns, given as an interface (`Curve`: `eval` gives F
+and its n × (n + 1) Jacobian, `accept` a reason to stop at a point). It's
+Michelsen's (1980) local parametrisation: each point is found by Newton on
+
+    [J; e_kᵀ] Δx = −[F; 0],
+
+with x_k held at the predictor's value, k the predictor tangent's largest
+component, the variable changing fastest. A point's unit tangent solves
+[J; e_kᵀ] t = e_{n+1} (another k where that system is singular, or where
+t_k is under a thousandth of t's largest), oriented along the last one.
+
+- **The predictor:** the cubic Hermite polynomial through the last two
+  points and their tangents, the chord between them its interval,
+  extrapolated to a chord h past the last; on the first step the tangent
+  alone, x + h·t.
+- **The step:** a point is refused, and h halved, where Newton fails, where
+  the tangent turns more than 60° in one step (t·t′ < 0.5), where the
+  chord is more than 2h, or where the point is more than four times the
+  predictor's target from where the predictor put it. Else the next h is
+  the chord times the smaller of Newton's factor (2 under the target of 3
+  iterations, 1.25 at it, then 1, 0.7, 0.5) and the predictor's,
+  (target/error)^(1/4) (1/2 after the first step), kept within 0.2 and 2
+  chords and under the largest step.
+- **Events:** `locate` finds where an event g(x, t) changes sign between
+  two points by the Illinois method in the variable changing most between
+  them, each trial corrected onto the curve from the Hermite polynomial
+  with that variable held, to that variable's rounding.
+
+### Critical points
+
+`envelope.critical_points` (D13) finds a composition's critical points on
+a `thermo.Model`, by Heidemann and Khalil's criteria in Michelsen's
+tangent-plane form at (T, V). Over the components present (zᵢ > 0),
+
+    B̃ᵢⱼ = δᵢⱼ + √(zᵢzⱼ) Fᵢⱼ,     Fᵢⱼ = ∂²F/∂nᵢ∂nⱼ at (T, V, z),
+
+the spinodal is λ₁(B̃) = 0, λ₁ its smallest eigenvalue (Jacobi rotations),
+and with its vector u, Δnᵢ = √zᵢ·uᵢ, the critical point is where
+
+    C = −Σ Δnᵢ³/zᵢ² + d/ds [Δnᵀ F_nn(T, V, z + sΔn) Δn] at s = 0
+
+is zero too, the derivative by central differences at h and h/2 with
+Richardson's extrapolation, h a thousandth of the smallest zᵢ/|Δnᵢ|.
+
+- The spinodal is traced by continuation in (ln T, ln V), its Jacobian by
+  central differences of λ₁, from every sign change of λ₁ along an
+  isotherm (240 points in ln V from 1.01 to 10⁵ times the model's smallest
+  volume, then bisection) at 0.45, 0.6, 0.75 and 0.9 times Σzᵢ·Tcᵢ, both
+  ways, a start already on a traced branch skipped. A trace stops below
+  0.9 times its start's T, above 5Σzᵢ·Tcᵢ, or with V outside the scan.
+- Where C changes sign along the trace, the point is located, and kept if
+  |C| is within 1e-8 of Σ|Δnᵢ³|/zᵢ² there (C jumps where two eigenvalues
+  cross, which isn't a critical point). Each is marked stable or not by a
+  stability test of z at its (T, P), an incipient phase with tm above
+  −1e-9 counted as none.
+- A branch met only by crossing another near the covolume can be missed:
+  only the scanned isotherms' branches are traced.
+
+### Envelopes
+
+`envelope.envelope` (D14) traces a line of constant vapour fraction β
+through a mixture's P–T plane, on any `thermo.PhaseModel`, by Michelsen's
+(1980) method: the unknowns ln Kᵢ, ln T and ln P, the equations
+
+    gᵢ = ln Kᵢ + ln φᵢ(T, P, y) − ln φᵢ(T, P, x),    Σ(yᵢ − xᵢ) = 0,
+
+xᵢ = zᵢ/(1 − β + βKᵢ), yᵢ = Kᵢxᵢ, their Jacobian from the model's ln φ
+derivatives (∂xⱼ/∂ln Kⱼ = −βKⱼxⱼ/dⱼ, ∂yⱼ/∂ln Kⱼ = (1 − β)yⱼ/dⱼ,
+dⱼ = 1 − β + βKⱼ), traced from flash's dew point (β = 1), bubble point
+(β = 0) or vapour-fraction point at p_start with P rising.
+
+- **Roots:** x takes the liquid root and y the vapour's until the ln K of
+  the component with the largest |ln K| at the start changes sign, the
+  critical point, and the other way after.
+- **The critical point:** where that ln K changes sign between two points,
+  the line is corrected with it held at ±δ (to 1e-14), and the Hermite
+  polynomial between those two points gives T and P where it's zero. The
+  trivial solution, every K one at any T and P, meets the line there, so
+  the corrections grow ill-conditioned as δ shrinks while the polynomial's
+  error grows with δ: δ = 0.005 (then 0.01, 0.0025, 0.02 if a correction
+  fails). On PR it is 1.2e-9 from Heidemann and Khalil's for
+  methane–ethane, 2.5e-8 for a seven-component gas.
+- **The cricondenbar and cricondentherm:** located where the tangent's ln P
+  (ln T) component goes from positive to negative, the greatest kept.
+- **Metastable points:** each point's feed is tested for stability at its
+  T and P; an incipient phase with tm below −1e-8 marks the point
+  metastable, on the equations but inside another phase's region.
+- The line ends back below p_start with P falling, below t_min, above
+  p_max, or where continuation can go no further.
+
+### Saturation lines
+
+`envelope.saturation_pressure` and `saturation_line` are a pure fluid's
+on a `thermo.Model`, from F alone, in (ln Vᴸ, ln Vⱽ) for one mole:
+
+    e₁ = b(1/Vᴸ − F_V(Vᴸ) − 1/Vⱽ + F_V(Vⱽ)) = b(Pᴸ − Pⱽ)/RT,
+    e₂ = F_n(Vᴸ) − F_n(Vⱽ) + ln(Vⱽ/Vᴸ) = ln fᴸ − ln fⱽ,
+
+b the model's smallest volume. At a T below 0.85 of the model's own
+critical point (`critical_points`), Newton starts from the liquid's root
+at 1 Pa and the vapour at its fugacity, Vⱽ = RT/fᴸ, refusing where that
+Vⱽ is beyond e⁷⁰⁰ (Psat below the smallest double). Above it, it starts
+from the √ law through the answer at 0.85 Tc and the critical point,
+(ln Vᴸ + ln Vⱽ)/2 linear in T and (ln Vⱽ − ln Vᴸ)/2 as √(Tc − T), halving
+the step in T where Newton fails. An answer has its volumes apart (ln
+ratio over 1e-7).
+
+The line is e₁ and e₂ with ln T free, traced by continuation from t0 to
+where ln(Vⱽ/Vᴸ) is a thousandth (located), then the critical point itself.
+
+### Binary diagrams
+
+`envelope.pxy` and `txy` (D15) trace a binary's bubble line at T or P on
+any `thermo.PhaseModel`, in x₁, ln K₁, ln K₂ and ln P (or ln T):
+
+    ln Kᵢ + ln φᵢⱽ(T, P, y) − ln φᵢᴸ(T, P, x) = 0,    y₁ + y₂ = 1,
+
+x = (x₁, 1 − x₁), yᵢ = Kᵢxᵢ; ∂gᵢ/∂x₁ = Σⱼ φⱽᵢⱼ(∂yⱼ/∂x₁)/Σy −
+(φᴸᵢ₁ − φᴸᵢ₂), φᵢⱼ = n∂ln φᵢ/∂nⱼ, ∂y/∂x₁ = (K₁, −K₂). It starts at the
+second component pure (flash's saturation point, the first's ln K at
+infinite dilution) and runs toward x₁ = 1, where it's corrected to x₁ = 1
+exactly.
+
+- **Azeotropes:** where ln K₁ changes sign, the point is located and
+  finished by flash's `azeotrope_p` or `azeotrope_t`. By Gibbs and
+  Konovalov, P rises with x₁ where y₁ > x₁, so ln K₁ falling through zero
+  as x₁ rises is a maximum of P (minimum boiling).
+- **A critical point:** where the crossing can't be located or flash finds
+  no two phases there, the trace has met the trivial solution: it stops.
+- **A split:** each point's liquid is tested for stability; a second liquid
+  (tm below −1e-8) stops the trace, and the boundary is bracketed by
+  bisection in x₁ to 1e-9.
+- A branch that stops short of the other component is followed by one
+  from the first component pure, where it has a saturation point.
+
 ## Performance
 
 These notes respond to the slow solves and slow sensitivity runs in DWSIM.

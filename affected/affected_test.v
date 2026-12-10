@@ -49,10 +49,11 @@ fn test_numeric_names_nearly_everything() {
 // alone, and no build. The tree's own `eos/` is left out, the module being
 // the files below, and so are the spikes: a spike's program may import it
 // (spike/m12/pcsaft_floor.v does), and is then rightly reached, but spikes
-// come and go.
+// come and go; and so is `envelope/`, another new module (bundle D), whose
+// tests import `eos` and are then rightly reached too.
 fn test_a_new_module_names_itself_alone() {
 	mut files := affected.read_tree(@VMODROOT).filter(!it.path.starts_with('spike/')
-		&& !it.path.starts_with('eos/'))
+		&& !it.path.starts_with('eos/') && !it.path.starts_with('envelope/'))
 	files << File{'eos/lkp.v', 'module eos\n\nimport math\nimport thermo\nimport numeric\n'}
 	files << File{'eos/lkp_test.v', 'module eos\n\nimport math\n'}
 	files << File{'eos/cpa_test.v', 'import eos\nimport components\n'}

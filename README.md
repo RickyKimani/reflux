@@ -168,6 +168,9 @@ numeric/
   dopri5.v          Dormand and Prince's 5(4) pair, with stiffness detection
   rodas4.v          RODAS4, Hairer and Wanner's L-stable Rosenbrock method,
                     on the problem's own Jacobian
+  continuation/     a submodule (M12's D12): curves by Michelsen's local
+                    parametrisation, a Hermite predictor, steps by Newton's
+                    iterations and the predictor's error, events located
 tdep/
   tdep.v            temperature-dependent correlations (ChemSep and DIPPR
                     forms): value, derivative and both integrals; a vapour
@@ -248,6 +251,19 @@ eos/                equations of state beyond the cubics (M12), imported by
   error.v           the models' refusals (ModelError)
   flash_test.v      every model behind the flash, checked from scratch, and
                     criterion 6's battery (step 5)
+envelope/           phase diagrams (M12's D13 to D15), imported by nothing
+                    until its bundle E
+  critical.v        a composition's critical points on a thermo.Model:
+                    Heidemann and Khalil's criteria, the spinodal traced
+  eigen.v           a symmetric matrix's smallest eigenvalue, by Jacobi
+  envelope.v        lines of constant vapour fraction on a PhaseModel:
+                    Michelsen's method through the critical point, the
+                    cricondenbar and cricondentherm, metastable points
+  saturation.v      a pure fluid's saturation pressure and line from F, to
+                    its own critical point
+  binary.v          P–x–y and T–x–y traces, their azeotropes, critical
+                    points and liquid–liquid splits
+  error.v           the refusals (EnvelopeError)
 mixing/             EoS/Gᴱ mixing rules (M12's D10, D11), imported by nothing
                     until its bundle E
   ge_cubic.v        GeCubic, a thermo.Model: a cubic's pure a and b mixed by
@@ -535,6 +551,7 @@ tools/              check.vsh (the CI checks), affected.vsh (the checks a
                     gen_m12_association.py, gen_m12_cpa.py and
                     gen_m12_pcsaft.py (M12's models by mpmath, Lee and
                     Kesler's printed tables, teqp's and FeOS's answers),
+                    gen_m12_critical.py (teqp's critical points and curves),
                     gen_m10b_bench.py and bench_m10b.v (a flowsheet's solve
                     and study from Python, and a Python unit's cost),
                     gen_m9_fixtures.py and expr_render.v (expressions against
