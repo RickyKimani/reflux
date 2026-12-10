@@ -412,7 +412,12 @@ fn totals(fl thermo.Fluid, r flash.FlashResult) (f64, f64, f64, f64) {
 // - a compressed liquid at 300 K, where the TV flash one ulp below the
 //   state's T stops at the bubble pressure 1.5e-10 to 1.4e-9 off V
 //   against its 1e-10 (the TV flash at the state itself answers): M4's
-//   carried UV, cold liquids in its TV flash;
+//   carried UV, cold liquids in its TV flash. Whether it meets 1e-10
+//   is the compiler's rounding: CI's run 48397552773 refused HV's and
+//   MHV1's sample state on Ubuntu (gcc and tcc), MHV1's and MHV2's on
+//   Windows' gcc, none on Windows' tcc; here (tcc) MHV2's alone. So that
+//   state is held refused-or-answered in the sample, and the sweep's
+//   HV and MHV1 take one refusal more than measured here;
 // - the search reaching 200 K, two liquids for acetone–n-hexane (8% off
 //   V) and past methanol–water's range (3.3e-8): bundle B's "UV past two
 //   liquids".
@@ -422,7 +427,7 @@ const sample_limits = {
 		'PH':  [6, 0, 0]
 		'PS':  [6, 0, 0]
 		'TV':  [6, 0, 0]
-		'UV':  [1, 0, 0]
+		'UV':  [0, 1, 0]
 		'TVF': [1, 0, 0]
 		'PVF': [1, 0, 0]
 	}
@@ -431,7 +436,7 @@ const sample_limits = {
 		'PH':  [6, 0, 0]
 		'PS':  [6, 0, 0]
 		'TV':  [6, 0, 0]
-		'UV':  [1, 0, 0]
+		'UV':  [0, 1, 0]
 		'TVF': [1, 0, 0]
 		'PVF': [1, 0, 0]
 	}
@@ -466,7 +471,7 @@ const sweep_limits = {
 		'PH':  [14, 0, 0]
 		'PS':  [14, 0, 0]
 		'TV':  [14, 0, 0]
-		'UV':  [10, 4, 0]
+		'UV':  [9, 5, 0]
 		'TVF': [1, 0, 0]
 		'PVF': [1, 0, 0]
 	}
@@ -475,7 +480,7 @@ const sweep_limits = {
 		'PH':  [14, 0, 0]
 		'PS':  [14, 0, 0]
 		'TV':  [14, 0, 0]
-		'UV':  [9, 5, 0]
+		'UV':  [8, 6, 0]
 		'TVF': [3, 0, 0]
 		'PVF': [3, 0, 0]
 	}
