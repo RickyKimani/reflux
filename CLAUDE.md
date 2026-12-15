@@ -20,12 +20,25 @@ before they're written. He works on Windows with nushell. His Go package
 
 Keep this section current: update it whenever a step is committed.
 
-- **M0 to M4, M10a, M9, M8, M6, M5a, M5b, M7 and M10b are done** and
-  merged into `main` (PRs #1 to #8, #10, #11 with #12 for M5b, #14 for M7
-  and #15 for M10b), with one fix after M6 (PR #9, below) and CI's
-  60-minute limit for every job (PR #13). M12 is next, chosen on
-  2026-12-08 (below).
-- **M12 (advanced thermodynamics) is planned and approved:**
+- **M0 to M4, M10a, M9, M8, M6, M5a, M5b, M7, M10b and M12 are done**
+  and merged into `main` (PRs #1 to #8, #10, #11 with #12 for M5b, #14
+  for M7, #15 for M10b and #16 for M12), with one fix after M6 (PR #9,
+  below) and CI's 60-minute limit for every job (PR #13), raised to 90
+  after M12 (below). What follows M12 isn't chosen yet: one of M11, M13
+  and M14.
+- **CI's Ubuntu tcc job is too slow** (2026-12-15): on PR #16's run it was
+  cancelled at the 60-minute limit with no test failing (47 minutes on the
+  push run). The owner merged without rerunning it and raised the limit to
+  90 for now; the triage is to come. From the logs: `eos/flash_test.v`
+  runs 20 minutes or more under Ubuntu's tcc (15 Windows' tcc, 3 Ubuntu's
+  gcc), its UV flashes on associating mixtures stepping back through TV
+  flashes that fail slowly (step 15's start; 553 s before it here), and
+  Ubuntu's tcc compiles take 3.6 times Windows' (131 against 37 minutes of
+  compiling summed).
+- **M12 (advanced thermodynamics) is done,** merged in PR #16 (`6f17ae2`,
+  2026-12-15; the PR run's Ubuntu tcc job cancelled at the limit, the push
+  run's every job passed, run 49451631138), 0.10.0's entry dated on
+  2026-12-15. Its plan:
   `docs/m12-plan.md`, drafted and approved as drafted on 2026-12-08, on
   branch `m12-thermo` (from `main` at `42caf80`). One milestone, not split
   (the owner's word), with related items grouped and as few full checks as

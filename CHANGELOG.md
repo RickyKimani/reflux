@@ -37,7 +37,7 @@ From 0.2.0 on:
    the entry, and the full check passes. Then it prints the tag command.
 3. Tag on `main`, and push the tag.
 
-## [0.10.0]
+## [0.10.0] — 2026-12-15
 
 Advanced thermodynamics: the roadmap's M12. Equations of state beyond the
 cubics, Lee–Kesler–Plöcker, CPA and PC-SAFT with Wertheim's association,
