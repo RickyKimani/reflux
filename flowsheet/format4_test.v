@@ -276,7 +276,7 @@ fn test_a_wrong_model_is_refused_at_its_line() {
 	unit := lined('type = "decanter"')
 	refused(with('format = 4', 'format = 3').replace('liquid = "NRTL"', 'equation = "PR"'), unit,
 		'unit.decanter.type', 'a decanter needs format 4', '')
-	refused(with('heavy = "aqueous"\n', ''), unit - 1, 'unit.decanter', 'out is missing', '')
+	refused(with('heavy = "aqueous"\n', ''), unit - 1, 'unit.decanter', 'heavy is missing: give it a stream, or out = [...] for vapour, light, heavy', '')
 }
 
 // A Henry's-law solute the file names is one, and a pair can't name it:

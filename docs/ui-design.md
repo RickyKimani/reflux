@@ -1,0 +1,348 @@
+# reflux's design system
+
+The rules every screen of reflux's application follows (M14's D8). They
+come before any screen is built, so that twenty screens are one design.
+Every colour, size and font is a token in `ui/src/tokens.css` (step 0's
+draft: `spike/m14/design/tokens.css`), and nothing else names one
+(criterion 11, held by a test).
+
+Status: **approved by the owner on 2026-12-15,** with plots as documents
+(his question about the plot tab). The same day he asked for the layout
+to be measured again against the best engineering software, for reflux
+to be its own while easy to find one's way in, and for changing models,
+adding components and tweaking reactions and their sets to be as easy as
+DWSIM makes them. "How it compares" below is that review; the layout,
+navigation and basis sections are reworked from it, **approved by him
+as amended** the same day.
+The screens: `spike/m14/design/main_window.png` (and `_dark`),
+`components.png`, `models.png`, `reactions.png`.
+
+## The aim
+
+Engineering software that looks the part: the line of HYSYS, gPROMS and
+JetBrains' IDEs, not a web dashboard. A process engineer reads numbers
+all day, so the screen is dense, calm and exact:
+
+- **Information first.** Every pixel shows the model, its numbers or what
+  can be done to them. No hero areas, cards, illustrations or empty
+  states that are mostly picture.
+- **Every number with its unit,** in tabular figures, right-aligned, the
+  unit in its own column or after the field, never inside the number.
+- **Colour only for meaning:** selection, a state (solved, warning,
+  failed), a phase. Everything else is neutral grey on white.
+- **Nothing moves by itself.** No animation, transitions, toasts or
+  spinners that aren't progress. A message stays where it was put until
+  it's dealt with.
+- **Everything by keyboard,** and every command in a menu with its
+  shortcut, so the toolbar is a shortcut, never the only way.
+
+What it must never look like: a component kit's defaults (shadcn,
+Material, Bootstrap), rounded cards with shadows, gradients, big type,
+pill buttons, emoji, KPI tiles, a node editor's default boxes.
+
+## How it compares
+
+What the established tools do well, and what reflux takes from each:
+
+| | Does well | reflux takes | reflux leaves |
+|---|---|---|---|
+| Aspen HYSYS | The workbook's stream tables; a unit's property view, its pages down the side (Connections, Parameters, Worksheet); the object palette; the basis (component lists, fluid packages, reaction sets) in an environment of its own | stream tables across, properties down; a unit's own editor with pages; the palette; the basis as editors of their own | the environments: in HYSYS the flowsheet is hidden while the basis is open. reflux opens the basis as tabs beside the diagram. Floating windows that pile up. The ribbon. |
+| Aspen Plus | A navigation tree mirroring the input, each form marked incomplete or complete; "Next", which goes to the next input still needed; the Methods Assistant | the tree's states, from the service's diagnostics; F8, the next problem, in the diagram, the forms or the text alike | input files no one edits by hand; forms that hide what they write |
+| DWSIM | The basis in one place: compounds searched across databases and ticked in; a property package added and configured where it's chosen, its interaction parameters in a table beside it; the reactions manager, a reaction's stoichiometry with its balance checked and its ΔH shown, reaction sets ticked from the reactions; the new-simulation wizard (compounds, package, units) | all of it, as the basis editors below, and the wizard's order for a new flowsheet (components and model first), without the wizard's modal steps | modal dialogs; slowness; silent failures; LHHW rates as text nothing checks |
+| gPROMS, JetBrains, VS Code | Editor first, language intelligence; tabs and splits; a command palette; Search Everywhere; a problems view with next and previous | the text editor and its intelligence (from reflux's parser); documents in tabs and splits; Go to anything (Ctrl+P); the commands (Ctrl+Shift+P); Messages with F8 | the IDE's density of chrome |
+
+What's left is reflux's own, below.
+
+## What makes it reflux's
+
+Five things no other simulator does, each built on what reflux already
+is:
+
+1. **Text and forms are equals.** The file is the model. The diagram, the
+   inspector and the basis editors are forms on it; every form field shows
+   where it lives in the file (`reference.toml:27`, on hover, Ctrl+click to
+   go there), and every key in the text opens its form (Ctrl+click). An
+   edit in either is a text edit that keeps every other byte (D5).
+2. **Always solved.** reflux solves the reference flowsheet in about
+   20 ms, so with Auto-solve on (the toolbar's toggle, on by default for a
+   flowsheet that solves under a second) every valid edit solves again,
+   cancelling the run before it; the status bar says how long it took. A
+   result that's out of date is shown greyed as stale, never hidden.
+3. **Every number explains itself.** Hover any value: its number, unit,
+   and where it came from: a component file's line, a bank's pair and
+   reference, a paper's table, IAPWS, a conversion from what you typed. A
+   unit's result opens its balance; a rate opens its factor table
+   (`kinetics explain`). The status bar's balance opens the worst unit.
+4. **Equations are maths, and checked as typed.** A rate, a conversion or
+   a spec is typed as text and shown typeset beside it, its units checked
+   as you type, its names resolved: the answer to DWSIM's "LHHW typed as
+   text". A reaction's balance, its ΔH°, ΔG° and K(T) appear as the
+   equation is typed.
+5. **Data coverage before you choose.** The components browser shows
+   which models each compound has parameters for (PC-SAFT, CPA, LKP,
+   UNIFAC's groups); the model picker shows, for this flowsheet's
+   components, which compounds or pairs it lacks and where each pair
+   comes from. You see the gaps before the solver refuses them.
+
+## Type
+
+- **IBM Plex Sans** for the interface and **IBM Plex Mono** for the
+  editor and code, bundled with the application (SIL Open Font License),
+  so it looks the same on every machine and in every screenshot test.
+  Segoe UI and Consolas are the fallbacks.
+- **Three sizes:** 11 px (secondary labels, units, the status bar), 12 px
+  (the interface's text, tables, the inspector), 13 px (the editor, panel
+  titles). Line height 16 px. Weights 400, 500 (table headers), 600
+  (panel titles, section labels).
+- **Tabular figures everywhere** (`font-variant-numeric: tabular-nums`),
+  so columns of numbers line up digit for digit.
+- **Minus is U+2212 (−),** not a hyphen; exponents are superscripts
+  (1.3×10⁻¹⁶), never `e-16` on screen. The clipboard and CSV get the
+  report's own numbers, in the report's notation.
+- **Typeset maths** (an expression shown as maths) in Plex Sans italic for
+  symbols and upright for units and functions, from `expr`'s own
+  rendering.
+
+## Numbers
+
+- **Five significant figures by default** (a setting), decimal from 10⁻³
+  to 10⁶, otherwise a×10ⁿ.
+- **Fractions** (vapour fraction, mole and mass fractions) to four
+  decimals, so a column lines up: 0.0000, 0.4836, 1.0000.
+- **No thousands separators** inside a value: they're read as decimal
+  commas in half the world. Large values go to a×10ⁿ.
+- **Units by the session's unit set** (D12), converted by the service. The
+  unit set is always on screen (toolbar and status bar).
+- **A number with no value** is an em dash (—), with why on hover, never
+  0 or NaN.
+
+## Space
+
+- **A 4 px grid.** Spacing is 4, 8, 12, 16 or 24 px.
+- **Rows are 22 px:** table rows, tree rows, inspector fields, inputs.
+- **Bars:** the menu bar 24 px, the toolbar 32 px (24 px buttons, 16 px
+  icons), tab strips 26 px, a document's own toolbar 28 px, the status
+  bar 22 px.
+- **Rules are 1 px,** `--rule`; nothing has a shadow. Corners are square,
+  but buttons' and inputs' 2 px.
+
+## Colour
+
+Neutral greys on white, one accent, and colours that mean something. Both
+themes are the same tokens with other values; light is the default.
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `--bg` | #ffffff | #1b1d21 | content: tables, the diagram, the editor |
+| `--bg-chrome` | #f4f5f7 | #24272c | panel frames, toolbars, headers |
+| `--text` | #16181b | #e6e8eb | text |
+| `--text-2` | #4b5159 | #aeb4bc | labels, units, secondary text |
+| `--accent` | #0b57d9 | #78a9ff | selection and focus, nothing else |
+| `--ok` | #17722f | #57c27a | solved, converged, complete |
+| `--warn` | #8a6100 | #e3b341 | a warning, a missing parameter |
+| `--error` | #c62828 | #ff7b72 | failed, an error |
+| `--vapour` | #b54708 | #f08c4a | the vapour phase |
+| `--liquid` | #0e6e78 | #4cc3cf | the liquid phase |
+| `--liquid2` | #6d3fc4 | #b49af0 | the second liquid |
+
+- **Every text colour is at least 4.5:1** against every background it's
+  drawn on, both themes (step 0's `contrast.mjs`; a test in step 15). The
+  lowest is the vapour colour on a hovered row, 4.59:1.
+- **Phases are the same colour everywhere:** the stream table's swatches,
+  plots' curves, the diagram's stream tags. A two-phase stream is shown
+  half and half.
+- **State is never colour alone:** a mark and a word (Solved, 2 warnings,
+  Failed, Incomplete), so it reads in grey and to the colour-blind.
+
+## Layout
+
+One window, no modes: the basis, the diagram, the text and the results
+are open together.
+
+- **Menu bar:** File, Edit, View, Flowsheet, Basis, Run, Tools, Help; on
+  its right, **Go to anything** (Ctrl+P): units, streams, components,
+  reactions, keys, plots and commands by name.
+- **The toolbar, what applies everywhere:** open, save; undo, redo;
+  Solve, Stop, and **Auto-solve**; the **basis chip** (Peng–Robinson ·
+  5 components, which opens the basis); the unit set.
+- **Left, the model tree** (232 px), in three sections, each row with its
+  state (below):
+  - *Basis:* Components, Models, Reactions (sites, reactions,
+    definitions), Units of measure;
+  - *Flowsheet:* Diagram, Feeds, Units, Streams, Specifications;
+  - *Analysis:* Studies, Optimisations, Fits, Plots.
+- **Centre, documents in tabs,** split side by side or moved to a window
+  of their own (a second monitor): the diagram, the text, each basis
+  editor, a unit's own editor, each plot, a study's results. A document
+  has its own toolbar: the diagram's holds the grid, snap, align,
+  distribute, auto-layout and zoom.
+- **The diagram's palette** on its left edge, 40 px: every unit type's
+  symbol in groups (mixing and splitting; heat transfer; pressure change;
+  separation; reactors; columns; your own), named on hover; drag one in,
+  or Shift+A to add by name.
+- **Right, the inspector** (288 px): the selection's specification
+  (editable), connections, results (read-only, on a sunken ground), and
+  "Open" for its full editor.
+- **Bottom, results** (tabs): Streams (choose streams and properties, pin
+  them), Messages (with F8 and Shift+F8), Convergence (each tear's
+  residual by pass), Plots (this flowsheet's plots, and a small preview
+  of the selection's own: a column's or a PFR's profile; open one to read
+  it).
+- **Status bar:** the state and its time (Solved in 21 ms), the solver
+  and its passes, the balance, the unit set, the theme.
+
+## Navigation
+
+- **States in the tree,** from the service's diagnostics and the last
+  solve: complete (no mark), incomplete (a hollow mark and the word on
+  hover: what's missing), warning, error, unsolved, failed. A section
+  shows the worst state of what it holds, so a problem is visible from
+  the top.
+- **F8 goes to the next problem,** Shift+F8 the previous, whatever has the
+  focus: the diagram selects the unit, a form its field, the text its
+  line.
+- **Selection is one:** select a unit in the tree, the diagram, the text
+  or a message, and the others follow.
+- **Go to anything** (Ctrl+P) and **Commands** (Ctrl+Shift+P), each
+  command with its shortcut, so nothing is reachable only by mouse.
+- **Breadcrumbs** above a form: `reference.toml › Units › drum ›
+  Specification`.
+
+## The basis
+
+The basis is the components, the models, the reactions and the units of
+measure: what DWSIM puts in its configuration window and HYSYS in its
+properties environment. In reflux each is a document, opened from the
+tree, the basis chip or Ctrl+P, beside the diagram. Each change is a text
+edit (D5), checked as it's made, so a basis that won't load says why
+before it's saved. Every editor's tables follow the table rules below.
+
+### Components
+
+One list, as DWSIM's, under a search box:
+- **In this flowsheet,** pinned at the top and ticked: the compounds in
+  their order (drag to reorder), each with formula, CAS, M, Tc, Pc and ω.
+  Unticking one (or Delete) first says where it's used (a feed, a
+  reaction, a pair) and offers to take it out there too.
+- **The database's matches** below: every compound in the data root and
+  the file's own directories, searched as you type by name, synonym,
+  formula or CAS number. A tick (or Enter) adds one.
+- **Each row marks the models it has parameters for** (UNIFAC's and
+  Dortmund's groups, PC-SAFT, CPA), so a model isn't refused later:
+  methane has no UNIFAC groups in its file, and the list shows it.
+- The inspector shows the selected compound's identity, constants,
+  coverage and source file.
+
+Side by side, the flowsheet's list and the database's clipped both at
+1440 px (step 0 tried it), hence one list.
+
+### Models
+
+- **The flowsheet's models:** the default and each named one (format 6),
+  with the units on each.
+- **The model:** a family (equation of state, activity coefficients,
+  EoS/Gᴱ, water) and its choices (equation, α, mixing rule, liquid and
+  vapour models, Poynting, Henry's solutes, missing pairs), each with a
+  line on when it suits; changing the family keeps what still applies.
+- **Coverage for this flowsheet's components:** which compounds the model
+  has no parameters for, and which pairs fall to a default.
+- **Binary parameters:** the pairs as a matrix (kᵢⱼ) or a list (NRTL's
+  τ and α, as expressions in T), each cell with its source on hover
+  (`pr.ipd line 115`), a pair set by hand marked, a missing pair in the
+  warning colour. "Fit…" opens a fit of the selected pairs (M8's fits).
+
+### Reactions
+
+- **The list:** sites, reactions and definitions, each with its state
+  (the reformer's site Ni carries `check`'s warning on K_H2O).
+- **A reaction:** its equation, checked as typed (each element balanced,
+  the balanced equation offered where only one exists), with ΔH°, ΔG°
+  and K at a chosen T beside it; its law, constants (A and Eₐ with their
+  units), orders, K's source, basis and driving force; the rate as reflux
+  reads it, typeset; `kinetics check`'s notes and warnings under it.
+- **Reaction sets are the reactors' choices:** a matrix of reactions
+  against reactors, each cell whether that reactor runs that reaction
+  (its `reactions` key), as DWSIM's sets are ticked. A reactor left to its
+  default (every reaction it can run) is shown so.
+- **At a state:** T, P and a composition give each rate's factor table
+  (`kinetics explain`) and K(T) and the rate against T as small plots.
+
+### Units of measure
+
+The unit sets (SI; SI with bar, °C and kmol/h; field units; your own) as a
+table of quantity and unit, the current one in the toolbar. A unit set
+changes what's shown, never the file.
+
+### A new flowsheet
+
+File › New opens a start page with recent files, and "New flowsheet",
+which writes the file's header and opens Components with the model's
+family above it: DWSIM's wizard's order (components, model, units), on
+the editors themselves rather than in a modal wizard. The diagram is
+next, empty, with its palette.
+
+## Components
+
+- **Buttons:** 24 px high; a 16 px icon, or icon and word for the main
+  actions (Solve). A toggle shows its state by a sunken ground and a rule.
+  No filled colour buttons but Solve's green icon.
+- **Inputs:** 22 px, a 1 px `--rule-strong` border, the value
+  right-aligned, the unit after the field in `--text-2`. Read-only values
+  have no border and a `--bg-sunken` ground.
+- **Tables:** 22 px rows, a 1 px rule under each, a sticky header on
+  `--bg-chrome`, numbers right-aligned, the property's name left, its unit
+  in its own column. Streams across, properties down, as process
+  engineers read them.
+- **Tabs:** text only; the active one on `--bg` with a 2 px accent
+  underline; a document's tab has its close box on hover.
+- **The tree:** 16 px indents, chevrons, a 22 px row; the selected row on
+  `--accent-bg` with a 2 px accent bar on its left; section headings in
+  11 px upper case.
+- **State marks:** 8 px: a filled dot (solved, complete), a hollow ring
+  (incomplete, unsolved), a triangle (warning), a square (error or
+  failed), a dash (a note), each in its colour and with its word beside
+  it or on hover.
+- **Section labels** in forms: 11 px, 600, upper case, spaced.
+- **Icons:** our own set on a 16 px grid, 1.25 px strokes, round joins,
+  `currentColor`; no icon font.
+- **Messages:** a row each, its severity's mark and word, the unit and the
+  line as links that select both.
+- **Focus:** a 2 px accent outline on whatever has the keyboard.
+
+## The diagram
+
+- **Symbols** in the style of ISO 10628: line art, one stroke width
+  (1.25 px), white fill, no colour, one set drawn together (step 11). A
+  vessel is a capsule, a valve a bow-tie, a pump a circle with its
+  triangle, a heater a circle with its arrow, a mixer and a splitter
+  triangles; feeds and products are tags with the stream's name.
+- **Streams** are 1 px, orthogonal, with a filled arrowhead at the inlet;
+  their names in 11 px `--text-2` beside a straight run. Energy streams
+  are dashed.
+- **Names:** a unit's below it, a vessel's beside it, clear of its
+  streams.
+- **The grid:** 8 px minor, 40 px major lines, shown or hidden; blocks and
+  bends snap to it (Alt places freely).
+- **Selection:** a dashed accent rectangle 6 px outside the symbol; a
+  unit's state as its tree mark and, when failed or warned, a small mark
+  at its corner, never a recoloured symbol.
+
+## Plots
+
+Plots are documents: they open in the centre as tabs, beside the diagram,
+two side by side, or in a window of their own. The Plots tab at the
+bottom lists them and previews the selection's own.
+
+Our own SVG chart (D13): 1 px axes with ticks outside, labels with units
+(`T / K`), a light grid at the major ticks, curves at 1.5 px in the phase
+colours or, for many series, in neutral greys with direct labels rather
+than a legend; points as small open marks. A crosshair reads values in
+the status line. Export as SVG, PNG and CSV.
+
+## Motion and feedback
+
+- No animation. A long run shows a determinate progress bar (passes,
+  points) in the status bar, with Stop beside it.
+- A result that's out of date (the text changed since the solve) is shown
+  greyed with "stale" in its header, never hidden.
+- Errors stay in Messages and at their line until fixed.

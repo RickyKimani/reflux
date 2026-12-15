@@ -60,7 +60,12 @@ pub fn (f Flowsheet) variables(members []string, keys map[string]int) Variables 
 	mut families := []expr.Family{}
 	mut scalar := []Slot{}
 	mut scopes := []expr.Scope{}
+	// Each scope's place by its name: found by a list's search for every
+	// unit, it was O(units × streams), most of a 1,050-unit file's load
+	// (M14 step 2).
+	mut scope_of := map[string]int{}
 	for name in f.stream_names() {
+		scope_of[name] = scopes.len
 		scopes << expr.Scope{name, 'stream'}
 		for v in [
 			expr.Variable{'${name}.T', t},
@@ -83,10 +88,10 @@ pub fn (f Flowsheet) variables(members []string, keys map[string]int) Variables 
 	for i, p in f.units {
 		u := p.unit
 		name := u.name
-		k := scopes.map(it.name).index(name)
-		if k >= 0 {
+		if k := scope_of[name] {
 			scopes[k] = expr.Scope{name, 'stream and unit'}
 		} else {
+			scope_of[name] = scopes.len
 			scopes << expr.Scope{name, 'unit'}
 		}
 		if u is Energies {
@@ -125,13 +130,16 @@ pub fn (f Flowsheet) variables(members []string, keys map[string]int) Variables 
 // unit by unit, as a report lists them.
 fn (f Flowsheet) stream_names() []string {
 	mut out := []string{}
+	mut seen := map[string]bool{}
 	for feed in f.feeds {
 		out << feed.name
+		seen[feed.name] = true
 	}
 	for p in f.units {
 		for name in p.outlets {
-			if name !in out {
+			if name !in seen {
 				out << name
+				seen[name] = true
 			}
 		}
 	}

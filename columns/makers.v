@@ -72,7 +72,7 @@ fn make_column(mut s flowsheet.Section) !flowsheet.Unit {
 	if feeds.len == 0 {
 		return s.fail('feeds', 'a column needs a feed', [])
 	}
-	condenser := match s.text('condenser')! {
+	condenser := match s.word('condenser', ['total', 'partial', 'partial-mixed', 'none'])! {
 		'total' { Condenser.total }
 		'partial' { Condenser.partial }
 		'partial-mixed' { Condenser.partial_mixed }
@@ -81,7 +81,7 @@ fn make_column(mut s flowsheet.Section) !flowsheet.Unit {
 			return s.fail('condenser', 'a condenser is total, partial, partial-mixed or none', [])
 		}
 	}
-	reboiler := match s.text('reboiler')! {
+	reboiler := match s.word('reboiler', ['partial', 'none'])! {
 		'partial' { Reboiler.partial }
 		'none' { Reboiler.none }
 		else { return s.fail('reboiler', 'a reboiler is partial or none', []) }
@@ -260,7 +260,7 @@ fn make_shortcut(mut s flowsheet.Section) !flowsheet.Unit {
 	key := s.one_of(['reflux_factor', 'reflux_ratio'])!
 	factor := if key == 'reflux_factor' { s.number(key)! } else { 0.0 }
 	ratio := if key == 'reflux_ratio' { s.number(key)! } else { 0.0 }
-	condenser := match s.text('condenser')! {
+	condenser := match s.word('condenser', ['total', 'partial'])! {
 		'total' { ShortcutCondenser.total }
 		'partial' { ShortcutCondenser.partial }
 		else { return s.fail('condenser', "a shortcut column's condenser is total or partial", []) }

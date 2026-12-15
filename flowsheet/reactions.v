@@ -45,7 +45,7 @@ pub fn load_kinetics(path string, params LoadParams) !KineticsFile {
 pub fn load_kinetics_text(text string, params LoadParams) !KineticsFile {
 	check_text(text)!
 	doc := toml.parse_text(text) or {
-		line, reason := syntax_error(err.msg())
+		line, reason := syntax_error(err.msg(), text)
 		return file_error(line, '', reason, [])
 	}
 	root := doc.ast.table as map[string]ast.Value
@@ -53,6 +53,11 @@ pub fn load_kinetics_text(text string, params LoadParams) !KineticsFile {
 		path:  ''
 		table: root
 		text:  text
+		reads: params.reads or {
+			&Reads{
+				off: true
+			}
+		}
 	}
 	given := top.integer('format')!
 	if given != reactions_format && given != 3 {
@@ -112,6 +117,7 @@ fn read_reactions(mut top Section, species []kinetics.Species) !kinetics.Kinetic
 		mut d := top.child('definitions')!
 		for key in d.table.keys() {
 			own << expr.Source{key, d.text(key)!}
+			d.mark(key, .expression)
 		}
 	}
 	mut sites := []kinetics.Site{}
@@ -132,6 +138,7 @@ fn read_reactions(mut top Section, species []kinetics.Species) !kinetics.Kinetic
 	for name in all.table.keys() {
 		mut s := all.child(name)!
 		equation := s.text('equation')!
+		s.mark('equation', .reaction)
 		r := kinetics.parse_equation(name, equation, species) or {
 			return s.fail('equation', err.msg().all_after('${name}: '), [])
 		}
@@ -230,13 +237,19 @@ fn read_terms(mut s Section, key string) ![]kinetics.Monomial {
 fn read_constant(mut s Section, key string, energy string, centred string) !kinetics.TempFn {
 	v := s.require(key)!
 	if v is ast.Quoted {
+		s.mark(key, .expression)
 		return kinetics.Written{v.text}
 	}
 	mut t := s.child(key)!
 	reference := if t.has(centred) { centred } else { 'A' }
 	a := t.text(reference)!
+	t.mark(reference, .expression)
 	e := t.text(energy)!
+	t.mark(energy, .expression)
 	t_ref := if reference == centred { t.text('T_ref')! } else { '' }
+	if reference == centred {
+		t.mark('T_ref', .expression)
+	}
 	t.finish()!
 	if energy == 'Ea' {
 		return kinetics.Arrhenius{a, e, t_ref}
@@ -247,6 +260,7 @@ fn read_constant(mut s Section, key string, energy string, centred string) !kine
 // read_powers reads a table of species and their exponents.
 fn read_powers(mut s Section, key string) ![]kinetics.Power {
 	v := s.require(key)!
+	s.mark(key, .by_species)
 	if v is map[string]ast.Value {
 		mut out := []kinetics.Power{}
 		for species, x in v {
@@ -267,7 +281,7 @@ fn choice(mut s Section, key string, words []string, default string) !string {
 	if !s.has(key) {
 		return default
 	}
-	w := s.text(key)!
+	w := s.word(key, words)!
 	if w !in words {
 		return s.fail(key, 'no ${key} ${w}: one of ${words.join(', ')}', quantity.closest(w,
 			words))
@@ -301,6 +315,7 @@ fn read_law(mut s Section) !kinetics.RateLaw {
 		kinetics.Per.mass
 	}
 	if law == 'expression' {
+		s.mark('rate', .expression)
 		return kinetics.Expression{
 			text:  s.text('rate')!
 			basis: basis
@@ -310,6 +325,7 @@ fn read_law(mut s Section) !kinetics.RateLaw {
 	k := read_constant(mut s, 'k', 'Ea', 'k_ref')!
 	k_name := if s.has('k_name') { s.text('k_name')! } else { '' }
 	k_text := s.text('K')!
+	s.mark('K', if k_text in ['gibbs', 'none'] { ReadAs.choice } else { ReadAs.expression })
 	eq := match k_text {
 		'gibbs' {
 			kinetics.Equilibrium{
@@ -331,8 +347,8 @@ fn read_law(mut s Section) !kinetics.RateLaw {
 		return kinetics.EleyRideal{
 			k:           k
 			k_name:      k_name
-			adsorbed:    s.text('adsorbed')!
-			gas:         s.text('gas')!
+			adsorbed:    s.species('adsorbed')!
+			gas:         s.species('gas')!
 			equilibrium: eq
 			basis:       basis
 			per:         per

@@ -2785,6 +2785,13 @@ tearing the stream in the most cycles until none is left.
 **Order.** Within a block, with its tears cut, the units go in topological
 order, the earliest in the flowsheet first.
 
+**Cost.** Planning is linear in the units but for the nets' own work (M14
+step 2, on a 1,050-unit flowsheet): a unit in no loop is its own block at
+once, Johnson's search keeps to its net's nodes (a node outside can't lead
+back, so the cycles and their order are the same), and the stream and scope
+names are found by maps. Each had been a pass over the whole graph for
+every unit.
+
 ## Converging the tears
 
 Each tear has the variables x = (n₁ … n_c, P, h), with h molar (M4's D6). A
@@ -4510,6 +4517,148 @@ exactly.
   bisection in x₁ to 1e-9.
 - A branch that stops short of the other component is followed by one
   from the first component pure, where it has a saturation point.
+
+## The service (M14)
+
+`reflux serve` is the application's engine: JSON-RPC 2.0 over stdio (D4),
+the editor's methods LSP's own. Requests are read by `os.fd_read` as they
+come (V's line readers hold a line back), one a line, or framed by
+`Content-Length` with `--lsp`; a message over 64 MiB is refused once and
+skipped, and reading goes on after anything malformed. On Windows stdin and
+stdout are put in binary mode, so the bytes counted are the bytes sent.
+
+**Positions.** A document is its text, its version and its lines' starts. A
+position is a line and a character counted in UTF-16 units, LSP's default,
+or in bytes if the client offers `utf-8` at `initialize`; a position past
+a line's end is its end, a CR not counted, and an offset inside a code point
+is that code point's start.
+
+**Spans.** A scanner gives every table header, key, value, array element and
+comment its byte range, and each top-level entry its whole lines, so that an
+edit can keep every other byte (D5). It reads what V's TOML parser reads,
+V's leniencies included (a comma before an array's first element, or after
+a newline inside one), and its scalars start and end where V's do on all
+717 TOML files in the repository and on the fuzz's (criterion 4). V refuses
+some files the scanner reads, for their content (a key given twice, a
+number like 01); the scanner refuses none that V reads.
+
+**Diagnostics.** At each open and change the text is scanned and loaded as
+`reflux solve` would load it, and the first refusal is placed by its key:
+`FlowsheetError.key` names the value, `place` the rune within an
+expression's text where `expr` stopped, so the mark falls on the word
+there, escapes counted as one rune. A missing key is marked at its table's
+header, the key named in the message. V's own syntax errors give no line
+but a twenty-byte excerpt around the token (v-for-go.md), found in the text.
+
+**Kept flashes.** A load flashes every feed, which on a 1,050-unit
+flowsheet with 150 feeds was most of its time. The service keeps each open
+document's feeds' flashes (`flowsheet.Flashes`) between its checks, each
+found again by its model, its specification and its flows to the bit, so a
+kept stream is the stream a flash would give; they're forgotten when what
+builds the fluids reads differently (the format, the directory, any table
+but those that build none) and, after a load that succeeds, when no feed
+used them. A keystroke on the 1,050-unit file is answered in 74–84 ms
+through the pipe (gcc -O2), against step 0's target of 150 ms; opening it,
+the component data read once a session, in 268 ms.
+
+**What each key was read as.** Every `Section` reader records the key it
+reads and what it read it as (`flowsheet.Reads`): text, a choice from a
+list (with its words, `Section.word`), a stream on a port, a species, a
+number, a quantity with its dimension, an expression, an equation, a
+chemical equation, a key of the file (a spec's `vary`), a table, a value by
+component, a list. A load given `LoadParams.reads` fills it, and a load that
+stops keeps what it read before; a load given none records nothing, so the
+command line, studies and the C API pay nothing for it. `Reads` indexes its
+list as it records, a key's last read winning (a port is read as a list,
+then as streams). The service keeps, per open document, its last check's
+reads and its last clean check's, two pointers (`Known`): a key's read is
+this check's, or else the last clean one's, so a file mid-edit keeps its
+colours below the error, and a keystroke copies no map.
+
+**Tokens.** Semantic tokens come from what a value was read as (D11). A key
+read is a property and a value by component's keys are species. A stream's,
+species' and choice's value is one token; a quantity is a number and a unit;
+a chemical equation's words are coefficients, species and operators; an
+expression's tokens are `expr`'s own (`expr.tokens`): its parser, run with
+recording on and with unknown names taken as variables, marks each number,
+unit, operator, name, constant, definition, function, family and member as
+it reads it. So `in` after a value is the keyword and the unit after it is
+read on a scale (the modifier `reading`), while `[in]` and `2 in` are
+inches: the parser alone knows which. A failed parse keeps the tokens before
+its error. An expression's runes map to the document's bytes through its
+escapes, and LSP's encoding cuts a token at each line break.
+
+**Keys a unit reads.** Completion offers the keys a unit type reads, which
+only its maker knows. `flowsheet.unit_keys` runs the maker on stand-ins
+(`Section.probe`): `has` answers whether a key is in the present set and
+records that it was asked; each reader returns a stand-in of its kind
+(300 K, 101325 Pa, a half, the first component); `one_of` and `word` take
+the probe's pick. It searches breadth-first: from no key present, each key
+asked about gets a run with it added, each run tried with each pick of its
+choices, up to 400 runs, and gathers every key read, with its kind,
+dimension and the choice it's one of. What a probe can't build (a column's
+ports, named by its feeds and draws) the loaded unit itself gives.
+
+**Hover, completion, names.** Hover shows a quantity in SI and the
+session's unit set (SI; engineering: °C, bar, kmol/h, kW; field: °F, psi,
+lbmol/h, Btu/h; D12), each rounded to six significant figures by
+`math.round`; a unit's dimension and scale; a reading's formula, x =
+(v − post)/scale − pre; a constant's exact value; a stream's ends; a
+compound's CAS number and source. Completion, after `in`, offers only the
+units of the name before it (T, P or a flowsheet variable). A name is
+defined once: a stream at its feed, or else at the outlet that makes it; a
+unit and a reaction at their headers; a definition at its key. The outline
+groups the tables as the model tree does: basis, flowsheet, analysis,
+settings.
+
+**Basis queries.** `reflux/compounds` searches the data root's compounds by
+name, alias, formula or CAS number (whole matches, then starting, then
+holding the query), each with the models that have its parameters and from
+where: PR and SRK by its critical constants, the UNIFAC variants by
+ChemSep's groups, PSRK by its table, PC-SAFT and CPA by their files (or why
+not), IAPWS for water. `reflux/model` is the report's `model` section as
+the last load built it, with each pair of the file's components and the
+source of its parameters, or none. `reflux/reaction` reads an equation over
+a document's components, or the ones named, and gives its coefficients and
+`kinetics`' ΔH°, ΔS°, ΔG° and ln K at a T, or why it doesn't balance and the
+balanced equation.
+
+**Edits.** `reflux/edit` takes a list of operations and answers with text
+edits on the document as the client has it (D5), so every byte outside them
+stays and the editor's one undo takes them back. Each operation reads the
+spans of the text as the ones before it left it and edits that text; each
+of its edits is folded into the request's edits on the original, merged
+with any it meets, so they stay sorted and apart. The operations: `add` a
+table with its values (JSON as TOML: a string quoted, a whole number as an
+integer, a double in JSON's shortest form, an object inline), placed after
+the last of its own kind, else before the first table of a later kind, in
+`write`'s order; `remove` a table with its sub-tables (a unit's or feed's
+place on the diagram too) or an entry, an element or an inline table's
+entry, with its comma; `set` a key in place, else as a new line at its
+table's end, else in an inline table, else in a new table, `null` taking
+it out, `prune` taking out the keys of its table the file then refuses,
+one refusal at a time (a key no longer read, or, where the file loaded
+before, one refused on its own line, as a γ–φ fluid's `vapour` under an
+equation of state), never a key the request set; `rename` a unit, stream, definition or reaction at each
+of its occurrences (step 3's), quoted as a header, a string or an
+expression needs; `connect` a port; `move`, `flip` and `bends` in
+`[diagram]`, moving an older file to format 9; a `compound` added, moved
+or removed, with, when asked, its uses: a composition's or a power's
+entry, by name or as `kinetics.find` reads it (a feed's other fractions
+scaled to sum to 1, a feed of it alone refused; a site's term whose powers
+were its alone taken out whole), a pair by hand, a reaction whose equation
+names it as kinetics reads it (methanol as CH3OH), and a reactor's list
+naming that reaction; a `pair` set by hand, `kij_overrides`' either way round, a
+`[[pairs]]` table's in the file's order. The result is checked as a
+keystroke is, and refused with the first diagnostic if it wouldn't load
+where the text did: so a unit between two others is removed with the
+`connect` that bridges its streams, in one request.
+
+**The layout.** Format 9's `[diagram]` (D6) holds each placed unit's top
+left cell and whether it's mirrored, and each stream's bends and its free
+end's cell, all whole numbers within 100,000 of 0. Load reads it after the
+units, refusing a name the flowsheet doesn't have and a free end on a
+stream between two units; `write` puts it last, one table a block or line.
 
 ## Performance
 

@@ -29,6 +29,14 @@ pub fn (l Loaded) write() string {
 			}
 		}
 	}
+	// [diagram] (format 9) last, as D6 places it, a table a block or line.
+	if v := l.root['diagram'] {
+		for kind, named in v as map[string]ast.Value {
+			for key, t in named as map[string]ast.Value {
+				write_table(mut b, 'diagram.${key_text(kind)}.${key_text(key)}', t as map[string]ast.Value)
+			}
+		}
+	}
 	return b.str()
 }
 

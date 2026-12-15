@@ -56,6 +56,7 @@ fn read_studies(mut studies Section, l Loaded) ![]StudyPlan {
 		}
 		for mut a in varying {
 			key := a.text('key')!
+			a.mark('key', .input)
 			input := l.input(key) or { return at_key(err, a.line('key'), a.full('key')) }
 			for spec in l.specs {
 				if spec.input.key == key {
@@ -86,6 +87,7 @@ fn read_studies(mut studies Section, l Loaded) ![]StudyPlan {
 		mut report := t.child('report')!
 		for out_name in report.table.keys() {
 			text := report.text(out_name)!
+			report.mark(out_name, .expression)
 			e := l.expression(text) or {
 				if err is expr.ExprError {
 					x := err as expr.ExprError
@@ -193,6 +195,7 @@ fn axis_values(mut a Section, input Input) ![]f64 {
 // value_in reads one of an input's values from a file, as its maker reads
 // the input: a pure number, or a quantity in quotes with its unit.
 fn (i Input) value_in(t Section, key string, v ast.Value) !f64 {
+	t.mark_dim(key, .quantity, i.dim)
 	if v is ast.Number {
 		if i.dim.is_dimensionless() {
 			return v.f64()
@@ -225,7 +228,7 @@ fn unit_of(d quantity.Dim) string {
 pub fn (l Loaded) studies_from(text string) ![]StudyPlan {
 	check_text(text)!
 	doc := toml.parse_text(text) or {
-		line, reason := syntax_error(err.msg())
+		line, reason := syntax_error(err.msg(), text)
 		return file_error(line, '', reason, [])
 	}
 	root := doc.ast.table as map[string]ast.Value

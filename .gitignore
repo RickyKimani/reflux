@@ -25,3 +25,8 @@
 __pycache__/
 .pytest_cache/
 *.egg-info/
+
+# Node and Rust (M14: ui/, spike/m14/)
+node_modules/
+target/
+dist/

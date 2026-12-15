@@ -168,7 +168,7 @@ fn make_heat_exchanger(mut s Section) !Unit {
 			[])
 	}
 	flow := if s.has('flow') {
-		match s.text('flow')! {
+		match s.word('flow', ['counter', 'co'])! {
 			'counter' { ExchangerFlow.counter }
 			'co' { ExchangerFlow.co }
 			else { return s.fail('flow', "an exchanger's streams run counter or co", []) }

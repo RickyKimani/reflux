@@ -1,12 +1,14 @@
 # The flowsheet file format
 
-A flowsheet is a [TOML](https://toml.io) file, format 1, 2, 3, 4, 5 or 6:
+A flowsheet is a [TOML](https://toml.io) file, format 1 to 9:
 format 2 (M9) adds reactions and reactors, format 3 (M8) adds specs,
 studies, optimisations and fits, format 4 (M6) adds γ–φ fluids, whose liquid
 is an activity model, and the decanter, and (M5a) water by IAPWS-95,
 format 5 (M5b) adds water by IF97 and `[transport]`, a liquid pair's
 viscosity parameter, and format 6 (M7) adds columns, the heat exchanger,
-models per unit and the splitter by an outlet's flow. A file of reactions alone may be format
+models per unit and the splitter by an outlet's flow, format 7 (M10b) the
+`python` unit, format 8 (M12) the equations of state, and format 9 (M14)
+`[diagram]`, the layout. A file of reactions alone may be format
 2 or 3. Each reads every earlier format's sections as that format does.
 [testdata/flowsheets/reference.toml](../testdata/flowsheets/reference.toml) is
 a complete example:
@@ -88,7 +90,9 @@ specs, 4 for a file with an activity model, a decanter or IAPWS-95, 5
 for a file with IF97 or `[transport]`, 6 for a file with a column, 7
 for a file with a `python` unit, a unit written in Python (M10b's D11), as
 the Python package writes every file, or 8 for a file with one of M12's
-models: LKP, CPA, PC-SAFT, PSRK, or a cubic with an EoS/Gᴱ `mixing` rule. A later format will come with a way
+models: LKP, CPA, PC-SAFT, PSRK, or a cubic with an EoS/Gᴱ `mixing` rule, or 9 for a
+file with a `[diagram]`. The application moves a file to 9 when the user
+first moves something on its diagram. A later format will come with a way
 to migrate.
 
 ## `[components]`
@@ -895,6 +899,36 @@ A fit that can't be made says why: data it can't read, a parameter the data
 don't determine (an Arrhenius constant's A and Eₐ from data at one T), or a
 solver that couldn't meet its test. [testdata/m8_fit/](../testdata/m8_fit/)
 has one of each kind.
+
+## `[diagram]` (format 9)
+
+The layout of the application's diagram (M14's D6), at the file's end, which
+the solver reads past. Places are cells of the diagram's grid, whole numbers
+within 100,000 of 0, so they have no unit. A file without it is laid out by
+the application, and the table is written only when the user moves
+something.
+
+```toml
+[diagram.unit.cooler]
+at = [24, 10]
+flip = true
+
+[diagram.stream.cold]
+bends = [[30, 10], [30, 14]]
+
+[diagram.stream.feed]
+at = [2, 10]
+```
+
+| Key | |
+|---|---|
+| `[diagram.unit.NAME]` `at` | Required: the block's top left cell, `[x, y]`. |
+| `[diagram.unit.NAME]` `flip` | `true` to mirror the block left to right, its inlets on the right. |
+| `[diagram.stream.NAME]` `bends` | The line's bends, in order from where it leaves to where it arrives: `[[x, y], …]`. With none, the application routes it. |
+| `[diagram.stream.NAME]` `at` | A feed's start, or a product's end: the one end that isn't a unit's port. |
+
+A name that isn't a unit or stream of the flowsheet is refused with what
+it may have meant, and so is `at` on a stream that runs between two units.
 
 ## What it refuses that TOML allows
 

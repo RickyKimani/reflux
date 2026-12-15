@@ -131,7 +131,9 @@ fn make_gibbs(mut s flowsheet.Section) !flowsheet.Unit {
 	h := heat(mut s)!
 	mut inert := []int{}
 	if s.has('inert') {
-		for name in s.strings('inert')! {
+		names := s.strings('inert')!
+		s.mark('inert', .species)
+		for name in names {
 			inert << species_index(s.context.species, s, 'inert', name)!
 		}
 	}
@@ -166,7 +168,7 @@ fn make_conversion(mut s flowsheet.Section) !flowsheet.Unit {
 	names := k.reactions.map(it.name)
 	mut steps := []Conversion{}
 	for mut t in s.tables('conversions')! {
-		name := t.text('reaction')!
+		name := t.word('reaction', names)!
 		i := names.index(name)
 		if i < 0 {
 			return t.fail('reaction', 'no reaction ${name}', quantity.closest(name, names))
@@ -181,7 +183,7 @@ fn make_conversion(mut s flowsheet.Section) !flowsheet.Unit {
 		fixed := e.nodes.all(it.kind !in [.var, .member, .def])
 		steps << Conversion{
 			reaction:   k.reactions[i]
-			key:        species_index(k.species, t, 'key', t.text('key')!)!
+			key:        species_index(k.species, t, 'key', t.species('key')!)!
 			conversion: if fixed { e.eval(&k.defs, []f64{len: k.ctx.slots()}) } else { 0 }
 			expression: if fixed { none } else { e }
 		}
@@ -257,7 +259,7 @@ fn make_pfr(mut s flowsheet.Section) !flowsheet.Unit {
 		}
 	}
 	integrator := if s.has('integrator') {
-		match s.text('integrator')! {
+		match s.word('integrator', ['rodas4', 'dopri5'])! {
 			'rodas4' { Integrator.rodas4 }
 			'dopri5' { .dopri5 }
 			else {

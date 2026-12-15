@@ -41,7 +41,9 @@ fn read_specs(mut specs Section, l Loaded) ![]Spec {
 	for name in specs.table.keys() {
 		mut t := specs.child(name)!
 		key := t.text('vary')!
+		t.mark('vary', .input)
 		input := l.input(key) or { return at_key(err, t.line('vary'), t.full('vary')) }
+		t.mark_dim('between', .quantity, input.dim)
 		v := t.require('between')!
 		if v !is []ast.Value || (v as []ast.Value).len != 2 {
 			return t.fail('between', 'it needs two values, the least and the most ${key} may take, as ["200 K", "260 K"]',
@@ -58,6 +60,7 @@ fn read_specs(mut specs Section, l Loaded) ![]Spec {
 				[])
 		}
 		text := t.text('until')!
+		t.mark('until', .equation)
 		q := expr.equation(l.variables.context, &no_definitions, text) or {
 			if err is expr.ExprError {
 				e := err as expr.ExprError

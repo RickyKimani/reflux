@@ -56,6 +56,17 @@ fn (f Flowsheet) taker_fluid(name string) ?thermo.Fluid {
 	return none
 }
 
+// taker_model is the name of the model of the unit that takes a stream: ''
+// for the flowsheet's own.
+fn (f Flowsheet) taker_model(name string) string {
+	for p in f.units {
+		if name in p.inlets {
+			return p.model
+		}
+	}
+	return ''
+}
+
 // maker_fluid is the fluid of the unit that makes a stream, if it has a
 // model of its own.
 fn (f Flowsheet) maker_fluid(name string) ?thermo.Fluid {
@@ -65,6 +76,17 @@ fn (f Flowsheet) maker_fluid(name string) ?thermo.Fluid {
 		}
 	}
 	return none
+}
+
+// maker_model is the name of the model of the unit that makes a stream: ''
+// for the flowsheet's own.
+fn (f Flowsheet) maker_model(name string) string {
+	for p in f.units {
+		if name in p.outlets {
+			return p.model
+		}
+	}
+	return ''
 }
 
 pub fn (mut f Flowsheet) add_unit(u Unit, ports map[string]string) ! {
@@ -220,8 +242,19 @@ pub fn (f Flowsheet) plan(params PlanParams) !Plan {
 	mut blocks := []Block{}
 	mut notes := []string{}
 	for group in groups {
+		if !g.is_net(group) {
+			// One unit in no loop: its block is itself, with nothing to tear,
+			// no cycles and no specs (a spec's link inside it would be a loop),
+			// as the general path below gives, without its work in the whole
+			// graph's size, which made planning quadratic in the units (M14
+			// step 2).
+			blocks << Block{
+				units: group.clone()
+			}
+			continue
+		}
 		inside := g.mask(group)
-		if g.is_net(group) && !g.has_input(group, inside) {
+		if !g.has_input(group, inside) {
 			names := group.map(f.units[it].unit.name)
 			return bad_sheet('', 'nothing feeds the loop of ${names.join(', ')}')
 		}

@@ -1,0 +1,372 @@
+module service
+
+import components
+import flowsheet
+import os
+
+// Diagnostics (M14 step 2): what's wrong with a document, each with the
+// bytes it's about. They come from the scanner, from check_text and V's
+// parser (through load), and from load itself, which stops at its first
+// error: every key's reader, the expression language's place inside a
+// string among them.
+
+pub enum Severity {
+	error       = 1
+	warning     = 2
+	information = 3
+	hint        = 4
+}
+
+// Diagnostic is one finding, by byte offsets into the text it was made on.
+pub struct Diagnostic {
+pub:
+	start    int
+	end      int
+	severity Severity = .error
+	code     string // the failure's kind, as flowsheet.Failure names it
+	message  string
+}
+
+// Checker is what diagnose needs beyond the text: the component data, opened
+// once a session, and the unit makers main has (flowsheet can't import
+// reactors or columns: M4's D1).
+pub struct Checker {
+pub:
+	db     ?components.Database
+	makers map[string]flowsheet.Maker
+}
+
+// Kept is what diagnose keeps between checks of one document.
+@[params]
+pub struct Kept {
+pub:
+	// flashes are its feeds' flashes: a keystroke away from the last check,
+	// most feeds read the same (step 2: they were most of the time on a
+	// 1,050-unit file).
+	flashes ?&flowsheet.Flashes
+}
+
+// Checked is a document's check: its diagnostics, its spans (none if it
+// doesn't scan), what each key was read as, and the flowsheet it loaded, if
+// it loaded one.
+pub struct Checked {
+pub:
+	diagnostics []Diagnostic
+	spans       []Span
+	reads       &flowsheet.Reads = &flowsheet.Reads{}
+	loaded      ?flowsheet.Loaded
+	// clean is whether the file loaded, as a flowsheet or as reactions.
+	clean bool
+}
+
+// diagnose checks a document's text. dir is what its data directories are
+// relative to: the file's own directory.
+pub fn (c &Checker) diagnose(text string, dir string, kept Kept) []Diagnostic {
+	return c.check(text, dir, kept).diagnostics
+}
+
+// check loads a document's text as diagnose does, and keeps what the
+// language features need (M14 step 3).
+pub fn (c &Checker) check(text string, dir string, kept Kept) Checked {
+	spans := scan(text) or {
+		if err is ScanError {
+			return Checked{
+				diagnostics: [at_offset(text, err.offset, 'syntax', err.reason)]
+			}
+		}
+		[]Span{}
+	}
+	reads := &flowsheet.Reads{}
+	params := flowsheet.LoadParams{
+		db:      c.db
+		dir:     dir
+		makers:  c.makers
+		flashes: kept.flashes
+		reads:   reads
+	}
+	if is_reactions_file(spans) {
+		flowsheet.load_kinetics_text(text, params) or {
+			return Checked{
+				diagnostics: [place(text, spans, err)]
+				spans:       spans
+				reads:       reads
+			}
+		}
+		return Checked{
+			spans: spans
+			reads: reads
+			clean: true
+		}
+	}
+	if l := flowsheet.load_text(text, params) {
+		return Checked{
+			spans:  spans
+			reads:  reads
+			loaded: l
+			clean:  true
+		}
+	} else {
+		return Checked{
+			diagnostics: [place(text, spans, err)]
+			spans:       spans
+			reads:       reads
+		}
+	}
+}
+
+// is_reactions_file says the file holds reactions and nothing of a
+// flowsheet: `reflux kinetics` reads it, and load would want a model.
+fn is_reactions_file(spans []Span) bool {
+	mut reactions := false
+	for sp in spans {
+		if sp.kind !in [.table, .array_table] {
+			continue
+		}
+		top := sp.keys[0].name
+		if top in ['model', 'unit', 'feed', 'spec', 'study', 'optimize', 'fit', 'solver'] {
+			return false
+		}
+		if top in ['reaction', 'site', 'definitions'] {
+			reactions = true
+		}
+	}
+	return reactions
+}
+
+// place points an error at its bytes: an expression's at its place in the
+// value, a key's at its value, a missing key's at its table's header, else
+// the line's text.
+fn place(text string, spans []Span, err IError) Diagnostic {
+	if err is flowsheet.FlowsheetError {
+		message := if err.suggestions.len > 0 {
+			'${err.reason} (did you mean ${err.suggestions.join(', ')}?)'
+		} else {
+			err.reason
+		}
+		code := err.kind.str()
+		if err.key != '' {
+			if sp := nearest(spans, err.key) {
+				if sp.path == err.key && sp.kind in [.entry, .element] {
+					a, b := expression_bytes(text, sp, err.place)
+					return Diagnostic{
+						start:   a
+						end:     b
+						code:    code
+						message: message
+					}
+				}
+				// A key that's missing: its table's name in the header, and
+				// the missing key named in the message.
+				missing := err.key.all_after('${sp.path}.')
+				a, b := key_bytes(sp)
+				return Diagnostic{
+					start:   a
+					end:     b
+					code:    code
+					message: if missing != err.key && missing != '' {
+						'${missing}: ${message}'
+					} else {
+						message
+					}
+				}
+			}
+		}
+		if err.line > 0 {
+			a, b := line_bytes(text, err.line - 1)
+			what := if err.key != '' { '${err.key}: ' } else { '' }
+			return Diagnostic{
+				start:   a
+				end:     b
+				code:    code
+				message: what + message
+			}
+		}
+		// No place at all: the file's first line, so it's seen.
+		a, b := line_bytes(text, 0)
+		return Diagnostic{
+			start:   a
+			end:     b
+			code:    code
+			message: if err.key != '' { '${err.key}: ${message}' } else { message }
+		}
+	}
+	a, b := line_bytes(text, 0)
+	return Diagnostic{
+		start:   a
+		end:     b
+		message: err.msg()
+	}
+}
+
+fn key_bytes(sp Span) (int, int) {
+	if sp.keys.len > 0 {
+		return sp.keys[0].start, sp.keys[sp.keys.len - 1].end
+	}
+	return sp.start, sp.end
+}
+
+// expression_bytes is where in a value an expression's place falls: the
+// word or symbol starting there, inside the quotes. place 0 is the value.
+fn expression_bytes(text string, sp Span, place int) (int, int) {
+	if place <= 0 || sp.value !in [.text, .number] {
+		return sp.start, sp.end
+	}
+	mut i := sp.start
+	mut stop := sp.end
+	if sp.value == .text {
+		q := text[sp.start]
+		triple := sp.end - sp.start >= 6 && text[sp.start + 1] == q && text[sp.start + 2] == q
+		n := if triple { 3 } else { 1 }
+		i += n
+		stop -= n
+		// A multi-line string's first newline isn't in its value.
+		if triple && i < stop && text[i] == `\n` {
+			i++
+		} else if triple && i + 1 < stop && text[i] == `\r` && text[i + 1] == `\n` {
+			i += 2
+		}
+	}
+	escapes := sp.value == .text && text[sp.start] == `"`
+	// Walk place − 1 runes of the value; an escape is one rune.
+	mut runes := 1
+	for i < stop && runes < place {
+		if escapes && text[i] == `\\` && i + 1 < stop {
+			i += if text[i + 1] == `u` {
+				6
+			} else if text[i + 1] == `U` {
+				10
+			} else {
+				2
+			}
+		} else {
+			i += utf8_len(text[i])
+		}
+		runes++
+	}
+	if i >= stop {
+		return sp.start, sp.end
+	}
+	mut j := i + utf8_len(text[i])
+	if is_word(text[i]) {
+		for j < stop && is_word(text[j]) {
+			j++
+		}
+	}
+	return i, if j > stop { stop } else { j }
+}
+
+fn is_word(c u8) bool {
+	return c.is_letter() || c.is_digit() || c == `_` || c >= 0x80
+}
+
+fn utf8_len(b u8) int {
+	return if b < 0x80 {
+		1
+	} else if b >> 5 == 0b110 {
+		2
+	} else if b >> 4 == 0b1110 {
+		3
+	} else if b >> 3 == 0b11110 {
+		4
+	} else {
+		1
+	}
+}
+
+// line_bytes is a line's text, from 0, without its newline or the blanks
+// around it.
+fn line_bytes(text string, line int) (int, int) {
+	mut a := 0
+	for _ in 0 .. line {
+		k := text.index_after('\n', a) or { return text.len, text.len }
+		a = k + 1
+	}
+	mut b := text.index_after('\n', a) or { text.len }
+	for a < b && (text[a] == ` ` || text[a] == `\t`) {
+		a++
+	}
+	for b > a && (text[b - 1] == ` ` || text[b - 1] == `\t` || text[b - 1] == `\r`) {
+		b--
+	}
+	return a, b
+}
+
+// at_offset is a finding at a byte, to the end of its line.
+fn at_offset(text string, offset int, code string, message string) Diagnostic {
+	a := if offset > text.len { text.len } else { offset }
+	mut b := text.index_after('\n', a) or { text.len }
+	if b > a && text[b - 1] == `\r` {
+		b--
+	}
+	return Diagnostic{
+		start:   a
+		end:     if b == a && a < text.len { a + 1 } else { b }
+		code:    code
+		message: message
+	}
+}
+
+// uri_path is a file URI's path, or none for another scheme: file:///C:/x
+// and VS Code's file:///c%3A/x on Windows, file:///x elsewhere.
+pub fn uri_path(uri string) ?string {
+	if !uri.starts_with('file://') {
+		return none
+	}
+	rest := uri['file://'.len..]
+	// file://host/share/x names a host: a UNC path. file:///x has none.
+	if !rest.starts_with('/') {
+		$if windows {
+			return '\\\\' + percent_decode(rest).replace('/', '\\')
+		}
+		return '//' + percent_decode(rest)
+	}
+	mut p := percent_decode(rest)
+	// file:///C:/x is a drive's path.
+	if p.len >= 3 && p[2] == `:` && p[1].is_letter() {
+		p = p[1..]
+	}
+	$if windows {
+		return p.replace('/', '\\')
+	}
+	return p
+}
+
+fn percent_decode(s string) string {
+	if !s.contains('%') {
+		return s
+	}
+	mut out := []u8{cap: s.len}
+	mut i := 0
+	for i < s.len {
+		if s[i] == `%` && i + 2 < s.len && is_hex(s[i + 1])
+			&& is_hex(s[i + 2]) {
+			out << u8(hex(s[i + 1]) * 16 + hex(s[i + 2]))
+			i += 3
+			continue
+		}
+		out << s[i]
+		i++
+	}
+	return out.bytestr()
+}
+
+fn is_hex(c u8) bool {
+	return c.is_digit() || (c >= `a` && c <= `f`) || (c >= `A` && c <= `F`)
+}
+
+fn hex(c u8) int {
+	return if c.is_digit() {
+		int(c - `0`)
+	} else if c >= `a` {
+		int(c - `a`) + 10
+	} else {
+		int(c - `A`) + 10
+	}
+}
+
+// file_dir is the directory a document's data directories are relative to:
+// its file's, or the working directory's for an unsaved one.
+pub fn file_dir(uri string) string {
+	p := uri_path(uri) or { return os.getwd() }
+	return os.dir(p)
+}

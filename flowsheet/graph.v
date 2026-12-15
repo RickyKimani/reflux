@@ -137,9 +137,10 @@ fn (g Graph) components() [][]int {
 // that can't get back to start stays blocked instead, which costs a little
 // time and finds the same circuits.
 struct Circuits {
-	g     Graph
-	cut   []bool
-	limit int
+	g      Graph
+	cut    []bool
+	inside []bool // the group's nodes
+	limit  int
 mut:
 	start   int
 	blocked []bool
@@ -148,10 +149,15 @@ mut:
 	found   [][]int
 }
 
-// leads_on is the node an edge reaches, if the search may use the edge.
+// leads_on is the node an edge reaches, if the search may use the edge:
+// not a cut one, nor one to a node before the start or outside the group.
+// A node outside the group can't lead back to the start (it would be in the
+// group), so the cycles are the same, found in the same order; walked into,
+// every unit downstream was searched from every start (M14 step 2: most of
+// a 1,050-unit file's load).
 fn (c Circuits) leads_on(e int) ?int {
 	w := c.g.edges[e].to
-	return if c.cut[e] || w < c.start { none } else { w }
+	return if c.cut[e] || w < c.start || !c.inside[w] { none } else { w }
 }
 
 fn (mut c Circuits) unblock(v int) {
@@ -200,14 +206,20 @@ fn (mut c Circuits) circuit(v int) bool {
 // the cut edges. It stops at limit.
 fn (g Graph) cycles(group []int, cut []bool, limit int) [][]int {
 	mut c := Circuits{
-		g:     g
-		cut:   cut
-		limit: limit
+		g:       g
+		cut:     cut
+		inside:  g.mask(group)
+		limit:   limit
+		blocked: []bool{len: g.n}
+		waiting: [][]int{len: g.n}
 	}
 	for s in group {
 		c.start = s
-		c.blocked = []bool{len: g.n}
-		c.waiting = [][]int{len: g.n}
+		// The search touches the group's nodes alone: only theirs are reset.
+		for v in group {
+			c.blocked[v] = false
+			c.waiting[v] = []
+		}
 		c.circuit(s)
 	}
 	return c.found

@@ -24,8 +24,54 @@ Keep this section current: update it whenever a step is committed.
   and merged into `main` (PRs #1 to #8, #10, #11 with #12 for M5b, #14
   for M7, #15 for M10b and #16 for M12), with one fix after M6 (PR #9,
   below) and CI's 60-minute limit for every job (PR #13), raised to 90
-  after M12 (below). What follows M12 isn't chosen yet: one of M11, M13
-  and M14.
+  after M12 (below). M14 (the UI) is next, chosen on 2026-12-15 (below).
+- **M14 (the UI) is planned and approved:** `docs/m14-plan.md`, drafted
+  and approved as drafted on 2026-12-15, on branch `m14-ui` (from `main`
+  at `ad86a9e`), committed with step 0 and steps 1–4 (2026-12-15). Criteria 1–14, decisions D1–D22,
+  steps 0–18 in bundles A (0, spikes and the design system), B (1–6,
+  `reflux serve` in a new `service` module; `flowsheet` and `study` gain
+  progress and cancelling), C (7–10, the application's shell, editor,
+  results and plots in `ui/`), D (11–14, the diagram), E (15–18,
+  end-to-end tests, packaging, speed, v0.11.0). Full tcc checks at B's
+  end and at E's if V changed after B (D20).
+  - The approval settled D1 (one milestone, not M14a and M14b) and D6
+    (the layout in the flowsheet file, a `[diagram]` table in grid cells,
+    file format 9).
+  - Tauri 2 now, vulpi later (D2): only `ui/src/shell.ts` touches Tauri.
+    reflux is a sidecar, `reflux serve`, JSON-RPC over stdio with LSP's
+    editor methods (D3, D4). The text is the model: diagram edits are
+    text edits reflux computes, keeping every other byte (D5).
+  - The design system (`docs/ui-design.md`, D8) was approved on
+    2026-12-15, with plots as documents. The owner then asked for the
+    layout to be measured against the best engineering software, reflux
+    its own yet easy to find one's way in, and models, components,
+    reactions and their sets as easy to change as in DWSIM. The review
+    (`ui-design.md`'s "How it compares", the basis editors; screens in
+    `spike/m14/design/`) amends D8, D17, criteria 3, 7 and 11 and steps
+    3, 4, 7–10 ("Amended in step 0"), approved as amended on
+    2026-12-15, so bundle C waits on nothing of the design.
+  - Step 0's spikes are done but DWSIM's application timed by hand,
+    Linux's end-to-end driver and NSIS in Windows Sandbox. The vulpi
+    probe is put off (the owner, 2026-12-15: vulpi is still an early
+    adopter's release; a few weeks, `docs/deferred.md`).
+  - **Bundle B, steps 1–4, done and committed** (2026-12-15), with no
+    full check yet (D20: at B's end); each step's touched tests and
+    planted mistakes passed, write-ups in the plan. Steps 5 and 6 are
+    left, then the full tcc check.
+    - Step 1: `reflux serve`, the `service` module (framing, JSON-RPC,
+      documents, the session). Step 2: spans and diagnostics, each
+      refusal at its bytes. Step 3: semantic tokens, hover, completion,
+      navigation, the basis queries (`reflux/compounds`, `/model`,
+      `/reaction`).
+    - Step 4: `reflux/edit` (add, remove, set with prune, rename,
+      connect, move, flip, bends, compounds with their uses, pairs) as
+      text edits on the original, and file format 9's `[diagram]`
+      (`flowsheet/diagram.v`). D5 amended (an edit refused when the file
+      loads and wouldn't), approved on 2026-12-15. Every kind of edit on
+      every golden flowsheet; 69 planted mistakes, 52 caught, 15 after
+      tests were added, 1 whose code went, 1 explained. Found: an `or`
+      block yielding an error built with `[]` makes C tcc refuses
+      (v-for-go).
 - **CI's Ubuntu tcc job is too slow** (2026-12-15): on PR #16's run it was
   cancelled at the 60-minute limit with no test failing (47 minutes on the
   push run). The owner merged without rerunning it and raised the limit to
@@ -1396,6 +1442,9 @@ Keep this section current: update it whenever a step is committed.
     what it calls changed, and a test that tcc and gcc may differ on.
     Inside a bundle, and for a fix between bundles, run the touched tests
     and their dependents, and the planted mistakes.
+- **Deferred items and known bugs** go in `docs/deferred.md` when they're
+  carried forward, with where they came from, and come out in the commit
+  that does them.
 - **Changing an approved decision** happens in the plan's table, marked
   "Amended in step N", and is flagged to the owner.
 

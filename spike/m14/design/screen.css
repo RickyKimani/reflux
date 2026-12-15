@@ -1,0 +1,91 @@
+/* The static screen's components: every value a token (tokens.css). */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font: var(--text-sm)/var(--leading) var(--font-ui);
+  color: var(--text);
+  background: var(--bg-chrome);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+.window { display: grid; grid-template-rows: 24px var(--bar) 1fr 280px var(--status); height: 100vh; width: 1440px; }
+.grow { flex: 1; }
+.t { color: var(--text-2); font-size: var(--text-xs); margin-left: var(--s1); }
+svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linejoin: round; stroke-linecap: round; flex: none; }
+svg.i .f { fill: currentColor; stroke: none; }
+
+.menu { display: flex; align-items: center; padding: 0 var(--s1); border-bottom: var(--line) solid var(--rule); background: var(--bg-chrome); }
+.menu span { padding: 0 var(--s2); line-height: 24px; }
+
+.toolbar { display: flex; align-items: center; gap: 2px; padding: 0 var(--s2); border-bottom: var(--line) solid var(--rule); background: var(--bg-chrome); }
+.toolbar button {
+  display: inline-flex; align-items: center; gap: var(--s1);
+  height: 24px; min-width: 24px; padding: 0 var(--s1); justify-content: center;
+  font: inherit; color: var(--text); background: transparent;
+  border: var(--line) solid transparent; border-radius: 2px;
+}
+.toolbar button.text { padding: 0 var(--s2); }
+.toolbar button.on { background: var(--bg-hover); border-color: var(--rule); }
+.toolbar button.primary { border-color: var(--rule-strong); background: var(--bg); }
+.toolbar button.primary svg { color: var(--ok); }
+.toolbar button.select { border-color: var(--rule-strong); background: var(--bg); min-width: 72px; justify-content: space-between; }
+.toolbar button:disabled { color: var(--text-3); }
+.toolbar .sep { width: 1px; height: 16px; background: var(--rule); margin: 0 var(--s1); }
+.tlabel { color: var(--text-2); font-size: var(--text-xs); margin: 0 var(--s1) 0 var(--s2); }
+
+.main { display: grid; grid-template-columns: 232px 1fr 288px; min-height: 0; }
+.pane { background: var(--bg); overflow: hidden; }
+.tree-pane { border-right: var(--line) solid var(--rule); }
+.inspector { border-left: var(--line) solid var(--rule); }
+.ptitle {
+  height: var(--tab); line-height: var(--tab); padding: 0 var(--s2);
+  font-size: var(--text-md); font-weight: 600;
+  background: var(--bg-chrome); border-bottom: var(--line) solid var(--rule);
+}
+.tr { display: flex; align-items: center; gap: var(--s1); height: var(--row); white-space: nowrap; }
+.tr .i { color: var(--text-2); }
+.tr.strong { font-weight: 600; }
+.tr.sel { background: var(--accent-bg); box-shadow: inset 2px 0 var(--accent); }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; margin-left: 16px; }
+.st .dot { margin: 0 var(--s1) 0 0; }
+
+.centre { display: grid; grid-template-rows: var(--tab) 1fr; min-width: 0; background: var(--bg); }
+.tabs { display: flex; align-items: stretch; background: var(--bg-chrome); border-bottom: var(--line) solid var(--rule); }
+.tab { padding: 0 var(--s3); line-height: calc(var(--tab) - 2px); border-bottom: 2px solid transparent; color: var(--text-2); }
+.tab.active { color: var(--text); border-bottom-color: var(--accent); background: var(--bg); }
+.hint { color: var(--text-2); font-size: var(--text-xs); line-height: var(--tab); padding: 0 var(--s2); }
+.canvas { overflow: hidden; display: flex; align-items: flex-start; justify-content: flex-start; padding: var(--s4); }
+.pfd .sname { font: var(--text-xs) var(--font-ui); fill: var(--text-2); }
+.pfd .uname { font: var(--text-xs) var(--font-ui); fill: var(--text); }
+.pfd .tag { font: var(--text-xs) var(--font-ui); fill: var(--text); }
+
+.section {
+  height: var(--row); line-height: var(--row); padding: 0 var(--s2); margin-top: var(--s2);
+  font-size: var(--text-xs); font-weight: 600; color: var(--text-2);
+  text-transform: uppercase; letter-spacing: 0.04em;
+}
+.field { display: grid; grid-template-columns: 1fr 96px 52px; align-items: center; gap: var(--s1); height: var(--row); padding: 0 var(--s2); }
+.field label { color: var(--text); }
+.field .value { height: 20px; line-height: 18px; padding: 0 var(--s1); text-align: right; border: var(--line) solid var(--rule-strong); background: var(--bg); }
+.field .value.ro { border-color: transparent; background: var(--bg-sunken); }
+.field .u { color: var(--text-2); font-size: var(--text-xs); }
+
+.bottom { display: grid; grid-template-rows: var(--tab) 1fr; border-top: var(--line) solid var(--rule); background: var(--bg); min-height: 0; }
+.tablewrap { overflow: auto; }
+table.grid { border-collapse: collapse; width: max-content; }
+table.grid th, table.grid td { height: var(--row); padding: 0 var(--s2); border-bottom: var(--line) solid var(--rule); white-space: nowrap; }
+table.grid th { position: sticky; top: 0; background: var(--bg-chrome); font-weight: 500; text-align: right; }
+table.grid .prop { text-align: left; min-width: 160px; border-right: none; }
+table.grid .unit { color: var(--text-2); font-size: var(--text-xs); min-width: 72px; border-right: var(--line) solid var(--rule); }
+table.grid .num { text-align: right; min-width: 88px; }
+table.grid .indent { padding-left: var(--s6); }
+table.grid tr.group td { color: var(--text-2); font-size: var(--text-xs); font-weight: 600; }
+table.grid td:nth-child(3), table.grid th:nth-child(3) { background-image: none; }
+.ph { display: inline-block; width: 8px; height: 8px; margin-right: var(--s1); vertical-align: 0; }
+.ph-vapour { background: var(--vapour); }
+.ph-liquid { background: var(--liquid); }
+.ph-two { background: linear-gradient(90deg, var(--vapour) 50%, var(--liquid) 50%); }
+sup { font-size: 0.75em; line-height: 0; }
+
+.status { display: flex; align-items: center; gap: var(--s4); padding: 0 var(--s2); font-size: var(--text-xs); color: var(--text-2); border-top: var(--line) solid var(--rule); background: var(--bg-chrome); }
+.status .st { display: inline-flex; align-items: center; color: var(--text); font-weight: 500; }

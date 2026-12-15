@@ -55,8 +55,28 @@ fn smoke(exe string, reports string) {
 	run([exe, 'kinetics', 'check', 'testdata/kinetics/xu_froment.toml'])
 	run([exe, 'kinetics', 'explain', 'testdata/kinetics/xu_froment.toml', '900 K', '15 bar', 'CH4=0.2',
 		'H2O=0.45', 'H2=0.2', 'CO=0.1', 'CO2=0.05'])
+	serve_smoke(exe)
 	rm('${reports}.json') or {}
 	rm('${reports}.csv') or {}
+}
+
+// serve_smoke runs one reflux serve session through a pipe (M14 step 1):
+// initialize, shutdown and exit, a CRLF among them, as a client would.
+fn serve_smoke(exe string) {
+	println('\n> ${exe} serve    (initialize, shutdown, exit)')
+	mut p := new_process(exe)
+	p.set_args(['serve'])
+	p.set_redirect_stdio()
+	p.run()
+	p.stdin_write('{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}\r\n' +
+		'{"jsonrpc":"2.0","id":2,"method":"shutdown"}\n{"jsonrpc":"2.0","method":"exit"}\n')
+	out := p.stdout_slurp()
+	p.wait()
+	if p.code != 0 || !out.contains('"serverInfo":{"name":"reflux"')
+		|| !out.contains('{"jsonrpc":"2.0","id":2,"result":null}') {
+		eprintln('\nFAILED (exit ${p.code}): reflux serve answered\n${out}')
+		exit(1)
+	}
 }
 
 // vcc is `v -cc <cc>`, with -nocache for gcc, as check.vsh's.

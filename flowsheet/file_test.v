@@ -229,7 +229,7 @@ fn sub(a string, b string) string {
 fn test_a_wrong_field_is_refused_with_its_line_and_reason() {
 	feed := '[feed.feed]\n'
 	// The format.
-	refused(sub('format = 1', 'format = 9'), lined('format = 1'), 'format', 'reads format 1, 2, 3, 4, 5, 6, 7 or 8, not 9',
+	refused(sub('format = 1', 'format = 10'), lined('format = 1'), 'format', 'reads format 1, 2, 3, 4, 5, 6, 7, 8 or 9, not 10',
 		'')
 	refused(sub('format = 1', 'format = "1"'), lined('format = 1'), 'format', 'a whole number',
 		'')
@@ -395,6 +395,33 @@ fn test_a_syntax_error_has_its_line() {
 	assert false, 'accepted'
 }
 
+fn test_vs_syntax_errors_have_their_lines() {
+	// V gives no line, but an excerpt 10 bytes either side of the token,
+	// found in the text (M14 step 2); an escape's bracketed place is inside
+	// its string, and was taken for line 1.
+	cases := {
+		'format = 1\nb = 2\nc = "x\\dy"':          'unknown basic string escape character'
+		'format = 1\nb = 2\nc = 01':               'can not start with a zero'
+		'format = 1\nb = 2\nc = 1.':               'can not end with'
+		'format = 1\nb = 2\nb = 3':                'is already initialized'
+		'format = 1\nb = 2\nc = fals':             'value expected'
+		'format = 1\nb = 2\nc = { d = 1, d = 2 }': 'is already initialized'
+		'format = 1\nb = 2\nc = """x\n\\dy"""':    'unknown basic string escape character'
+	}
+	for text, why in cases {
+		load(text) or {
+			e := err as FlowsheetError
+			assert e.reason.contains(why), e.reason
+			assert !e.reason.contains('...') && !e.reason.contains('\n'), e.reason
+			// The string's token starts on line 3, where its escape is too or one
+			// line on.
+			assert e.line == 3, '${text}: line ${e.line}, ${e.reason}'
+			continue
+		}
+		assert false, '${text} accepted'
+	}
+}
+
 fn test_a_key_given_twice_is_refused() {
 	// Exactly one of each (D3): the parser refuses the same key twice.
 	load(sub('outlet_T = "230 K"', 'outlet_T = "230 K"\noutlet_T = "240 K"')) or {
@@ -431,6 +458,24 @@ fn test_what_would_bring_the_parser_down_is_refused_first() {
 		'1-', '1-2', '[1-b', '[t]\n  1-b', 'a.1-b', '1-b # = in a comment', '1-b "= in a string"'] {
 		refused('format = 1\n' + hangs, 2 + hangs.trim_right('\n').count('\n'), '', 'a key of digits and a dash needs its =',
 			'')
+	}
+	// With an = later on, V reads such a key up to it, whatever came
+	// between, as one key (M14 step 2's fuzz): refused too.
+	for misread in [
+		'mole_fractions = { water = 0.75, 1-butanol  0.2, methanol = 0.05 }',
+		'a = { 1-b,ol = 0.2 }',
+		'a = { 1-buta:ol = 0.25 }',
+		'a = { 1-but[anol = 0.25 }',
+		'1-b c = 1',
+		'a = { 1-butano}l = 0.2 }',
+	] {
+		refused('format = 1\n' + misread, 2, '', 'a key of digits and a dash needs its =', '')
+	}
+	// A value of digits and a dash is no key: dates in an array, on lines of
+	// their own, and a time's fraction before its offset.
+	for value in ['a = [1979-05-27, 2000-01-01]', 'a = [\n  1979-05-27,\n  2000-01-01,\n]',
+		'a = 1979-05-27T07:32:00.999-07:00', 'a = { b = 1979-05-27 }'] {
+		flowsheet.check_text('format = 1\n' + value)!
 	}
 	// With its = or ], it's the parser's to read: a table, a compound's
 	// fraction by its name, a key's value.

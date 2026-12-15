@@ -138,7 +138,7 @@ These goals come from what went wrong with DWSIM:
 v.mod               module manifest (Go's go.mod), with reflux's version
 CHANGELOG.md        every release, what a version promises, how to make one
 main.v              the command line: reflux solve, study, optimize, fit,
-                    kinetics, water, envelope, demo, version, help
+                    kinetics, water, envelope, serve, demo, version, help
 kinetics_command.v  reflux kinetics check and explain
 water_command.v     reflux water (M5a): a state from two of T, P, h, s, x and
                     rho, by IAPWS-95 or IF97, and the ice that bounds it
@@ -146,6 +146,7 @@ envelope_command.v  reflux envelope (M12): a stream's phase envelope, or a
                     binary's P–x–y or T–x–y, on the file's model
 study_command.v     reflux study and reflux optimize (M8)
 fit_command.v       reflux fit (M8)
+serve_command.v     reflux serve (M14): the service on stdin and stdout
 cpus_*.c.v          the processors, for a study's workers by default (M8)
 demo.v              reflux demo, on database components
 main_test.v         the command line, run in the test's own process
@@ -361,6 +362,8 @@ expr/               the expression language (M9): every equation a user gives
   tape.v            expressions compiled to a tape: folded, merged, fused;
                     evaluation into the caller's buffer, and the gradient by
                     one reverse sweep
+  tokens.v          the editor's tokens, as the parser reads them: in after a
+                    value a reading, [in] after a number inches (M14)
 activity/           liquid activity models (M6): Wilson, NRTL, UNIQUAC and
                     UNIFAC (original, LLE, Dortmund), each formula written
                     once over f64 and jets, so that its T- and composition
@@ -489,6 +492,11 @@ flowsheet/
   tear.v            tear selection: fewest streams, fewest second breaks
   solve.v           Solution: tears converged, every balance checked
   file.v, section.v the TOML file format: load, with every field checked
+  flashes.v         feeds' flashes kept between loads of a file being
+                    edited (M14)
+  reads.v           what each key was read as, for the editor (M14)
+  keys.v            the keys a unit type reads, by probing its maker (M14)
+  diagram.v         format 9's [diagram]: blocks' cells, streams' bends (M14)
   makers.v          a unit type's table in a file, to the unit
   reactions.v       a file's [definitions], [site.NAME] and [reaction.NAME],
                     to kinetics (format 2)
@@ -532,6 +540,32 @@ release/            what must hold before a version is tagged, for
                     tools/release.vsh
 affected/           what a change can reach by its imports, for
                     tools/affected.vsh (M12 step 0)
+service/            reflux serve (M14): the application's engine, JSON-RPC 2.0
+                    over stdio with LSP's editor methods (docs/m14-plan.md)
+  frame.v           messages one a line, or by Content-Length (--lsp)
+  protocol.v        JSON-RPC: requests, responses, errors, their params
+  text.v            documents: versions, edits, UTF-16 and UTF-8 positions
+  server.v          the session: initialize, documents, each one's last
+                    check and reads, diagnostics published, shutdown, exit
+  spans.v           every header, key, value and comment's bytes, as V's
+                    TOML parser reads them
+  diagnostics.v     a document checked as reflux solve loads it, each
+                    refusal at its bytes
+  language.v        semantic tokens, by what each key was read as
+  hover.v           hover: quantities in SI and the session's units, units,
+                    readings, constants, streams, compounds
+  complete.v        completion: a unit type's keys, choices, streams,
+                    components, units by dimension, after in by the name's
+  navigate.v        definitions, references, the outline as the model tree
+  requests.v        the language methods' requests and answers
+  basis.v           reflux/compounds, reflux/model, reflux/reaction
+  edit.v            reflux/edit: operations as text edits on the original,
+                    folded, checked as a keystroke is
+  edit_ops.v        add, remove, set, rename, connect, move, flip, bends
+  edit_basis.v      compounds added, moved, removed with their uses; pairs
+  toml_text.v       JSON values, keys and names as the file writes them
+  units.v           the session's unit sets (D12)
+  stdio_*.c.v       stdin and stdout in binary mode on Windows
 capi/               the C API (M10a): reflux.h, and the functions it declares,
   capi.v            each registering its thread with the collector
   registry.v        handles: ids into a registry behind a lock

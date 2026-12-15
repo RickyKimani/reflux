@@ -50,6 +50,10 @@ const usage = 'usage:
       The phase envelope and critical points of a stream on the file\'s
       model, or a P-x-y or T-x-y diagram of two of its compounds: reflux
       envelope help says more.
+  reflux serve [--lsp]
+      The service the application talks to (docs/service.md): JSON-RPC 2.0
+      on stdin and stdout, one message a line, or LSP\'s Content-Length
+      headers with --lsp, as a language server for an editor.
   reflux demo [T P]
       The thermodynamics and the flash, on compounds from the database:
       n-butane at T in K and P in bar, by default 350 K and 9.4573 bar.
@@ -121,6 +125,9 @@ fn run(args []string, mut c Console) int {
 		'envelope' {
 			return envelope_command(args[1..], mut c)
 		}
+		'serve' {
+			return serve_command(args[1..], mut c)
+		}
 		'version', '--version' {
 			c.say('reflux ${flowsheet.version()}')
 			return 0
@@ -135,7 +142,7 @@ fn run(args []string, mut c Console) int {
 		}
 		else {
 			hint := did_you_mean(command, ['solve', 'study', 'optimize', 'fit', 'kinetics', 'water',
-				'envelope', 'demo', 'version', 'help'])
+				'envelope', 'serve', 'demo', 'version', 'help'])
 			c.complain('reflux: no command ${command}${hint}\n\n${usage}')
 			return 2
 		}

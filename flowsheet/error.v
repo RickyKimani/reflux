@@ -33,6 +33,10 @@ pub:
 	line        int
 	key         string
 	suggestions []string // what a misspelt name may have meant
+	// place is where in the key's text an expression went wrong, as the
+	// rune from 1, every line's counted (M14 step 2: the service points a
+	// diagnostic there); 0 when it wasn't an expression's.
+	place int
 }
 
 // msg is the reason, marked as the flowsheet's, with where it went wrong and

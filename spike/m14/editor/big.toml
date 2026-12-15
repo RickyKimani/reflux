@@ -1,0 +1,767 @@
+# M4's reference flowsheet: a feed, a mixer, a cooler, a flash drum, a splitter
+# sending half the liquid back through a pump, and a valve to a second drum.
+format = 1
+
+[components]
+names = ["methane", "ethane", "propane", "n-butane", "n-pentane"]
+
+[model]
+equation = "PR"
+
+[solver]
+method = "wegstein"
+
+[feed.feed0]
+T = "300 K"
+P = "30 bar"
+flow = "100 mol/s"
+mole_fractions = { methane = 0.7, ethane = 0.1, propane = 0.08, n-butane = 0.07, n-pentane = 0.05 }
+
+[unit.mixer0]
+type = "mixer"
+in = ["feed0", "recycle0"]
+out = "mixed0"
+
+[unit.cooler0]
+type = "heater"
+in = "mixed0"
+out = "cold0"
+outlet_T = "230 K"
+
+[unit.drum0]
+type = "flash_drum"
+in = "cold0"
+vapour = "gas0"
+liquid = "liquid0"
+duty = "0 W"
+
+[unit.split0]
+type = "splitter"
+in = "liquid0"
+out = ["back0", "on0"]
+fractions = [0.5, 0.5]
+
+[unit.pump0]
+type = "pump"
+in = "back0"
+out = "recycle0"
+outlet_P = "31 bar"
+efficiency = 0.75
+
+[unit.valve0]
+type = "valve"
+in = "on0"
+out = "let down0"
+outlet_P = "5 bar"
+
+[unit.second0]
+type = "flash_drum"
+in = "let down0"
+vapour = "flash gas0"
+liquid = "product0"
+duty = "0 W"
+
+[feed.feed1]
+T = "300 K"
+P = "30 bar"
+flow = "100 mol/s"
+mole_fractions = { methane = 0.7, ethane = 0.1, propane = 0.08, n-butane = 0.07, n-pentane = 0.05 }
+
+[unit.mixer1]
+type = "mixer"
+in = ["feed1", "recycle1"]
+out = "mixed1"
+
+[unit.cooler1]
+type = "heater"
+in = "mixed1"
+out = "cold1"
+outlet_T = "230 K"
+
+[unit.drum1]
+type = "flash_drum"
+in = "cold1"
+vapour = "gas1"
+liquid = "liquid1"
+duty = "0 W"
+
+[unit.split1]
+type = "splitter"
+in = "liquid1"
+out = ["back1", "on1"]
+fractions = [0.5, 0.5]
+
+[unit.pump1]
+type = "pump"
+in = "back1"
+out = "recycle1"
+outlet_P = "31 bar"
+efficiency = 0.75
+
+[unit.valve1]
+type = "valve"
+in = "on1"
+out = "let down1"
+outlet_P = "5 bar"
+
+[unit.second1]
+type = "flash_drum"
+in = "let down1"
+vapour = "flash gas1"
+liquid = "product1"
+duty = "0 W"
+
+[feed.feed2]
+T = "300 K"
+P = "30 bar"
+flow = "100 mol/s"
+mole_fractions = { methane = 0.7, ethane = 0.1, propane = 0.08, n-butane = 0.07, n-pentane = 0.05 }
+
+[unit.mixer2]
+type = "mixer"
+in = ["feed2", "recycle2"]
+out = "mixed2"
+
+[unit.cooler2]
+type = "heater"
+in = "mixed2"
+out = "cold2"
+outlet_T = "230 K"
+
+[unit.drum2]
+type = "flash_drum"
+in = "cold2"
+vapour = "gas2"
+liquid = "liquid2"
+duty = "0 W"
+
+[unit.split2]
+type = "splitter"
+in = "liquid2"
+out = ["back2", "on2"]
+fractions = [0.5, 0.5]
+
+[unit.pump2]
+type = "pump"
+in = "back2"
+out = "recycle2"
+outlet_P = "31 bar"
+efficiency = 0.75
+
+[unit.valve2]
+type = "valve"
+in = "on2"
+out = "let down2"
+outlet_P = "5 bar"
+
+[unit.second2]
+type = "flash_drum"
+in = "let down2"
+vapour = "flash gas2"
+liquid = "product2"
+duty = "0 W"
+
+[feed.feed3]
+T = "300 K"
+P = "30 bar"
+flow = "100 mol/s"
+mole_fractions = { methane = 0.7, ethane = 0.1, propane = 0.08, n-butane = 0.07, n-pentane = 0.05 }
+
+[unit.mixer3]
+type = "mixer"
+in = ["feed3", "recycle3"]
+out = "mixed3"
+
+[unit.cooler3]
+type = "heater"
+in = "mixed3"
+out = "cold3"
+outlet_T = "230 K"
+
+[unit.drum3]
+type = "flash_drum"
+in = "cold3"
+vapour = "gas3"
+liquid = "liquid3"
+duty = "0 W"
+
+[unit.split3]
+type = "splitter"
+in = "liquid3"
+out = ["back3", "on3"]
+fractions = [0.5, 0.5]
+
+[unit.pump3]
+type = "pump"
+in = "back3"
+out = "recycle3"
+outlet_P = "31 bar"
+efficiency = 0.75
+
+[unit.valve3]
+type = "valve"
+in = "on3"
+out = "let down3"
+outlet_P = "5 bar"
+
+[unit.second3]
+type = "flash_drum"
+in = "let down3"
+vapour = "flash gas3"
+liquid = "product3"
+duty = "0 W"
+
+[feed.feed4]
+T = "300 K"
+P = "30 bar"
+flow = "100 mol/s"
+mole_fractions = { methane = 0.7, ethane = 0.1, propane = 0.08, n-butane = 0.07, n-pentane = 0.05 }
+
+[unit.mixer4]
+type = "mixer"
+in = ["feed4", "recycle4"]
+out = "mixed4"
+
+[unit.cooler4]
+type = "heater"
+in = "mixed4"
+out = "cold4"
+outlet_T = "230 K"
+
+[unit.drum4]
+type = "flash_drum"
+in = "cold4"
+vapour = "gas4"
+liquid = "liquid4"
+duty = "0 W"
+
+[unit.split4]
+type = "splitter"
+in = "liquid4"
+out = ["back4", "on4"]
+fractions = [0.5, 0.5]
+
+[unit.pump4]
+type = "pump"
+in = "back4"
+out = "recycle4"
+outlet_P = "31 bar"
+efficiency = 0.75
+
+[unit.valve4]
+type = "valve"
+in = "on4"
+out = "let down4"
+outlet_P = "5 bar"
+
+[unit.second4]
+type = "flash_drum"
+in = "let down4"
+vapour = "flash gas4"
+liquid = "product4"
+duty = "0 W"
+
+[feed.feed5]
+T = "300 K"
+P = "30 bar"
+flow = "100 mol/s"
+mole_fractions = { methane = 0.7, ethane = 0.1, propane = 0.08, n-butane = 0.07, n-pentane = 0.05 }
+
+[unit.mixer5]
+type = "mixer"
+in = ["feed5", "recycle5"]
+out = "mixed5"
+
+[unit.cooler5]
+type = "heater"
+in = "mixed5"
+out = "cold5"
+outlet_T = "230 K"
+
+[unit.drum5]
+type = "flash_drum"
+in = "cold5"
+vapour = "gas5"
+liquid = "liquid5"
+duty = "0 W"
+
+[unit.split5]
+type = "splitter"
+in = "liquid5"
+out = ["back5", "on5"]
+fractions = [0.5, 0.5]
+
+[unit.pump5]
+type = "pump"
+in = "back5"
+out = "recycle5"
+outlet_P = "31 bar"
+efficiency = 0.75
+
+[unit.valve5]
+type = "valve"
+in = "on5"
+out = "let down5"
+outlet_P = "5 bar"
+
+[unit.second5]
+type = "flash_drum"
+in = "let down5"
+vapour = "flash gas5"
+liquid = "product5"
+duty = "0 W"
+
+[feed.feed6]
+T = "300 K"
+P = "30 bar"
+flow = "100 mol/s"
+mole_fractions = { methane = 0.7, ethane = 0.1, propane = 0.08, n-butane = 0.07, n-pentane = 0.05 }
+
+[unit.mixer6]
+type = "mixer"
+in = ["feed6", "recycle6"]
+out = "mixed6"
+
+[unit.cooler6]
+type = "heater"
+in = "mixed6"
+out = "cold6"
+outlet_T = "230 K"
+
+[unit.drum6]
+type = "flash_drum"
+in = "cold6"
+vapour = "gas6"
+liquid = "liquid6"
+duty = "0 W"
+
+[unit.split6]
+type = "splitter"
+in = "liquid6"
+out = ["back6", "on6"]
+fractions = [0.5, 0.5]
+
+[unit.pump6]
+type = "pump"
+in = "back6"
+out = "recycle6"
+outlet_P = "31 bar"
+efficiency = 0.75
+
+[unit.valve6]
+type = "valve"
+in = "on6"
+out = "let down6"
+outlet_P = "5 bar"
+
+[unit.second6]
+type = "flash_drum"
+in = "let down6"
+vapour = "flash gas6"
+liquid = "product6"
+duty = "0 W"
+
+[feed.feed7]
+T = "300 K"
+P = "30 bar"
+flow = "100 mol/s"
+mole_fractions = { methane = 0.7, ethane = 0.1, propane = 0.08, n-butane = 0.07, n-pentane = 0.05 }
+
+[unit.mixer7]
+type = "mixer"
+in = ["feed7", "recycle7"]
+out = "mixed7"
+
+[unit.cooler7]
+type = "heater"
+in = "mixed7"
+out = "cold7"
+outlet_T = "230 K"
+
+[unit.drum7]
+type = "flash_drum"
+in = "cold7"
+vapour = "gas7"
+liquid = "liquid7"
+duty = "0 W"
+
+[unit.split7]
+type = "splitter"
+in = "liquid7"
+out = ["back7", "on7"]
+fractions = [0.5, 0.5]
+
+[unit.pump7]
+type = "pump"
+in = "back7"
+out = "recycle7"
+outlet_P = "31 bar"
+efficiency = 0.75
+
+[unit.valve7]
+type = "valve"
+in = "on7"
+out = "let down7"
+outlet_P = "5 bar"
+
+[unit.second7]
+type = "flash_drum"
+in = "let down7"
+vapour = "flash gas7"
+liquid = "product7"
+duty = "0 W"
+
+[feed.feed8]
+T = "300 K"
+P = "30 bar"
+flow = "100 mol/s"
+mole_fractions = { methane = 0.7, ethane = 0.1, propane = 0.08, n-butane = 0.07, n-pentane = 0.05 }
+
+[unit.mixer8]
+type = "mixer"
+in = ["feed8", "recycle8"]
+out = "mixed8"
+
+[unit.cooler8]
+type = "heater"
+in = "mixed8"
+out = "cold8"
+outlet_T = "230 K"
+
+[unit.drum8]
+type = "flash_drum"
+in = "cold8"
+vapour = "gas8"
+liquid = "liquid8"
+duty = "0 W"
+
+[unit.split8]
+type = "splitter"
+in = "liquid8"
+out = ["back8", "on8"]
+fractions = [0.5, 0.5]
+
+[unit.pump8]
+type = "pump"
+in = "back8"
+out = "recycle8"
+outlet_P = "31 bar"
+efficiency = 0.75
+
+[unit.valve8]
+type = "valve"
+in = "on8"
+out = "let down8"
+outlet_P = "5 bar"
+
+[unit.second8]
+type = "flash_drum"
+in = "let down8"
+vapour = "flash gas8"
+liquid = "product8"
+duty = "0 W"
+
+[feed.feed9]
+T = "300 K"
+P = "30 bar"
+flow = "100 mol/s"
+mole_fractions = { methane = 0.7, ethane = 0.1, propane = 0.08, n-butane = 0.07, n-pentane = 0.05 }
+
+[unit.mixer9]
+type = "mixer"
+in = ["feed9", "recycle9"]
+out = "mixed9"
+
+[unit.cooler9]
+type = "heater"
+in = "mixed9"
+out = "cold9"
+outlet_T = "230 K"
+
+[unit.drum9]
+type = "flash_drum"
+in = "cold9"
+vapour = "gas9"
+liquid = "liquid9"
+duty = "0 W"
+
+[unit.split9]
+type = "splitter"
+in = "liquid9"
+out = ["back9", "on9"]
+fractions = [0.5, 0.5]
+
+[unit.pump9]
+type = "pump"
+in = "back9"
+out = "recycle9"
+outlet_P = "31 bar"
+efficiency = 0.75
+
+[unit.valve9]
+type = "valve"
+in = "on9"
+out = "let down9"
+outlet_P = "5 bar"
+
+[unit.second9]
+type = "flash_drum"
+in = "let down9"
+vapour = "flash gas9"
+liquid = "product9"
+duty = "0 W"
+
+[feed.feed10]
+T = "300 K"
+P = "30 bar"
+flow = "100 mol/s"
+mole_fractions = { methane = 0.7, ethane = 0.1, propane = 0.08, n-butane = 0.07, n-pentane = 0.05 }
+
+[unit.mixer10]
+type = "mixer"
+in = ["feed10", "recycle10"]
+out = "mixed10"
+
+[unit.cooler10]
+type = "heater"
+in = "mixed10"
+out = "cold10"
+outlet_T = "230 K"
+
+[unit.drum10]
+type = "flash_drum"
+in = "cold10"
+vapour = "gas10"
+liquid = "liquid10"
+duty = "0 W"
+
+[unit.split10]
+type = "splitter"
+in = "liquid10"
+out = ["back10", "on10"]
+fractions = [0.5, 0.5]
+
+[unit.pump10]
+type = "pump"
+in = "back10"
+out = "recycle10"
+outlet_P = "31 bar"
+efficiency = 0.75
+
+[unit.valve10]
+type = "valve"
+in = "on10"
+out = "let down10"
+outlet_P = "5 bar"
+
+[unit.second10]
+type = "flash_drum"
+in = "let down10"
+vapour = "flash gas10"
+liquid = "product10"
+duty = "0 W"
+
+[feed.feed11]
+T = "300 K"
+P = "30 bar"
+flow = "100 mol/s"
+mole_fractions = { methane = 0.7, ethane = 0.1, propane = 0.08, n-butane = 0.07, n-pentane = 0.05 }
+
+[unit.mixer11]
+type = "mixer"
+in = ["feed11", "recycle11"]
+out = "mixed11"
+
+[unit.cooler11]
+type = "heater"
+in = "mixed11"
+out = "cold11"
+outlet_T = "230 K"
+
+[unit.drum11]
+type = "flash_drum"
+in = "cold11"
+vapour = "gas11"
+liquid = "liquid11"
+duty = "0 W"
+
+[unit.split11]
+type = "splitter"
+in = "liquid11"
+out = ["back11", "on11"]
+fractions = [0.5, 0.5]
+
+[unit.pump11]
+type = "pump"
+in = "back11"
+out = "recycle11"
+outlet_P = "31 bar"
+efficiency = 0.75
+
+[unit.valve11]
+type = "valve"
+in = "on11"
+out = "let down11"
+outlet_P = "5 bar"
+
+[unit.second11]
+type = "flash_drum"
+in = "let down11"
+vapour = "flash gas11"
+liquid = "product11"
+duty = "0 W"
+
+[feed.feed12]
+T = "300 K"
+P = "30 bar"
+flow = "100 mol/s"
+mole_fractions = { methane = 0.7, ethane = 0.1, propane = 0.08, n-butane = 0.07, n-pentane = 0.05 }
+
+[unit.mixer12]
+type = "mixer"
+in = ["feed12", "recycle12"]
+out = "mixed12"
+
+[unit.cooler12]
+type = "heater"
+in = "mixed12"
+out = "cold12"
+outlet_T = "230 K"
+
+[unit.drum12]
+type = "flash_drum"
+in = "cold12"
+vapour = "gas12"
+liquid = "liquid12"
+duty = "0 W"
+
+[unit.split12]
+type = "splitter"
+in = "liquid12"
+out = ["back12", "on12"]
+fractions = [0.5, 0.5]
+
+[unit.pump12]
+type = "pump"
+in = "back12"
+out = "recycle12"
+outlet_P = "31 bar"
+efficiency = 0.75
+
+[unit.valve12]
+type = "valve"
+in = "on12"
+out = "let down12"
+outlet_P = "5 bar"
+
+[unit.second12]
+type = "flash_drum"
+in = "let down12"
+vapour = "flash gas12"
+liquid = "product12"
+duty = "0 W"
+
+[feed.feed13]
+T = "300 K"
+P = "30 bar"
+flow = "100 mol/s"
+mole_fractions = { methane = 0.7, ethane = 0.1, propane = 0.08, n-butane = 0.07, n-pentane = 0.05 }
+
+[unit.mixer13]
+type = "mixer"
+in = ["feed13", "recycle13"]
+out = "mixed13"
+
+[unit.cooler13]
+type = "heater"
+in = "mixed13"
+out = "cold13"
+outlet_T = "230 K"
+
+[unit.drum13]
+type = "flash_drum"
+in = "cold13"
+vapour = "gas13"
+liquid = "liquid13"
+duty = "0 W"
+
+[unit.split13]
+type = "splitter"
+in = "liquid13"
+out = ["back13", "on13"]
+fractions = [0.5, 0.5]
+
+[unit.pump13]
+type = "pump"
+in = "back13"
+out = "recycle13"
+outlet_P = "31 bar"
+efficiency = 0.75
+
+[unit.valve13]
+type = "valve"
+in = "on13"
+out = "let down13"
+outlet_P = "5 bar"
+
+[unit.second13]
+type = "flash_drum"
+in = "let down13"
+vapour = "flash gas13"
+liquid = "product13"
+duty = "0 W"
+
+[feed.feed14]
+T = "300 K"
+P = "30 bar"
+flow = "100 mol/s"
+mole_fractions = { methane = 0.7, ethane = 0.1, propane = 0.08, n-butane = 0.07, n-pentane = 0.05 }
+
+[unit.mixer14]
+type = "mixer"
+in = ["feed14", "recycle14"]
+out = "mixed14"
+
+[unit.cooler14]
+type = "heater"
+in = "mixed14"
+out = "cold14"
+outlet_T = "230 K"
+
+[unit.drum14]
+type = "flash_drum"
+in = "cold14"
+vapour = "gas14"
+liquid = "liquid14"
+duty = "0 W"
+
+[unit.split14]
+type = "splitter"
+in = "liquid14"
+out = ["back14", "on14"]
+fractions = [0.5, 0.5]
+
+[unit.pump14]
+type = "pump"
+in = "back14"
+out = "recycle14"
+outlet_P = "31 bar"
+efficiency = 0.75
+
+[unit.valve14]
+type = "valve"
+in = "on14"
+out = "let down14"
+outlet_P = "5 bar"
+
+[unit.second14]
+type = "flash_drum"
+in = "let down14"
+vapour = "flash gas14"
+liquid = "product14"
+duty = "0 W"
+
+
+# an expression, for the colours
+[spec.hot]
+equation = "(product0.T in degC) = 25 [in] / 1 [in]"
