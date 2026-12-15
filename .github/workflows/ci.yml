@@ -19,8 +19,10 @@ jobs:
     # minutes it was cancelled once, so the limit is 60, for every job, as
     # each milestone adds test files. A race can hang a test rather than fail
     # it (the registry without its lock did, in M10a step 1), and GitHub's own
-    # limit is six hours.
-    timeout-minutes: 60
+    # limit is six hours. Raised to 90 after M12 (PR #16): Ubuntu's tcc took
+    # 47 minutes on the push and was cancelled at 60 on the PR, eos/flash_test
+    # alone 20 minutes or more, until its time is triaged.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
