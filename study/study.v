@@ -32,6 +32,9 @@ pub:
 	evaluations int
 	steps       int
 	warm        bool
+	// cancelled is a point not solved because the run was stopped (M14's
+	// D14): its error is 'cancelled'.
+	cancelled bool
 	// derivatives are its outputs' with respect to the plan's inputs, for
 	// each input each output (D10), none where the plan asks for none.
 	derivatives []Derivative
@@ -42,6 +45,9 @@ pub struct Result {
 pub:
 	plan   flowsheet.StudyPlan
 	points []Point
+	// cancelled says the run was stopped before every point was solved:
+	// those it didn't solve are failed, and cancelled.
+	cancelled bool
 }
 
 // RunParams are run's options.
@@ -54,6 +60,8 @@ pub:
 	// workers is how many threads take chunks (D8): 1 runs them in order on
 	// the calling thread.
 	workers int = 1
+	// watch hears each point as it's done, and stops the run (M14's D14).
+	watch Watcher = Unwatched{}
 }
 
 // order is the grid's points in the order they're solved (D7): along the
@@ -146,8 +154,9 @@ pub fn run(l flowsheet.Loaded, plan flowsheet.StudyPlan, params RunParams) Resul
 		}
 	}
 	return Result{
-		plan:   plan
-		points: points
+		plan:      plan
+		points:    points
+		cancelled: points.any(it.cancelled)
 	}
 }
 
@@ -165,14 +174,27 @@ fn work(l flowsheet.Loaded, plan flowsheet.StudyPlan, chunks [][]int, queue chan
 // from its neighbour, and after a failure cold again.
 fn run_chunk(l flowsheet.Loaded, plan flowsheet.StudyPlan, chunk []int, params RunParams) []Point {
 	keys := plan.axes.map(it.input)
+	mut w := params.watch
 	mut out := []Point{cap: chunk.len}
 	mut last := ?flowsheet.Solution(none)
 	mut before := ?flowsheet.Solution(none)
 	mut last_x, mut before_x := []f64{}, []f64{}
 	for index in chunk {
 		x := values(plan, index)
+		// Every point is heard, solved, failed or not reached.
+		if w.stop() {
+			p := Point{
+				...failed(index, x, plan, error('cancelled'))
+				cancelled: true
+			}
+			out << p
+			w.point(p)
+			continue
+		}
 		solve := l.with(keys, x) or {
-			out << failed(index, x, plan, err)
+			p := failed(index, x, plan, err)
+			out << p
+			w.point(p)
 			last, before = none, none
 			continue
 		}
@@ -195,16 +217,20 @@ fn run_chunk(l flowsheet.Loaded, plan flowsheet.StudyPlan, chunk []int, params R
 				}
 			}
 		}
-		sol := solved(solve, warm, from) or {
-			out << Point{
-				...failed(index, x, plan, err)
-				warm: warm
+		sol := watched(solve, warm, from, mut w) or {
+			stopped := was_cancelled(err)
+			p := Point{
+				...failed(index, x, plan, if stopped { error('cancelled') } else { err })
+				warm:      warm
+				cancelled: stopped
 			}
+			out << p
+			w.point(p)
 			last, before = none, none
 			continue
 		}
 		p := measured(solve, sol, index, x, plan, warm)
-		out << if plan.to.len > 0 {
+		done := if plan.to.len > 0 {
 			Point{
 				...p
 				derivatives: derivatives(solve, sol, plan)
@@ -212,18 +238,12 @@ fn run_chunk(l flowsheet.Loaded, plan flowsheet.StudyPlan, chunk []int, params R
 		} else {
 			p
 		}
+		out << done
+		w.point(done)
 		before, before_x = last, last_x.clone()
 		last, last_x = sol, x.clone()
 	}
 	return out
-}
-
-// solved is a point solved from its neighbour, or cold.
-fn solved(l flowsheet.Loaded, warm bool, from flowsheet.Start) !flowsheet.Solution {
-	if warm {
-		return l.solve_from(from)
-	}
-	return l.solve()
 }
 
 // measured is a solved point: each output's value, or why it has none.

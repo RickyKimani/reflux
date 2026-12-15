@@ -92,6 +92,13 @@ Items marked "the owner's" wait for his decision.
   early adopter's release (v0.16.9 when read on 2026-12-14). Look again
   in a few weeks, early January 2027. Nothing in M14 waits on it: only
   `ui/src/shell.ts` and the packaging would move (D2).
+- **Cancelling a fit, a steam table or reactions' check** (M14 step 5):
+  `reflux/fit`, `water` and `kinetics` run to their end on the service's
+  worker once begun (a cancel before they begin is heard). Each takes
+  milliseconds on the files measured; a fit of many bubble points would
+  want `fit`'s Levenberg–Marquardt to ask between iterations, as the
+  solver asks between passes. An envelope's critical points, found after
+  its trace, aren't stopped either.
 
 ## Data
 

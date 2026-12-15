@@ -120,7 +120,7 @@ pub fn (f Flowsheet) solve(fl thermo.Fluid, params SolveParams) !Solution {
 		named << name
 	}
 	plan := f.plan(tears: named, work: params.work)!
-	return f.run(fl, params, plan, none, none)
+	return f.run(fl, params, plan, none, none, Unwatched{})
 }
 
 // solve solves the flowsheet with the file's own solver settings, and its
@@ -129,7 +129,16 @@ pub fn (l Loaded) solve() !Solution {
 	if l.specs.len == 0 {
 		return l.sheet.solve(l.fluid, l.params)
 	}
-	return l.sheet.run(l.fluid, l.params, l.plan, l, none)
+	return l.sheet.run(l.fluid, l.params, l.plan, l, none, Unwatched{})
+}
+
+// solve_watched is solve, with each block's passes told to w as they're
+// made and w asked before each whether to stop (M14's D14). It solves on
+// the plan made when the file was read, as solve does with specs; the
+// answer is solve's, bit for bit.
+pub fn (l Loaded) solve_watched(mut w Watcher) !Solution {
+	file := if l.specs.len > 0 { ?Loaded(l) } else { none }
+	return l.sheet.run(l.fluid, l.params, l.plan, file, none, w)
 }
 
 // solve_from solves the file from a neighbouring point's solution (M8's
@@ -137,12 +146,18 @@ pub fn (l Loaded) solve() !Solution {
 // and the answer is checked as a cold one is.
 pub fn (l Loaded) solve_from(start Start) !Solution {
 	file := if l.specs.len > 0 { ?Loaded(l) } else { none }
-	return l.sheet.run(l.fluid, l.params, l.plan, file, start)
+	return l.sheet.run(l.fluid, l.params, l.plan, file, start, Unwatched{})
+}
+
+// solve_from_watched is solve_from, watched as solve_watched is.
+pub fn (l Loaded) solve_from_watched(start Start, mut w Watcher) !Solution {
+	file := if l.specs.len > 0 { ?Loaded(l) } else { none }
+	return l.sheet.run(l.fluid, l.params, l.plan, file, start, w)
 }
 
 // run solves a flowsheet on a plan, with a file's specs if there are any,
 // from a start if there is one.
-fn (f Flowsheet) run(fl thermo.Fluid, params SolveParams, plan Plan, file ?Loaded, start ?Start) !Solution {
+fn (f Flowsheet) run(fl thermo.Fluid, params SolveParams, plan Plan, file ?Loaded, start ?Start, watch Watcher) !Solution {
 	mut s := Solver{
 		sheet:  f
 		fl:     fl
@@ -151,6 +166,7 @@ fn (f Flowsheet) run(fl thermo.Fluid, params SolveParams, plan Plan, file ?Loade
 		runs:   []UnitResult{len: f.units.len}
 		file:   file
 		start:  start
+		watch:  watch
 	}
 	if l := file {
 		// A spec remakes what it varies, so the solve has its own lists.
@@ -172,16 +188,74 @@ fn (f Flowsheet) run(fl thermo.Fluid, params SolveParams, plan Plan, file ?Loade
 			s.takers[name] = i
 		}
 	}
-	for b in plan.blocks {
-		if b.specs.len > 0 {
-			s.with_specs(b)!
-		} else if b.tears.len == 0 {
-			s.pass(b) or { return s.with_history(err) }
-		} else {
-			s.converge(b)!
+	for k, b in plan.blocks {
+		watched := b.tears.len > 0 || b.specs.len > 0
+		if watched {
+			s.began(k, b)
+		}
+		s.block_of(b) or {
+			if watched {
+				s.watch.ended(k)
+			}
+			return if s.stopped { s.cancelled(err) } else { err }
+		}
+		if watched {
+			s.watch.ended(k)
 		}
 	}
 	return s.solution(plan)
+}
+
+// block_of solves one block of the plan.
+fn (mut s Solver) block_of(b Block) ! {
+	if b.specs.len > 0 {
+		s.with_specs(b)!
+	} else if b.tears.len == 0 {
+		s.pass(b) or { return s.with_history(err) }
+	} else {
+		s.converge(b)!
+	}
+}
+
+// began tells the watcher a block with tears or specs is starting.
+fn (mut s Solver) began(k int, b Block) {
+	s.watched = k
+	s.told = 0
+	mut specs := []string{}
+	if l := s.file {
+		specs = b.specs.map(l.specs[it].name)
+	}
+	s.watch.began(Began{
+		block: k
+		units: b.units.map(s.sheet.units[it].unit.name)
+		tears: b.tears.clone()
+		specs: specs
+	})
+}
+
+// tell tells the watcher of one evaluation of the block in hand.
+fn (mut s Solver) tell(tears []f64, specs []f64) {
+	s.told++
+	s.watch.passed(Pass{
+		block:  s.watched
+		number: s.told
+		tears:  tears.clone()
+		specs:  specs.clone()
+	})
+}
+
+// cancelled is the failure of a solve its watcher stopped, with the
+// history the failure that stopped it carried.
+fn (s Solver) cancelled(err IError) IError {
+	mut history := s.history.clone()
+	if err is FlowsheetError {
+		history = err.history.clone()
+	}
+	return FlowsheetError{
+		kind:    .cancelled
+		reason:  'cancelled, after ${s.passes} passes'
+		history: history
+	}
 }
 
 // Solver is one solve. It's its own numeric.Equations, for Broyden.
@@ -192,6 +266,14 @@ struct Solver {
 	file   ?Loaded // with specs: what they vary is remade from it
 	start  ?Start  // a neighbouring point's solution, to start from (M8's D6)
 mut:
+	// watch hears each block's passes and may stop the solve (M14's D14):
+	// watched is the block it's told of, told its evaluations so far,
+	// passes every block's passes, and stopped whether it said stop.
+	watch   Watcher = Unwatched{}
+	watched int
+	told    int
+	passes  int
+	stopped bool
 	sheet   Flowsheet
 	streams map[string]Stream
 	runs    []UnitResult
@@ -229,8 +311,17 @@ mut:
 	held  int // evaluations in a row that held a spec at a bound
 }
 
-// pass calculates a block's units once, in order.
+// pass calculates a block's units once, in order, unless the watcher says
+// stop.
 fn (mut s Solver) pass(b Block) ! {
+	if s.stopped || s.watch.stop() {
+		s.stopped = true
+		return FlowsheetError{
+			kind:   .cancelled
+			reason: 'cancelled'
+		}
+	}
+	s.passes++
 	for i in b.units {
 		p := s.sheet.units[i]
 		inlets := s.crossed(i, p.inlets.map(s.streams[it]))!
@@ -403,6 +494,9 @@ fn (mut s Solver) compare(x []f64, g []f64, mut f []f64) f64 {
 		}
 	}
 	s.rows << row
+	if !s.joint {
+		s.tell(row, []f64{})
+	}
 	mut worst := 0.0
 	for r in row {
 		worst = math.max(worst, r)
@@ -575,6 +669,7 @@ fn (mut s Solver) eval(y []f64, mut f []f64) ! {
 			row << r
 		}
 		s.spec_rows << row
+		s.tell(s.rows.last(), row)
 	}
 }
 

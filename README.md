@@ -146,7 +146,8 @@ envelope_command.v  reflux envelope (M12): a stream's phase envelope, or a
                     binary's P–x–y or T–x–y, on the file's model
 study_command.v     reflux study and reflux optimize (M8)
 fit_command.v       reflux fit (M8)
-serve_command.v     reflux serve (M14): the service on stdin and stdout
+serve_command.v     reflux serve (M14): the service on stdin and stdout, and
+                    the runs it takes from main (envelopes, steam, kinetics)
 cpus_*.c.v          the processors, for a study's workers by default (M8)
 demo.v              reflux demo, on database components
 main_test.v         the command line, run in the test's own process
@@ -284,6 +285,7 @@ envelope/           phase diagrams (M12's D13 to D15), for reflux envelope
                     points and liquid–liquid splits
   subset.v          a model over some of its components, the rest absent:
                     a binary of a mixture's fluid, a stream lacking one
+  stop.v            a trace stopped at its next point, as cancelled (M14)
   error.v           the refusals (EnvelopeError)
 mixing/             EoS/Gᴱ mixing rules (M12's D10, D11), built by components
   ge_cubic.v        GeCubic, a thermo.Model: a cubic's pure a and b mixed by
@@ -491,6 +493,8 @@ flowsheet/
   graph.v           strongly connected components, elementary cycles, order
   tear.v            tear selection: fewest streams, fewest second breaks
   solve.v           Solution: tears converged, every balance checked
+  watch.v           a solve watched pass by pass, and stopped; --trace as
+                    it happens (M14)
   file.v, section.v the TOML file format: load, with every field checked
   flashes.v         feeds' flashes kept between loads of a file being
                     edited (M14)
@@ -512,6 +516,8 @@ study/              studies (M8): one or two inputs over their values, in
   sensitivity.v     each point's derivatives, Richardson's from five solves,
                     about the point or to one side of it
   report.v          the study's report: JSON, CSV and the table
+  watch.v           a study's points heard as they're done, and stopped
+                    (M14)
   optimize.v        an optimisation (M8): the SQP on the flowsheet, scaled,
                     every evaluation a converged solve
   optimize_report.v the optimisation's report: JSON, CSV and the table
@@ -565,6 +571,9 @@ service/            reflux serve (M14): the application's engine, JSON-RPC 2.0
   edit_basis.v      compounds added, moved, removed with their uses; pairs
   toml_text.v       JSON values, keys and names as the file writes them
   units.v           the session's unit sets (D12)
+  run.v             the runs on the worker thread: solve, study, optimize,
+                    fit, envelope, binary, water, kinetics; progress, cancel
+  tables.v          a run's numbers as tables in the session's unit set
   stdio_*.c.v       stdin and stdout in binary mode on Windows
 capi/               the C API (M10a): reflux.h, and the functions it declares,
   capi.v            each registering its thread with the collector

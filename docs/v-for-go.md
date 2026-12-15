@@ -2095,3 +2095,13 @@ its fallback compiler, minutes later. Write `or { return fail('why', []) }`:
 the same in V, and C that builds (`.claude/probes/arrlit`, M14 step 4). An
 array literal inside `.any()` or an `if` expression's arms is fine. Go has
 no hidden temporaries to misplace.
+
+**A copied interface value still reaches the caller's object.** A watcher
+passed in a `@[params]` struct's interface field, `watch Watcher =
+Unwatched{}`, then copied, `mut w := p.watch`, and called, `w.stop()`,
+changes the `&Counter` the caller gave: copies of an interface share what
+it points to, as Go's interface holding a pointer does. That's how one
+cancel flag reaches a study's every worker and every solve inside it
+(`.claude/probes/watcher`, M14 step 5: three calls in the loop and one
+through a second copy, and the caller's count was 4). Give it a pointer
+(`&Counter{}`, or a `@[heap]` struct), so there's one object to share.

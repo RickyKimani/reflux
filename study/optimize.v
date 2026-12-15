@@ -21,6 +21,9 @@ pub:
 	workers  int = 1
 	max_iter int = 100
 	tol      f64 = optimize_tol
+	// watch stops the optimisation (M14's D14): asked before every pass of
+	// every solve. It hears no points: an optimisation's are its iterates.
+	watch Watcher = Unwatched{}
 }
 
 // Iteration is an iterate of an optimisation: its inputs and objective, in
@@ -52,9 +55,11 @@ pub:
 // and the last iterate. Every number is SI.
 pub struct Optimum {
 pub:
-	plan        flowsheet.OptimizePlan
-	ok          bool
-	error       string // why there's no optimum, else ''
+	plan  flowsheet.OptimizePlan
+	ok    bool
+	error string // why there's no optimum, else ''
+	// cancelled says the watcher stopped it before an optimum (M14's D14)
+	cancelled   bool
 	inputs      []f64
 	objective   f64
 	constraints []ConstraintValue // in the file's order
@@ -91,6 +96,7 @@ mut:
 	first_g     []f64               // its gradient, raw, the objective's and each side's
 	solves      int
 	evaluations int
+	watch       Watcher = Unwatched{}
 }
 
 // x_of is the inputs at a scaled point, on a bound exactly where u is 0 or
@@ -129,12 +135,13 @@ fn (mut s Sheet) solve(x []f64) !(flowsheet.Loaded, flowsheet.Solution) {
 	at := s.l.with(s.plan.vary.map(it.input), x)!
 	s.solves++
 	s.evaluations++
+	mut by := flowsheet.stopping(mut s.watch)
 	sol := if last := s.here {
-		at.solve_from(flowsheet.Start{
+		at.solve_from_watched(flowsheet.Start{
 			last: last
-		})!
+		}, mut by)!
 	} else {
-		at.solve()!
+		at.solve_watched(mut by)!
 	}
 	return at, sol
 }
@@ -261,6 +268,20 @@ fn (s Sheet) first_g_rows(n int) [][]f64 {
 // about 1, and each constraint over the larger of its two sides there, 1 in
 // SI where both are 0.
 pub fn optimize(l flowsheet.Loaded, plan flowsheet.OptimizePlan, params OptimizeParams) Optimum {
+	o := optimized(l, plan, params)
+	mut w := params.watch
+	if !o.ok && w.stop() {
+		return Optimum{
+			...o
+			error:     'cancelled'
+			cancelled: true
+		}
+	}
+	return o
+}
+
+// optimized is optimize's work: stopped, it fails, and optimize says why.
+fn optimized(l flowsheet.Loaded, plan flowsheet.OptimizePlan, params OptimizeParams) Optimum {
 	tight := flowsheet.Loaded{
 		...l
 		params: flowsheet.SolveParams{
@@ -288,6 +309,7 @@ pub fn optimize(l flowsheet.Loaded, plan flowsheet.OptimizePlan, params Optimize
 		sign:       if plan.maximize { -1.0 } else { 1.0 }
 		workers:    params.workers
 		at:         tight
+		watch:      params.watch
 	}
 	n := plan.vary.len
 	start := plan.vary.map(it.start)

@@ -54,17 +54,19 @@ fn smoke(exe string, reports string) {
 // serve_smoke runs one reflux serve session through a pipe (M14 step 1):
 // initialize, shutdown and exit, a CRLF among them, as a client would.
 fn serve_smoke(exe string) {
-	println('\n> ${exe} serve    (initialize, shutdown, exit)')
+	println('\n> ${exe} serve    (initialize, a steam table on its worker, shutdown, exit)')
 	mut p := new_process(exe)
 	p.set_args(['serve'])
 	p.set_redirect_stdio()
 	p.run()
 	p.stdin_write('{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}\r\n' +
+		'{"jsonrpc":"2.0","id":3,"method":"reflux/water","params":{"a":"T=450degC","b":"P=40bar"}}\n' +
 		'{"jsonrpc":"2.0","id":2,"method":"shutdown"}\n{"jsonrpc":"2.0","method":"exit"}\n')
 	out := p.stdout_slurp()
 	p.wait()
 	if p.code != 0 || !out.contains('"serverInfo":{"name":"reflux"')
-		|| !out.contains('{"jsonrpc":"2.0","id":2,"result":null}') {
+		|| !out.contains('{"jsonrpc":"2.0","id":2,"result":null}')
+		|| !out.contains('{"jsonrpc":"2.0","id":3,"result":{"report":{') {
 		eprintln('\nFAILED (exit ${p.code}): reflux serve answered\n${out}')
 		exit(1)
 	}

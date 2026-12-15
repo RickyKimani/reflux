@@ -57,6 +57,8 @@ pub:
 	max_points int = 2000
 	// whether each point's feed is tested for another phase
 	stability bool = true
+	// stop ends the trace at its next point, refused as cancelled (M14's D14)
+	stop Stops = Unstopped{}
 }
 
 // envelope traces z's line of vapour fraction β by Michelsen's (1980)
@@ -136,6 +138,7 @@ pub fn envelope(model thermo.PhaseModel, z []f64, params EnvelopeParams) !Envelo
 		t_min:     math.log(params.t_min)
 		p_max:     math.log(params.p_max)
 		stability: params.stability
+		stop:      params.stop
 	}
 	tr := continuation.trace(mut c, x0, nc + 1, true,
 		step:       0.05
@@ -143,6 +146,9 @@ pub fn envelope(model thermo.PhaseModel, z []f64, params EnvelopeParams) !Envelo
 		max_points: params.max_points
 	) or {
 		return refuse('envelope', 'the start: ${err.msg()}')
+	}
+	if c.stopped {
+		return refuse('envelope', 'cancelled')
 	}
 	if tr.points.len < 2 {
 		return refuse('envelope', 'the line has one point: ${tr.ended}')
@@ -224,6 +230,8 @@ struct Line {
 	stability bool
 mut:
 	metastable []bool
+	stop       Stops = Unstopped{}
+	stopped    bool
 }
 
 // split is x and y at the K in v.
@@ -296,6 +304,11 @@ fn (mut c Line) eval(v []f64, mut f []f64, mut jac []f64) ! {
 
 fn (mut c Line) accept(pt continuation.Point) ?string {
 	nc := c.z.len
+	if c.stop.stop() {
+		c.stopped = true
+		c.metastable << false
+		return 'cancelled'
+	}
 	mut meta := false
 	if c.stability {
 		t, p := math.exp(pt.x[nc]), math.exp(pt.x[nc + 1])

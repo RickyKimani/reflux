@@ -14,6 +14,7 @@ pub enum Failure {
 	spec_not_met      // a spec's target out of reach of its bounds, or not met (M8)
 	column_failed     // a column's solve stopped, saying how far it got (M7)
 	unit_failed       // a python unit's class failed, or gave what it can't (M10b)
+	cancelled         // its watcher stopped it: the service's cancel (M14's D14)
 }
 
 // FlowsheetError is every failure in this module, never a panic (D8). Test

@@ -228,7 +228,8 @@ fn (mut s Solver) with_specs(b Block) ! {
 		return
 	}
 	s.together() or {
-		if err is FlowsheetError && err.kind !in [.no_convergence, .spec_not_met] {
+		// Stopped, it fails at once, with what it made: no nested retry.
+		if s.stopped || (err is FlowsheetError && err.kind !in [.no_convergence, .spec_not_met]) {
 			return s.failed(err)
 		}
 		l := s.file or { return err }
@@ -367,6 +368,7 @@ fn (mut s Solver) try(k int, v f64) !f64 {
 	lhs, rhs, f := s.residual(k)!
 	s.samples << Sample{v, lhs, rhs, f}
 	s.spec_rows << [f]
+	s.tell([]f64{}, [f])
 	return f
 }
 
@@ -604,6 +606,7 @@ fn (mut o Specs) eval(u []f64, mut f []f64) ! {
 		f[j] = r
 	}
 	o.s.spec_rows << f.clone()
+	o.s.tell([]f64{}, f)
 }
 
 // set_values sets the block's specs' values for Broyden's unknowns u:

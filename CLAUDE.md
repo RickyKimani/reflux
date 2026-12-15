@@ -54,10 +54,10 @@ Keep this section current: update it whenever a step is committed.
     Linux's end-to-end driver and NSIS in Windows Sandbox. The vulpi
     probe is put off (the owner, 2026-12-15: vulpi is still an early
     adopter's release; a few weeks, `docs/deferred.md`).
-  - **Bundle B, steps 1–4, done and committed** (2026-12-15), with no
-    full check yet (D20: at B's end); each step's touched tests and
-    planted mistakes passed, write-ups in the plan. Steps 5 and 6 are
-    left, then the full tcc check.
+  - **Bundle B, steps 1–5, done and committed** (steps 0–4 on
+    2026-12-15, step 5 on 2026-12-16), with no full check yet (D20: at
+    B's end); each step's touched tests and planted mistakes passed,
+    write-ups in the plan. Step 6 is left, then the full tcc check.
     - Step 1: `reflux serve`, the `service` module (framing, JSON-RPC,
       documents, the session). Step 2: spans and diagnostics, each
       refusal at its bytes. Step 3: semantic tokens, hover, completion,
@@ -72,6 +72,21 @@ Keep this section current: update it whenever a step is committed.
       tests were added, 1 whose code went, 1 explained. Found: an `or`
       block yielding an error built with `[]` makes C tcc refuses
       (v-for-go).
+    - Step 5: runs on the service's worker thread (`service/run.v`,
+      `tables.v`: solve, study, optimize, fit, envelope, binary, water,
+      kinetics, each `{report, tables}` in the session's units),
+      `reflux/progress`, `$/cancelRequest` (−32800 with what was done);
+      D14's watchers (`flowsheet/watch.v`, `study/watch.v`,
+      `envelope/stop.v`), the same bits watched or not; `--trace` as it
+      happens (a joint block one table: 0.11.0's CHANGELOG). A cancel
+      answered in 26–33 ms (a study), 5–12 ms (an envelope). Found: a
+      stopped joint block fell into its nested retry; a point not made
+      wasn't heard. 60 planted mistakes, 39 caught, 20 after tests were
+      added, 1 explained. Fit, water and kinetics not cancellable once
+      begun (deferred.md).
+    - CI on steps 0–4's push (run 49628300702) failed both gcc jobs:
+      `[diagram]` had no Python builder method. `Flowsheet.diagram()`,
+      committed with step 5; `tools/python.vsh test` passed (259).
 - **CI's Ubuntu tcc job is too slow** (2026-12-15): on PR #16's run it was
   cancelled at the 60-minute limit with no test failing (47 minutes on the
   push run). The owner merged without rerunning it and raised the limit to

@@ -174,6 +174,9 @@ def _keys(mapping, kwargs, where):
 # those it has by name (Loaded.write's order).
 _SINGLE = ("components", "model", "transport", "solver", "definitions")
 _NAMED = ("feed", "estimate", "unit", "site", "reaction", "spec", "study", "optimize", "fit")
+# The layout's tables, [diagram.unit.NAME] and [diagram.stream.NAME] (format 9,
+# M14's D6), written last, as Loaded.write puts them.
+_LAYOUT = ("unit", "stream")
 
 
 class Flowsheet:
@@ -331,6 +334,22 @@ class Flowsheet:
         alone, built with format=3."""
         return self.table("fit", name, mapping, **keys)
 
+    def diagram(self, kind, name, mapping=None, /, **keys):
+        """[diagram.unit.NAME] or [diagram.stream.NAME]: where the application
+        draws a unit (at, its top left cell [x, y]; flip) or a stream (bends,
+        [[x, y], ...]; at, a feed's start or a product's end), in the grid's
+        cells (format 9, M14's D6): build with format=9."""
+        if self._tables is None:
+            raise TypeError("a flowsheet read from a file has its file's tables: change its "
+                            "inputs with set(), or build one with reflux.Flowsheet")
+        if kind not in _LAYOUT:
+            raise ValueError(f"no table [diagram.{kind}.NAME]: the layout has "
+                             f"{', '.join(_LAYOUT)}")
+        values = _keys(mapping, keys, f"diagram.{kind}.{name}")
+        self._tables.setdefault("diagram", {}).setdefault(kind, {}).setdefault(str(name), {}).update(values)
+        self._changed()
+        return self
+
     def _changed(self):
         """A change to the structure: what's loaded is the old flowsheet, so
         the next call loads the new one, and solves it cold."""
@@ -357,6 +376,11 @@ class Flowsheet:
                 lines.append(f"\n[{kind}.{_key(name)}]")
                 for k, v in table.items():
                     lines.append(f"{_key(k)} = {_value(v, f'{kind}.{name}.{k}')}")
+        for kind in _LAYOUT:
+            for name, table in self._tables.get("diagram", {}).get(kind, {}).items():
+                lines.append(f"\n[diagram.{kind}.{_key(name)}]")
+                for k, v in table.items():
+                    lines.append(f"{_key(k)} = {_value(v, f'diagram.{kind}.{name}.{k}')}")
         return "\n".join(lines) + "\n"
 
     # ---- Loading ------------------------------------------------------------

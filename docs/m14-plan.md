@@ -865,13 +865,160 @@ removed; a reactor's `reactions` ticked, or left to its default.
   `kinetics.find` reads), 1 explained (an element's index below the
   count: an element there is set in place before the check).
 
-### 5. Runs, progress and cancelling
+### 5. Runs, progress and cancelling — done
 
 The worker thread; D14's observer and cancel flag in `flowsheet` and
 `study`, every golden's answer the same bits with and without them;
 `--trace` printing as it happens. `reflux/solve`, `study`, `optimize`,
 `fit`, `envelope`, `binary`, `water`, `kinetics`, each answering in the
 session's unit set (D12).
+
+- **Built** (2026-12-15 to 12-16):
+  - `flowsheet/watch.v`: D14's observer, `Watcher` (`began`, `passed`,
+    `ended`, `stop`), told as each block with tears or specs begins (its
+    units, tears and specs), at each evaluation its history keeps (a row
+    of tears' changes, of specs' residuals, or both when Broyden solves
+    them together) and as it ends, and asked before every pass. A stop
+    fails the solve `Failure.cancelled`, "cancelled, after N passes", with
+    its history so far. The solver reads nothing else from it.
+    `Loaded.solve_watched` and `solve_from_watched`; `solve` and
+    `solve_from` pass `Unwatched`. `Stopping` is a watcher that only
+    stops; `Tracing` is `--trace` (below).
+  - `study/watch.v`: a study's `Watcher` (`point`, `stop`), in
+    `RunParams.watch`, heard from whichever worker solved the point (one
+    object shared by every thread: an interface's copies reach it, probed,
+    v-for-go), asked before each point and, through `Stopping`, each pass.
+    A point not solved is failed, `error = 'cancelled'`, `cancelled`, and
+    `Result.cancelled` says so. An optimisation (`OptimizeParams.watch`)
+    stops at its next solve, its `Optimum` failed and `cancelled`.
+  - `envelope/stop.v`: `Stops`, asked by a trace's `accept` at each point;
+    an envelope or a binary diagram stopped is refused as cancelled
+    (`is_cancelled`). `reflux envelope` takes it through
+    `EnvelopeOptions.stop`.
+  - `--trace` as it happens: `main` solves with `flowsheet.tracing` on the
+    console, so each pass prints as it's made, before the table; a failed
+    solve's passes were printed already. A block whose tears and specs are
+    solved together (Broyden) is one table with a column each, "The loop
+    of …, torn at …, with the specs …:", where `Report.trace` gives two
+    after the fact; every other block's lines are `Report.trace`'s, held
+    by a test. For 0.11.0's CHANGELOG entry.
+  - `service/run.v`: the worker thread (`spawn`, a queue of 256 jobs), the
+    runs `reflux/solve`, `study`, `optimize`, `fit`, `envelope`, `binary`,
+    `water` and `kinetics`. The reader takes what a run needs and queues
+    it, refusing at once what can't begin (a document not open, one whose
+    check isn't clean, "doesn't load: line L: …", a name the file hasn't,
+    `workers` outside 1–64). A run answers `{report, tables}`, the report
+    the command line's own JSON made one line (whitespace outside its
+    strings dropped, `compact`), so that the lines framing holds. Its
+    progress goes as `reflux/progress` (`block`, `pass`, `ended`,
+    `point` with `done` and `total`). `$/cancelRequest` sets the run's
+    `Flag` (a mutex: the worker reads it); a cancelled run answers LSP's
+    RequestCancelled, −32800, with its report so far as `data`, and a
+    queued one "cancelled before it began". A cancel for an answered or
+    unknown id is ignored. Shutdown answers every run first.
+  - `envelope`, `binary`, `water` and `kinetics` are `main`'s code: `main`
+    gives them as `service.Tools` (`serve_command.v`'s `ServeTools`), as
+    it gives the unit makers (M4's D1), and their answers are the commands'
+    `--json` byte for byte (a test).
+  - `service/tables.v`: each run's tables in the session's unit set
+    (D12): a solve's streams and component flows, a study's points, an
+    envelope's and a binary's lines, a steam table's state. A column whose
+    SI unit is one of the set's eight dimensions (T, P, the three flows,
+    power, molar and specific enthalpy) is converted by `quantity`; any
+    other (entropy, density, a fraction) stays SI and says so.
+  - `tools/check.vsh` and `affected.vsh`'s serve smoke now runs a steam
+    table between `initialize` and `shutdown` and needs its answer.
+- **Tests:**
+  - `flowsheet/watch_test.v`: on the reference flowsheet, the saturated
+    loop, the interlocking loops, a spec inside the recycle, a heater's
+    spec, two specs met by Broyden together and two blocks one after
+    the other, a watcher hears every block begin and end and every row of the
+    history, numbered from 1, and the report is the unwatched one's JSON
+    byte for byte; stopped after 0, 1 and 3 passes, a solve makes no more
+    and fails cancelled, its history the rows heard and its count the
+    passes made (with a Jacobian's evaluations where the specs' is found
+    by differences); `Tracing` is `Report.trace` line for
+    line (one failed by its pass limit included, and one stopped
+    before its first pass, "(no pass finished)"), and the joint block one
+    table, each row its own numbers, a group it hasn't blank (the nested
+    retry's, a target out of reach).
+  - `study/watch_test.v`: a watched study is the unwatched one's bits on 1
+    and 3 workers, every point heard once; a warm one too (a spec's, and
+    tears by direct substitution), its spec's evaluations fewer than cold
+    (62 against 88); each warm point asked before its passes; stopped
+    after 3 points, the rest are cancelled (3 solved on one worker, fewer
+    than 11 on three) and heard; a study with no loop stops between
+    points; a point that can't be made is heard; the series PFR's
+    optimisation stops, and watched unstopped it's the same bits.
+  - `envelope/stop_test.v`: an envelope and a binary diagram stop at their
+    next point, refused as cancelled.
+  - `service/run_test.v`: all 19 goldens through `reflux/solve`, each
+    answer's report the file's own JSON and its passes heard the history's
+    rows; the reference flowsheet's tables in SI with bar, °C and kmol/h,
+    each the report's number converted; a 400-point study cancelled after
+    2 points answers −32800 with at most one point more solved, the rest
+    `cancelled`, and the solve queued behind it "cancelled before it
+    began"; each refusal of a run that can't begin; a fit's report; a
+    report as one line (`compact`, escapes and a string's spaces kept);
+    the heap within 256 KiB over 4,000 runs after 1,000; progress's pass
+    numbers and points done; a document that loaded once and doesn't now
+    refused; shutdown answering the runs first; a column converted by its
+    SI unit alone; `main`'s tools given the request's values (a reactions'
+    state, IF97, a stream).
+  - `service/fuzz_test.v` sends solves, studies and steam tables too, and
+    every request is answered once.
+  - `main_test.v`: `--trace` prints each pass before the table; the
+    service's tools are `reflux envelope --json`, `reflux water --json`
+    (IAPWS-95 and IF97) and `reflux kinetics check --json` byte for byte,
+    and an envelope stopped is refused as cancelled.
+  - The touched modules and their dependents (`flowsheet`, `study`,
+    `envelope`, `service`, `reactors`, `columns`, `fit`, `main_test.v`,
+    `capi/flowsheet_test.v`): 70 test files, 69 passed and `main_test.v`
+    once its spec trace's header was the joint table's; 54 minutes. After
+    the planted mistakes' fixes and tests, `flowsheet`, `study`,
+    `envelope`, `service` and `main_test.v` again: 47 of 47, 29 minutes.
+- **Measured:** a cancel answered 26–33 ms after it's sent to a 400-point
+  study on the reference flowsheet (the point in hand finished, its
+  report and table made) and 5–12 ms for an envelope (`lkp_gas.toml`),
+  three runs each, through `reflux serve`'s pipe: criterion 1's "within a
+  pass". `service/run_test.v` takes 11 s, the 19 goldens solved twice.
+- **Found:** a heap test from 200 runs warm grew 0.6 MB over 2,000 more,
+  and 0.1 MB over 8,000 from 300 warm, a few bytes a run, the collector's
+  noise rather than a leak: each part of a run alone (the runs' map, a
+  solve watched or not, `run_job`, a flag) holds 0 over 2,000. A shutdown
+  that cancelled the runs before it, tried first, answered a steam table
+  sent just before it "cancelled before it began": shutdown now waits,
+  and a client cancels what it no longer wants. A report's pretty JSON
+  over several lines broke the lines framing (`compact`).
+- **Not cancellable once begun** (`docs/deferred.md`): a fit, a steam
+  table, a reactions' check and an envelope's critical points; each takes
+  milliseconds on the files measured. D14 asks a cancel flag of `flowsheet`
+  and `study` alone, so no decision moves.
+- **Found besides,** by the planted mistakes' tests: a cancel inside a
+  block's Broyden on tears and specs together came back as
+  non-convergence, so the block went on to its nested retry, whose first
+  pass refused and whose history replaced the rows made (a stopped solve
+  now fails at once); and a study point that couldn't be made, or wasn't
+  reached for a stop, wasn't heard, so a run's progress fell short of its
+  total (every point is heard now).
+- **CI on steps 0–4's push** (`69ff6aa`, run 49628300702) failed both gcc
+  jobs on one Python test, `test_build.py`'s: each table
+  `flowsheet-format.md` documents has its builder method, and step 4's
+  `[diagram]` had none (step 4 ran no Python tests: the C API hadn't
+  changed). `Flowsheet.diagram("unit" | "stream", name, …)`, written last
+  as `write()` puts it, with a test that it loads and that a name the
+  flowsheet hasn't is refused; `docs/python.md`. Both tcc jobs passed.
+  `tools/python.vsh test`: 259 passed.
+- **Planted mistakes** 60: 39 caught, 20 after tests were added (the
+  watcher's history on a cancel and its pass count; a block's count from
+  1; two specs by Broyden; the trace's blank groups and "(no pass
+  finished)"; points heard failed or unreached; a warm point watched;
+  the envelope's stop through `main`; IF97 and a reactions' state through
+  the tools; shutdown's drain; progress's numbers and count; a document
+  that loaded once; a scaled SI unit; the stopped joint block, after its
+  fix), 1 explained: the study's ask before each point, which the solve
+  asks again before its first pass (a block with no tears makes one), so
+  removing it changes no outcome; it's kept to skip the point's remake.
 
 ### 6. Service documentation and parity
 

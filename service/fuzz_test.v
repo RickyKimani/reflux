@@ -13,7 +13,7 @@ import rand
 
 const fuzz_methods = ['initialize', 'shutdown', 'textDocument/didOpen', 'textDocument/didChange',
 	'textDocument/didClose', '$/cancelRequest', 'initialized', 'reflux/solve', '', 'x',
-	'textDocument/hover']
+	'textDocument/hover', 'reflux/study', 'reflux/water']
 
 fn pick[T](xs []T) T {
 	return xs[rand.intn(xs.len) or { 0 }]
@@ -84,6 +84,12 @@ fn plausible(method string, versions map[string]int) string {
 		}
 		'textDocument/didClose' {
 			'{"textDocument":{"uri":"${uri}"}}'
+		}
+		'reflux/solve', 'reflux/study' {
+			'{"textDocument":{"uri":"${uri}"},"workers":${rand.intn(3) or { 0 }}}'
+		}
+		'reflux/water' {
+			pick(['{"a":"T=450degC","b":"P=40bar"}', '{"a":1}'])
 		}
 		else {
 			random_object(0)
@@ -221,6 +227,8 @@ fn fuzz_session(framing Framing, n int) {
 	for m in f.feed(pending) {
 		s.receive(m)
 	}
+	// A run's answer is the worker's (step 5): every one given first.
+	s.drain()
 	for id in asked {
 		assert wire.answered[id] or { 0 } >= 1, 'request ${id} was never answered: ${texts[id] or { '' }}'
 	}

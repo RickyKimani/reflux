@@ -75,7 +75,10 @@ until = "gas.F = 60 mol/s"
 	code, out, err := quiet(['solve', file, '--json', json_path, '--trace'])
 	assert code == 0 && err == '', err
 	assert out.contains('  Spec vapour: unit.cooler.outlet_T = 219.76 K, where gas.F = 60 mol/s, to '), out
-	assert out.contains('The specs vapour, with mixer, cooler, drum, split, pump:
+	// The spec and the recycle's tear in one block, a column each, as it
+	// happens (M14 step 5).
+	assert out.contains('The loop of mixer, cooler, drum, split, pump, torn at recycle, with the specs vapour:
+    pass     recycle      vapour
 '), out
 	r := decode(json_path)!
 	assert r.specs.len == 1 && r.specs[0].vary == 'unit.cooler.outlet_T' && r.specs[0].unit == 'K'
@@ -212,13 +215,19 @@ fn test_the_processors() {
 	}
 }
 
-fn test_trace_prints_every_pass_after_the_table() {
+// --trace prints each pass as it's made (M14's D14), so before the table:
+// the report's trace, line for line.
+fn test_trace_prints_every_pass_as_it_happens() {
 	code, out, _ := quiet(['solve', reference, '--trace'])
 	assert code == 0
 	lines := out.all_after('The loop of mixer, cooler, drum, split, pump, torn at recycle:\n').split_into_lines()
 	assert lines[0].trim_space().starts_with('pass')
 	assert lines[1..5].map(it.trim_space().all_before(' ')) == ['1', '2', '3', '4']
-	assert out.index('Unit  ') or { -1 } < out.index('torn at recycle:\n') or { -1 }
+	assert out.index('torn at recycle:\n') or { -1 } < out.index('Unit  ') or { -1 }
+	json_path := scratch('traced.json')
+	quiet(['solve', reference, '--json', json_path])
+	r := decode(json_path)!
+	assert out.starts_with(r.trace())
 }
 
 fn test_a_file_that_does_not_load_exits_1_with_its_report() {
@@ -267,7 +276,7 @@ fn test_a_flowsheet_that_does_not_solve_exits_1_with_its_passes() {
 	// With --trace, the passes are on stdout and there's no hint.
 	code2, out2, err2 := quiet(['solve', slow, '--trace'])
 	assert code2 == 1 && !err2.contains('--trace')
-	assert out2 == r.trace() + '\n'
+	assert out2 == r.trace()
 }
 
 fn test_a_failing_unit_is_named() {
@@ -836,4 +845,46 @@ fn test_envelope_refusals() {
 	assert code1 == 1 && err1.contains("it can't be read"), err1
 	code3, out3, _ := quiet(['envelope', 'help'])
 	assert code3 == 0 && out3.contains('reflux envelope FILE --binary A B')
+}
+
+// reflux serve's tools (M14 step 5) answer each command's own JSON: the
+// steam table's and the envelope's byte for byte; the kinetics check's
+// findings as the command prints them.
+// StopNow stops at once.
+struct StopNow {}
+
+fn (mut s StopNow) stop() bool {
+	return true
+}
+
+fn test_the_services_tools_are_the_commands() {
+	tools := ServeTools{}
+	water_json := scratch('water.json')
+	quiet(['water', 'T=450degC', 'P=40bar', '--json', water_json])
+	assert tools.water('T=450degC', 'P=40bar', false)! == os.read_file(water_json)!
+	quiet(['water', 'T=450degC', 'P=40bar', '--if97', '--json', water_json])
+	assert tools.water('T=450degC', 'P=40bar', true)! == os.read_file(water_json)!
+	tools.water('T=450degC', 'T=400degC', false) or {
+		assert err.msg().contains('T'), err.msg()
+	}
+	gas := os.join_path(m12_dir, 'lkp_gas.toml')
+	env_json := scratch('envelope.json')
+	quiet(['envelope', gas, '--json', env_json])
+	loaded := flowsheet.load(gas, makers: unit_makers())!
+	assert tools.envelope(loaded, gas, '', envelope.Unstopped{})! == os.read_file(env_json)!
+	// The service's cancel reaches the trace.
+	if _ := tools.envelope(loaded, gas, '', StopNow{}) {
+		assert false, 'not stopped'
+	} else {
+		assert envelope.is_cancelled(err), err.msg()
+	}
+	file := os.join_path(kinetics_dir, 'xu_froment.toml')
+	state := ['900 K', '15 bar', 'CH4=0.2', 'H2O=0.45', 'H2=0.2', 'CO=0.1', 'CO2=0.05']
+	mut args := ['kinetics', 'check', file]
+	args << state
+	_, out, _ := quiet(args)
+	k := json2.decode[json2.Any](tools.kinetics(os.read_file(file)!, file, state)!)!.as_map()
+	findings := k['findings']!.as_array().map(it.as_map())
+	assert k['reactions']!.int() == 3 && k['rates']!.int() == 3
+	assert findings.map('${it['severity']!.str()}: ${it['message']!.str()}') == out.trim_space().split_into_lines()[1..]
 }

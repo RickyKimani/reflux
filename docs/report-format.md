@@ -367,7 +367,7 @@ models' residual enthalpies' difference (both share the ideal gas).
 
 | Key | |
 |---|---|
-| `kind` | `"bad_file"`, `"bad_flowsheet"`, `"bad_specification"`, `"flash_failed"`, `"no_convergence"`, `"unbalanced"`, `"reaction_failed"` (a reactor's equilibrium, integration or Newton), `"spec_not_met"` (a spec's target out of reach of its bounds, or not met), `"column_failed"` (a column's solve, saying how far it got) or `"unit_failed"` (a `python` unit's class raised, its traceback the reason, or gave an outlet it can't use), and `"other"` for anything else. |
+| `kind` | `"bad_file"`, `"bad_flowsheet"`, `"bad_specification"`, `"flash_failed"`, `"no_convergence"`, `"unbalanced"`, `"reaction_failed"` (a reactor's equilibrium, integration or Newton), `"spec_not_met"` (a spec's target out of reach of its bounds, or not met), `"column_failed"` (a column's solve, saying how far it got) or `"unit_failed"` (a `python` unit's class raised, its traceback the reason, or gave an outlet it can't use), `"cancelled"` (stopped by `reflux serve`'s cancel, M14: only in the service's answer, never a report the command line writes, so the format stays 8), and `"other"` for anything else. |
 | `message` | All of it, as one line. |
 | `unit` | The unit at fault, or `""`. |
 | `reason` | Why, in words. |
@@ -396,7 +396,9 @@ has it.
 γ–φ fluid's model and its warnings, a stream table, and each unit's duty and
 work, in K, bar, mol/s, kg/s, kJ/mol
 and kW, to 5 significant figures. `--trace` adds every pass of every loop,
-and each spec's residual at every evaluation. These are for reading, and
+and each spec's residual at every evaluation, printed as each is made
+(M14 step 5), before the table; a block whose tears and specs are solved
+together is one table, a column each. These are for reading, and
 their layout may change. The JSON is for programs.
 
 ## Failures

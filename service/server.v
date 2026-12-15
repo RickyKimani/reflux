@@ -9,8 +9,8 @@ import sync
 
 // The server: `reflux serve`'s state and its dispatch (M14 step 1). It
 // reads messages, answers requests, and keeps the open documents. What it
-// writes goes through one Sink, behind a lock, since step 5's worker writes
-// too.
+// writes goes through one Sink, behind a lock, since the worker writes too
+// (step 5): a run's progress and its answer.
 
 // Writer is where framed messages go: stdout when serving, a recorder in
 // the tests.
@@ -66,6 +66,9 @@ pub:
 	// db is the component data, if the caller has it open; else it's opened
 	// at the first check, once a session.
 	db ?components.Database
+	// tools are main's runs: envelopes, binary diagrams, steam tables and
+	// kinetics checks (step 5).
+	tools Tools = NoTools{}
 }
 
 // Server is one session's state.
@@ -89,6 +92,12 @@ mut:
 	units UnitSet
 	// compounds are the data root's, for reflux/compounds, read once.
 	compounds []Compound
+	// The runs (step 5): main's tools, the worker's queue, whether it has
+	// started, and the runs not yet answered, for $/cancelRequest.
+	tools   Tools     = NoTools{}
+	jobs    chan &Job = chan &Job{cap: 256}
+	working bool
+	runs    &Runs = &Runs{}
 pub mut:
 	// exited and exit_code are set by the exit notification: 0 after a
 	// shutdown, 1 without one, as LSP says.
@@ -106,6 +115,7 @@ pub fn new_server(mut w Writer, params ServerParams) &Server {
 		diagnosing: params.diagnose
 		makers:     params.makers
 		db:         params.db
+		tools:      params.tools
 	}
 }
 
@@ -155,7 +165,9 @@ pub fn (mut s Server) handle(text string) {
 		s.out.send(error_response(id, code, err.msg()))
 		return
 	}
-	if m.is_request() {
+	if m.is_request() && m.method in run_methods {
+		s.enqueue(m)
+	} else if m.is_request() {
 		answer := s.request(m) or {
 			code := if err is RpcError { err.code } else { request_failed }
 			s.out.send(error_response(m.id, code, err.msg()))
@@ -190,6 +202,9 @@ fn (mut s Server) request(m Message) !string {
 	}
 	return match m.method {
 		'shutdown' {
+			// Every run asked for is answered first (step 5): a client cancels
+			// what it no longer wants.
+			s.drain()
 			s.shut_down = true
 			'null'
 		}
@@ -251,8 +266,7 @@ fn (mut s Server) notified(m Message) ! {
 			s.did_close(m.params)!
 		}
 		'$/cancelRequest' {
-			// Every request in step 1 is answered before the next is read, so
-			// there's nothing in flight to cancel (step 5's runs are).
+			s.cancel_request(m.params)!
 		}
 		else {
 			// LSP: a $/ notification the server doesn't know is ignored; so is
@@ -449,7 +463,9 @@ const methods = ['initialize', 'shutdown', 'exit', 'initialized', 'textDocument/
 	'textDocument/didChange', 'textDocument/didClose', '$/cancelRequest',
 	'textDocument/semanticTokens/full', 'textDocument/hover', 'textDocument/completion',
 	'textDocument/definition', 'textDocument/references', 'textDocument/documentSymbol',
-	'reflux/compounds', 'reflux/model', 'reflux/reaction', 'reflux/edit']
+	'reflux/compounds', 'reflux/model', 'reflux/reaction', 'reflux/edit', 'reflux/solve', 'reflux/study',
+	'reflux/optimize', 'reflux/fit', 'reflux/envelope', 'reflux/binary', 'reflux/water',
+	'reflux/kinetics']
 
 fn hint(method string) string {
 	close := quantity.closest(method, methods)

@@ -4660,6 +4660,40 @@ end's cell, all whole numbers within 100,000 of 0. Load reads it after the
 units, refusing a name the flowsheet doesn't have and a free end on a
 stream between two units; `write` puts it last, one table a block or line.
 
+**Runs.** `reflux/solve`, `study`, `optimize`, `fit`, `envelope`,
+`binary`, `water` and `kinetics` run on one worker thread, so the reader
+keeps reading (D14). The reader takes what a run needs (a document's
+`Loaded` from its current, clean check; its text for a fit or reactions;
+the unit set) and queues it; the worker answers in order, through the same
+locked sink. A run answers `{report, tables}`: the report is the command
+line's own JSON, made one line by dropping the whitespace outside its
+strings (its numbers' text untouched), and each table a run's numbers in
+the session's unit set, a column converted where its SI unit is one of the
+set's eight dimensions, else left SI. `envelope`, `binary`, `water` and
+`kinetics` are `main`'s code, which the service can't import: `main`
+gives them as `service.Tools`, as it gives the unit makers. Shutdown
+answers every run first.
+
+**Watching and stopping.** A solve takes a `flowsheet.Watcher`: told as
+a block with tears or specs begins (its units, tears and specs), at each
+evaluation the history keeps (its row of tears' changes, its row of specs'
+residuals, or both when Broyden takes them together), and as the block
+ends; and asked before every pass whether to stop, which fails the solve
+`.cancelled` with its history so far. The solve reads nothing else from
+it, so the bits are the same watched or not. A study's `study.Watcher`
+hears every point once, solved, failed or not reached, from whichever
+worker had it (so a run's progress reaches its total), and is asked before
+each point and each pass of its solve; the points it didn't solve are
+failed and `cancelled`. An optimisation stops at its next solve; an
+envelope or a binary diagram at its trace's next point (`envelope.Stops`,
+asked in `Curve.accept`), refused as cancelled. The service's `Progress`
+is all of these over one `Flag`, set by `$/cancelRequest` (behind a mutex,
+since the worker reads it), and sends `reflux/progress`; a cancelled run
+answers LSP's RequestCancelled, −32800, with what it had done as its
+data, and a queued one answers so without beginning. `--trace` is
+`flowsheet.Tracing`, the same watcher printing `Report.trace`'s rows as
+they're made.
+
 ## Performance
 
 These notes respond to the slow solves and slow sensitivity runs in DWSIM.
