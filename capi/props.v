@@ -5,6 +5,7 @@ module capi
 // and the others are as they'd be alone (D7). Each point is the V API's
 // answer, divided by the moles where it's extensive, so that a V program
 // calling the V API gets the same bits (criterion 3).
+import envelope
 import math
 import numeric
 import thermo
@@ -259,16 +260,15 @@ fn check_points(n i64, arrays []voidptr, names []string) !Points {
 	return Points{n}
 }
 
-// pure_model is a cubic's j'th compound alone, with its own α, or a pure
-// fluid's own model (IAPWS-95's): what its vapour pressure is computed from.
+// pure_model is a cubic's j'th compound alone, with its own α, a pure
+// fluid's own model (IAPWS-95's), or any other model's j'th compound with
+// the others absent (M12 step 14: CPA, PC-SAFT, a cubic with an EoS/Gᴱ
+// rule): what its vapour pressure is computed from.
 fn pure_model(m thermo.Model, j int) !thermo.Model {
 	if m is thermo.Cubic {
 		return thermo.new_cubic(m.kind, [m.comps[j]], alphas: [m.alphas[j]])!
 	}
-	if m.components().len == 1 {
-		return m
-	}
-	return error('vapour pressure is for a pure fluid or a cubic equation of state')
+	return thermo.pure_of(m, j)!
 }
 
 // saturation is one point of reflux_psat: the j'th compound's vapour
@@ -287,9 +287,16 @@ fn saturation(m thermo.PhaseModel, pure ?thermo.Model, j int, t f64) !f64 {
 	}
 	alone := pure or { return point_error(point_bad_input, 'no model of ${c.name} alone') }
 	// saturation_pressure returns only once it has converged on finite
-	// volumes, so its answer is always finite.
+	// volumes, so its answer is always finite. Where its successive
+	// substitution fails, near Tc above all (M10a's step 3), the envelope's
+	// Newton on both volumes from the model's own critical point answers
+	// (M12 step 14); so every answer it gave before keeps its bits.
 	return thermo.saturation_pressure(alone, t) or {
-		return point_error(point_no_convergence, err.msg())
+		first := err.msg()
+		sat := envelope.saturation_pressure(alone, t) or {
+			return point_error(point_no_convergence, '${first}; and from the critical point: ${err.msg()}')
+		}
+		return sat.p
 	}
 }
 

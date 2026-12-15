@@ -478,6 +478,12 @@ dhf := ig.dhf or { 0.0 }                 // a value either way
   `fluid(dhf ?f64, s0 ?f64)` (M5a) is called `fluid(-241814.0, 188.724)`
   where the data has water's formation values, and could be `fluid(none,
   none)` where it hasn't. Probed under tcc and gcc.
+- **An Option field of interface type refuses a pointer.** With
+  `struct Holder { shape ?Shape }` and `m := &Sq{2.0}`, `Holder{shape: m}`
+  is "cannot assign a pointer to option struct field", though a plain
+  `Shape` field takes `m` as Go's interface would. Convert first:
+  `Holder{shape: Shape(m)}`. M12's `eos/flash_test.v` keeps a fluid's
+  `helm ?thermo.Model` so (probed, M12 step 5).
 - **An Option of an interface works as a field**, `m ?thermo.Model`, set
   from a plain value and read with `m := s.m or { … }`, where Go would use
   a nil interface. `flash.StepBack` (M5a) holds the model a search may ask
@@ -647,8 +653,30 @@ if _ := qp(p) {
   `proto_solve` in
   [spike/python_units/proto/proto.v](../spike/python_units/proto/proto.v),
   M10b step 0).
+- **Never turn a Result into an Option with `o = f() or { none }`.** Go
+  has no such step; in V 0.5.2 it compiles only as an assignment to an
+  existing `?T` (`x := f() or { none }` is refused: "must provide a value
+  of type"), and then it's wrong. When `f` fails, `o` holds an empty error,
+  not `none`: `o or { g()! }` then returns that error from the function
+  instead of running its block, and the error's `msg()` panics, "interface
+  method IError.msg not implemented" (its `type_name()` is `''`). For an
+  `int` the C doesn't compile at all. Write `if v := f() { o = v }`.
+  Found in M12 step 14: `flash`'s stability test, whose extrapolated trial
+  had no state on CPA, made a PT flash fail with that error, and Python
+  exit with no traceback. Probed in a 25-line program, tcc and gcc alike.
 
 ---
+
+**A Result isn't a value you can hold.** Go's `(T, error)` pair can sit in
+a map or a slice; V's `!T` can't. Probed (M12 step 6): a map literal
+`{'case': ge_cubic(...)}` of calls returning `!GeCubic` is a compile error
+at every entry, "should have either an `or {}` block, or `!` at the end".
+To test many calls that should each fail, hold the calls, not their
+results: [mixing/ge_cubic_test.v](../mixing/ge_cubic_test.v)'s `Try`
+struct has a name and a `fn () !GeCubic`, each a closure capturing what it
+needs (`fn [srk, nrtl] () !GeCubic { return ge_cubic(srk, nrtl, .hv) }`),
+and the loop runs `if m := tr.make() { … } else { … }`. Closures are fine
+in a test; it's per-flash code that mustn't make them (§3).
 
 ## 5. Interfaces vs sum types
 
@@ -1195,6 +1223,16 @@ To find where a fuzz hangs, have it print each call to stderr before making
 it, and build the test as a program (`v -o fz.exe capi/fuzz_test.v`): `v
 test` keeps a test's output until it ends.
 
+**An array of arrays can't break its lines before a decimal** (M12 step
+12). V 0.5.2's `toml` refuses an inner array that begins after a newline
+inside its outer array if it holds a number with a decimal point: `a = [\n
+[0.5],\n]` and `a = [[1], \n[0.5]]` give "expected token "comma" but found
+"period"", where `a = [[1, 2, 0.5], [3, 4, 1.5]]` on one line, `[\n [1e3],\n]`,
+`[\n 0.5,\n 1.5,\n]` and `[\n { b = 0.5 },\n]` all read (a probe of each).
+Python's `tomllib` reads them all, so a generator's file can be valid TOML
+that reflux can't read: `data/parameters/psrk.toml` writes its interactions
+as `[[interactions]]` tables with named keys, which read the same in both.
+
 **A library's TOML tree has line numbers.** `toml.parse_text(text)!.ast.table` is
 a tree of `ast.Value`, and its leaves keep `pos.line_nr`, where `doc.value(...)`
 keeps nothing. Strings in it are decoded, so writing one back means escaping it
@@ -1264,6 +1302,17 @@ padding. Right-align is `'${s:8}'` and left-align is `'${s:-8}'`.
   local in `capi` named `inputs`, like a function of that test's, is a
   notice there ("variable `inputs` shadows a function declaration"), which
   the checks don't allow (M10b's bundle B; now `plan_index` and `chosen`).
+  The other side of it: one test file can't use another's helpers. A
+  `helper()` in `a_test.v` is "unknown function: helper" in `b_test.v` of
+  the same module, where Go's test files share a package. So M12's
+  `eos/flash_test.v` builds its own fluids rather than call
+  `pcsaft_test.v`'s (probed, M12 step 5).
+- **`-prod` drops asserts.** `v -cc gcc -prod test` builds a test with
+  every `assert` compiled out: a test whose `assert 1 == 2` fails under a
+  plain build passes, reporting "0 asserts". Go's `go test` has no such
+  mode. For a long test that needs gcc's speed, build with
+  `-cc gcc -cflags -O2`, which keeps them (probed, M12 step 5; found when
+  `eos/flash_test.v`'s sweep "passed" with 0 asserts).
 - `math.tolerance(a, b, tol)` is the relative-or-absolute float compare.
 - **An expensive fixture, computed once.** A `const` whose value is a
   function call is evaluated when the program starts, so every test function
@@ -1919,6 +1968,15 @@ module cache. Only the fallback compiler builds it, slowly, and it files a
 report (above). [tools/check.vsh](../tools/check.vsh) sets its job count
 to a constant instead. `v vet` wouldn't have warned about either this or
 `a + b` on arrays: it checks style, not types, so build what you change.
+
+**`v -check` type-checks without building,** as `go vet` does with types
+or `go build` with no output: `v -W -check tools/check.vsh` scans, parses
+and checks every function, makes no C and runs nothing. That last part
+matters for a `.vsh`, which a plain build would also run. It takes about
+0.8 s here. A probe, `x := 3` then `y := x + "a"`, failed with
+"operator `+` cannot concatenate `int` and `string`", exit 1.
+[tools/affected.vsh](../tools/affected.vsh) runs it on changed scripts and
+`tools/` programs, which no test compiles (M12 step 0).
 
 **Double-quoted strings interpolate too.** `'${x}'` and `"${x}"` are the
 same in V, unlike Go's `"..."` and backquoted raw strings. A script that

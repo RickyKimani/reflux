@@ -19,7 +19,7 @@ import transport
 // (D14); and 7, M10b's (its D11), which the Python package writes, and which
 // adds its `python` unit from M10b step 7. A later one comes with a
 // migration.
-const file_formats = [1, 2, 3, 4, 5, 6, 7]
+const file_formats = [1, 2, 3, 4, 5, 6, 7, 8]
 
 // How deep arrays and inline tables may nest. No flowsheet goes past 2, and
 // V's parser recurses, so it's what stops a file overflowing the stack.
@@ -129,7 +129,9 @@ pub fn load_text(text string, params LoadParams) !Loaded {
 	}
 	given := top.integer('format')!
 	if given !in file_formats.map(i64(it)) {
-		return top.fail('format', 'this reflux reads format 1, 2, 3, 4, 5, 6 or 7, not ${given}', [])
+		formats := file_formats.map(it.str())
+		return top.fail('format', 'this reflux reads format ${formats[..formats.len - 1].join(', ')} or ${formats.last()}, not ${given}',
+			[])
 	}
 	mut names := top.child('components')!
 	component_names := names.strings('names')!
@@ -561,6 +563,19 @@ const liquid_models = {
 // read_model builds the fluid from [model]: an equation of state, or in
 // format 4 a γ–φ fluid, whose liquid is an activity model (D12).
 fn read_model(mut s Section, db components.Database, names []string, names_line int, format int) !Modelled {
+	if s.has('mixing') {
+		return read_ge_cubic(mut s, db, names, names_line, format)
+	}
+	if s.has('equation') && format >= 8 {
+		eq := s.text('equation')!
+		if eq in eos_models {
+			return read_eos_model(mut s, db, names, names_line, format, eq)
+		}
+		if eq in equations && s.has('liquid') {
+			return s.fail('liquid', 'a cubic with a liquid needs its mixing rule, mixing = "HV", "MHV1", "MHV2" or "WS"; a γ–φ fluid has no equation',
+				[])
+		}
+	}
 	if s.has('liquid') {
 		if format < 4 {
 			return s.fail('liquid', 'an activity model needs format 4 (M6), and this file is format ${format}',
@@ -581,9 +596,24 @@ fn read_model(mut s Section, db components.Database, names []string, names_line 
 	if equation in waters {
 		return read_water(mut s, db, names, names_line, format, equation)
 	}
+	if equation in eos_models {
+		return read_eos_model(mut s, db, names, names_line, format, equation)
+	}
+	for key in ['rule', 'eos_pairs'] {
+		if s.has(key) {
+			return s.fail(key, if key == 'rule' {
+				"rule is CPA's combining rule for cross association"
+			} else {
+				"eos_pairs are format 8's models' (LKP, CPA, PC-SAFT) and Wong–Sandler's"
+			}, [])
+		}
+	}
 	kind := equations[equation] or {
 		mut known := equations.keys()
 		known << waters.keys()
+		if format >= 8 {
+			known << eos_models
+		}
 		return s.fail('equation', 'no equation ${equation}', quantity.closest(equation, known))
 	}
 	mut opts := components.FluidOptions{
@@ -871,43 +901,7 @@ fn read_gamma_phi(mut s Section, db components.Database, names []string, names_l
 	}
 	// The parameters of a binary model's pair, as a file names them (D12).
 	keys := components.pair_parameters(liquid)
-	mut overrides := []components.PairOverride{}
-	if s.has('pairs') {
-		if keys.len == 0 {
-			return s.fail('pairs', "UNIFAC's parameters are its groups', from its table: pairs are NRTL's, UNIQUAC's and Wilson's",
-				[])
-		}
-		for mut t in s.tables('pairs')! {
-			a := t.text('a')!
-			b := t.text('b')!
-			for k, name in [a, b] {
-				if name !in names {
-					return t.fail(['a', 'b'][k], '${name} is not one of the components',
-						quantity.closest(name, names))
-				}
-			}
-			if a == b {
-				return t.fail('b', 'a pair is of two components, and this one is ${a} twice', [])
-			}
-			mut texts := []string{}
-			for key in keys {
-				text := t.text(key)!
-				what := match key {
-					'alpha' { 'α' }
-					'lambda_ab', 'lambda_ba' { 'Λ' }
-					else { 'τ' }
-				}
-				activity.plain(text, what) or { return t.fail(key, err.msg(), []) }
-				texts << text
-			}
-			t.finish()!
-			overrides << components.PairOverride{
-				a:     (db.find(a) or { return t.fail('a', err.msg(), []) }).ids.cas
-				b:     (db.find(b) or { return t.fail('b', err.msg(), []) }).ids.cas
-				texts: texts
-			}
-		}
-	}
+	overrides := read_liquid_pairs(mut s, db, names, keys)!
 	s.finish()!
 	setup := db.gamma_phi(names,
 		liquid:   liquid
@@ -939,6 +933,28 @@ fn read_gamma_phi(mut s Section, db components.Database, names []string, names_l
 // none (D13).
 fn gamma_phi_report(liquid string, vapour string, poynting bool, setup components.GammaPhiSetup, names []string, keys []string) ModelReport {
 	cas := setup.records.map(it.ids.cas)
+	pr := liquid_pairs_report(liquid, setup.pairs, setup.model.solvents.map(names[it]), keys)
+	return ModelReport{
+		liquid:   liquid
+		vapour:   vapour
+		poynting: poynting
+		solutes:  setup.solutes.map(names[cas.index(it)])
+		pairs:    pr.pairs
+		notes:    setup.notes
+		warnings: pr.warnings
+	}
+}
+
+// LiquidPairs are a binary activity model's pairs as the report gives them,
+// and a warning for each pair given none (D13).
+struct LiquidPairs {
+	pairs    []PairReport
+	warnings []string
+}
+
+// liquid_pairs_report reports each pair of a binary activity model with its
+// source, names[i] naming the model's ith compound.
+fn liquid_pairs_report(liquid string, uses []components.PairUse, names []string, keys []string) LiquidPairs {
 	bank := match liquid {
 		'NRTL' { 'nrtl.ipd' }
 		'UNIQUAC' { 'uniquac.ipd' }
@@ -946,9 +962,9 @@ fn gamma_phi_report(liquid string, vapour string, poynting bool, setup component
 	}
 	mut pairs := []PairReport{}
 	mut warnings := []string{}
-	for u in setup.pairs {
-		a := names[setup.model.solvents[u.i]]
-		b := names[setup.model.solvents[u.j]]
+	for u in uses {
+		a := names[u.i]
+		b := names[u.j]
 		source := match u.source {
 			.bank {
 				if l := u.listing {
@@ -981,15 +997,7 @@ fn gamma_phi_report(liquid string, vapour string, poynting bool, setup component
 			source:     source
 		}
 	}
-	return ModelReport{
-		liquid:   liquid
-		vapour:   vapour
-		poynting: poynting
-		solutes:  setup.solutes.map(names[cas.index(it)])
-		pairs:    pairs
-		notes:    setup.notes
-		warnings: warnings
-	}
+	return LiquidPairs{pairs, warnings}
 }
 
 fn read_alpha(mut s Section) !components.AlphaChoice {

@@ -19,8 +19,10 @@
 module main
 
 import components
+import envelope
 import flash
 import math
+import mixing
 import numeric
 import os
 import strings
@@ -44,6 +46,10 @@ struct FluidCase {
 	// States of the case's own, each T, P and z, for two liquids or three
 	// phases.
 	extra [][]f64
+	// A cubic's EoS/Gᴱ rule and its liquid model (M12): pairs are then the
+	// liquid's, overrides Wong–Sandler's kᵢⱼ.
+	mixing string
+	liquid string
 }
 
 const fluids = [
@@ -132,7 +138,64 @@ const fluids = [
 		poynting: true
 		henry:    ['methane']
 	},
+	// M12's (step 14): LKP, with no F(T, V, n), so no vapour pressure, TV
+	// or UV; CPA with a pair's k given; PC-SAFT; PSRK;
+	FluidCase{
+		equation: 'LKP'
+		names:    ['methane', 'ethane', 'propane']
+		alpha:    'equation'
+		kij:      true
+	},
+	FluidCase{
+		equation:  'CPA'
+		names:     ['water', 'methanol', 'n-hexane']
+		alpha:     'equation'
+		kij:       true
+		overrides: [['water', 'methanol']]
+		ks:        [-0.05]
+		extra:     [[298.15, 101325.0, 0.45, 0.15, 0.4]]
+	},
+	FluidCase{
+		equation: 'PC-SAFT'
+		names:    ['methane', 'n-butane']
+		alpha:    'equation'
+		kij:      true
+	},
+	FluidCase{
+		equation: 'PSRK'
+		names:    ['acetone', 'water']
+		alpha:    'equation'
+		kij:      true
+	},
+	// SRK with MHV2 on NRTL, a pair given; PR with Wong–Sandler on UNIQUAC,
+	// its kᵢⱼ given.
+	FluidCase{
+		equation: 'SRK'
+		names:    ['acetone', 'methanol', 'water']
+		alpha:    'equation'
+		mixing:   'MHV2'
+		liquid:   'NRTL'
+		pairs:    [['acetone', 'water', '0.5 + 300 K / T', '1.2 + 150 K / T', '0.3']]
+	},
+	FluidCase{
+		equation:  'PR'
+		names:     ['acetone', 'water']
+		alpha:     'equation'
+		mixing:    'WS'
+		liquid:    'UNIQUAC'
+		overrides: [['acetone', 'water']]
+		ks:        [0.25]
+	},
 ]
+
+// M12's equations, by the names their setups give, and the EoS/Gᴱ rules.
+const eos_models = ['LKP', 'CPA', 'PC-SAFT', 'PSRK']
+const rules = {
+	'HV':   mixing.Rule.hv
+	'MHV1': .mhv1
+	'MHV2': .mhv2
+	'WS':   .ws
+}
 
 // γ–φ fluids' liquid models, by the names their setups give.
 const liquids = {
@@ -271,17 +334,25 @@ fn psat_point(f thermo.Fluid, j int, t f64) string {
 		}
 	} else {
 		m := f.helmholtz() or { panic(err) }
-		// A cubic's compound alone, with its α; a pure fluid's own model.
+		// A cubic's compound alone, with its α; a pure fluid's own model; any
+		// other model's compound alone (M12 step 14).
 		pure := if m is thermo.Cubic {
 			thermo.Model(thermo.new_cubic(m.kind, [m.comps[j]], alphas: [m.alphas[j]]) or {
 				panic(err)
 			})
 		} else {
-			m
+			thermo.pure_of(m, j) or { panic(err) }
 		}
+		// Where thermo's substitution fails, the envelope's Newton (M12
+		// step 14).
 		p = thermo.saturation_pressure(pure, t) or {
-			status = no_convergence
-			math.nan()
+			sat := envelope.saturation_pressure(pure, t) or {
+				status = no_convergence
+				envelope.Saturated{
+					p: math.nan()
+				}
+			}
+			sat.p
 		}
 	}
 	return '{"component": ${j}, "t": ${bits(t)}, "status": ${status}, "p": ${bits(p)}}'
@@ -401,6 +472,9 @@ fn build(db components.Database, fc FluidCase) !Built {
 	for name in fc.names {
 		cas << db.find(name)!.ids.cas
 	}
+	if fc.mixing != '' || fc.equation in eos_models {
+		return build_m12(db, fc, cas)!
+	}
 	if liquid := liquids[fc.equation] {
 		mut pairs := []components.PairOverride{}
 		for pr in fc.pairs {
@@ -458,6 +532,43 @@ fn build(db components.Database, fc FluidCase) !Built {
 	return Built{s.fluid, s.to_toml()!, s.transport()!}
 }
 
+// build_m12 is an M12 case's fluid, as reflux_fluid_new and
+// reflux_fluid_ge_cubic build it.
+fn build_m12(db components.Database, fc FluidCase, cas []string) !Built {
+	mut pairs := []components.EosPair{}
+	for i, pair in fc.overrides {
+		pairs << components.EosPair{
+			a: db.find(pair[0])!.ids.cas
+			b: db.find(pair[1])!.ids.cas
+			k: fc.ks[i].str()
+		}
+	}
+	s := if fc.mixing != '' {
+		mut liquid_pairs := []components.PairOverride{}
+		for pr in fc.pairs {
+			liquid_pairs << components.PairOverride{
+				a:     db.find(pr[0])!.ids.cas
+				b:     db.find(pr[1])!.ids.cas
+				texts: pr[2..]
+			}
+		}
+		db.ge_cubic(equations[fc.equation] or { return error('no cubic ${fc.equation}') },
+			rules[fc.mixing] or { return error('no rule ${fc.mixing}') }, cas,
+			liquid: liquids[fc.liquid] or { return error('no liquid ${fc.liquid}') }
+			pairs:  liquid_pairs
+			ws:     pairs
+		)!
+	} else {
+		match fc.equation {
+			'LKP' { db.lkp(cas, pairs: pairs)! }
+			'CPA' { db.cpa(cas, pairs: pairs)! }
+			'PC-SAFT' { db.pcsaft(cas, pairs: pairs)! }
+			else { db.psrk(cas)! }
+		}
+	}
+	return Built{s.fluid, s.to_toml()!, components.mixture(s.records)!}
+}
+
 // has_helmholtz is whether a fluid has F(T, V, n), which TV and UV need.
 fn has_helmholtz(f thermo.Fluid) bool {
 	_ := f.helmholtz() or { return false }
@@ -485,10 +596,11 @@ fn fluid_json(db components.Database, fc FluidCase) !string {
 	}
 	// A γ–φ fluid's compounds have no vapour pressure of the fluid's to
 	// give: reflux_psat refuses the call, which the Python tests hold.
+	// Nor has LKP, which has no F(T, V, n) and no line of its own.
 	mut psat := []string{}
 	gamma_phi := fc.equation in liquids
 	for j in 0 .. nc {
-		if gamma_phi {
+		if gamma_phi || (!has_helmholtz(f) && f.model !is thermo.Saturates) {
 			break
 		}
 		for t in [150.0, 250.0, 350.0, 450.0] {
@@ -563,6 +675,8 @@ fn fluid_json(db components.Database, fc FluidCase) !string {
 	fields << '"henry": [${fc.henry.map(quote(it)).join(', ')}]'
 	fields << '"ideal": ${fc.ideal}'
 	fields << '"pairs": [${fc.pairs.map('[' + it.map(quote(it)).join(', ') + ']').join(', ')}]'
+	fields << '"mixing": ${quote(fc.mixing)}'
+	fields << '"liquid": ${quote(fc.liquid)}'
 	fields << '"setup": ${quote(b.text)}'
 	fields << '"props": [\n    ${props.join(',\n    ')}]'
 	fields << '"psat": [\n    ${psat.join(',\n    ')}]'
@@ -604,6 +718,77 @@ fn examples_json(db components.Database) !string {
 	return '{"bubble": [\n  ${bubble.join(',\n  ')}],\n "dew": [\n  ${dew.join(',\n  ')}],\n "map": [\n  ${grid.join(',\n  ')}]}'
 }
 
+// M12's exit script (python/examples/envelopes.py): the natural gas's dew
+// and bubble line by PR, LKP and PC-SAFT, from 1 bar; its critical points by
+// PR and PC-SAFT; acetone and methanol's T–x–y at 1 atm and water and
+// acetone's P–x–y at 330 K on SRK with MHV2 and NRTL; and water, methanol
+// and n-hexane's PT flash at 298.15 K and 1 atm by CPA, over feeds of
+// i, j and 10 − i − j mol, every one exact.
+fn m12_json(db components.Database) !string {
+	gas := gas_names.map(db.find(it)!.ids.cas)
+	mut lines := []string{}
+	mut criticals := []string{}
+	for name in ['PR', 'LKP', 'PC-SAFT'] {
+		m := match name {
+			'PR' { db.setup(.pr, gas)!.fluid }
+			'LKP' { db.lkp(gas)!.fluid }
+			else { db.pcsaft(gas)!.fluid }
+		}
+		e := envelope.envelope(m.model, gas_z)!
+		pts := e.line_points([]int{len: gas.len, init: index}, gas.len)
+		mut liquid := []f64{}
+		mut vapour := []f64{}
+		for p in pts {
+			liquid << p.liquid
+			vapour << p.vapour
+		}
+		mut cs := []f64{}
+		for c in e.crossings() {
+			cs << c.t
+			cs << c.p
+		}
+		lines << '${quote(name)}: {"t": ${bits_list(pts.map(it.t))}, "p": ${bits_list(pts.map(it.p))}, "liquid": ${bits_list(liquid)}, "vapour": ${bits_list(vapour)}, "metastable": [${pts.map(it.metastable.str()).join(', ')}], "criticals": ${bits_list(cs)}, "ended": ${quote(e.ended)}, "complete": ${e.complete}}'
+		if h := m.helmholtz() {
+			cps := envelope.critical_points_of(envelope.critical_points(h, gas_z)!)
+			criticals << '${quote(name)}: [${cps.map('{"t": ${bits(it.t)}, "p": ${bits(it.p)}, "v": ${bits(it.v)}, "stable": ${it.stable}}').join(', ')}]'
+		}
+	}
+	amw := ['acetone', 'methanol', 'water'].map(db.find(it)!.ids.cas)
+	mhv2 := db.ge_cubic(.srk, .mhv2, amw)!
+	names := mhv2.records.map(it.name)
+	mut diagrams := []string{}
+	for d in [
+		Diagram{0, 1, 'txy', 101325.0},
+		Diagram{2, 0, 'pxy', 330.0},
+	] {
+		b := envelope.binary_of(mhv2.fluid.model, d.a, d.b)!
+		bd := if d.kind == 'pxy' { envelope.pxy(b, d.at)! } else { envelope.txy(b, d.at)! }
+		mut branches := []string{}
+		for br in bd.branches_of([names[d.a], names[d.b]]) {
+			branches << '{"from": ${quote(br.from)}, "x": ${bits_list(br.points.map(it.x))}, "y": ${bits_list(br.points.map(it.y))}, "t": ${bits_list(br.points.map(it.t))}, "p": ${bits_list(br.points.map(it.p))}, "end": ${quote(br.end)}}'
+		}
+		az := bd.azeotropes_of().map('{"x": ${bits(it.x)}, "t": ${bits(it.t)}, "p": ${bits(it.p)}, "minimum_boiling": ${it.minimum_boiling}}')
+		diagrams << '{"a": ${d.a}, "b": ${d.b}, "kind": ${quote(d.kind)}, "at": ${bits(d.at)}, "branches": [${branches.join(', ')}], "azeotropes": [${az.join(', ')}]}'
+	}
+	cpa := db.cpa(['water', 'methanol', 'n-hexane'].map(db.find(it)!.ids.cas))!.fluid
+	mut lle := []string{}
+	for i in 1 .. 10 {
+		for j in 0 .. 11 - i {
+			lle << flash_point('pt', cpa, 298.15, 101325.0, [f64(i), f64(j), f64(10 - i - j)]).json
+		}
+	}
+	return '{"envelopes": {${lines.join(',\n  ')}},\n "critical_points": {${criticals.join(', ')}},\n "diagrams": [${diagrams.join(',\n  ')}],\n "lle": [\n  ${lle.join(',\n  ')}]}'
+}
+
+// Diagram is one of the exit script's binary diagrams: compounds a and b of
+// acetone, methanol and water, at a T (pxy) or P (txy).
+struct Diagram {
+	a    int
+	b    int
+	kind string
+	at   f64
+}
+
 fn main() {
 	if os.args.len != 2 {
 		eprintln('usage: capi_reference <file to write>')
@@ -629,8 +814,12 @@ fn main() {
 		eprintln('the exit script: ${err.msg()}')
 		exit(1)
 	}
+	m12 := m12_json(db) or {
+		eprintln("M12's exit script: ${err.msg()}")
+		exit(1)
+	}
 	how := $if prod { 'prod' } $else { 'debug' }
-	text := '{"built": ${quote(how)}, "fluids": [\n${parts.join(',\n')}\n], "compounds": {${compounds.join(', ')}},\n"examples": ${examples}}\n'
+	text := '{"built": ${quote(how)}, "fluids": [\n${parts.join(',\n')}\n], "compounds": {${compounds.join(', ')}},\n"examples": ${examples},\n"m12": ${m12}}\n'
 	os.write_file(os.args[1], text) or {
 		eprintln(err.msg())
 		exit(1)

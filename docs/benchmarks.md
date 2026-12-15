@@ -305,3 +305,31 @@ Each solve's report is made, copied out and parsed into a `Solution`, profile an
 | As a `reflux.Unit` doing its work | 27.2 ms |
 
 The Python cooler is called 4 times a solve, and gives the same streams, bit for bit, 10.2 µs a call inside its `calculate`. A whole solve can't resolve a call's cost beyond that: the two medians differ by 590 µs a solve, and the heater's own solves' middle half spans 3.36 ms. M10b's step 0 timed the crossing alone, 3.8 µs a call.
+
+## M12 models: PT flashes and envelopes
+
+M12 step 17, exit criterion 12: a natural gas (nitrogen 0.02, methane 0.85, ethane 0.07, propane 0.04, n-butane 0.02) by Peng–Robinson, Lee–Kesler–Plöcker and PC-SAFT, in reflux, DWSIM 9.0.5.0's same packages at their defaults on its own constants, and FeOS 0.11.0 on reflux's parameters. `tools/gen_m12_bench.py` writes `testdata/m12_bench.json` on AMD Ryzen 5 PRO 3500U w/ Radeon Vega Mobile Gfx, Windows-11-10.0.26300-SP0, on 2026-12-14, reflux built with gcc. A PT flash is at 200 K and 3 MPa, 220 K and 4 MPa, and 180 K and 1 MPa, each two-phase. An envelope is reflux's dew line traced through the critical point to the bubble line's end (`envelope.envelope`), DWSIM's `DW_ReturnPhaseEnvelope`, and FeOS's dew and bubble point lines of 100 points each. Each time is the median of its rounds, per call; reflux ran before the others and again after, and the faster is shown.
+
+| | reflux | DWSIM | FeOS | DWSIM over reflux | FeOS over reflux |
+|---|---|---|---|---|---|
+| PR, PT flash | 588 µs | 964 µs | 1.01 ms | 1.6 | 1.7 |
+| LKP, PT flash | 5.56 ms | 32.7 ms | — | 5.9 | — |
+| PC-SAFT, PT flash | 10.3 ms | 1.43 s | 1.48 ms | 140 | 0.14 |
+| PR, envelope | 58.8 ms | 6.55 s | 279 ms | 110 | 4.7 |
+| LKP, envelope | 339 ms | 166 s | — | 490 | — |
+| PC-SAFT, envelope | 655 ms | — | 194 ms | — | 0.30 |
+| CPA, PT flash (water–methanol at 1 atm) | 17.4 ms | — | — | — | — |
+| PSRK, PT flash (CO₂–methanol) | 739 µs | — | — | — | — |
+
+DWSIM 9.0.5.0 has no CPA or PSRK package and FeOS neither model, so those two rows are reflux's alone. FeOS has no Lee–Kesler–Plöcker.
+
+| ln φ at 250 K and 5 MPa | reflux, F and its first derivatives | teqp 0.23.1, ln φ from Python | teqp over reflux |
+|---|---|---|---|
+| PR | 0.695 µs | 15.3 µs | 22 |
+| PC-SAFT | 8.09 µs | 22.4 µs | 2.8 |
+
+teqp has no flash: its call is `get_fugacity_coefficients` at reflux's vapour volume, from Python, against reflux's `residual` in V, which gives F, ∂F/∂V, ∂F/∂T and ∂F/∂nᵢ (ln φᵢ is ∂F/∂nᵢ − ln Z). A teqp call's time is mostly Python's.
+
+Each program solved the same problems: FeOS's vapour fractions differ from reflux's by at most PR 2.7e-05, PC-SAFT 2.9e-10 (its PR's Ωa and Ωb are its own), DWSIM's by PR 3.5e-05, LKP 0.0034, PC-SAFT 0.0062 (its own constants and kᵢⱼ, M3 and M12 step 16). The envelopes aren't the same work: FeOS's two lines stop short of the critical point (its cricondentherm, a sample, within 0.001 K of reflux's on PC-SAFT; its cricondenbar 1 MPa low), and DWSIM's steps T and P by flashes from 1 atm, its PR dew line running away past the cricondentherm (23.3 K high), its LKP lines ending at points off the envelope, and its PC-SAFT package refusing (it can't give P from T and V).
+
+Criterion 12's target holds: each of reflux's PT flashes is faster than DWSIM's same package's. FeOS's PC-SAFT flash is faster than reflux's, 6.9 times: reflux's PC-SAFT flash takes 17 times its PR flash on the same states, where F itself costs 12 times PR's.

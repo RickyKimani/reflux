@@ -5,6 +5,7 @@ module capi
 // no phase, and leaves the others as they'd be alone; and the call itself
 // fails only for what's wrong with it as a whole.
 import components
+import envelope
 import math
 import thermo
 import water.if97
@@ -272,10 +273,16 @@ fn test_vapour_pressure_is_each_compounds_own() {
 	assert why == 'Methane: T = 300.0 K is at or above its Tc, 190.56 K, so it has no vapour pressure'
 	_, _, _, why2 := psat_of(fl, 1, [math.nan()])
 	assert why2 == 'T = nan K: a temperature must be finite and above 0'
-	// At Tc itself there's none; and thermo's successive substitution doesn't
-	// converge for n-butane at 10 K, where Psat is around 1e-116 Pa.
-	_, _, at_tc, _ := psat_of(fl, 0, [m.comps[0].tc, 10.0])
-	assert at_tc == [point_supercritical, point_no_convergence]
+	// At Tc itself there's none. thermo's successive substitution doesn't
+	// converge for n-butane at 10 K, where Psat is around 1e-116 Pa: since
+	// M12 step 14 the envelope's Newton on both volumes answers there.
+	_, cold, at_tc, _ := psat_of(fl, 0, [m.comps[0].tc, 10.0])
+	assert at_tc == [point_supercritical, point_ok]
+	butane := thermo.new_cubic(.pr, [m.comps[0]], alphas: [m.alphas[0]])!
+	thermo.saturation_pressure(butane, 10.0) or {
+		assert cold[1] == envelope.saturation_pressure(butane, 10.0)!.p
+		assert cold[1] > 0.0 && cold[1] < 1e-100, '${cold[1]}'
+	}
 	// n-butane's α is Mathias–Copeman's, so its Psat isn't Soave's.
 	_, mc, _, _ := psat_of(fl, 0, [300.0])
 	assert mc[0] != thermo.saturation_pressure(thermo.new_cubic(.pr, [m.comps[0]])!, 300.0)!

@@ -66,7 +66,7 @@ def test_its_flowsheet_is_reference_toml(script):
     text = script["fs"].to_toml()
     path = ROOT / "testdata" / "flowsheets" / "reference.toml"
     built, file = tomllib.loads(text), tomllib.loads(path.read_text(encoding="utf-8"))
-    assert built.pop("format") == 7 and file.pop("format") == 1
+    assert built.pop("format") == 8 and file.pop("format") == 1
     assert built == file
     with reflux.read(path) as f:
         assert {k: (i.value, i.unit) for k, i in f.inputs().items()} == \

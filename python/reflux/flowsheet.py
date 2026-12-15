@@ -32,8 +32,9 @@ from .results import FitResult, Input, OptimizeResult, Solution, Streams, StudyR
 __all__ = ["FORMAT", "Flowsheet", "LoadError", "SolveError", "fit", "read", "read_text"]
 
 # The format a Flowsheet writes (D11): format 6's tables and the `python`
-# unit (M10b step 7).
-FORMAT = 7
+# unit (M10b step 7), and format 8's equations of state and mixing rules
+# (M12 step 14).
+FORMAT = 8
 
 
 class LoadError(_native.FlowsheetError):

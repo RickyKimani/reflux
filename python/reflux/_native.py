@@ -25,6 +25,11 @@ BUSY = -7
 
 # Equations of state and α functions, as reflux.h numbers them.
 EQUATIONS = {"VDW": 0, "RK": 1, "SRK": 2, "PR": 3, "IAPWS-95": 4, "IF97": 5}
+# M12's, built from data/parameters/: their pairs are their files', kij 1.
+EOS = {"LKP": 6, "CPA": 7, "PC-SAFT": 8, "PSRK": 9}
+# A cubic's EoS/Gᴱ mixing rules (M12), and a binary diagram's kinds.
+RULES = {"HV": 0, "MHV1": 1, "MHV2": 2, "WS": 3}
+PXY, TXY = 0, 1
 ALPHAS = {"equation": 0, "mathias_copeman": 1}
 
 # A γ–φ fluid's liquid models, and its ideal-gas vapour (ABI 2).
@@ -60,6 +65,7 @@ TRANSPORT_VALUES = ("viscosity", "conductivity", "surface_tension")
 
 _i32, _i64, _f64 = ctypes.c_int32, ctypes.c_int64, ctypes.c_double
 _doubles = ctypes.POINTER(_f64)
+doubles_type = _doubles
 _ints = ctypes.POINTER(_i32)
 _text = ctypes.c_char_p
 _texts = ctypes.POINTER(ctypes.c_char_p)
@@ -87,6 +93,13 @@ FUNCTIONS = {
                                       _i32, _texts, _texts, _texts, _i32, ctypes.POINTER(_i64),
                                       *_err]),
     "reflux_fluid_setup": (_i32, [_i64, *_out, *_err]),
+    # M12's.
+    "reflux_fluid_ge_cubic": (_i32, [_i64, _i32, _i32, _i32, _texts, _i32, _i32, _i32, _texts,
+                                     _texts, _texts, _i32, _texts, _texts, _doubles, _i32,
+                                     ctypes.POINTER(_i64), *_err]),
+    "reflux_envelope": (_i32, [_i64, _doubles, _f64, _f64, *_out, *_err]),
+    "reflux_critical_points": (_i32, [_i64, _doubles, *_out, *_err]),
+    "reflux_binary_diagram": (_i32, [_i64, _i32, _i32, _i32, _f64, *_out, *_err]),
     "reflux_props": (_i32, [_i64, _i32, _i64, _doubles, _i64, _doubles, _i64, _doubles, _i64,
                             _doubles, _doubles, _ints, _ints, *_err]),
     "reflux_psat": (_i32, [_i64, _i32, _i64, _doubles, _doubles, _ints, *_err]),

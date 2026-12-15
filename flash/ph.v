@@ -229,9 +229,26 @@ fn (g EnergyGap) at(t f64) !f64 {
 // sign, and returns the two temperatures either side.
 fn (s StateFlash) bracket(t0 f64) !(f64, f64, int) {
 	mut t := t0
-	f0 := s.residual(s.flash_at(t, false)!)
+	// Where the model has no state at the start, it moves up by a quarter
+	// at a time until it has (M12 step 15): half the feed's mean Tc is below
+	// LKP's Tr 0.3 of its pseudo-critical T for a heavy mixture (methane,
+	// propane and n-decane: 164.9 K against 181 K), and PC-SAFT's floor.
+	mut f0 := 0.0
+	mut moved := 0
+	for {
+		r := s.flash_at(t, false) or {
+			if moved < 12 && err is FlashError && err.kind == .no_volume_root {
+				t *= 1.25
+				moved++
+				continue
+			}
+			return err
+		}
+		f0 = s.residual(r)
+		break
+	}
 	if f0 == 0.0 {
-		return t, t, 1
+		return t, t, moved + 1
 	}
 	up := f0 < 0.0 // H or S too low: raise T
 	for k in 0 .. 60 {
@@ -239,7 +256,7 @@ fn (s StateFlash) bracket(t0 f64) !(f64, f64, int) {
 		// more.
 		next, fn_ := s.step_to(t, if up { t * 1.5 } else { t / 1.5 })!
 		if fn_ == 0.0 || (fn_ > 0.0) != (f0 > 0.0) {
-			return if up { t, next, k + 2 } else { next, t, k + 2 }
+			return if up { t, next, moved + k + 2 } else { next, t, moved + k + 2 }
 		}
 		t = next
 	}
@@ -287,6 +304,7 @@ fn (s StateFlash) search() !FlashResult {
 	f := EnergyGap{s}
 	coarse := numeric.brent(f, lo, hi, xtol: 1e-3 * lo, max_iter: s.params.max_steps)!
 	steps += coarse.evaluations
+	mut ends := [coarse.a, coarse.b]
 	mut r := s.flash_at(coarse.x, false)!
 	steps++
 	// One phase has nothing to verify: verification tests a split's phases.
@@ -307,6 +325,7 @@ fn (s StateFlash) search() !FlashResult {
 			max_iter: s.params.max_steps
 		)!
 		steps += fine.evaluations
+		ends = [fine.a, fine.b]
 		r = s.flash_at(fine.x, true)!
 		verified = true
 		steps++
@@ -330,6 +349,11 @@ fn (s StateFlash) search() !FlashResult {
 					return q
 				}
 			}
+		}
+		// A binary's three phases at one T, where H jumps (invariant.v).
+		a, b := math.min(ends[0], ends[1]), math.max(ends[0], ends[1])
+		if q := s.invariant(a, b, steps) {
+			return q
 		}
 		return fail(.no_convergence, '${s.what()}: stopped at ${r.t} K with the energy balance off by ${res} (etol ${s.params.etol})')
 	}

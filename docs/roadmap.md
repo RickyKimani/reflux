@@ -543,6 +543,17 @@ third-party FMI host.
 Lee–Kesler–Plöcker reproduces Lee and Kesler's published tables of Z and
 the departure functions; phase envelopes trace through the critical point.
 
+**M12 is done,** on its branch `m12-thermo`, for the release 0.10.0 once
+it merges (its D18). Its plan, with its decisions and the
+criterion-by-criterion exit review, is in [m12-plan.md](m12-plan.md). Two
+of the entry above changed in planning: Lee–Kesler–Plöcker is Lee and
+Kesler's (T, P) form, a phase model rather than an F(T, V, n) (its D5: the
+Helmholtz form teqp and TREND use is another model); and CPC and PRBS
+weren't needed, CPA and PC-SAFT covering associating fluids (its D1). Its
+envelopes, critical points and binary diagrams (E5) are traced by
+arc-length continuation (B7), and M10b's carried flash, water–1-butanol's
+PH flash at 1 atm, converges.
+
 ### M13 — Equation-oriented solving and dynamics
 - Every unit operation exposes residuals and Jacobian contributions (J1).
   This is why G1 units should be designed with residuals in mind from the
@@ -591,15 +602,16 @@ golden flowsheet; a dynamic flash drum step test matches a reference.
 | B4 Graphs | Tarjan SCC, tear selection, block-triangular ordering | none needed | M4 |
 | B5 ODE / DAE | RK45, Rosenbrock for stiff PFRs | CVODE, IDA | M9, M13 |
 | B6 Optimisation | SQP (Han and Powell) on a dual active-set QP (Goldfarb and Idnani) for small dense problems; Levenberg–Marquardt for least squares | IPOPT (large NLP) | M8 (done, in V), M13 (IPOPT) |
-| B7 Continuation / homotopy | arc-length continuation | none needed | M12 |
+| B7 Continuation / homotopy | arc-length continuation | none needed | M12 (done) |
 
 ### C — Thermodynamics and properties
 - C1 `Model` contract: second derivatives; caloric properties; ideal-gas
   part. **M1**
 - C2 Cubic family: Twu, Mathias–Copeman, Boston–Mathias extrapolation above
   Tc, Péneloux, PR78. **M1**
-- C3 Mixing rules: vdW1 (done) → Huron–Vidal, MHV1/2, PSRK, Wong–Sandler. **M12**
-- C4 Association and SAFT: CPA, PC-SAFT, CPC, PRBS. **M12**
+- C3 Mixing rules: vdW1 (done) → Huron–Vidal, MHV1/2, PSRK, Wong–Sandler. **M12** (done)
+- C4 Association and SAFT: CPA, PC-SAFT, CPC, PRBS. **M12** (done: CPA and
+  PC-SAFT; CPC and PRBS not needed)
 - C5 Activity models: Wilson, NRTL, UNIQUAC, UNIFAC; γ–φ. **M6** (done,
   with Henry's law and UNIFAC's LLE table)
 - C6 Reference equations: IAPWS-95 as a `Model` and IAPWS-IF97 natively
@@ -615,8 +627,8 @@ golden flowsheet; a dynamic flash drum step test matches a reference.
   flowsheet. This is what CAPE-OPEN exposes. **M4** for the phase model and
   data (a flowsheet file names its model, compounds and kᵢⱼ), M5b for
   transport, and M11 for a package CAPE-OPEN can see.
-- C10 Corresponding states: Lee–Kesler–Plöcker, through the `Model`
-  contract. **M12**
+- C10 Corresponding states: Lee–Kesler–Plöcker, as a `PhaseModel` (Lee
+  and Kesler's (T, P) form, M12's D5). **M12** (done)
 
 ### D — Component data
 - D1 Component records with identifiers and per-value provenance. **M2**
@@ -637,7 +649,7 @@ golden flowsheet; a dynamic flash drum step test matches a reference.
 - E3 PH, PS, TV, UV and vapour-fraction flashes; bubble and dew points. **M3**
 - E4 Three-phase and multiphase flash; free-water handling. **M6** (done:
   up to three phases for any model; free water as a phase like any other)
-- E5 Phase envelopes, critical points, azeotrope search. **M12**
+- E5 Phase envelopes, critical points, azeotrope search. **M12** (done)
 - E6 Chemical equilibrium by Gibbs minimisation. **M9** (done)
 
 ### F — Flowsheet core

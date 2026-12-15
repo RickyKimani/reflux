@@ -260,11 +260,11 @@ fn test_a_fluids_mistakes_are_refused() {
 	}
 	for m in [
 		Mistake{FluidArgs{
-			equation: 6
-		}, 'no equation 6: REFLUX_VDW (0), REFLUX_RK (1), REFLUX_SRK (2), REFLUX_PR (3), REFLUX_IAPWS95 (4) or REFLUX_IF97 (5)'},
+			equation: 10
+		}, 'no equation 10: REFLUX_VDW (0), REFLUX_RK (1), REFLUX_SRK (2), REFLUX_PR (3), REFLUX_IAPWS95 (4), REFLUX_IF97 (5), REFLUX_LKP (6), REFLUX_CPA (7), REFLUX_PCSAFT (8) or REFLUX_PSRK (9)'},
 		Mistake{FluidArgs{
 			equation: -1
-		}, 'no equation -1: REFLUX_VDW (0), REFLUX_RK (1), REFLUX_SRK (2), REFLUX_PR (3), REFLUX_IAPWS95 (4) or REFLUX_IF97 (5)'},
+		}, 'no equation -1: REFLUX_VDW (0), REFLUX_RK (1), REFLUX_SRK (2), REFLUX_PR (3), REFLUX_IAPWS95 (4), REFLUX_IF97 (5), REFLUX_LKP (6), REFLUX_CPA (7), REFLUX_PCSAFT (8) or REFLUX_PSRK (9)'},
 		// IAPWS-95 is water's alone, with neither α nor kᵢⱼ.
 		Mistake{FluidArgs{
 			equation: 4

@@ -23,11 +23,184 @@ Keep this section current: update it whenever a step is committed.
 - **M0 to M4, M10a, M9, M8, M6, M5a, M5b, M7 and M10b are done** and
   merged into `main` (PRs #1 to #8, #10, #11 with #12 for M5b, #14 for M7
   and #15 for M10b), with one fix after M6 (PR #9, below) and CI's
-  60-minute limit for every job (PR #13). What's next is the owner's to
-  choose.
+  60-minute limit for every job (PR #13). M12 is next, chosen on
+  2026-12-08 (below).
+- **M12 (advanced thermodynamics) is planned and approved:**
+  `docs/m12-plan.md`, drafted and approved as drafted on 2026-12-08, on
+  branch `m12-thermo` (from `main` at `42caf80`). One milestone, not split
+  (the owner's word), with related items grouped and as few full checks as
+  can be (the owner's word: 70–90 minutes each, and they load the laptop).
+  Criteria 1–14, decisions D1–D19, steps 0–18 in bundles A (0), B (1–5,
+  `eos`: LKP, association, CPA, PC-SAFT), C (6–7, `mixing`: HV, MHV1,
+  MHV2, WS, PSRK), D (8–11, `numeric.continuation` and `envelope`), E
+  (12–18, the wiring, references, v0.10.0). New modules until E (D2), so
+  one local full check, at E's end (D17).
+  - D5, approved, corrects the roadmap. Lee and Kesler interpolate Z at
+    the same (Tr, Pr), so LKP is a `PhaseModel`, not an F(T, V, n);
+    teqp's and TREND's Helmholtz form is a different model.
+  - **Bundle A (step 0) is done and committed** (2026-12-08; committed
+    with the plan on 2026-12-09). Its write-up is in the plan.
+    - `check.vsh` checks the tree's own top-level paths, never `.claude/`:
+      172 test files, not 459. `--list` prints them. Its time is measured
+      at bundle E's full check.
+    - `tools/affected.vsh` runs what a change since BASE can reach; the
+      new `affected` module decides. A change to `numeric` reaches 163 of
+      173 test files, a new module its own alone. Planted mistakes 17: 13
+      caught, 3 after tests were added, 1 whose code went.
+    - The spikes are in `spike/m12/`. LKP's two forms agree in a gas and
+      differ in a liquid by 1–10% in Z and 0.2–2.5 in ln φ; D5 kept,
+      approved on 2026-12-08. DWSIM's LKP is Lee and Kesler's form.
+    - Found: teqp's LKP has d₁ 0.155428e-4, from Plöcker's Table A-I,
+      which misprints Lee and Kesler's 0.155488e-4 (a report to make).
+    - PC-SAFT: thermo's solvers find the stable root at all 27,456 fluid
+      states of the 96 compounds. They miss only below 0.15–0.25 Tc, in
+      the solid. D6 is amended to a floor in T, no split, approved on
+      2026-12-08.
+    - Association: a warm X halves a liquid's Newton iterations.
+    - Data: FeOS's files (Apache-2.0), Clapeyron's CSVs (MIT) and thermo's
+      PSRK table (MIT). thermo's PSRK has no fugacities.
+    - ThermoC's `crit2` runs with DWSIM's folder as its working directory.
+    - The papers: the owner fetched 15 through his university
+      (2026-12-08; kept out of the repository), each table read from text
+      and image ("The papers" in step 0's write-up). Plöcker's kᵢⱼ are
+      Clapeyron's, all 142 (DWSIM's `lkp_ip.dat` differs in 13). Gross and
+      Sadowski's are FeOS's. CPA's come from the papers alone: Clapeyron's
+      CSVs match only water. PSRK is thermo's table but three values
+      rounded and CO–CH₄ (71.623 in 1991, 1.6233 in thermo and Clapeyron),
+      unsettled. D10 amended, approved on 2026-12-08: MHV2's q₂ is −0.0047.
+      Esper et al. 2023's supporting information (the owner's) is FeOS's
+      `esper2023.json` record for record. Its CSV swaps na and nb, and it
+      has each fit's T ranges; 39 of the 339 non-polar sit on a bound.
+      D7 amended, approved on 2026-12-08: Gross and Sadowski's first,
+      then Esper's for the 339 without a dipole; the 160 dipolar
+      refused.
+  - **Bundle B (steps 1–5) is done and committed** (2026-12-09), with no
+    full check (D17): the new `eos` module, its write-ups in the plan.
+    D5 amended (LKP's two fluids on one branch), criteria 3 and 4
+    amended, the PC-SAFT floor at 0.35 Tc: all approved on 2026-12-09.
+    - Step 1: `eos/bwr.v`, `eos/lkp.v` (LKP as a `PhaseModel`), Lee and
+      Kesler's printed tables (`gen_m12_lk_tables.py`, the owner's PDF)
+      and mpmath's model (`gen_m12_lkp.py`).
+    - Step 2: `eos/hd.v` (hyper-duals: every derivative exact) and
+      `eos/association.v` (Michelsen and Hendriks' Q; X scaled Newton;
+      one LU for X's derivatives); mpmath to 2.6e-14.
+    - Step 3: `eos/cpa.v`; mpmath 8.1e-14, teqp's pure fluids 1.0e-13,
+      its mixtures 5.5e-11 (its own X); floor 0.15 Tc.
+    - Step 4: `eos/pcsaft.v`; mpmath 6.0e-14, teqp 5.2e-15, FeOS 7.2e-9
+      (its longer universal constants; on them 1.0e-13); floor 0.35 Tc
+      from `spike/m12/pcsaft_floor.v` over 356 compounds.
+    - Step 5: `eos/flash_test.v`, every model through every flash, each
+      answer checked from scratch, criterion 6's battery; a sample by
+      default (4 min under tcc), `REFLUX_EOS_SWEEP=1` the sweep (6 min
+      under `-cc gcc -cflags -O2`), outcomes as limits. Found: LKP's
+      mixed-branch Z = −0.03 (fixed); `v -prod test` drops asserts.
+    - For bundle E, in `flash`: a trial phase with no state taken as
+      absent; UV's search past two liquids.
+    - Planted mistakes 150: 130 caught, 9 after tests were added, 3
+      whose code went, 8 explained.
+  - **Bundle C (steps 6–7) is done and committed** (2026-12-09), with no
+    full check (D17): the new `mixing` module, its write-ups in the plan.
+    Criterion 5 amended in steps 6 and 7, approved on 2026-12-09.
+    - Step 6: `mixing/ge_cubic.v` (`GeCubic`: HV, MHV1, MHV2,
+      Wong–Sandler, PSRK; B and Q with exact T and n derivatives),
+      `residual.v` (F from them); mpmath (`gen_m12_mixing.py`) to 4.2e-14;
+      HV's limit 3.8e-10 of gᴱ, MHV's identity 9.9e-15 (its error a
+      number that can't grow), WS's B₂ 3.3e-13; `mixing/flash_test.v`,
+      every flash on HV, MHV1, MHV2, PSRK, 16 UV refusals (`flash`'s).
+    - Step 7: PSRK, `gen_m12_psrk.py`'s table against the papers;
+      thermo's PSRK to 2.6e-15 on thermo's A₁ (ln(1.1/2.1) unrounded;
+      the printed −0.64663, D11's, moves a·α 5.6e-7).
+    - Wong–Sandler's B depends on T, which `Model.min_volume(n)` can't
+      say: no state for the solvers until bundle E's contract change (D3;
+      proposed `min_volume_at(t, n)`).
+    - Found: the PSRK generator's hand-numbered gases (nitrogen as SO₂);
+      fixed, both fixtures regenerated.
+    - For bundle E, in `flash`: UV's TV flash on a compressed liquid one
+      ulp from the state's T (M4's carried UV).
+    - Planted mistakes 82: 77 caught, 4 after tests were added, 1 whose
+      code went.
+  - **CI on bundle C's push failed** (run 48397552773): `mixing/flash_test.v`'s
+    UV sample state, a compressed liquid at 300 K whose TV flash one ulp
+    below T meets its 1e-10 or not by the compiler's rounding (Ubuntu's
+    gcc and tcc, Windows' gcc). Held refused-or-answered in the sample,
+    the sweep's HV and MHV1 one refusal more; committed (2026-12-10) on
+    its own, before bundle D.
+  - **Bundle D (steps 8–11) is done and committed** (2026-12-09 to
+    12-10; committed and pushed with the CI fix), with no full check (D17): `numeric.continuation` and the new
+    `envelope` module, write-ups in the plan. D13 and criteria 7, 8 and 9
+    amended, approved on 2026-12-10: the spinodal traced from
+    scans; a `PhaseModel`'s critical point by interpolation on its
+    envelope (Newton there singular, the trivial solution meeting it);
+    ThermoC, DWSIM's and measured envelopes and ThermoML's azeotropes to
+    step 16.
+    - Step 8: `numeric/continuation/` (D12: Michelsen's local
+      parametrisation, a Hermite predictor, steps by Newton and the
+      predictor's error, events by Illinois); counts held.
+    - Step 9: `envelope/critical.v` (Heidemann and Khalil in Michelsen's
+      form, the spinodal traced, C's jumps where eigenvalues cross
+      filtered), `eigen.v`; `gen_m12_critical.py`,
+      `testdata/m12_critical.json` (teqp's PR and PC-SAFT): pure 1.7e-13,
+      curves 7.4e-13 in T; unstable points marked.
+    - Step 10: `envelope.v` (Michelsen's envelope through the critical
+      point, 1.2e-9 from Heidemann and Khalil's for methane–ethane, 2.5e-8
+      for a natural gas; extrema offsets 1e-10; metastable points),
+      `saturation.v` (Psat from F to within 1e-14 of the model's Tc, and
+      to 1e-158 Pa; the line to its critical point).
+    - Step 11: `binary.v` (P–x–y and T–x–y, azeotropes by `azeotrope_t`
+      and `_p` to 2e-14 in x, splits, critical ends) on NRTL and PSRK.
+    - Planted mistakes 128: 98 caught, 14 after tests were added, 1 whose
+      code went, 15 explained.
+  - **Bundle E (steps 12–18) is done, committed and pushed** (2026-12-10
+    to 12-14; committed on 2026-12-15): M12 is finished, its exit review at the end of its plan. D3
+    amended in step 12 and D16 in step 14, approved on 2026-12-15.
+    - Step 12: `data/parameters/` (`gen_m12_parameters.py`: PC-SAFT 356
+      compounds, CPA 35, LKP's 142 pairs, PSRK 580), `components/eos.v`
+      (`Database.lkp`, `.cpa`, `.pcsaft`, `.ge_cubic`, `.psrk`),
+      `activity.Variant.psrk`; `thermo.CovolumeAt` for Wong–Sandler's B(T).
+    - Step 13: file format 8 (`flowsheet/eos_model.v`), report format 8
+      (`model.eos`), four goldens (`lkp_gas`, `cpa_decanter`, `mhv2_nrtl`,
+      `psrk_absorber`), `reflux envelope` (`envelope_command.v`).
+    - Step 14: the C API within ABI 2 (`REFLUX_LKP` … `REFLUX_PSRK`,
+      `reflux_fluid_ge_cubic`, `reflux_envelope`,
+      `reflux_critical_points`, `reflux_binary_diagram`; `reflux_psat` on
+      any model's compound, `thermo.pure_of`), Python's fluids and
+      envelopes, `python/examples/envelopes.py`. Found: V's `x = f() or {
+      none }` makes an Option holding an empty error (v-for-go).
+    - Step 15: `flash`'s carried refusals (`flash/invariant.v`: three
+      phases at one T, water–1-butanol's PH; a trial with no state; PH's
+      start below a floor; UV and its TV flash).
+    - Step 16: `gen_m12_published.py` (ThermoML and the owner's five
+      papers), `gen_m12_dwsim.py`, `gen_m12_thermoc.py`; their tests
+      (`components/m12_published_test.v`, `m12_envelopes_test.v`,
+      `eos/dwsim_test.v`, `envelope/thermoc_test.v`), each deviation a
+      number that can't grow. ThermoC found `critical_points` missing two
+      points near a fold: `continuation.between` and `brackets` sample
+      inside the steps, every earlier answer the same bits.
+    - Step 17: `tools/bench_m12.v`, `gen_m12_bench.py`, `benchmarks/m12.v`:
+      each PT flash faster than DWSIM's (PR 1.6×, LKP 5.9×, PC-SAFT 140×);
+      FeOS's PC-SAFT flash 6.9× reflux's (carried forward).
+    - Step 18: v.mod and the package at 0.10.0, its CHANGELOG entry
+      undated, the fifteen goldens written again (format and version
+      only), README and roadmap, the exit review. Planted mistakes, steps
+      0 to 17: 658, 512 caught, 91 after tests were added, 11 whose code
+      went, 42 explained (step 13's write-up accounts for 52 of its 54).
+    - The full tcc check: 196 test files in 76 minutes; 191 passed, five
+      stale tests fixed and passed alone (the affected test's new module,
+      "no equation 6", fifteen goldens, Seader's 15-30 now solved by step
+      15, one published bound at its printed figures); fmt, vet, build and
+      smoke by hand. Eight files first needed `v fmt -w` (line breaks).
+      `tools/python.vsh test`: 257 of 258 passed, and the reference
+      flowsheet's test (a built file's format held at 7, now 8) passed
+      alone once fixed.
+    - PR #16 opened into `main` (2026-12-15). CI on `20a4aee` (run
+      49430071485) failed on two of step 15's tests holding one
+      platform's rounding: the bubble line's critical point on glibc
+      (1.19e-6 against 1e-6; now 3e-6, the noise of either sign probed in
+      WSL) and the steep TV flash on Windows gcc (now an answer or the
+      refusal it must give). Both pass on Windows and in WSL.
 - **M10b (flowsheets from Python) is done,** merged in PR #15 (`cdc96af`,
-  CI passed on the PR, all eight checks), with 0.9.0's entry dated
-  2026-12-08 on `main` for its tag. Its plan, `docs/m10b-plan.md`, on branch `m10b-python` (from `main` at
+  CI passed on the PR, all eight checks), and released as v0.9.0, tagged
+  on 2026-12-08 at `42caf80`. Its plan, `docs/m10b-plan.md`, on branch `m10b-python` (from `main` at
   `3ffa907`), was approved on 2026-12-01 as drafted: criteria 1–13,
   decisions D1–D13, steps 0–14 in bundles A (0), B (1–5), C (6–9),
   D (10–14), ending in v0.9.0 with ABI 2. It's committed with bundle A.
@@ -733,7 +906,7 @@ Keep this section current: update it whenever a step is committed.
   v0.4.0 (M8), tagged on 2026-11-18 at `18eb317`, v0.5.0 (M6), tagged
   on 2026-11-25 at `862cd2c`, v0.6.0 (M5a), tagged on 2026-11-27, and
   v0.7.0 (M5b) and v0.8.0 (M7), both tagged on 2026-12-01, and v0.9.0
-  (M10b), dated 2026-12-08, all on `main`:
+  (M10b), tagged on 2026-12-08 at `42caf80`, all on `main`:
   source releases, annotated tags, pushed. v0.7.0 came after M7 had moved
   `main` to 0.8.0, so its entry was dated on a commit on top of `main`'s
   last 0.7.0 commit (`90b169d`), tagged there (`b3a1ba3`, the owner's
@@ -1218,6 +1391,8 @@ Keep this section current: update it whenever a step is committed.
 ```bash
 v run tools/check.vsh            # what CI runs, with tcc: about 4 min
 v run tools/check.vsh -cc gcc    # with gcc, plus a -prod build: about 8 min
+v run tools/affected.vsh [BASE]  # what a change since BASE (main) can reach: its tests, fmt, vet, build, smoke
+v run tools/affected.vsh --list   # which tests, and why, without running them
 v -W test flash/pt_test.v        # one test file
 v -W -stats test flash/pt_test.v # per-test results, and println output from passing tests
 v run . solve testdata/flowsheets/reference.toml --json out.json   # the CLI (docs/report-format.md)
@@ -1225,16 +1400,28 @@ v run . study testdata/flowsheets/methanol_study.toml              # a study: it
 v run . optimize testdata/flowsheets/series.toml best              # an optimisation: its optimum, multipliers and iterates
 v run . fit testdata/m8_fit/ethylene.toml                          # a fit: each constant with its interval, written back
 v run . water T=450degC P=40bar [--if97] [--json out.json]         # a steam table: water at a state, by IAPWS-95 or IF97
+v run . envelope testdata/flowsheets/lkp_gas.toml [--stream NAME] [--json out.json]   # a stream's phase envelope on the file's model
+v run . envelope FILE --binary A B --at "1 atm"                  # a binary's T–x–y (or P–x–y at "300 K") and its azeotropes
 v run . demo                     # the demo; `v run . demo 300 2.5` sets T (K) and P (bar)
 v run tools/release.vsh          # the release gate: why this commit can't be tagged, or the tag commands
 v run tools/python.vsh test      # the C API's library (gcc), then the Python tests (uv, pytest)
-REFLUX_FUZZ_SEED=3 REFLUX_FUZZ_CALLS=20000 v -cc gcc -prod test capi/fuzz_test.v   # a longer fuzz
+REFLUX_FUZZ_SEED=3 REFLUX_FUZZ_CALLS=20000 v -cc gcc -cflags -O2 test capi/fuzz_test.v   # a longer fuzz (never -prod: it drops asserts)
+REFLUX_EOS_SWEEP=1 v -cc gcc -cflags -O2 -W -stats test eos/flash_test.v   # M12's models through every flash, every grid state
 ```
 
-- **`check.vsh`** runs `v fmt -verify .`, `v vet .`, `v -cc <cc> -W test .`,
-  then builds reflux and runs `reflux demo`, solves the reference flowsheet
-  with both reports, and checks that a missing file exits 1. With gcc it
-  does the same with a `-prod` build.
+- **`check.vsh`** runs `v fmt -verify`, `v vet` and `v -cc <cc> -W test` on
+  the tree's own top-level paths (never `.claude/`, whose worktrees are
+  whole copies of reflux: M12's step 0), then builds reflux and runs
+  `reflux demo`, solves the reference flowsheet with both reports, and
+  checks that a missing file exits 1. With gcc it does the same with a
+  `-prod` build. `--list` prints the paths and stops.
+- **`affected.vsh`** (M12's D17) runs only what a change can reach: the
+  files changed since BASE's merge base (committed or not, untracked too),
+  every module whose code imports one by a chain (the `affected` module
+  decides, from the import lines), their tests and any test importing them
+  or naming a changed data file, fmt and vet on the changed files, `v
+  -check` on changed scripts, and the build and smoke runs if `main` is
+  reached. It isn't a full check; CI runs one at every push.
 - **Test builds are the slow part:** each `_test.v` file is compiled into a
   program of its own. `check.vsh` runs up to 4 at once (V's runner would
   allow one per 8 GiB of RAM: one here), and builds with `-nocache` under
@@ -1324,6 +1511,10 @@ REFLUX_FUZZ_SEED=3 REFLUX_FUZZ_CALLS=20000 v -cc gcc -prod test capi/fuzz_test.v
     water; `tools/gen_m6_gamma_phi.py` (thermo, chemicals, mpmath, SciPy)
     `testdata/m6_gamma_phi.json`, the γ–φ liquid, Henry's law and the
     flashes against `thermo`.
+  - `tools/gen_m12_published.py` (no dependencies) writes
+    `testdata/m12_published.json`, M12's measured data: ThermoML's sets by
+    DOI (cached in `$REFLUX_THERMOML_CACHE`) and the owner's five papers'
+    tables, typed into the script (the PDFs stay out of the repository).
   - `tools/gen_m6_published.py` (SciPy) writes `testdata/m6_published.json`,
     data sets fetched from the ThermoML archive by DOI (cached in
     `$REFLUX_THERMOML_CACHE`), with each VLE set's point test;
@@ -1380,6 +1571,22 @@ REFLUX_FUZZ_SEED=3 REFLUX_FUZZ_CALLS=20000 v -cc gcc -prod test capi/fuzz_test.v
     constants as component files, and `reference_dwsim.toml`. It imports
     `gen_m3_dwsim.py`, and needs V on the PATH: it solves that file with
     reflux for the open loop. About five minutes.
+  - `tools/gen_m12_dwsim.py` (about a minute) writes
+    `testdata/m12_dwsim.json`: DWSIM's LKP and PC-SAFT packages by state and
+    its PR envelopes. Its LKP kᵢⱼ can be one-sided, its PC-SAFT k_B is
+    CODATA 2006's, and its natural gas's bubble trace fails
+    (`eos/dwsim_test.v` explains each).
+  - `tools/gen_m12_bench.py [--exe BENCH_M12_EXE]` (DWSIM, FeOS, teqp and
+    V, about twenty minutes, half of it building `tools/bench_m12.v`)
+    writes `testdata/m12_bench.json`, step 17's timings, which can't
+    reproduce byte for byte. Then `v run tools/benchmarks.vsh`.
+  - `tools/gen_m12_thermoc.py` (about five minutes) runs ThermoC's `crit2`
+    from DWSIM's `ThermoCS` on parameter files it writes from reflux's data,
+    in a scratch tree of hard links and junctions (nothing written into
+    DWSIM's folder), and writes `testdata/m12_thermoc.json`. Its PR mixing
+    theory is `1FS` (reflux's vdW1); `1F` is another model. Its sets are
+    numbered 1: crit2 overflows its stack on 9. A run is stopped at two
+    minutes (PC-SAFT's CO₂–n-decane never ends).
   - `tools/gen_m9_dwsim.py [part ...]` writes `testdata/m9_dwsim.json`: the
     parts conversion, equilibrium, gibbs, cstr, pfr and ideal_gas. A part
     not named keeps what the file has; a run that fails writes nothing. pfr
@@ -1491,8 +1698,9 @@ The modules depend in one direction: `numeric` ← `tdep` ← `thermo` ←
 `components`, and `flash` uses `thermo` and `numeric` but not
 `components`. `quantity`, units of measure (M4) and M9's dimension algebra
 (compound units, exact rational exponents of kg, m, s, K, mol, A), depends
-on nothing, and so do `release`, the release gate's logic, and `chem`
-(M9), the elements, formulas and SMILES strings. `quantity` also holds
+on nothing, and so do `release`, the release gate's logic, `chem`
+(M9), the elements, formulas and SMILES strings, and `affected` (M12),
+what a change can reach by the imports, for `tools/affected.vsh`. `quantity` also holds
 reflux's one R, `quantity.molar_gas_constant`, which `thermo`, `activity`,
 `kinetics`, `expr` and `fit` take as theirs. `expr` (M9), the
 expression language, uses `quantity`, and has M8's dotted names for a
@@ -1781,6 +1989,8 @@ or a test:
 - **Arrays:** a `mut` variable can't alias an immutable array, so use
   `.clone()`. Two `mut` variables share, as Go slices do. There's no `a + b`;
   `a << b` appends every element of b.
+- **`-prod` drops a test's asserts:** `v -prod test` passes a failing
+  `assert` ("0 asserts"). For an optimised test, `-cc gcc -cflags -O2`.
 - **`v vet` doesn't type-check**, so compile what you change, `.vsh`
   scripts included.
 - **On Windows, `import runtime` defeats V's default compiler** (tcc can't

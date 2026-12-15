@@ -1,6 +1,6 @@
 {
-  "format": 7,
-  "reflux": "0.9.0",
+  "format": 8,
+  "reflux": "0.10.0",
   "file": "testdata/flowsheets/decanter.toml",
   "status": "solved",
   "error": null,

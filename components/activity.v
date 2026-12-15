@@ -284,6 +284,9 @@ fn unifac_files(variant activity.Variant) UnifacFiles {
 				'modfacrq_ext.gct',
 			]}
 		}
+		.psrk {
+			UnifacFiles{}
+		}
 	}
 }
 
@@ -300,6 +303,9 @@ fn unifac_files(variant activity.Variant) UnifacFiles {
 // list doesn't have is matched to the list by its name likewise, or else is
 // a new main group, named by its rows.
 pub fn load_unifac(dir string, variant activity.Variant) !UnifacLoad {
+	if variant == .psrk {
+		return error("PSRK's table isn't ChemSep's: it is data/parameters/psrk.toml (read_psrk)")
+	}
 	uf := unifac_files(variant)
 	mut mains := map[int]string{}
 	mut defects := []TableDefect{}
@@ -955,11 +961,22 @@ pub fn (db Database) wilson(cas []string, opts ActivityOptions) !BinaryModel[act
 // groups for the variant from its component file.
 pub fn (db Database) unifac(variant activity.Variant, cas []string) !activity.Unifac {
 	recs := db.records(cas)!
+	if variant == .psrk {
+		// PSRK's table is data/parameters/psrk.toml (M12 step 12), each
+		// compound's groups its molecule group or its VLE groups mapped.
+		f := read_psrk(parameters_file(db.root, 'psrk.toml'))!
+		mut groups := []map[int]int{}
+		for r in recs {
+			groups << f.psrk_groups(r)!
+		}
+		return activity.new_unifac(f.table, recs.map(it.name), groups)!
+	}
 	load := load_unifac(db.vendor, variant)!
 	groups := recs.map(match variant {
 		.original { it.groups.unifac_vle }
 		.lle { it.groups.unifac_lle }
 		.dortmund { it.groups.modified_unifac }
+		.psrk { map[int]int{} }
 	})
 	return activity.new_unifac(load.table, recs.map(it.name), groups)!
 }

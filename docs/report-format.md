@@ -1,7 +1,7 @@
 # The report format
 
 `reflux solve plant.toml --json results.json` writes a flowsheet's results as
-JSON, and `--csv streams.csv` its streams as CSV. This is format 7 of the
+JSON, and `--csv streams.csv` its streams as CSV. This is format 8 of the
 JSON, and of the CSV, which is format 1's. It changes only with a new
 `format` number, so that what reads a report can rely on it. Format 2 (M9)
 adds a reactor's profile to its unit, a unit's warnings, an element balance
@@ -18,6 +18,8 @@ models of their own and each stream that crosses between two
 (`models`, `crossings`); and the failure `"column_failed"`. Format 7
 (M10b) adds the failure `"unit_failed"`, a unit written in Python
 failing, and nothing else: a `python` unit reports as any unit does.
+Format 8 (M12) adds `model.eos`, how one of M12's models was built, which
+is left out for every other model.
 
 - **Every number is SI:** K, Pa, mol/s, kg/s, m³/s, J/mol, J/(mol·K), m³/mol
   and W.
@@ -88,6 +90,24 @@ fluid, with each pair's parameters and where they came from.
 | `notes` | Where other values came from: an α not the equation's own, a vapour pressure from its Antoine record, a gas's Henry's constant from IAPWS. |
 | `warnings` | What the answers should be read with: a pair with no parameters, made ideal by `missing = "ideal"`. `reflux solve` prints them. |
 | `transport` | How each phase's transport is had (format 5, M5b's D16). |
+| `eos` | For LKP, CPA, PC-SAFT, PSRK and a cubic with an EoS/Gᴱ rule (format 8, M12's D16), how it was built; otherwise left out. A cubic with a rule has its liquid's pairs in `pairs`, as a γ–φ fluid's, and its `equation` is the cubic's, or the rule's with it, as `"SRK with MHV2"`. |
+
+### `model.eos`
+
+| Key | |
+|---|---|
+| `mixing` | A cubic's EoS/Gᴱ rule, `"HV"`, `"MHV1"`, `"MHV2"` or `"WS"`, or `""`. |
+| `rule` | CPA's combining rule for cross association, `"CR-1"` or `"ECR"`, or `""`. |
+| `components` | Each component, as `model.eos.components[]`. |
+| `pairs` | Each pair with parameters, as `model.pairs[]`, its `parameters` `k`, `epsilon` and `beta` as expressions in T; its `source` the paper's table, or `"the file"`. A pair not listed takes the model's default (LKP's kᵢⱼ 1, the others' 0). |
+
+### `model.eos.components[]`
+
+| Key | |
+|---|---|
+| `name` | The component, by the file's name. |
+| `parameters` | Its parameters as text with their units, such as `"m 1.5255, σ 3.23 Å, ε/k 188.9 K, 1 donor and 1 acceptor sites, εᴬᴮ/k 2899.5 K, κᴬᴮ 0.035176"`. |
+| `source` | The paper or file they came from. |
 
 ### `model.pairs[]`
 
@@ -629,6 +649,47 @@ outside its correlation's range) is left out.
 `reflux water` prints the same, rounded to seven figures: one phase per kg
 and per mole, or a wet state's liquid, vapour and mixture per kg and the
 mixture per mole, then σ and any notes.
+
+## The envelope report
+
+`reflux envelope plant.toml [--stream NAME] --json env.json` writes a
+stream's phase envelope on the file's `[model]` (M12's D16): a format of
+its own, format 1. The stream is a feed, or a stream of the solved
+flowsheet by name; a file with one feed needs no name. A compound the
+stream lacks is left out of the trace (its fractions 0 in every point).
+Every number is SI.
+
+| Key | |
+|---|---|
+| `format` | 1. |
+| `reflux` | The version of reflux that wrote it. |
+| `file`, `stream`, `model` | The file, the stream's name, and the model's `equation` as `model.equation` gives it. |
+| `components`, `z` | The file's compounds and the stream's mole fractions. |
+| `points` | The line in the trace's order, each `{ t, p, liquid, vapour, metastable }`: K, Pa, each phase's mole fractions (the feed's side is z), and whether a stability test of the feed there finds a third phase. Dew points first, through the critical point, then bubble points. |
+| `criticals` | Where the line's K pass through 1, `{ t, p }`, in the trace's order: its critical points. |
+| `cricondenbar`, `cricondentherm` | The line's greatest P and greatest T, `{ t, p }`, or `null` where the trace ended before them. |
+| `ended`, `complete` | Why the trace stopped, and whether it stopped where it was told (back below its start's P). |
+| `critical_points` | The composition's critical points by Heidemann and Khalil, `{ t, p, v, stable }` (v in m³/mol; `stable` false for one inside the two-phase region); none for a model without F(T, V), LKP's, or a stream lacking a compound. |
+| `critical_note` | Why `critical_points` is empty, or `""`. |
+
+`reflux envelope plant.toml --binary A B --at "300 K" --json bin.json`
+writes two of the file's compounds' P–x–y diagram at a temperature, or
+T–x–y at a pressure (`--at "1 atm"`), on the file's model with its other
+compounds absent: format 1 too.
+
+| Key | |
+|---|---|
+| `format`, `reflux`, `file`, `model` | As above. |
+| `components` | A and B. |
+| `kind`, `at` | `"pxy"` at `at` K, or `"txy"` at `at` Pa. |
+| `branches` | Each trace, `{ from, points, end, ended }`: the compound it starts from pure; its points `{ x, y, t, p }`, x and y A's mole fractions; why it stopped, `"pure"` (at the other compound), `"critical"`, `"split"` (the liquid splits in two) or `"no_answer"`, and `ended`, in words. |
+| `azeotropes` | `{ x, t, p, minimum_boiling }`, each finished by flash's `azeotrope_t` or `azeotrope_p`. |
+| `notes` | Why a second branch wasn't traced. |
+
+`reflux envelope` prints the same, rounded to seven figures, and exits 0
+with an envelope or a diagram, 1 when the file didn't load, its flowsheet
+didn't solve for a stream that isn't a feed, or the model gave no answer,
+and 2 for a wrong command.
 
 ## Exit status
 

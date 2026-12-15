@@ -1126,3 +1126,158 @@ state can use it.
 | CAS | Compound | Problem |
 |---|---|---|
 | 3967-55-3 | 1,2-Dichloroethylene Carbonate | 1,2-Dichloroethylene Carbonate (3967-55-3) has no Tc, Pc, ω, so no equation of state can use it |
+
+## M12's models (data/parameters/)
+
+`tools/gen_m12_parameters.py` writes the four files from their papers and
+holds each to a second copy (`data/parameters/NOTICE.md`). Of the
+642 compounds in reflux's files:
+
+| Model | Compounds | Pairs | Refused |
+|---|---|---|---|
+| PC-SAFT | 356: 90 Gross and Sadowski's, 266 Esper et al.'s | 9 | 143, fitted with a dipole |
+| CPA | 35: 18 associating, 17 inert | 5 | |
+| LKP | 641, every compound with Tc, Pc and ω | 142 | |
+| PSRK | 580 with PSRK's groups (29 by a molecule group), 477 of them with Mathias–Copeman constants | | 31 with UNIFAC groups but not PSRK's |
+
+514 compounds have Mathias–Copeman constants. They're ChemSep's,
+fitted to an unstated equation of state (record.v); they're SRK's:
+methane's, acetone's, water's and nitrogen's are Holderbaum and
+Gmehling's Table 1 to its rounding, methanol's, ethane's, propane's
+and CO₂'s c₂ another fit's. PSRK takes them (D11), and Soave's α for
+a compound without them, noted.
+
+### Esper et al.'s fits on a bound (36)
+
+Their regression stopped on a bound of a parameter: the parameters are
+kept, as Esper's, and the fluid's notes say so.
+
+| CAS | Compound | Problem |
+|---|---|---|
+| 100-37-8 | Diethylethanolamine | stopped on sigma: higher |
+| 100-51-6 | Benzyl alcohol | stopped on sigma: higher |
+| 10102-43-9 | Nitric oxide | stopped on sigma: lower |
+| 10102-44-0 | Nitrogen dioxide | stopped on sigma: lower |
+| 107-07-3 | 2-Chloroethanol | stopped on kappa_ab: lower |
+| 107-19-7 | Propargyl alcohol | stopped on kappa_ab: lower |
+| 107-98-2 | Propylene glycol monomethyl ether | stopped on kappa_ab: lower, epsilon_k_ab: lower |
+| 108-01-0 | Dimethylethanolamine | stopped on sigma: higher |
+| 110-97-4 | Diisopropanolamine | stopped on kappa_ab: lower |
+| 111-41-1 | N-aminoethyl ethanolamine | stopped on sigma: higher |
+| 111-76-2 | 2-Butoxyethanol | stopped on kappa_ab: lower |
+| 112-27-6 | Triethylene glycol | stopped on sigma: higher |
+| 112-80-1 | Oleic acid | stopped on kappa_ab: lower |
+| 122-97-4 | 3-Phenyl-1-propanol | stopped on kappa_ab: lower |
+| 140-10-3 | T-Cinnamic acid | stopped on epsilon_k_ab: higher |
+| 140-31-8 | N-aminoethyl piperazine | stopped on sigma: higher |
+| 141-43-5 | Monoethanolamine | stopped on sigma: higher |
+| 24800-25-7 | TetraPropylene Glycol | stopped on sigma: higher, kappa_ab: lower |
+| 334-48-5 | Capric acid | stopped on sigma: higher |
+| 513-53-1 | Sec-butyl mercaptan | stopped on kappa_ab: lower |
+| 599-64-4 | P-cumylphenol | stopped on sigma: higher |
+| 616-23-9 | 2,3-Dichloro-1-propanol | stopped on sigma: higher |
+| 617-94-7 | 2-Phenyl-2-propanol | stopped on sigma: higher |
+| 7439-90-9 | Krypton | stopped on m: lower |
+| 7440-63-3 | Xenon | stopped on m: lower |
+| 75-08-1 | Ethyl mercaptan | stopped on kappa_ab: lower, epsilon_k_ab: lower |
+| 7664-41-7 | Ammonia | stopped on kappa_ab: lower, epsilon_k_ab: lower |
+| 7697-37-2 | Nitric acid | stopped on kappa_ab: lower |
+| 7782-41-4 | Fluorine | stopped on kappa_ab: lower |
+| 79-09-4 | Propionic acid | stopped on kappa_ab: lower |
+| 90-00-6 | O-ethylphenol | stopped on kappa_ab: lower |
+| 95-65-8 | 3,4-Xylenol | stopped on sigma: higher |
+| 96-23-1 | 1,3-Dichloro-2-propanol | stopped on sigma: higher |
+| 97-64-3 | Ethyl lactate | stopped on sigma: higher |
+| 98-55-5 | Alpha-terpineol | stopped on kappa_ab: lower |
+| 98-85-1 | Alpha-methylbenzyl alcohol | stopped on kappa_ab: lower |
+
+### UNIFAC groups and no PSRK groups (31)
+
+ChemSep numbers its UNIFAC subgroups its own way, and its extension's
+120 to 142 aren't PSRK's: 114 of its subgroups map to PSRK's,
+19 don't.
+
+| CAS | Compound | Problem |
+|---|---|---|
+| 101-84-8 | Diphenyl ether | no PSRK subgroup has its R and Q |
+| 102-09-0 | DiPhenyl Carbonate | no PSRK subgroup has its R and Q |
+| 105-58-8 | DiEthyl Carbonate | no PSRK subgroup has its R and Q |
+| 106-89-8 | Alpha-epichlorohydrin | no PSRK subgroup has its R and Q |
+| 108-24-7 | Acetic anhydride | no PSRK subgroup has its R and Q |
+| 108-31-6 | Maleic anhydride | no PSRK subgroup has its R and Q |
+| 108-32-7 | Propylene carbonate | no PSRK subgroup has its R and Q |
+| 108-86-1 | Bromobenzene | no PSRK subgroup has its R and Q |
+| 112-36-7 | Diethylene glycol diethyl ether | UNIFAC-PSRK: no parameters for main group 13 (CH2O) with 47 (OCCOH) |
+| 112-60-7 | Tetraethylene glycol | UNIFAC-PSRK: no parameters for main group 13 (CH2O) with 47 (OCCOH) |
+| 126-33-0 | Sulfolane | no PSRK subgroup has its R and Q |
+| 13509-27-8 | Methyl Phenyl Carbonate | no PSRK subgroup has its R and Q |
+| 1638-16-0 | TriPropylene Glycol | UNIFAC-PSRK: no parameters for main group 13 (CH2O) with 47 (OCCOH) |
+| 21482-12-2 | PentaPropylene Glycol | UNIFAC-PSRK: no parameters for main group 13 (CH2O) with 47 (OCCOH) |
+| 24800-25-7 | TetraPropylene Glycol | UNIFAC-PSRK: no parameters for main group 13 (CH2O) with 47 (OCCOH) |
+| 2615-15-8 | HexaEthylene Glycol | UNIFAC-PSRK: no parameters for main group 13 (CH2O) with 47 (OCCOH) |
+| 3071-32-7 | Ethylbenzene hydroperoxide | no PSRK subgroup has its R and Q |
+| 3878-46-4 | Ethyl Phenyl Carbonate | no PSRK subgroup has its R and Q |
+| 4394-85-8 | 4-Formylmorpholine | no PSRK subgroup has its R and Q |
+| 4792-15-8 | PentaEthylene Glycol | UNIFAC-PSRK: no parameters for main group 13 (CH2O) with 47 (OCCOH) |
+| 542-52-9 | DiButyl Carbonate | no PSRK subgroup has its R and Q |
+| 616-38-6 | Dimethyl carbonate | no PSRK subgroup has its R and Q |
+| 623-53-0 | Methyl Ethyl Carbonate | no PSRK subgroup has its R and Q |
+| 74388-92-4 | HexaPropylene Glycol | UNIFAC-PSRK: no parameters for main group 13 (CH2O) with 47 (OCCOH) |
+| 80-15-9 | Cumene hydroperoxide | no PSRK subgroup has its R and Q |
+| 80-43-3 | Dicumyl peroxide | no PSRK subgroup has its R and Q |
+| 8004-13-5 | Dowtherm A | no PSRK subgroup has its R and Q |
+| 94-36-0 | Benzoyl peroxide | no PSRK subgroup has its R and Q |
+| 95-15-8 | Benzothiophene | UNIFAC-PSRK: no parameters for main group 3 (ACH) with 48 (CH2S) |
+| 96-49-1 | Ethylene carbonate | no PSRK subgroup has its R and Q |
+| 98-49-7 | P-diisopropylbenzene hydroperoxide | no PSRK subgroup has its R and Q |
+
+### Against the second copies
+
+| Source | Item | Ours | Theirs | Settled |
+|---|---|---|---|---|
+| Esper et al. 2023, supporting information's JSON | acceptor-only sites | FeOS's: 703 non-associating records with acceptor sites (nb) | none: Table S5 lists no sites for them (acetone: none) | FeOS's, used only where a pair gives its cross εᴬᴮ and κᴬᴮ (D7): a pure fluid's numbers are the same either way |
+| Esper et al. 2023, supporting information's CSV and Table S5 | na and nb | the JSON's labels, as FeOS's | swapped in 89 associating records | the JSON's: in a pure fluid with A–B bonds only it's the same fluid; in a mixture's cross association FeOS's labels are the ones it was used with |
+| Esper et al. 2023, supporting information's CSV | pyrrole, 2,4-dimethylpyrrole, 2-methylindole, carbon dioxide, indole, 2,5-dimethyl pyrrole | the JSON's and FeOS's sites | other sites in the CSV, with no association energy | the JSON's: nothing in a pure fluid depends on it |
+| Clapeyron's PCSAFT_like.csv and PCSAFT_assoc.csv | Monochlorobenzene | (2.6485, 3.7533, 315.04) | (2.6929, 3.7367, 312.11) | the paper's (FeOS's file, which step 0 held to the paper's table) |
+| Clapeyron's PCSAFT_like.csv and PCSAFT_assoc.csv | Ethyl acetate | (3.5375, 3.3079, 230.8) | (3.6, 3.2719, 228.92) | the paper's (FeOS's file, which step 0 held to the paper's table) |
+| Clapeyron's PCSAFT_like.csv and PCSAFT_assoc.csv | Carbon disulfide | (1.6919, 3.6172, 334.82) | (1.7072, 3.6171, 333.44) | the paper's (FeOS's file, which step 0 held to the paper's table) |
+| ChemSep's unifacrq.gct | subgroup 47, CCl | PSRK's 46 CCL: R 1.0106, Q 0.724 | R 1.006, Q 0.724 | the same group by ChemSep's numbering; PSRK's R and Q (Hansen et al. 1991's, which PSRK takes), since PSRK's parameters were fitted on them |
+| ChemSep's unifacrq.gct | subgroup 62, Furfural | PSRK's 61 FURFURAL: R 3.168, Q 2.484 | R 3.168, Q 2.481 | the same group by ChemSep's numbering; PSRK's R and Q (Hansen et al. 1991's, which PSRK takes), since PSRK's parameters were fitted on them |
+| ChemSep's unifacrq.gct | subgroup 78, SiH3 | PSRK's 78 SIH3: R 1.6035, Q 1.2632 | R 1.6035, Q 1.263 | the same group by ChemSep's numbering; PSRK's R and Q (Hansen et al. 1991's, which PSRK takes), since PSRK's parameters were fitted on them |
+| ChemSep's unifacrq.gct | subgroup 79, SiH2 | PSRK's 79 SIH2: R 1.4443, Q 1.0063 | R 1.4443, Q 1.006 | the same group by ChemSep's numbering; PSRK's R and Q (Hansen et al. 1991's, which PSRK takes), since PSRK's parameters were fitted on them |
+| ChemSep's unifacrq.gct | subgroup 80, SiH | PSRK's 80 SIH: R 1.2853, Q 0.7494 | R 1.2853, Q 0.749 | the same group by ChemSep's numbering; PSRK's R and Q (Hansen et al. 1991's, which PSRK takes), since PSRK's parameters were fitted on them |
+| ChemSep's unifacrq.gct | subgroup 81, Si | PSRK's 81 SI: R 1.047, Q 0.4099 | R 1.047, Q 0.41 | the same group by ChemSep's numbering; PSRK's R and Q (Hansen et al. 1991's, which PSRK takes), since PSRK's parameters were fitted on them |
+| ChemSep's unifacrq.gct | subgroup 82, SiH2O | PSRK's 82 SIH2O: R 1.4838, Q 1.0621 | R 1.4838, Q 1.062 | the same group by ChemSep's numbering; PSRK's R and Q (Hansen et al. 1991's, which PSRK takes), since PSRK's parameters were fitted on them |
+| ChemSep's unifacrq.gct | subgroup 83, SiHO | PSRK's 83 SIHO: R 1.303, Q 0.7639 | R 1.303, Q 0.764 | the same group by ChemSep's numbering; PSRK's R and Q (Hansen et al. 1991's, which PSRK takes), since PSRK's parameters were fitted on them |
+| ChemSep's unifacrq.gct | subgroup 84, SiO | PSRK's 84 SIO: R 1.1044, Q 0.4657 | R 1.1044, Q 0.466 | the same group by ChemSep's numbering; PSRK's R and Q (Hansen et al. 1991's, which PSRK takes), since PSRK's parameters were fitted on them |
+| ChemSep's unifacrq_ext.gct | subgroup 125, COCH | PSRK's 138 HCOC: R 0.9104, Q 0.468 | R 0.9103, Q 0.468 | the same group (an epoxide's, by its name and Q); PSRK's R and Q |
+| Clapeyron's PSRK_like.csv | HCO | no subgroup by that name | R 0.998, Q 0.948 | thermo's table, which step 7 held to the papers: Clapeyron's own name |
+| Clapeyron's PSRK_like.csv | CL-CLCC | no subgroup by that name | R 0.724, Q blank | thermo's table, which step 7 held to the papers: Clapeyron's own name |
+| Clapeyron's PSRK_like.csv | HCONDMF | no subgroup by that name | R 2.12, Q blank | thermo's table, which step 7 held to the papers: Clapeyron's own name |
+| Clapeyron's PSRK_like.csv | AMCON (AM) | no subgroup by that name | R 2.428, Q blank | thermo's table, which step 7 held to the papers: Clapeyron's own name |
+| Clapeyron's PSRK_like.csv | AMCON (AM) | no subgroup by that name | R 1.812, Q blank | thermo's table, which step 7 held to the papers: Clapeyron's own name |
+| Clapeyron's PSRK_unlike.csv | main groups 1 and 57 | [-39.101, 0.84587, 0.0] | [-39.101, 0.8459, 0.0] | the paper's: Holderbaum and Gmehling 1991, Table 4 (thermo: four decimals) |
+| Clapeyron's PSRK_unlike.csv | main groups 4 and 83 | [3339.6, 0.0, 0.0] | [3339.6001, 0.0, 0.0] | the paper's: Horstmann et al. 2005, Table 2 (thermo: float32) |
+| Clapeyron's PSRK_unlike.csv | main groups 5 and 83 | [4479.8, 0.0, 0.0] | [4479.7998, 0.0, 0.0] | the paper's: Horstmann et al. 2005, Table 2 (thermo: float32) |
+| Clapeyron's PSRK_unlike.csv | main groups 18 and 85 | [0.09021, 0.0, 0.0] | [0.0902, 0.0, 0.0] | the paper's: Horstmann et al. 2005, Table 2 (thermo: four decimals) |
+| Clapeyron's PSRK_unlike.csv | main groups 60 and 63 | [25.06, -0.77261, 0.0] | [25.06, -0.7726, 0.0] | the paper's: Holderbaum and Gmehling 1991, Table 4 (thermo: four decimals) |
+| Clapeyron's PSRK_unlike.csv | main groups 60 and 83 | [19.597, -0.001177, 0.0] | [19.597, -0.0012, 0.0] | the paper's: Horstmann et al. 2005, Table 2 (thermo: four decimals) |
+| Clapeyron's PSRK_unlike.csv | main groups 56 and 1 | [-38.672, 0.86149, -0.0017906] | [-38.672, 0.8615, -0.0017906] | the paper's: Holderbaum and Gmehling 1991, Table 4 (thermo: four decimals) |
+| Clapeyron's PSRK_unlike.csv | main groups 83 and 5 | [4760.3, 0.0, 0.0] | [4760.2998, 0.0, 0.0] | the paper's: Horstmann et al. 2005, Table 2 (thermo: float32) |
+| Clapeyron's PSRK_unlike.csv | main groups 55 and 7 | [-395.59, -0.2461, 7.6678e-05] | [-395.59, -0.2461, 7.67e-05] | thermo's table (step 7's): Clapeyron's carries fewer digits |
+| Clapeyron's PSRK_unlike.csv | main groups 57 and 48 | [146.01, 0.003833, 0.0] | [146.01, 0.0038, 0.0] | the paper's: Horstmann et al. 2005, Table 2 (thermo: four decimals) |
+| Clapeyron's PSRK_unlike.csv | main groups 62 and 56 | [3048.9, -10.247, 0.0] | [3048.8999, -10.247, 0.0] | the paper's: Holderbaum and Gmehling 1991, Table 4 (thermo: float32) |
+| Clapeyron's PSRK_unlike.csv | main groups 61 and 60 | [648.2, -0.30072, 0.0] | [648.2, -0.3007, 0.0] | the paper's: Holderbaum and Gmehling 1991, Table 4 (thermo: four decimals) |
+| Clapeyron's PSRK_unlike.csv | main groups 63 and 60 | [6.423, 0.57946, 0.0] | [6.423, 0.5795, 0.0] | the paper's: Holderbaum and Gmehling 1991, Table 4 (thermo: four decimals) |
+| Clapeyron's PSRK_unlike.csv | main groups 79 and 65 | [471.48, -0.3501, 0.0] | [0.0, 0.0, 0.0] | Horstmann et al. 2005's Table 2 (471.48), as thermo's |
+| Clapeyron's PSRK_unlike.csv | main groups 71 and 66 | [593.3, 1.53, 0.0] | [0.0, 0.0, 0.0] | thermo's: Clapeyron's row is zeros where its other direction has a value, a pair given one way only; thermo's two are Horstmann et al.'s revisions, not in hand |
+| Clapeyron's PSRK_unlike.csv | main groups 82 and 66 | [-3859.3, 4.0664, 0.0] | [0.0, 0.0, 0.0] | Horstmann et al. 2005's Table 2 (-3859.3), as thermo's |
+| Clapeyron's PSRK_unlike.csv | main groups 70 and 69 | [109.55, -1.4647, 0.0] | [0.0, 0.0, 0.0] | thermo's: Clapeyron's row is zeros where its other direction has a value, a pair given one way only; thermo's two are Horstmann et al.'s revisions, not in hand |
+| Clapeyron's PSRK_unlike.csv | main groups 71 and 70 | [160.53, -0.151, 0.0] | [0.0, 0.0, 0.0] | thermo's: Clapeyron's row is zeros where its other direction has a value, a pair given one way only; thermo's two are Horstmann et al.'s revisions, not in hand |
+| Clapeyron's PSRK_unlike.csv | main groups 72 and 70 | [366.81, -1.3366, 0.0] | [0.0, 0.0, 0.0] | thermo's: Clapeyron's row is zeros where its other direction has a value, a pair given one way only; thermo's two are Horstmann et al.'s revisions, not in hand |
+| Clapeyron's PSRK_groups.csv | Ethyl acetate | CH3×1, CH2×1, CH3COO×1 | CH3×2, CH2×1, COO×1 | the component file's UNIFAC groups (ChemSep's), mapped to PSRK's: another valid split of the molecule, as the original UNIFAC takes it |
+| Clapeyron's PSRK_groups.csv | N-propyl acetate | CH3×1, CH2×2, CH3COO×1 | CH3×2, CH2×2, COO×1 | the component file's UNIFAC groups (ChemSep's), mapped to PSRK's: another valid split of the molecule, as the original UNIFAC takes it |
+| Clapeyron's PSRK_groups.csv | N-butyl acetate | CH3×1, CH2×3, CH3COO×1 | CH3×2, CH2×3, COO×1 | the component file's UNIFAC groups (ChemSep's), mapped to PSRK's: another valid split of the molecule, as the original UNIFAC takes it |
+| Clapeyron's PSRK_groups.csv | N-pentyl acetate | CH3×1, CH2×4, CH3COO×1 | CH3×2, CH2×4, COO×1 | the component file's UNIFAC groups (ChemSep's), mapped to PSRK's: another valid split of the molecule, as the original UNIFAC takes it |
+| Clapeyron's PSRK_groups.csv | N-hexyl acetate | CH3×1, CH2×5, CH3COO×1 | CH3×2, CH2×5, COO×1 | the component file's UNIFAC groups (ChemSep's), mapped to PSRK's: another valid split of the molecule, as the original UNIFAC takes it |
+| Clapeyron's PSRK_groups.csv | Cyclohexane | CH2×6 | ["cCH2" => 6] | the component file's: Clapeyron names a subgroup PSRK's table doesn't have (cy-CH2 is Dortmund's) |

@@ -91,9 +91,14 @@ fn (r Report) summary(mut b strings.Builder) {
 	for note in r.notes {
 		b.writeln('  ${note}')
 	}
-	// A γ–φ fluid's model, and what its pairs should be read with (M6's D13).
+	// A γ–φ fluid's model, and what its pairs should be read with (M6's D13);
+	// M12's cubic with a rule over its liquid's Gᴱ.
 	if m := r.model {
-		if m.liquid != '' {
+		if e := m.eos {
+			if e.mixing != '' {
+				b.writeln("  ${m.equation}: a mixed from ${m.liquid}'s Gᴱ.")
+			}
+		} else if m.liquid != '' {
 			vapour := if m.vapour == 'ideal gas' { 'the ideal gas' } else { 'by ${m.vapour}' }
 			poynting := if m.poynting { 'with' } else { 'without' }
 			b.writeln('  The liquid by ${m.liquid}, the vapour ${vapour}, ${poynting} the Poynting correction.')

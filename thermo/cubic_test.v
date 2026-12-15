@@ -255,3 +255,24 @@ fn test_no_saturation_pressure_above_tc_or_for_mixtures() {
 		assert false, 'expected an error for a mixture'
 	}
 }
+
+// A model whose covolume at T isn't finite (a Wong–Sandler B where its
+// denominator vanishes): M12's CovolumeAt (D3 amended in step 12).
+struct InfiniteCovolume {
+	thermo.Cubic
+}
+
+fn (m InfiniteCovolume) min_volume_at(_ f64, _ []f64) f64 {
+	return math.inf(1)
+}
+
+// A covolume that isn't positive and finite is no state: every root is
+// refused, not a volume at or past an infinite covolume.
+fn test_covolume_not_finite_has_no_state() {
+	eos := InfiniteCovolume{thermo.new_cubic(.pr, [butane])!}
+	assert thermo.min_volume_at(eos, 300.0, [1.0]) == math.inf(1)
+	for root in [thermo.Root.liquid, .vapor, .stable] {
+		st := thermo.solve_tp(eos, 300.0, 1e5, [1.0], root) or { continue }
+		assert false, '${root}: V = ${st.v}'
+	}
+}

@@ -1,0 +1,38 @@
+# M12's EoS/Gᴱ rule in a flowsheet (D10, step 13): SRK with MHV2 on NRTL,
+# ChemSep's bank's pairs. Acetone, methanol and water are heated at 1 atm
+# to half vapour and split in a drum, then the vapour compressed.
+format = 8
+
+[components]
+names = ["acetone", "methanol", "water"]
+
+[model]
+equation = "SRK"
+mixing = "MHV2"
+liquid = "NRTL"
+
+[feed.feed]
+T = "300 K"
+P = "1 atm"
+flow = "10 mol/s"
+mole_fractions = { acetone = 0.3, methanol = 0.3, water = 0.4 }
+
+[unit.heater]
+type = "heater"
+in = "feed"
+out = "hot"
+outlet_vapour_fraction = 0.5
+
+[unit.drum]
+type = "flash_drum"
+in = "hot"
+vapour = "vapour"
+liquid = "liquid"
+duty = "0 W"
+
+[unit.compressor]
+type = "compressor"
+in = "vapour"
+out = "compressed"
+outlet_P = "5 bar"
+efficiency = 0.75

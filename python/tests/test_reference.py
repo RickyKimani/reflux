@@ -55,7 +55,21 @@ def gamma_phi(c):
     return c["equation"].upper() in _native.LIQUIDS
 
 
+def no_helmholtz(c):
+    """Whether a reference fluid has no F(T, V, n): IF97's phases, a γ–φ
+    fluid's, LKP's (M12)."""
+    return c["equation"] in ("IF97", "LKP") or gamma_phi(c)
+
+
 def fluid_of(db, c):
+    if c.get("mixing"):
+        # A cubic with an EoS/Gᴱ rule (M12): pairs its liquid's, overrides
+        # Wong–Sandler's kᵢⱼ.
+        keys = {"NRTL": ("tau_ab", "tau_ba", "alpha"), "UNIQUAC": ("tau_ab", "tau_ba")}
+        pairs = {(p[0], p[1]): dict(zip(keys[c["liquid"]], p[2:])) for p in c["pairs"]}
+        overrides = {(a, b): value(k) for (a, b), k in zip(c["overrides"], c["ks"])}
+        return db.fluid(c["equation"], c["names"], mixing=c["mixing"], liquid=c["liquid"],
+                        pairs=pairs, overrides=overrides)
     if gamma_phi(c):
         keys = {"NRTL": ("tau_ab", "tau_ba", "alpha"), "UNIQUAC": ("tau_ab", "tau_ba")}
         pairs = {(p[0], p[1]): dict(zip(keys[c["equation"]], p[2:])) for p in c["pairs"]}
@@ -71,6 +85,9 @@ def test_the_reference_has_abi_2s_fluids(ref):
     # IF97, γ–φ fluids, two liquids and three phases are all in it.
     equations = {c["equation"] for c in ref["fluids"]}
     assert {"IAPWS-95", "IF97", "NRTL", "UNIQUAC"} <= equations
+    # And M12's: LKP, CPA, PC-SAFT, PSRK and two EoS/Gᴱ rules.
+    assert {"LKP", "CPA", "PC-SAFT", "PSRK"} <= equations
+    assert {c["mixing"] for c in ref["fluids"]} >= {"MHV2", "WS"}
     flashes = [p for c in ref["fluids"] for p in c["flash"]]
     assert any(p["n_phases"] == 3 for p in flashes)
     assert any(p["n_phases"] == 2 and not np.isnan(value(p["liquid2"][0])) for p in flashes)
@@ -108,8 +125,9 @@ def test_vapour_pressures_are_the_v_apis(ref, db):
     checked = 0
     for c in ref["fluids"]:
         with fluid_of(db, c) as f:
-            if gamma_phi(c):
-                # None of the fluid's own: the call is refused (ABI 2).
+            if gamma_phi(c) or c["equation"] == "LKP":
+                # None of the fluid's own: the call is refused (ABI 2; LKP's
+                # has no F(T, V, n), M12).
                 assert c["psat"] == []
                 with pytest.raises(reflux.DataError, match="a vapour pressure needs a pure fluid"):
                     f.psat(300.0, 0)
@@ -120,7 +138,8 @@ def test_vapour_pressures_are_the_v_apis(ref, db):
                 for i, p in enumerate(pts):
                     assert r.status[i] == p["status"] and same([r.p[i]], [p["p"]])
                     checked += 1
-    assert checked == 4 * sum(len(c["names"]) for c in ref["fluids"] if not gamma_phi(c))
+    assert checked == 4 * sum(len(c["names"]) for c in ref["fluids"]
+                              if not gamma_phi(c) and c["equation"] != "LKP")
 
 
 def test_stability_is_the_v_apis(ref, db):
@@ -179,7 +198,7 @@ def test_tv_and_uv_need_f_of_t_v_n(ref, db):
     # IF97's phases and a γ–φ fluid's have none (ABI 2): the reference has no
     # TV or UV point for them, and the call is refused as a whole.
     for c in ref["fluids"]:
-        if c["equation"] != "IF97" and not gamma_phi(c):
+        if not no_helmholtz(c):
             continue
         assert not any(p["spec"] in ("tv", "uv") for p in c["flash"])
         with fluid_of(db, c) as f:

@@ -53,9 +53,24 @@ class Fluid:
         self.pc = _frozen([c["pc"] for c in comps])
         self.omega = _frozen([c["omega"] for c in comps])
         self.molar_mass = _frozen([c["mw"] for c in comps])
+        # An M12 equation's pairs are its files' parameters, each as text:
+        # kij is a pair's k where it's a number (LKP's kᵢⱼ is Plöcker's, near
+        # 1, not a cubic's), NaN where it's an expression or absent.
+        # mixing and liquid are a cubic's EoS/Gᴱ rule and its Gᴱ model, rule
+        # CPA's combining rule; each None where the fluid has none.
+        self.mixing = setup.get("mixing")
+        self.liquid = setup.get("liquid")
+        self.rule = setup.get("rule")
+        eos = self.equation in _native.EOS or self.mixing is not None
         kij = np.zeros((len(comps), len(comps)))
         for p in setup.get("pairs", []):
-            kij[p["i"], p["j"]] = kij[p["j"], p["i"]] = p["k"]
+            k = p.get("k", np.nan)
+            if eos:
+                try:
+                    k = float(k)
+                except ValueError:
+                    k = np.nan
+            kij[p["i"], p["j"]] = kij[p["j"], p["i"]] = k
         kij.flags.writeable = False
         self.kij = kij
         return self
@@ -195,6 +210,33 @@ class Fluid:
         compounds have none of the fluid's own (DataError)."""
         from .points import psat
         return psat(self, T, compound)
+
+    def envelope(self, z=None, *, beta=1.0, p_start=1e5):
+        """The phase envelope of the amounts z (normalised by their sum): its
+        line of vapour fraction beta, by default the dew points, traced from
+        p_start (Pa) through the critical point to the bubble points and back
+        down. An Envelope of arrays; a compound z lacks is left out, its
+        fractions 0. Needs two compounds in z at least (a pure fluid's is its
+        saturation line: psat)."""
+        from .envelopes import envelope
+        return envelope(self, z, beta, p_start)
+
+    def critical_points(self, z=None):
+        """The critical points of the amounts z, every one above 0, by
+        Heidemann and Khalil's criteria on the fluid's F(T, V, n): a list of
+        CriticalPoint, possibly more than one, or none. LKP, IF97 and a γ–φ
+        fluid have no F(T, V, n) (DataError): an envelope's criticals are
+        where its K pass through 1."""
+        from .envelopes import critical_points
+        return critical_points(self, z)
+
+    def binary_diagram(self, a, b, *, T=None, P=None):
+        """Compounds a and b alone (each an index, name or CAS number), the
+        others absent: their P–x–y diagram at the temperature T (K), or T–x–y
+        at the pressure P (Pa), with its azeotropes. A BinaryDiagram, x and y
+        a's."""
+        from .envelopes import binary_diagram
+        return binary_diagram(self, a, b, T, P)
 
     @property
     def handle(self):
