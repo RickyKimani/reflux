@@ -394,14 +394,18 @@ fn test_a_crossing_by_a_point_beside_it() {
 		assert math.abs(e.criticals[0].p / hk[0].p - 1.0) <= 5e-8, '${order}: ${e.criticals[0].p} ${hk[0].p}'
 		// The bubble line (M12 step 15): its start's stability test met a
 		// trial phase at 113.56 K with no volume root, and refused; that
-		// trial is now absent. It crosses the same critical point, measured
-		// 4.3e-7 and 5.6e-7 from Heidemann and Khalil's in T, 9.5e-7 and
-		// 1.3e-6 in P, by its crossing's interpolation from the liquid side.
+		// trial is now absent. It crosses the same critical point by its
+		// crossing's interpolation from the liquid side, whose corrections at
+		// ±δ are worse conditioned than the dew line's: the same path (δ =
+		// 0.005) is 4.3e-7 and −5.6e-7 from Heidemann and Khalil's in T on
+		// Windows, −7.2e-8 and +1.19e-6 on Linux's libm (CI), 9.5e-7,
+		// −1.26e-6, −1.6e-7 and +2.66e-6 in P: noise of either sign. Held at
+		// about 2.5 times the worst.
 		b := envelope.envelope(f.model, z, beta: 0.0)!
 		assert b.complete, b.ended
 		assert b.criticals.len == 1, '${order}: ${b.criticals}'
-		assert math.abs(b.criticals[0].t / hk[0].t - 1.0) <= 1e-6, '${order}: ${b.criticals[0].t} ${hk[0].t}'
-		assert math.abs(b.criticals[0].p / hk[0].p - 1.0) <= 2e-6, '${order}: ${b.criticals[0].p} ${hk[0].p}'
+		assert math.abs(b.criticals[0].t / hk[0].t - 1.0) <= 3e-6, '${order}: ${b.criticals[0].t} ${hk[0].t}'
+		assert math.abs(b.criticals[0].p / hk[0].p - 1.0) <= 7e-6, '${order}: ${b.criticals[0].p} ${hk[0].p}'
 	}
 }
 

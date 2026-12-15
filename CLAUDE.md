@@ -192,6 +192,12 @@ Keep this section current: update it whenever a step is committed.
       `tools/python.vsh test`: 257 of 258 passed, and the reference
       flowsheet's test (a built file's format held at 7, now 8) passed
       alone once fixed.
+    - PR #16 opened into `main` (2026-12-15). CI on `20a4aee` (run
+      49430071485) failed on two of step 15's tests holding one
+      platform's rounding: the bubble line's critical point on glibc
+      (1.19e-6 against 1e-6; now 3e-6, the noise of either sign probed in
+      WSL) and the steep TV flash on Windows gcc (now an answer or the
+      refusal it must give). Both pass on Windows and in WSL.
 - **M10b (flowsheets from Python) is done,** merged in PR #15 (`cdc96af`,
   CI passed on the PR, all eight checks), and released as v0.9.0, tagged
   on 2026-12-08 at `42caf80`. Its plan, `docs/m10b-plan.md`, on branch `m10b-python` (from `main` at

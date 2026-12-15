@@ -713,7 +713,11 @@ fn test_every_flash() {
 // state's V (360 K, 5 bar) at exp(ln 300) K, one ulp below 300 K, is a
 // liquid with a trace of vapour, 2.6e-11 of V an ulp of ln P. Brent stopped
 // a few ulps wide, its ends −1.3e-10 and +5.8e-10 off against vtol 1e-10,
-// and refused; the doubles between hold one that meets it.
+// and refused; the doubles between are each flashed for one that meets it.
+// Whether one does is the compiler's rounding: under tcc here one does; on
+// CI's Windows gcc (and gcc here) none of the five or so between does, the
+// nearest 2.9e-10 off, and the flash refuses, as it must, for no
+// convergence.
 fn test_a_tv_flash_where_v_of_p_is_steep() ! {
 	for e in mixing_fluids()! {
 		if e.name != 'WS PR acetone–water NRTL' {
@@ -723,7 +727,13 @@ fn test_a_tv_flash_where_v_of_p_is_steep() ! {
 		r := flash.pt(e.fluid.model, 360.0, 5e5, e.z)!
 		_, _, _, v := totals(e.fluid, r)
 		t := math.exp(math.log(300.0))
-		q := flash.tv(m, t, v, e.z)!
+		q := flash.tv(m, t, v, e.z) or {
+			assert err is flash.FlashError, err.msg()
+			if err is flash.FlashError {
+				assert err.kind == .no_convergence && err.reason.contains('with V off by'), err.msg()
+			}
+			return
+		}
 		mut got := 0.0
 		for ph in q.phases {
 			got += ph.fraction * ph.state.molar_volume()

@@ -2085,6 +2085,22 @@ gcc build included): 257 of 258 passed. `test_its_flowsheet_is_reference_toml`
 held a built flowsheet's format at 7, which step 13's builder writes as 8;
 held at 8, it passed alone.
 
+**CI on the push** (`20a4aee`, run 49430071485) failed three of four jobs,
+on two tests of step 15's that held one platform's rounding:
+- `envelope/envelope_test.v` on Ubuntu (tcc and gcc): the PC-SAFT gas's
+  bubble line crosses its critical point 1.19e-6 from Heidemann and
+  Khalil's in T (2.66e-6 in P) on glibc's libm, against a bound of 1e-6
+  set from Windows' 4.3e-7 and 5.6e-7. A probe in WSL showed the same path
+  on both (δ = 0.005, no extrapolation) and errors of either sign
+  (Windows −5.6e-7, Linux +1.19e-6 for one order), so it is the noise of
+  the liquid side's corrections, worse conditioned than the dew line's,
+  which holds 5e-8 on both (criterion 8). Held at 3e-6 in T and 7e-6 in P.
+- `mixing/flash_test.v` on Windows gcc: the TV flash at exp(ln 300) K,
+  where no double of ln P between Brent's ends meets vtol under gcc (the
+  nearest 2.9e-10 off), refuses for no convergence, as it must; under tcc
+  one does. The test takes either, the refusal checked as no convergence.
+Both pass on Windows (tcc, and gcc for the TV test) and in WSL.
+
 ## What the owner can give
 
 The papers whose tables become fixtures. As with Xu and Froment's and
