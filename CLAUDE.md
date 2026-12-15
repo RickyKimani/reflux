@@ -152,7 +152,7 @@ Keep this section current: update it whenever a step is committed.
       code went, 15 explained.
   - **Bundle E (steps 12–18) is done, committed and pushed** (2026-12-10
     to 12-14; committed on 2026-12-15): M12 is finished, its exit review at the end of its plan. D3
-    amended in step 12 and D16 in step 14 (flagged to the owner).
+    amended in step 12 and D16 in step 14, approved on 2026-12-15.
     - Step 12: `data/parameters/` (`gen_m12_parameters.py`: PC-SAFT 356
       compounds, CPA 35, LKP's 142 pairs, PSRK 580), `components/eos.v`
       (`Database.lkp`, `.cpa`, `.pcsaft`, `.ge_cubic`, `.psrk`),
