@@ -84,6 +84,15 @@ fn test_the_header_and_the_code_agree() {
 		want['REFLUX_' + components.liquid_name(model).replace('-', '_').to_upper()] = code
 	}
 	want['REFLUX_IDEAL_GAS'] = ideal_gas
+	// M12's: its equations, the EoS/Gᴱ rules and the binary diagrams.
+	for code, name in eos_names {
+		want['REFLUX_' + name.replace('-', '').to_upper()] = code
+	}
+	for code, rule in rules {
+		want['REFLUX_' + rule.str().to_upper()] = code
+	}
+	want['REFLUX_PXY'] = pxy
+	want['REFLUX_TXY'] = txy
 	for code, a in alphas {
 		want['REFLUX_ALPHA_' + a.str().to_upper()] = code
 	}

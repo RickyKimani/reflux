@@ -100,12 +100,8 @@ pub fn critical_points(model thermo.Model, z []f64, params CriticalParams) ![]Cr
 					traced << p.x
 				}
 				traced << [math.inf(1), math.inf(1)] // a break between traces
-				for i in 1 .. tr.points.len {
-					a, b := tr.points[i - 1], tr.points[i]
-					ca, cb := c.cubics[i - 1], c.cubics[i]
-					if !math.is_finite(ca) || !math.is_finite(cb) || (ca > 0.0) == (cb > 0.0) {
-						continue
-					}
+				for pair in c.brackets(tr.points) {
+					a, b := pair[0], pair[1]
 					p := continuation.locate(mut c, a, b, CubicEvent{sp}, tol: 1e-12) or { continue }
 					cr := sp.critical(math.exp(p.x[0]), math.exp(p.x[1])) or { continue }
 					// C jumps where λ₁ meets the next eigenvalue and its
@@ -344,7 +340,8 @@ fn (sp SpinodalModel) critical(t f64, v f64) !Critical {
 }
 
 // Spinodal is λ₁(T, V) = 0 as a curve in x = [ln T, ln V], its Jacobian by
-// central differences, with C at each point kept for the critical points.
+// central differences, with C and its scale at each point kept for the
+// critical points.
 struct Spinodal {
 	sp   SpinodalModel
 	t_lo f64
@@ -353,6 +350,55 @@ struct Spinodal {
 	v_hi f64
 mut:
 	cubics []f64
+	scales []f64
+}
+
+// brackets are the pairs of points along a traced spinodal between which C
+// changes sign: first between the trace's consecutive points; then inside
+// the two steps beside each point where |C|/scale is least among its
+// neighbours with C of one sign on all three, each step sampled at its
+// eighths (continuation.between). Two zeros close together, or a zero and
+// one of C's jumps where eigenvalues cross, can lie inside one step with C
+// of one sign at its ends: near a composition's largest x on a binary's
+// critical curve, where its two critical points meet (methane–n-decane's
+// at x₁ 0.90 on PR, 0.91 on PC-SAFT, ThermoC's crit2 found them; step 16).
+// The trace's own pairs come first, so what they find keeps its place.
+fn (mut c Spinodal) brackets(points []continuation.Point) [][]continuation.Point {
+	mut out := [][]continuation.Point{}
+	n := points.len
+	for i in 1 .. n {
+		ca, cb := c.cubics[i - 1], c.cubics[i]
+		if math.is_finite(ca) && math.is_finite(cb) && (ca > 0.0) != (cb > 0.0) {
+			out << [points[i - 1], points[i]]
+		}
+	}
+	for i in 1 .. n - 1 {
+		r := [c.cubics[i - 1] / c.scales[i - 1], c.cubics[i] / c.scales[i],
+			c.cubics[i + 1] / c.scales[i + 1]]
+		if !r.all(math.is_finite(it)) || !((r[0] > 0.0) == (r[1] > 0.0) && (r[1] > 0.0) == (r[2] > 0.0)) {
+			continue
+		}
+		if !(math.abs(r[1]) <= math.abs(r[0]) && math.abs(r[1]) <= math.abs(r[2])) {
+			continue
+		}
+		for j in [i - 1, i] {
+			a, b := points[j], points[j + 1]
+			mut prev := a
+			mut c_prev := c.cubics[j]
+			for k in 1 .. 9 {
+				mut p := b
+				if k < 8 {
+					p = continuation.between(mut c, a, b, f64(k) / 8.0, tol: 1e-12) or { break }
+				}
+				cp := if k < 8 { CubicEvent{c.sp}.at(p.x, p.tangent) } else { c.cubics[j + 1] }
+				if math.is_finite(cp) && math.is_finite(c_prev) && (cp > 0.0) != (c_prev > 0.0) {
+					out << [prev, p]
+				}
+				prev, c_prev = p, cp
+			}
+		}
+	}
+	return out
 }
 
 fn (mut c Spinodal) eval(x []f64, mut f []f64, mut jac []f64) ! {
@@ -368,7 +414,9 @@ fn (mut c Spinodal) eval(x []f64, mut f []f64, mut jac []f64) ! {
 
 fn (mut c Spinodal) accept(p continuation.Point) ?string {
 	t, v := math.exp(p.x[0]), math.exp(p.x[1])
-	c.cubics << c.sp.criticality(t, v).cubic
+	cr := c.sp.criticality(t, v)
+	c.cubics << cr.cubic
+	c.scales << cr.scale
 	if !(t >= c.t_lo) {
 		return 'below the scan'
 	}

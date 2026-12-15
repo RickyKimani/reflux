@@ -21,6 +21,18 @@ v run . solve testdata/flowsheets/rankine_if97.toml --json out.json   # the same
 ```
 
 ```bash
+v run . solve testdata/flowsheets/cpa_decanter.toml   # water, methanol and n-hexane on CPA: a decanter, the model's every parameter with its source
+```
+
+```bash
+v run . envelope testdata/flowsheets/lkp_gas.toml   # a natural gas's phase envelope on LKP, through its critical point
+```
+
+```bash
+v run . envelope testdata/flowsheets/mhv2_nrtl.toml --binary acetone methanol --at "1 atm"   # T–x–y on SRK with MHV2 over NRTL, and its azeotrope
+```
+
+```bash
 v run . water T=450degC P=40bar   # a steam table: water's properties at a state, by IAPWS-95 (or --if97)
 ```
 
@@ -126,10 +138,12 @@ These goals come from what went wrong with DWSIM:
 v.mod               module manifest (Go's go.mod), with reflux's version
 CHANGELOG.md        every release, what a version promises, how to make one
 main.v              the command line: reflux solve, study, optimize, fit,
-                    kinetics, water, demo, version, help
+                    kinetics, water, envelope, demo, version, help
 kinetics_command.v  reflux kinetics check and explain
 water_command.v     reflux water (M5a): a state from two of T, P, h, s, x and
                     rho, by IAPWS-95 or IF97, and the ice that bounds it
+envelope_command.v  reflux envelope (M12): a stream's phase envelope, or a
+                    binary's P–x–y or T–x–y, on the file's model
 study_command.v     reflux study and reflux optimize (M8)
 fit_command.v       reflux fit (M8)
 cpus_*.c.v          the processors, for a study's workers by default (M8)
@@ -192,6 +206,10 @@ components/
                     solvent's Pˢᵃᵗ and density, which compounds are Henry's-law
                     solutes and their constants (IAPWS's for gases in water),
                     the vapour (M6)
+  eos.v             M12's models from the database: data/parameters/' four
+                    files read and checked, and LKP, CPA, PC-SAFT, a cubic
+                    with an EoS/Gᴱ rule and PSRK built, each value's source
+                    reported (M12)
   formula.v         a compound's formula, where two of its structure, SMILES
                     and molar mass agree (M9)
   formation.v       ΔG°f against ΔH°f and S°, with the elements' entropies
@@ -216,6 +234,7 @@ thermo/
   fluid.v           phase model + ideal gas → total H, S, G, Cp, Cv, speed of
                     sound, μ_JT
   saturation.v      pure-component Psat, for any Model
+  pure.v            one compound of a Model alone, the others absent (M12)
   phase.v           phase identification parameter and liquid/vapour labels
 water/              water and steam (M5a)
   iapws95.v         IAPWS-95 as a thermo.Model, its branches (D7), its ideal
@@ -231,8 +250,8 @@ water/              water and steam (M5a)
                     map, each side across the line, residuals against region
                     2's ideal gas, region 4 as its own saturation line, and
                     IF97 water's transport
-eos/                equations of state beyond the cubics (M12), imported by
-                    nothing until its bundle E
+eos/                equations of state beyond the cubics (M12), built by
+                    components from data/parameters/
   bwr.v             Lee and Kesler's two fluids, modified BWR equations in
                     (Tr, Vr): each branch's root by its own walk, g = Gʳ/RT
                     and its derivatives
@@ -251,8 +270,7 @@ eos/                equations of state beyond the cubics (M12), imported by
   error.v           the models' refusals (ModelError)
   flash_test.v      every model behind the flash, checked from scratch, and
                     criterion 6's battery (step 5)
-envelope/           phase diagrams (M12's D13 to D15), imported by nothing
-                    until its bundle E
+envelope/           phase diagrams (M12's D13 to D15), for reflux envelope
   critical.v        a composition's critical points on a thermo.Model:
                     Heidemann and Khalil's criteria, the spinodal traced
   eigen.v           a symmetric matrix's smallest eigenvalue, by Jacobi
@@ -263,9 +281,10 @@ envelope/           phase diagrams (M12's D13 to D15), imported by nothing
                     its own critical point
   binary.v          P–x–y and T–x–y traces, their azeotropes, critical
                     points and liquid–liquid splits
+  subset.v          a model over some of its components, the rest absent:
+                    a binary of a mixture's fluid, a stream lacking one
   error.v           the refusals (EnvelopeError)
-mixing/             EoS/Gᴱ mixing rules (M12's D10, D11), imported by nothing
-                    until its bundle E
+mixing/             EoS/Gᴱ mixing rules (M12's D10, D11), built by components
   ge_cubic.v        GeCubic, a thermo.Model: a cubic's pure a and b mixed by
                     an activity model's Gᴱ, HV, MHV1, MHV2, Wong–Sandler and
                     PSRK, B and Q with their T and n derivatives
@@ -311,6 +330,8 @@ flash/
                     grows it, substitution and Newton on G; D9's labels
   vf.v              vapour-fraction flashes: bubble and dew points, T or P given
   ph.v              PH and PS flashes, pure components included
+  invariant.v       a binary's three phases at one T, where H and S jump
+                    (M12): PH's and PS's answer inside a heteroazeotrope
   azeotrope.v       an azeotrope at a given T or P, by Newton on x and T or P
                     (M6)
   tv.v              TV and UV flashes, in the model's own variables (T, V, n)
@@ -442,6 +463,9 @@ flowsheet/
   optimize.v        a file's [optimize.NAME], read (M8)
   fits.v            a file's [fit.NAME], with its reactions and its model
                     (M8)
+  eos_model.v       format 8's [model]: LKP, CPA, PC-SAFT, PSRK, a cubic
+                    with an EoS/Gᴱ rule, [[model.eos_pairs]], and report
+                    format 8's model.eos (M12)
   mixer.v           mixer: flows and enthalpy add, then a PH flash
   splitter.v        splitter: fractions of the flow, or an outlet's flow
                     (M7), the inlet's state
@@ -500,8 +524,9 @@ benchmarks/         the benchmark harness: reflux, thermo and DWSIM timed on
                     flowsheet, on the owner's reforming PFR, on M8's study,
                     optimisation and spec, on M6's γ–φ flashes, M5a's
                     water against DWSIM, CoolProp and the iapws package,
-                    M7's column against ChemSep and DWSIM, and M10b's
-                    flowsheets from Python against V and the command line
+                    M7's column against ChemSep and DWSIM, M10b's
+                    flowsheets from Python against V and the command line,
+                    and M12's models against DWSIM, FeOS and teqp
                     (docs/benchmarks.md)
 release/            what must hold before a version is tagged, for
                     tools/release.vsh
@@ -511,6 +536,10 @@ capi/               the C API (M10a): reflux.h, and the functions it declares,
   capi.v            each registering its thread with the collector
   registry.v        handles: ids into a registry behind a lock
   database.v        component data and fluids, their text as TOML
+  eos.v             M12's fluids: LKP, CPA, PC-SAFT and PSRK by their codes,
+                    and a cubic with an EoS/Gᴱ rule
+  envelope.v        phase envelopes, critical points and binary diagrams as
+                    JSON (M12)
   props.v           a phase's properties and vapour pressure, many points
                     at once, each with its status
   flash.v           stability, and the flashes in one layout: each phase in
@@ -529,10 +558,12 @@ python/             the Python package over the C API (M10a): reflux/
                     over _native's ctypes; flowsheet.py's Flowsheet, read or
                     built, and results.py's Solution, streams as arrays, and
                     study, optimisation and fit results, and units.py's
-                    reflux.Unit, a unit written in Python, M10b), with the
+                    reflux.Unit, a unit written in Python, M10b; envelopes.py's
+                    Envelope, CriticalPoint and BinaryDiagram, M12), with the
                     library built into reflux/_lib/; tests/; and examples/:
-                    phase_diagrams.py, M10a's exit script, and
-                    reference_flowsheet.py, M10b's, notebook-style
+                    phase_diagrams.py, M10a's exit script,
+                    reference_flowsheet.py, M10b's, notebook-style, and
+                    envelopes.py, M12's
                     (docs/python.md is its guide)
 docs/               roadmap, milestone plans, design notes, data format,
                     data-quality report, spike write-ups, V notes, the
@@ -552,6 +583,14 @@ tools/              check.vsh (the CI checks), affected.vsh (the checks a
                     gen_m12_pcsaft.py (M12's models by mpmath, Lee and
                     Kesler's printed tables, teqp's and FeOS's answers),
                     gen_m12_critical.py (teqp's critical points and curves),
+                    gen_m12_parameters.py (data/parameters/ from the papers,
+                    FeOS's, thermo's and Clapeyron's files),
+                    gen_m12_published.py (measured data from ThermoML and
+                    the owner's papers), gen_m12_dwsim.py (DWSIM 9's LKP,
+                    PC-SAFT and envelopes), gen_m12_thermoc.py (ThermoC's
+                    critical curves, run from a scratch tree),
+                    gen_m12_bench.py and bench_m12.v (M12's flashes and
+                    envelopes against DWSIM, FeOS and teqp),
                     gen_m10b_bench.py and bench_m10b.v (a flowsheet's solve
                     and study from Python, and a Python unit's cost),
                     gen_m9_fixtures.py and expr_render.v (expressions against
@@ -610,6 +649,8 @@ testdata/           reference fixtures from thermo, CoolProp, chemicals, mpmath,
 data/vendor/        the ChemSep 8.50 database, verbatim, with its licence
 data/components/    the same, converted: one TOML file per compound
                     (generated by tools/import_chemsep.vsh)
+data/parameters/    PC-SAFT, CPA, LKP and PSRK parameters, each value with its
+                    source (tools/gen_m12_parameters.py; NOTICE.md, licences)
 spike/data_format/  the TOML component-file trial (M2 step 1)
 spike/dwsim/        driving DWSIM 9 from Python, headless (M3 step 0)
 spike/dwsim_flowsheet/  DWSIM 9's flowsheets and recycle, headless (M4 step 0)
@@ -969,9 +1010,31 @@ And from M10b, flowsheets from Python:
 - [x] A ninth release, v0.9.0, to be tagged on `main` after M10b's merge
       ([CHANGELOG.md](CHANGELOG.md)).
 
-By the roadmap, next is one of M11 (CAPE-OPEN and FMI), M12 (advanced
-thermodynamics), M13 (equation-oriented solving and dynamics) and M14 (the
-UI).
+And from M12, advanced thermodynamics:
+
+- [x] Lee–Kesler–Plöcker as Lee and Kesler's own (T, P) form, their printed
+      tables reproduced, with Plöcker's kᵢⱼ.
+- [x] CPA and PC-SAFT with Wertheim's association, every derivative exact;
+      PC-SAFT on Gross and Sadowski's and Esper et al.'s parameters, 356
+      compounds; CPA on Kontogeorgis et al.'s.
+- [x] The EoS/Gᴱ mixing rules: Huron–Vidal, MHV1, MHV2 and Wong–Sandler over
+      any activity model, and PSRK on its own UNIFAC table.
+- [x] Phase envelopes through the critical point, critical points by
+      Heidemann and Khalil (every one a composition has), saturation lines,
+      and P–x–y and T–x–y diagrams with their azeotropes, traced by
+      arc-length continuation; `reflux envelope`.
+- [x] Each model in a flowsheet file (format 8) and its report, from C and
+      Python; four new golden flowsheets.
+- [x] Against measured data (ThermoML's and five papers'), DWSIM 9's LKP,
+      PC-SAFT and envelopes, and ThermoC's critical curves, every
+      difference explained or held.
+- [x] Each model's PT flash faster than DWSIM's same package
+      ([docs/benchmarks.md](docs/benchmarks.md)).
+- [x] A tenth release, v0.10.0, to be tagged on `main` after M12's merge
+      ([CHANGELOG.md](CHANGELOG.md)).
+
+By the roadmap, next is one of M11 (CAPE-OPEN and FMI), M13
+(equation-oriented solving and dynamics) and M14 (the UI).
 
 ## Roadmap
 
@@ -985,7 +1048,7 @@ how they get replaced, and CAPE-OPEN / FMI interop. The critical path:
 reactors ✓, **M8** specifications, studies and optimisation ✓, **M6**
 activity models and liquid–liquid equilibrium ✓, **M5a** water and steam ✓,
 **M5b** transport of mixtures ✓, **M7** columns ✓ and **M10b** flowsheets
-from Python ✓ build on M4. **M12** advanced thermodynamics is under way;
+from Python ✓ build on M4, and **M12** advanced thermodynamics ✓ on M3.
 **M11** CAPE-OPEN and FMI, **M13** equation-oriented solving and **M14** the
 UI follow.
 

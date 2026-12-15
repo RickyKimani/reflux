@@ -492,6 +492,119 @@ print(r.liquid.x.round(4), r.liquid2.x.round(4))
 [0.5997 0.4003] [0.9943 0.0057]
 ```
 
+### M12's equations of state
+
+`"LKP"` (Lee–Kesler–Plöcker), `"CPA"`, `"PC-SAFT"` and `"PSRK"` build each
+compound from `data/parameters/` and each pair from its file, as a
+flowsheet file's `equation` does
+([flowsheet-format.md](flowsheet-format.md)). `setup` has each compound's
+`parameters` and `source`, and each pair's:
+
+```python
+for equation, names in (("LKP", ["methane", "ethane"]), ("PC-SAFT", ["methane", "ethane"]),
+                        ("CPA", ["water", "methanol"]), ("PSRK", ["acetone", "water"])):
+    with db.fluid(equation, names) as f:
+        print(f"{f.equation:8}", f.setup["components"][0]["parameters"])
+```
+
+```text
+LKP      Tc 190.56 K, Pc 4.599e+06 Pa, ω 0.011
+PC-SAFT  m 1.0, σ 3.7039 Å, ε/k 150.03 K
+CPA      4C: b 0.0145 L/mol, a0 1.2277 bar*L^2/mol^2, c1 0.6736, ε 166.55 bar*L/mol, β 69.2e-3
+PSRK     Mathias–Copeman c₁ 0.97946, c₂ -0.27474, c₃ 0.27841
+```
+
+- `overrides` sets a pair's k by hand, as `[[model.eos_pairs]]` does; it
+  replaces the file's pair, rule and all. PSRK's pairs are its groups'.
+- CPA's `rule` is the combining rule for two associating compounds, the
+  one its pairs were fitted with.
+- LKP is Lee and Kesler's own interpolation, with no F(T, V, n): it takes
+  every call but `flash_tv`, `flash_uv`, `psat` and `critical_points`,
+  which it refuses. PC-SAFT and CPA have no state below a floor in T
+  (0.35 and 0.15 of the mixture's Tc).
+
+Water, methanol and n-hexane split into two liquids on CPA, the lighter,
+hexane-rich, as `liquid` and the denser as `liquid2`:
+
+```python
+cpa = db.fluid("CPA", ["water", "methanol", "n-hexane"])
+r = cpa.flash_pt(298.15, 101325.0, [0.45, 0.15, 0.40])
+print(cpa.rule, r.phases, r.liquid.x.round(3), r.liquid2.x.round(3))
+pair = cpa.setup["pairs"][0]
+print(pair["k"], "|", pair["source"])
+```
+
+```text
+ECR 2 [0.001 0.006 0.994] [0.753 0.247 0.   ]
+-0.09 | Kontogeorgis et al. 2006, Part 2, Table 2: methanol 2B, ECR, 298.15 to 523.15 K (ΔP 0.8 to 4.8%)
+```
+
+A cubic's a mixed by a liquid model's Gᴱ, an EoS/Gᴱ rule: `mixing` is
+`"HV"`, `"MHV1"`, `"MHV2"` (SRK alone) or `"WS"`, and `liquid` the model,
+NRTL by default, with `pairs` and `missing` as a γ–φ fluid's. With
+Wong–Sandler, `overrides` are its kᵢⱼ:
+
+```python
+mhv2 = db.fluid("SRK", ["acetone", "methanol", "water"], mixing="MHV2", liquid="NRTL")
+b = mhv2.bubble_t(101325.0, [0.3, 0.3, 0.4])
+print(mhv2.equation, "|", mhv2.liquid, round(b.t.item(), 3), b.vapor.x.round(4))
+```
+
+```text
+SRK with MHV2 | NRTL 335.943 [0.5971 0.2852 0.1177]
+```
+
+## Envelopes and critical points
+
+`fluid.envelope(z)` traces a composition's dew line from 1 bar
+(`p_start`) up through its critical point and down its bubble line, or
+the line of any vapour fraction (`beta`). It's an `Envelope` of arrays:
+`T` and `P`, each point's `liquid` and `vapour` mole fractions (a row a
+point), `metastable` (a third phase would split it), the `criticals`
+where its K pass through 1, the `cricondenbar` and `cricondentherm`, why
+it `ended`, and whether it's `complete`, back down below its start. A
+compound `z` lacks is left out, its fractions 0. `fluid.critical_points(z)`
+finds every critical point of `z` by Heidemann and Khalil's criteria on
+the fluid's F(T, V, n), each a `CriticalPoint` with `T`, `P`, `V` and
+`stable`:
+
+```python
+gas = ["methane", "ethane", "propane", "n-butane", "n-pentane"]
+z = [0.8, 0.1, 0.05, 0.03, 0.02]
+pr = db.fluid("PR", gas)
+env = pr.envelope(z)
+print(env.T.size, env.complete, "|", env.ended)
+(tc, pc), = env.criticals
+print(round(tc, 3), round(pc / 1e5, 3), "|", round(env.cricondenbar[1] / 1e5, 2),
+      round(env.cricondentherm[0], 2))
+c, = pr.critical_points(z)
+print(round(c.T, 3), round(c.P / 1e5, 3), c.stable)
+```
+
+```text
+155 True | P back below the start's
+246.745 98.047 | 108.54 300.91
+246.745 98.047 True
+```
+
+`fluid.binary_diagram(a, b, T=…)` is two of the fluid's compounds'
+P–x–y at a temperature, the others absent, or `P=…` their T–x–y: a
+`BinaryDiagram` of `branches`, each traced from a pure compound (`start`)
+with `x`, `y`, `T` and `P` arrays (x and y the first compound's), and its
+`azeotropes`:
+
+```python
+d = mhv2.binary_diagram("acetone", "methanol", P=101325.0)
+print(d.components, d.kind, [br.start for br in d.branches])
+a, = d.azeotropes
+print(round(a.x, 4), round(a.T, 3), a.minimum_boiling)
+```
+
+```text
+('Acetone', 'Methanol') txy ['Methanol']
+0.8131 329.083 True
+```
+
 ## Flowsheets
 
 A flowsheet file ([flowsheet-format.md](flowsheet-format.md)) reads and
@@ -936,3 +1049,25 @@ from the claims alone that every point closes its balance and that its 230 K
 point is the solve's. Its units have no warm start, and with Wegstein's
 method a point's tears start cold, so each point is its own cold solve, in
 four passes.
+
+[python/examples/envelopes.py](../python/examples/envelopes.py), M12's,
+draws three of its models' answers: a natural gas's envelope on PR, LKP and
+PC-SAFT, each with the point where its K pass through 1 and, for PR and
+PC-SAFT, Heidemann and Khalil's critical point; water, methanol and
+n-hexane's two liquids on CPA at 25 °C and 1 atm, from 54 PT flashes, each
+split a tie line; and acetone and methanol's T–x–y at 1 atm on SRK with
+MHV2 and NRTL, with its azeotrope:
+
+```bash
+python python/examples/envelopes.py docs/images/envelopes.png
+```
+
+![A natural gas's envelope on PR, LKP and PC-SAFT; water, methanol and n-hexane's tie lines on CPA; acetone and methanol's T–x–y on SRK with MHV2](images/envelopes.png)
+
+It prints what it found: PR's crossing and Heidemann and Khalil's agree to
+the 0.01 K and 0.01 bar it prints (7e-9 in T), as PC-SAFT's do; LKP has no
+F(T, V, n), so only its crossing; 45 of the 54 feeds split; and the
+azeotrope at x 0.8131, 329.083 K (measured near 0.80 and 328.4 K). Its
+tests check each envelope through its one critical point, every split's
+liquids by their fugacities and balances, the azeotrope, and the numbers
+against the V API's bit for bit (`tools/python.vsh test`).

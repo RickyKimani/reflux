@@ -415,19 +415,20 @@ fn totals(fl thermo.Fluid, r flash.FlashResult) (f64, f64, f64, f64) {
 
 // The outcomes, [answered, refused, elsewhere] for each fluid and flash,
 // as numbers that can't grow (refused, elsewhere) or shrink (answered):
-// the sample's, and the sweep's (REFLUX_EOS_SWEEP=1). Every refusal is one
-// of four, printed with its reason:
-// - a trial phase below its own composition's floor (LKP's Tr 0.3 of
-//   T_c,m, PC-SAFT's 0.35 of the mean Tc): PH's and PS's searches reach a
-//   T where the feed has a state but a decane-rich trial phase hasn't, and
-//   the flash refuses rather than take the phase as absent (`flash`'s, for
-//   bundle E);
-// - three liquids, which D9 doesn't name (LKP at 200 K, 5 MPa);
-// - UV's search reaching a T where the state is two liquids (and a
-//   vapour), whose TV flash stops off its V (M4's UV, for bundle E);
-// - one TV flash in UV stopped 1.3e-10 off V against its 1e-10 (CPA
-//   water–methanol at 300 K: the association's fractions, solved to
-//   ε√(ρΔ), leave P that much noise).
+// the sample's, and the sweep's (REFLUX_EOS_SWEEP=1). Every refusal is
+// printed with its reason. In the sample there's one kind left, three
+// liquids, which D9 doesn't name: LKP's PH and PS at 5 MPa, whose searches
+// meet them at 200 to 206 K. M12 step 15 took out the rest:
+// - a trial phase below its own composition's floor, refusing the whole
+//   stability test, now absent (flash/stability.v);
+// - PH's and PS's start, half the feed's mean Tc, below LKP's Tr 0.3 of
+//   its pseudo-critical T or PC-SAFT's floor, now moved up to a T with a
+//   state (flash/ph.v);
+// - UV's start, exp(ln 300) K, where the state is two liquids and a vapour
+//   or a trace of vapour whose V(P) no double P meets, now a T above with
+//   a TV flash; and a TV flash 1.3e-10 off V (CPA water–methanol), whose
+//   Brent stopped a few ulps of ln P wide, now from the doubles between
+//   (flash/tv.v).
 // n-pentane's vapour fraction at 250 K: tcc's Newton stops at |F| =
 // 2e-12, a line search that can't reduce it, and refuses; gcc's answers.
 // "Elsewhere": PVF at one of the two temperatures a vapour fraction has
@@ -435,8 +436,8 @@ fn totals(fl thermo.Fluid, r flash.FlashResult) (f64, f64, f64, f64) {
 const sample_limits = {
 	'LKP methane–propane–n-decane': {
 		'PT':  [9, 0, 0]
-		'PH':  [7, 2, 0]
-		'PS':  [6, 3, 0]
+		'PH':  [8, 1, 0]
+		'PS':  [8, 1, 0]
 		'TVF': [3, 0, 0]
 		'PVF': [3, 0, 0]
 	}
@@ -451,14 +452,14 @@ const sample_limits = {
 		'PH': [9, 0, 0]
 		'PS': [9, 0, 0]
 		'TV': [9, 0, 0]
-		'UV': [0, 1, 0]
+		'UV': [1, 0, 0]
 	}
 	'CPA water–methanol':           {
 		'PT': [6, 0, 0]
 		'PH': [6, 0, 0]
 		'PS': [6, 0, 0]
 		'TV': [6, 0, 0]
-		'UV': [0, 1, 0]
+		'UV': [1, 0, 0]
 	}
 	'CPA water':                    {
 		'PT':         [9, 0, 0]
@@ -470,8 +471,8 @@ const sample_limits = {
 	}
 	'PC-SAFT methane–n-decane':     {
 		'PT':  [9, 0, 0]
-		'PH':  [6, 3, 0]
-		'PS':  [6, 3, 0]
+		'PH':  [9, 0, 0]
+		'PS':  [9, 0, 0]
 		'TV':  [9, 0, 0]
 		'UV':  [1, 0, 0]
 		'TVF': [5, 0, 0]
@@ -482,14 +483,14 @@ const sample_limits = {
 		'PH': [6, 0, 0]
 		'PS': [6, 0, 0]
 		'TV': [6, 0, 0]
-		'UV': [0, 1, 0]
+		'UV': [1, 0, 0]
 	}
 	'PC-SAFT water–1-pentanol':     {
 		'PT':  [6, 0, 0]
 		'PH':  [6, 0, 0]
 		'PS':  [6, 0, 0]
 		'TV':  [6, 0, 0]
-		'UV':  [0, 1, 0]
+		'UV':  [1, 0, 0]
 		'TVF': [1, 0, 0]
 		'PVF': [1, 0, 0]
 	}
@@ -763,4 +764,106 @@ fn test_below_the_floor() {
 	} else {
 		assert err.msg() != ''
 	}
+}
+
+// A stability trial's extrapolation (Michelsen's dominant eigenvalue) can
+// land where the model has no state: CPA's water, methanol and n-hexane at
+// 25 °C from [0.1, 0.6, 0.3], whose vapour-like trial jumps to nearly pure
+// hexane, which has no root there. The extrapolation is dropped and
+// substitution carries on (M12 step 14): before, V 0.5.2's `next = f() or
+// { none }` made an empty error of it, which the flash returned and whose
+// msg() panicked (in Python, an exit with no traceback).
+fn test_a_trial_extrapolated_out_of_the_model() {
+	db := eos_db()!
+	setup := db.cpa(['water', 'methanol', 'n-hexane'])!
+	pm := setup.fluid.model
+	z := [0.1, 0.6, 0.3]
+	stab := flash.stability(pm, 298.15, 101325.0, z, first_proof: true)!
+	assert !stab.stable
+	r := flash.pt(pm, 298.15, 101325.0, z)!
+	assert r.phases.map(it.label) == [thermo.PhaseLabel.liquid, .liquid2]
+	check_answer(pm, r, 'CPA at [0.1, 0.6, 0.3]')!
+}
+
+// A PH or PS search's start below the model's floor (M12 step 15): the
+// ideal gas's T for a liquid's H or S is far too low, so the search starts
+// at half the feed's mean Tc, 164.88 K for this LKP mixture, below Lee and
+// Kesler's Tr 0.3 of its pseudo-critical T (181 K), where the feed has no
+// state and the flash refused. The start now moves up until it has one.
+// From the PT state at 250 K and 2 MPa, PH and PS come back to it. (At
+// 5 MPa the search meets three liquids, 200 to 206 K: D9's refusal.)
+fn test_a_search_starting_below_the_floor() {
+	db := eos_db()!
+	comps, ideal := records_of(db, ['methane', 'propane', 'n-decane'])!
+	m := &Lkp{
+		...lkp(comps, [])!
+	}
+	fl := thermo.new_phase_fluid(m, ideal)!
+	z := [0.5, 0.3, 0.2]
+	for p in [2e6] {
+		r := flash.pt(m, 250.0, p, z)!
+		h, s, _, _ := totals(fl, r)
+		for kind in ['PH', 'PS'] {
+			b := if kind == 'PH' { flash.ph(fl, p, h, z)! } else { flash.ps(fl, p, s, z)! }
+			at := '${kind} at ${p} Pa'
+			check_answer(m, b, at)!
+			assert math.abs(b.t / 250.0 - 1.0) <= 1e-7, '${at}: ${b.t} K'
+			assert b.phases.len == r.phases.len, at
+		}
+	}
+}
+
+// A trial phase the model has no state for is absent, not a refusal (M12
+// step 15): PC-SAFT's natural gas at 113.56 K and 1 bar, where the bubble
+// line starts, has a trial phase with no volume root, and the stability
+// test refused, so the line had no start. The feed's own test now counts
+// it absent and judges the rest.
+fn test_a_trial_with_no_state_is_absent() {
+	db := eos_db()!
+	names := ['methane', 'ethane', 'propane', 'n-butane', 'n-pentane']
+	gas := names.map(db.find(it)!.ids.cas)
+	pm := db.pcsaft(gas)!.fluid.model
+	z := [0.8, 0.1, 0.05, 0.03, 0.02]
+	stab := flash.stability(pm, 113.56, 1e5, z)!
+	assert stab.absent >= 1, '${stab.absent}'
+	assert stab.trials.len + stab.absent >= z.len + 2
+	// The line's start: the bubble point at 1 bar, its incipient vapour's
+	// fugacities the liquid's, checked from scratch.
+	b := flash.bubble_t(pm, 1e5, z)!
+	assert b.phases.len == 2 && b.beta == 0.0
+	assert math.abs(b.t - 113.56) <= 0.01, '${b.t}'
+	y := pm.phase(b.t, b.p, b.phases[0].state.n, .vapor)!
+	x := pm.phase(b.t, b.p, b.phases[1].state.n, .liquid)!
+	for i in 0 .. z.len {
+		gap := math.log(y.n[i]) + y.ln_phi[i] - math.log(x.n[i]) - x.ln_phi[i]
+		assert math.abs(gap) <= 1e-10, '${i}: ${gap}'
+	}
+}
+
+// UV's search from a start where a TV flash answers (M12 step 15): its
+// bracket's start is the one T it can't step back from. At the sample's
+// middle state, CPA water–n-hexane's two liquids at 400 K and 2 MPa
+// refused at exp(ln 300) K: at that V, below about 400 K, they need a
+// vapour as well, three phases. It starts at 469 K, after 300, 330 and
+// 375 K. (The sample holds PC-SAFT's methanol–cyclohexane, at 330 K, and
+// water–1-pentanol, at 375 K, whose failed starts cost seconds each.)
+fn test_uv_starts_where_a_tv_flash_answers() {
+	mut done := 0
+	for e in eos_fluids()! {
+		if e.name != 'CPA water–n-hexane' {
+			continue
+		}
+		ts, ps := sample(e.ts), sample(e.ps)
+		t, p := ts[ts.len / 2], ps[ps.len / 2]
+		pm := e.fluid.model
+		r := flash.pt(pm, t, p, e.z)!
+		_, _, u, v := totals(e.fluid, r)
+		at := '${e.name} at ${t} K, ${p} Pa'
+		b := flash.uv(e.fluid, u, v, e.z)!
+		check_answer(pm, b, at)!
+		assert math.abs(b.t / t - 1.0) <= 1e-7, '${at}: ${b.t} K'
+		assert b.phases.len == r.phases.len, at
+		done++
+	}
+	assert done == 1
 }

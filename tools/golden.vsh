@@ -19,7 +19,7 @@ import flowsheet
 import reactors
 
 const golden = ['reference', 'every_unit', 'no_recycle', 'interlocking', 'saturated_loop', 'decanter',
-	'rankine', 'rankine_if97']
+	'rankine', 'rankine_if97', 'lkp_gas', 'cpa_decanter', 'mhv2_nrtl', 'psrk_absorber']
 const with_reactors = ['reformer', 'methanol', 'cat1']
 const with_columns = ['depropanizer', 'two_columns', 'butanol', 'methanol_column']
 

@@ -223,24 +223,3 @@ fn residual2_of(f HdFunction, t f64, v f64, n []f64) thermo.Residual2 {
 		f_nn:     f_nn
 	}
 }
-
-// nan_residual2 is a Residual2 of NaNs: a model's answer where it has no F
-// (thermo.Model's methods can't fail; the volume solvers and flashes
-// refuse a non-finite F).
-fn nan_residual2(nc int) thermo.Residual2 {
-	nan := math.nan()
-	return thermo.Residual2{
-		Residual: thermo.Residual{
-			f:    nan
-			f_v:  nan
-			f_vv: nan
-			f_t:  nan
-			f_n:  []f64{len: nc, init: nan}
-		}
-		f_tt:     nan
-		f_tv:     nan
-		f_vn:     []f64{len: nc, init: nan}
-		f_tn:     []f64{len: nc, init: nan}
-		f_nn:     []f64{len: nc * nc, init: nan}
-	}
-}

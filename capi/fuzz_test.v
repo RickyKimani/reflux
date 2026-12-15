@@ -183,7 +183,33 @@ fn pool() !Pool {
 		fluids << made(h, -1, equation, ['water'], 0, [])!
 		nc << 1
 	}
-	return Pool{h, fluids, nc, [freed, 0, -1, 1 << 62, -(i64(1) << 63)], no_cv}
+	// M12's (step 14): LKP, CPA, PC-SAFT, PSRK, and SRK with MHV2 on NRTL.
+	// LKP is a PhaseModel with no F(T, V, n), so no Cv nor speed of sound.
+	for equation, names in {
+		i32(6): ['methane', 'ethane', 'propane']
+		7:      ['water', 'methanol']
+		8:      ['methane', 'propane']
+		9:      ['acetone', 'water']
+	} {
+		ns := names.map(&char(it.str))
+		mut id := i64(0)
+		mut buf := []u8{len: 256}
+		assert reflux_fluid_new(h, equation, unsafe { &&char(ns.data) }, i32(ns.len), 0, 1,
+			unsafe { nil }, unsafe { nil }, unsafe { nil }, 0, &id, &char(buf.data), 256) == ok, c_string(buf)
+		fluids << id
+		nc << names.len
+	}
+	mut no_cv_all := no_cv.clone()
+	no_cv_all << fluids[fluids.len - 4]
+	amw := ['acetone', 'methanol', 'water'].map(&char(it.str))
+	mut ge := i64(0)
+	mut buf := []u8{len: 256}
+	assert reflux_fluid_ge_cubic(h, 2, 2, 0, unsafe { &&char(amw.data) }, 3, 0, 0, unsafe { nil },
+		unsafe { nil }, unsafe { nil }, 0, unsafe { nil }, unsafe { nil }, unsafe { nil }, 0, &ge,
+		&char(buf.data), 256) == ok, c_string(buf)
+	fluids << ge
+	nc << 3
+	return Pool{h, fluids, nc, [freed, 0, -1, 1 << 62, -(i64(1) << 63)], no_cv_all}
 }
 
 // handle is a live fluid's (with its number of compounds), the database's,
@@ -414,7 +440,7 @@ fn fuzz_fluid_new(p Pool) {
 	pb := kb.map(&char(it.data))
 	mut id := i64(0)
 	mut buf := []u8{len: 256}
-	code := reflux_fluid_new(db, i32(rand.intn(6) or { 0 }) - 1, unsafe { &&char(ptrs.data) },
+	code := reflux_fluid_new(db, i32(rand.intn(12) or { 0 }) - 1, unsafe { &&char(ptrs.data) },
 		nc, i32(rand.intn(4) or { 0 }) - 1, i32(rand.intn(4) or { 0 }) - 1, unsafe { &&char(pa.data) },
 		unsafe { &&char(pb.data) }, unsafe { &f64(k.data) }, no, &id, &char(buf.data), 256)
 	check_code(code, 'fluid_new')
@@ -527,10 +553,21 @@ fn test_every_function_keeps_its_contract_whatever_its_arguments() {
 	// gets past the checks into the flashes.
 	mut seen := map[string]int{}
 	for _ in 0 .. n {
-		match rand.intn(11) or { 0 } {
+		match rand.intn(13) or { 0 } {
 			10 {
 				fuzz_gamma_phi(p)
 				calls['gamma_phi']++
+			}
+			11 {
+				fuzz_ge_cubic(p)
+				calls['ge_cubic']++
+			}
+			12 {
+				// A trace takes up to a second or two: one draw in four.
+				if chance(0.25) {
+					seen['envelopes ${fuzz_envelopes(p)}']++
+					calls['envelopes']++
+				}
 			}
 			0, 1 {
 				for st in fuzz_props(p) {
@@ -619,6 +656,97 @@ fn fuzz_gamma_phi(p Pool) {
 	} else {
 		assert c_string(buf) != '', 'gamma_phi: code ${code} without a reason'
 	}
+}
+
+// fuzz_ge_cubic calls reflux_fluid_ge_cubic (M12 step 14) with anything:
+// equations, rules, liquids and flags in and out of range, names, pairs and
+// Wong–Sandler's kᵢⱼ from the list or junk.
+fn fuzz_ge_cubic(p Pool) {
+	db := if chance(0.9) { p.db } else { pick(p.dead) }
+	nc := pick([0, 1, 2, 2, 3, -1])
+	keep := [][]u8{len: if nc > 0 { nc } else { 1 }, init: c_text()}
+	ptrs := keep.map(&char(it.data))
+	np := pick([0, 0, 1, 2, -1])
+	room := if np > 0 { np } else { 1 }
+	pa := [][]u8{len: room, init: c_text()}
+	pb := [][]u8{len: room, init: c_text()}
+	mut values := [][]u8{len: 3 * room, init: pick(['1', '2', '0.3', '1 K', 'x', '', '1/0', '300/T',
+		'1e400', '2 J/mol']).bytes()}
+	for mut v in values {
+		v << 0
+	}
+	nw := pick([0, 0, 1, -1])
+	wroom := if nw > 0 { nw } else { 1 }
+	wa := [][]u8{len: wroom, init: c_text()}
+	wb := [][]u8{len: wroom, init: c_text()}
+	wk := inputs(wroom, false)
+	pv := values.map(&char(it.data))
+	pap := pa.map(&char(it.data))
+	pbp := pb.map(&char(it.data))
+	wap := wa.map(&char(it.data))
+	wbp := wb.map(&char(it.data))
+	mut id := i64(0)
+	mut buf := []u8{len: 256}
+	code := reflux_fluid_ge_cubic(db, i32(rand.intn(8) or { 0 }) - 1, i32(rand.intn(6) or { 0 }) - 1,
+		i32(rand.intn(8) or { 0 }) - 1, unsafe { &&char(ptrs.data) }, nc, i32(rand.intn(3) or { 0 }) - 1,
+		i32(rand.intn(3) or { 0 }) - 1, unsafe { &&char(pap.data) }, unsafe { &&char(pbp.data) },
+		unsafe { &&char(pv.data) }, np, unsafe { &&char(wap.data) }, unsafe { &&char(wbp.data) },
+		unsafe { &f64(wk.data) }, nw, &id, &char(buf.data), 256)
+	check_code(code, 'ge_cubic')
+	if code == ok {
+		assert id > 0
+		remove(id) or { assert false, 'a new fluid that was no handle' }
+	} else {
+		assert c_string(buf) != '', 'ge_cubic: code ${code} without a reason'
+	}
+}
+
+// envelope_call is one of M12's JSON calls on a fluid: its envelope, its
+// critical points or a binary diagram.
+fn envelope_call(which int, fl i64, z []f64, a []f64, k []i32, out &char, len int, needed &i32, buf &char) i32 {
+	return match which {
+		0 { reflux_envelope(fl, unsafe { &f64(z.data) }, a[0], a[1], out, len, needed, buf, 256) }
+		1 { reflux_critical_points(fl, unsafe { &f64(z.data) }, out, len, needed, buf, 256) }
+		else { reflux_binary_diagram(fl, k[0], k[1], k[2], a[2], out, len, needed, buf, 256) }
+	}
+}
+
+// fuzz_envelopes calls reflux_envelope, reflux_critical_points and
+// reflux_binary_diagram (M12 step 14) with any handle, amounts, vapour
+// fraction, start, compounds, kind and T or P: a known code always, and an
+// answer that is JSON with every number finite. It returns the code, for
+// the tally.
+fn fuzz_envelopes(p Pool) i32 {
+	fl, nc := p.handle()
+	which := rand.intn(3) or { 0 }
+	z := if chance(0.8) { feed(nc) } else { inputs(nc, false) }
+	a := [pick([1.0, 0.0, 0.5, -0.1, 1.5, math.nan()]), if chance(0.8) {
+		pick([1e5, 5e5])
+	} else {
+		wild()
+	}, if chance(0.5) {
+		pick([300.0, 101325.0, 350.0])
+	} else {
+		wild()
+	}]
+	k := [i32(rand.intn(nc + 2) or { 0 }) - 1, i32(rand.intn(nc + 2) or { 0 }) - 1, i32(rand.intn(4) or {
+		0
+	}) - 1]
+	mut buf := []u8{len: 256}
+	mut room := i32(0)
+	first := envelope_call(which, fl, z, a, k, unsafe { nil }, 0, &room, &char(buf.data))
+	check_code(first, 'envelopes')
+	if first != too_small {
+		assert c_string(buf) != '', 'envelopes: code ${first} without a reason'
+		return first
+	}
+	mut out := []u8{len: int(room) + 1, init: 0xab}
+	mut needed := i32(0)
+	code := envelope_call(which, fl, z, a, k, &char(out.data), room, &needed, &char(buf.data))
+	assert code == ok, 'envelopes ${which}: code ${code}: ${c_string(buf)}'
+	assert out[room] == 0xab && needed == room
+	checked(c_string(out), 'envelopes ${which}')
+	return code
 }
 
 // ---- Flowsheets (M10b step 9) ---------------------------------------------

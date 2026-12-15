@@ -1,0 +1,5839 @@
+{
+ "source": {
+  "generator": "tools/gen_m12_published.py",
+  "archive": "NIST TRC ThermoML Archive, doi:10.18434/mds2-2422",
+  "terms": "NIST's open licence, NIST acknowledged as the source; shared with the journals' permission",
+  "papers": "typed from the papers' tables, each set's citation and doi; the papers stay out of the repository",
+  "generated": "2026-12-14"
+ },
+ "note": "Each value as printed, a string, in the units its keys or the set's units name. lkp_vle: x_methane the liquid's methane, y_other the vapour's other compound, at T and the bubble P. cpa: the binodal's one liquid; hexane in water; the ternary's two liquids; Tsonopoulos and Wilson's x_hc (hexane in the aqueous liquid) and x_w (water in the hexane). critical: x the fraction of x_of. envelopes: dew and bubble points, a trailing c on P the table's critical point; each compound's amount in the basis named, 'the rest' the remainder.",
+ "lkp_vle": [
+  {
+   "system": [
+    "methane",
+    "ethane"
+   ],
+   "cas": [
+    "74-82-8",
+    "74-84-0"
+   ],
+   "doi": "10.1021/acs.jced.5b00610",
+   "citation": {
+    "authors": [
+     "May, E. F.[Eric F.]",
+     "Guo, J. Y.[Jerry Y.]",
+     "Oakley, J. H.[Jordan H.]",
+     "Hughes, T. J.[Thomas J.]",
+     "Graham, B. F.[Brendan F.]",
+     "Marsh, K. N.[Kenneth N.]",
+     "Huang, S. H.[Stanley H.]"
+    ],
+    "title": "Reference Quality Vapor-Liquid Equilibrium Data for the Binary Systems Methane + Ethane, + Propane, + Butane and, + 2-Methylpropane, at Temperatures from (203 to 273) K and Pressures to 9 MPa",
+    "journal": "J. Chem. Eng. Data",
+    "year": "2015",
+    "volume": "60",
+    "pages": "3606-3620",
+    "doi": "10.1021/acs.jced.5b00610"
+   },
+   "sets": [
+    0,
+    1
+   ],
+   "points": [
+    {
+     "T": "243.58",
+     "x_methane": "0.3099",
+     "P_kPa": "3949",
+     "y_other": "0.3336"
+    },
+    {
+     "T": "203.22",
+     "x_methane": "0.3653",
+     "P_kPa": "2124",
+     "y_other": "0.1333"
+    },
+    {
+     "T": "213.39",
+     "x_methane": "0.3464",
+     "P_kPa": "2517",
+     "y_other": "0.1711"
+    },
+    {
+     "T": "223.5",
+     "x_methane": "0.3315",
+     "P_kPa": "2945",
+     "y_other": "0.2195"
+    },
+    {
+     "T": "233.56",
+     "x_methane": "0.3188",
+     "P_kPa": "3417",
+     "y_other": "0.2755"
+    },
+    {
+     "T": "243.6",
+     "x_methane": "0.3082",
+     "P_kPa": "3942",
+     "y_other": "0.334"
+    },
+    {
+     "T": "243.6",
+     "x_methane": "0.3973",
+     "P_kPa": "4831",
+     "y_other": "0.2954"
+    },
+    {
+     "T": "243.6",
+     "x_methane": "0.4553",
+     "P_kPa": "5395",
+     "y_other": "0.2788"
+    },
+    {
+     "T": "243.61",
+     "x_methane": "0.5273",
+     "P_kPa": "6080",
+     "y_other": "0.2778"
+    },
+    {
+     "T": "243.61",
+     "x_methane": "0.5673",
+     "P_kPa": "6469",
+     "y_other": "0.2731"
+    },
+    {
+     "T": "243.61",
+     "x_methane": "0.5957",
+     "P_kPa": "6691",
+     "y_other": "0.2812"
+    },
+    {
+     "T": "243.6",
+     "x_methane": "0.6218",
+     "P_kPa": "6885",
+     "y_other": "0.2877"
+    },
+    {
+     "T": "243.6",
+     "x_methane": "0.5754",
+     "P_kPa": "6487",
+     "y_other": "0.2801"
+    },
+    {
+     "T": "243.6",
+     "x_methane": "0.4741",
+     "P_kPa": "5564",
+     "y_other": "0.2745"
+    },
+    {
+     "T": "243.6",
+     "x_methane": "0.4255",
+     "P_kPa": "5094",
+     "y_other": "0.2856"
+    },
+    {
+     "T": "243.61",
+     "x_methane": "0.2865",
+     "P_kPa": "3718",
+     "y_other": "0.3421"
+    },
+    {
+     "T": "243.6",
+     "x_methane": "0.2812",
+     "P_kPa": "3675",
+     "y_other": "0.349"
+    }
+   ]
+  },
+  {
+   "system": [
+    "methane",
+    "propane"
+   ],
+   "cas": [
+    "74-82-8",
+    "74-98-6"
+   ],
+   "doi": "10.1021/acs.jced.5b00610",
+   "citation": {
+    "authors": [
+     "May, E. F.[Eric F.]",
+     "Guo, J. Y.[Jerry Y.]",
+     "Oakley, J. H.[Jordan H.]",
+     "Hughes, T. J.[Thomas J.]",
+     "Graham, B. F.[Brendan F.]",
+     "Marsh, K. N.[Kenneth N.]",
+     "Huang, S. H.[Stanley H.]"
+    ],
+    "title": "Reference Quality Vapor-Liquid Equilibrium Data for the Binary Systems Methane + Ethane, + Propane, + Butane and, + 2-Methylpropane, at Temperatures from (203 to 273) K and Pressures to 9 MPa",
+    "journal": "J. Chem. Eng. Data",
+    "year": "2015",
+    "volume": "60",
+    "pages": "3606-3620",
+    "doi": "10.1021/acs.jced.5b00610"
+   },
+   "sets": [
+    2,
+    3
+   ],
+   "points": [
+    {
+     "T": "283.38",
+     "x_methane": "0.4586",
+     "P_kPa": "7630",
+     "y_other": "0.2045"
+    },
+    {
+     "T": "273.48",
+     "x_methane": "0.4589",
+     "P_kPa": "7102",
+     "y_other": "0.1614"
+    },
+    {
+     "T": "263.51",
+     "x_methane": "0.4623",
+     "P_kPa": "6597",
+     "y_other": "0.1197"
+    },
+    {
+     "T": "263.56",
+     "x_methane": "0.4601",
+     "P_kPa": "6560",
+     "y_other": "0.1174"
+    },
+    {
+     "T": "253.59",
+     "x_methane": "0.4708",
+     "P_kPa": "6100",
+     "y_other": "0.0947"
+    },
+    {
+     "T": "243.61",
+     "x_methane": "0.4857",
+     "P_kPa": "5611",
+     "y_other": "0.0715"
+    },
+    {
+     "T": "243.64",
+     "x_methane": "0.4907",
+     "P_kPa": "5635",
+     "y_other": "0.0719"
+    },
+    {
+     "T": "243.62",
+     "x_methane": "0.4832",
+     "P_kPa": "5544",
+     "y_other": "0.0715"
+    },
+    {
+     "T": "233.67",
+     "x_methane": "0.5077",
+     "P_kPa": "5119",
+     "y_other": "0.0518"
+    },
+    {
+     "T": "233.61",
+     "x_methane": "0.5037",
+     "P_kPa": "5077",
+     "y_other": "0.052"
+    },
+    {
+     "T": "223.54",
+     "x_methane": "0.5333",
+     "P_kPa": "4622",
+     "y_other": "0.0368"
+    },
+    {
+     "T": "223.36",
+     "x_methane": "0.5331",
+     "P_kPa": "4628",
+     "y_other": "0.0366"
+    },
+    {
+     "T": "213.38",
+     "x_methane": "0.5614",
+     "P_kPa": "4108",
+     "y_other": "0.0245"
+    },
+    {
+     "T": "203.4",
+     "x_methane": "0.5952",
+     "P_kPa": "3576",
+     "y_other": "0.0162"
+    },
+    {
+     "T": "243.62",
+     "x_methane": "0.071",
+     "P_kPa": "891",
+     "y_other": "0.2076"
+    },
+    {
+     "T": "243.62",
+     "x_methane": "0.3442",
+     "P_kPa": "3909",
+     "y_other": "0.0743"
+    },
+    {
+     "T": "243.63",
+     "x_methane": "0.4788",
+     "P_kPa": "5500",
+     "y_other": "0.0704"
+    },
+    {
+     "T": "243.61",
+     "x_methane": "0.4764",
+     "P_kPa": "5544",
+     "y_other": "0.0734"
+    },
+    {
+     "T": "243.62",
+     "x_methane": "0.5565",
+     "P_kPa": "6402",
+     "y_other": "0.0726"
+    },
+    {
+     "T": "243.63",
+     "x_methane": "0.6082",
+     "P_kPa": "6989",
+     "y_other": "0.0768"
+    },
+    {
+     "T": "243.62",
+     "x_methane": "0.6572",
+     "P_kPa": "7530",
+     "y_other": "0.0779"
+    },
+    {
+     "T": "243.62",
+     "x_methane": "0.6961",
+     "P_kPa": "7943",
+     "y_other": "0.0855"
+    },
+    {
+     "T": "243.62",
+     "x_methane": "0.7381",
+     "P_kPa": "8320",
+     "y_other": "0.093"
+    }
+   ]
+  },
+  {
+   "system": [
+    "methane",
+    "2-methylpropane"
+   ],
+   "cas": [
+    "74-82-8",
+    "75-28-5"
+   ],
+   "doi": "10.1021/acs.jced.5b00610",
+   "citation": {
+    "authors": [
+     "May, E. F.[Eric F.]",
+     "Guo, J. Y.[Jerry Y.]",
+     "Oakley, J. H.[Jordan H.]",
+     "Hughes, T. J.[Thomas J.]",
+     "Graham, B. F.[Brendan F.]",
+     "Marsh, K. N.[Kenneth N.]",
+     "Huang, S. H.[Stanley H.]"
+    ],
+    "title": "Reference Quality Vapor-Liquid Equilibrium Data for the Binary Systems Methane + Ethane, + Propane, + Butane and, + 2-Methylpropane, at Temperatures from (203 to 273) K and Pressures to 9 MPa",
+    "journal": "J. Chem. Eng. Data",
+    "year": "2015",
+    "volume": "60",
+    "pages": "3606-3620",
+    "doi": "10.1021/acs.jced.5b00610"
+   },
+   "sets": [
+    4,
+    5
+   ],
+   "points": [
+    {
+     "T": "273.47",
+     "x_methane": "0.516",
+     "P_kPa": "8329",
+     "y_other": "0.0753"
+    },
+    {
+     "T": "263.56",
+     "x_methane": "0.5237",
+     "P_kPa": "7819",
+     "y_other": "0.0572"
+    },
+    {
+     "T": "253.6",
+     "x_methane": "0.5371",
+     "P_kPa": "7306",
+     "y_other": "0.042"
+    },
+    {
+     "T": "243.61",
+     "x_methane": "0.5561",
+     "P_kPa": "6785",
+     "y_other": "0.0302"
+    },
+    {
+     "T": "243.6",
+     "x_methane": "0.5523",
+     "P_kPa": "6735",
+     "y_other": "0.0308"
+    },
+    {
+     "T": "243.58",
+     "x_methane": "0.5607",
+     "P_kPa": "6824",
+     "y_other": "0.0313"
+    },
+    {
+     "T": "233.57",
+     "x_methane": "0.5817",
+     "P_kPa": "6251",
+     "y_other": "0.0204"
+    },
+    {
+     "T": "223.49",
+     "x_methane": "0.6151",
+     "P_kPa": "5714",
+     "y_other": "0.0155"
+    },
+    {
+     "T": "213.39",
+     "x_methane": "0.6565",
+     "P_kPa": "5118",
+     "y_other": "0.0097"
+    },
+    {
+     "T": "203.25",
+     "x_methane": "0.7133",
+     "P_kPa": "4503",
+     "y_other": "0.0059"
+    },
+    {
+     "T": "243.6",
+     "x_methane": "0.7043",
+     "P_kPa": "8684",
+     "y_other": "0.0506"
+    },
+    {
+     "T": "243.6",
+     "x_methane": "0.6749",
+     "P_kPa": "8280",
+     "y_other": "0.0431"
+    },
+    {
+     "T": "243.6",
+     "x_methane": "0.6345",
+     "P_kPa": "7854",
+     "y_other": "0.0394"
+    },
+    {
+     "T": "243.59",
+     "x_methane": "0.6386",
+     "P_kPa": "7847",
+     "y_other": "0.0381"
+    },
+    {
+     "T": "243.6",
+     "x_methane": "0.5523",
+     "P_kPa": "6735",
+     "y_other": "0.0308"
+    },
+    {
+     "T": "243.6",
+     "x_methane": "0.4971",
+     "P_kPa": "6041",
+     "y_other": "0.0287"
+    },
+    {
+     "T": "243.6",
+     "x_methane": "0.3734",
+     "P_kPa": "4418",
+     "y_other": "0.0263"
+    },
+    {
+     "T": "243.6",
+     "x_methane": "0.23",
+     "P_kPa": "2642",
+     "y_other": "0.0305"
+    }
+   ]
+  },
+  {
+   "system": [
+    "methane",
+    "butane"
+   ],
+   "cas": [
+    "74-82-8",
+    "106-97-8"
+   ],
+   "doi": "10.1021/acs.jced.5b00610",
+   "citation": {
+    "authors": [
+     "May, E. F.[Eric F.]",
+     "Guo, J. Y.[Jerry Y.]",
+     "Oakley, J. H.[Jordan H.]",
+     "Hughes, T. J.[Thomas J.]",
+     "Graham, B. F.[Brendan F.]",
+     "Marsh, K. N.[Kenneth N.]",
+     "Huang, S. H.[Stanley H.]"
+    ],
+    "title": "Reference Quality Vapor-Liquid Equilibrium Data for the Binary Systems Methane + Ethane, + Propane, + Butane and, + 2-Methylpropane, at Temperatures from (203 to 273) K and Pressures to 9 MPa",
+    "journal": "J. Chem. Eng. Data",
+    "year": "2015",
+    "volume": "60",
+    "pages": "3606-3620",
+    "doi": "10.1021/acs.jced.5b00610"
+   },
+   "sets": [
+    6,
+    7
+   ],
+   "points": [
+    {
+     "T": "273.42",
+     "x_methane": "0.4246",
+     "P_kPa": "7249",
+     "y_other": "0.0482"
+    },
+    {
+     "T": "263.48",
+     "x_methane": "0.4331",
+     "P_kPa": "6842",
+     "y_other": "0.0357"
+    },
+    {
+     "T": "253.52",
+     "x_methane": "0.448",
+     "P_kPa": "6431",
+     "y_other": "0.0265"
+    },
+    {
+     "T": "244.52",
+     "x_methane": "0.4601",
+     "P_kPa": "6005",
+     "y_other": "0.0197"
+    },
+    {
+     "T": "243.52",
+     "x_methane": "0.4646",
+     "P_kPa": "6010",
+     "y_other": "0.0188"
+    },
+    {
+     "T": "233.5",
+     "x_methane": "0.488",
+     "P_kPa": "5593",
+     "y_other": "0.0126"
+    },
+    {
+     "T": "233.49",
+     "x_methane": "0.4882",
+     "P_kPa": "5604",
+     "y_other": "0.0146"
+    },
+    {
+     "T": "223.44",
+     "x_methane": "0.5201",
+     "P_kPa": "5163",
+     "y_other": "0.0075"
+    },
+    {
+     "T": "213.36",
+     "x_methane": "0.5615",
+     "P_kPa": "4702",
+     "y_other": "0.0061"
+    },
+    {
+     "T": "203.25",
+     "x_methane": "0.6217",
+     "P_kPa": "4224",
+     "y_other": "0.0036"
+    },
+    {
+     "T": "244.52",
+     "x_methane": "0.1071",
+     "P_kPa": "1311",
+     "y_other": "0.0289"
+    },
+    {
+     "T": "244.53",
+     "x_methane": "0.2669",
+     "P_kPa": "3318",
+     "y_other": "0.0175"
+    },
+    {
+     "T": "244.48",
+     "x_methane": "0.395",
+     "P_kPa": "5058",
+     "y_other": "0.0154"
+    },
+    {
+     "T": "244.52",
+     "x_methane": "0.4601",
+     "P_kPa": "6005",
+     "y_other": "0.0197"
+    },
+    {
+     "T": "244.52",
+     "x_methane": "0.5008",
+     "P_kPa": "6593",
+     "y_other": "0.0185"
+    },
+    {
+     "T": "244.51",
+     "x_methane": "0.6002",
+     "P_kPa": "8016",
+     "y_other": "0.0274"
+    },
+    {
+     "T": "244.52",
+     "x_methane": "0.618",
+     "P_kPa": "8238",
+     "y_other": "0.0251"
+    },
+    {
+     "T": "244.52",
+     "x_methane": "0.6869",
+     "P_kPa": "9161",
+     "y_other": "0.0399"
+    },
+    {
+     "T": "244.52",
+     "x_methane": "0.7522",
+     "P_kPa": "9913",
+     "y_other": "0.0515"
+    },
+    {
+     "T": "244.48",
+     "x_methane": "0.7764",
+     "P_kPa": "10132",
+     "y_other": "0.0594"
+    }
+   ]
+  }
+ ],
+ "cpa": {
+  "methanol_hexane_lle": {
+   "system": [
+    "methanol",
+    "hexane"
+   ],
+   "cas": [
+    "67-56-1",
+    "110-54-3"
+   ],
+   "doi": "10.1021/je0505321",
+   "citation": {
+    "authors": [
+     "Trejo, A.[Arturo]",
+     "Yanez, P.[Patricia]",
+     "Eustaquio-Rincon, R.[Rafael]"
+    ],
+    "title": "Liquid-Liquid Coexistence Curves for Binary Systems: Methanol + Cyclohexane and + Several Isomers of Hexane",
+    "journal": "J. Chem. Eng. Data",
+    "year": "2006",
+    "volume": "51",
+    "pages": "1070-1075",
+    "doi": "10.1021/je0505321"
+   },
+   "sets": [
+    0
+   ],
+   "P_kPa": "100",
+   "points": [
+    {
+     "x_methanol": "0.1403",
+     "T": "294.39"
+    },
+    {
+     "x_methanol": "0.2119",
+     "T": "305.03"
+    },
+    {
+     "x_methanol": "0.3009",
+     "T": "312.03"
+    },
+    {
+     "x_methanol": "0.3539",
+     "T": "312.15"
+    },
+    {
+     "x_methanol": "0.3947",
+     "T": "314.86"
+    },
+    {
+     "x_methanol": "0.4091",
+     "T": "314.39"
+    },
+    {
+     "x_methanol": "0.4355",
+     "T": "313.09"
+    },
+    {
+     "x_methanol": "0.4509",
+     "T": "311.83"
+    },
+    {
+     "x_methanol": "0.4907",
+     "T": "313.41"
+    },
+    {
+     "x_methanol": "0.4941",
+     "T": "314.41"
+    },
+    {
+     "x_methanol": "0.5498",
+     "T": "310.96"
+    },
+    {
+     "x_methanol": "0.5532",
+     "T": "311.05"
+    },
+    {
+     "x_methanol": "0.6545",
+     "T": "310.27"
+    },
+    {
+     "x_methanol": "0.7545",
+     "T": "305.63"
+    }
+   ]
+  },
+  "hexane_in_water": {
+   "system": [
+    "hexane",
+    "water"
+   ],
+   "cas": [
+    "110-54-3",
+    "7732-18-5"
+   ],
+   "doi": "10.1016/j.fluid.2008.09.008",
+   "citation": {
+    "authors": [
+     "Pereda, S.[Selva]",
+     "Awan, J. A.[Javeed A.]",
+     "Mohammadi, A. H.[Amir H.]",
+     "Valtz, A.[Alain]",
+     "Coquelet, C.[Christophe]",
+     "Brignole, E. A.[Esteban A.]",
+     "Richon, D.[Dominique]"
+    ],
+    "title": "Solubility of hydrocarbons in water: Experimental measurements and modeling using a group contribution with association equation of state (GCA-EoS)",
+    "journal": "Fluid Phase Equilib.",
+    "year": "2009",
+    "volume": "275",
+    "pages": "52-59",
+    "doi": "10.1016/j.fluid.2008.09.008"
+   },
+   "sets": [
+    0
+   ],
+   "points": [
+    {
+     "T": "298.09",
+     "P_kPa": "500",
+     "x_hexane": "2.08e-06"
+    },
+    {
+     "T": "313.15",
+     "P_kPa": "503",
+     "x_hexane": "3.22e-06"
+    },
+    {
+     "T": "333.15",
+     "P_kPa": "501",
+     "x_hexane": "3.08e-06"
+    },
+    {
+     "T": "353.15",
+     "P_kPa": "503",
+     "x_hexane": "4.58e-06"
+    }
+   ]
+  },
+  "hexane_water_tsonopoulos": {
+   "system": [
+    "n-hexane",
+    "water"
+   ],
+   "cas": [
+    "110-54-3",
+    "7732-18-5"
+   ],
+   "citation": "Tsonopoulos, C.; Wilson, G. M. High-temperature mutual solubilities of hydrocarbons and water. Part I: Benzene, cyclohexane and n-hexane. AIChE J. 1983, 29, 990-999, Table 3c",
+   "doi": "10.1002/aic.690290618",
+   "three_phase_line": {
+    "a": "9.8127",
+    "b": "4047.70",
+    "form": "ln(P3/MPa) = a - b/(T/K)"
+   },
+   "points": [
+    {
+     "T": "313.15",
+     "P3_MPa": "0.04537",
+     "x_hc": "",
+     "x_w": "1.23e-3"
+    },
+    {
+     "T": "373.15",
+     "P3_MPa": "0.3482",
+     "x_hc": "6.21e-6",
+     "x_w": "7.09e-3"
+    },
+    {
+     "T": "423.15",
+     "P3_MPa": "1.2548",
+     "x_hc": "3.39e-5",
+     "x_w": "3.11e-2"
+    },
+    {
+     "T": "473.15",
+     "P3_MPa": "3.516",
+     "x_hc": "1.85e-4",
+     "x_w": "1.10e-1"
+    },
+    {
+     "T": "367.55",
+     "P3_MPa": "",
+     "x_hc": "5.35e-6",
+     "x_w": "5.95e-3"
+    },
+    {
+     "T": "313.15",
+     "P3_MPa": "",
+     "x_hc": "",
+     "x_w": "1.17e-3"
+    },
+    {
+     "T": "310.93",
+     "P3_MPa": "",
+     "x_hc": "2.38e-6",
+     "x_w": ""
+    },
+    {
+     "T": "366.48",
+     "P3_MPa": "",
+     "x_hc": "5.73e-6",
+     "x_w": ""
+    },
+    {
+     "T": "422.04",
+     "P3_MPa": "",
+     "x_hc": "2.71e-5",
+     "x_w": ""
+    }
+   ]
+  },
+  "ternary": {
+   "system": [
+    "methanol",
+    "hexane",
+    "water"
+   ],
+   "cas": [
+    "67-56-1",
+    "110-54-3",
+    "7732-18-5"
+   ],
+   "doi": "10.1021/acs.jced.6b00022",
+   "citation": {
+    "authors": [
+     "Lindemann, C.[Cecile]",
+     "Duchet-Suchaux, P.[Pierre]",
+     "Razzouk, A.[Antonio]",
+     "Mokbel, I.[Ilham]",
+     "Jose, J.[Jacques]"
+    ],
+    "title": "Liquid Liquid Equilibria of Binary and Ternary Systems Methanol/Water + n-Hexane, + n-Octane, + n-Dodecane, and + n-Hexadecane in the Temperature Range between T = 283.15 K and T = 333.15 K",
+    "journal": "J. Chem. Eng. Data",
+    "year": "2016",
+    "volume": "61",
+    "pages": "2412-2418",
+    "doi": "10.1021/acs.jced.6b00022"
+   },
+   "sets": [
+    0
+   ],
+   "P_kPa": "101.3",
+   "tie_lines": [
+    {
+     "T": "283.15",
+     "hexane_liquid": {
+      "methanol": "0.00178",
+      "water": "0.000408"
+     },
+     "aqueous": {
+      "methanol": "0.1942",
+      "hexane": "2.2e-05"
+     }
+    },
+    {
+     "T": "283.15",
+     "hexane_liquid": {
+      "methanol": "0.00386",
+      "water": "0.000321"
+     },
+     "aqueous": {
+      "methanol": "0.3599",
+      "hexane": "0.000178"
+     }
+    },
+    {
+     "T": "283.15",
+     "hexane_liquid": {
+      "methanol": "0.00851",
+      "water": "0.000285"
+     },
+     "aqueous": {
+      "methanol": "0.5663",
+      "hexane": "0.00218"
+     }
+    },
+    {
+     "T": "303.15",
+     "hexane_liquid": {
+      "methanol": "0.00384",
+      "water": "0.000756"
+     },
+     "aqueous": {
+      "methanol": "0.1942",
+      "hexane": "3.51e-05"
+     }
+    },
+    {
+     "T": "303.15",
+     "hexane_liquid": {
+      "methanol": "0.00764",
+      "water": "0.000772"
+     },
+     "aqueous": {
+      "methanol": "0.3598",
+      "hexane": "0.000321"
+     }
+    },
+    {
+     "T": "303.15",
+     "hexane_liquid": {
+      "methanol": "0.0152",
+      "water": "0.000845"
+     },
+     "aqueous": {
+      "methanol": "0.5658",
+      "hexane": "0.00295"
+     }
+    },
+    {
+     "T": "323.15",
+     "hexane_liquid": {
+      "methanol": "0.00715",
+      "water": "0.00125"
+     },
+     "aqueous": {
+      "methanol": "0.1942",
+      "hexane": "5.32e-05"
+     }
+    },
+    {
+     "T": "323.15",
+     "hexane_liquid": {
+      "methanol": "0.0129",
+      "water": "0.00126"
+     },
+     "aqueous": {
+      "methanol": "0.3598",
+      "hexane": "0.000486"
+     }
+    },
+    {
+     "T": "323.15",
+     "hexane_liquid": {
+      "methanol": "0.024",
+      "water": "0.00151"
+     },
+     "aqueous": {
+      "methanol": "0.5651",
+      "hexane": "0.00423"
+     }
+    }
+   ]
+  },
+  "water_methanol_vle": "testdata/m6_published.json's methanol-water sets"
+ },
+ "pcsaft_pure": {
+  "psat": [
+   {
+    "compound": "ethane",
+    "cas": "74-84-0",
+    "doi": "10.1016/j.jct.2017.03.002",
+    "citation": {
+     "authors": [
+      "Seneviratne, K. N.[Kumarini N.]",
+      "Hughes, T. J.[Thomas J.]",
+      "Johns, M. L.[Michael L.]",
+      "Marsh, K. N.[Kenneth N.]",
+      "May, E. F.[Eric F.]"
+     ],
+     "title": "Surface tension and critical point measurements of methane + propane mixtures",
+     "journal": "J. Chem. Thermodyn.",
+     "year": "2017",
+     "volume": "111",
+     "pages": "173-184",
+     "doi": "10.1016/j.jct.2017.03.002"
+    },
+    "sets": [
+     4
+    ],
+    "points": [
+     {
+      "T": "274.62",
+      "P_kPa": "2472.5"
+     },
+     {
+      "T": "279.17",
+      "P_kPa": "2753.2"
+     },
+     {
+      "T": "283.79",
+      "P_kPa": "3060.9"
+     },
+     {
+      "T": "291.25",
+      "P_kPa": "3615.2"
+     },
+     {
+      "T": "293.15",
+      "P_kPa": "3764.3"
+     },
+     {
+      "T": "294.16",
+      "P_kPa": "3848"
+     },
+     {
+      "T": "295.04",
+      "P_kPa": "3919.9"
+     },
+     {
+      "T": "297.18",
+      "P_kPa": "4105.5"
+     },
+     {
+      "T": "299.13",
+      "P_kPa": "4277.5"
+     },
+     {
+      "T": "301.25",
+      "P_kPa": "4471.9"
+     },
+     {
+      "T": "303.1",
+      "P_kPa": "4650.3"
+     },
+     {
+      "T": "304.95",
+      "P_kPa": "4832.5"
+     }
+    ]
+   },
+   {
+    "compound": "propane",
+    "cas": "74-98-6",
+    "doi": "10.1016/j.jct.2017.03.002",
+    "citation": {
+     "authors": [
+      "Seneviratne, K. N.[Kumarini N.]",
+      "Hughes, T. J.[Thomas J.]",
+      "Johns, M. L.[Michael L.]",
+      "Marsh, K. N.[Kenneth N.]",
+      "May, E. F.[Eric F.]"
+     ],
+     "title": "Surface tension and critical point measurements of methane + propane mixtures",
+     "journal": "J. Chem. Thermodyn.",
+     "year": "2017",
+     "volume": "111",
+     "pages": "173-184",
+     "doi": "10.1016/j.jct.2017.03.002"
+    },
+    "sets": [
+     6
+    ],
+    "points": [
+     {
+      "T": "270.51",
+      "P_kPa": "437.5"
+     },
+     {
+      "T": "280.13",
+      "P_kPa": "583.7"
+     },
+     {
+      "T": "287.35",
+      "P_kPa": "715.4"
+     },
+     {
+      "T": "289.65",
+      "P_kPa": "762.1"
+     },
+     {
+      "T": "291.75",
+      "P_kPa": "806.2"
+     },
+     {
+      "T": "297.98",
+      "P_kPa": "948.2"
+     },
+     {
+      "T": "300.92",
+      "P_kPa": "1021.2"
+     },
+     {
+      "T": "314.06",
+      "P_kPa": "1398"
+     },
+     {
+      "T": "271.77",
+      "P_kPa": "456"
+     },
+     {
+      "T": "285.35",
+      "P_kPa": "680.6"
+     },
+     {
+      "T": "303.37",
+      "P_kPa": "1083.1"
+     }
+    ]
+   },
+   {
+    "compound": "hexane",
+    "cas": "110-54-3",
+    "doi": "10.1021/je100832h",
+    "citation": {
+     "authors": [
+      "Fernandez, L.[Luis]",
+      "Perez, E.[Estefania]",
+      "Ortega, J.[Juan]",
+      "Canosa, J.[Jose]",
+      "Wisniak, J.[Jaime]"
+     ],
+     "title": "Measurements of the Excess Properties and Vapor-Liquid Equilibria at 101.32 kPa for Mixtures of Ethyl Ethanoate + Alkanes (from C5 to C10) ",
+     "journal": "J. Chem. Eng. Data",
+     "year": "2010",
+     "volume": "55",
+     "pages": "5519-5533",
+     "doi": "10.1021/je100832h"
+    },
+    "sets": [
+     2
+    ],
+    "points": [
+     {
+      "T": "292.98",
+      "P_kPa": "15.88"
+     },
+     {
+      "T": "296.27",
+      "P_kPa": "18.39"
+     },
+     {
+      "T": "298.95",
+      "P_kPa": "20.69"
+     },
+     {
+      "T": "302.2",
+      "P_kPa": "23.81"
+     },
+     {
+      "T": "304.49",
+      "P_kPa": "26.19"
+     },
+     {
+      "T": "306.76",
+      "P_kPa": "28.77"
+     },
+     {
+      "T": "308.28",
+      "P_kPa": "30.68"
+     },
+     {
+      "T": "310.14",
+      "P_kPa": "32.97"
+     },
+     {
+      "T": "311.96",
+      "P_kPa": "35.53"
+     },
+     {
+      "T": "313.7",
+      "P_kPa": "37.95"
+     },
+     {
+      "T": "315.07",
+      "P_kPa": "40.1"
+     },
+     {
+      "T": "316.51",
+      "P_kPa": "42.3"
+     },
+     {
+      "T": "317.91",
+      "P_kPa": "44.59"
+     },
+     {
+      "T": "319.58",
+      "P_kPa": "47.35"
+     },
+     {
+      "T": "320.83",
+      "P_kPa": "49.63"
+     },
+     {
+      "T": "322.02",
+      "P_kPa": "51.87"
+     },
+     {
+      "T": "323.45",
+      "P_kPa": "54.51"
+     },
+     {
+      "T": "324.35",
+      "P_kPa": "56.42"
+     },
+     {
+      "T": "325.74",
+      "P_kPa": "59.15"
+     },
+     {
+      "T": "327.09",
+      "P_kPa": "62.05"
+     },
+     {
+      "T": "327.99",
+      "P_kPa": "64.02"
+     },
+     {
+      "T": "329.13",
+      "P_kPa": "66.61"
+     },
+     {
+      "T": "330.14",
+      "P_kPa": "68.93"
+     },
+     {
+      "T": "330.93",
+      "P_kPa": "70.86"
+     },
+     {
+      "T": "331.87",
+      "P_kPa": "73.11"
+     },
+     {
+      "T": "332.87",
+      "P_kPa": "75.62"
+     },
+     {
+      "T": "333.77",
+      "P_kPa": "78.04"
+     },
+     {
+      "T": "334.61",
+      "P_kPa": "80.11"
+     },
+     {
+      "T": "335.65",
+      "P_kPa": "82.94"
+     },
+     {
+      "T": "336.53",
+      "P_kPa": "85.4"
+     },
+     {
+      "T": "337.38",
+      "P_kPa": "87.73"
+     },
+     {
+      "T": "338.26",
+      "P_kPa": "90.28"
+     },
+     {
+      "T": "339.25",
+      "P_kPa": "93.18"
+     },
+     {
+      "T": "340.1",
+      "P_kPa": "95.79"
+     },
+     {
+      "T": "340.92",
+      "P_kPa": "98.28"
+     },
+     {
+      "T": "341.17",
+      "P_kPa": "99.08"
+     },
+     {
+      "T": "341.6",
+      "P_kPa": "100.39"
+     },
+     {
+      "T": "341.88",
+      "P_kPa": "101.32"
+     },
+     {
+      "T": "342.34",
+      "P_kPa": "102.83"
+     },
+     {
+      "T": "343.01",
+      "P_kPa": "104.95"
+     },
+     {
+      "T": "343.62",
+      "P_kPa": "106.98"
+     },
+     {
+      "T": "344.52",
+      "P_kPa": "110.01"
+     },
+     {
+      "T": "344.69",
+      "P_kPa": "110.65"
+     },
+     {
+      "T": "345.43",
+      "P_kPa": "113.16"
+     },
+     {
+      "T": "346.05",
+      "P_kPa": "115.31"
+     },
+     {
+      "T": "346.66",
+      "P_kPa": "117.46"
+     },
+     {
+      "T": "347.36",
+      "P_kPa": "119.99"
+     },
+     {
+      "T": "348.05",
+      "P_kPa": "122.52"
+     },
+     {
+      "T": "348.44",
+      "P_kPa": "124.01"
+     },
+     {
+      "T": "349.04",
+      "P_kPa": "126.23"
+     },
+     {
+      "T": "349.61",
+      "P_kPa": "128.44"
+     },
+     {
+      "T": "349.82",
+      "P_kPa": "129.32"
+     },
+     {
+      "T": "350.34",
+      "P_kPa": "131.23"
+     },
+     {
+      "T": "350.82",
+      "P_kPa": "133.07"
+     },
+     {
+      "T": "351.42",
+      "P_kPa": "135.49"
+     },
+     {
+      "T": "351.93",
+      "P_kPa": "137.54"
+     },
+     {
+      "T": "352.53",
+      "P_kPa": "139.99"
+     },
+     {
+      "T": "352.83",
+      "P_kPa": "141.31"
+     },
+     {
+      "T": "353.22",
+      "P_kPa": "142.8"
+     },
+     {
+      "T": "353.87",
+      "P_kPa": "145.75"
+     },
+     {
+      "T": "354.23",
+      "P_kPa": "147.04"
+     },
+     {
+      "T": "354.71",
+      "P_kPa": "149.34"
+     },
+     {
+      "T": "355.4",
+      "P_kPa": "152.14"
+     },
+     {
+      "T": "355.66",
+      "P_kPa": "153.31"
+     },
+     {
+      "T": "356.04",
+      "P_kPa": "155.14"
+     },
+     {
+      "T": "356.52",
+      "P_kPa": "157.29"
+     },
+     {
+      "T": "357.01",
+      "P_kPa": "159.38"
+     },
+     {
+      "T": "357.38",
+      "P_kPa": "161.05"
+     },
+     {
+      "T": "357.8",
+      "P_kPa": "162.94"
+     },
+     {
+      "T": "358.47",
+      "P_kPa": "166.02"
+     },
+     {
+      "T": "358.88",
+      "P_kPa": "167.98"
+     },
+     {
+      "T": "359.18",
+      "P_kPa": "169.31"
+     },
+     {
+      "T": "359.69",
+      "P_kPa": "171.84"
+     },
+     {
+      "T": "359.9",
+      "P_kPa": "172.89"
+     },
+     {
+      "T": "360.51",
+      "P_kPa": "175.78"
+     },
+     {
+      "T": "360.8",
+      "P_kPa": "177.31"
+     },
+     {
+      "T": "361.09",
+      "P_kPa": "178.67"
+     },
+     {
+      "T": "361.54",
+      "P_kPa": "180.95"
+     },
+     {
+      "T": "361.86",
+      "P_kPa": "182.61"
+     },
+     {
+      "T": "362.43",
+      "P_kPa": "185.32"
+     },
+     {
+      "T": "362.68",
+      "P_kPa": "186.64"
+     },
+     {
+      "T": "362.98",
+      "P_kPa": "188.2"
+     },
+     {
+      "T": "363.52",
+      "P_kPa": "191.05"
+     },
+     {
+      "T": "363.95",
+      "P_kPa": "193.35"
+     }
+    ]
+   },
+   {
+    "compound": "heptane",
+    "cas": "142-82-5",
+    "doi": "10.1021/je100832h",
+    "citation": {
+     "authors": [
+      "Fernandez, L.[Luis]",
+      "Perez, E.[Estefania]",
+      "Ortega, J.[Juan]",
+      "Canosa, J.[Jose]",
+      "Wisniak, J.[Jaime]"
+     ],
+     "title": "Measurements of the Excess Properties and Vapor-Liquid Equilibria at 101.32 kPa for Mixtures of Ethyl Ethanoate + Alkanes (from C5 to C10) ",
+     "journal": "J. Chem. Eng. Data",
+     "year": "2010",
+     "volume": "55",
+     "pages": "5519-5533",
+     "doi": "10.1021/je100832h"
+    },
+    "sets": [
+     4
+    ],
+    "points": [
+     {
+      "T": "305.26",
+      "P_kPa": "8.32"
+     },
+     {
+      "T": "310.22",
+      "P_kPa": "10.55"
+     },
+     {
+      "T": "314.93",
+      "P_kPa": "13.09"
+     },
+     {
+      "T": "316.5",
+      "P_kPa": "14.07"
+     },
+     {
+      "T": "319.71",
+      "P_kPa": "16.19"
+     },
+     {
+      "T": "323.62",
+      "P_kPa": "19.1"
+     },
+     {
+      "T": "326.44",
+      "P_kPa": "21.45"
+     },
+     {
+      "T": "329.04",
+      "P_kPa": "23.79"
+     },
+     {
+      "T": "331.48",
+      "P_kPa": "26.14"
+     },
+     {
+      "T": "333.21",
+      "P_kPa": "27.97"
+     },
+     {
+      "T": "335.5",
+      "P_kPa": "30.51"
+     },
+     {
+      "T": "337.48",
+      "P_kPa": "32.84"
+     },
+     {
+      "T": "339.56",
+      "P_kPa": "35.53"
+     },
+     {
+      "T": "341.35",
+      "P_kPa": "37.87"
+     },
+     {
+      "T": "342.96",
+      "P_kPa": "40.12"
+     },
+     {
+      "T": "344.47",
+      "P_kPa": "42.35"
+     },
+     {
+      "T": "346.04",
+      "P_kPa": "44.75"
+     },
+     {
+      "T": "347.28",
+      "P_kPa": "46.71"
+     },
+     {
+      "T": "348.72",
+      "P_kPa": "49.09"
+     },
+     {
+      "T": "350.12",
+      "P_kPa": "51.49"
+     },
+     {
+      "T": "351.21",
+      "P_kPa": "53.41"
+     },
+     {
+      "T": "352.49",
+      "P_kPa": "55.76"
+     },
+     {
+      "T": "353.62",
+      "P_kPa": "57.88"
+     },
+     {
+      "T": "354.79",
+      "P_kPa": "60.18"
+     },
+     {
+      "T": "356.25",
+      "P_kPa": "63.11"
+     },
+     {
+      "T": "357.84",
+      "P_kPa": "66.42"
+     },
+     {
+      "T": "358.68",
+      "P_kPa": "68.27"
+     },
+     {
+      "T": "359.98",
+      "P_kPa": "71.15"
+     },
+     {
+      "T": "361.33",
+      "P_kPa": "74.25"
+     },
+     {
+      "T": "362.3",
+      "P_kPa": "76.55"
+     },
+     {
+      "T": "363.32",
+      "P_kPa": "79"
+     },
+     {
+      "T": "364.24",
+      "P_kPa": "81.28"
+     },
+     {
+      "T": "365.32",
+      "P_kPa": "84.05"
+     },
+     {
+      "T": "366.2",
+      "P_kPa": "86.3"
+     },
+     {
+      "T": "366.87",
+      "P_kPa": "88.1"
+     },
+     {
+      "T": "367.97",
+      "P_kPa": "91.09"
+     },
+     {
+      "T": "368.83",
+      "P_kPa": "93.46"
+     },
+     {
+      "T": "369.84",
+      "P_kPa": "96.33"
+     },
+     {
+      "T": "370.85",
+      "P_kPa": "98.98"
+     },
+     {
+      "T": "371.11",
+      "P_kPa": "100"
+     },
+     {
+      "T": "371.35",
+      "P_kPa": "100.68"
+     },
+     {
+      "T": "371.56",
+      "P_kPa": "101.32"
+     },
+     {
+      "T": "372.42",
+      "P_kPa": "103.92"
+     },
+     {
+      "T": "373.25",
+      "P_kPa": "106.48"
+     },
+     {
+      "T": "373.98",
+      "P_kPa": "108.71"
+     },
+     {
+      "T": "374.93",
+      "P_kPa": "111.77"
+     },
+     {
+      "T": "375.41",
+      "P_kPa": "113.35"
+     },
+     {
+      "T": "376.29",
+      "P_kPa": "116.21"
+     },
+     {
+      "T": "377.17",
+      "P_kPa": "119.14"
+     },
+     {
+      "T": "377.51",
+      "P_kPa": "120.32"
+     },
+     {
+      "T": "378.49",
+      "P_kPa": "123.7"
+     },
+     {
+      "T": "379.37",
+      "P_kPa": "126.8"
+     },
+     {
+      "T": "380.26",
+      "P_kPa": "130"
+     },
+     {
+      "T": "380.83",
+      "P_kPa": "132.04"
+     },
+     {
+      "T": "392.89",
+      "P_kPa": "182.39"
+     },
+     {
+      "T": "393.79",
+      "P_kPa": "186.6"
+     },
+     {
+      "T": "394.43",
+      "P_kPa": "189.67"
+     },
+     {
+      "T": "395.1",
+      "P_kPa": "192.97"
+     },
+     {
+      "T": "395.73",
+      "P_kPa": "196.04"
+     },
+     {
+      "T": "396.09",
+      "P_kPa": "197.85"
+     },
+     {
+      "T": "396.5",
+      "P_kPa": "199.97"
+     }
+    ]
+   },
+   {
+    "compound": "octane",
+    "cas": "111-65-9",
+    "doi": "10.1021/je100832h",
+    "citation": {
+     "authors": [
+      "Fernandez, L.[Luis]",
+      "Perez, E.[Estefania]",
+      "Ortega, J.[Juan]",
+      "Canosa, J.[Jose]",
+      "Wisniak, J.[Jaime]"
+     ],
+     "title": "Measurements of the Excess Properties and Vapor-Liquid Equilibria at 101.32 kPa for Mixtures of Ethyl Ethanoate + Alkanes (from C5 to C10) ",
+     "journal": "J. Chem. Eng. Data",
+     "year": "2010",
+     "volume": "55",
+     "pages": "5519-5533",
+     "doi": "10.1021/je100832h"
+    },
+    "sets": [
+     6
+    ],
+    "points": [
+     {
+      "T": "350.64",
+      "P_kPa": "21.09"
+     },
+     {
+      "T": "353.05",
+      "P_kPa": "23.14"
+     },
+     {
+      "T": "355.76",
+      "P_kPa": "25.56"
+     },
+     {
+      "T": "356.97",
+      "P_kPa": "26.7"
+     },
+     {
+      "T": "358.82",
+      "P_kPa": "28.55"
+     },
+     {
+      "T": "361.59",
+      "P_kPa": "31.58"
+     },
+     {
+      "T": "363.86",
+      "P_kPa": "34.16"
+     },
+     {
+      "T": "365.82",
+      "P_kPa": "36.53"
+     },
+     {
+      "T": "367.65",
+      "P_kPa": "38.88"
+     },
+     {
+      "T": "369.09",
+      "P_kPa": "40.82"
+     },
+     {
+      "T": "370.77",
+      "P_kPa": "43.19"
+     },
+     {
+      "T": "372.39",
+      "P_kPa": "45.57"
+     },
+     {
+      "T": "374.01",
+      "P_kPa": "48.04"
+     },
+     {
+      "T": "375.61",
+      "P_kPa": "50.59"
+     },
+     {
+      "T": "377",
+      "P_kPa": "52.9"
+     },
+     {
+      "T": "378.25",
+      "P_kPa": "55.02"
+     },
+     {
+      "T": "380.03",
+      "P_kPa": "58.2"
+     },
+     {
+      "T": "381.34",
+      "P_kPa": "60.63"
+     },
+     {
+      "T": "382.42",
+      "P_kPa": "62.68"
+     },
+     {
+      "T": "383.64",
+      "P_kPa": "65.07"
+     },
+     {
+      "T": "384.76",
+      "P_kPa": "67.34"
+     },
+     {
+      "T": "386.29",
+      "P_kPa": "70.52"
+     },
+     {
+      "T": "387.45",
+      "P_kPa": "73.02"
+     },
+     {
+      "T": "388.55",
+      "P_kPa": "75.43"
+     },
+     {
+      "T": "389.65",
+      "P_kPa": "77.94"
+     },
+     {
+      "T": "390.56",
+      "P_kPa": "80.05"
+     },
+     {
+      "T": "391.6",
+      "P_kPa": "82.51"
+     },
+     {
+      "T": "392.6",
+      "P_kPa": "84.94"
+     },
+     {
+      "T": "393.47",
+      "P_kPa": "87.09"
+     },
+     {
+      "T": "394.37",
+      "P_kPa": "89.39"
+     },
+     {
+      "T": "395.14",
+      "P_kPa": "91.38"
+     },
+     {
+      "T": "396.04",
+      "P_kPa": "93.64"
+     },
+     {
+      "T": "396.95",
+      "P_kPa": "96.14"
+     },
+     {
+      "T": "397.9",
+      "P_kPa": "98.73"
+     },
+     {
+      "T": "398.19",
+      "P_kPa": "99.59"
+     },
+     {
+      "T": "398.59",
+      "P_kPa": "100.68"
+     },
+     {
+      "T": "398.83",
+      "P_kPa": "101.32"
+     },
+     {
+      "T": "399.61",
+      "P_kPa": "103.61"
+     },
+     {
+      "T": "400.53",
+      "P_kPa": "106.23"
+     },
+     {
+      "T": "401.23",
+      "P_kPa": "108.3"
+     },
+     {
+      "T": "402.03",
+      "P_kPa": "110.71"
+     },
+     {
+      "T": "402.81",
+      "P_kPa": "113.09"
+     },
+     {
+      "T": "403.32",
+      "P_kPa": "114.65"
+     },
+     {
+      "T": "403.81",
+      "P_kPa": "116.17"
+     },
+     {
+      "T": "404.1",
+      "P_kPa": "117.1"
+     },
+     {
+      "T": "404.79",
+      "P_kPa": "119.25"
+     },
+     {
+      "T": "405.51",
+      "P_kPa": "121.6"
+     },
+     {
+      "T": "406.27",
+      "P_kPa": "124.1"
+     },
+     {
+      "T": "407.03",
+      "P_kPa": "126.61"
+     },
+     {
+      "T": "407.89",
+      "P_kPa": "129.5"
+     },
+     {
+      "T": "408.75",
+      "P_kPa": "132.46"
+     },
+     {
+      "T": "409.62",
+      "P_kPa": "135.53"
+     },
+     {
+      "T": "410.15",
+      "P_kPa": "137.42"
+     },
+     {
+      "T": "410.83",
+      "P_kPa": "139.87"
+     },
+     {
+      "T": "422.1",
+      "P_kPa": "185.56"
+     },
+     {
+      "T": "422.64",
+      "P_kPa": "188.02"
+     },
+     {
+      "T": "423.26",
+      "P_kPa": "190.85"
+     },
+     {
+      "T": "423.76",
+      "P_kPa": "193.15"
+     },
+     {
+      "T": "424.15",
+      "P_kPa": "195.02"
+     },
+     {
+      "T": "424.76",
+      "P_kPa": "197.87"
+     },
+     {
+      "T": "425.2",
+      "P_kPa": "199.97"
+     }
+    ]
+   },
+   {
+    "compound": "decane",
+    "cas": "124-18-5",
+    "doi": "10.1021/je100832h",
+    "citation": {
+     "authors": [
+      "Fernandez, L.[Luis]",
+      "Perez, E.[Estefania]",
+      "Ortega, J.[Juan]",
+      "Canosa, J.[Jose]",
+      "Wisniak, J.[Jaime]"
+     ],
+     "title": "Measurements of the Excess Properties and Vapor-Liquid Equilibria at 101.32 kPa for Mixtures of Ethyl Ethanoate + Alkanes (from C5 to C10) ",
+     "journal": "J. Chem. Eng. Data",
+     "year": "2010",
+     "volume": "55",
+     "pages": "5519-5533",
+     "doi": "10.1021/je100832h"
+    },
+    "sets": [
+     10
+    ],
+    "points": [
+     {
+      "T": "386.86",
+      "P_kPa": "15.86"
+     },
+     {
+      "T": "390.21",
+      "P_kPa": "17.94"
+     },
+     {
+      "T": "393.85",
+      "P_kPa": "20.43"
+     },
+     {
+      "T": "397.62",
+      "P_kPa": "23.28"
+     },
+     {
+      "T": "400.9",
+      "P_kPa": "26.08"
+     },
+     {
+      "T": "403.65",
+      "P_kPa": "28.54"
+     },
+     {
+      "T": "406.2",
+      "P_kPa": "31.1"
+     },
+     {
+      "T": "408.52",
+      "P_kPa": "33.59"
+     },
+     {
+      "T": "411.2",
+      "P_kPa": "36.58"
+     },
+     {
+      "T": "413.6",
+      "P_kPa": "39.44"
+     },
+     {
+      "T": "414.92",
+      "P_kPa": "41.05"
+     },
+     {
+      "T": "416.83",
+      "P_kPa": "43.54"
+     },
+     {
+      "T": "419.01",
+      "P_kPa": "46.44"
+     },
+     {
+      "T": "420.74",
+      "P_kPa": "48.95"
+     },
+     {
+      "T": "422.51",
+      "P_kPa": "51.55"
+     },
+     {
+      "T": "424.11",
+      "P_kPa": "54.05"
+     },
+     {
+      "T": "425.85",
+      "P_kPa": "56.84"
+     },
+     {
+      "T": "427.5",
+      "P_kPa": "59.6"
+     },
+     {
+      "T": "429.13",
+      "P_kPa": "62.41"
+     },
+     {
+      "T": "430.69",
+      "P_kPa": "65.23"
+     },
+     {
+      "T": "432.29",
+      "P_kPa": "68.16"
+     },
+     {
+      "T": "433.61",
+      "P_kPa": "70.76"
+     },
+     {
+      "T": "435.15",
+      "P_kPa": "73.71"
+     },
+     {
+      "T": "436.57",
+      "P_kPa": "76.61"
+     },
+     {
+      "T": "437.52",
+      "P_kPa": "78.69"
+     },
+     {
+      "T": "438.92",
+      "P_kPa": "81.7"
+     },
+     {
+      "T": "440.19",
+      "P_kPa": "84.46"
+     },
+     {
+      "T": "441.29",
+      "P_kPa": "86.98"
+     },
+     {
+      "T": "442.23",
+      "P_kPa": "89.2"
+     },
+     {
+      "T": "443.35",
+      "P_kPa": "91.83"
+     },
+     {
+      "T": "444.37",
+      "P_kPa": "94.3"
+     },
+     {
+      "T": "444.8",
+      "P_kPa": "95.2"
+     },
+     {
+      "T": "446.16",
+      "P_kPa": "98.41"
+     },
+     {
+      "T": "446.55",
+      "P_kPa": "99.37"
+     },
+     {
+      "T": "446.97",
+      "P_kPa": "100.62"
+     },
+     {
+      "T": "447.3",
+      "P_kPa": "101.32"
+     },
+     {
+      "T": "448.21",
+      "P_kPa": "103.75"
+     },
+     {
+      "T": "449.29",
+      "P_kPa": "106.58"
+     },
+     {
+      "T": "450.33",
+      "P_kPa": "109.39"
+     },
+     {
+      "T": "451.31",
+      "P_kPa": "112.15"
+     },
+     {
+      "T": "452.1",
+      "P_kPa": "114.36"
+     },
+     {
+      "T": "452.89",
+      "P_kPa": "116.67"
+     },
+     {
+      "T": "453.87",
+      "P_kPa": "119.46"
+     },
+     {
+      "T": "454.7",
+      "P_kPa": "121.94"
+     },
+     {
+      "T": "455.13",
+      "P_kPa": "123.25"
+     },
+     {
+      "T": "455.92",
+      "P_kPa": "125.63"
+     },
+     {
+      "T": "456.82",
+      "P_kPa": "128.4"
+     },
+     {
+      "T": "457.59",
+      "P_kPa": "130.81"
+     },
+     {
+      "T": "458.4",
+      "P_kPa": "133.37"
+     },
+     {
+      "T": "459.16",
+      "P_kPa": "135.82"
+     },
+     {
+      "T": "460.02",
+      "P_kPa": "138.64"
+     },
+     {
+      "T": "460.42",
+      "P_kPa": "140"
+     },
+     {
+      "T": "461.26",
+      "P_kPa": "142.82"
+     },
+     {
+      "T": "462.1",
+      "P_kPa": "145.65"
+     },
+     {
+      "T": "463.1",
+      "P_kPa": "148.84"
+     },
+     {
+      "T": "463.75",
+      "P_kPa": "151.4"
+     },
+     {
+      "T": "464.39",
+      "P_kPa": "153.69"
+     },
+     {
+      "T": "465.12",
+      "P_kPa": "156.4"
+     },
+     {
+      "T": "465.77",
+      "P_kPa": "158.65"
+     },
+     {
+      "T": "466.55",
+      "P_kPa": "161.57"
+     },
+     {
+      "T": "467.33",
+      "P_kPa": "164.47"
+     },
+     {
+      "T": "468.04",
+      "P_kPa": "167.22"
+     },
+     {
+      "T": "468.81",
+      "P_kPa": "170.16"
+     },
+     {
+      "T": "469.38",
+      "P_kPa": "172.45"
+     },
+     {
+      "T": "470.03",
+      "P_kPa": "175.03"
+     },
+     {
+      "T": "470.6",
+      "P_kPa": "177.34"
+     },
+     {
+      "T": "471.2",
+      "P_kPa": "179.77"
+     },
+     {
+      "T": "471.77",
+      "P_kPa": "182.08"
+     },
+     {
+      "T": "472.23",
+      "P_kPa": "184.14"
+     },
+     {
+      "T": "472.78",
+      "P_kPa": "186.39"
+     },
+     {
+      "T": "473.35",
+      "P_kPa": "188.8"
+     },
+     {
+      "T": "474.12",
+      "P_kPa": "191.58"
+     },
+     {
+      "T": "474.81",
+      "P_kPa": "194.61"
+     },
+     {
+      "T": "475.37",
+      "P_kPa": "197.04"
+     }
+    ]
+   }
+  ],
+  "density": [
+   {
+    "compound": "hexane",
+    "cas": "110-54-3",
+    "doi": "10.1021/je8006875",
+    "citation": {
+     "authors": [
+      "Valencia, J. L.[Jose Luis]",
+      "Gonzalez-Salgado, D.[Diego]",
+      "Troncoso, J.[Jacobo]",
+      "Peleteiro, J.[Jose]",
+      "Carballo, E.[Enrique]",
+      "Romani, L.[Luis]"
+     ],
+     "title": "Thermophysical Characterization of Liquids Using Precise Density and Isobaric Heat Capacity Measurements As a Function of Pressure",
+     "journal": "J. Chem. Eng. Data",
+     "year": "2009",
+     "volume": "54",
+     "pages": "904-915",
+     "doi": "10.1021/je8006875"
+    },
+    "sets": [
+     0
+    ],
+    "points": [
+     {
+      "T": "283.15",
+      "P_kPa": "100",
+      "rho_kg_m3": "668.8"
+     },
+     {
+      "T": "288.15",
+      "P_kPa": "100",
+      "rho_kg_m3": "664.2"
+     },
+     {
+      "T": "293.15",
+      "P_kPa": "100",
+      "rho_kg_m3": "659.7"
+     },
+     {
+      "T": "298.15",
+      "P_kPa": "100",
+      "rho_kg_m3": "655.2"
+     },
+     {
+      "T": "303.15",
+      "P_kPa": "100",
+      "rho_kg_m3": "650.7"
+     },
+     {
+      "T": "308.15",
+      "P_kPa": "100",
+      "rho_kg_m3": "646"
+     },
+     {
+      "T": "313.15",
+      "P_kPa": "100",
+      "rho_kg_m3": "641.4"
+     },
+     {
+      "T": "318.15",
+      "P_kPa": "100",
+      "rho_kg_m3": "636.7"
+     },
+     {
+      "T": "323.15",
+      "P_kPa": "100",
+      "rho_kg_m3": "631.8"
+     },
+     {
+      "T": "283.15",
+      "P_kPa": "5000",
+      "rho_kg_m3": "673.2"
+     },
+     {
+      "T": "288.15",
+      "P_kPa": "5000",
+      "rho_kg_m3": "669"
+     },
+     {
+      "T": "293.15",
+      "P_kPa": "5000",
+      "rho_kg_m3": "664.7"
+     },
+     {
+      "T": "298.15",
+      "P_kPa": "5000",
+      "rho_kg_m3": "660.3"
+     },
+     {
+      "T": "303.15",
+      "P_kPa": "5000",
+      "rho_kg_m3": "655.9"
+     },
+     {
+      "T": "308.15",
+      "P_kPa": "5000",
+      "rho_kg_m3": "651.6"
+     },
+     {
+      "T": "313.15",
+      "P_kPa": "5000",
+      "rho_kg_m3": "647.2"
+     },
+     {
+      "T": "318.15",
+      "P_kPa": "5000",
+      "rho_kg_m3": "642.7"
+     },
+     {
+      "T": "323.15",
+      "P_kPa": "5000",
+      "rho_kg_m3": "638.1"
+     },
+     {
+      "T": "283.15",
+      "P_kPa": "10000",
+      "rho_kg_m3": "677.6"
+     },
+     {
+      "T": "288.15",
+      "P_kPa": "10000",
+      "rho_kg_m3": "673.5"
+     },
+     {
+      "T": "293.15",
+      "P_kPa": "10000",
+      "rho_kg_m3": "669.3"
+     },
+     {
+      "T": "298.15",
+      "P_kPa": "10000",
+      "rho_kg_m3": "665.2"
+     },
+     {
+      "T": "303.15",
+      "P_kPa": "10000",
+      "rho_kg_m3": "661"
+     },
+     {
+      "T": "308.15",
+      "P_kPa": "10000",
+      "rho_kg_m3": "656.8"
+     },
+     {
+      "T": "313.15",
+      "P_kPa": "10000",
+      "rho_kg_m3": "652.6"
+     },
+     {
+      "T": "318.15",
+      "P_kPa": "10000",
+      "rho_kg_m3": "648.3"
+     },
+     {
+      "T": "323.15",
+      "P_kPa": "10000",
+      "rho_kg_m3": "644"
+     },
+     {
+      "T": "283.15",
+      "P_kPa": "20000",
+      "rho_kg_m3": "685.7"
+     },
+     {
+      "T": "288.15",
+      "P_kPa": "20000",
+      "rho_kg_m3": "681.9"
+     },
+     {
+      "T": "293.15",
+      "P_kPa": "20000",
+      "rho_kg_m3": "678"
+     },
+     {
+      "T": "298.15",
+      "P_kPa": "20000",
+      "rho_kg_m3": "674.1"
+     },
+     {
+      "T": "303.15",
+      "P_kPa": "20000",
+      "rho_kg_m3": "670.2"
+     },
+     {
+      "T": "308.15",
+      "P_kPa": "20000",
+      "rho_kg_m3": "666.3"
+     },
+     {
+      "T": "313.15",
+      "P_kPa": "20000",
+      "rho_kg_m3": "662.4"
+     },
+     {
+      "T": "318.15",
+      "P_kPa": "20000",
+      "rho_kg_m3": "658.4"
+     },
+     {
+      "T": "323.15",
+      "P_kPa": "20000",
+      "rho_kg_m3": "654.4"
+     },
+     {
+      "T": "283.15",
+      "P_kPa": "30000",
+      "rho_kg_m3": "693.1"
+     },
+     {
+      "T": "288.15",
+      "P_kPa": "30000",
+      "rho_kg_m3": "689.4"
+     },
+     {
+      "T": "293.15",
+      "P_kPa": "30000",
+      "rho_kg_m3": "685.7"
+     },
+     {
+      "T": "298.15",
+      "P_kPa": "30000",
+      "rho_kg_m3": "682.1"
+     },
+     {
+      "T": "303.15",
+      "P_kPa": "30000",
+      "rho_kg_m3": "678.4"
+     },
+     {
+      "T": "308.15",
+      "P_kPa": "30000",
+      "rho_kg_m3": "674.7"
+     },
+     {
+      "T": "313.15",
+      "P_kPa": "30000",
+      "rho_kg_m3": "671"
+     },
+     {
+      "T": "318.15",
+      "P_kPa": "30000",
+      "rho_kg_m3": "667.3"
+     },
+     {
+      "T": "323.15",
+      "P_kPa": "30000",
+      "rho_kg_m3": "663.5"
+     },
+     {
+      "T": "283.15",
+      "P_kPa": "40000",
+      "rho_kg_m3": "699.8"
+     },
+     {
+      "T": "288.15",
+      "P_kPa": "40000",
+      "rho_kg_m3": "696.3"
+     },
+     {
+      "T": "293.15",
+      "P_kPa": "40000",
+      "rho_kg_m3": "692.9"
+     },
+     {
+      "T": "298.15",
+      "P_kPa": "40000",
+      "rho_kg_m3": "689.3"
+     },
+     {
+      "T": "303.15",
+      "P_kPa": "40000",
+      "rho_kg_m3": "685.9"
+     },
+     {
+      "T": "308.15",
+      "P_kPa": "40000",
+      "rho_kg_m3": "682.4"
+     },
+     {
+      "T": "313.15",
+      "P_kPa": "40000",
+      "rho_kg_m3": "678.9"
+     },
+     {
+      "T": "318.15",
+      "P_kPa": "40000",
+      "rho_kg_m3": "675.3"
+     },
+     {
+      "T": "323.15",
+      "P_kPa": "40000",
+      "rho_kg_m3": "671.7"
+     },
+     {
+      "T": "283.15",
+      "P_kPa": "50000",
+      "rho_kg_m3": "706.1"
+     },
+     {
+      "T": "288.15",
+      "P_kPa": "50000",
+      "rho_kg_m3": "702.8"
+     },
+     {
+      "T": "293.15",
+      "P_kPa": "50000",
+      "rho_kg_m3": "699.4"
+     },
+     {
+      "T": "298.15",
+      "P_kPa": "50000",
+      "rho_kg_m3": "696.1"
+     },
+     {
+      "T": "303.15",
+      "P_kPa": "50000",
+      "rho_kg_m3": "692.7"
+     },
+     {
+      "T": "308.15",
+      "P_kPa": "50000",
+      "rho_kg_m3": "689.3"
+     },
+     {
+      "T": "313.15",
+      "P_kPa": "50000",
+      "rho_kg_m3": "686"
+     },
+     {
+      "T": "318.15",
+      "P_kPa": "50000",
+      "rho_kg_m3": "682.5"
+     },
+     {
+      "T": "323.15",
+      "P_kPa": "50000",
+      "rho_kg_m3": "679.2"
+     },
+     {
+      "T": "283.15",
+      "P_kPa": "60000",
+      "rho_kg_m3": "711.5"
+     },
+     {
+      "T": "288.15",
+      "P_kPa": "60000",
+      "rho_kg_m3": "708.8"
+     },
+     {
+      "T": "293.15",
+      "P_kPa": "60000",
+      "rho_kg_m3": "705.6"
+     },
+     {
+      "T": "298.15",
+      "P_kPa": "60000",
+      "rho_kg_m3": "702.4"
+     },
+     {
+      "T": "303.15",
+      "P_kPa": "60000",
+      "rho_kg_m3": "699.1"
+     },
+     {
+      "T": "308.15",
+      "P_kPa": "60000",
+      "rho_kg_m3": "695.8"
+     },
+     {
+      "T": "313.15",
+      "P_kPa": "60000",
+      "rho_kg_m3": "692.7"
+     },
+     {
+      "T": "318.15",
+      "P_kPa": "60000",
+      "rho_kg_m3": "689.3"
+     },
+     {
+      "T": "323.15",
+      "P_kPa": "60000",
+      "rho_kg_m3": "686"
+     }
+    ]
+   },
+   {
+    "compound": "decane",
+    "cas": "124-18-5",
+    "doi": "10.1021/je8006875",
+    "citation": {
+     "authors": [
+      "Valencia, J. L.[Jose Luis]",
+      "Gonzalez-Salgado, D.[Diego]",
+      "Troncoso, J.[Jacobo]",
+      "Peleteiro, J.[Jose]",
+      "Carballo, E.[Enrique]",
+      "Romani, L.[Luis]"
+     ],
+     "title": "Thermophysical Characterization of Liquids Using Precise Density and Isobaric Heat Capacity Measurements As a Function of Pressure",
+     "journal": "J. Chem. Eng. Data",
+     "year": "2009",
+     "volume": "54",
+     "pages": "904-915",
+     "doi": "10.1021/je8006875"
+    },
+    "sets": [
+     3
+    ],
+    "points": [
+     {
+      "T": "283.15",
+      "P_kPa": "100",
+      "rho_kg_m3": "737.4"
+     },
+     {
+      "T": "293.15",
+      "P_kPa": "100",
+      "rho_kg_m3": "729.9"
+     },
+     {
+      "T": "298.15",
+      "P_kPa": "100",
+      "rho_kg_m3": "726.2"
+     },
+     {
+      "T": "303.15",
+      "P_kPa": "100",
+      "rho_kg_m3": "722.5"
+     },
+     {
+      "T": "308.15",
+      "P_kPa": "100",
+      "rho_kg_m3": "718.7"
+     },
+     {
+      "T": "313.15",
+      "P_kPa": "100",
+      "rho_kg_m3": "714.9"
+     },
+     {
+      "T": "318.15",
+      "P_kPa": "100",
+      "rho_kg_m3": "711"
+     },
+     {
+      "T": "323.15",
+      "P_kPa": "100",
+      "rho_kg_m3": "707.2"
+     },
+     {
+      "T": "283.15",
+      "P_kPa": "3000",
+      "rho_kg_m3": "739.4"
+     },
+     {
+      "T": "288.15",
+      "P_kPa": "3000",
+      "rho_kg_m3": "735.8"
+     },
+     {
+      "T": "293.15",
+      "P_kPa": "3000",
+      "rho_kg_m3": "732.1"
+     },
+     {
+      "T": "298.15",
+      "P_kPa": "3000",
+      "rho_kg_m3": "728.4"
+     },
+     {
+      "T": "303.15",
+      "P_kPa": "3000",
+      "rho_kg_m3": "724.8"
+     },
+     {
+      "T": "308.15",
+      "P_kPa": "3000",
+      "rho_kg_m3": "721.1"
+     },
+     {
+      "T": "313.15",
+      "P_kPa": "3000",
+      "rho_kg_m3": "717.3"
+     },
+     {
+      "T": "318.15",
+      "P_kPa": "3000",
+      "rho_kg_m3": "713.6"
+     },
+     {
+      "T": "323.15",
+      "P_kPa": "3000",
+      "rho_kg_m3": "709.8"
+     },
+     {
+      "T": "283.15",
+      "P_kPa": "5000",
+      "rho_kg_m3": "740.8"
+     },
+     {
+      "T": "288.15",
+      "P_kPa": "5000",
+      "rho_kg_m3": "737.2"
+     },
+     {
+      "T": "293.15",
+      "P_kPa": "5000",
+      "rho_kg_m3": "733.6"
+     },
+     {
+      "T": "298.15",
+      "P_kPa": "5000",
+      "rho_kg_m3": "729.9"
+     },
+     {
+      "T": "303.15",
+      "P_kPa": "5000",
+      "rho_kg_m3": "726.4"
+     },
+     {
+      "T": "308.15",
+      "P_kPa": "5000",
+      "rho_kg_m3": "722.7"
+     },
+     {
+      "T": "313.15",
+      "P_kPa": "5000",
+      "rho_kg_m3": "719"
+     },
+     {
+      "T": "318.15",
+      "P_kPa": "5000",
+      "rho_kg_m3": "715.3"
+     },
+     {
+      "T": "323.15",
+      "P_kPa": "5000",
+      "rho_kg_m3": "711.5"
+     },
+     {
+      "T": "283.15",
+      "P_kPa": "7500",
+      "rho_kg_m3": "742.5"
+     },
+     {
+      "T": "288.15",
+      "P_kPa": "7500",
+      "rho_kg_m3": "738.9"
+     },
+     {
+      "T": "293.15",
+      "P_kPa": "7500",
+      "rho_kg_m3": "735.3"
+     },
+     {
+      "T": "298.15",
+      "P_kPa": "7500",
+      "rho_kg_m3": "731.7"
+     },
+     {
+      "T": "303.15",
+      "P_kPa": "7500",
+      "rho_kg_m3": "728.2"
+     },
+     {
+      "T": "308.15",
+      "P_kPa": "7500",
+      "rho_kg_m3": "724.5"
+     },
+     {
+      "T": "313.15",
+      "P_kPa": "7500",
+      "rho_kg_m3": "720.9"
+     },
+     {
+      "T": "318.15",
+      "P_kPa": "7500",
+      "rho_kg_m3": "717.2"
+     },
+     {
+      "T": "323.15",
+      "P_kPa": "7500",
+      "rho_kg_m3": "713.5"
+     },
+     {
+      "T": "283.15",
+      "P_kPa": "10000",
+      "rho_kg_m3": "744.2"
+     },
+     {
+      "T": "288.15",
+      "P_kPa": "10000",
+      "rho_kg_m3": "740.7"
+     },
+     {
+      "T": "293.15",
+      "P_kPa": "10000",
+      "rho_kg_m3": "737.1"
+     },
+     {
+      "T": "298.15",
+      "P_kPa": "10000",
+      "rho_kg_m3": "733.6"
+     },
+     {
+      "T": "303.15",
+      "P_kPa": "10000",
+      "rho_kg_m3": "730.1"
+     },
+     {
+      "T": "308.15",
+      "P_kPa": "10000",
+      "rho_kg_m3": "726.5"
+     },
+     {
+      "T": "313.15",
+      "P_kPa": "10000",
+      "rho_kg_m3": "722.9"
+     },
+     {
+      "T": "318.15",
+      "P_kPa": "10000",
+      "rho_kg_m3": "719.3"
+     },
+     {
+      "T": "323.15",
+      "P_kPa": "10000",
+      "rho_kg_m3": "715.7"
+     },
+     {
+      "T": "283.15",
+      "P_kPa": "20000",
+      "rho_kg_m3": "750.5"
+     },
+     {
+      "T": "288.15",
+      "P_kPa": "20000",
+      "rho_kg_m3": "747.2"
+     },
+     {
+      "T": "293.15",
+      "P_kPa": "20000",
+      "rho_kg_m3": "743.8"
+     },
+     {
+      "T": "298.15",
+      "P_kPa": "20000",
+      "rho_kg_m3": "740.4"
+     },
+     {
+      "T": "303.15",
+      "P_kPa": "20000",
+      "rho_kg_m3": "737.1"
+     },
+     {
+      "T": "308.15",
+      "P_kPa": "20000",
+      "rho_kg_m3": "733.7"
+     },
+     {
+      "T": "313.15",
+      "P_kPa": "20000",
+      "rho_kg_m3": "730.3"
+     },
+     {
+      "T": "318.15",
+      "P_kPa": "20000",
+      "rho_kg_m3": "726.9"
+     },
+     {
+      "T": "323.15",
+      "P_kPa": "20000",
+      "rho_kg_m3": "723.4"
+     },
+     {
+      "T": "283.15",
+      "P_kPa": "30000",
+      "rho_kg_m3": "756.4"
+     },
+     {
+      "T": "288.15",
+      "P_kPa": "30000",
+      "rho_kg_m3": "753.2"
+     },
+     {
+      "T": "293.15",
+      "P_kPa": "30000",
+      "rho_kg_m3": "750"
+     },
+     {
+      "T": "298.15",
+      "P_kPa": "30000",
+      "rho_kg_m3": "746.8"
+     },
+     {
+      "T": "303.15",
+      "P_kPa": "30000",
+      "rho_kg_m3": "743.6"
+     },
+     {
+      "T": "308.15",
+      "P_kPa": "30000",
+      "rho_kg_m3": "740.3"
+     },
+     {
+      "T": "313.15",
+      "P_kPa": "30000",
+      "rho_kg_m3": "737"
+     },
+     {
+      "T": "318.15",
+      "P_kPa": "30000",
+      "rho_kg_m3": "733.8"
+     },
+     {
+      "T": "323.15",
+      "P_kPa": "30000",
+      "rho_kg_m3": "730.4"
+     },
+     {
+      "T": "283.15",
+      "P_kPa": "40000",
+      "rho_kg_m3": "762"
+     },
+     {
+      "T": "288.15",
+      "P_kPa": "40000",
+      "rho_kg_m3": "758.9"
+     },
+     {
+      "T": "293.15",
+      "P_kPa": "40000",
+      "rho_kg_m3": "755.8"
+     },
+     {
+      "T": "298.15",
+      "P_kPa": "40000",
+      "rho_kg_m3": "752.7"
+     },
+     {
+      "T": "303.15",
+      "P_kPa": "40000",
+      "rho_kg_m3": "749.6"
+     },
+     {
+      "T": "308.15",
+      "P_kPa": "40000",
+      "rho_kg_m3": "746.5"
+     },
+     {
+      "T": "313.15",
+      "P_kPa": "40000",
+      "rho_kg_m3": "743.3"
+     },
+     {
+      "T": "318.15",
+      "P_kPa": "40000",
+      "rho_kg_m3": "740.2"
+     },
+     {
+      "T": "323.15",
+      "P_kPa": "40000",
+      "rho_kg_m3": "737"
+     },
+     {
+      "T": "283.15",
+      "P_kPa": "50000",
+      "rho_kg_m3": "767.2"
+     },
+     {
+      "T": "288.15",
+      "P_kPa": "50000",
+      "rho_kg_m3": "764.2"
+     },
+     {
+      "T": "293.15",
+      "P_kPa": "50000",
+      "rho_kg_m3": "761.2"
+     },
+     {
+      "T": "298.15",
+      "P_kPa": "50000",
+      "rho_kg_m3": "758.3"
+     },
+     {
+      "T": "303.15",
+      "P_kPa": "50000",
+      "rho_kg_m3": "755.3"
+     },
+     {
+      "T": "308.15",
+      "P_kPa": "50000",
+      "rho_kg_m3": "752.2"
+     },
+     {
+      "T": "313.15",
+      "P_kPa": "50000",
+      "rho_kg_m3": "749.2"
+     },
+     {
+      "T": "318.15",
+      "P_kPa": "50000",
+      "rho_kg_m3": "746.1"
+     },
+     {
+      "T": "323.15",
+      "P_kPa": "50000",
+      "rho_kg_m3": "743"
+     },
+     {
+      "T": "283.15",
+      "P_kPa": "60000",
+      "rho_kg_m3": "771.9"
+     },
+     {
+      "T": "288.15",
+      "P_kPa": "60000",
+      "rho_kg_m3": "769.3"
+     },
+     {
+      "T": "293.15",
+      "P_kPa": "60000",
+      "rho_kg_m3": "766.4"
+     },
+     {
+      "T": "298.15",
+      "P_kPa": "60000",
+      "rho_kg_m3": "763.5"
+     },
+     {
+      "T": "303.15",
+      "P_kPa": "60000",
+      "rho_kg_m3": "760.6"
+     },
+     {
+      "T": "308.15",
+      "P_kPa": "60000",
+      "rho_kg_m3": "757.7"
+     },
+     {
+      "T": "313.15",
+      "P_kPa": "60000",
+      "rho_kg_m3": "754.7"
+     },
+     {
+      "T": "318.15",
+      "P_kPa": "60000",
+      "rho_kg_m3": "751.7"
+     },
+     {
+      "T": "323.15",
+      "P_kPa": "60000",
+      "rho_kg_m3": "748.7"
+     }
+    ]
+   }
+  ]
+ },
+ "psrk": [
+  {
+   "system": [
+    "carbon dioxide",
+    "methanol"
+   ],
+   "cas": [
+    "124-38-9",
+    "67-56-1"
+   ],
+   "doi": "10.1016/j.fluid.2018.04.014",
+   "citation": {
+    "authors": [
+     "Lyu, Z.[Zhixin]",
+     "Ma, H.[Hongfang]",
+     "Zhang, H.[Haitao]",
+     "Ying, W.[Weiyong]"
+    ],
+    "title": "Solubility of carbon dioxide in methanol from 213.15 K to 273.15 K: Measurement and modeling",
+    "journal": "Fluid Phase Equilib.",
+    "year": "2018",
+    "volume": "471",
+    "pages": "40-54",
+    "doi": "10.1016/j.fluid.2018.04.014"
+   },
+   "sets": [
+    0
+   ],
+   "points": [
+    {
+     "T": "273.15",
+     "x_gas": "0.0212",
+     "P_kPa": "187"
+    },
+    {
+     "T": "273.15",
+     "x_gas": "0.0771",
+     "P_kPa": "667"
+    },
+    {
+     "T": "273.15",
+     "x_gas": "0.1689",
+     "P_kPa": "1363.7"
+    },
+    {
+     "T": "273.15",
+     "x_gas": "0.2784",
+     "P_kPa": "2018.7"
+    },
+    {
+     "T": "273.15",
+     "x_gas": "0.4055",
+     "P_kPa": "2754.3"
+    },
+    {
+     "T": "273.15",
+     "x_gas": "0.5203",
+     "P_kPa": "3028.7"
+    },
+    {
+     "T": "273.15",
+     "x_gas": "0.9204",
+     "P_kPa": "3345"
+    },
+    {
+     "T": "258.15",
+     "x_gas": "0.0499",
+     "P_kPa": "286.7"
+    },
+    {
+     "T": "258.15",
+     "x_gas": "0.0861",
+     "P_kPa": "518"
+    },
+    {
+     "T": "258.15",
+     "x_gas": "0.2004",
+     "P_kPa": "1099.3"
+    },
+    {
+     "T": "258.15",
+     "x_gas": "0.2956",
+     "P_kPa": "1538"
+    },
+    {
+     "T": "258.15",
+     "x_gas": "0.4796",
+     "P_kPa": "1983"
+    },
+    {
+     "T": "258.15",
+     "x_gas": "0.5801",
+     "P_kPa": "2125.7"
+    },
+    {
+     "T": "258.15",
+     "x_gas": "0.7271",
+     "P_kPa": "2236"
+    },
+    {
+     "T": "243.15",
+     "x_gas": "0.0451",
+     "P_kPa": "195.7"
+    },
+    {
+     "T": "243.15",
+     "x_gas": "0.1043",
+     "P_kPa": "440.7"
+    },
+    {
+     "T": "243.15",
+     "x_gas": "0.1673",
+     "P_kPa": "651.7"
+    },
+    {
+     "T": "243.15",
+     "x_gas": "0.2275",
+     "P_kPa": "847.3"
+    },
+    {
+     "T": "243.15",
+     "x_gas": "0.3589",
+     "P_kPa": "1066.3"
+    },
+    {
+     "T": "243.15",
+     "x_gas": "0.467",
+     "P_kPa": "1256.7"
+    },
+    {
+     "T": "243.15",
+     "x_gas": "0.79",
+     "P_kPa": "1447.3"
+    },
+    {
+     "T": "228.15",
+     "x_gas": "0.0495",
+     "P_kPa": "103.3"
+    },
+    {
+     "T": "228.15",
+     "x_gas": "0.0972",
+     "P_kPa": "205.3"
+    },
+    {
+     "T": "228.15",
+     "x_gas": "0.1523",
+     "P_kPa": "306.7"
+    },
+    {
+     "T": "228.15",
+     "x_gas": "0.204",
+     "P_kPa": "405"
+    },
+    {
+     "T": "228.15",
+     "x_gas": "0.2599",
+     "P_kPa": "511.7"
+    },
+    {
+     "T": "228.15",
+     "x_gas": "0.3521",
+     "P_kPa": "617.3"
+    },
+    {
+     "T": "228.15",
+     "x_gas": "0.482",
+     "P_kPa": "731.3"
+    },
+    {
+     "T": "228.15",
+     "x_gas": "0.5812",
+     "P_kPa": "762"
+    },
+    {
+     "T": "228.15",
+     "x_gas": "0.9048",
+     "P_kPa": "794.7"
+    },
+    {
+     "T": "213.15",
+     "x_gas": "0.0856",
+     "P_kPa": "105.7"
+    },
+    {
+     "T": "213.15",
+     "x_gas": "0.1523",
+     "P_kPa": "171.3"
+    },
+    {
+     "T": "213.15",
+     "x_gas": "0.207",
+     "P_kPa": "221.3"
+    },
+    {
+     "T": "213.15",
+     "x_gas": "0.3043",
+     "P_kPa": "308.3"
+    },
+    {
+     "T": "213.15",
+     "x_gas": "0.4064",
+     "P_kPa": "360.3"
+    },
+    {
+     "T": "213.15",
+     "x_gas": "0.5231",
+     "P_kPa": "426"
+    },
+    {
+     "T": "213.15",
+     "x_gas": "0.8044",
+     "P_kPa": "466.3"
+    }
+   ]
+  },
+  {
+   "system": [
+    "methane",
+    "methanol"
+   ],
+   "cas": [
+    "74-82-8",
+    "67-56-1"
+   ],
+   "doi": "10.1021/acs.jced.5b00793",
+   "citation": {
+    "authors": [
+     "Kapateh, M. H.[Mahdi H]",
+     "Chapoy, A.[Antonin]",
+     "Burgass, R.[Rod]",
+     "Tohidi, B.[Bahman]"
+    ],
+    "title": "Experimental Measurement and Modeling of the Solubility of Methane in Methanol and Ethanol",
+    "journal": "J. Chem. Eng. Data",
+    "year": "2016",
+    "volume": "61",
+    "pages": "666-673",
+    "doi": "10.1021/acs.jced.5b00793"
+   },
+   "sets": [
+    0
+   ],
+   "points": [
+    {
+     "T": "273.15",
+     "x_gas": "0.0172",
+     "P_kPa": "1710"
+    },
+    {
+     "T": "273.15",
+     "x_gas": "0.035",
+     "P_kPa": "3830"
+    },
+    {
+     "T": "273.15",
+     "x_gas": "0.0536",
+     "P_kPa": "6680"
+    },
+    {
+     "T": "273.15",
+     "x_gas": "0.0772",
+     "P_kPa": "8920"
+    },
+    {
+     "T": "273.15",
+     "x_gas": "0.0925",
+     "P_kPa": "10960"
+    },
+    {
+     "T": "273.15",
+     "x_gas": "0.1175",
+     "P_kPa": "14020"
+    },
+    {
+     "T": "273.15",
+     "x_gas": "0.1324",
+     "P_kPa": "17530"
+    },
+    {
+     "T": "273.15",
+     "x_gas": "0.1569",
+     "P_kPa": "22470"
+    },
+    {
+     "T": "273.15",
+     "x_gas": "0.2193",
+     "P_kPa": "38330"
+    },
+    {
+     "T": "273.15",
+     "x_gas": "0.2578",
+     "P_kPa": "46990"
+    }
+   ]
+  }
+ ],
+ "critical": [
+  {
+   "system": [
+    "methanol",
+    "hexane"
+   ],
+   "cas": [
+    "67-56-1",
+    "110-54-3"
+   ],
+   "x_of": "methanol",
+   "doi": "10.1021/je034127q",
+   "citation": {
+    "authors": [
+     "Liu, J.[Jianguo]",
+     "Qin, Z.[Zhangfeng]",
+     "Wang, G.[Guofu]",
+     "Hou, X.[Xianglin]",
+     "Wang, J.[Jianguo]"
+    ],
+    "title": "Critical Properties of Binary and Ternary Mixtures of Hexane + Methanol, Hexane + Carbon Dioxide, Methanol + Carbon Dioxide and Hexane + Carbon Dioxide + Methanol",
+    "journal": "J. Chem. Eng. Data",
+    "year": "2003",
+    "volume": "48",
+    "pages": "1610-1613",
+    "doi": "10.1021/je034127q"
+   },
+   "sets": [
+    7,
+    6
+   ],
+   "points": [
+    {
+     "x": "0",
+     "Tc": "507.4",
+     "Pc_kPa": "3020"
+    },
+    {
+     "x": "0.072",
+     "Tc": "504.6",
+     "Pc_kPa": "3350"
+    },
+    {
+     "x": "0.12",
+     "Tc": "502",
+     "Pc_kPa": "3540"
+    },
+    {
+     "x": "0.1667",
+     "Tc": "500",
+     "Pc_kPa": "3740"
+    },
+    {
+     "x": "0.178",
+     "Tc": "499.8",
+     "Pc_kPa": "3790"
+    },
+    {
+     "x": "0.244",
+     "Tc": "495.9",
+     "Pc_kPa": "4010"
+    },
+    {
+     "x": "0.25",
+     "Tc": "496.2",
+     "Pc_kPa": "4070"
+    },
+    {
+     "x": "0.32",
+     "Tc": "492.1",
+     "Pc_kPa": "4200"
+    },
+    {
+     "x": "0.398",
+     "Tc": "486.7",
+     "Pc_kPa": "4810"
+    },
+    {
+     "x": "0.452",
+     "Tc": "484.3",
+     "Pc_kPa": "4910"
+    },
+    {
+     "x": "0.498",
+     "Tc": "481.9",
+     "Pc_kPa": "5100"
+    },
+    {
+     "x": "0.5",
+     "Tc": "481.9",
+     "Pc_kPa": "5100"
+    },
+    {
+     "x": "0.555",
+     "Tc": "480.6",
+     "Pc_kPa": "5320"
+    },
+    {
+     "x": "0.633",
+     "Tc": "480.4",
+     "Pc_kPa": "5520"
+    },
+    {
+     "x": "0.717",
+     "Tc": "483.3",
+     "Pc_kPa": "5940"
+    },
+    {
+     "x": "0.75",
+     "Tc": "485.9",
+     "Pc_kPa": "6180"
+    },
+    {
+     "x": "0.787",
+     "Tc": "488.6",
+     "Pc_kPa": "6270"
+    },
+    {
+     "x": "0.816",
+     "Tc": "492.5",
+     "Pc_kPa": "6750"
+    },
+    {
+     "x": "0.86",
+     "Tc": "498",
+     "Pc_kPa": "7190"
+    },
+    {
+     "x": "0.914",
+     "Tc": "502.5",
+     "Pc_kPa": "7520"
+    },
+    {
+     "x": "0.961",
+     "Tc": "508.9",
+     "Pc_kPa": "7910"
+    },
+    {
+     "x": "1",
+     "Tc": "512.6",
+     "Pc_kPa": "8120"
+    }
+   ]
+  },
+  {
+   "system": [
+    "carbon dioxide",
+    "methanol"
+   ],
+   "cas": [
+    "124-38-9",
+    "67-56-1"
+   ],
+   "x_of": "carbon dioxide",
+   "doi": "10.1021/je034127q",
+   "citation": {
+    "authors": [
+     "Liu, J.[Jianguo]",
+     "Qin, Z.[Zhangfeng]",
+     "Wang, G.[Guofu]",
+     "Hou, X.[Xianglin]",
+     "Wang, J.[Jianguo]"
+    ],
+    "title": "Critical Properties of Binary and Ternary Mixtures of Hexane + Methanol, Hexane + Carbon Dioxide, Methanol + Carbon Dioxide and Hexane + Carbon Dioxide + Methanol",
+    "journal": "J. Chem. Eng. Data",
+    "year": "2003",
+    "volume": "48",
+    "pages": "1610-1613",
+    "doi": "10.1021/je034127q"
+   },
+   "sets": [
+    9,
+    8
+   ],
+   "points": [
+    {
+     "x": "0",
+     "Tc": "512.6",
+     "Pc_kPa": "8120"
+    },
+    {
+     "x": "0.072",
+     "Tc": "507.2",
+     "Pc_kPa": "8800"
+    },
+    {
+     "x": "0.169",
+     "Tc": "494.6",
+     "Pc_kPa": "10330"
+    },
+    {
+     "x": "0.244",
+     "Tc": "485.4",
+     "Pc_kPa": "11540"
+    },
+    {
+     "x": "0.327",
+     "Tc": "473.2",
+     "Pc_kPa": "12840"
+    },
+    {
+     "x": "0.383",
+     "Tc": "460.5",
+     "Pc_kPa": "14000"
+    },
+    {
+     "x": "0.446",
+     "Tc": "451.1",
+     "Pc_kPa": "14740"
+    },
+    {
+     "x": "0.495",
+     "Tc": "442.8",
+     "Pc_kPa": "15270"
+    },
+    {
+     "x": "0.572",
+     "Tc": "423.9",
+     "Pc_kPa": "16320"
+    },
+    {
+     "x": "0.668",
+     "Tc": "414.3",
+     "Pc_kPa": "16340"
+    },
+    {
+     "x": "0.713",
+     "Tc": "408.2",
+     "Pc_kPa": "16260"
+    },
+    {
+     "x": "0.786",
+     "Tc": "384.8",
+     "Pc_kPa": "15760"
+    },
+    {
+     "x": "0.81",
+     "Tc": "374.3",
+     "Pc_kPa": "15070"
+    },
+    {
+     "x": "0.862",
+     "Tc": "354.7",
+     "Pc_kPa": "13750"
+    },
+    {
+     "x": "0.893",
+     "Tc": "346.7",
+     "Pc_kPa": "12950"
+    },
+    {
+     "x": "0.912",
+     "Tc": "333.3",
+     "Pc_kPa": "11040"
+    },
+    {
+     "x": "0.965",
+     "Tc": "313.4",
+     "Pc_kPa": "8290"
+    },
+    {
+     "x": "1",
+     "Tc": "304.5",
+     "Pc_kPa": "7420"
+    }
+   ]
+  },
+  {
+   "system": [
+    "carbon dioxide",
+    "hexane"
+   ],
+   "cas": [
+    "124-38-9",
+    "110-54-3"
+   ],
+   "x_of": "carbon dioxide",
+   "doi": "10.1021/je034127q",
+   "citation": {
+    "authors": [
+     "Liu, J.[Jianguo]",
+     "Qin, Z.[Zhangfeng]",
+     "Wang, G.[Guofu]",
+     "Hou, X.[Xianglin]",
+     "Wang, J.[Jianguo]"
+    ],
+    "title": "Critical Properties of Binary and Ternary Mixtures of Hexane + Methanol, Hexane + Carbon Dioxide, Methanol + Carbon Dioxide and Hexane + Carbon Dioxide + Methanol",
+    "journal": "J. Chem. Eng. Data",
+    "year": "2003",
+    "volume": "48",
+    "pages": "1610-1613",
+    "doi": "10.1021/je034127q"
+   },
+   "sets": [
+    11,
+    10
+   ],
+   "points": [
+    {
+     "x": "0",
+     "Tc": "507.4",
+     "Pc_kPa": "3020"
+    },
+    {
+     "x": "0.202",
+     "Tc": "494.4",
+     "Pc_kPa": "4200"
+    },
+    {
+     "x": "0.373",
+     "Tc": "486.4",
+     "Pc_kPa": "5390"
+    },
+    {
+     "x": "0.418",
+     "Tc": "479.5",
+     "Pc_kPa": "6030"
+    },
+    {
+     "x": "0.498",
+     "Tc": "468.7",
+     "Pc_kPa": "7180"
+    },
+    {
+     "x": "0.557",
+     "Tc": "457.5",
+     "Pc_kPa": "8370"
+    },
+    {
+     "x": "0.64",
+     "Tc": "438.7",
+     "Pc_kPa": "9870"
+    },
+    {
+     "x": "0.687",
+     "Tc": "429.4",
+     "Pc_kPa": "10410"
+    },
+    {
+     "x": "0.75",
+     "Tc": "399.9",
+     "Pc_kPa": "11610"
+    },
+    {
+     "x": "0.78",
+     "Tc": "387",
+     "Pc_kPa": "11720"
+    },
+    {
+     "x": "0.836",
+     "Tc": "365.6",
+     "Pc_kPa": "11360"
+    },
+    {
+     "x": "0.897",
+     "Tc": "344.8",
+     "Pc_kPa": "10180"
+    },
+    {
+     "x": "0.935",
+     "Tc": "332.9",
+     "Pc_kPa": "9430"
+    },
+    {
+     "x": "0.955",
+     "Tc": "321.8",
+     "Pc_kPa": "8720"
+    },
+    {
+     "x": "0.979",
+     "Tc": "311.9",
+     "Pc_kPa": "7960"
+    },
+    {
+     "x": "0.986",
+     "Tc": "308.2",
+     "Pc_kPa": "7710"
+    },
+    {
+     "x": "1",
+     "Tc": "304.5",
+     "Pc_kPa": "7420"
+    }
+   ]
+  },
+  {
+   "system": [
+    "carbon dioxide",
+    "pentane"
+   ],
+   "cas": [
+    "124-38-9",
+    "109-66-0"
+   ],
+   "x_of": "carbon dioxide",
+   "doi": "10.1016/j.fluid.2012.04.010",
+   "citation": {
+    "authors": [
+     "Juntarachat, N.[Niramol]",
+     "Bello, S.[Salma]",
+     "Privat, R.[Romain]",
+     "Jaubert, J.-N.[Jean-Noel]"
+    ],
+    "title": "Validation of a new apparatus using the dynamic method for determining the critical properties of binary mixtures containing CO2 and a n-alkane",
+    "journal": "Fluid Phase Equilib.",
+    "year": "2012",
+    "volume": "325",
+    "pages": "66-70",
+    "doi": "10.1016/j.fluid.2012.04.010"
+   },
+   "sets": [
+    1,
+    0
+   ],
+   "points": [
+    {
+     "x": "0",
+     "Tc": "469.7",
+     "Pc_kPa": "3369.6"
+    },
+    {
+     "x": "0.10234",
+     "Tc": "464.47",
+     "Pc_kPa": "4027.4"
+    },
+    {
+     "x": "0.19664",
+     "Tc": "458.16",
+     "Pc_kPa": "4725.4"
+    },
+    {
+     "x": "0.3071",
+     "Tc": "446.48",
+     "Pc_kPa": "5844.7"
+    },
+    {
+     "x": "0.36793",
+     "Tc": "441.12",
+     "Pc_kPa": "6623.7"
+    },
+    {
+     "x": "0.45869",
+     "Tc": "426.91",
+     "Pc_kPa": "7564.5"
+    },
+    {
+     "x": "0.5045",
+     "Tc": "421.73",
+     "Pc_kPa": "8015.2"
+    },
+    {
+     "x": "0.59888",
+     "Tc": "410.81",
+     "Pc_kPa": "8828.8"
+    },
+    {
+     "x": "0.65721",
+     "Tc": "393.97",
+     "Pc_kPa": "9401.5"
+    },
+    {
+     "x": "0.71301",
+     "Tc": "380.2",
+     "Pc_kPa": "9607.5"
+    },
+    {
+     "x": "0.81915",
+     "Tc": "360.66",
+     "Pc_kPa": "9481"
+    },
+    {
+     "x": "0.86535",
+     "Tc": "344.49",
+     "Pc_kPa": "8973"
+    },
+    {
+     "x": "0.90203",
+     "Tc": "330.5",
+     "Pc_kPa": "8530.8"
+    }
+   ]
+  },
+  {
+   "system": [
+    "carbon dioxide",
+    "heptane"
+   ],
+   "cas": [
+    "124-38-9",
+    "142-82-5"
+   ],
+   "x_of": "carbon dioxide",
+   "doi": "10.1016/j.fluid.2012.04.010",
+   "citation": {
+    "authors": [
+     "Juntarachat, N.[Niramol]",
+     "Bello, S.[Salma]",
+     "Privat, R.[Romain]",
+     "Jaubert, J.-N.[Jean-Noel]"
+    ],
+    "title": "Validation of a new apparatus using the dynamic method for determining the critical properties of binary mixtures containing CO2 and a n-alkane",
+    "journal": "Fluid Phase Equilib.",
+    "year": "2012",
+    "volume": "325",
+    "pages": "66-70",
+    "doi": "10.1016/j.fluid.2012.04.010"
+   },
+   "sets": [
+    5,
+    4
+   ],
+   "points": [
+    {
+     "x": "0",
+     "Tc": "540.28",
+     "Pc_kPa": "2745.7"
+    },
+    {
+     "x": "0.11006",
+     "Tc": "534.16",
+     "Pc_kPa": "3628.3"
+    },
+    {
+     "x": "0.22329",
+     "Tc": "526.07",
+     "Pc_kPa": "4755.7"
+    },
+    {
+     "x": "0.30682",
+     "Tc": "519.76",
+     "Pc_kPa": "5526.3"
+    },
+    {
+     "x": "0.39612",
+     "Tc": "509.88",
+     "Pc_kPa": "6971.9"
+    },
+    {
+     "x": "0.51312",
+     "Tc": "495.28",
+     "Pc_kPa": "8497.6"
+    },
+    {
+     "x": "0.624",
+     "Tc": "473.83",
+     "Pc_kPa": "10427.5"
+    },
+    {
+     "x": "0.70092",
+     "Tc": "458.5",
+     "Pc_kPa": "11503"
+    },
+    {
+     "x": "0.75065",
+     "Tc": "436.17",
+     "Pc_kPa": "12365.5"
+    },
+    {
+     "x": "0.79446",
+     "Tc": "418.76",
+     "Pc_kPa": "13053.7"
+    },
+    {
+     "x": "0.82123",
+     "Tc": "398.85",
+     "Pc_kPa": "13231"
+    },
+    {
+     "x": "0.88465",
+     "Tc": "364.69",
+     "Pc_kPa": "11990.3"
+    },
+    {
+     "x": "0.93235",
+     "Tc": "342.75",
+     "Pc_kPa": "10165.6"
+    }
+   ]
+  },
+  {
+   "system": [
+    "carbon dioxide",
+    "decane"
+   ],
+   "cas": [
+    "124-38-9",
+    "124-18-5"
+   ],
+   "x_of": "carbon dioxide",
+   "doi": "10.1016/j.fluid.2012.04.010",
+   "citation": {
+    "authors": [
+     "Juntarachat, N.[Niramol]",
+     "Bello, S.[Salma]",
+     "Privat, R.[Romain]",
+     "Jaubert, J.-N.[Jean-Noel]"
+    ],
+    "title": "Validation of a new apparatus using the dynamic method for determining the critical properties of binary mixtures containing CO2 and a n-alkane",
+    "journal": "Fluid Phase Equilib.",
+    "year": "2012",
+    "volume": "325",
+    "pages": "66-70",
+    "doi": "10.1016/j.fluid.2012.04.010"
+   },
+   "sets": [
+    3,
+    2
+   ],
+   "points": [
+    {
+     "x": "0",
+     "Tc": "617.92",
+     "Pc_kPa": "2110.5"
+    },
+    {
+     "x": "0.20509",
+     "Tc": "607.32",
+     "Pc_kPa": "3739.3"
+    },
+    {
+     "x": "0.3987",
+     "Tc": "591.43",
+     "Pc_kPa": "6021"
+    },
+    {
+     "x": "0.50478",
+     "Tc": "578.84",
+     "Pc_kPa": "7836"
+    },
+    {
+     "x": "0.59458",
+     "Tc": "564.13",
+     "Pc_kPa": "9482.6"
+    },
+    {
+     "x": "0.65546",
+     "Tc": "546.3",
+     "Pc_kPa": "11523.7"
+    },
+    {
+     "x": "0.70161",
+     "Tc": "534.04",
+     "Pc_kPa": "13123"
+    },
+    {
+     "x": "0.76128",
+     "Tc": "507.65",
+     "Pc_kPa": "15615.2"
+    },
+    {
+     "x": "0.797",
+     "Tc": "492.23",
+     "Pc_kPa": "16509.3"
+    },
+    {
+     "x": "0.82231",
+     "Tc": "472.75",
+     "Pc_kPa": "17501.5"
+    },
+    {
+     "x": "0.88524",
+     "Tc": "416.86",
+     "Pc_kPa": "18336.4"
+    },
+    {
+     "x": "0.90079",
+     "Tc": "385.23",
+     "Pc_kPa": "16922"
+    },
+    {
+     "x": "0.92011",
+     "Tc": "345.41",
+     "Pc_kPa": "12485.2"
+    }
+   ]
+  },
+  {
+   "system": [
+    "methane",
+    "propane"
+   ],
+   "cas": [
+    "74-82-8",
+    "74-98-6"
+   ],
+   "x_of": "methane",
+   "doi": "10.1016/j.jct.2017.03.002",
+   "citation": {
+    "authors": [
+     "Seneviratne, K. N.[Kumarini N.]",
+     "Hughes, T. J.[Thomas J.]",
+     "Johns, M. L.[Michael L.]",
+     "Marsh, K. N.[Kenneth N.]",
+     "May, E. F.[Eric F.]"
+    ],
+    "title": "Surface tension and critical point measurements of methane + propane mixtures",
+    "journal": "J. Chem. Thermodyn.",
+    "year": "2017",
+    "volume": "111",
+    "pages": "173-184",
+    "doi": "10.1016/j.jct.2017.03.002"
+   },
+   "sets": [
+    10,
+    11
+   ],
+   "points": [
+    {
+     "x": "0.8344",
+     "Tc": "272.35",
+     "Pc_kPa": "9163"
+    },
+    {
+     "x": "0.724",
+     "Tc": "285.68",
+     "Pc_kPa": "9599"
+    },
+    {
+     "x": "0.5762",
+     "Tc": "303.51",
+     "Pc_kPa": "9098"
+    }
+   ]
+  },
+  {
+   "system": [
+    "methane",
+    "decane"
+   ],
+   "cas": [
+    "74-82-8",
+    "124-18-5"
+   ],
+   "x_of": "methane",
+   "doi": "10.1016/j.fluid.2018.12.016",
+   "citation": {
+    "authors": [
+     "Strand, Knut Arne",
+     "Bjorkvik, Bard J.A."
+    ],
+    "title": "Interface light-scattering on a methane-decane system in the near-critical region at 37.8 deg.C (100 deg.F)",
+    "journal": "Fluid Phase Equilib.",
+    "year": "2019",
+    "volume": "485",
+    "pages": "168-182",
+    "doi": "10.1016/j.fluid.2018.12.016"
+   },
+   "sets": [
+    1,
+    2
+   ],
+   "points": [
+    {
+     "x": "0.8975",
+     "Tc": "305.8",
+     "Pc_kPa": "36294.32"
+    }
+   ]
+  }
+ ],
+ "envelopes": [
+  {
+   "name": "methane + ethane + pentane (10.1016/j.fluid.2005.11.010)",
+   "compounds": [
+    {
+     "name": "methane",
+     "cas": "74-82-8",
+     "amount": "0.94085"
+    },
+    {
+     "name": "ethane",
+     "cas": "74-84-0",
+     "amount": "0.04468"
+    },
+    {
+     "name": "pentane",
+     "cas": "109-66-0",
+     "amount": "the rest"
+    }
+   ],
+   "basis": "mole fraction",
+   "doi": "10.1016/j.fluid.2005.11.010",
+   "citation": {
+    "authors": [
+     "Morch, O.",
+     "Nasrifar, Kh.",
+     "Bolland, O.",
+     "Solbraa, E.",
+     "Fredheim, A.O.",
+     "Gjertsen, L.H."
+    ],
+    "title": "Measurement and modeling of hydrocarbon dew points for five synthetic natural gas mixtures",
+    "journal": "Fluid Phase Equilib.",
+    "year": "2006",
+    "volume": "239",
+    "pages": "138-145",
+    "doi": "10.1016/j.fluid.2005.11.010"
+   },
+   "sets": [
+    0
+   ],
+   "units": {
+    "T": "K",
+    "P": "kPa"
+   },
+   "dew": [
+    {
+     "T": "266",
+     "P": "9440"
+    },
+    {
+     "T": "268.3",
+     "P": "9100"
+    },
+    {
+     "T": "270.2",
+     "P": "8660"
+    },
+    {
+     "T": "272.1",
+     "P": "8200"
+    },
+    {
+     "T": "272.4",
+     "P": "7700"
+    },
+    {
+     "T": "274.4",
+     "P": "7220"
+    },
+    {
+     "T": "274.7",
+     "P": "6620"
+    },
+    {
+     "T": "276.1",
+     "P": "6120"
+    },
+    {
+     "T": "276.8",
+     "P": "5660"
+    },
+    {
+     "T": "276.8",
+     "P": "4980"
+    },
+    {
+     "T": "276.6",
+     "P": "4520"
+    },
+    {
+     "T": "275.9",
+     "P": "4060"
+    },
+    {
+     "T": "275.1",
+     "P": "3540"
+    },
+    {
+     "T": "272.3",
+     "P": "2560"
+    },
+    {
+     "T": "269.6",
+     "P": "2040"
+    },
+    {
+     "T": "266.7",
+     "P": "1620"
+    },
+    {
+     "T": "265.9",
+     "P": "1540"
+    },
+    {
+     "T": "260.8",
+     "P": "1040"
+    },
+    {
+     "T": "257.4",
+     "P": "840"
+    },
+    {
+     "T": "254.6",
+     "P": "680"
+    },
+    {
+     "T": "251.1",
+     "P": "540"
+    },
+    {
+     "T": "247.6",
+     "P": "420"
+    },
+    {
+     "T": "243.4",
+     "P": "300"
+    }
+   ],
+   "bubble": []
+  },
+  {
+   "name": "methane + ethane + pentane (10.1021/acs.jced.8b00706)",
+   "compounds": [
+    {
+     "name": "methane",
+     "cas": "74-82-8",
+     "amount": "0.94085"
+    },
+    {
+     "name": "ethane",
+     "cas": "74-84-0",
+     "amount": "0.04468"
+    },
+    {
+     "name": "pentane",
+     "cas": "109-66-0",
+     "amount": "the rest"
+    }
+   ],
+   "basis": "mole fraction",
+   "doi": "10.1021/acs.jced.8b00706",
+   "citation": {
+    "authors": [
+     "Mu, Liang",
+     "Cui, Qingyan"
+    ],
+    "title": "Measurement and Prediction of Hydrocarbon Dew Points of Synthetic Natural Gas Mixtures",
+    "journal": "J. Chem. Eng. Data",
+    "year": "2018",
+    "volume": "63",
+    "pages": "4226-4233",
+    "doi": "10.1021/acs.jced.8b00706"
+   },
+   "sets": [
+    0
+   ],
+   "units": {
+    "T": "K",
+    "P": "kPa"
+   },
+   "dew": [
+    {
+     "T": "266.1",
+     "P": "7051"
+    },
+    {
+     "T": "268.3",
+     "P": "5590"
+    },
+    {
+     "T": "268",
+     "P": "4513"
+    },
+    {
+     "T": "266.4",
+     "P": "3534"
+    },
+    {
+     "T": "262.8",
+     "P": "2662"
+    },
+    {
+     "T": "255.9",
+     "P": "1554"
+    }
+   ],
+   "bubble": []
+  },
+  {
+   "name": "Gonzalez and Lee's sample 5",
+   "compounds": [
+    {
+     "name": "nitrogen",
+     "cas": "7727-37-9",
+     "amount": "3.30"
+    },
+    {
+     "name": "methane",
+     "cas": "74-82-8",
+     "amount": "91.00"
+    },
+    {
+     "name": "ethane",
+     "cas": "74-84-0",
+     "amount": "5.60"
+    },
+    {
+     "name": "propane",
+     "cas": "74-98-6",
+     "amount": "0.12"
+    }
+   ],
+   "total": "100.02",
+   "basis": "mole %",
+   "citation": "Gonzalez, M. H.; Lee, A. L. Dew and bubble points of simulated natural gases. J. Chem. Eng. Data 1968, 13, 172-176, Tables II and III",
+   "doi": "10.1021/je60037a008",
+   "units": {
+    "T": "degF",
+    "P": "psia",
+    "rho": "g/cm3"
+   },
+   "accuracy": "dew and bubble points within 0.1 degF and 0.3 psi; densities 1.5% (vapour), 1.0% (liquid)",
+   "dew": [
+    {
+     "P": "67.4",
+     "T": "-170.0",
+     "rho": "0.006"
+    },
+    {
+     "P": "123.6",
+     "T": "-150.0",
+     "rho": "0.009"
+    },
+    {
+     "P": "215.9",
+     "T": "-130.0",
+     "rho": "0.016"
+    },
+    {
+     "P": "241.6",
+     "T": "-130.0",
+     "rho": "0.023"
+    },
+    {
+     "P": "434.9",
+     "T": "-110.0",
+     "rho": "0.043"
+    },
+    {
+     "P": "643.9",
+     "T": "-100.0",
+     "rho": "0.074"
+    },
+    {
+     "P": "804.6",
+     "T": "-98.0",
+     "rho": "0.141"
+    },
+    {
+     "P": "781.9",
+     "T": "-99.0",
+     "rho": "0.147"
+    },
+    {
+     "P": "776.4",
+     "T": "-100.0",
+     "rho": "0.154"
+    },
+    {
+     "P": "774.6c",
+     "T": "-101.0",
+     "rho": "0.161"
+    }
+   ],
+   "bubble": [
+    {
+     "P": "760.1",
+     "T": "-104.4",
+     "rho": "0.209"
+    },
+    {
+     "P": "721.6",
+     "T": "-110.0",
+     "rho": "0.235"
+    },
+    {
+     "P": "747.4",
+     "T": "-110.0",
+     "rho": "0.235"
+    },
+    {
+     "P": "644.9",
+     "T": "-120.0",
+     "rho": "0.258"
+    },
+    {
+     "P": "475.9",
+     "T": "-140.0",
+     "rho": "0.302"
+    },
+    {
+     "P": "337.6",
+     "T": "-160.0",
+     "rho": "0.329"
+    },
+    {
+     "P": "233.6",
+     "T": "-180.0",
+     "rho": "0.348"
+    },
+    {
+     "P": "152.4",
+     "T": "-200.0",
+     "rho": "0.348"
+    }
+   ]
+  },
+  {
+   "name": "Gonzalez and Lee's sample 6",
+   "compounds": [
+    {
+     "name": "nitrogen",
+     "cas": "7727-37-9",
+     "amount": "3.10"
+    },
+    {
+     "name": "methane",
+     "cas": "74-82-8",
+     "amount": "81.40"
+    },
+    {
+     "name": "ethane",
+     "cas": "74-84-0",
+     "amount": "11.10"
+    },
+    {
+     "name": "propane",
+     "cas": "74-98-6",
+     "amount": "1.80"
+    },
+    {
+     "name": "n-butane",
+     "cas": "106-97-8",
+     "amount": "0.26"
+    },
+    {
+     "name": "n-hexane",
+     "cas": "110-54-3",
+     "amount": "2.30"
+    }
+   ],
+   "total": "99.96",
+   "basis": "mole %",
+   "citation": "Gonzalez, M. H.; Lee, A. L. Dew and bubble points of simulated natural gases. J. Chem. Eng. Data 1968, 13, 172-176, Tables II and III",
+   "doi": "10.1021/je60037a008",
+   "units": {
+    "T": "degF",
+    "P": "psia",
+    "rho": "g/cm3"
+   },
+   "accuracy": "dew and bubble points within 0.1 degF and 0.3 psi; densities 1.5% (vapour), 1.0% (liquid)",
+   "dew": [
+    {
+     "P": "45.4",
+     "T": "-70.0",
+     "rho": "0.006"
+    },
+    {
+     "P": "61.4",
+     "T": "-50.0",
+     "rho": "0.007"
+    },
+    {
+     "P": "69.6",
+     "T": "-20.0",
+     "rho": "0.005"
+    },
+    {
+     "P": "112.6",
+     "T": "0.0",
+     "rho": "0.008"
+    },
+    {
+     "P": "190.4",
+     "T": "20.0",
+     "rho": "0.010"
+    },
+    {
+     "P": "244.6",
+     "T": "30.0",
+     "rho": "0.053"
+    },
+    {
+     "P": "277.4",
+     "T": "35.0",
+     "rho": "0.054"
+    },
+    {
+     "P": "333.4",
+     "T": "40.0",
+     "rho": "0.058"
+    },
+    {
+     "P": "378.4",
+     "T": "44.0",
+     "rho": "0.061"
+    },
+    {
+     "P": "419.6",
+     "T": "47.0",
+     "rho": "0.063"
+    },
+    {
+     "P": "521.9",
+     "T": "51.0",
+     "rho": "0.070"
+    },
+    {
+     "P": "609.4",
+     "T": "51.7",
+     "rho": "0.077"
+    },
+    {
+     "P": "649.9",
+     "T": "51.0",
+     "rho": "0.081"
+    },
+    {
+     "P": "732.9",
+     "T": "49.0",
+     "rho": "0.082"
+    },
+    {
+     "P": "816.9",
+     "T": "45.0",
+     "rho": "0.083"
+    },
+    {
+     "P": "816.6",
+     "T": "45.0",
+     "rho": "0.082"
+    },
+    {
+     "P": "1143.4",
+     "T": "35.0",
+     "rho": "0.090"
+    }
+   ],
+   "bubble": [
+    {
+     "P": "913.9",
+     "T": "-80.0",
+     "rho": "0.275"
+    },
+    {
+     "P": "745.1",
+     "T": "-100.0",
+     "rho": "0.316"
+    },
+    {
+     "P": "582.9",
+     "T": "-120.0",
+     "rho": "0.350"
+    },
+    {
+     "P": "433.6",
+     "T": "-140.0",
+     "rho": "0.375"
+    },
+    {
+     "P": "313.4",
+     "T": "-160.0",
+     "rho": "0.394"
+    },
+    {
+     "P": "186.4",
+     "T": "-190.0",
+     "rho": "0.432"
+    },
+    {
+     "P": "121.6",
+     "T": "-220.0",
+     "rho": "0.455"
+    }
+   ]
+  },
+  {
+   "name": "Gonzalez and Lee's sample 10",
+   "compounds": [
+    {
+     "name": "nitrogen",
+     "cas": "7727-37-9",
+     "amount": "1.40"
+    },
+    {
+     "name": "methane",
+     "cas": "74-82-8",
+     "amount": "94.30"
+    },
+    {
+     "name": "ethane",
+     "cas": "74-84-0",
+     "amount": "2.70"
+    },
+    {
+     "name": "propane",
+     "cas": "74-98-6",
+     "amount": "0.74"
+    },
+    {
+     "name": "n-butane",
+     "cas": "106-97-8",
+     "amount": "0.49"
+    },
+    {
+     "name": "n-pentane",
+     "cas": "109-66-0",
+     "amount": "0.10"
+    },
+    {
+     "name": "n-hexane",
+     "cas": "110-54-3",
+     "amount": "0.27"
+    }
+   ],
+   "total": "100.00",
+   "basis": "mole %",
+   "citation": "Gonzalez, M. H.; Lee, A. L. Dew and bubble points of simulated natural gases. J. Chem. Eng. Data 1968, 13, 172-176, Tables II and III",
+   "doi": "10.1021/je60037a008",
+   "units": {
+    "T": "degF",
+    "P": "psia",
+    "rho": "g/cm3"
+   },
+   "accuracy": "dew and bubble points within 0.1 degF and 0.3 psi; densities 1.5% (vapour), 1.0% (liquid)",
+   "dew": [
+    {
+     "P": "30.4",
+     "T": "-140.0",
+     "rho": "0.003"
+    },
+    {
+     "P": "62.4",
+     "T": "-100.0",
+     "rho": "0.006"
+    },
+    {
+     "P": "114.1",
+     "T": "-80.0",
+     "rho": "0.009"
+    },
+    {
+     "P": "178.8",
+     "T": "-60.0",
+     "rho": "0.013"
+    },
+    {
+     "P": "277.3",
+     "T": "-50.0",
+     "rho": "0.020"
+    },
+    {
+     "P": "378.9",
+     "T": "-40.0",
+     "rho": "0.027"
+    },
+    {
+     "P": "604.4",
+     "T": "-30.0",
+     "rho": "0.051"
+    },
+    {
+     "P": "431.2",
+     "T": "-35.0",
+     "rho": "0.031"
+    },
+    {
+     "P": "473.8",
+     "T": "-30.0",
+     "rho": "0.044"
+    },
+    {
+     "P": "831.7",
+     "T": "-31.0",
+     "rho": "0.073"
+    },
+    {
+     "P": "940.4",
+     "T": "-35.0",
+     "rho": "0.089"
+    },
+    {
+     "P": "941.2",
+     "T": "-40.0",
+     "rho": "0.097"
+    },
+    {
+     "P": "1028.4",
+     "T": "-50.0",
+     "rho": "0.118"
+    },
+    {
+     "P": "1029.6",
+     "T": "-60.0",
+     "rho": "0.127"
+    },
+    {
+     "P": "1010.4",
+     "T": "-70.0",
+     "rho": "0.142"
+    },
+    {
+     "P": "948.6",
+     "T": "-80.0",
+     "rho": "0.146"
+    },
+    {
+     "P": "840.0",
+     "T": "-93.9",
+     "rho": "0.158"
+    },
+    {
+     "P": "822.4",
+     "T": "-95.7",
+     "rho": "0.169"
+    },
+    {
+     "P": "809.1c",
+     "T": "-97.7",
+     "rho": "0.171"
+    }
+   ],
+   "bubble": [
+    {
+     "P": "768.4",
+     "T": "-105.0",
+     "rho": "0.171"
+    },
+    {
+     "P": "720.4",
+     "T": "-110.0",
+     "rho": "0.200"
+    },
+    {
+     "P": "536.0",
+     "T": "-130.0",
+     "rho": "0.252"
+    },
+    {
+     "P": "311.4",
+     "T": "-160.0",
+     "rho": "0.289"
+    },
+    {
+     "P": "163.4",
+     "T": "-190.0",
+     "rho": "0.321"
+    },
+    {
+     "P": "105.4",
+     "T": "-210.0",
+     "rho": "0.343"
+    }
+   ]
+  },
+  {
+   "name": "Avila et al.'s gas 1",
+   "compounds": [
+    {
+     "name": "nitrogen",
+     "cas": "7727-37-9",
+     "amount": "0.618"
+    },
+    {
+     "name": "carbon dioxide",
+     "cas": "124-38-9",
+     "amount": "0.187"
+    },
+    {
+     "name": "ethane",
+     "cas": "74-84-0",
+     "amount": "0.082"
+    },
+    {
+     "name": "propane",
+     "cas": "74-98-6",
+     "amount": "0.065"
+    },
+    {
+     "name": "isobutane",
+     "cas": "75-28-5",
+     "amount": "0.050"
+    },
+    {
+     "name": "isopentane",
+     "cas": "78-78-4",
+     "amount": "0.017"
+    },
+    {
+     "name": "n-hexane",
+     "cas": "110-54-3",
+     "amount": "0.032"
+    },
+    {
+     "name": "n-heptane",
+     "cas": "142-82-5",
+     "amount": "0.0027"
+    },
+    {
+     "name": "n-octane",
+     "cas": "111-65-9",
+     "amount": "0.0033"
+    },
+    {
+     "name": "methane",
+     "cas": "74-82-8",
+     "amount": "the rest"
+    }
+   ],
+   "basis": "mole %",
+   "citation": "Avila, S.; Blanco, S. T.; Velasco, I.; Rauzy, E.; Otin, S. Thermodynamic properties of synthetic natural gases. 1. Dew-point curves of synthetic natural gases and their mixtures with water and methanol. Measurement and correlation. Ind. Eng. Chem. Res. 2002, 41, 3714-3721, Tables 1 and 2",
+   "doi": "10.1021/ie0110282",
+   "units": {
+    "T": "K",
+    "P": "1e5 Pa"
+   },
+   "accuracy": "dew-point T within 0.1 K, P within 0.1% of the range",
+   "papers_aad_K": "0.8",
+   "dew": [
+    {
+     "T": "229.7",
+     "P": "2.3"
+    },
+    {
+     "T": "236.4",
+     "P": "4.9"
+    },
+    {
+     "T": "241.8",
+     "P": "9.9"
+    },
+    {
+     "T": "244.4",
+     "P": "14.9"
+    },
+    {
+     "T": "245.3",
+     "P": "19.7"
+    },
+    {
+     "T": "245.5",
+     "P": "25.1"
+    },
+    {
+     "T": "245.2",
+     "P": "29.3"
+    },
+    {
+     "T": "244.1",
+     "P": "34.6"
+    },
+    {
+     "T": "242.5",
+     "P": "39.3"
+    },
+    {
+     "T": "240.8",
+     "P": "44.1"
+    },
+    {
+     "T": "238.4",
+     "P": "49.0"
+    },
+    {
+     "T": "234.9",
+     "P": "54.1"
+    },
+    {
+     "T": "229.4",
+     "P": "59.1"
+    },
+    {
+     "T": "225.4",
+     "P": "62.4"
+    },
+    {
+     "T": "219.8",
+     "P": "63.9"
+    },
+    {
+     "T": "213.1",
+     "P": "63.5"
+    },
+    {
+     "T": "210.0",
+     "P": "62.3"
+    },
+    {
+     "T": "204.7",
+     "P": "59.6"
+    }
+   ],
+   "bubble": []
+  },
+  {
+   "name": "Avila et al.'s gas 2",
+   "compounds": [
+    {
+     "name": "nitrogen",
+     "cas": "7727-37-9",
+     "amount": "0.313"
+    },
+    {
+     "name": "carbon dioxide",
+     "cas": "124-38-9",
+     "amount": "0.202"
+    },
+    {
+     "name": "ethane",
+     "cas": "74-84-0",
+     "amount": "8.038"
+    },
+    {
+     "name": "propane",
+     "cas": "74-98-6",
+     "amount": "0.801"
+    },
+    {
+     "name": "isobutane",
+     "cas": "75-28-5",
+     "amount": "0.081"
+    },
+    {
+     "name": "n-butane",
+     "cas": "106-97-8",
+     "amount": "0.123"
+    },
+    {
+     "name": "isopentane",
+     "cas": "78-78-4",
+     "amount": "0.010"
+    },
+    {
+     "name": "n-pentane",
+     "cas": "109-66-0",
+     "amount": "0.0079"
+    },
+    {
+     "name": "n-hexane",
+     "cas": "110-54-3",
+     "amount": "0.0047"
+    },
+    {
+     "name": "n-heptane",
+     "cas": "142-82-5",
+     "amount": "0.0011"
+    },
+    {
+     "name": "methane",
+     "cas": "74-82-8",
+     "amount": "the rest"
+    }
+   ],
+   "basis": "mole %",
+   "citation": "Avila, S.; Blanco, S. T.; Velasco, I.; Rauzy, E.; Otin, S. Thermodynamic properties of synthetic natural gases. 1. Dew-point curves of synthetic natural gases and their mixtures with water and methanol. Measurement and correlation. Ind. Eng. Chem. Res. 2002, 41, 3714-3721, Tables 1 and 2",
+   "doi": "10.1021/ie0110282",
+   "units": {
+    "T": "K",
+    "P": "1e5 Pa"
+   },
+   "accuracy": "dew-point T within 0.1 K, P within 0.1% of the range",
+   "papers_aad_K": "3.0",
+   "dew": [
+    {
+     "T": "205.8",
+     "P": "2.5"
+    },
+    {
+     "T": "212.1",
+     "P": "5.5"
+    },
+    {
+     "T": "219.5",
+     "P": "10.0"
+    },
+    {
+     "T": "224.5",
+     "P": "14.9"
+    },
+    {
+     "T": "227.4",
+     "P": "19.4"
+    },
+    {
+     "T": "228.5",
+     "P": "24.8"
+    },
+    {
+     "T": "229.1",
+     "P": "29.8"
+    },
+    {
+     "T": "228.7",
+     "P": "34.3"
+    },
+    {
+     "T": "228.5",
+     "P": "40.6"
+    },
+    {
+     "T": "228.0",
+     "P": "45.0"
+    },
+    {
+     "T": "228.0",
+     "P": "49.7"
+    },
+    {
+     "T": "227.7",
+     "P": "53.9"
+    },
+    {
+     "T": "226.6",
+     "P": "58.8"
+    },
+    {
+     "T": "224.9",
+     "P": "65.8"
+    },
+    {
+     "T": "221.1",
+     "P": "69.7"
+    },
+    {
+     "T": "213.8",
+     "P": "67.5"
+    },
+    {
+     "T": "211.6",
+     "P": "62.7"
+    }
+   ],
+   "bubble": []
+  },
+  {
+   "name": "Avila et al.'s gas 3",
+   "compounds": [
+    {
+     "name": "nitrogen",
+     "cas": "7727-37-9",
+     "amount": "2.80"
+    },
+    {
+     "name": "carbon dioxide",
+     "cas": "124-38-9",
+     "amount": "0.20"
+    },
+    {
+     "name": "ethane",
+     "cas": "74-84-0",
+     "amount": "0.18"
+    },
+    {
+     "name": "propane",
+     "cas": "74-98-6",
+     "amount": "0.1029"
+    },
+    {
+     "name": "isobutane",
+     "cas": "75-28-5",
+     "amount": "0.0499"
+    },
+    {
+     "name": "n-butane",
+     "cas": "106-97-8",
+     "amount": "0.0095"
+    },
+    {
+     "name": "isopentane",
+     "cas": "78-78-4",
+     "amount": "0.0166"
+    },
+    {
+     "name": "n-hexane",
+     "cas": "110-54-3",
+     "amount": "0.0160"
+    },
+    {
+     "name": "n-heptane",
+     "cas": "142-82-5",
+     "amount": "0.0054"
+    },
+    {
+     "name": "n-octane",
+     "cas": "111-65-9",
+     "amount": "0.0038"
+    },
+    {
+     "name": "methane",
+     "cas": "74-82-8",
+     "amount": "the rest"
+    }
+   ],
+   "basis": "mole %",
+   "citation": "Avila, S.; Blanco, S. T.; Velasco, I.; Rauzy, E.; Otin, S. Thermodynamic properties of synthetic natural gases. 1. Dew-point curves of synthetic natural gases and their mixtures with water and methanol. Measurement and correlation. Ind. Eng. Chem. Res. 2002, 41, 3714-3721, Tables 1 and 2",
+   "doi": "10.1021/ie0110282",
+   "units": {
+    "T": "K",
+    "P": "1e5 Pa"
+   },
+   "accuracy": "dew-point T within 0.1 K, P within 0.1% of the range",
+   "papers_aad_K": "1.2",
+   "dew": [
+    {
+     "T": "236.8",
+     "P": "4.7"
+    },
+    {
+     "T": "241.8",
+     "P": "8.9"
+    },
+    {
+     "T": "245.0",
+     "P": "15.1"
+    },
+    {
+     "T": "246.5",
+     "P": "20.0"
+    },
+    {
+     "T": "246.4",
+     "P": "25.0"
+    },
+    {
+     "T": "245.5",
+     "P": "30.0"
+    },
+    {
+     "T": "244.7",
+     "P": "35.6"
+    },
+    {
+     "T": "243.3",
+     "P": "40.0"
+    },
+    {
+     "T": "241.5",
+     "P": "45.0"
+    },
+    {
+     "T": "238.9",
+     "P": "50.3"
+    },
+    {
+     "T": "235.8",
+     "P": "54.7"
+    },
+    {
+     "T": "230.0",
+     "P": "59.0"
+    },
+    {
+     "T": "221.2",
+     "P": "64.1"
+    },
+    {
+     "T": "213.4",
+     "P": "63.8"
+    },
+    {
+     "T": "203.0",
+     "P": "59.7"
+    },
+    {
+     "T": "197.0",
+     "P": "54.7"
+    },
+    {
+     "T": "195.5",
+     "P": "50.4"
+    }
+   ],
+   "bubble": []
+  },
+  {
+   "name": "Avila et al.'s gas 4",
+   "compounds": [
+    {
+     "name": "nitrogen",
+     "cas": "7727-37-9",
+     "amount": "6.90"
+    },
+    {
+     "name": "carbon dioxide",
+     "cas": "124-38-9",
+     "amount": "0.51"
+    },
+    {
+     "name": "ethane",
+     "cas": "74-84-0",
+     "amount": "2.72"
+    },
+    {
+     "name": "propane",
+     "cas": "74-98-6",
+     "amount": "0.85"
+    },
+    {
+     "name": "isobutane",
+     "cas": "75-28-5",
+     "amount": "0.17"
+    },
+    {
+     "name": "n-butane",
+     "cas": "106-97-8",
+     "amount": "0.32"
+    },
+    {
+     "name": "isopentane",
+     "cas": "78-78-4",
+     "amount": "0.0850"
+    },
+    {
+     "name": "n-pentane",
+     "cas": "109-66-0",
+     "amount": "0.0940"
+    },
+    {
+     "name": "n-hexane",
+     "cas": "110-54-3",
+     "amount": "0.119"
+    },
+    {
+     "name": "n-heptane",
+     "cas": "142-82-5",
+     "amount": "0.0258"
+    },
+    {
+     "name": "n-octane",
+     "cas": "111-65-9",
+     "amount": "0.0180"
+    },
+    {
+     "name": "methane",
+     "cas": "74-82-8",
+     "amount": "the rest"
+    }
+   ],
+   "basis": "mole %",
+   "citation": "Avila, S.; Blanco, S. T.; Velasco, I.; Rauzy, E.; Otin, S. Thermodynamic properties of synthetic natural gases. 1. Dew-point curves of synthetic natural gases and their mixtures with water and methanol. Measurement and correlation. Ind. Eng. Chem. Res. 2002, 41, 3714-3721, Tables 1 and 2",
+   "doi": "10.1021/ie0110282",
+   "units": {
+    "T": "K",
+    "P": "1e5 Pa"
+   },
+   "accuracy": "dew-point T within 0.1 K, P within 0.1% of the range",
+   "papers_aad_K": "3.7",
+   "dew": [
+    {
+     "T": "247.7",
+     "P": "1.9"
+    },
+    {
+     "T": "252.8",
+     "P": "3.0"
+    },
+    {
+     "T": "260.7",
+     "P": "5.2"
+    },
+    {
+     "T": "266.5",
+     "P": "9.2"
+    },
+    {
+     "T": "271.3",
+     "P": "14.4"
+    },
+    {
+     "T": "274.1",
+     "P": "19.9"
+    },
+    {
+     "T": "275.8",
+     "P": "25.0"
+    },
+    {
+     "T": "276.6",
+     "P": "29.4"
+    },
+    {
+     "T": "277.1",
+     "P": "35.0"
+    },
+    {
+     "T": "277.3",
+     "P": "39.3"
+    },
+    {
+     "T": "277.0",
+     "P": "44.5"
+    },
+    {
+     "T": "276.5",
+     "P": "49.5"
+    },
+    {
+     "T": "275.5",
+     "P": "54.8"
+    },
+    {
+     "T": "274.8",
+     "P": "60.0"
+    },
+    {
+     "T": "273.4",
+     "P": "64.9"
+    },
+    {
+     "T": "272.4",
+     "P": "70.3"
+    },
+    {
+     "T": "270.9",
+     "P": "75.9"
+    },
+    {
+     "T": "268.8",
+     "P": "81.1"
+    },
+    {
+     "T": "267.1",
+     "P": "84.4"
+    },
+    {
+     "T": "265.6",
+     "P": "87.7"
+    },
+    {
+     "T": "263.7",
+     "P": "91.4"
+    },
+    {
+     "T": "262.0",
+     "P": "95.5"
+    },
+    {
+     "T": "258.7",
+     "P": "100.0"
+    },
+    {
+     "T": "249.7",
+     "P": "105.3"
+    },
+    {
+     "T": "247.6",
+     "P": "106.0"
+    },
+    {
+     "T": "245.3",
+     "P": "105.9"
+    },
+    {
+     "T": "241.5",
+     "P": "105.8"
+    },
+    {
+     "T": "237.7",
+     "P": "102.2"
+    },
+    {
+     "T": "231.8",
+     "P": "99.2"
+    },
+    {
+     "T": "229.2",
+     "P": "95.1"
+    },
+    {
+     "T": "226.1",
+     "P": "90.2"
+    },
+    {
+     "T": "222.7",
+     "P": "85.4"
+    },
+    {
+     "T": "221.3",
+     "P": "82.8"
+    },
+    {
+     "T": "218.5",
+     "P": "78.2"
+    },
+    {
+     "T": "216.4",
+     "P": "73.7"
+    },
+    {
+     "T": "211.6",
+     "P": "67.9"
+    }
+   ],
+   "bubble": []
+  },
+  {
+   "name": "Avila et al.'s gas 5",
+   "compounds": [
+    {
+     "name": "nitrogen",
+     "cas": "7727-37-9",
+     "amount": "5.651"
+    },
+    {
+     "name": "carbon dioxide",
+     "cas": "124-38-9",
+     "amount": "0.284"
+    },
+    {
+     "name": "ethane",
+     "cas": "74-84-0",
+     "amount": "7.526"
+    },
+    {
+     "name": "propane",
+     "cas": "74-98-6",
+     "amount": "2.009"
+    },
+    {
+     "name": "isobutane",
+     "cas": "75-28-5",
+     "amount": "0.305"
+    },
+    {
+     "name": "n-butane",
+     "cas": "106-97-8",
+     "amount": "0.520"
+    },
+    {
+     "name": "isopentane",
+     "cas": "78-78-4",
+     "amount": "0.120"
+    },
+    {
+     "name": "n-pentane",
+     "cas": "109-66-0",
+     "amount": "0.144"
+    },
+    {
+     "name": "n-hexane",
+     "cas": "110-54-3",
+     "amount": "0.068"
+    },
+    {
+     "name": "n-heptane",
+     "cas": "142-82-5",
+     "amount": "0.0138"
+    },
+    {
+     "name": "n-octane",
+     "cas": "111-65-9",
+     "amount": "0.011"
+    },
+    {
+     "name": "methane",
+     "cas": "74-82-8",
+     "amount": "the rest"
+    }
+   ],
+   "basis": "mole %",
+   "citation": "Avila, S.; Blanco, S. T.; Velasco, I.; Rauzy, E.; Otin, S. Thermodynamic properties of synthetic natural gases. 1. Dew-point curves of synthetic natural gases and their mixtures with water and methanol. Measurement and correlation. Ind. Eng. Chem. Res. 2002, 41, 3714-3721, Tables 1 and 2",
+   "doi": "10.1021/ie0110282",
+   "units": {
+    "T": "K",
+    "P": "1e5 Pa"
+   },
+   "accuracy": "dew-point T within 0.1 K, P within 0.1% of the range",
+   "papers_aad_K": "1.7",
+   "dew": [
+    {
+     "T": "243.4",
+     "P": "2.0"
+    },
+    {
+     "T": "249.8",
+     "P": "3.4"
+    },
+    {
+     "T": "254.1",
+     "P": "5.0"
+    },
+    {
+     "T": "258.3",
+     "P": "7.0"
+    },
+    {
+     "T": "262.4",
+     "P": "9.9"
+    },
+    {
+     "T": "266.7",
+     "P": "14.7"
+    },
+    {
+     "T": "269.7",
+     "P": "20.1"
+    },
+    {
+     "T": "271.4",
+     "P": "24.6"
+    },
+    {
+     "T": "272.7",
+     "P": "30.6"
+    },
+    {
+     "T": "273.2",
+     "P": "35.1"
+    },
+    {
+     "T": "273.3",
+     "P": "40.0"
+    },
+    {
+     "T": "273.5",
+     "P": "45.0"
+    },
+    {
+     "T": "273.2",
+     "P": "50.0"
+    },
+    {
+     "T": "272.5",
+     "P": "55.0"
+    },
+    {
+     "T": "271.8",
+     "P": "60.1"
+    },
+    {
+     "T": "269.4",
+     "P": "66.2"
+    },
+    {
+     "T": "267.6",
+     "P": "71.4"
+    },
+    {
+     "T": "264.6",
+     "P": "75.3"
+    },
+    {
+     "T": "262.1",
+     "P": "80.2"
+    },
+    {
+     "T": "257.9",
+     "P": "84.8"
+    },
+    {
+     "T": "252.1",
+     "P": "88.5"
+    },
+    {
+     "T": "246.1",
+     "P": "91.4"
+    },
+    {
+     "T": "241.9",
+     "P": "92.3"
+    },
+    {
+     "T": "231.4",
+     "P": "90.5"
+    },
+    {
+     "T": "228.1",
+     "P": "88.7"
+    },
+    {
+     "T": "223.3",
+     "P": "82.8"
+    },
+    {
+     "T": "215.7",
+     "P": "74.2"
+    }
+   ],
+   "bubble": []
+  }
+ ],
+ "azeotropes": [
+  {
+   "system": [
+    "ethanol",
+    "water"
+   ],
+   "cas": [
+    "64-17-5",
+    "7732-18-5"
+   ],
+   "doi": "10.1016/j.jct.2013.08.020",
+   "citation": {
+    "authors": [
+     "Lai, H.-S.[Hung-Sheng]",
+     "Lin, Y.-F.[Yi-Feng]",
+     "Tu, C. -H.[Chein-Hsiun]"
+    ],
+    "title": "Isobaric (vapor + liquid) equilibria for the ternary system of (ethanol + water + 1,3-propanediol) and three constituent binary systems at P = 101.3 kPa",
+    "journal": "J. Chem. Thermodyn.",
+    "year": "2014",
+    "volume": "68",
+    "pages": "13-19",
+    "doi": "10.1016/j.jct.2013.08.020"
+   },
+   "sets": [
+    10,
+    11
+   ],
+   "P_kPa": "101.3",
+   "x1": "0.891",
+   "T": "351.32"
+  },
+  {
+   "system": [
+    "acetone",
+    "chloroform"
+   ],
+   "cas": [
+    "67-64-1",
+    "67-66-3"
+   ],
+   "doi": "10.1021/je00016a017",
+   "citation": "Hiaki, T.; Kurihara, K.; Kojima, K. Vapor-liquid equilibria for acetone + chloroform + methanol and constituent binary systems at 101.3 kPa. J. Chem. Eng. Data 1994, 39, 714-719, Table 5",
+   "P_kPa": "101.3",
+   "x1": "0.363",
+   "T": "337.62",
+   "kind": "maximum boiling"
+  },
+  {
+   "system": [
+    "chloroform",
+    "methanol"
+   ],
+   "cas": [
+    "67-66-3",
+    "67-56-1"
+   ],
+   "doi": "10.1021/je00016a017",
+   "citation": "Hiaki, T.; Kurihara, K.; Kojima, K. Vapor-liquid equilibria for acetone + chloroform + methanol and constituent binary systems at 101.3 kPa. J. Chem. Eng. Data 1994, 39, 714-719, Table 5",
+   "P_kPa": "101.3",
+   "x1": "0.650",
+   "T": "326.48",
+   "kind": "minimum boiling"
+  },
+  {
+   "system": [
+    "methanol",
+    "acetone"
+   ],
+   "cas": [
+    "67-56-1",
+    "67-64-1"
+   ],
+   "doi": "10.1021/je00016a017",
+   "citation": "Hiaki, T.; Kurihara, K.; Kojima, K. Vapor-liquid equilibria for acetone + chloroform + methanol and constituent binary systems at 101.3 kPa. J. Chem. Eng. Data 1994, 39, 714-719, Table 5",
+   "P_kPa": "101.3",
+   "x1": "0.225",
+   "T": "328.39",
+   "kind": "minimum boiling"
+  }
+ ]
+}

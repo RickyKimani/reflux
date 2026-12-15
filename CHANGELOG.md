@@ -37,6 +37,129 @@ From 0.2.0 on:
    the entry, and the full check passes. Then it prints the tag command.
 3. Tag on `main`, and push the tag.
 
+## [0.10.0]
+
+Advanced thermodynamics: the roadmap's M12. Equations of state beyond the
+cubics, Lee–Kesler–Plöcker, CPA and PC-SAFT with Wertheim's association,
+and the EoS/Gᴱ mixing rules, Huron–Vidal, MHV1, MHV2, Wong–Sandler and
+PSRK, each behind the same flash as the cubics, in a file, from the command
+line, C and Python. And the diagrams that show what any model predicts: a
+mixture's phase envelope through its critical point, its critical points by
+Heidemann and Khalil, a pure compound's saturation line to its critical
+point, and a binary's P–x–y or T–x–y with its azeotropes, each traced by
+arc-length continuation. ABI 2 is unchanged. Like 0.9.0, it's a source
+release (`v -prod -cc gcc -o reflux .`), and the package installs from the
+source tree.
+
+### Added
+
+- **Lee–Kesler–Plöcker** (`eos/lkp.v`): Lee and Kesler's (T, P) form, two
+  fluids' Z interpolated in ω at the mixture's reduced state, Plöcker's
+  pseudo-critical rules and kᵢⱼ (142 pairs); a phase model like IF97, so
+  the TV and UV flashes refuse it with why. Lee and Kesler's printed tables
+  check it.
+- **Association, CPA and PC-SAFT** (`eos/`): Wertheim's first-order theory
+  in Michelsen and Hendriks' form, schemes 1A to 4C, CR-1 and ECR, and
+  solvation, every derivative exact (hyper-dual numbers); CPA as
+  Kontogeorgis et al.'s (35 compounds, 18 of them associating); PC-SAFT as
+  Gross and Sadowski's, on their parameters where they have a compound and
+  on Esper et al.'s (2023) for 266 more without a dipole: 356 compounds, the
+  143 dipolar ones refused with why. Each has no state below a floor in T
+  (0.15 Tc for CPA, 0.35 Tc for PC-SAFT), where a fluid answer would be the
+  solid's.
+- **EoS/Gᴱ mixing rules** (`mixing/`): a cubic with Huron–Vidal's, MHV1's,
+  MHV2's or Wong–Sandler's rule over any of M6's liquid models, and PSRK
+  (SRK, Mathias–Copeman α, MHV1 and UNIFAC on PSRK's table, 580 compounds,
+  gases among its groups). Wong–Sandler's covolume depends on T, which the
+  volume solvers, the phase label and the TV flash now ask first
+  (`thermo.CovolumeAt`).
+- **The parameter files** (`data/parameters/`): `pcsaft.toml`, `cpa.toml`,
+  `lkp.toml` and `psrk.toml`, each value's source beside it, written by
+  `tools/gen_m12_parameters.py` from FeOS's, Clapeyron's and thermo's
+  tables (Apache-2.0 and MIT, their licences and the inputs' SHA-256s in
+  `NOTICE.md`), checked against the papers; data-quality.md's coverage and
+  second-copy sections.
+- **Envelopes, critical points and binary diagrams** (`envelope/`):
+  Michelsen's envelope through the critical point, its cricondenbar and
+  cricondentherm, each point marked where a stability test finds a phase
+  other than its two; critical points by Heidemann and Khalil, every one a
+  composition has, each marked stable or not; saturation lines to a
+  model's own critical point; P–x–y
+  and T–x–y with their azeotropes, splits and critical ends. All traced by
+  `numeric.continuation` (Michelsen's local parametrisation, a Hermite
+  predictor, events located inside a step).
+- **File format 8:** `equation = "LKP"`, `"CPA"`, `"PC-SAFT"` or `"PSRK"`,
+  CPA's `rule`, `[[model.eos_pairs]]` (a kᵢⱼ, or a cross ε and β, as an
+  expression in T), and a cubic's `mixing` (`"HV"`, `"MHV1"`, `"MHV2"`,
+  `"WS"`) with format 4's `liquid` and `[[model.pairs]]`. Formats 1 to 7
+  read as before.
+- **Report format 8:** `model.eos`, each compound's parameters and their
+  source, each pair's, the mixing rule and CPA's rule, and the notes.
+- **`reflux envelope FILE [--stream NAME] [--json OUT]`** and **`reflux
+  envelope FILE --binary A B --at "1 atm"`**: a stream's envelope on the
+  file's model with its critical points, and a binary's diagram with its
+  azeotropes, as text or JSON.
+- **The C API,** within ABI 2: `REFLUX_LKP`, `REFLUX_CPA`, `REFLUX_PCSAFT`
+  and `REFLUX_PSRK` through `reflux_fluid_new`; `reflux_fluid_ge_cubic`, a
+  cubic with a mixing rule over a liquid model; `reflux_envelope`,
+  `reflux_critical_points` and `reflux_binary_diagram`, each its JSON.
+- **Python:** `db.fluid("LKP" | "CPA" | "PC-SAFT" | "PSRK", names)`, a
+  cubic's `mixing=` and `liquid=`, and `Fluid.envelope`,
+  `Fluid.critical_points` and `Fluid.binary_diagram` as read-only arrays;
+  the exit script `python/examples/envelopes.py` and `docs/python.md`'s
+  chapter.
+- **Four golden flowsheets:** `lkp_gas.json` (a rich gas chilled and its
+  condensate flashed, on LKP), `cpa_decanter.json` (water, methanol and
+  n-hexane split on CPA), `mhv2_nrtl.json` (acetone, methanol and water on
+  SRK with MHV2 and NRTL) and `psrk_absorber.json` (methane and CO₂ washed
+  with methanol, on PSRK).
+- **References** (docs/m12-plan.md, step 16): measured data from ThermoML
+  and five papers (VLE, LLE, mutual solubilities, Psat and densities,
+  critical points, natural-gas envelopes, azeotropes), every model's
+  deviation held as a number that can't grow; DWSIM's LKP, PC-SAFT and
+  envelopes by state, each difference explained; ThermoC's binary critical
+  curves, every point reflux's within ThermoC's printed rounding.
+- **Speed** (docs/benchmarks.md): each model's PT flash is faster than
+  DWSIM's same package (PR 1.6 times, LKP 5.9, PC-SAFT 140), and its
+  envelope 110 to 490 times; FeOS's PC-SAFT flash is 6.9 times reflux's.
+- **`tools/affected.vsh`** runs what a change since a base can reach: its
+  tests and their dependents by the imports, fmt and vet, the build and the
+  smoke runs.
+
+### Changed
+
+- **The golden flowsheets' reports** were written again, all fifteen
+  (`reference.json`, `every_unit.json`, `no_recycle.json`,
+  `interlocking.json`, `saturated_loop.json`, `decanter.json`,
+  `rankine.json`, `rankine_if97.json`, `reactors/reformer.json`,
+  `reactors/methanol.json`, `reactors/cat1.json`,
+  `columns/depropanizer.json`, `columns/two_columns.json`,
+  `columns/butanol.json` and `columns/methanol_column.json`), in report
+  format 8 and for this version: only the format and the version moved.
+- **`reflux_psat` answers more:** any model's compound alone, CPA's,
+  PC-SAFT's and a mixing rule's among them, and, where successive
+  substitution fails (near Tc, n-butane at 10 K), by Newton from the
+  model's critical point. Every answer it gave before is unchanged.
+- **`tools/check.vsh`** checks the tree's own top-level paths, never a
+  worktree's under `.claude/`; `--list` prints them.
+
+### Fixed
+
+- **Water–1-butanol's PH flash at 1 atm** inside its three-phase band
+  (M6's, carried by M10b): two compounds in three phases at fixed P meet
+  at one T, where H jumps, and the search refused it; it now solves for
+  that T and the three phases, the fractions from the balances.
+- **A trial phase with no state** in the stability test refused the whole
+  test; it's now absent, a proof of instability kept.
+- **PH and PS starting below a model's floor** in T move up to a T with a
+  state, and UV's start and its TV flash answer where V(P) is steep.
+  With the trial's fix, ChemSep's example of Seader's 15-30 (extractive
+  distillation with phenol), refused since M7, now solves: on K values
+  alone to ChemSep's answer, on its own settings 0.14 K from it.
+- **A stability test with no state for its extrapolated trial** failed
+  with an empty error, which panicked when read (V 0.5.2's `x = f() or {
+  none }`), so Python exited with no traceback.
+
 ## [0.9.0] — 2026-12-08
 
 Flowsheets from Python: the roadmap's M10b. A flowsheet file, or one built

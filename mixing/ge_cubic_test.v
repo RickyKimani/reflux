@@ -686,23 +686,53 @@ fn test_refusals() {
 	assert math.is_nan(h.residual(300.0, 1e-3, [0.5, math.nan()]).f_t), 'a NaN amount'
 }
 
-// Wong–Sandler has no state for the volume solvers until bundle E gives
-// the contract a covolume at T (D3; ge_cubic.v's branches): they refuse.
-fn test_wong_sandler_refused_by_the_solvers() {
+// Wong–Sandler's B depends on T, and the volume solvers take it through
+// thermo.CovolumeAt (D3, as amended in step 12): each root lies above B at
+// its T, not above Σnᵢbᵢ, and is a root, P(T, V) = P to 1e-10. Its B at
+// (T, n) is the one F was held to mpmath with (B's own test, above).
+fn test_wong_sandler_volume_roots() {
 	f := mix_fixture()!
 	table := psrk_table(psrk_fixture()!.table)
 	mut seen := 0
+	mut told := 0
 	for c in f.cases {
 		if c.rule != 'ws' {
 			continue
 		}
 		seen++
 		m := model_of(c, table)!
-		if st := thermo.solve_tp(&m, 350.0, 1e5, c.states[0].n, .stable) {
+		n := c.states[0].n
+		for p in [1e5, 1e6, 1e7] {
+			for t in [300.0, 350.0, 450.0] {
+				st := thermo.solve_tp(&m, t, p, n, .stable)!
+				b := m.min_volume_at(t, n)
+				mx := m.mix(t, n, 0)!
+				assert b == mx.b && b != m.min_volume(n), '${c.name}: B at ${t} K'
+				assert st.v > b, '${c.name} at ${t} K, ${p} Pa: V ${st.v} below B ${b}'
+				pv := thermo.pressure(&m, t, st.v, n)
+				assert math.abs(pv / p - 1.0) <= 1e-10, '${c.name} at ${t} K, ${p} Pa: ${pv}'
+			}
+		}
+		// A label's four covolumes are B(T)'s: at a V between four of B(T)
+		// and four of Σnᵢbᵢ, the rule says vapour where V is past B(T)'s,
+		// else Π decides, where it says liquid.
+		for t in [300.0, 350.0, 450.0] {
+			b, b0 := m.min_volume_at(t, n), m.min_volume(n)
+			v := 2.0 * (b + b0)
+			pi := thermo.pip(&m, t, v, n)
+			if (v < 4.0 * b && pi > 1.0) || v > 4.0 * b {
+				label := thermo.phase_label(&m, thermo.State{ t: t, v: v, n: n })
+				want := if v > 4.0 * b { thermo.PhaseLabel.vapor } else { thermo.PhaseLabel.liquid }
+				assert label == want, '${c.name} at ${t} K: ${label}'
+				told++
+			}
+		}
+		// Where B has none (T ≤ 0), no state: the solvers refuse.
+		if st := thermo.solve_tp(&m, -1.0, 1e5, n, .stable) {
 			assert false, '${c.name}: a root at ${st.v}'
 		}
 	}
-	assert seen == 2
+	assert seen == 2 && told == 6, '${told} labels told apart'
 }
 
 // PSRK's table against the papers (D11): Holderbaum and Gmehling's Table 3

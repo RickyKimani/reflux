@@ -55,6 +55,14 @@ every αᵢ(T) and the double sum on every step; the step-10 benchmarks found
 the volume roots taking 88% of a PT flash. (That amends M1's D2.)
 `thermo.volume_derivs(m, t, v, n)` remains, for one volume.
 
+**A covolume at T** (M12's D3, as amended in step 12). Wong–Sandler's B
+depends on T, so a model may implement the optional
+`CovolumeAt { min_volume_at(t, n) f64 }`; `thermo.min_volume_at(m, t, n)`
+asks it first and falls back to `min_volume(n)`. The volume solvers, Π's
+step and the phase label, and the TV flash take it; a covolume that isn't
+a positive finite number is no state at T. No other model has it, so their
+paths are unchanged.
+
 ### Properties from F
 
 Everything else is derived once, in model-independent code
@@ -229,6 +237,14 @@ A cubic has no `Branches`, so its paths don't change.
 covolume, so halving towards it always finds P > p. A model whose P stays
 finite at `min_volume`, IAPWS-95's, may not: then there's no liquid root,
 rather than one converged onto vmin by the clamped steps.
+
+**A compound alone** (`thermo.pure_of(m, j)`, M12 step 14): F(T, V, [n])
+is the model's F(T, V, n·eⱼ), its n-derivatives the model's jth (F_n's
+jth, F_Vn's, F_Tn's, F_nn's jj), and its covolume and branch limits the
+model's at n·eⱼ. A cubic's compound alone is a new cubic of that compound
+with its α instead, which keeps M10a's bits. The C API's vapour pressure
+(`reflux_psat`) takes the compound alone by successive substitution, below,
+and where that fails, near Tc above all, `envelope.saturation_pressure`.
 
 **Saturation** (`saturation_pressure`, successive substitution P ← P·φᴸ/φⱽ
 from Edmister's start): a pressure with no liquid root is too low, and one
@@ -1128,6 +1144,15 @@ tm < −1e-10. A trial that runs out of steps still proves instability that
 way, since any W with tm < 0 is a proof. If no trial does and one didn't
 converge, the result is a FlashError, not "stable".
 
+**A trial with no state** (M12 step 15). Where the model has no volume
+root for a trial phase, at its start or on its way (PC-SAFT's and LKP's
+floors are each composition's own, so a heavy trial phase can be below its
+floor where the feed isn't), no such phase can form there: the trial is
+absent (`Stability.absent` counts them) and the verdict is the other
+trials'. A trial that leaves the model's states after reaching tm < 0 has
+proved instability already, and is kept. PC-SAFT's natural gas at 113.56 K
+and 1 bar, the bubble line's start, refused before.
+
 ## PT flash
 
 `flash.pt` ([flash/pt.v](../flash/pt.v)) tests the feed's stability first.
@@ -1430,7 +1455,10 @@ answer, however steep or broken H(T) is.
   H_spec (or S_spec), by bisection, but no lower than half the feed's mean
   Tc, or the caller's `estimate`. A liquid's H is far below the ideal
   gas's, so that temperature can be near absolute zero, where PR's liquids
-  split in ways no answer needs and the PT flash refuses.
+  split in ways no answer needs and the PT flash refuses. Where the model
+  has no state there, the start moves up by a quarter at a time, up to 12
+  times (M12 step 15): half the mean Tc of methane, propane and n-decane,
+  164.9 K, is below LKP's Tr 0.3 of their pseudo-critical T, 181 K.
 - **Bracket:** T is stepped out by 50% at a time, with a PT flash at
   each step, until the residual changes sign. (Steps of 1.5× and 2× take
   the fewest flashes on the reference set, and 1.25× takes 3% more.)
@@ -1493,13 +1521,40 @@ between. From liquid at 273.16 K and 1 kPa, the search went from Tsat,
 256.7 K there is. Any other failure is the search's, as before: a cubic has
 no `Branches`, so it fails where, and as fast as, it always did. (Stepping
 back on every failure, as first written, ran up to 30 more TV flashes in
-each of the cubic trace's 709 failing UV flashes, M4's cold liquids.)
+each of the cubic trace's 709 failing UV flashes, M4's cold liquids.) But
+UV's bracket does step back from every failure (M12 step 15): from CPA
+water–n-hexane's 469 K it closes on the answer at 400 K from above, where
+below a T near it the state needs a vapour too and the TV flash fails, its
+steps taking 2, 3, 4 and more halvings. So a UV flash that fails costs up
+to 30 TV flashes more a step again.
 **A model that refuses a T** (M6 step 6). A γ–φ liquid is refused outside
 its correlations' ranges (D4), and a flash says so as `no_volume_root`. The
 bracket then steps back from that T towards the last, by halves, up to 40
 times, and goes on from the farthest T the model takes. Only if the model
 takes none is the specification outside its range. An equation of state
 never refuses a phase there, so its brackets don't move.
+
+**An invariant state** (M12 step 15). k compounds in k + 1 phases at a
+fixed P have no freedom left (F = k − (k + 1) + 1 = 0), so the state is at
+one T, where H and S jump, as a pure compound's do at Tsat. Water and
+1-butanol's heteroazeotrope at 1 atm is one: two liquids and a vapour at
+366.19 K, where an H between the two liquids' and the vapour–liquid
+split's is no PT flash's at any T. Brent then closes on T* to round-off
+with the balance off. From the PT flashes at its bracket's two ends, whose
+phases (counted once where the same, within 1e-6 in every xᵢ) are the
+k + 1 phases' starts, Newton ([flash/invariant.v](../flash/invariant.v))
+solves, in ln xᵩ,ᵢ and ln T,
+
+    Σᵢ xᵩ,ᵢ = 1                                  for each phase φ,
+    ln xᵩ,ᵢ + ln φᵩ,ᵢ = ln x₀,ᵢ + ln φ₀,ᵢ          for φ ≥ 1 and each i,
+
+(k + 1)k + 1 equations in as many unknowns, ln φ at x/Σx, so
+∂ln φᵩ,ᵢ/∂ln xₗ = xₗ·dn[i][l]/Σx and ∂/∂ln T = T·∂ln φ/∂T. The fractions
+then solve the balances, Σᵩ βᵩxᵩ,ᵢ = zᵢ and Σᵩ βᵩhᵩ = h (or s), each βᵩ
+positive, else the specification isn't in the jump. T* must lie in the
+bracket (to 1e-9: the PT flash's switch is 3.2e-10 of T below T*, its
+stability test's tolerance), and with `verify` each phase is stable with
+the others as trials. D9 names three phases at most, so k is 2: a binary.
 
 **Newton's own state** (M6 step 6). Within a hundredth of a kelvin of an
 azeotrope, H rises so steeply with T that the PT flash at the nearest double
@@ -1549,12 +1604,29 @@ as the PH flash does.
   hardly compresses, and the vapour taking the rest of V.
 - **The answer** is a verified PT flash at the pressure found, held to
   |V − V_spec| ≤ vtol·V_spec (vtol 1e-10).
+- **The doubles** (M12 step 15). Brent stops once its bracket is about
+  4ε|ln P|, a few ulps. Where V(P) is steep, a liquid with a trace of
+  vapour just below its bubble pressure, those ulps move V by more than
+  vtol: Wong–Sandler's acetone–water at exp(ln 300) K, 2.6e-11 of V an
+  ulp, Brent's ends −1.3e-10 and +5.8e-10 off. So within 1e-6 of V (not at
+  a jump, where a third phase lies between) the doubles between, up to 32,
+  are flashed for one that meets vtol. Where V(P) is noise across them
+  (MHV2's acetone–n-hexane, 2e-9: the trace's β is that ill-conditioned,
+  whatever the PT flash's tol) none does, and the TV flash refuses.
 
 **UV, step by step.**
 - **Bracket:** ln T is stepped by ln 1.5 with TV flashes until
   U − U_spec changes sign, from the ideal gas's T for U_spec. That T can
   be far too low for a liquid's U, low enough that no TV flash at this V
-  has an answer; then the search starts from 300 K.
+  has an answer; then the search starts from 300 K, and where that has
+  none either (M12 step 15), from the first of 330, 375, 469, 586 and
+  732 K that has. These are liquids' V, which a higher T reaches: a liquid
+  with a trace of vapour at exp(ln 300) K, whose V(P) no double P meets,
+  starts at 330 K; two liquids' V, which below their own T needs a vapour
+  too, three phases, at 375 K (PC-SAFT water–1-pentanol's at 360 K) and
+  469 K (CPA water–n-hexane's at 400 K). Each T without one costs a failed
+  TV flash, 0.7 to 8.7 s for these under gcc; below 300 K none answered.
+  The bracket's steps then step back from any failure, as below.
 - **Narrow:** Brent, to 0.1%.
 - **Finish:** Newton.
   - For a split it works in (nⱽ, Vⱽ, ln T): the Helmholtz conditions plus
@@ -4169,7 +4241,7 @@ Res. 45, 2006), D8 (`cpa.v`):
 `min_volume` is B. The parameters are the papers' Table 4 (b in L/mol, a₀
 in bar·L²/mol², ε in bar·L/mol, β×10³) and, for an inert compound, Table
 A2's Tcm, Pcm and m: a₀ = 0.42748 R²Tcm²/Pcm, b = 0.08664 R·Tcm/Pcm,
-c₁ = m. No state below 0.15 of the mole-fraction mean Tc (D6's floor, by
+c₁ = m, its α on Tcm in place of Tc. No state below 0.15 of the mole-fraction mean Tc (D6's floor, by
 the root scan in `cpa_test.v`).
 
 ### PC-SAFT
@@ -4246,10 +4318,12 @@ x = n/n.
   α = Σxᵢαᵢ + gᴱ/C, C = −Λ. So W = n·α, D = ΣΣnᵢnⱼ(b − a/RT)ᵢⱼ,
   B = D/(n − W) and Q = B·W, B's derivatives by the quotient's
   (Bᵢ = (Dᵢ − B·Eᵢ)/E, E = n − W, and so on). kᵢⱼ is an expression in T
-  (D9). B depends on T, which `thermo.Model.min_volume(n)` has no place for:
-  until bundle E gives the contract a covolume at T (D3), Wong–Sandler has
-  no state for the volume solvers (`thermo.Branches`' `no_state`), and is
-  tested at given volumes.
+  (D9). B depends on T, which `thermo.Model.min_volume(n)` has no place for,
+  so `GeCubic` implements the optional `thermo.CovolumeAt`,
+  `min_volume_at(t, n)` = B(T, n) (M12's D3, as amended in step 12), which
+  the volume solvers, the phase label and the TV flash take through
+  `thermo.min_volume_at` in place of `min_volume(n)`; where B has none (NaN)
+  there's no state.
 
 F's derivatives are the chain rule through B(T, n) and Q(T, n) on the
 cubic's g = ln(1 − B/V) and f, with f_B = −(f + V·f_V)/B and
@@ -4260,6 +4334,23 @@ activity model refuses, an α with no root, or a B that isn't positive gives
 NaNs, which the volume solvers and flashes refuse.
 
 ## Continuation, critical points and phase diagrams (M12)
+
+### Parameter files
+
+M12 step 12: `data/parameters/` (`components/eos.v`), each value with its
+unit or source, read in SI by `quantity.unit`: a unit with an offset or a
+gauge is refused, and every number must be finite.
+- CPA's ε is read as an energy per mole and taken as ε/R (K); β as printed.
+- PC-SAFT's site counts are whole; a compound Esper et al. fitted with a
+  dipole is refused, since reflux's PC-SAFT has no polar term (D7).
+- LKP's kᵢⱼ is Plöcker's on Tc, Tcᵢⱼ = (TcᵢTcⱼ)^½·kᵢⱼ, 1 for a pair his
+  table lacks; a pair is found whichever compound the table names first.
+- PSRK's groups are a compound's molecule group if it has one (CO₂, H₂,
+  N₂ and the rest), else its ChemSep UNIFAC groups mapped to PSRK's, the
+  counts of two that map to one added. Its α is Mathias and Copeman's
+  from the component file, else Soave's for SRK, noted.
+- A caller's pair replaces the file's: a kᵢⱼ, and for CPA and PC-SAFT a
+  cross association, ε and β together.
 
 ### Continuation
 
@@ -4291,6 +4382,11 @@ t_k is under a thousandth of t's largest), oriented along the last one.
   two points by the Illinois method in the variable changing most between
   them, each trial corrected onto the curve from the Hermite polynomial
   with that variable held, to that variable's rounding.
+- **Inside a step** (M12 step 16): `between` is the point a fraction u of
+  the way between two consecutive points, the Hermite polynomial there
+  corrected with the variable changing most held at the polynomial's
+  value, its tangent oriented as the first point's. An event that changes
+  sign twice inside one step shows only there.
 
 ### Critical points
 
@@ -4319,8 +4415,18 @@ Richardson's extrapolation, h a thousandth of the smallest zᵢ/|Δnᵢ|.
   cross, which isn't a critical point). Each is marked stable or not by a
   stability test of z at its (T, P), an incipient phase with tm above
   −1e-9 counted as none.
+- Then inside the steps (M12 step 16): at each traced point where
+  |C|/Σ|Δnᵢ³|/zᵢ² is least among its two neighbours, C of one sign on all
+  three, the two steps beside it are sampled at their eighths (`between`),
+  and each sign change there located and judged alike. A zero and a jump,
+  or two zeros, can lie inside one step with C of one sign at its ends:
+  near a binary's largest x₁ on a critical curve that folds, where its two
+  critical points meet (methane–n-decane's at x₁ 0.90, found missing
+  against ThermoC's crit2). The trace's own sign changes go first, so what
+  they find keeps its place and bits.
 - A branch met only by crossing another near the covolume can be missed:
-  only the scanned isotherms' branches are traced.
+  only the scanned isotherms' branches are traced (methane–H₂S's third
+  point at 9,300 bar on SRK is found or not by the trace's steps).
 
 ### Envelopes
 
@@ -4346,6 +4452,12 @@ dⱼ = 1 − β + βKⱼ), traced from flash's dew point (β = 1), bubble point
   error grows with δ: δ = 0.005 (then 0.01, 0.0025, 0.02 if a correction
   fails). On PR it is 1.2e-9 from Heidemann and Khalil's for
   methane–ethane, 2.5e-8 for a seven-component gas.
+  An end within δ of the crossing leaves the polynomial no ±δ on its
+  side, and the correction then starts from the end itself, which can
+  leave the line (M12 step 14: PC-SAFT's natural gas, a point 0.0009
+  past it). So where every δ fails, each is tried again from that end
+  moved along its tangent to ±δ, x + h·t with h = (±δ − x_ref)/t_ref:
+  7.1e-9 from Heidemann and Khalil's in T there, PR's 7.3e-9.
 - **The cricondenbar and cricondentherm:** located where the tangent's ln P
   (ln T) component goes from positive to negative, the greatest kept.
 - **Metastable points:** each point's feed is tested for stability at its

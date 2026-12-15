@@ -653,6 +653,17 @@ if _ := qp(p) {
   `proto_solve` in
   [spike/python_units/proto/proto.v](../spike/python_units/proto/proto.v),
   M10b step 0).
+- **Never turn a Result into an Option with `o = f() or { none }`.** Go
+  has no such step; in V 0.5.2 it compiles only as an assignment to an
+  existing `?T` (`x := f() or { none }` is refused: "must provide a value
+  of type"), and then it's wrong. When `f` fails, `o` holds an empty error,
+  not `none`: `o or { g()! }` then returns that error from the function
+  instead of running its block, and the error's `msg()` panics, "interface
+  method IError.msg not implemented" (its `type_name()` is `''`). For an
+  `int` the C doesn't compile at all. Write `if v := f() { o = v }`.
+  Found in M12 step 14: `flash`'s stability test, whose extrapolated trial
+  had no state on CPA, made a PT flash fail with that error, and Python
+  exit with no traceback. Probed in a 25-line program, tcc and gcc alike.
 
 ---
 
@@ -1211,6 +1222,16 @@ key unless an `=` or a `]` follows on its line, outside strings and comments.
 To find where a fuzz hangs, have it print each call to stderr before making
 it, and build the test as a program (`v -o fz.exe capi/fuzz_test.v`): `v
 test` keeps a test's output until it ends.
+
+**An array of arrays can't break its lines before a decimal** (M12 step
+12). V 0.5.2's `toml` refuses an inner array that begins after a newline
+inside its outer array if it holds a number with a decimal point: `a = [\n
+[0.5],\n]` and `a = [[1], \n[0.5]]` give "expected token "comma" but found
+"period"", where `a = [[1, 2, 0.5], [3, 4, 1.5]]` on one line, `[\n [1e3],\n]`,
+`[\n 0.5,\n 1.5,\n]` and `[\n { b = 0.5 },\n]` all read (a probe of each).
+Python's `tomllib` reads them all, so a generator's file can be valid TOML
+that reflux can't read: `data/parameters/psrk.toml` writes its interactions
+as `[[interactions]]` tables with named keys, which read the same in both.
 
 **A library's TOML tree has line numbers.** `toml.parse_text(text)!.ast.table` is
 a tree of `ast.Value`, and its leaves keep `pos.line_nr`, where `doc.value(...)`

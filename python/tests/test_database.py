@@ -182,8 +182,8 @@ def test_a_gamma_phi_fluid(db):
 
 
 @pytest.mark.parametrize("args, kwargs, error, message", [
-    (("PRX", ["methane"]), {}, ValueError, "no equation 'PRX': PR, SRK, RK, vdW, IAPWS-95 or IF97, or "
-     "a liquid's NRTL, UNIQUAC, Wilson, UNIFAC, UNIFAC-LLE or UNIFAC-Dortmund"),
+    (("PRX", ["methane"]), {}, ValueError, "no equation 'PRX': PR, SRK, RK, vdW, IAPWS-95, IF97, LKP, "
+     "CPA, PC-SAFT or PSRK, or a liquid's NRTL, UNIQUAC, Wilson, UNIFAC, UNIFAC-LLE or UNIFAC-Dortmund"),
     (("IF97", ["water"]), {"kij": True}, reflux.BadArgument, "IF97 is water's alone, with no kij"),
     (("PR", ["methane"]), {"vapour": "PR"}, ValueError, "vapour is a γ–φ fluid's"),
     (("PR", ["methane"]), {"missing": "ideal"}, ValueError, "missing and poynting are a γ–φ"),

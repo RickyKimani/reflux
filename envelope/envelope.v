@@ -350,28 +350,63 @@ fn (c &Line) point(v []f64, tangent []f64, meta bool) !EnvelopePoint {
 // a seven-component natural gas's within 1.2e-8 for δ from 0.004 to
 // 0.008, 2.7e-7 at 0.0009). Should both corrections fail at δ, 0.01,
 // 0.0025 and 0.02 are tried in turn.
+//
+// Where an end lies within δ of the crossing, the polynomial can't reach
+// ±δ on its side, and the correction starts from the end itself, which near
+// the critical point can run off the line altogether: PC-SAFT's natural gas
+// (M12 step 14) has a point 0.0009 past it in ln K, and Newton from there
+// at −0.005 went to T = 2e-17 K. So if every δ fails so, each is tried again
+// from that end's tangent, extrapolated to ±δ; every crossing found before
+// is found as before.
 fn (mut c Line) crossing(a continuation.Point, b continuation.Point) ?Crossing {
-	for delta in [0.005, 0.01, 0.0025, 0.02] {
-		if cr := c.crossing_at(a, b, delta) {
-			return cr
+	for extrapolate in [false, true] {
+		for delta in [0.005, 0.01, 0.0025, 0.02] {
+			if cr := c.crossing_at(a, b, delta, extrapolate) {
+				return cr
+			}
 		}
 	}
 	return none
 }
 
-fn (mut c Line) crossing_at(a continuation.Point, b continuation.Point, delta f64) ?Crossing {
+// along is p moved along its tangent until its kth variable is value: the
+// predictor beyond the trace's end.
+fn along(p continuation.Point, k int, value f64) []f64 {
+	if p.tangent[k] == 0.0 {
+		return p.x.clone()
+	}
+	h := (value - p.x[k]) / p.tangent[k]
+	return []f64{len: p.x.len, init: p.x[index] + h * p.tangent[index]}
+}
+
+fn (mut c Line) crossing_at(a continuation.Point, b continuation.Point, delta f64, extrapolate bool) ?Crossing {
 	nc := c.z.len
 	k := c.ref
 	sa := if a.x[k] > 0.0 { 1.0 } else { -1.0 }
 	// the starts: the Hermite polynomial where ln K_ref is ±δ, or the end
-	// nearer it where it's beyond
+	// nearer it where it's beyond (or, extrapolating, that end's tangent)
+	near_a, near_b := math.abs(a.x[k]) < delta, math.abs(b.x[k]) < delta
+	if extrapolate && !near_a && !near_b {
+		// nothing to extrapolate: the first pass tried these starts
+		return none
+	}
 	ua := hermite_at(a, b, k, sa * delta)
 	ub := hermite_at(a, b, k, -sa * delta)
-	pa := continuation.correct(mut c, continuation.hermite(a, b, ua), k, sa * delta,
+	start_a := if extrapolate && near_a {
+		along(a, k, sa * delta)
+	} else {
+		continuation.hermite(a, b, ua)
+	}
+	start_b := if extrapolate && near_b {
+		along(b, k, -sa * delta)
+	} else {
+		continuation.hermite(a, b, ub)
+	}
+	pa := continuation.correct(mut c, start_a, k, sa * delta,
 		tol:        1e-14
 		max_newton: 20
 	) or { return none }
-	pb := continuation.correct(mut c, continuation.hermite(a, b, ub), k, -sa * delta,
+	pb := continuation.correct(mut c, start_b, k, -sa * delta,
 		tol:        1e-14
 		max_newton: 20
 	) or { return none }

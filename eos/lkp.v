@@ -461,6 +461,12 @@ pub fn (m &Lkp) ln_phi_derivs(st thermo.State) !thermo.LnPhiDerivs {
 // Z·Tr/Pr above Plöcker's critical Z, 0.2905 − 0.085ω_m, and liquid
 // otherwise: the density rule of M3's D6 on Lee and Kesler's own critical
 // volume.
+//
+// Two roots are one where they agree to 1e-9: each is solved to 1e-12 of
+// Vr, so one root found from both sides differs by a few of those, and an
+// exact != labelled the vapour of a split liquid one ulp of T from where
+// it was vapour (M12 step 13, a drum's PH flash on a natural gas at
+// 60 bar, its roots 5e-14 apart).
 pub fn (m &Lkp) phase_label(st thermo.State) thermo.PhaseLabel {
 	// A liquid and a vapour are asked for alike (fluid_roots): where one is
 	// refused, so is the other.
@@ -469,7 +475,7 @@ pub fn (m &Lkp) phase_label(st thermo.State) thermo.PhaseLabel {
 	v := st.v / numeric.sum(st.n)
 	vl := liq.molar_volume(st.t, st.p)
 	vv := vap.molar_volume(st.t, st.p)
-	if vl != vv {
+	if math.abs(vl - vv) > 1e-9 * vv {
 		return if math.abs(vl - v) <= math.abs(vv - v) { .liquid } else { .vapor }
 	}
 	return by_density(liq)

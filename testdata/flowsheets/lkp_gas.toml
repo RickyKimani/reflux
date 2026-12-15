@@ -1,0 +1,43 @@
+# M12's natural gas on Lee–Kesler–Plöcker (D5, step 13): Plöcker's kᵢⱼ
+# for every pair Table I lists (data/parameters/lkp.toml), 1 for the rest.
+# A rich gas is chilled, its condensate taken off, let down and flashed
+# again: the gas and two liquids out.
+format = 8
+
+[components]
+names = ["methane", "ethane", "propane", "n-butane", "n-pentane"]
+
+[model]
+equation = "LKP"
+
+[feed.gas]
+T = "300 K"
+P = "60 bar"
+flow = "100 mol/s"
+mole_fractions = { methane = 0.80, ethane = 0.08, propane = 0.06, n-butane = 0.04, n-pentane = 0.02 }
+
+[unit.chiller]
+type = "heater"
+in = "gas"
+out = "cold"
+outlet_T = "240 K"
+
+[unit.drum]
+type = "flash_drum"
+in = "cold"
+vapour = "sales_gas"
+liquid = "condensate"
+duty = "0 W"
+
+[unit.letdown]
+type = "valve"
+in = "condensate"
+out = "flashed"
+outlet_P = "15 bar"
+
+[unit.stabiliser]
+type = "flash_drum"
+in = "flashed"
+vapour = "flash_gas"
+liquid = "ngl"
+duty = "0 W"

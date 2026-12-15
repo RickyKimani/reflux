@@ -15,7 +15,7 @@ import v.vmod
 // phase may be liquid2; format 5 (M5b) adds each phase's transport, and how
 // it was had; format 6 (M7) adds a column's stages, specs and solve, and a
 // shortcut column's design, to its unit.
-pub const report_format = 7
+pub const report_format = 8
 
 // Report is a solve's results, or its failure: what the command line writes as
 // JSON and CSV, and prints as a stream table. Every number is SI, and every
@@ -93,6 +93,30 @@ pub:
 	warnings []string // what the answers should be read with: a pair given none
 	// How each phase's transport is had (format 5, M5b's D16).
 	transport ?TransportReport @[json_null]
+	// How one of format 8's models was built (M12's D16): left out for the
+	// others, so their reports are as before.
+	eos ?EosReport
+}
+
+// EosReport is how one of M12's models was built (report format 8): a
+// cubic's EoS/Gᴱ rule, CPA's combining rule, each component's parameters
+// with their source, and each pair's kᵢⱼ or cross association with its
+// source (Wong–Sandler's kᵢⱼ for a cubic).
+pub struct EosReport {
+pub:
+	mixing     string // "HV", "MHV1", "MHV2", "WS", or ''
+	rule       string // CPA's "CR-1" or "ECR", or ''
+	components []EosComponentReport
+	pairs      []PairReport
+}
+
+// EosComponentReport is a component's parameters in one of M12's models,
+// as text, and where they came from.
+pub struct EosComponentReport {
+pub:
+	name       string
+	parameters string
+	source     string
 }
 
 // TransportReport is how a fluid's phases have their transport (format 5):

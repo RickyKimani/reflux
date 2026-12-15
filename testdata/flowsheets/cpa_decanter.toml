@@ -1,0 +1,26 @@
+# M12's water, methanol and n-hexane on CPA (D8, step 13): Kontogeorgis et
+# al.'s parameters (data/parameters/cpa.toml), water 4C, methanol 2B and
+# n-hexane inert; water–methanol's kᵢⱼ −0.09 with Elliott's rule, which it
+# was fitted with, and methanol–n-hexane's 0.01. A decanter splits the
+# feed into a hexane-rich and a water-rich liquid, methanol between them.
+format = 8
+
+[components]
+names = ["water", "methanol", "n-hexane"]
+
+[model]
+equation = "CPA"
+
+[feed.feed]
+T = "298.15 K"
+P = "1 atm"
+flow = "10 mol/s"
+mole_fractions = { water = 0.45, methanol = 0.15, n-hexane = 0.40 }
+
+[unit.decanter]
+type = "decanter"
+in = "feed"
+vapour = "vapour"
+light = "organic"
+heavy = "aqueous"
+T = "298.15 K"

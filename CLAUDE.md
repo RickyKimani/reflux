@@ -150,6 +150,48 @@ Keep this section current: update it whenever a step is committed.
       and `_p` to 2e-14 in x, splits, critical ends) on NRTL and PSRK.
     - Planted mistakes 128: 98 caught, 14 after tests were added, 1 whose
       code went, 15 explained.
+  - **Bundle E (steps 12–18) is done, committed and pushed** (2026-12-10
+    to 12-14; committed on 2026-12-15): M12 is finished, its exit review at the end of its plan. D3
+    amended in step 12 and D16 in step 14 (flagged to the owner).
+    - Step 12: `data/parameters/` (`gen_m12_parameters.py`: PC-SAFT 356
+      compounds, CPA 35, LKP's 142 pairs, PSRK 580), `components/eos.v`
+      (`Database.lkp`, `.cpa`, `.pcsaft`, `.ge_cubic`, `.psrk`),
+      `activity.Variant.psrk`; `thermo.CovolumeAt` for Wong–Sandler's B(T).
+    - Step 13: file format 8 (`flowsheet/eos_model.v`), report format 8
+      (`model.eos`), four goldens (`lkp_gas`, `cpa_decanter`, `mhv2_nrtl`,
+      `psrk_absorber`), `reflux envelope` (`envelope_command.v`).
+    - Step 14: the C API within ABI 2 (`REFLUX_LKP` … `REFLUX_PSRK`,
+      `reflux_fluid_ge_cubic`, `reflux_envelope`,
+      `reflux_critical_points`, `reflux_binary_diagram`; `reflux_psat` on
+      any model's compound, `thermo.pure_of`), Python's fluids and
+      envelopes, `python/examples/envelopes.py`. Found: V's `x = f() or {
+      none }` makes an Option holding an empty error (v-for-go).
+    - Step 15: `flash`'s carried refusals (`flash/invariant.v`: three
+      phases at one T, water–1-butanol's PH; a trial with no state; PH's
+      start below a floor; UV and its TV flash).
+    - Step 16: `gen_m12_published.py` (ThermoML and the owner's five
+      papers), `gen_m12_dwsim.py`, `gen_m12_thermoc.py`; their tests
+      (`components/m12_published_test.v`, `m12_envelopes_test.v`,
+      `eos/dwsim_test.v`, `envelope/thermoc_test.v`), each deviation a
+      number that can't grow. ThermoC found `critical_points` missing two
+      points near a fold: `continuation.between` and `brackets` sample
+      inside the steps, every earlier answer the same bits.
+    - Step 17: `tools/bench_m12.v`, `gen_m12_bench.py`, `benchmarks/m12.v`:
+      each PT flash faster than DWSIM's (PR 1.6×, LKP 5.9×, PC-SAFT 140×);
+      FeOS's PC-SAFT flash 6.9× reflux's (carried forward).
+    - Step 18: v.mod and the package at 0.10.0, its CHANGELOG entry
+      undated, the fifteen goldens written again (format and version
+      only), README and roadmap, the exit review. Planted mistakes, steps
+      0 to 17: 658, 512 caught, 91 after tests were added, 11 whose code
+      went, 42 explained (step 13's write-up accounts for 52 of its 54).
+    - The full tcc check: 196 test files in 76 minutes; 191 passed, five
+      stale tests fixed and passed alone (the affected test's new module,
+      "no equation 6", fifteen goldens, Seader's 15-30 now solved by step
+      15, one published bound at its printed figures); fmt, vet, build and
+      smoke by hand. Eight files first needed `v fmt -w` (line breaks).
+      `tools/python.vsh test`: 257 of 258 passed, and the reference
+      flowsheet's test (a built file's format held at 7, now 8) passed
+      alone once fixed.
 - **M10b (flowsheets from Python) is done,** merged in PR #15 (`cdc96af`,
   CI passed on the PR, all eight checks), and released as v0.9.0, tagged
   on 2026-12-08 at `42caf80`. Its plan, `docs/m10b-plan.md`, on branch `m10b-python` (from `main` at
@@ -1352,6 +1394,8 @@ v run . study testdata/flowsheets/methanol_study.toml              # a study: it
 v run . optimize testdata/flowsheets/series.toml best              # an optimisation: its optimum, multipliers and iterates
 v run . fit testdata/m8_fit/ethylene.toml                          # a fit: each constant with its interval, written back
 v run . water T=450degC P=40bar [--if97] [--json out.json]         # a steam table: water at a state, by IAPWS-95 or IF97
+v run . envelope testdata/flowsheets/lkp_gas.toml [--stream NAME] [--json out.json]   # a stream's phase envelope on the file's model
+v run . envelope FILE --binary A B --at "1 atm"                  # a binary's T–x–y (or P–x–y at "300 K") and its azeotropes
 v run . demo                     # the demo; `v run . demo 300 2.5` sets T (K) and P (bar)
 v run tools/release.vsh          # the release gate: why this commit can't be tagged, or the tag commands
 v run tools/python.vsh test      # the C API's library (gcc), then the Python tests (uv, pytest)
@@ -1461,6 +1505,10 @@ REFLUX_EOS_SWEEP=1 v -cc gcc -cflags -O2 -W -stats test eos/flash_test.v   # M12
     water; `tools/gen_m6_gamma_phi.py` (thermo, chemicals, mpmath, SciPy)
     `testdata/m6_gamma_phi.json`, the γ–φ liquid, Henry's law and the
     flashes against `thermo`.
+  - `tools/gen_m12_published.py` (no dependencies) writes
+    `testdata/m12_published.json`, M12's measured data: ThermoML's sets by
+    DOI (cached in `$REFLUX_THERMOML_CACHE`) and the owner's five papers'
+    tables, typed into the script (the PDFs stay out of the repository).
   - `tools/gen_m6_published.py` (SciPy) writes `testdata/m6_published.json`,
     data sets fetched from the ThermoML archive by DOI (cached in
     `$REFLUX_THERMOML_CACHE`), with each VLE set's point test;
@@ -1517,6 +1565,22 @@ REFLUX_EOS_SWEEP=1 v -cc gcc -cflags -O2 -W -stats test eos/flash_test.v   # M12
     constants as component files, and `reference_dwsim.toml`. It imports
     `gen_m3_dwsim.py`, and needs V on the PATH: it solves that file with
     reflux for the open loop. About five minutes.
+  - `tools/gen_m12_dwsim.py` (about a minute) writes
+    `testdata/m12_dwsim.json`: DWSIM's LKP and PC-SAFT packages by state and
+    its PR envelopes. Its LKP kᵢⱼ can be one-sided, its PC-SAFT k_B is
+    CODATA 2006's, and its natural gas's bubble trace fails
+    (`eos/dwsim_test.v` explains each).
+  - `tools/gen_m12_bench.py [--exe BENCH_M12_EXE]` (DWSIM, FeOS, teqp and
+    V, about twenty minutes, half of it building `tools/bench_m12.v`)
+    writes `testdata/m12_bench.json`, step 17's timings, which can't
+    reproduce byte for byte. Then `v run tools/benchmarks.vsh`.
+  - `tools/gen_m12_thermoc.py` (about five minutes) runs ThermoC's `crit2`
+    from DWSIM's `ThermoCS` on parameter files it writes from reflux's data,
+    in a scratch tree of hard links and junctions (nothing written into
+    DWSIM's folder), and writes `testdata/m12_thermoc.json`. Its PR mixing
+    theory is `1FS` (reflux's vdW1); `1F` is another model. Its sets are
+    numbered 1: crit2 overflows its stack on 9. A run is stopped at two
+    minutes (PC-SAFT's CO₂–n-decane never ends).
   - `tools/gen_m9_dwsim.py [part ...]` writes `testdata/m9_dwsim.json`: the
     parts conversion, equilibrium, gibbs, cstr, pfr and ideal_gas. A part
     not named keeps what the file has; a run that fails writes nothing. pfr

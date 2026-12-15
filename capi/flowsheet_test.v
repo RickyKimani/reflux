@@ -128,7 +128,7 @@ fn goldens() []string {
 
 fn test_every_golden_flowsheet_is_the_v_apis() {
 	files := goldens()
-	assert files.len == 15, '${files}'
+	assert files.len == 19, '${files}'
 	for g in files {
 		file := json2.decode[flowsheet.Report](os.read_file(g)!)!.file
 		path := os.join_path(@VMODROOT, file)

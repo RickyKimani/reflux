@@ -6,8 +6,9 @@
 // to the same state. Each answer is checked from scratch: every phase on
 // its root of lower G, fugacities equal, the balances, and no composition
 // below any phase's tangent plane by a scan; each phase passes the generic
-// battery. Wong–Sandler waits for bundle E (ge_cubic.v's branches). The
-// outcomes are counted, as numbers that can't grow.
+// battery. Wong–Sandler joined in step 12, once the volume solvers took its
+// B at T (D3 as amended, thermo.CovolumeAt). The outcomes are counted, as
+// numbers that can't grow.
 module mixing
 
 import activity
@@ -130,9 +131,9 @@ fn arrays_add[T](a []T, x T) []T {
 }
 
 // fluid_of is a rule's fluid, its model given for TV and UV.
-fn fluid_of(name string, cubic thermo.Cubic, ge activity.Model, rule Rule, r Rec, z []f64, ts []f64, ps []f64) !MixFluid {
+fn fluid_of(name string, cubic thermo.Cubic, ge activity.Model, rule Rule, r Rec, z []f64, ts []f64, ps []f64, opts GeOptions) !MixFluid {
 	m := &GeCubic{
-		...ge_cubic(cubic, ge, rule)!
+		...ge_cubic(cubic, ge, rule, opts)!
 	}
 	return MixFluid{name, thermo.new_fluid(m, r.ideal)!, thermo.Model(m), z, ts, ps}
 }
@@ -152,6 +153,17 @@ fn mixing_fluids() ![]MixFluid {
 		ge := db.nrtl(r.cas)!.model
 		out << fluid_of('MHV1 SRK acetone–water NRTL', thermo.new_cubic(.srk, r.comps)!, ge,
 			.mhv1, r, [0.3, 0.7], grid(300.0, 420.0, 7), [1e5, 5e5])!
+	}
+	{
+		// Wong–Sandler: acetone–water on NRTL, kᵢⱼ 0.25 (the fixture's).
+		r := recs(db, ['acetone', 'water'])!
+		ge := db.nrtl(r.cas)!.model
+		out << fluid_of('WS PR acetone–water NRTL', thermo.new_cubic(.pr, r.comps)!, ge, .ws, r,
+			[0.3, 0.7], grid(300.0, 420.0, 7), [1e5, 5e5],
+			pairs: [
+				WsPair{0, 1, activity.plain('0.25', 'kᵢⱼ')!},
+			]
+		)!
 	}
 	{
 		names := ['acetone', 'n-hexane']
@@ -406,28 +418,27 @@ fn totals(fl thermo.Fluid, r flash.FlashResult) (f64, f64, f64, f64) {
 
 // The outcomes, [answered, refused, elsewhere] for each fluid and flash,
 // as numbers that can't grow (refused, elsewhere) or shrink (answered):
-// the sample's, and the sweep's (REFLUX_EOS_SWEEP=1). Every refusal is
-// UV's, in the TV flash its search runs at each T, printed with its
-// reason, of two kinds, both `flash`'s and for bundle E (D2):
-// - a compressed liquid at 300 K, where the TV flash one ulp below the
-//   state's T stops at the bubble pressure 1.5e-10 to 1.4e-9 off V
-//   against its 1e-10 (the TV flash at the state itself answers): M4's
-//   carried UV, cold liquids in its TV flash. Whether it meets 1e-10
-//   is the compiler's rounding: CI's run 48397552773 refused HV's and
-//   MHV1's sample state on Ubuntu (gcc and tcc), MHV1's and MHV2's on
-//   Windows' gcc, none on Windows' tcc; here (tcc) MHV2's alone. So that
-//   state is held refused-or-answered in the sample, and the sweep's
-//   HV and MHV1 take one refusal more than measured here;
-// - the search reaching 200 K, two liquids for acetone–n-hexane (8% off
-//   V) and past methanol–water's range (3.3e-8): bundle B's "UV past two
-//   liquids".
+// the sample's, and the sweep's (REFLUX_EOS_SWEEP=1). Since M12 step 15
+// there are none refused. Before it, every refusal was UV's, in the TV
+// flash its search runs at each T:
+// - at its fallback start, exp(ln 300 K), where a liquid's V lies just
+//   inside the two-phase region, a trace of vapour: CI's run 48397552773
+//   refused some and not others by the compiler's rounding. Brent stopped
+//   a few ulps of ln P wide, 2.6e-11 of V an ulp, and the TV flash now
+//   tries the doubles between (Wong–Sandler's then meets 1e-10); where
+//   V(P) is noise across them (MHV2's, 2e-9, the trace's β ill-conditioned
+//   whatever the PT flash's tol) no PT flash meets 1e-10, so the TV flash
+//   refuses, and UV's search starts at a T beside 300 K instead;
+// - the search stepping to 200 K, where acetone–n-hexane's state is two
+//   liquids and a vapour (8% off V), or past methanol–water's range: UV's
+//   search now steps back from a T where the TV flash fails.
 const sample_limits = {
 	'HV PR ethanol–water NRTL':         {
 		'PT':  [6, 0, 0]
 		'PH':  [6, 0, 0]
 		'PS':  [6, 0, 0]
 		'TV':  [6, 0, 0]
-		'UV':  [0, 1, 0]
+		'UV':  [1, 0, 0]
 		'TVF': [1, 0, 0]
 		'PVF': [1, 0, 0]
 	}
@@ -436,7 +447,16 @@ const sample_limits = {
 		'PH':  [6, 0, 0]
 		'PS':  [6, 0, 0]
 		'TV':  [6, 0, 0]
-		'UV':  [0, 1, 0]
+		'UV':  [1, 0, 0]
+		'TVF': [1, 0, 0]
+		'PVF': [1, 0, 0]
+	}
+	'WS PR acetone–water NRTL':         {
+		'PT':  [6, 0, 0]
+		'PH':  [6, 0, 0]
+		'PS':  [6, 0, 0]
+		'TV':  [6, 0, 0]
+		'UV':  [1, 0, 0]
 		'TVF': [1, 0, 0]
 		'PVF': [1, 0, 0]
 	}
@@ -445,7 +465,7 @@ const sample_limits = {
 		'PH': [6, 0, 0]
 		'PS': [6, 0, 0]
 		'TV': [6, 0, 0]
-		'UV': [0, 1, 0]
+		'UV': [1, 0, 0]
 	}
 	'PSRK methanol–water':              {
 		'PT': [6, 0, 0]
@@ -471,7 +491,7 @@ const sweep_limits = {
 		'PH':  [14, 0, 0]
 		'PS':  [14, 0, 0]
 		'TV':  [14, 0, 0]
-		'UV':  [9, 5, 0]
+		'UV':  [14, 0, 0]
 		'TVF': [1, 0, 0]
 		'PVF': [1, 0, 0]
 	}
@@ -480,7 +500,16 @@ const sweep_limits = {
 		'PH':  [14, 0, 0]
 		'PS':  [14, 0, 0]
 		'TV':  [14, 0, 0]
-		'UV':  [8, 6, 0]
+		'UV':  [14, 0, 0]
+		'TVF': [3, 0, 0]
+		'PVF': [3, 0, 0]
+	}
+	'WS PR acetone–water NRTL':         {
+		'PT':  [14, 0, 0]
+		'PH':  [14, 0, 0]
+		'PS':  [14, 0, 0]
+		'TV':  [14, 0, 0]
+		'UV':  [14, 0, 0]
 		'TVF': [3, 0, 0]
 		'PVF': [3, 0, 0]
 	}
@@ -489,7 +518,7 @@ const sweep_limits = {
 		'PH':  [14, 0, 0]
 		'PS':  [14, 0, 0]
 		'TV':  [14, 0, 0]
-		'UV':  [8, 6, 0]
+		'UV':  [14, 0, 0]
 		'TVF': [1, 0, 0]
 		'PVF': [1, 0, 0]
 	}
@@ -498,7 +527,7 @@ const sweep_limits = {
 		'PH':  [14, 0, 0]
 		'PS':  [14, 0, 0]
 		'TV':  [14, 0, 0]
-		'UV':  [13, 1, 0]
+		'UV':  [14, 0, 0]
 		'TVF': [1, 0, 0]
 		'PVF': [1, 0, 0]
 	}
@@ -678,4 +707,30 @@ fn test_every_flash() {
 		assert o.len == limits[name].len, '${name}: ${o.keys()} against ${limits[name].keys()}'
 	}
 	assert summary.len == limits.len
+}
+
+// A TV flash where V(P) is steep (M12 step 15): Wong–Sandler's sample
+// state's V (360 K, 5 bar) at exp(ln 300) K, one ulp below 300 K, is a
+// liquid with a trace of vapour, 2.6e-11 of V an ulp of ln P. Brent stopped
+// a few ulps wide, its ends −1.3e-10 and +5.8e-10 off against vtol 1e-10,
+// and refused; the doubles between hold one that meets it.
+fn test_a_tv_flash_where_v_of_p_is_steep() ! {
+	for e in mixing_fluids()! {
+		if e.name != 'WS PR acetone–water NRTL' {
+			continue
+		}
+		m := e.helm or { return error('no model') }
+		r := flash.pt(e.fluid.model, 360.0, 5e5, e.z)!
+		_, _, _, v := totals(e.fluid, r)
+		t := math.exp(math.log(300.0))
+		q := flash.tv(m, t, v, e.z)!
+		mut got := 0.0
+		for ph in q.phases {
+			got += ph.fraction * ph.state.molar_volume()
+		}
+		assert q.phases.len == 2 && q.beta < 1e-3, '${q.phases.len} phases, β ${q.beta}'
+		assert math.abs(got / v - 1.0) <= 1e-10, '${got / v - 1.0}'
+		return
+	}
+	assert false, 'no WS fluid'
 }

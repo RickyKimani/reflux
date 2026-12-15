@@ -42,12 +42,13 @@ struct FluidItem {
 	built   Built
 }
 
-type Built = components.GammaPhiSetup | components.Setup
+type Built = components.EosSetup | components.GammaPhiSetup | components.Setup
 
 fn fluid_item(b Built) FluidItem {
 	return match b {
 		components.Setup { FluidItem{b.fluid, b.records, b} }
 		components.GammaPhiSetup { FluidItem{b.fluid, b.records, b} }
+		components.EosSetup { FluidItem{b.fluid, b.records, b} }
 	}
 }
 
@@ -58,7 +59,7 @@ fn (f FluidItem) transport() !transport.Model {
 	b := f.built
 	return match b {
 		components.Setup { b.transport()! }
-		components.GammaPhiSetup { components.mixture(f.records)! }
+		components.GammaPhiSetup, components.EosSetup { components.mixture(f.records)! }
 	}
 }
 
@@ -68,6 +69,7 @@ fn (f FluidItem) to_toml() !string {
 	return match b {
 		components.Setup { b.to_toml()! }
 		components.GammaPhiSetup { b.to_toml()! }
+		components.EosSetup { b.to_toml()! }
 	}
 }
 
@@ -279,16 +281,19 @@ pub fn reflux_fluid_new(db i64, equation i32, names &&char, nc i32, alpha i32, k
 // new_setup checks a fluid's arguments and builds it. Everything the caller
 // could have got wrong is checked here, so that what setup refuses is the
 // data's doing.
-fn new_setup(db i64, equation i32, names &&char, nc i32, alpha i32, kij i32, pair_a &&char, pair_b &&char, pair_k &f64, n_overrides i32, fluid &i64) !components.Setup {
+fn new_setup(db i64, equation i32, names &&char, nc i32, alpha i32, kij i32, pair_a &&char, pair_b &&char, pair_k &f64, n_overrides i32, fluid &i64) !Built {
 	if fluid == unsafe { nil } {
 		return bad('fluid is NULL')
 	}
 	d := database_of(db)!
 	if equation in [iapws95, if97] {
-		return new_water(d, equation, names, nc, alpha, kij, n_overrides)
+		return new_water(d, equation, names, nc, alpha, kij, n_overrides)!
+	}
+	if equation in eos_names {
+		return new_eos(d, equation, names, nc, alpha, kij, pair_a, pair_b, pair_k, n_overrides)!
 	}
 	kind := equations[equation] or {
-		return bad('no equation ${equation}: REFLUX_VDW (0), REFLUX_RK (1), REFLUX_SRK (2), REFLUX_PR (3), REFLUX_IAPWS95 (4) or REFLUX_IF97 (5)')
+		return bad('no equation ${equation}: REFLUX_VDW (0), REFLUX_RK (1), REFLUX_SRK (2), REFLUX_PR (3), REFLUX_IAPWS95 (4), REFLUX_IF97 (5), REFLUX_LKP (6), REFLUX_CPA (7), REFLUX_PCSAFT (8) or REFLUX_PSRK (9)')
 	}
 	a := alphas[alpha] or {
 		return bad('no alpha ${alpha}: REFLUX_ALPHA_EQUATION (0) or REFLUX_ALPHA_MATHIAS_COPEMAN (1)')

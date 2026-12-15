@@ -8,6 +8,7 @@ pub enum Variant {
 	original // Fredenslund et al., for VLE, with Hansen et al.'s table (1991)
 	lle      // the original's equations with Magnussen et al.'s LLE table (1981)
 	dortmund // Weidlich and Gmehling's modification, with Gmehling et al.'s published table
+	psrk     // the original's equations with PSRK's table (Holderbaum and Gmehling 1991, Horstmann et al. 2005)
 }
 
 pub fn (v Variant) name() string {
@@ -15,6 +16,7 @@ pub fn (v Variant) name() string {
 		.original { 'UNIFAC' }
 		.lle { 'UNIFAC-LLE' }
 		.dortmund { 'UNIFAC-Dortmund' }
+		.psrk { 'UNIFAC-PSRK' }
 	}
 }
 

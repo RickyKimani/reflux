@@ -45,6 +45,11 @@ const usage = 'usage:
   reflux water SPEC SPEC [--if97] [--json OUT]
       The properties of water at a state, as T=450degC P=40bar, by IAPWS-95 or
       IF97: reflux water help says more.
+  reflux envelope FILE [--stream NAME] [--json OUT]
+  reflux envelope FILE --binary A B --at "300 K" [--json OUT]
+      The phase envelope and critical points of a stream on the file\'s
+      model, or a P-x-y or T-x-y diagram of two of its compounds: reflux
+      envelope help says more.
   reflux demo [T P]
       The thermodynamics and the flash, on compounds from the database:
       n-butane at T in K and P in bar, by default 350 K and 9.4573 bar.
@@ -113,6 +118,9 @@ fn run(args []string, mut c Console) int {
 		'water' {
 			return water_command(args[1..], mut c)
 		}
+		'envelope' {
+			return envelope_command(args[1..], mut c)
+		}
 		'version', '--version' {
 			c.say('reflux ${flowsheet.version()}')
 			return 0
@@ -127,7 +135,7 @@ fn run(args []string, mut c Console) int {
 		}
 		else {
 			hint := did_you_mean(command, ['solve', 'study', 'optimize', 'fit', 'kinetics', 'water',
-				'demo', 'version', 'help'])
+				'envelope', 'demo', 'version', 'help'])
 			c.complain('reflux: no command ${command}${hint}\n\n${usage}')
 			return 2
 		}

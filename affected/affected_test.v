@@ -45,23 +45,20 @@ fn test_numeric_names_nearly_everything() {
 	assert p.notes.any(it.contains('python.vsh'))
 }
 
-// A module nothing imports yet, as `eos` is until step 12: its own tests
-// alone, and no build. The tree's own `eos/` is left out, the module being
-// the files below, and so are the spikes: a spike's program may import it
-// (spike/m12/pcsaft_floor.v does), and is then rightly reached, but spikes
-// come and go; and so is `envelope/`, another new module (bundle D), whose
-// tests import `eos` and are then rightly reached too.
+// A module nothing imports yet, as `eos` was until step 12: its own tests
+// alone, and no build. Its name, `fresh`, is no module of the tree's, so
+// nothing in the tree reaches it.
 fn test_a_new_module_names_itself_alone() {
-	mut files := affected.read_tree(@VMODROOT).filter(!it.path.starts_with('spike/')
-		&& !it.path.starts_with('eos/') && !it.path.starts_with('envelope/'))
-	files << File{'eos/lkp.v', 'module eos\n\nimport math\nimport thermo\nimport numeric\n'}
-	files << File{'eos/lkp_test.v', 'module eos\n\nimport math\n'}
-	files << File{'eos/cpa_test.v', 'import eos\nimport components\n'}
-	p := affected.plan(files, ['eos/lkp.v'])
-	assert p.modules == ['eos']
-	assert paths(p) == ['eos/cpa_test.v', 'eos/lkp_test.v']
+	mut files := affected.read_tree(@VMODROOT)
+	assert !files.any(it.path.starts_with('fresh/'))
+	files << File{'fresh/lkp.v', 'module fresh\n\nimport math\nimport thermo\nimport numeric\n'}
+	files << File{'fresh/lkp_test.v', 'module fresh\n\nimport math\n'}
+	files << File{'fresh/cpa_test.v', 'import fresh\nimport components\n'}
+	p := affected.plan(files, ['fresh/lkp.v'])
+	assert p.modules == ['fresh']
+	assert paths(p) == ['fresh/cpa_test.v', 'fresh/lkp_test.v']
 	assert !p.build
-	assert p.sources == ['eos/lkp.v']
+	assert p.sources == ['fresh/lkp.v']
 	assert p.notes == []
 }
 

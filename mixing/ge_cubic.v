@@ -185,20 +185,20 @@ pub fn (m &GeCubic) components() []thermo.Component {
 }
 
 // min_volume implements thermo.Model: the covolume Σnᵢbᵢ, which is B for
-// every rule but Wong–Sandler's, whose B depends on T (see branches).
+// every rule but Wong–Sandler's, whose B depends on T (min_volume_at).
 pub fn (m &GeCubic) min_volume(n []f64) f64 {
 	return numeric.dot(n, m.b)
 }
 
-// branches implements thermo.Branches. Wong–Sandler's B depends on T, and
-// thermo.Model's min_volume(n) has none, so the volume solvers would walk
-// from a covolume that isn't its own: until bundle E gives the contract a
-// covolume at T (D3), Wong–Sandler has no state for the solvers, which then
-// refuse it, and its F is tested at given volumes alone.
-pub fn (m &GeCubic) branches(t f64, n []f64) thermo.BranchLimits {
-	return thermo.BranchLimits{
-		no_state: m.rule == .ws
+// min_volume_at implements thermo.CovolumeAt (D3, as amended in step 12):
+// B at (T, n), Wong–Sandler's own, which the volume solvers walk from; NaN
+// where the rule has no B, so they find no state.
+pub fn (m &GeCubic) min_volume_at(t f64, n []f64) f64 {
+	if m.rule != .ws {
+		return m.min_volume(n)
 	}
+	mx := m.mix(t, n, 0) or { return math.nan() }
+	return mx.b
 }
 
 // Pure is the pure components' αᵢ = aᵢ/(bᵢRT) at T with their first two

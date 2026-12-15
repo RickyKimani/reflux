@@ -337,7 +337,7 @@ All checked by tests in CI on both compilers and both OSes, but criterion
 |---|---|---|---|
 | D1 | Scope | One milestone (the owner's word): LKP, CPA, PC-SAFT with association, the HV, MHV1, MHV2, Wong–Sandler and PSRK rules, envelopes, critical points, binary diagrams with azeotropes, arc-length continuation, and M10b's carried flash. CPC and PRBS aren't needed: CPA and PC-SAFT cover associating fluids (the roadmap's "if needed"). | The roadmap's M12, with the flash item it carries. |
 | D2 | Where the code lives | New modules, imported by nothing until step 12: `eos` (LKP, association, CPA, PC-SAFT), `mixing` (the EoS/Gᴱ rules, over `thermo` and `activity`), `envelope` (critical points, envelopes, binary diagrams, over `flash`, `thermo` and `numeric`), and `numeric.continuation`, a submodule as `water.if97` is. No existing file changes before bundle E. | A change to `thermo`, `activity` or `flash` reaches nearly every test file; a new module reaches only its own. This is what lets bundles B to D skip the full check (D17). |
-| D3 | The contract | `thermo.Model` and `thermo.PhaseModel` unchanged. CPA, PC-SAFT and the mixing rules are `Model`s; LKP is a `PhaseModel` (D5). A model with a workspace (association's fractions between calls) uses `thermo.Scoped` as the γ–φ fluid does. If a model can't fit, the contract changes in bundle E, flagged to the owner. | CPA as "the proof that the contract is general" means proving it unchanged. |
+| D3 | The contract | `thermo.Model` and `thermo.PhaseModel` unchanged. CPA, PC-SAFT and the mixing rules are `Model`s; LKP is a `PhaseModel` (D5). A model with a workspace (association's fractions between calls) uses `thermo.Scoped` as the γ–φ fluid does. If a model can't fit, the contract changes in bundle E, flagged to the owner. **Amended in step 12** (to the owner): Wong–Sandler's B depends on T, so `thermo` gains an optional interface, `CovolumeAt { min_volume_at(t, n) }`, which the volume solvers, the phase label and the TV flash ask first (`thermo.min_volume_at`); `Model` and `PhaseModel` themselves are unchanged, and a model without it, every other, keeps its paths. | CPA as "the proof that the contract is general" means proving it unchanged. |
 | D4 | Association | Wertheim's first-order theory in Michelsen and Hendriks' Q-function form: the site fractions X solve ∂Q/∂X = 0 by successive substitution then Newton, so F needs no ∂X for its first derivatives, and the second come from one linear solve. Schemes 1A, 2B, 3B and 4C. Combining rules CR-1 and ECR, and solvation (a cross ε and β for a non-self-associating compound). One implementation, shared by CPA and PC-SAFT. | Michelsen and Hendriks (2001) make the derivatives exact and cheap. |
 | D5 | LKP's form | Lee and Kesler's own: each fluid's volume root at the mixture's (Tr, Pr), Z, Hʳ, Sʳ and ln φ interpolated linearly in ω_m/ω_r, with Plöcker's pseudo-critical rules and kᵢⱼ. A `PhaseModel` like IF97: no TV or UV, which refuse it with why. Its liquid and vapour take each fluid's own root of that label. Critical points come from its envelope, not Heidemann–Khalil.<br><br>**Amended in step 5,** approved on 2026-12-09: a phase takes both fluids' roots on one branch: the branch asked for where both fluids have it, else the other where both have that, and each fluid's own root only where no branch holds both; a Z that isn't positive is refused. | It's the model DWSIM, Aspen Plus and HYSYS ship, and the one Plöcker's kᵢⱼ were fitted with. Lee and Kesler's tables check it. The alternative, teqp's and TREND's Helmholtz form, is a different model. Step 0 measures how far apart they are; if the owner prefers the Helmholtz form, this is amended before step 1.<br><br>The amendment: each fluid's own root mixed a vapour with a liquid where one fluid had no vapour root, and ω_m/ω_r above 1 extrapolated them to Z = −0.03 (methane–propane–n-decane at 400 K, 5 bar, 85% decane), which the stable phase chose: a negative volume (step 5's flash test). No fixture state moved. |
 | D6 | Volume roots | Every model keeps the solvers' two branches. PC-SAFT and CPA give a `Branches` split if step 0's scan finds the solvers leaving a branch, as IAPWS-95's does. The scan's grid becomes a test: wherever P(η) has more than two roots, the solvers' answer is the stable one.<br><br>**Amended in step 0,** approved on 2026-12-08: no split. On Gross and Sadowski's 96 compounds, from 0.3 to 1.2 of each model's own Tc and 1 kPa to 100 MPa (27,456 states), P(η) never has more than three roots and thermo's solvers, ported line for line, return the stable one at every state. They miss it only below 0.15 to 0.25 of Tc, where P at the liquid walk's start (vmin) is below p and a fourth root lies past the liquid's. That's below every probed compound's melting point (0.39 to 0.70 of Tc), in the solid. So PC-SAFT and CPA give a `Branches` with `no_state` below a floor in T, which step 4 sets from its own scan (step 3 for CPA), and the scan's grid becomes the test: inside the floor the solvers' answer is the stable root; below it, no state. | Privat et al.'s five roots; M5a's lesson.<br><br>The amendment: the scan found nothing for a split to do in the fluid. A floor refuses the solid's states, where a fluid answer would be wrong anyway. |
@@ -350,7 +350,7 @@ All checked by tests in CI on both compilers and both OSes, but criterion
 | D13 | Critical points | For a `Model`: Heidemann and Khalil's criteria in Michelsen's tangent-plane form (Michelsen and Mollerup, chapter 12), in (T, V), solved by Newton from the envelope's estimate or the composition's pseudo-critical. For a `PhaseModel`: where the envelope's ln K pass through zero, by interpolation then Newton on the envelope's equations. A composition may have more than one; each is returned with its kind.<br><br>**Amended in steps 9 and 10,** approved on 2026-12-10: for a `Model`, the spinodal λ₁(B̃) = 0 is traced by continuation in (ln T, ln V) from every sign change of λ₁ on four isotherms, and C's zeros on it located, each marked stable or not; no Newton from a pseudo-critical start, which finds one point where a composition may have three. For a `PhaseModel`, the interpolation is the answer: the envelope's equations meet their trivial solution (every K one) at the critical point, so Newton there is singular. The line is corrected at ln K_ref = ±0.005 and the Hermite polynomial between gives T and P. | Exact and checkable for Helmholtz models; the envelope's own limit for the rest.<br><br>The amendments: a pseudo-critical start converges to whichever point is nearest and says nothing of the others (Heidemann and Khalil's methane–H₂S has two at half H₂S). Newton on the envelope's equations at K = 1 is a bifurcation; correcting nearer than ±0.005 lost more to conditioning than the polynomial gained (methane–ethane 1.5e-11 at 0.0059, 3.9e-8 at 0.00047). |
 | D14 | Envelopes | Michelsen's (1980) method: Newton on ln Kᵢ, ln T and ln P at a given vapour fraction, the specified variable chosen by D12, from a bubble or dew point at low pressure (Wilson's start, then `flash`'s), through the critical point where ln K change sign, the incipient phase's labels swapped there. Three-phase envelopes aren't in M12. | The standard method, and what DWSIM and every simulator draw. |
 | D15 | Binary diagrams | P–x–y at T and T–x–y at P, traced by D12 from one pure component's saturation point; an azeotrope found where x = y along the trace and finished by `flash.azeotrope_p` or `azeotrope_t`; the trace stops and says why at a critical point, the other pure component, or a liquid–liquid split found by stability. | M10a's exit script made T–x–y by a flash per point; a trace is exact and finds its azeotropes. |
-| D16 | Formats and API | File format 8: `equation = "LKP"`, `"CPA"`, `"PC-SAFT"` and `"PSRK"`; a cubic's `mixing = "HV"`, `"MHV1"`, `"MHV2"` or `"WS"` with format 4's `liquid` and `[[model.pairs]]` for its Gᴱ; `[[model.eos_pairs]]` for D9's parameters. Report format 8: each model's parameters and sources. `reflux envelope FILE [--stream NAME] [--json]` and `reflux envelope FILE --binary A B --at "300 K"`. The C API: new equation codes and `reflux_envelope`, `reflux_critical_points`, `reflux_binary_diagram`, within ABI 2. | As every milestone since M4: the file's documentation is the API's (M10b's D3). Adding functions breaks no caller (M5b and M8 did so within ABI 1). |
+| D16 | Formats and API | File format 8: `equation = "LKP"`, `"CPA"`, `"PC-SAFT"` and `"PSRK"`; a cubic's `mixing = "HV"`, `"MHV1"`, `"MHV2"` or `"WS"` with format 4's `liquid` and `[[model.pairs]]` for its Gᴱ; `[[model.eos_pairs]]` for D9's parameters. Report format 8: each model's parameters and sources. `reflux envelope FILE [--stream NAME] [--json]` and `reflux envelope FILE --binary A B --at "300 K"`. The C API: new equation codes and `reflux_envelope`, `reflux_critical_points`, `reflux_binary_diagram`, within ABI 2.<br><br>**Amended in step 14** (to the owner): one more function, `reflux_fluid_ge_cubic`, a cubic with an EoS/Gᴱ rule, since `reflux_fluid_new` has no place for a rule, a liquid model or its pairs (its arguments are `reflux_fluid_gamma_phi`'s, with the rule and Wong–Sandler's kᵢⱼ); and `reflux_psat` answers more than before, no answer it gave changed: an M12 model's compound alone (`thermo.pure_of`), and where thermo's successive substitution fails (near Tc, and n-butane at 10 K), the envelope's Newton from the model's critical point. | As every milestone since M4: the file's documentation is the API's (M10b's D3). Adding functions breaks no caller (M5b and M8 did so within ABI 1). |
 | D17 | Checks | Step 0's two tools, then: inside a bundle and at its end, `tools/affected.vsh` (fmt and vet on what changed, the tests of every module a change can reach, the build and the smoke runs) and the planted mistakes. Bundles A to D change only new modules and tools (D2), so their affected tests are their own. **One local full tcc check, at the end of bundle E,** before the PR. CI runs the full matrix on GitHub's machines at every push the owner asks for. Locally, gcc runs only `tools/python.vsh test`, in bundle E. | The owner's word: full checks take 70 to 90 minutes and load the laptop. CI already runs what a local full check would, on both OSes and compilers; the local one catches it before a push. |
 | D18 | Version | v0.10.0, a minor release for an addition, ABI 2 unchanged. | The CHANGELOG's rules. |
 | D19 | Who writes what | As before, I write it all unless you claim a step. | |
@@ -1490,7 +1490,7 @@ factor of at most 2 already keeps), 15 explained:
 - For bundle E: `thermo.saturation_pressure`'s callers can take
   `envelope.saturation_pressure` near Tc (step 12 wires it).
 
-### 12. Data and components
+### 12. Data and components — done: D3 amended, for the owner
 
 Bundle E begins:
 - `data/parameters/`: PC-SAFT (Gross and Sadowski's, then Esper et
@@ -1503,7 +1503,81 @@ Bundle E begins:
 - data-quality.md's sections: coverage, and each source against its
   second copy, every difference settled.
 
-### 13. Files, reports, the command line
+**Done** (bundle E, 2026-12-10): `tools/gen_m12_parameters.py` writes
+`data/parameters/` (`pcsaft.toml`, `cpa.toml`, `lkp.toml`, `psrk.toml`,
+`NOTICE.md` with the inputs' SHA-256s, and the licences of FeOS, thermo
+and Clapeyron in `licenses/`), the same bytes from the same inputs (run
+twice, `cmp`). `components/eos.v` reads them (`read_pcsaft`, `read_cpa`,
+`read_lkp`, `read_psrk`, every value with its unit or its source, every
+key known) and builds the fluids: `Database.lkp`, `.cpa`, `.pcsaft`
+(`EosOptions`: the caller's pairs as `EosPair`, CPA's rule), `.ge_cubic`
+(`GeCubicOptions`: the liquid, its pairs, `missing`, α, Wong–Sandler's
+kᵢⱼ) and `.psrk`, each an `EosSetup` with each compound's parameters as
+text and their source, each pair's, and the notes.
+`activity.Variant.psrk` is UNIFAC's original equations on PSRK's table,
+which `Database.unifac(.psrk, …)` reads from `psrk.toml`, mapping each
+compound's ChemSep UNIFAC groups to PSRK's (or its molecule group: CO₂,
+H₂, N₂ and the rest). `components/quality/parameters.v` adds data-quality.md's
+coverage and second-copy sections.
+- Coverage: PC-SAFT 356 compounds (90 Gross and Sadowski's, 266 Esper et
+  al.'s; 36 of these on a fit's bound, noted), 143 refused with a dipole,
+  9 pairs; CPA 35 (18 associating, 17 inert), 5 pairs; LKP 142 pairs;
+  PSRK 580 compounds (29 by a molecule group; step 0 read 569, before the
+  main groups' pairs were checked), 31 refused for a UNIFAC group PSRK
+  lacks, 477 of the 580 with Mathias–Copeman constants (the component
+  files' are SRK's, as PSRK's are, 514 in all). Against the second copies:
+  PC-SAFT's 6 and PSRK's 40 differences with Clapeyron, each settled.
+- D3 amended (above): Wong–Sandler's B depends on T, so `thermo` asks an
+  optional `CovolumeAt` first (`thermo.min_volume_at`) in the volume
+  solvers, the phase label, PIP and the TV flash; a covolume that isn't
+  positive and finite is no state. `GeCubic` implements it, and
+  Wong–Sandler, refused by the solvers in step 6, now has states:
+  `mixing/flash_test.v` gains acetone–water on PR with WS and NRTL (kᵢⱼ
+  0.25), every flash answered in the sample but the known UV state; in the
+  sweep UV 9 answered and 5 refused, held as limits. Every other model's
+  paths are as before (a cubic's covolume is `min_volume`'s).
+- Tests (`components/eos_test.v`, 23): each file against steps 1 to 7's
+  fixtures (CPA's values to 2.2e-16 relative, by their units; PC-SAFT's 26
+  compounds; LKP's 36 constant kᵢⱼ; PSRK's table equal to the fixture's);
+  the fluids against mpmath and teqp's fixtures (CPA's F to 1e-12 of its
+  scale, PC-SAFT's 1.2e-14, LKP's pairs by name bitwise equal to step 1's,
+  PSRK's ln γ to 1e-10 of thermo's); a natural gas on LKP through the PT
+  flash; and each refusal on a file written for it. `ge_cubic_test.v`'s
+  Wong–Sandler roots above B(T) with P back to 1e-10, and labels by B(T);
+  `thermo/cubic_test.v`'s covolume that isn't finite.
+- The files read in 5 ms (CPA) to 152 ms (PSRK) under tcc.
+- Found: V's TOML reader refuses an inner array that starts on a new line
+  if it holds a decimal (docs/v-for-go.md), so `psrk.toml`'s interactions
+  are tables. Bundle D's "step 12 wires it" moves to step 14:
+  `thermo.saturation_pressure`'s one caller that a user reaches near Tc is
+  `capi`'s `reflux_psat`.
+- The touched modules' tests (`thermo`, `flash`, `mixing`, `components`'
+  eos and activity tests), 31 files under tcc: all passed.
+
+**Planted mistakes** (step 12): 50, on `components/eos.v` (each reader's
+units, defaults, refusals and keys; an inert compound's a₀, b, c₁ and
+Tcm; ε over R; the sites; PSRK's groups, molecule groups, interactions and
+α; the pairs' lookup, overrides and rules; each builder's choices),
+`components/activity.v` (PSRK's table and the ChemSep loader's refusal),
+`thermo/model.v` and `phase.v` (the covolume at T in the solvers and the
+label), `mixing/ge_cubic.v` (Wong–Sandler's B) and `flash/tv.v`: 25
+caught by the tests as written, 21 after tests were added (each reader's
+refusals on a file written for it; a pair either way round; two UNIFAC
+groups adding up; PC-SAFT's refusal message; a cross association of ε or
+β alone; PSRK's Soave α and all three Mathias–Copeman constants; UNIFAC's
+pairs refused; a Wong–Sandler label by B(T)), 4 explained:
+- CPA's associating α on Tc times 1.0, the same number;
+- a refusal of an empty PSRK table added to `Database.unifac`: no file
+  has one, and the reader refuses a subgroup without its main group;
+- the covolume's finiteness in `fix`: a covolume of +∞ finds no root on
+  either branch anyway (the liquid's walk and the vapour's density start
+  both come to NaN, refused), so `thermo/cubic_test.v`'s model passes with
+  it gone; kept, so that the refusal is the covolume's, not NaN's;
+- the TV split's start by the covolume at T: it chooses only whether the
+  vapour's first volume is V less the liquid's, and the flash then
+  converges and verifies the same answer from either.
+
+### 13. Files, reports, the command line — done
 
 D16's format 8 and report format 8, with every refusal at its line, as
 before:
@@ -1512,7 +1586,74 @@ before:
 - the old goldens' version alone moves;
 - `reflux envelope`.
 
-### 14. C API and Python
+**Done** (bundle E, 2026-12-10 to 12-12):
+- File format 8 (`flowsheet/eos_model.v`): `equation = "LKP"`, `"CPA"`,
+  `"PC-SAFT"` or `"PSRK"`, with CPA's `rule` (`"CR-1"` or `"ECR"`) and
+  `[[model.eos_pairs]]` (`a`, `b`, and `k`, or PC-SAFT's `epsilon` and
+  `beta`) in place of the parameter files' pairs; a cubic's `mixing`
+  (`"HV"`, `"MHV1"`, `"MHV2"`, `"WS"`) with format 4's `liquid`,
+  `[[model.pairs]]` and `missing`, and Wong–Sandler's kᵢⱼ as
+  `[[model.eos_pairs]]`. An M12 equation is routed before the γ–φ path
+  (LKP with a `liquid` went down it first). Each refusal names its line
+  and key: a key the model hasn't (`kij`, `alpha`, `liquid`, `poynting`,
+  `rule` on LKP), a rule on what isn't a cubic, PSRK's pairs, a compound
+  without parameters, a pair given twice or with a key its model lacks,
+  and what the database refuses after (an unknown compound at the names).
+  The format refusal lists the formats from `file_formats` (1 to 8).
+  `write()` writes the new keys back (nested tables inline).
+- Report format 8: `model.eos`, each compound's parameters and their
+  source (`model.eos.components[]`), each pair's (`model.pairs[]`), the
+  mixing rule and CPA's rule, and the notes; the text table says "SRK
+  with MHV2: a mixed from NRTL's Gᴱ." A model without it leaves `eos` out
+  (json2 drops a none field), so the old goldens moved only `"format": 7`
+  to 8. `docs/report-format.md` documents `model.eos` and the envelope
+  report.
+- Four flowsheets and goldens: `lkp_gas` (a rich gas chilled, its
+  condensate let down and flashed again, on LKP with Plöcker's kᵢⱼ), `cpa_decanter` (water, methanol and n-hexane split by
+  a decanter on CPA, Kontogeorgis et al.'s kᵢⱼ with ECR), `mhv2_nrtl`
+  (acetone, methanol and water on SRK with MHV2 and NRTL) and
+  `psrk_absorber` (methane and CO₂ washed with cold methanol). `tools/golden.vsh` writes nineteen; the fifteen old
+  ones moved their report format alone (v0.10.0's entry names them all,
+  step 18).
+- `reflux envelope FILE [--stream NAME] [--json OUT]` and `reflux
+  envelope FILE --binary A B --at "1 atm"` (`envelope_command.v`): a
+  stream's envelope on the file's model, traced on the compounds it has
+  (`envelope.subset_of`, the others' fractions 0); the critical point by
+  the line's crossing and by Heidemann and Khalil where the model has F;
+  a binary's T–x–y or P–x–y with its azeotropes. Text and JSON (format 1),
+  exit 2 for a usage error, 1 for a file that fails. The critical
+  point's row was placed by K's sign, which never changed sign in the
+  labelled K (the labels swap there): it's now placed by T and P between
+  two rows.
+- Found and fixed: LKP labelled the vapour of a split liquid one ulp of T
+  from where it was vapour, its two roots 5e-14 apart compared with `!=`
+  (the drum's PH flash in `lkp_gas` at 60 bar); roots within 1e-9 of each
+  other are one (`eos/lkp.v`).
+- Measured by hand: `lkp_gas`'s envelope, 158 points, its crossing at
+  258.4639 K and 115.16 bar; `mhv2_nrtl`'s acetone–methanol azeotrope at
+  x 0.8131, 329.08 K at 1 atm (measured about 0.80 and 328.4 K); its
+  line's critical point 528.0835 K against Heidemann and Khalil's
+  528.084 K.
+- Tests: `flowsheet/format8_test.v` (10: each model the database's bit
+  for bit, the report's model, the eos pairs over the files', the write
+  back, every refusal at its line, CPA's rule by name, the database's
+  refusals at their keys, a rule's missing pair), the golden tests (19),
+  `main_test.v`'s four envelope tests, `envelope/subset_test.v`, and
+  the old format tests at `report_format`. The touched tests, 37 files
+  under tcc: all pass.
+
+**Planted mistakes** (step 13): 54, on `flowsheet/eos_model.v` (38: each
+key's refusal, routing, pairs, rules, the report's fields), `file.v`,
+`report.v`, `table.v`, `envelope/subset.v` (7), `envelope_command.v` (4)
+and `eos/lkp.v` (the label's tolerance): 43 caught by the tests as
+written (3 of them by timing out under a loaded machine, each caught
+alone), 9 after tests were added (CPA's `rule` by name and dropped; an
+unknown compound's line; a builder's pair error at `model.eos_pairs` and
+a liquid pair's at `model.pairs`; `missing = "ideal"` on a rule; the
+format list's last entry; the table's mixing line, whose mutation first
+missed its text).
+
+### 14. C API and Python — done: D16 amended, for the owner
 
 D16's functions, their V tests, the fuzz extended over them, and the
 Python wrappers: `Database.fluid` with the new names, `Fluid.envelope`,
@@ -1520,13 +1661,180 @@ Python wrappers: `Database.fluid` with the new names, `Fluid.envelope`,
 
 The exit script, `python/examples/envelopes.py`; `docs/python.md`.
 
-### 15. The carried flash
+**Done** (bundle E, 2026-12-12), within ABI 2:
+- `capi/eos.v`: `REFLUX_LKP` (6), `REFLUX_CPA` (7), `REFLUX_PCSAFT` (8)
+  and `REFLUX_PSRK` (9) through `reflux_fluid_new`, each compound and pair
+  from `data/parameters/` as a file's `equation` does, an override a
+  pair's k (refused for PSRK, whose pairs are its groups'); and
+  `reflux_fluid_ge_cubic` (D16 amended, above): a cubic with `REFLUX_HV`,
+  `MHV1`, `MHV2` or `WS` on a liquid model, its pairs as texts in T,
+  `ideal` for a pair the bank lacks, Wong–Sandler's kᵢⱼ. Every argument a
+  caller can get wrong is refused before the database is asked, as M10a's
+  are.
+- `capi/envelope.v`: `reflux_envelope(fluid, z, beta, p_start)`,
+  `reflux_critical_points(fluid, z)` and `reflux_binary_diagram(fluid, a,
+  b, kind, at)` (`REFLUX_PXY`, `REFLUX_TXY`), each its JSON through M10a's
+  text protocol (`needed`, `REFLUX_TOO_SMALL`), the structs `reflux
+  envelope --json` writes (`envelope/json.v`). An envelope is traced on
+  the compounds z has (`envelope.subset_of`) and spread back, the others'
+  fractions 0; one compound is refused (its saturation line is
+  `reflux_psat`'s); critical points need every compound and F(T, V, n).
+- `reflux_psat` widened (D16 amended): `thermo.pure_of(m, j)` is any
+  `Model`'s compound alone (F at n·eⱼ, the jth derivatives, its covolume
+  at T and branch limits), so CPA's, PC-SAFT's and a mixing rule's
+  compounds have a vapour pressure; where successive substitution fails
+  (near Tc, n-butane at 10 K), `envelope.saturation_pressure` answers.
+  Every answer it gave before keeps its bits (the cubic's compound is
+  still a cubic of its own).
+- Python: `Database.fluid("LKP" | "CPA" | "PC-SAFT" | "PSRK", names)`, and
+  a cubic's `mixing=` and `liquid=`; `Fluid.mixing`, `.liquid`, `.rule`,
+  `.kij` from an EoS fluid's pairs; `Fluid.envelope(z, beta=, p_start=)`,
+  `.critical_points(z)` and `.binary_diagram(a, b, T= | P=)`, as
+  `reflux.Envelope`, `CriticalPoint` and `BinaryDiagram` of read-only
+  arrays (`python/reflux/envelopes.py`). `docs/python.md`'s chapter, its
+  examples run by `test_docs.py`.
+- The exit script, `python/examples/envelopes.py`: a natural gas's
+  envelope on PR, LKP and PC-SAFT with each critical point; water,
+  methanol and n-hexane's two liquids on CPA at 25 °C (45 of 54 feeds
+  split, tie lines); acetone and methanol's T–x–y on SRK with MHV2 and
+  NRTL, its azeotrope at x 0.8131, 329.083 K.
+- Found and fixed:
+  - PC-SAFT's natural gas had no critical crossing: a point 0.0009 past
+    it in ln K left the correction no ±δ on its side, and Newton from that
+    end ran off the line. `envelope`'s crossing now tries each δ again from
+    the end moved along its tangent (design.md); every crossing found
+    before keeps its bits. 7.1e-9 from Heidemann and Khalil's in T.
+  - A PT flash on CPA (water, methanol, n-hexane at [0.1, 0.6, 0.3])
+    failed with an empty error whose `msg()` panicked, and Python exited
+    with no traceback: `flash`'s stability test turned its extrapolated
+    trial's Result into an Option with `next = f() or { none }`, which V
+    0.5.2 compiles into an Option holding an empty error (v-for-go). The
+    extrapolation is now dropped where it has no state; the flash gives
+    two liquids, checked from scratch. It was the tree's one such line.
+  - The LLE test's assumption: methanol and n-hexane are partly miscible
+    at 25 °C, so a split may be methanol-rich against hexane-rich.
+  - A hand override of CPA's pair drops the file's rule with it (CR-1,
+    not the pair's ECR), as `[[model.eos_pairs]]` does: documented.
+- Tests: `capi/eos_test.v` (7: each equation and rule the V API's to the
+  bit, mistakes, the three JSON functions, Psat on M12's models and near
+  Tc), `capi/capi_test.v`'s header, `capi/props_test.v` (n-butane at 10 K
+  answered), `capi/fuzz_test.v` over the new functions (CI's 2,000 calls;
+  20,000 at seed 3 under gcc -O2: 342 envelope calls, 51 answered, the
+  rest refused with reasons), `thermo/pure_test.v`,
+  `envelope/envelope_test.v`'s crossing beside a point,
+  `eos/flash_test.v`'s extrapolated trial; `tools/capi_reference.v`'s M12
+  fluids, envelopes, critical points, diagrams and LLE grid, bit for bit
+  from Python (`python/tests/test_envelopes.py`, `test_reference.py`).
+  `tools/python.vsh test` (48 minutes): 246 passed and 11 failed on the
+  first run, every failure the package's own: the flowsheet `FORMAT` still
+  7 (the four new goldens, two tests each), the goldens' count, a
+  database message and the header's codes. Fixed, those six files passed
+  with the reference (115), the suite 257.
+
+**Planted mistakes** (step 14): 79 in V (`capi/eos.v`, `capi/envelope.v`,
+`capi/props.v`, `thermo/pure.v`, `envelope/envelope.v`, `flash/stability.v`):
+61 caught, 15 after tests were added (the C API's refusals and NULLs, the
+cricondentherm, an incomplete envelope, a compound alone's limits on a
+model with `Branches`, a crossing with methane last), 1 whose code went (the
+C API normalised z, and `envelope` and `critical_points` normalise it
+again), 2 explained: the second pass's starts when neither end is near,
+which equal the first pass's (cost only), and the extrapolation from the
+a end's side, which no case found reaches (the PC-SAFT gas's dew and bubble
+lines in both orders, PR's), the b end's mirror. 38 in Python
+(`_native.py`, `envelopes.py`, `fluid.py`, `database.py`): 25 caught, 11
+after tests were added (`test_what_an_envelope_reports`: CO₂–n-hexadecane's
+19 metastable points, LKP's incomplete line, CO₂–n-decane's two unstable
+critical points, acetone–chloroform's maximum-boiling azeotrope, the arrays
+read-only, `p_start`, `z` and `T`/`P` refused; three refusals of
+`Database.fluid`), 1 whose code went (a mixing rule's equation checked in
+Python and again, in the same words, by the C API), 1 explained: a WS k
+read as a number for a fluid with a mixing rule, which from Python is one
+already. Found by them: the envelope's `metastable` array was writable.
+
+### 15. The carried flash — done
 
 Water–1-butanol's PH flash in its three-phase band at 1 atm: found, fixed,
 and held by a grid across the band, each answer checked from scratch. It
 changes `flash`, which is why it's in bundle E.
 
-### 16. References
+**Built.** Four of `flash`'s carried refusals, each change reached only
+where the flash failed before, so every answer it gave keeps its bits
+(docs/design.md has each):
+- **Three phases at one T** ([flash/invariant.v](../flash/invariant.v), M10b
+  step 6's carried flash). Two compounds in three phases at fixed P have no
+  freedom: the heteroazeotrope is one T, 366.19179839 K on NRTL, where H
+  jumps from the two liquids' to the vapour–liquid split's. Brent closed on
+  it with the balance off and refused. The search now solves for T* and the
+  three phases by Newton from its bracket's two PT flashes, and the
+  fractions from the mass and energy balances, each positive.
+- **A trial phase with no state** ([flash/stability.v](../flash/stability.v),
+  bundle B's): absent, not a refusal of the whole test; a trial that leaves
+  the model after proving instability keeps its proof. PC-SAFT's natural
+  gas's bubble line had no start (a trial at 113.56 K, 1 bar).
+- **PH's and PS's start below the floor** ([flash/ph.v](../flash/ph.v)):
+  half the feed's mean Tc, 164.9 K for LKP's methane–propane–n-decane, below
+  Tr 0.3 of its pseudo-critical T (181 K); it moves up a quarter at a time
+  to a T with a state.
+- **UV and its TV flash** ([flash/tv.v](../flash/tv.v), bundle C's and M4's
+  carried UV): the doubles in Brent's last bracket where V(P) is steep
+  (Wong–Sandler's and CPA water–methanol's states, 1.3e-10 off); UV's start
+  at 330 to 732 K where 300 K's TV flash fails (two liquids that need a
+  vapour below their own T, or a trace of vapour whose V(P) is 2e-9 noise
+  across the doubles); and UV's bracket stepping back from any failure.
+
+**Tests.**
+- [components/three_phase_test.v](../components/three_phase_test.v): 41 H
+  across 366 to 366.5 K at z 0.7 water, 33 in the jump (all 33 refused
+  before), each checked from scratch (the fugacities, the balance and a
+  TPD scan of the compositions, lowest 0), one T* to 1e-12, β_V linear in
+  H (second differences 1e-12), PS from each one's S back to it.
+- [flash/invariant_internal_test.v](../flash/invariant_internal_test.v):
+  from a bracket 1e-9 of T* either side, an H inside the jump answers and
+  one at either end's PT state is refused, a fraction not positive.
+- [eos/flash_test.v](../eos/flash_test.v): `test_a_trial_with_no_state_is_absent`
+  (the gas at 113.56 K, its bubble point's fugacities to 1e-10),
+  `test_a_search_starting_below_the_floor` (LKP's PH and PS at 2 MPa back
+  to 250 K), `test_uv_starts_where_a_tv_flash_answers` (CPA water–n-hexane
+  at 400 K, 2 MPa, from 469 K: 79 s under tcc, the failed starts' cost), and
+  the sample's limits: 8 tightened, refusals 3 (LKP's three liquids at
+  5 MPa for PH and PS, D9's; n-pentane's tcc saturation), from 16.
+- [mixing/flash_test.v](../mixing/flash_test.v): no refusal left (UV's 4
+  in the sample, 13 in the sweep); `test_a_tv_flash_where_v_of_p_is_steep`.
+- [envelope/envelope_test.v](../envelope/envelope_test.v): the PC-SAFT
+  gas's bubble line, both orders, through the critical point 4.3e-7 and
+  5.6e-7 from Heidemann and Khalil's in T, 9.5e-7 and 1.3e-6 in P, by its
+  crossing's interpolation from the liquid side (the dew line's 5e-8).
+- `flash/tv_test.v`'s tolerance contract caught a first try at taking the
+  better of two doubles straddling V, which answered short of vtol 1e-16:
+  taken out.
+
+**Measured.** A failed TV flash costs 0.7 to 8.7 s under gcc on these
+associating mixtures (CPA water–n-hexane 0.7–1.6, PC-SAFT 5.7–8.7), so a
+UV start past 300 K costs one each; the eos sample took 30 minutes under
+tcc beside the mutation run (553 s before step 15): the full check times
+it. Water–n-hexane's UV bracket needed 2, 3, 4 and more halvings back, so
+no cap on UV's step back holds (4 failed).
+
+**Checks.** The touched tests under tcc: `flash/` (17 files), the three
+phases, γ–φ and published tests in `components`, `envelope/`, `mixing/`,
+`capi/eos_test.v` and `flowsheet/units_test.v`, 28 files, all passed (11
+minutes on 3 jobs), and eos's new tests; fmt and vet. The eos sample, under
+tcc, 30 minutes, its limits as measured; its sweep and the mixing sweep
+run at the full check.
+
+**Planted mistakes** (step 15): 34 (`invariant.v`, `ph.v`, `stability.v`,
+`tv.v`): 19 caught, 4 after tests were added (a fraction not positive;
+the doubles loop's three, which UV's new start masked: the direct TV
+test), 1 whose code went (UV's step back excluding bad input, which
+nothing needs), 10 explained: the Σx rows offset alike in every phase
+(cancels in the fugacity rows; `composition` normalises); `same_phase` at
+0.1 (these phases differ by far more); the from-scratch guards on T* in
+the bracket, the fugacities, the energy and mass balances and each
+phase's stability, which Newton and the balances' solve make true and the
+tests check independently; two iteration counts; a trial leaving the model
+after tm < 0, which no case found reaches.
+
+### 16. References — done
 
 Gathered into one step, since each needs its source run:
 - ThermoML's measured data for criteria 1, 3, 4, 5, 7 and 8, by a
@@ -1535,12 +1843,200 @@ Gathered into one step, since each needs its source run:
 - DWSIM's LKP, PC-SAFT and envelopes by state, every difference explained
   (`tools/gen_m12_dwsim.py`).
 
-### 17. Speed
+**Built.** Three generators and their fixtures, four test files, and one
+fix to bundle D's critical points that ThermoC's curves found:
+- **Measured data** ([tools/gen_m12_published.py](../tools/gen_m12_published.py),
+  `testdata/m12_published.json`; no dependencies, ThermoML's archive cached
+  by `$REFLUX_THERMOML_CACHE`). Where ThermoML had nothing, the owner
+  fetched five papers through his university (kept out of the repository),
+  each table typed from its text and checked against its page image:
+  Tsonopoulos and Wilson (1983, AIChE J. 29, 990) for n-hexane–water,
+  Kontogeorgis et al.'s Part 2 (2006, IECR 45, 4869) for CPA's kᵢⱼ,
+  Hiaki et al. (1994, JCED 39, 714) for three azeotropes at 1 atm, and two
+  sets of measured envelopes, Gonzalez and Lee's natural gases (1968, JCED
+  13, 172; °F and psia as printed) and Avila et al.'s five synthetic gases
+  (2002, IECR 41, 3714). Each number is a string as its source prints it,
+  with its DOI.
+- **Their tests**, [components/m12_published_test.v](../components/m12_published_test.v)
+  (4.2 minutes under tcc) and [components/m12_envelopes_test.v](../components/m12_envelopes_test.v)
+  (3.6 minutes): every deviation recorded, rounded up to two figures, a
+  number that can't grow; a key not recorded fails. Measured:
+  - criterion 1, LKP on May et al.'s methane binaries (2015) at their
+    bubble points: |ΔP|/P at most 2.1–9.4% (PR beside, 2.9–10%), |Δy|
+    0.028 at most;
+  - criterion 3, CPA (Part 2's kᵢⱼ; water–hexane 0, as Part 2 takes it):
+    methanol–hexane's binodal |Δx| 0.068 mean, 8 of its points with no
+    split; n-hexane in water |Δln x| 0.67 (ThermoML), 0.92 (Tsonopoulos and
+    Wilson), water in n-hexane 0.37; the ternary's methanol |Δx| 0.027 at
+    most; methanol–water at 1 atm (M6's four consistent sets) |ΔT| 2.3 K,
+    |Δy| 0.055 at most;
+  - criterion 4, PC-SAFT's Psat of six alkanes 0.14–0.49% mean, 3.5% at
+    most (heptane, its lowest T); liquid densities 0.47% and 0.53% mean;
+  - criterion 5, PSRK's CO₂ and methane in methanol, |ΔP|/P 12% and 31% at
+    most;
+  - criterion 7, 100 measured binary critical points of 8 binaries, the
+    model's nearest in (T, ln P): PR 3.5–16 K mean (27 K at methane–
+    n-decane's one point), PC-SAFT 15–20 K (29 K there). PR on
+    CO₂–n-decane with ChemSep's kᵢⱼ 0.114 is type III (ThermoC agrees,
+    below), so the measured liquid–vapour points near x₁ 0.9 have only its
+    liquid–liquid branch's for neighbours: 83 K, P 37 times;
+  - criterion 8, 10 measured envelopes, 211 points, on PR, LKP and PC-SAFT,
+    each traced once from below the lowest measured P and each point read
+    off its side's line: the methane–ethane–pentane sets 1.6–10 K mean;
+    Gonzalez and Lee's sample 5 2.8–3.4 K mean, 7.3 K at most; Avila et
+    al.'s five gases 0.6–3.6 K mean on PC-SAFT (Avila et al.'s own EOS-CR
+    0.8–3.7 K), 2.1–5.2 K on PR, 2.7–3.5 K on LKP where it starts; see
+    Found;
+  - criterion 9, 4 azeotropes at 1 atm on NRTL, UNIFAC (Dortmund) and
+    PSRK: |ΔT| 0.83 K and |Δx| 0.036 at most.
+- **DWSIM** ([tools/gen_m12_dwsim.py](../tools/gen_m12_dwsim.py),
+  `testdata/m12_dwsim.json`; pythonnet, DWSIM 9.0.5) and
+  [eos/dwsim_test.v](../eos/dwsim_test.v) (22 s): its LKP and PC-SAFT
+  packages at five states each of methane–ethane, methane–n-decane and a
+  five-component gas, and its PR envelopes. Each difference explained:
+  - LKP: on DWSIM's own constants and kᵢⱼ (its Vc,ij from ChemSep's Vc,
+    given to reflux as Pc' = (0.2905 − 0.085ω)RTc/Vc), ln φ within 1.8e-6
+    on symmetric pairs, Σzᵢ Δln φᵢ within 1e-11, H − H_ig within 2.0e-7 of
+    its own size. DWSIM solves Vr by Brent to |ΔVr| ≤ 1e-7 absolute: G is
+    stationary in V at the root, so G is off only at second order (5e-13)
+    but H at first and the partials through H's term. Its kᵢⱼ matrix can
+    be one-sided (methane–n-decane 1.533 one way, 0 the other, read as 1),
+    and its ln φ then uses Σₗ zₗwₗⱼ by columns, not the derivative of its
+    own G: held at 1.32 (0.9 to 1.4) in ln φ where only that differs;
+  - PC-SAFT: DWSIM's k_B is CODATA 2006's, 1.3806504e-23; at P scaled by
+    the ratio, ln φ within 1.0e-12. Its pcsaft.dat association entries are
+    all-zero matrices (none associates);
+  - envelopes: on DWSIM's PR with its rounded Ωa 0.45724 and Ωb 0.0778
+    (M3's), each of its points within 8.3e-7 (|ΔP|/P at its T or |ΔT|/T
+    at its P, the lesser) away from the critical point, 2.1e-3 near it;
+    its critical points 0.027 K and 0.35 K off. Its methane–ethane
+    bubble points below 1e-3 Pa are unconverged; its natural gas's bubble
+    line failed (T stuck at 22–26 K) and its dew line runs away past the
+    cricondentherm and cricondenbar (6 points), each counted, not compared.
+- **ThermoC** ([tools/gen_m12_thermoc.py](../tools/gen_m12_thermoc.py),
+  `testdata/m12_thermoc.json`; DWSIM ships ThermoC's `crit2`, which states
+  no licence: run, nothing copied) and [envelope/thermoc_test.v](../envelope/thermoc_test.v)
+  (1.7 minutes): the script writes ThermoC's parameter files from reflux's
+  own data (PR, and PC-SAFT on FeOS's records) into a scratch tree beside
+  hard links to ThermoC's DLLs, and runs crit2 on methane–propane,
+  methane–n-decane and CO₂–n-decane. Every point crit2 prints (every fourth
+  and each curve's last, 242) is reflux's within crit2's printed rounding,
+  |dT/dx₁|·5e-5 + 5e-5 K and likewise in P (the slope from crit2's
+  neighbours, or the model's own at a curve's end), but two: crit2's curve
+  of five points at T 292.8562 K exactly, where reflux's B̃ has λ₁ 0.88
+  (no critical point on the same model; an artefact). crit2's PC-SAFT on
+  CO₂–n-decane doesn't finish in two minutes (recorded so).
+- **Critical points inside a step** ([envelope/critical.v](../envelope/critical.v),
+  [numeric/continuation/continuation.v](../numeric/continuation/continuation.v)):
+  ThermoC's methane–n-decane curves near x₁ 0.90 (PR) and 0.91 (PC-SAFT)
+  had points `critical_points` missed, though each meets the conditions
+  on reflux's model (λ₁ 3e-5, C 7e-5 of its scale at crit2's printed T
+  and V). The curve folds there in x₁, and its two critical points come
+  together: the spinodal's trace stepped over a zero of C and one of C's
+  jumps at once, C of one sign at both ends. `continuation.between` is a
+  point inside a step (the Hermite polynomial, corrected); `critical_points`
+  now samples the two steps beside each least |C|/scale at their eighths,
+  after the trace's own sign changes, so every answer it gave keeps its
+  bits. It now also finds Heidemann and Khalil's methane–H₂S third point
+  at 9,292 bar, which its test allows (it rests on the trace's steps).
+
+**Found** (for the owner):
+- ThermoC's PR "1F" is not reflux's PR mixture but a one-fluid
+  corresponding-states theory: a_c and b by vdW1, ω mixed linearly, α at
+  the mixture's pseudo-critical T (checkN's P at 200 cm³/mol, 250 K,
+  x = 0.5 matched by hand to its seven digits, 2.262650 MPa); its "1FS" is
+  vdW1 on each aᵢ(T), reflux's, 1.690483 MPa there. crit2 overflows its
+  stack on a parameter set numbered 9, not 1.
+- Gonzalez and Lee's samples 6 and 10 (2.30% and 0.27% n-hexane, as their
+  Table II prints them, checked against its image) have dew points at low
+  P 58–70 K below all three models, which agree with each other there:
+  the data's or the analysis', not a model's.
+- LKP's envelope doesn't start for Avila et al.'s gases 1 and 2: its dew
+  point at 1 bar, a trace of n-octane at Tr about 0.4, stops at a local
+  minimum of |F| (carried forward). Several traces on those
+  eleven-component gases end short of their start's P again (Newton
+  stopping at |F| 1e-8 against the trace's 1e-11, or a corrector failing);
+  their later points are misses (carried forward).
+- `flash.tvf` misses DWSIM's methane–ethane bubble point at 256.6 K on the
+  rounded-Ω PR: its Newton stops at 1.03e-12 against its 1e-12, the
+  rounding floor there (it converges on the exact PR); carried forward.
+- To report: DWSIM's one-sided LKP kᵢⱼ and the ln φ that doesn't match its
+  G, its k_B of 2006, its natural gas's failed bubble trace; teqp's d₁
+  (step 0); ThermoC's curve at constant T.
+- Not covered: LKP's enthalpies against measurements (none at hand);
+  Gross and Sadowski's own AADs for n-hexane, n-heptane and n-octane (the
+  paper's tables not at hand).
+
+**Tests.** The four files above; `continuation_test.v`'s
+`test_between_points_of_a_step` (each eighth of every step on the circle
+within 1e-10, two crossings inside one step found, its refusals);
+`critical_test.v`'s methane–H₂S allowing the covolume's third point. The
+generators each reproduce their fixtures byte for byte. The touched tests
+and `critical_points`' dependents (`envelope`'s six, `capi/eos_test.v`,
+`capi/fuzz_test.v`, `eos/dwsim_test.v`, `main_test.v`) all pass; the
+Python suite at step 18.
+
+**Planted mistakes** (step 16): 20, 17 caught, 1 after a test was added
+(`between` holding the wrong variable: the test now checks the variable
+held), 2 explained. The two explained: `brackets` sampling around minima
+whose neighbours change sign (the trace's own brackets already hold those
+crossings, so the extra samples find the same points), and |C| unscaled in
+choosing minima (on every tested curve the least |C| and the least |C|/scale
+fall on the same points; the scale only guards curves whose C's size moves
+along them). A mutation of the length check first didn't compile (V's
+ambiguous `&&`/`||`); rewritten, it was caught by a test added for it.
+teqp's d₁ in `eos/bwr.v` and CODATA 2006's N_A in `eos/pcsaft.v` are both
+caught.
+
+### 17. Speed — done
 
 `tools/bench_m12.v`, `tools/gen_m12_bench.py`, `benchmarks/m12.v`:
 criterion 12. Then `v run tools/benchmarks.vsh`.
 
-### 18. Release, docs and the review
+**Built.** [tools/bench_m12.v](../tools/bench_m12.v) times reflux (gcc
+`-prod`) and prints each gas model's parameters, from which
+[tools/gen_m12_bench.py](../tools/gen_m12_bench.py) builds FeOS's and teqp's
+fluids, so the three hold the same numbers; DWSIM's packages hold their own.
+The cases: a five-component natural gas (DWSIM's, from
+`gen_m12_dwsim.py`) by PR, LKP and PC-SAFT, three two-phase PT flashes and
+its envelope, and F at one state against teqp's ln φ; CPA's water–methanol
+and PSRK's CO₂–methanol PT flashes, reflux's alone (DWSIM 9 has neither
+package, FeOS neither model, teqp no flash). `testdata/m12_bench.json`,
+[benchmarks/m12.v](../benchmarks/m12.v), its section of
+`docs/benchmarks.md`, and [benchmarks/m12_test.v](../benchmarks/m12_test.v).
+
+**Measured** (2026-12-14, the laptop):
+- PT flash, reflux against DWSIM's same package: PR 588 µs against 964 µs
+  (1.6×), LKP 5.56 ms against 32.7 ms (5.9×), PC-SAFT 10.3 ms against
+  1.43 s (140×). Criterion 12's target holds, and the test holds it.
+- Envelope: PR 58.8 ms (DWSIM 6.55 s, FeOS 279 ms), LKP 339 ms (DWSIM
+  166 s), PC-SAFT 655 ms (FeOS 194 ms; DWSIM's PC-SAFT has none). The work
+  differs: FeOS's dew and bubble lines stop short of the critical point
+  (its cricondenbar 1 MPa low); DWSIM's PR dew line runs past the
+  cricondentherm (23 K high), its LKP lines end at points off the envelope.
+- F with its first derivatives: PR 0.70 µs, PC-SAFT 8.1 µs; teqp's ln φ
+  from Python 15.3 and 22.4 µs, mostly Python's.
+- CPA's flash 17.4 ms, PSRK's 739 µs.
+- Agreement: FeOS's PC-SAFT β is reflux's to 2.9e-10, its PR's to 2.7e-5
+  (its own Ωa and Ωb); teqp's ln φ is reflux's ∂F/∂nᵢ − ln Z to 8.9e-16 on
+  both; DWSIM's β to 3.5e-5 (PR), 3.4e-3 (LKP), 6.2e-3 (PC-SAFT), its own
+  constants (step 16).
+
+**Found** (for the owner): FeOS's PC-SAFT flash is 6.9 times faster than
+reflux's, and its envelope 3.4 times. reflux's PC-SAFT flash costs 17 times
+its PR flash on the same states, where F itself costs 12 times PR's, so
+most of the gap is F's cost, not the flash's; not profiled further.
+Carried forward: a faster PC-SAFT F.
+
+**Tests.** `benchmarks/m12_test.v`: every reflux answer solved again under
+tcc (β to 1e-9, the envelope's extrema to 1e-7, F to 1e-12) and the same
+before and after; the others' agreement as measured; each flash faster
+than DWSIM's; the committed report holds the section. 50 s under tcc.
+
+**Planted mistakes** (step 17): 6, 4 caught, 2 whose code went (an
+error's check where a failed case has no times or answers already).
+
+### 18. Release, docs and the review — done
 
 - v.mod and the package at 0.10.0, its CHANGELOG entry undated until the
   tag, every changed golden named;
@@ -1548,6 +2044,46 @@ criterion 12. Then `v run tools/benchmarks.vsh`.
 - the exit review, criterion by criterion, with the planted mistakes'
   count;
 - **the one full tcc check**, then `tools/python.vsh test`.
+
+**What was done.** v.mod and `python/pyproject.toml` at 0.10.0;
+`tools/golden.vsh` wrote the nineteen goldens again: the fifteen old ones
+moved only `format` (7 to 8) and `reflux` (0.9.0 to 0.10.0), and the four new
+ones carry 0.10.0. CHANGELOG's [0.10.0] entry, undated until the tag, names
+the four new goldens and the fifteen changed. The README (M12's list, the
+critical path, the layout), the roadmap (M12 done; C3, C4, C10, E5 and B7),
+and the exit review below. `tools/release.vsh` refuses for the tree, the
+branch and the undated entry alone.
+
+**The full check.** The first run stopped at `v fmt -verify`: eight files
+of steps 13 and 14 wrapped lines as fmt wouldn't (`capi/eos.v`,
+`envelope_command.v`, `flowsheet/eos_model.v`, `format8_test.v`,
+`report_test.v`, `table.v`, `main_test.v`, `thermo/pure_test.v`); `v fmt -w`
+changed only line breaks. The second ran 196 test files in 76 minutes (4,552 s): 191
+passed, and five failed and passed alone once fixed; fmt and vet passed,
+and the build and smoke runs passed by hand. The five, each a test that
+the bundle's own runs hadn't reached or that held an old premise:
+- `affected/affected_test.v`: its new module was `eos`, which step 12's
+  `components` now imports. It's `fresh` now, a name the tree lacks, and
+  the test asserts so.
+- `capi/database_test.v`: "no equation 6" (6 to 9 are the new models since
+  step 14): now 10, with the new list.
+- `capi/flowsheet_test.v`: fifteen goldens, now nineteen, each through the
+  C API as the V API's (Python's test already counted nineteen).
+- `columns/chemsep_examples_test.v`: Seader's 15-30, refused since M7, now
+  solves on both settings, by step 15's flash changes (its start's trial
+  with no state, then PH's start below phenol's floor; every stage is at
+  382–400 K, inside the range). On K values alone ChemSep's answer to the
+  default bounds (1e-6 K, 1e-8 in x and y); on its own settings 0.136 K,
+  4.4e-3 and 9.7e-4, held as numbers that can't grow, like 11-6's 0.206 K.
+- `components/m12_published_test.v`: a bound written from its printed four
+  figures, 1.000e-01, where the value is 0.100002: rounded up to two
+  figures, as the others are, 0.11. No other bound sits on its value (each
+  printed value checked against its bound by script).
+
+**The Python tests.** `tools/python.vsh test` (34 minutes, the library's
+gcc build included): 257 of 258 passed. `test_its_flowsheet_is_reference_toml`
+held a built flowsheet's format at 7, which step 13's builder writes as 8;
+held at 8, it passed alone.
 
 ## What the owner can give
 
@@ -1602,3 +2138,107 @@ they settle. Still not in hand:
 - **M7's seven columns by pseudo-arclength:** `numeric.continuation` makes
   it possible; it's M7's carried item, for later.
 - **`flash.uv` on cold liquids at or below 100 K** (M4's carried item).
+
+## Exit review
+
+Each criterion against what was built and measured, with the steps that
+hold it. Steps 0 to 17 are done; step 18 is this review, the docs, v0.10.0's
+entry and the full check. Amended on the way, each approved by the owner:
+D5, D6, D7 and D10 in step 0; D5 in step 5; D13 in steps 9 and 10; D3 in
+step 12 and D16 in step 14 (both flagged in their write-ups); criteria 3,
+4, 5, 7, 8 and 9 where their text says.
+
+1. **Lee–Kesler–Plöcker is Lee and Kesler's: met, but for enthalpies
+   against measurements** (steps 1, 5 and 16). Lee and Kesler's printed
+   tables of Z⁽⁰⁾, Z⁽¹⁾ and the departures to their printed digits (the
+   owner's PDF, `gen_m12_lk_tables.py`); each fluid's BWR equation and
+   Plöcker's mixtures against mpmath (`gen_m12_lkp.py`); DWSIM's LKP by
+   state, every difference explained (its one-sided kᵢⱼ, its ln φ that
+   isn't its G's derivative, its Vc: step 16); May et al.'s four methane
+   binaries' bubble points recorded (|ΔP|/P 2.1–9.4% at most, PR beside).
+   No measured light-hydrocarbon enthalpies were at hand: not covered.
+2. **Association is exact: met** (step 2). X and Aᵃˢˢᵒᶜ for 1A, 2B, 3B, 4C,
+   CR-1, ECR and solvation to 2.6e-14 of mpmath; F's derivatives exact by
+   hyper-duals, against mpmath's differences and teqp's.
+3. **CPA reproduces published results: met** (steps 3 and 16). F within
+   1.0e-13 of teqp's pure fluids and 5.5e-11 of its mixtures (as amended);
+   Kontogeorgis et al.'s parameters and kᵢⱼ from the papers; methanol–
+   n-hexane's binodal, n-hexane–water's mutual solubilities (ThermoML's and
+   Tsonopoulos and Wilson's), the methanol–water–n-hexane tie lines and
+   methanol–water's VLE at 1 atm recorded beside Part 2's reported
+   deviations.
+4. **PC-SAFT is Gross and Sadowski's: met, but for three of the paper's
+   AADs** (steps 0, 4, 5 and 16). mpmath 6.0e-14, teqp 5.2e-15, FeOS 7.2e-9
+   (its longer constants; on them 1.0e-13); the volume roots by scan, the
+   stable one at every state above the floor; six alkanes' Psat and
+   liquid densities against ThermoML recorded; DWSIM's package by state
+   (its k_B of 2006). Gross and Sadowski's own AADs for n-hexane, n-heptane
+   and n-octane weren't in the tables at hand, so those three stand alone.
+5. **Mixing rules are exact and do what they claim: met** (steps 6, 7 and
+   16). mpmath to 4.2e-14; thermo's PSRK to 2.6e-15 on its A₁; HV's limit
+   3.8e-10 of gᴱ, MHV's identity 9.9e-15, MHV2's error below MHV1's, WS's
+   B₂ 3.3e-13; CO₂ and methane in methanol by PSRK recorded.
+6. **Every new model is a model like any other: met** (steps 5, 6 and 15).
+   `eos/flash_test.v` and `mixing/flash_test.v`: the generic battery on
+   every model, every flash answering or refusing with why, each answer
+   checked from scratch, the sweeps' outcomes as limits (refusals 3 in the
+   eos sample, none in the mixing sample after step 15).
+7. **Critical points are critical: met** (steps 9 and 16). Heidemann and
+   Khalil's conditions checked from scratch on each point; each a limit of
+   its envelope; teqp's PR and PC-SAFT curves to 7.4e-13 in T; ThermoC's
+   on PR and PC-SAFT, every point within crit2's printed rounding but a
+   stretch of its own at constant T; each pure model's critical point; 100
+   measured binary critical points recorded. ThermoC's curves found two
+   points the scans missed near a fold, now found (step 16).
+8. **Envelopes trace through the critical point: met** (steps 10, 14 and
+   16). Michelsen's envelope through its critical point, extrema located
+   to 1e-10, each point checked and the metastable marked; the β lines
+   meet there; saturation lines to their critical points, Psat near Tc and
+   at 10 K answered (M10a's carried item); DWSIM's envelopes and ten
+   measured natural-gas envelopes recorded. LKP's envelope doesn't start for
+   two of Avila et al.'s gases, and some traces on those eleven-component
+   gases end short: recorded, carried forward.
+9. **Binary diagrams find their azeotropes: met** (steps 11 and 16).
+   P–x–y and T–x–y traced; each azeotrope finished by `azeotrope_t` or
+   `azeotrope_p` and checked from scratch; four measured azeotropes at
+   1 atm on NRTL, UNIFAC and PSRK within 0.83 K and 0.036 in x.
+10. **The carried-forward flash converges: met** (step 15).
+    Water–1-butanol's PH flash at 41 H across 366 to 366.5 K, 33 of them in
+    the jump at the heteroazeotrope, all answered and checked from scratch.
+11. **Files, reports, the command line and Python: met** (steps 13 and 14).
+    Format 8, formats 1 to 7 as before; report format 8's `model.eos`;
+    `reflux envelope` as text and JSON; the C API within ABI 2, no old
+    function changed (`reflux_psat` answers more, D16 as amended); Python's
+    fluids and arrays bit for bit with the V API; the exit script
+    `python/examples/envelopes.py`.
+12. **Speed is measured: met** (step 17). Each model's PT flash faster than
+    DWSIM's same package (PR 1.6×, LKP 5.9×, PC-SAFT 140×) and each envelope
+    110× to 490×; FeOS's PC-SAFT flash is 6.9× reflux's (carried forward).
+13. **The checks: met.** `check.vsh` runs the tree's own paths (step 0);
+    `tools/affected.vsh` ran inside every bundle; the one local full tcc
+    check: 196 test files in 76 minutes (4,552 s), 191 passed, five stale
+    tests fixed and passed alone (step 18's write-up); fmt and vet passed,
+    build and smoke by hand.
+14. **The docs: met; CI and the release at the PR.** README, the roadmap,
+    design.md, the flowsheet, report and data formats, `capi/reflux.h`,
+    `docs/python.md`, `testdata/README.md`, data-quality.md and the V notes
+    are updated; v0.10.0's entry is written, undated until the tag (D18).
+
+**Planted mistakes, steps 0 to 17:** 658. 512 caught by the tests as
+written, 91 after tests were added, 11 whose code went, 42 explained in
+their steps. Step 13's write-up accounts for 52 of its 54; the other two
+weren't recorded.
+
+**Carried forward:**
+- a faster PC-SAFT F (FeOS's flash 6.9× reflux's, step 17);
+- LKP's envelope start for heavy traces, and envelope traces on
+  eleven-component gases that end short (step 16);
+- `flash.tvf` at its rounding floor (DWSIM's methane–ethane bubble point on
+  rounded PR, step 16);
+- measured LKP enthalpies, and Gross and Sadowski's AADs for three alkanes;
+- reports to DWSIM (LKP's kᵢⱼ and ln φ, k_B, its envelopes), teqp (LKP's
+  d₁), ThermoC (its constant-T stretch and PC-SAFT hang) and V (`x = f() or
+  { none }`);
+- from "Not in M12": polar PC-SAFT, electrolytes, three-phase envelopes,
+  fitting the new models' parameters, M7's columns by continuation, and
+  `flash.uv` at or below 100 K.

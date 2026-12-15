@@ -464,6 +464,35 @@ pub fn locate(mut c Curve, a Point, b Point, g Event, params Params) !Point {
 	}
 }
 
+// between is the point a fraction u of the way from a to b, consecutive
+// points of a trace: the Hermite polynomial there, corrected with the
+// variable that changes most between a and b held at the polynomial's
+// value, its tangent oriented as a's. It looks inside a step, where an
+// event may change sign twice between points of the same sign.
+pub fn between(mut c Curve, a Point, b Point, u f64, params Params) !Point {
+	check(params)!
+	if !(u > 0.0 && u < 1.0) {
+		return fail('u = ${u} is not inside (0, 1)')
+	}
+	if a.x.len != b.x.len || a.tangent.len != a.x.len || b.tangent.len != b.x.len {
+		return fail('the two points have different numbers of unknowns')
+	}
+	mut k := 0
+	for j in 0 .. a.x.len {
+		if math.abs(b.x[j] - a.x[j]) > math.abs(b.x[k] - a.x[k]) {
+			k = j
+		}
+	}
+	x0 := hermite(a, b, u)
+	p := corrected(mut c, x0, k, x0[k], params)!
+	t := if dot(p.tangent, a.tangent) < 0.0 { p.tangent.map(-it) } else { p.tangent }
+	return Point{
+		...p
+		tangent: t
+		s:       a.s + distance(a.x, p.x)
+	}
+}
+
 // at_variable is the point between consecutive points a and b whose kth
 // variable is v: corrected from the Hermite polynomial there, found by
 // bisection in u (the variable being monotone between close points), its

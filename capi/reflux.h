@@ -53,6 +53,20 @@
 #define REFLUX_PR 3
 #define REFLUX_IAPWS95 4 /* water alone, by IAPWS-95 (M5a): no alpha, no kij */
 #define REFLUX_IF97 5    /* water alone, by IAPWS-IF97 (M5b): no alpha, no kij */
+#define REFLUX_LKP 6     /* Lee–Kesler–Plöcker (M12): no F(T, V, n) */
+#define REFLUX_CPA 7     /* CPA, SRK with association (M12) */
+#define REFLUX_PCSAFT 8  /* PC-SAFT (M12) */
+#define REFLUX_PSRK 9    /* PSRK: SRK mixed by UNIFAC on PSRK's table (M12) */
+
+/* A cubic's EoS/Gᴱ mixing rule (M12), for reflux_fluid_ge_cubic. */
+#define REFLUX_HV 0   /* Huron–Vidal */
+#define REFLUX_MHV1 1 /* modified Huron–Vidal, first order */
+#define REFLUX_MHV2 2 /* second order */
+#define REFLUX_WS 3   /* Wong–Sandler */
+
+/* A binary diagram (M12), for reflux_binary_diagram. */
+#define REFLUX_PXY 0 /* P–x–y at a temperature */
+#define REFLUX_TXY 1 /* T–x–y at a pressure */
 
 /* A γ–φ fluid's liquid, an activity model (M6), for reflux_fluid_gamma_phi. */
 #define REFLUX_NRTL 0
@@ -172,7 +186,14 @@ int32_t reflux_compound(int64_t db, char *query, char *buf, int32_t len, int32_t
    names), with alpha REFLUX_ALPHA_EQUATION, kij 0 and no overrides; their H
    and S are on the formation basis, as a cubic's (M5a's D6). Every call
    below takes them, but the TV and UV flashes IF97, which has no F(T, V, n):
-   its vapour pressure is its own line's, region 4's. */
+   its vapour pressure is its own line's, region 4's.
+   REFLUX_LKP, REFLUX_CPA, REFLUX_PCSAFT and REFLUX_PSRK (M12, new in ABI 2)
+   build each compound from data/parameters/, as a flowsheet file's
+   `equation` does (docs/flowsheet-format.md), with alpha
+   REFLUX_ALPHA_EQUATION and kij 1, their parameter file's pairs; an
+   override sets a pair's kᵢⱼ, as [[model.eos_pairs]]' k, but PSRK's, whose
+   pairs are its groups'. LKP has no F(T, V, n): the TV and UV flashes,
+   reflux_psat and reflux_critical_points refuse it. */
 int32_t reflux_fluid_new(int64_t db, int32_t equation, char **names, int32_t nc, int32_t alpha,
                          int32_t kij, char **pair_a, char **pair_b, double *pair_k,
                          int32_t n_overrides, int64_t *fluid, char *err, int32_t err_len);
@@ -203,6 +224,22 @@ int32_t reflux_fluid_gamma_phi(int64_t db, int32_t liquid, char **names, int32_t
                                int32_t n_henry, int32_t ideal, char **pair_a, char **pair_b,
                                char **pair_values, int32_t n_pairs, int64_t *fluid, char *err,
                                int32_t err_len);
+
+/* reflux_fluid_ge_cubic builds a cubic with an EoS/Gᴱ mixing rule (M12), as a
+   flowsheet file's [model] with `mixing` builds one:
+   - equation is the cubic, REFLUX_VDW to REFLUX_PR, alpha as for
+     reflux_fluid_new;
+   - rule is REFLUX_HV, REFLUX_MHV1, REFLUX_MHV2 or REFLUX_WS;
+   - liquid is the activity model whose Gᴱ it mixes a by, its pairs ChemSep's
+     bank's but the n_pairs given, and ideal, as for reflux_fluid_gamma_phi;
+   - the n_ws pairs ws_a[k] and ws_b[k] get Wong–Sandler's kᵢⱼ ws_k[k]
+     (REFLUX_WS only; 0 by default).
+   New in ABI 2. */
+int32_t reflux_fluid_ge_cubic(int64_t db, int32_t equation, int32_t rule, int32_t liquid,
+                              char **names, int32_t nc, int32_t alpha, int32_t ideal,
+                              char **pair_a, char **pair_b, char **pair_values, int32_t n_pairs,
+                              char **ws_a, char **ws_b, double *ws_k, int32_t n_ws,
+                              int64_t *fluid, char *err, int32_t err_len);
 
 /* reflux_fluid_setup writes how a fluid was built, as TOML: the equation, the
    kij bank's file, then each compound's CAS number, name, Tc (K), Pc (Pa),
@@ -254,9 +291,13 @@ int32_t reflux_props(int64_t fluid, int32_t root, int64_t n, double *t, int64_t 
    compound is the fluid's component'th, counting from 0, and its vapour
    pressure is the fluid's equation and alpha for it alone, where its liquid
    and vapour fugacities are equal, or IF97's own saturation line, region
-   4's. A temperature at or above its Tc is REFLUX_POINT_SUPERCRITICAL, and
-   one that isn't finite and above zero, or below IF97's line,
-   REFLUX_POINT_BAD_INPUT. A γ–φ fluid is REFLUX_DATA_ERROR. */
+   4's. Since M12 (step 14), CPA's, PC-SAFT's and a mixing rule's compound
+   is the fluid's model with the others absent, and where successive
+   substitution fails, near Tc, Newton on both volumes from the model's
+   critical point answers. A temperature at or above its Tc is
+   REFLUX_POINT_SUPERCRITICAL, and one that isn't finite and above zero, or
+   below IF97's line, REFLUX_POINT_BAD_INPUT. A γ–φ fluid and LKP's, with no
+   F(T, V, n), are REFLUX_DATA_ERROR. */
 int32_t reflux_psat(int64_t fluid, int32_t component, int64_t n, double *t, double *out,
                     int32_t *status, char *err, int32_t err_len);
 
@@ -516,5 +557,34 @@ int32_t reflux_flowsheet_optimize(int64_t flowsheet, char *name, int32_t workers
    refuses is REFLUX_FLOWSHEET_ERROR, its failure report to buf. */
 int32_t reflux_fit(int64_t db, char *text, char *dir, char *file, char *name, char *buf,
                    int32_t len, int32_t *needed, char *err, int32_t err_len);
+
+/* ---- Envelopes and critical points (M12) ----
+
+   Each writes JSON into buf, as reflux_fluid_setup writes its TOML (the room
+   it takes in *needed, or REFLUX_TOO_SMALL): the objects of `reflux
+   envelope`'s report (docs/report-format.md, "The envelope report"), every
+   number SI. New in ABI 2. */
+
+/* reflux_envelope traces the fluid's line of vapour fraction beta (1 for the
+   dew points, through the critical point to the bubble points) at the nc
+   amounts z, normalised by their sum, from p_start (Pa) back to below it:
+   { points, criticals, cricondenbar, cricondentherm, ended, complete }. A
+   compound z lacks is left out of the trace, its fractions 0. */
+int32_t reflux_envelope(int64_t fluid, double *z, double beta, double p_start, char *buf,
+                        int32_t len, int32_t *needed, char *err, int32_t err_len);
+
+/* reflux_critical_points finds the critical points of the nc amounts z, each
+   above 0, by Heidemann and Khalil's criteria on the fluid's F(T, V, n):
+   { critical_points: [{ t, p, v, stable }] }. A fluid without F(T, V, n),
+   LKP's, IF97's or a γ–φ fluid's, is REFLUX_DATA_ERROR. */
+int32_t reflux_critical_points(int64_t fluid, double *z, char *buf, int32_t len, int32_t *needed,
+                               char *err, int32_t err_len);
+
+/* reflux_binary_diagram traces the fluid's compounds a and b (from 0), the
+   others absent: kind REFLUX_PXY at the temperature at (K), or REFLUX_TXY at
+   the pressure at (Pa): { components, kind, at, branches, azeotropes,
+   notes }, x and y a's. */
+int32_t reflux_binary_diagram(int64_t fluid, int32_t a, int32_t b, int32_t kind, double at,
+                              char *buf, int32_t len, int32_t *needed, char *err, int32_t err_len);
 
 #endif

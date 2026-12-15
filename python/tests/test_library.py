@@ -60,6 +60,12 @@ def test_the_codes_are_the_headers():
     for name, code in _native.LIQUIDS.items():
         want[name.replace("-", "_")] = code
     want["IDEAL_GAS"] = _native.IDEAL_GAS
+    # M12's equations of state, its EoS/Gᴱ rules and binary diagrams' kinds.
+    for name, code in _native.EOS.items():
+        want[name.replace("-", "")] = code
+    for name, code in _native.RULES.items():
+        want[name] = code
+    want["PXY"], want["TXY"] = _native.PXY, _native.TXY
     for status in reflux.Status:
         want[f"POINT_{status.name}"] = status.value
     for phase in reflux.Phase:

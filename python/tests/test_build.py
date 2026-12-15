@@ -16,11 +16,11 @@ from support import FLOWSHEETS, ROOT, built, goldens
 
 @pytest.mark.parametrize("path", goldens(), ids=lambda p: p.stem)
 def test_every_golden_built_in_python_is_the_file(path):
-    # Criterion 2: the text it writes is format 7, loads, and its cold solve
+    # Criterion 2: the text it writes is format 8 (M12), loads, and its cold solve
     # is the file's, byte for byte (neither names a file).
     fs = built(path)
     text = fs.to_toml()
-    assert text.startswith("format = 7\n")
+    assert text.startswith("format = 8\n")
     again = reflux.read_text(text, dir=path.parent)
     assert again.to_toml() == text
     want = reflux.read_text(path.read_text(encoding="utf-8"), dir=path.parent).solve(warm=False)

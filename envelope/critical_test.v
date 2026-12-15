@@ -243,7 +243,9 @@ fn test_more_than_one_critical_point() {
 	// critical point at their two compositions, two at half, 43 K apart at
 	// 178 and 145 bar. (A third, at 210 K and 9,300 bar, 1.05 covolumes, is
 	// on a branch the scans' branches only cross near the covolume: a trace
-	// passes onto it or not by its steps, so it isn't held.)
+	// passes onto it or not by its steps, so it may be found or not; step
+	// 16's look inside the steps beside C's least |C| finds it here. Where
+	// it's found it's that point, and meets the conditions as the others.)
 	ch4 := thermo.Component{
 		name:  'methane'
 		tc:    190.564
@@ -265,7 +267,13 @@ fn test_more_than_one_critical_point() {
 		0.5:    2
 	} {
 		cs := envelope.critical_points(m, [1.0 - x, x])!
-		assert cs.len == count, 'H₂S ${x}: ${cs.len}'
+		mut held := cs.clone()
+		if x == 0.5 && cs.len == 3 {
+			// the third, the covolume's: the lowest T, at thousands of bar
+			assert math.abs(cs[0].t - 210.0) <= 1.0 && cs[0].p >= 9.2e8 && cs[0].p <= 9.4e8, '${cs[0]}'
+			held = cs[1..].clone()
+		}
+		assert held.len == count, 'H₂S ${x}: ${cs.map('${it.t} K ${it.p} Pa')}'
 		for c in cs {
 			det, second, third := conditions(m, c.t, c.v, c.z)!
 			assert math.abs(det) <= 1e-9, '${det}'

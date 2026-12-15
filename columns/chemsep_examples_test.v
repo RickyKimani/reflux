@@ -387,6 +387,12 @@ const held = {
 	'Seader_Ex_11_6_Homogeneous_Azeotropic_Distillation.sep': {
 		false: Bound{0.206, 9.3e-3, 7.3e-3}
 	}
+	// Solved since M12's step 15 (a trial with no state taken as absent; PH's
+	// start below a correlation's floor), refused before: on K values alone
+	// ChemSep's answer to `same`, on its own settings this.
+	'Seader_Ex_15-30.sep':                                    {
+		false: Bound{0.137, 4.38e-3, 9.72e-4}
+	}
 	'Wankat_Ex_4-3_Binary_Distillation.sep':                  {
 		false: Bound{1.86e-2, 1.56e-3, 7e-4}
 	}
@@ -406,9 +412,8 @@ const held = {
 
 // refused are the examples reflux doesn't solve, each with the reason its
 // error must give ('' for any), on K values alone (true) or its own settings.
-// - Phenol's vapour pressure is fitted from 310.45 K, and C6-Phenol's and
-//   Seader's 15-30's feeds are colder (15-30's start's feed flash on K
-//   values alone fails there too, behind the vapour's fallback).
+// - Phenol's vapour pressure is fitted from 310.45 K, and C6-Phenol's feeds
+//   are colder.
 // - Seader's 15-9EX on K values alone: a bubble point in the start, on the
 //   constant-molar-overflow test model, whose ∂ln φ/∂T is the overflow's
 //   λ/RT², not the model's, so Newton converges slowly and stops at 2.3e-10.
@@ -420,10 +425,6 @@ const held = {
 const refused = {
 	'C6-Phenol.sep':                {
 		true:  "Phenol's vapour pressure is fitted from"
-		false: "Phenol's vapour pressure is fitted from"
-	}
-	'Seader_Ex_15-30.sep':          {
-		true:  'feed feed2l has no state'
 		false: "Phenol's vapour pressure is fitted from"
 	}
 	'Seader_Ex_15-9EX.sep':         {

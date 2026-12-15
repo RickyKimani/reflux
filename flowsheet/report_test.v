@@ -180,7 +180,7 @@ fn test_the_json_reads_back_as_the_report() {
 
 fn test_the_json_is_laid_out_a_value_to_a_line() {
 	_, _, r := solved(cases['reference'].text)!
-	assert r.json().starts_with('{\n  "format": 7,\n  "reflux": "')
+	assert r.json().starts_with('{\n  "format": ${flowsheet.report_format},\n  "reflux": "')
 	assert r.json().contains('\n      "molar_flows": [\n        70,\n        10,\n')
 	assert r.json().ends_with('\n}\n')
 }
@@ -190,7 +190,7 @@ fn test_the_json_is_the_solution() {
 		types := sheet.types
 		l, sol, r := solved(sheet.text)!
 		j := parse(r.json())
-		assert j['format']!.int() == 7 && j['status']!.str() == 'solved'
+		assert j['format']!.int() == flowsheet.report_format && j['status']!.str() == 'solved'
 		assert j['reflux']!.str() == flowsheet.version()
 		assert j['error']! is json2.Null
 		// The components, from the database itself.
@@ -529,8 +529,9 @@ fn test_the_json_is_as_documented() {
 	assert j['balance']!.as_map().keys() == doc['balance']
 	assert j['worst_unit']!.as_map().keys() == doc['worst_unit']
 	// How the fluid was built (format 4): an equation of state's kᵢⱼ here.
+	// model.eos is left out but for M12's models (format 8).
 	model := j['model']!.as_map()
-	assert model.keys() == doc['model']
+	assert model.keys() == doc['model'].filter(it != 'eos')
 	assert list(model['pairs']!)[0].keys() == doc['model.pairs[]']
 	// How each phase's transport is had (format 5): the pairs' G as
 	// model.pairs[] are.
@@ -549,6 +550,14 @@ until = "gas.F = 60 mol/s"
 	_, _, rs := solved(text)!
 	js := parse(rs.json())
 	assert list(js['specs']!)[0].keys() == doc['specs[]']
+	// One of M12's models (format 8): CPA, with a pair of the papers'.
+	_, _, rc := solved(read_flowsheet('cpa_decanter.toml'))!
+	cm := parse(rc.json())['model']!.as_map()
+	assert cm.keys() == doc['model']
+	e := cm['eos']!.as_map()
+	assert e.keys() == doc['model.eos']
+	assert list(e['components']!)[0].keys() == doc['model.eos.components[]']
+	assert list(e['pairs']!)[0].keys() == doc['model.pairs[]']
 	load('format = 2') or {
 		f := parse(flowsheet.load_failure(err).json())
 		assert f.keys() == doc['']
@@ -559,8 +568,9 @@ until = "gas.F = 60 mol/s"
 		// reactors/flowsheet_test.v, and a column's with a column's, in
 		// columns/flowsheet_test.v.
 		assert all == ['', 'balance', 'blocks[]', 'components[]', 'crossings[]', 'error', 'model',
-			'model.pairs[]', 'model.transport', 'model.transport.methods[]', 'models[]', 'solver',
-			'specs[]', 'streams[]', 'streams[].phases[]', 'units[]', 'units[].balance', 'units[].column',
+			'model.eos', 'model.eos.components[]', 'model.pairs[]', 'model.transport',
+			'model.transport.methods[]', 'models[]', 'solver', 'specs[]', 'streams[]',
+			'streams[].phases[]', 'units[]', 'units[].balance', 'units[].column',
 			'units[].column.specs[]', 'units[].column.stages[]', 'units[].energy[]', 'units[].exchanger',
 			'units[].exchanger.curves[]', 'units[].profile[]', 'units[].shortcut', 'worst_unit']
 		return

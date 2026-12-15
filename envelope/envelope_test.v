@@ -370,6 +370,41 @@ fn test_pcsaft() {
 	assert math.abs(e.criticals[0].p / near.p - 1.0) <= 5e-9, '${e.criticals[0].p} ${near.p}'
 }
 
+// A crossing whose trace has a point within δ of it (M12 step 14): PC-SAFT's
+// five-component gas, Gross and Sadowski's parameters, has one 0.0009 past
+// it in ln K, from which Newton at −δ ran off to T = 2e-17 K, so it found
+// none. From that point's tangent it's 7.1e-9 from Heidemann and Khalil's
+// in T, as PR's is (7.3e-9).
+fn test_a_crossing_by_a_point_beside_it() {
+	db := components.open(components.data_root(), [])!
+	names := ['methane', 'ethane', 'propane', 'n-butane', 'n-pentane']
+	z0 := [0.8, 0.1, 0.05, 0.03, 0.02]
+	// In this order and with methane last: ln K's reference is methane's, so
+	// the extrapolation along the tangent is in its kth variable, k 0 or 4.
+	for order in [[0, 1, 2, 3, 4], [1, 2, 3, 4, 0]] {
+		gas := order.map(db.find(names[it])!.ids.cas)
+		z := order.map(z0[it])
+		f := db.pcsaft(gas)!.fluid
+		m := f.helmholtz()!
+		e := envelope.envelope(f.model, z)!
+		assert e.complete, e.ended
+		hk := envelope.critical_points(m, z)!
+		assert e.criticals.len == 1 && hk.len == 1, '${order}: ${e.criticals} ${hk}'
+		assert math.abs(e.criticals[0].t / hk[0].t - 1.0) <= 5e-8, '${order}: ${e.criticals[0].t} ${hk[0].t}'
+		assert math.abs(e.criticals[0].p / hk[0].p - 1.0) <= 5e-8, '${order}: ${e.criticals[0].p} ${hk[0].p}'
+		// The bubble line (M12 step 15): its start's stability test met a
+		// trial phase at 113.56 K with no volume root, and refused; that
+		// trial is now absent. It crosses the same critical point, measured
+		// 4.3e-7 and 5.6e-7 from Heidemann and Khalil's in T, 9.5e-7 and
+		// 1.3e-6 in P, by its crossing's interpolation from the liquid side.
+		b := envelope.envelope(f.model, z, beta: 0.0)!
+		assert b.complete, b.ended
+		assert b.criticals.len == 1, '${order}: ${b.criticals}'
+		assert math.abs(b.criticals[0].t / hk[0].t - 1.0) <= 1e-6, '${order}: ${b.criticals[0].t} ${hk[0].t}'
+		assert math.abs(b.criticals[0].p / hk[0].p - 1.0) <= 2e-6, '${order}: ${b.criticals[0].p} ${hk[0].p}'
+	}
+}
+
 fn test_refusals() {
 	m := thermo.by_roots(pr(['methane', 'ethane'])!)
 	for z, why in {

@@ -24,6 +24,7 @@ import ctypes
 from ._native import (ABI_VERSION, BadArgument, BadHandle, Busy, DataError, FlowsheetError,
                       NotFound, RefluxError, check, lib)
 from .database import Database, data_root
+from .envelopes import Azeotrope, BinaryDiagram, Branch, CriticalPoint, Envelope
 from .flowsheet import Flowsheet, LoadError, SolveError, fit, read, read_text
 from .fluid import Fluid
 from .points import (FlashResult, Phase, PhaseView, Properties, Saturation, Stability,
@@ -32,8 +33,9 @@ from .results import (FitResult, Input, OptimizeResult, PhaseArrays, Solution, S
                       StudyResult)
 from .units import Inlet, InletPhase, Outcome, Outlet, Unit
 
-__all__ = ["ABI_VERSION", "BadArgument", "BadHandle", "Busy", "DataError", "Database",
-           "FitResult", "FlashResult", "Flowsheet", "FlowsheetError", "Fluid", "Inlet",
+__all__ = ["ABI_VERSION", "Azeotrope", "BadArgument", "BadHandle", "BinaryDiagram", "Branch",
+           "Busy", "CriticalPoint", "DataError", "Database", "Envelope", "FitResult",
+           "FlashResult", "Flowsheet", "FlowsheetError", "Fluid", "Inlet",
            "InletPhase", "Input", "LoadError", "NotFound", "OptimizeResult", "Outcome", "Outlet",
            "Phase", "PhaseArrays", "PhaseView", "Properties", "RefluxError", "Saturation",
            "Solution", "SolveError", "Stability", "Status", "Stream", "Streams", "StudyResult",

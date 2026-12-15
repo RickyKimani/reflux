@@ -444,3 +444,74 @@ fn test_a_step_grows_at_most_twofold() {
 		assert after <= 2.0 * before * (1.0 + 1e-7), '${i}: ${after / before}'
 	}
 }
+
+// between looks inside a step: a point on the circle at each fraction of
+// a step, s and its tangent as the trace's, and a value crossed twice
+// inside one step (y = 0.995 near the top, both crossings 0.2 apart in x
+// within a step 0.1 long or more) found between points both above it.
+fn test_between_points_of_a_step() {
+	mut c := Circle{}
+	tr := continuation.trace(mut c, [1.0, 0.0], 1, true)!
+	mut worst := 0.0
+	for i in 1 .. tr.points.len {
+		a, b := tr.points[i - 1], tr.points[i]
+		for k in 1 .. 8 {
+			p := continuation.between(mut c, a, b, f64(k) / 8.0)!
+			// on the circle to Newton's tolerance
+			worst = math.max(worst, math.abs(p.x[0] * p.x[0] + p.x[1] * p.x[1] - 1.0))
+			// the variable held is the one changing most across the step
+			held := if math.abs(b.x[1] - a.x[1]) > math.abs(b.x[0] - a.x[0]) { 1 } else { 0 }
+			assert p.spec == held, '${p.spec} ${held}'
+			// the tangent turns the trace's way, and s lies between
+			assert p.tangent[0] * a.tangent[0] + p.tangent[1] * a.tangent[1] > 0.0
+			assert p.s > a.s && p.s < b.s + 1e-12, '${a.s} ${p.s} ${b.s}'
+		}
+	}
+	assert worst <= 1e-10, '${worst}'
+	// the top's step: a line y = y0 just below the top meets the circle
+	// twice inside it; the trace's points both sides lie below it, and
+	// between's eighths find both crossings
+	for i in 1 .. tr.points.len {
+		a, b := tr.points[i - 1], tr.points[i]
+		if !((a.tangent[1] > 0.0) != (b.tangent[1] > 0.0)) || a.x[1] < 0.0 {
+			continue
+		}
+		top := math.max(a.x[1], b.x[1])
+		y0 := 0.5 * (top + 1.0)
+		assert a.x[1] < y0 && b.x[1] < y0
+		mut prev := a
+		mut crossings := 0
+		for k in 1 .. 9 {
+			p := if k < 8 { continuation.between(mut c, a, b, f64(k) / 8.0)! } else { b }
+			if (prev.x[1] > y0) != (p.x[1] > y0) {
+				q := continuation.locate(mut c, prev, p, Value{1, y0})!
+				assert math.abs(q.x[1] - y0) <= 1e-15
+				crossings++
+			}
+			prev = p
+		}
+		assert crossings == 2
+	}
+	// its refusals
+	for u in [0.0, 1.0, -0.5, math.nan()] {
+		if _ := continuation.between(mut c, tr.points[0], tr.points[1], u) {
+			assert false
+		} else {
+			assert err.msg().contains('inside (0, 1)')
+		}
+	}
+	short := continuation.Point{
+		x:       [1.0]
+		tangent: [1.0]
+	}
+	if _ := continuation.between(mut c, tr.points[0], short, 0.5) {
+		assert false
+	} else {
+		assert err.msg().contains('different numbers')
+	}
+	if _ := continuation.between(mut c, tr.points[0], tr.points[1], 0.5, step: 0.0) {
+		assert false
+	} else {
+		assert err.msg().contains('must be positive')
+	}
+}

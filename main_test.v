@@ -3,6 +3,7 @@ module main
 // The command line (D11, exit criterion 8): `reflux solve` writes its reports
 // and exits 0, a failure exits 1 with its report, and a wrong command exits 2.
 // tools/check.vsh runs the built program on the reference flowsheet too.
+import envelope
 import flowsheet
 import json2
 import math
@@ -51,7 +52,7 @@ fn test_solve_a_reactor() {
 	code, _, err := quiet(['solve', file, '--json', json_path])
 	assert code == 0 && err == '', err
 	r := decode(json_path)!
-	assert r.format == 7 && r.units.len == 1 && r.units[0].kind == 'pfr'
+	assert r.format == flowsheet.report_format && r.units.len == 1 && r.units[0].kind == 'pfr'
 	profile := r.units[0].profile or { panic('no profile') }
 	product := r.streams.filter(it.name == 'product')[0]
 	assert profile[0].volume == 0 && profile.last().volume == 1 && profile.last().length == 1
@@ -730,4 +731,109 @@ fn test_water_numbers_are_shown_to_seven_figures() {
 	} {
 		assert shown(x) == want, '${x}: ${shown(x)}'
 	}
+}
+
+const m12_dir = os.join_path(@VMODROOT, 'testdata', 'flowsheets')
+
+// `reflux envelope` (M12 step 13): a feed's envelope on the file's model,
+// the module's own answer point for point, its critical point placed on
+// the line, and LKP's critical point its envelope's (no F(T, V)).
+fn test_envelope_prints_a_stream_and_writes_its_json() {
+	file := os.join_path(m12_dir, 'lkp_gas.toml')
+	path := scratch('envelope.json')
+	code, out, err := quiet(['envelope', file, '--json', path])
+	assert code == 0 && err == '', err
+	j := json2.decode[json2.Any](os.read_file(path)!)!.as_map()
+	assert j['format']!.int() == 1 && j['stream']!.str() == 'gas' && j['model']!.str() == 'LKP'
+	l := flowsheet.load(file)!
+	z := [0.80, 0.08, 0.06, 0.04, 0.02]
+	env := envelope.envelope(l.fluid.model, z)!
+	points := j['points']!.as_array()
+	assert points.len == env.points.len && env.points.len > 50
+	for k, p in points {
+		q := p.as_map()
+		assert q['t']!.f64() == env.points[k].t && q['p']!.f64() == env.points[k].p
+	}
+	crit := j['criticals']!.as_array()
+	assert crit.len == 1 && env.criticals.len == 1
+	assert crit[0].as_map()['t']!.f64() == env.criticals[0].t
+	assert j['complete']!.bool() && j['critical_points']!.as_array().len == 0
+	assert j['critical_note']!.str().contains('LKP has no F(T, V)')
+	assert out.contains('critical point') && out.contains('cricondenbar: ')
+	// The critical point is placed between the two points that bracket it.
+	lines := out.split('\n')
+	at := lines.index(lines.filter(it.ends_with('critical point'))[0])
+	before, after := lines[at - 1].fields(), lines[at + 1].fields()
+	ct := env.criticals[0].t
+	assert (before[0].f64() - ct) * (after[0].f64() - ct) <= 0.0
+}
+
+// A stream that lacks one of the file's compounds is traced on the rest,
+// its absent compound 0 in every point.
+fn test_envelope_of_a_stream_lacking_a_compound() {
+	path := scratch('gas.json')
+	code, out, err := quiet(['envelope', os.join_path(m12_dir, 'psrk_absorber.toml'), '--stream',
+		'gas', '--json', path])
+	assert code == 0 && err == '', err
+	j := json2.decode[json2.Any](os.read_file(path)!)!.as_map()
+	for p in j['points']!.as_array() {
+		q := p.as_map()
+		assert q['liquid']!.as_array()[2].f64() == 0.0 && q['vapour']!.as_array()[2].f64() == 0.0
+	}
+	assert j['critical_note']!.str().contains('gas has none of methanol')
+	assert out.contains("the line's critical point: ")
+	// A stream of the solved flowsheet, by name.
+	code2, _, err2 := quiet(['envelope', os.join_path(m12_dir, 'psrk_absorber.toml'), '--stream',
+		'clean_gas'])
+	assert code2 == 0 && err2 == '', err2
+}
+
+// --binary: the module's diagram of two of the file's compounds, on the
+// file's own model with the third absent; acetone–methanol's
+// minimum-boiling azeotrope at 1 atm (measured near x 0.80, 328.4 K).
+fn test_envelope_binary_diagram() {
+	file := os.join_path(m12_dir, 'mhv2_nrtl.toml')
+	path := scratch('binary.json')
+	code, out, err := quiet(['envelope', file, '--binary', 'acetone', 'methanol', '--at', '1 atm',
+		'--json', path])
+	assert code == 0 && err == '', err
+	j := json2.decode[json2.Any](os.read_file(path)!)!.as_map()
+	assert j['kind']!.str() == 'txy' && j['at']!.f64() == 101325.0
+	l := flowsheet.load(file)!
+	d := envelope.txy(envelope.binary_of(l.fluid.model, 0, 1)!, 101325.0)!
+	az := j['azeotropes']!.as_array()
+	assert az.len == 1 && d.azeotropes.len == 1
+	a := az[0].as_map()
+	assert a['x']!.f64() == d.azeotropes[0].x && a['minimum_boiling']!.bool()
+	assert a['x']!.f64() > 0.75 && a['x']!.f64() < 0.85, '${a}'
+	assert out.contains('minimum-boiling azeotrope: x acetone 0.81')
+	code2, out2, err2 := quiet(['envelope', file, '--binary', 'acetone', 'water', '--at', '330 K'])
+	assert code2 == 0 && err2 == '', err2
+	assert out2.starts_with('acetone–water on SRK with MHV2: P–x–y at 330 K')
+}
+
+fn test_envelope_refusals() {
+	file := os.join_path(m12_dir, 'mhv2_nrtl.toml')
+	for args, want in {
+		'--binary acetone':                               '--binary needs two compounds'
+		'--binary acetone methanol':                      '--binary needs --at'
+		'--binary acetone acetone --at 1atm':             'not acetone twice'
+		'--binary acetone ethanol --at 1atm':             'ethanol is not one of the components'
+		'--binary acetone water --at 5kg':                '--at is a temperature or a pressure'
+		'--binary acetone water --at 1atm --stream feed': "--stream is an envelope's"
+		'--at 1atm':                                      "--at is --binary's"
+		'--stream nope':                                  'no stream nope'
+		'--jsn x':                                        'no option --jsn'
+		'--json':                                         '--json needs a value'
+	} {
+		code, out, err := quiet(['envelope', file, ...args.split(' ')])
+		assert code == 2 && out == '', args
+		assert err.contains(want), '${args}: ${err}'
+	}
+	code, _, err := quiet(['envelope'])
+	assert code == 2 && err.contains('no file')
+	code1, _, err1 := quiet(['envelope', scratch('missing.toml')])
+	assert code1 == 1 && err1.contains("it can't be read"), err1
+	code3, out3, _ := quiet(['envelope', 'help'])
+	assert code3 == 0 && out3.contains('reflux envelope FILE --binary A B')
 }

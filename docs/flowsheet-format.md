@@ -85,9 +85,10 @@ prefixes, and how a compound unit is written.
 
 Required: 1, 2 for a file with reactions or reactors, 3 for a file with
 specs, 4 for a file with an activity model, a decanter or IAPWS-95, 5
-for a file with IF97 or `[transport]`, 6 for a file with a column, or 7
+for a file with IF97 or `[transport]`, 6 for a file with a column, 7
 for a file with a `python` unit, a unit written in Python (M10b's D11), as
-the Python package writes every file. A later format will come with a way
+the Python package writes every file, or 8 for a file with one of M12's
+models: LKP, CPA, PC-SAFT, PSRK, or a cubic with an EoS/Gᴱ `mixing` rule. A later format will come with a way
 to migrate.
 
 ## `[components]`
@@ -173,6 +174,47 @@ Wilson's Λ_ab. UNIFAC takes none, its parameters being its groups'. A bank's
 pair is written in the same language in the report: NRTL's methanol–water
 is `tau_ab = "792.8020 K / (1.98721*T)"` for water with methanol, A₁₂ in
 cal/mol over DECHEMA's R, which the bank was fitted with.
+
+Or in format 8 one of M12's models (D16), each from its parameter file in
+the data root's `parameters/` ([data/parameters/NOTICE.md](../data/parameters/NOTICE.md)),
+each value with its source in the report:
+
+| `equation` | |
+|---|---|
+| `"LKP"` | Lee–Kesler–Plöcker, each compound's Tc, Pc and ω from its file, Plöcker's kᵢⱼ (1 for a pair his Table I lacks). A `PhaseModel`, with no F(T, V): TV and UV flashes refuse it. |
+| `"CPA"` | Cubic-plus-association (SRK with Wertheim's term), Kontogeorgis et al.'s parameters. A compound they don't give is refused. `rule`, `"CR-1"` or `"ECR"`, is the combining rule for two self-associating compounds: by default the one the file's pairs were fitted with, refused where they differ. |
+| `"PC-SAFT"` | Gross and Sadowski's parameters, else Esper et al.'s; a compound Esper fitted with a dipole is refused, as reflux's PC-SAFT has no polar term. |
+| `"PSRK"` | SRK with each compound's Mathias–Copeman constants (Soave's α where its file lacks them, noted), MHV1 and UNIFAC on PSRK's table. It takes no other key. |
+
+`[[model.eos_pairs]]` set a pair's parameters in place of the file's: `a`
+and `b`, and `k` (a kᵢⱼ; LKP's is on Tc), and for CPA and PC-SAFT a cross
+association, `epsilon` (εᵢⱼ, a temperature, ε/R) and `beta` (βᵢⱼ, or
+PC-SAFT's κᵢⱼ), each an expression in T:
+
+```toml
+[model]
+equation = "CPA"
+rule = "ECR"
+
+[[model.eos_pairs]]
+a = "water"
+b = "methanol"
+k = "-0.0315 + 1.83e-4*(T in K)"
+```
+
+Or a cubic with an EoS/Gᴱ rule (format 8, M12's D10): `equation`, a
+cubic's; `mixing`, `"HV"`, `"MHV1"`, `"MHV2"` or `"WS"` (Wong–Sandler);
+`liquid`, the activity model whose Gᴱ it takes, with `missing` and
+`[[model.pairs]]` as a γ–φ fluid's; `alpha` as above. The rule mixes a in
+place of kᵢⱼ, so `kij` and `kij_overrides` are refused; Wong–Sandler's own
+kᵢⱼ are `[[model.eos_pairs]]`' `k`, 0 for a pair not given.
+
+```toml
+[model]
+equation = "SRK"
+mixing = "MHV2"
+liquid = "NRTL"
+```
 
 ### `[model.NAME]` (format 6)
 
