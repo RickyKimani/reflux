@@ -4694,6 +4694,21 @@ data, and a queued one answers so without beginning. `--trace` is
 `flowsheet.Tracing`, the same watcher printing `Report.trace`'s rows as
 they're made.
 
+**The methods, and their twins.** `service.methods` lists every method the
+server knows, and only those are answered: a message naming another is
+MethodNotFound (a request) or dropped (a notification) before any arm sees
+it, so a method can't be added without the list. `docs/service.md` has a
+heading for each, and `ui/parity.json` a row: an action with its twin on
+the command line (a run's command, an edit's edited text), a read, or the
+protocol's. `parity_test.v` holds each pair to the same bytes (D19): a
+run's answer is `{"report": compact(J), …}` with J the command's `--json`
+on the same path, and an edit, applied to a copy of a golden, gives a
+document the service solves to the bytes `reflux solve` writes for the
+edited file. So the service has no state of its own that moves an answer:
+the flashes it keeps between checks, the last clean load, the worker's
+queue. `reflux kinetics check --json` came for this, the twin of
+`reflux/kinetics`, its writer shared.
+
 ## Performance
 
 These notes respond to the slow solves and slow sensitivity runs in DWSIM.

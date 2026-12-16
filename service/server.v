@@ -165,6 +165,14 @@ pub fn (mut s Server) handle(text string) {
 		s.out.send(error_response(id, code, err.msg()))
 		return
 	}
+	if m.method !in methods {
+		// Only what methods lists is answered, so a method can't be added
+		// without docs/service.md and the parity table knowing it (D19).
+		if m.is_request() {
+			s.out.send(error_response(m.id, method_not_found, 'no method ${m.method}${hint(m.method)}'))
+		}
+		return
+	}
 	if m.is_request() && m.method in run_methods {
 		s.enqueue(m)
 	} else if m.is_request() {
@@ -459,7 +467,9 @@ pub fn (s &Server) document(uri string) ?Document {
 	return s.docs[uri] or { return none }
 }
 
-const methods = ['initialize', 'shutdown', 'exit', 'initialized', 'textDocument/didOpen',
+// methods are every method the server knows, requests and notifications
+// (docs/service.md): the hints' list, and the parity table's (D19).
+pub const methods = ['initialize', 'shutdown', 'exit', 'initialized', 'textDocument/didOpen',
 	'textDocument/didChange', 'textDocument/didClose', '$/cancelRequest',
 	'textDocument/semanticTokens/full', 'textDocument/hover', 'textDocument/completion',
 	'textDocument/definition', 'textDocument/references', 'textDocument/documentSymbol',

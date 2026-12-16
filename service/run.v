@@ -357,7 +357,7 @@ fn answered(id string, report string, tables []string) string {
 
 // compact is a JSON text without the whitespace outside its strings: a
 // report as one line, for the lines framing, its numbers' text untouched.
-fn compact(json string) string {
+pub fn compact(json string) string {
 	mut out := []u8{cap: json.len}
 	mut in_string, mut escaped := false, false
 	for c in json.bytes() {

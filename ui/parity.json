@@ -1,0 +1,233 @@
+{
+  "format": 1,
+  "about": "M14's D19 and criterion 2: every action the application takes through reflux serve, and its twin on the command line or in Python. parity_test.v runs each pair: a run's service answer holds the command's --json with the whitespace outside its strings dropped, byte for byte; an edit's twin is its text, so the edited document solved by the service is the edited file solved by the command line. Every method docs/service.md lists, and every reflux/edit operation, is here: an action with its twin, a read, or the protocol's. A method or operation missing from this file fails the test. {file} is the flowsheet's path as the service names it, from its file:// URI.",
+  "actions": [
+    {
+      "action": "Solve, and Auto-solve",
+      "method": "reflux/solve",
+      "params": {},
+      "command": ["solve", "{file}"],
+      "python": "test_every_golden_flowsheets_report_is_the_command_lines",
+      "on": "goldens"
+    },
+    {
+      "action": "Run a study",
+      "method": "reflux/study",
+      "params": {"name": "temperature"},
+      "command": ["study", "{file}", "temperature"],
+      "python": "test_a_study_is_the_command_lines_on_any_number_of_workers",
+      "on": ["testdata/flowsheets/methanol_study.toml"]
+    },
+    {
+      "action": "Run an optimisation",
+      "method": "reflux/optimize",
+      "params": {"name": "best"},
+      "command": ["optimize", "{file}", "best"],
+      "python": "test_an_optimisation_is_the_command_lines",
+      "on": ["testdata/flowsheets/series.toml"]
+    },
+    {
+      "action": "Run an optimisation that finds no optimum",
+      "method": "reflux/optimize",
+      "params": {"name": "impossible"},
+      "command": ["optimize", "{file}", "impossible"],
+      "on": ["testdata/flowsheets/series.toml"]
+    },
+    {
+      "action": "Run a fit",
+      "method": "reflux/fit",
+      "params": {},
+      "command": ["fit", "{file}"],
+      "python": "test_a_fit_is_the_command_lines",
+      "on": ["testdata/m8_fit/ethylene.toml", "testdata/m8_fit/ethane_propane.toml"]
+    },
+    {
+      "action": "Run a fit by name",
+      "method": "reflux/fit",
+      "params": {"name": "rates"},
+      "command": ["fit", "{file}", "rates"],
+      "on": ["testdata/m8_fit/ethylene.toml"]
+    },
+    {
+      "action": "Plot a stream's phase envelope",
+      "method": "reflux/envelope",
+      "params": {},
+      "command": ["envelope", "{file}"],
+      "on": ["testdata/flowsheets/lkp_gas.toml"]
+    },
+    {
+      "action": "Plot a named stream's phase envelope",
+      "method": "reflux/envelope",
+      "params": {"stream": "gas"},
+      "command": ["envelope", "{file}", "--stream", "gas"],
+      "on": ["testdata/flowsheets/psrk_absorber.toml"]
+    },
+    {
+      "action": "Plot a binary's T–x–y",
+      "method": "reflux/binary",
+      "params": {"a": "acetone", "b": "methanol", "at": "1 atm"},
+      "command": ["envelope", "{file}", "--binary", "acetone", "methanol", "--at", "1 atm"],
+      "on": ["testdata/flowsheets/mhv2_nrtl.toml"]
+    },
+    {
+      "action": "Plot a binary's P–x–y",
+      "method": "reflux/binary",
+      "params": {"a": "acetone", "b": "water", "at": "330 K"},
+      "command": ["envelope", "{file}", "--binary", "acetone", "water", "--at", "330 K"],
+      "on": ["testdata/flowsheets/mhv2_nrtl.toml"]
+    },
+    {
+      "action": "Water at a state, by IAPWS-95",
+      "method": "reflux/water",
+      "params": {"a": "T=450degC", "b": "P=40bar"},
+      "command": ["water", "T=450degC", "P=40bar"],
+      "on": "none"
+    },
+    {
+      "action": "Water at a state, by IF97",
+      "method": "reflux/water",
+      "params": {"a": "P=1bar", "b": "x=0.5", "if97": true},
+      "command": ["water", "P=1bar", "x=0.5", "--if97"],
+      "on": "none"
+    },
+    {
+      "action": "Check a file's kinetics",
+      "method": "reflux/kinetics",
+      "params": {},
+      "command": ["kinetics", "check", "{file}"],
+      "on": ["testdata/kinetics/xu_froment.toml", "testdata/kinetics/dwsim_reforming.toml"]
+    },
+    {
+      "action": "Check a file's kinetics at a state",
+      "method": "reflux/kinetics",
+      "params": {"state": ["900 K", "15 bar", "CH4=0.2", "H2O=0.45", "H2=0.2", "CO=0.1", "CO2=0.05"]},
+      "command": ["kinetics", "check", "{file}", "900 K", "15 bar", "CH4=0.2", "H2O=0.45", "H2=0.2", "CO=0.1", "CO2=0.05"],
+      "on": ["testdata/kinetics/xu_froment.toml"]
+    },
+    {
+      "action": "Change a value in the inspector",
+      "method": "reflux/edit",
+      "operations": [{"op": "set", "key": ["unit", "cooler", "outlet_T"], "value": "240 K"}],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "on": ["testdata/flowsheets/reference.toml"]
+    },
+    {
+      "action": "Add a unit from the palette",
+      "method": "reflux/edit",
+      "operations": [{"op": "add", "table": ["unit", "warmer"], "values": {"type": "heater", "in": "flash gas", "out": "warm gas", "outlet_T": "300 K"}}],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "on": ["testdata/flowsheets/reference.toml"]
+    },
+    {
+      "action": "Delete a unit and bridge its streams",
+      "method": "reflux/edit",
+      "operations": [{"op": "remove", "key": ["unit", "valve"]}, {"op": "connect", "unit": "second", "port": "in", "stream": "on"}],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "on": ["testdata/flowsheets/reference.toml"]
+    },
+    {
+      "action": "Connect a port to a stream",
+      "method": "reflux/edit",
+      "operations": [{"op": "connect", "unit": "second", "port": "vapour", "stream": "light gas"}],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "on": ["testdata/flowsheets/reference.toml"]
+    },
+    {
+      "action": "Rename a unit",
+      "method": "reflux/edit",
+      "operations": [{"op": "rename", "kind": "unit", "from": "cooler", "to": "chiller"}],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "on": ["testdata/flowsheets/reference.toml"]
+    },
+    {
+      "action": "Rename a stream",
+      "method": "reflux/edit",
+      "operations": [{"op": "rename", "kind": "stream", "from": "let down", "to": "letdown"}],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "on": ["testdata/flowsheets/reference.toml"]
+    },
+    {
+      "action": "Move, flip and bend on the diagram",
+      "method": "reflux/edit",
+      "operations": [{"op": "move", "unit": "cooler", "at": [4, 2]}, {"op": "flip", "unit": "cooler", "flip": true}, {"op": "move", "stream": "feed", "at": [0, 2]}, {"op": "bends", "stream": "cold", "bends": [[6, 2], [6, 4]]}],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "on": ["testdata/flowsheets/reference.toml"]
+    },
+    {
+      "action": "Add a compound in Components",
+      "method": "reflux/edit",
+      "operations": [{"op": "compound", "add": "n-hexane", "at": 5}],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "on": ["testdata/flowsheets/reference.toml"]
+    },
+    {
+      "action": "Move a compound in Components",
+      "method": "reflux/edit",
+      "operations": [{"op": "compound", "move": "n-pentane", "to": 0}],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "on": ["testdata/flowsheets/reference.toml"]
+    },
+    {
+      "action": "Remove a compound and its uses",
+      "method": "reflux/edit",
+      "operations": [{"op": "compound", "remove": "n-pentane", "uses": true}],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "on": ["testdata/flowsheets/reference.toml"]
+    },
+    {
+      "action": "Set a kᵢⱼ by hand in Models",
+      "method": "reflux/edit",
+      "operations": [{"op": "pair", "list": "kij", "a": "methane", "b": "ethane", "values": {"k": 0.01}}],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "on": ["testdata/flowsheets/reference.toml"]
+    },
+    {
+      "action": "Change a model's family in Models",
+      "method": "reflux/edit",
+      "operations": [{"op": "set", "key": ["model", "equation"], "value": "SRK", "prune": true}],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "on": ["testdata/flowsheets/reference.toml"]
+    },
+    {
+      "action": "Set an activity model's pair in Models",
+      "method": "reflux/edit",
+      "operations": [{"op": "pair", "list": "pairs", "a": "water", "b": "methanol", "values": {"tau_ab": "3317.08 J/mol / (R*T)", "tau_ba": "-790.97 J/mol / (R*T)", "alpha": "0.3"}}],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "on": ["testdata/flowsheets/mhv2_nrtl.toml"]
+    }
+  ],
+  "reads": [
+    {"method": "textDocument/semanticTokens/full", "why": "the editor's colours: it changes nothing"},
+    {"method": "textDocument/hover", "why": "what a name or number is: it changes nothing"},
+    {"method": "textDocument/completion", "why": "what may be typed: its choice is a text edit, the editor's"},
+    {"method": "textDocument/definition", "why": "where a name is defined: it changes nothing"},
+    {"method": "textDocument/references", "why": "where a name is used: it changes nothing"},
+    {"method": "textDocument/documentSymbol", "why": "the model tree and the outline: it changes nothing"},
+    {"method": "reflux/compounds", "why": "the catalogue Components searches: adding one is the compound edit"},
+    {"method": "reflux/model", "why": "the model as the file's last load built it, for Models: a change is an edit"},
+    {"method": "reflux/reaction", "why": "an equation's balance and ΔH°, ΔG°, K as typed in Reactions: saving it is an edit"}
+  ],
+  "protocol": [
+    {"method": "initialize", "why": "the session: its position encoding and unit set"},
+    {"method": "initialized", "why": "the session"},
+    {"method": "shutdown", "why": "the session's end: every run asked for is answered first"},
+    {"method": "exit", "why": "the session's end"},
+    {"method": "textDocument/didOpen", "why": "the document's text: the file a script reads"},
+    {"method": "textDocument/didChange", "why": "the document's text: the file a script writes"},
+    {"method": "textDocument/didClose", "why": "the document's text"},
+    {"method": "$/cancelRequest", "why": "Stop: a script stops its own run, as Ctrl+C does the command's"}
+  ]
+}

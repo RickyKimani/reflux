@@ -30,7 +30,7 @@ fn session() (&Server, &Recorder) {
 }
 
 fn uri_of(name string) string {
-	return 'file:///' + os.join_path(sheets, name).replace('\\', '/')
+	return 'file:///' + os.join_path(sheets, name).replace('\\', '/').trim_left('/')
 }
 
 fn opened(mut s Server, name string, text string) string {

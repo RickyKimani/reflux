@@ -51,9 +51,14 @@ fn test_initialize_comes_first_and_once() {
 	before := ask(mut s, rec, '{"jsonrpc":"2.0","id":1,"method":"shutdown"}')
 	assert code_of(before) == server_not_initialized
 	assert (before['id'] or { json2.Any(0) }).int() == 1
+	// A method the server doesn't list is unknown even before initialize:
+	// only what methods lists is answered (D19, step 6).
+	unknown := ask(mut s, rec, '{"jsonrpc":"2.0","id":7,"method":"reflux/slove"}')
+	assert code_of(unknown) == method_not_found
+	assert message_of(unknown).contains('did you mean reflux/solve'), message_of(unknown)
 	// A notification before initialize is dropped, unanswered.
 	s.handle('{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{}}')
-	assert rec.messages.len == 1
+	assert rec.messages.len == 2
 	r := ask(mut s, rec, '{"jsonrpc":"2.0","id":"a","method":"initialize","params":{"capabilities":{"general":{"positionEncodings":["utf-16","utf-8"]}}}}')
 	assert (r['id'] or { json2.Any('') }).str() == 'a'
 	res := (r['result'] or { json2.Any(json2.null) }).as_map()

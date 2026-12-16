@@ -413,6 +413,30 @@ fn test_kinetics_check() {
 	assert code2 == 0
 	assert out2.contains("warning: k1 has 8.314 J/(mol*K), 5.564e-5 below R, the molar gas constant, N_A·k_B: write R unless the paper fitted with this number; at 900 K it moves reforming's rate by -0.17838% from what R gives")
 	assert out2.contains("warning: overall's rate isn't zero at the equilibrium this state reaches: on its fitted K it stops where Q/K is 0.20173 (ΔG/RT -1.6008), so a reactor on it heads for a different equilibrium")
+	// --json (M14 step 6, the service's twin): what it printed, as JSON.
+	path := scratch('kinetics.json')
+	for args in [with_state, dwsim_state] {
+		mut j_args := args.clone()
+		j_args << ['--json', path]
+		os.rm(path) or {}
+		c, printed, _ := quiet(j_args)
+		assert c == 0
+		j := json2.decode[json2.Any](os.read_file(path)!)!.as_map()
+		head := printed.trim_space().split_into_lines()
+		assert j['format']!.int() == 1 && j['file']!.str() == args[2]
+		found := j['findings']!.as_array()
+		assert head[0] == '${args[2]}: ${j['reactions']!.int()} reactions, ${j['rates']!.int()} rates, ${found.len} findings'
+		for k, f in found {
+			m := f.as_map()
+			assert head[k + 1] == '${m['severity']!.str()}: ${m['message']!.str()}', head[k + 1]
+		}
+	}
+	// The json file may be given as --json=FILE; without a file it's refused.
+	os.rm(path) or {}
+	c3, _, _ := quiet(['kinetics', 'check', file, '--json=${path}'])
+	assert c3 == 0 && os.exists(path)
+	c4, _, e4 := quiet(['kinetics', 'check', file, '--json'])
+	assert c4 == 2 && e4.contains('--json needs a file')
 }
 
 // `reflux kinetics explain` prints each rate and its factor table.

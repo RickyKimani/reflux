@@ -292,7 +292,8 @@ fn (mut s Server) operate(mut e Editing, op json2.Any) ! {
 	}
 }
 
-const operations = ['add', 'remove', 'set', 'rename', 'connect', 'move', 'flip', 'bends', 'compound',
+// operations are reflux/edit's, each in the parity table (D19).
+pub const operations = ['add', 'remove', 'set', 'rename', 'connect', 'move', 'flip', 'bends', 'compound',
 	'pair']
 
 fn suggest(name string, among []string) string {

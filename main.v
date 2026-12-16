@@ -4,7 +4,7 @@
 //     reflux study plant.toml [NAME] [--json study.json] [--csv study.csv] [--workers N]
 //     reflux optimize plant.toml [NAME] [--json optimum.json] [--csv iterations.csv] [--workers N]
 //     reflux fit reactions.toml [NAME] [--json fit.json] [--csv residuals.csv]
-//     reflux kinetics check FILE [T P NAME=y ...]
+//     reflux kinetics check FILE [T P NAME=y ...] [--json OUT]
 //     reflux kinetics explain FILE T P NAME=y ...
 //     reflux water SPEC SPEC [--if97] [--json OUT]
 //     reflux demo [T P]
@@ -38,7 +38,7 @@ const usage = 'usage:
       one fit: rate constants to rates, or kij or the pairs of an activity
       model to bubble points. It prints each with its 95% interval; --json
       and --csv write the fit and its residuals (docs/report-format.md).
-  reflux kinetics check FILE [T P NAME=y ...]
+  reflux kinetics check FILE [T P NAME=y ...] [--json OUT]
   reflux kinetics explain FILE T P NAME=y ...
       Check the reactions in a file, or explain its rates at a state:
       reflux kinetics help says more.

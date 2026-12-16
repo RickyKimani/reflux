@@ -652,6 +652,21 @@ outside its correlation's range) is left out.
 and per mole, or a wet state's liquid, vapour and mixture per kg and the
 mixture per mole, then σ and any notes.
 
+## The kinetics report
+
+`reflux kinetics check reactions.toml [T P NAME=y ...] --json check.json`
+writes what the check found (M14 step 6, the twin of the service's
+`reflux/kinetics`): a format of its own, format 1. A file that doesn't read
+writes nothing, and exits 1 with why.
+
+| Key | |
+|---|---|
+| `format` | 1. |
+| `reflux` | The version of reflux that wrote it. |
+| `file` | The file, as named. |
+| `reactions`, `rates` | How many reactions and rate laws it has. |
+| `findings` | Each finding, as printed: `severity` (`"note"` or `"warning"`), `reaction` (its index from 0, −1 for the set), `site` (its site's name, or empty), `message`. |
+
 ## The envelope report
 
 `reflux envelope plant.toml [--stream NAME] --json env.json` writes a

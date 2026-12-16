@@ -54,10 +54,11 @@ Keep this section current: update it whenever a step is committed.
     Linux's end-to-end driver and NSIS in Windows Sandbox. The vulpi
     probe is put off (the owner, 2026-12-15: vulpi is still an early
     adopter's release; a few weeks, `docs/deferred.md`).
-  - **Bundle B, steps 1–5, done and committed** (steps 0–4 on
-    2026-12-15, step 5 on 2026-12-16), with no full check yet (D20: at
-    B's end); each step's touched tests and planted mistakes passed,
-    write-ups in the plan. Step 6 is left, then the full tcc check.
+  - **Bundle B, steps 1–6, done and committed** (steps 0–4 on
+    2026-12-15, steps 5 and 6 on 2026-12-16); each step's touched tests
+    and planted mistakes passed, write-ups in the plan; its full tcc check
+    passed (D20: 213 test files, fmt, vet, build, smoke). Bundle C (steps
+    7–10, the application in `ui/`) is next.
     - Step 1: `reflux serve`, the `service` module (framing, JSON-RPC,
       documents, the session). Step 2: spans and diagnostics, each
       refusal at its bytes. Step 3: semantic tokens, hover, completion,
@@ -87,6 +88,16 @@ Keep this section current: update it whenever a step is committed.
     - CI on steps 0–4's push (run 49628300702) failed both gcc jobs:
       `[diagram]` had no Python builder method. `Flowsheet.diagram()`,
       committed with step 5; `tools/python.vsh test` passed (259).
+    - Step 6: `docs/service.md` (every method, error and operation);
+      `ui/parity.json` (27 actions, each run's twin its command's
+      `--json`, each edit's its edited text) and `parity_test.v` holding
+      each pair byte for byte; `service.methods` gates dispatch; `reflux
+      kinetics check --json` (for 0.11.0's CHANGELOG). Planted mistakes 29,
+      28 caught, 1 after a test was added. `kinetics explain` at a state
+      waits for step 8.
+    - CI on step 5's push (run 49669168396) failed both Ubuntu jobs:
+      `run_test.v` built `file:////home/…` from a Linux path. The
+      service was right; five tests' URIs fixed in step 6, checked in WSL.
 - **CI's Ubuntu tcc job is too slow** (2026-12-15): on PR #16's run it was
   cancelled at the 60-minute limit with no test failing (47 minutes on the
   push run). The owner merged without rerunning it and raised the limit to

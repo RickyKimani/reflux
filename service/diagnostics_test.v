@@ -227,7 +227,7 @@ fn open_message(uri string, text string) string {
 
 fn test_diagnostics_follow_the_text() {
 	mut s, rec := checking('["utf-16"]')
-	uri := 'file:///' + os.join_path(flowsheets, 'reference.toml').replace('\\', '/')
+	uri := 'file:///' + os.join_path(flowsheets, 'reference.toml').replace('\\', '/').trim_left('/')
 	text := read('reference.toml')
 	clean := published(mut s, rec, open_message(uri, text))
 	assert (clean['uri'] or { json2.Any('') }).str() == uri

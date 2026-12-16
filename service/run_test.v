@@ -36,7 +36,7 @@ fn session(units string) (&Server, &Recorder) {
 }
 
 fn uri_of(path string) string {
-	return 'file:///' + path.replace('\\', '/')
+	return 'file:///' + path.replace('\\', '/').trim_left('/')
 }
 
 fn opened(mut s Server, path string, text string) string {
@@ -313,6 +313,11 @@ fn test_a_fit_is_its_report() {
 	fits := flowsheet.load_fits_text(text, db: run_db, dir: os.dir(path))!
 	want := fit.run(fits, fits.fits[0]).report(path, fits)
 	assert same_json(res['report']!, want.json())
+	// A name the file hasn't is refused with the ones it has (step 6).
+	ask(mut s, 2, 'reflux/fit', doc_params(uri, ',"name":"kij"'))
+	e := answer_to(mut s, rec, 2)['error']!.as_map()
+	assert e['code']!.int() == invalid_params
+	assert e['message']!.str() == 'name: the file has no fit kij: it has rates', e['message']!.str()
 }
 
 // A report goes out as one line, for the lines framing: whitespace outside

@@ -1020,10 +1020,91 @@ session's unit set (D12).
   asks again before its first pass (a block with no tears makes one), so
   removing it changes no outcome; it's kept to skip the point's remake.
 
-### 6. Service documentation and parity
+### 6. Service documentation and parity — done
 
 `docs/service.md`, every method; `ui/parity.json` and its test for the
 service's side (D19). The full tcc check (D20).
+
+- **Built** (2026-12-16):
+  - `docs/service.md`: running it (`--lsp`), messages (framing, order,
+    positions, numbers), the nine error codes and when each comes, and
+    every method with its parameters and answer: the session's
+    (`initialize` with the unit sets' table, `initialized`, `shutdown`,
+    `exit`), the documents' (`didOpen`, `didChange`, `didClose`,
+    `publishDiagnostics`, `window/logMessage`), the editor's six, the
+    basis queries, `reflux/edit` with each of its ten operations, the
+    eight runs with their command-line twins, `reflux/progress` and
+    `$/cancelRequest`, and a closing table of every method, its kind and
+    its twin. Linked from the README.
+  - `ui/parity.json`: 27 actions (14 runs, 34 with their files and the
+    goldens; 13 edits, each a list of operations on a golden), 9 reads
+    and 8 protocol methods, each read and protocol method with why it
+    has no twin. A run's twin is its command (`{file}` the path the
+    service names from the URI), an edit's its text, and four runs name
+    the Python test that holds Python to the same command's bytes.
+  - `parity_test.v` (module `main`, 4 tests): every method in
+    `service.methods` has one row and every row's method is the
+    service's; every `reflux/…` method that isn't a basis query is an
+    action; every action has a command; every `reflux/edit` operation
+    has an action, and every operation an action names is one; every
+    method has `### ` and every operation `#### ` in `docs/service.md`.
+    Each run is asked of one session and its command run in process with
+    `--json`; the answer must begin `{"jsonrpc":"2.0","id":N,"result":
+    {"report":` + `service.compact(J)` + `,"tables":[`, byte for byte.
+    Each edit is made on a copy of its golden in a session of its own,
+    its LSP edits applied (UTF-8 positions), the document changed to the
+    result and the file written; the service's solve of the document must
+    be `reflux solve`'s of the file, byte for byte, and solved.
+  - `python/tests/test_parity.py`: each Python twin the table names is a
+    test in `test_command_line.py` (solve, study, optimisation, fit).
+  - `service.methods` is now the gate: a message naming a method it
+    doesn't list is MethodNotFound (a request, with the nearest name) or
+    dropped (a notification) before dispatch, so no method can be added
+    without the list, and so without its row and its heading.
+    `service.operations` and `service.compact` are public for the test.
+  - `reflux kinetics check --json FILE` (and `--json=FILE`), the twin of
+    `reflux/kinetics`: `kinetics_json`, the one writer both use; its
+    format in `report-format.md` ("The kinetics report"). For 0.11.0's
+    CHANGELOG entry.
+- **Tests:** `parity_test.v`, 4, 64 s under tcc (the 34 runs 24 s, the
+  13 edits 9 s); `main_test.v`'s kinetics check, its JSON line for line
+  what it prints on two files with a state, `--json=` and `--json`
+  without a file refused; `server_test.v`, a method not listed refused
+  even before `initialize`; `run_test.v`, a fit by a name the file
+  hasn't refused with the ones it has. The service's 10 test files,
+  `main_test.v` and `parity_test.v` all pass, and `test_parity.py` with the
+  library built.
+- **Found:** CI on step 5's push (run 49669168396) failed both Ubuntu
+  jobs on `run_test.v` alone: its `uri_of` made `file:////home/…` from
+  an absolute Linux path, read back as `//home/…`, so a report's `file`
+  differed. The service is right; the test's URI was wrong. Fixed there
+  and in the four service tests that build URIs so (harmless there: Linux
+  reads `//home` as `/home`, and they don't compare it), checked in WSL.
+  Every run, edit and Python twin agreed at the first run of the test:
+  the service keeps no state that moves an answer.
+- **For later in M14:** `kinetics explain` at a state, which D17 gives
+  the Reactions editor, has no method yet: step 8 adds it, with a
+  `--json` for `reflux kinetics explain` as its twin, and the gate and
+  this test will hold it to both. The application's own actions (open,
+  save, undo, a plot from a report) join the table in bundle C, and
+  step 15 runs it through the application.
+- **Bundle B's full tcc check** (D20, 2026-12-16): 213 test files, all
+  passed; fmt, vet, the build and the smoke runs passed. The session
+  running it ended at file 196 (none failed), so the 17 it hadn't reached
+  ran on their own (all passed; `eos/flash_test.v` 21 minutes of them),
+  and the build and smoke steps by hand, as `check.vsh` makes them.
+- **Planted mistakes** 29: 28 caught, 1 after a test was added (a fit's
+  `name` dropped, invisible with one fit a file: `run_test.v` now asks
+  for one the file hasn't). Three tests were written before the run for
+  mistakes foreseen: the gate before `initialize`, the table's
+  operations against the service's, the kinetics JSON against what's
+  printed. The rest: the method and operation lists shortened, the
+  kinetics JSON unwritten, cut, miscounted or mislabelled, `--json`'s
+  forms, the service's kinetics run naming another file or skipping the
+  state's check, a report not compacted, an envelope's stream dropped,
+  the state cache ignoring a new version, a full-text change ignored, an
+  edit's answer cut to one edit, and the table and `service.md` each
+  missing a row, a command, a heading, or naming the wrong file or IF97.
 
 ### 7. The shell, the layout and files
 

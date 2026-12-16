@@ -103,6 +103,9 @@ v run tools/python.vsh build   # the C API's library, for reflux from Python: do
   as M9 built it: LHHW and friends as checkable data, not text.
 - [docs/spike-python-ffi.md](docs/spike-python-ffi.md) is what we learned
   calling reflux from Python and NumPy, and the rules M10a follows.
+- [docs/service.md](docs/service.md) is `reflux serve`, the application's
+  engine and any editor's: every method, its parameters and answer, and its
+  twin on the command line, which `ui/parity.json` lists.
 - [docs/flowsheet-format.md](docs/flowsheet-format.md) is the flowsheet file
   format, and [docs/report-format.md](docs/report-format.md) the results
   `reflux solve`, `study`, `optimize` and `fit` write: JSON and CSV.
@@ -151,6 +154,8 @@ serve_command.v     reflux serve (M14): the service on stdin and stdout, and
 cpus_*.c.v          the processors, for a study's workers by default (M8)
 demo.v              reflux demo, on database components
 main_test.v         the command line, run in the test's own process
+parity_test.v       every action in ui/parity.json through the service and
+                    its twin on the command line, byte for byte (M14's D19)
 numeric/
   functions.v       what the solvers take: interfaces, not closures (V never
                     frees a closure)
@@ -608,6 +613,8 @@ python/             the Python package over the C API (M10a): reflux/
                     reference_flowsheet.py, M10b's, notebook-style, and
                     envelopes.py, M12's
                     (docs/python.md is its guide)
+ui/                 the application (M14): parity.json, every action it takes
+                    through reflux serve and its twin on the command line (D19)
 docs/               roadmap, milestone plans, design notes, data format,
                     data-quality report, spike write-ups, V notes, the
                     Python guide (python.md, its figures in images/)
