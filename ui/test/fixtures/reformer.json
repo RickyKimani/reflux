@@ -1,0 +1,323 @@
+{
+ "file": "../testdata/flowsheets/reformer.toml",
+ "text": "# A methane steam reformer as a packed bed, on Xu and Froment's kinetics\n# (AIChE J. 35, 88, 1989), K from the Gibbs energies of the component data:\n# the owner's coursework case's feed, reactor and catalyst (M9 step 0), with\n# Ergun's pressure drop on the gas's viscosity by Wilke's rule.\nformat = 2\n\n[components]\nnames = [\"methane\", \"water\", \"hydrogen\", \"carbon monoxide\", \"carbon dioxide\"]\n\n[model]\nequation = \"PR\"\n\n[feed.feed]\nT = \"1000 K\"\nP = \"1 atm\"\nmolar_flows = { methane = \"10 kmol/h\", water = \"10 kmol/h\", hydrogen = \"0.1 kmol/h\", \"carbon monoxide\" = \"0 kmol/h\", \"carbon dioxide\" = \"0 kmol/h\" }\n\n[unit.reformer]\ntype = \"pfr\"\nin = \"feed\"\nout = \"product\"\nvolume = \"1 m^3\"\nlength = \"1 m\"\ncatalyst = { loading = \"0.386 kg/m^3\", void_fraction = 0.4, particle_diameter = \"2 mm\" }\npressure_drop = \"ergun\"\n\n# One site: its adsorption term is every reaction's, squared.\n[site.Ni]\nsymbol = \"DEN\"\nterms = [\n  { name = \"K_CO\", K = { A = \"8.23e-5 bar^-1\", dH = \"-70.65 kJ/mol\" }, a = { CO = 1 } },\n  { name = \"K_H2\", K = { A = \"6.12e-9 bar^-1\", dH = \"-82.90 kJ/mol\" }, a = { H2 = 1 } },\n  { name = \"K_CH4\", K = { A = \"6.65e-4 bar^-1\", dH = \"-38.28 kJ/mol\" }, a = { CH4 = 1 } },\n  { name = \"K_H2O\", K = { A = \"1.77e5\", dH = \"88.68 kJ/mol\" }, a = { H2O = 1, H2 = -1 } },\n]\n\n[reaction.reforming]\nequation = \"CH4 + H2O = CO + 3 H2\"\nlaw = \"lhhw\"\nk = { A = \"4.225e15 kmol*bar^0.5/(kg*h)\", Ea = \"240.1 kJ/mol\" }\norders = { CH4 = 1, H2O = 1, H2 = -2.5 }\nK = \"gibbs\"\ndriving = \"difference\"\nsite = \"Ni\"\nsite_power = 2\n\n[reaction.shift]\nequation = \"CO + H2O = CO2 + H2\"\nlaw = \"lhhw\"\nk = { A = \"1.955e6 kmol/(kg*h*bar)\", Ea = \"67.13 kJ/mol\" }\norders = { CO = 1, H2O = 1, H2 = -1 }\nK = \"gibbs\"\ndriving = \"difference\"\nsite = \"Ni\"\nsite_power = 2\n\n[reaction.overall]\nequation = \"CH4 + 2 H2O = CO2 + 4 H2\"\nlaw = \"lhhw\"\nk = { A = \"1.020e15 kmol*bar^0.5/(kg*h)\", Ea = \"243.9 kJ/mol\" }\norders = { CH4 = 1, H2O = 2, H2 = -3.5 }\nK = \"gibbs\"\ndriving = \"difference\"\nsite = \"Ni\"\nsite_power = 2\n",
+ "outline": [
+  {
+   "name": "Basis",
+   "detail": "",
+   "kind": 3,
+   "range": {
+    "start": {
+     "line": 6,
+     "character": 0
+    },
+    "end": {
+     "line": 64,
+     "character": 14
+    }
+   },
+   "selectionRange": {
+    "start": {
+     "line": 6,
+     "character": 1
+    },
+    "end": {
+     "line": 6,
+     "character": 11
+    }
+   },
+   "children": [
+    {
+     "name": "components",
+     "detail": "",
+     "kind": 3,
+     "range": {
+      "start": {
+       "line": 6,
+       "character": 0
+      },
+      "end": {
+       "line": 7,
+       "character": 77
+      }
+     },
+     "selectionRange": {
+      "start": {
+       "line": 6,
+       "character": 1
+      },
+      "end": {
+       "line": 6,
+       "character": 11
+      }
+     },
+     "children": [
+      {
+       "name": "names",
+       "detail": "",
+       "kind": 8,
+       "range": {
+        "start": {
+         "line": 7,
+         "character": 0
+        },
+        "end": {
+         "line": 7,
+         "character": 77
+        }
+       },
+       "selectionRange": {
+        "start": {
+         "line": 7,
+         "character": 0
+        },
+        "end": {
+         "line": 7,
+         "character": 5
+        }
+       },
+       "children": []
+      }
+     ]
+    },
+    {
+     "name": "model",
+     "detail": "",
+     "kind": 3,
+     "range": {
+      "start": {
+       "line": 9,
+       "character": 0
+      },
+      "end": {
+       "line": 10,
+       "character": 15
+      }
+     },
+     "selectionRange": {
+      "start": {
+       "line": 9,
+       "character": 1
+      },
+      "end": {
+       "line": 9,
+       "character": 6
+      }
+     },
+     "children": [
+      {
+       "name": "equation",
+       "detail": "",
+       "kind": 8,
+       "range": {
+        "start": {
+         "line": 10,
+         "character": 0
+        },
+        "end": {
+         "line": 10,
+         "character": 15
+        }
+       },
+       "selectionRange": {
+        "start": {
+         "line": 10,
+         "character": 0
+        },
+        "end": {
+         "line": 10,
+         "character": 8
+        }
+       },
+       "children": []
+      }
+     ]
+    },
+    {
+     "name": "Ni",
+     "detail": "",
+     "kind": 3,
+     "range": {
+      "start": {
+       "line": 27,
+       "character": 0
+      },
+      "end": {
+       "line": 34,
+       "character": 1
+      }
+     },
+     "selectionRange": {
+      "start": {
+       "line": 27,
+       "character": 6
+      },
+      "end": {
+       "line": 27,
+       "character": 8
+      }
+     },
+     "children": []
+    },
+    {
+     "name": "reforming",
+     "detail": "",
+     "kind": 24,
+     "range": {
+      "start": {
+       "line": 36,
+       "character": 0
+      },
+      "end": {
+       "line": 44,
+       "character": 14
+      }
+     },
+     "selectionRange": {
+      "start": {
+       "line": 36,
+       "character": 10
+      },
+      "end": {
+       "line": 36,
+       "character": 19
+      }
+     },
+     "children": []
+    },
+    {
+     "name": "shift",
+     "detail": "",
+     "kind": 24,
+     "range": {
+      "start": {
+       "line": 46,
+       "character": 0
+      },
+      "end": {
+       "line": 54,
+       "character": 14
+      }
+     },
+     "selectionRange": {
+      "start": {
+       "line": 46,
+       "character": 10
+      },
+      "end": {
+       "line": 46,
+       "character": 15
+      }
+     },
+     "children": []
+    },
+    {
+     "name": "overall",
+     "detail": "",
+     "kind": 24,
+     "range": {
+      "start": {
+       "line": 56,
+       "character": 0
+      },
+      "end": {
+       "line": 64,
+       "character": 14
+      }
+     },
+     "selectionRange": {
+      "start": {
+       "line": 56,
+       "character": 10
+      },
+      "end": {
+       "line": 56,
+       "character": 17
+      }
+     },
+     "children": []
+    }
+   ]
+  },
+  {
+   "name": "Flowsheet",
+   "detail": "",
+   "kind": 3,
+   "range": {
+    "start": {
+     "line": 12,
+     "character": 0
+    },
+    "end": {
+     "line": 26,
+     "character": 61
+    }
+   },
+   "selectionRange": {
+    "start": {
+     "line": 12,
+     "character": 6
+    },
+    "end": {
+     "line": 12,
+     "character": 10
+    }
+   },
+   "children": [
+    {
+     "name": "feed",
+     "detail": "",
+     "kind": 19,
+     "range": {
+      "start": {
+       "line": 12,
+       "character": 0
+      },
+      "end": {
+       "line": 15,
+       "character": 148
+      }
+     },
+     "selectionRange": {
+      "start": {
+       "line": 12,
+       "character": 6
+      },
+      "end": {
+       "line": 12,
+       "character": 10
+      }
+     },
+     "children": []
+    },
+    {
+     "name": "reformer",
+     "detail": "pfr",
+     "kind": 5,
+     "range": {
+      "start": {
+       "line": 17,
+       "character": 0
+      },
+      "end": {
+       "line": 26,
+       "character": 61
+      }
+     },
+     "selectionRange": {
+      "start": {
+       "line": 17,
+       "character": 6
+      },
+      "end": {
+       "line": 17,
+       "character": 14
+      }
+     },
+     "children": []
+    }
+   ]
+  }
+ ],
+ "diagnostics": []
+}

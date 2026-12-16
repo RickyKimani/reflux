@@ -1106,7 +1106,7 @@ service's side (D19). The full tcc check (D20).
   edit's answer cut to one edit, and the table and `service.md` each
   missing a row, a command, a heading, or naming the wrong file or IF97.
 
-### 7. The shell, the layout and files
+### 7. The shell, the layout and files — done
 
 `ui/`: Tauri 2, Svelte 5, Vite, `shell.ts` (D2), the service's lifecycle
 (D3); the approved design system's components; the docked layout, menus,
@@ -1115,6 +1115,159 @@ open, save, recent files, a file changed outside, many windows.
 *Amended in step 0, approved on 2026-12-15:* the centre's documents in tabs, split
 and moved to windows of their own; the tree's three sections and states;
 Go to anything; F8; the basis chip; the start page and New flowsheet.
+
+- **Built** (2026-12-16), with no V changed (so no tcc check, D20):
+  - The toolchain, pinned (D18): Node 24.22.1, pnpm 10.11.1 (`engines`,
+    `engine-strict`, `save-exact`, the lockfile), Svelte 5.61.0, Vite
+    8.4.3, TypeScript 6.0.3 (strict, `noUncheckedIndexedAccess`), Tauri's
+    API 2.13.0 and CLI 2.13.1 with the shell, dialog and fs plugins,
+    Vitest 5.1.2, ESLint 10.17.0, Playwright 1.66.0 (core: the browsers
+    are the machine's), StrykerJS 10.1.1, IBM Plex from Fontsource
+    (bundled, so no font is fetched); Rust 1.100.0 by
+    `src-tauri/rust-toolchain.toml`.
+  - `src/shell.ts` (D2), Tauri's half and a browser's; `tools/bridge.ts`,
+    the browser's shell as a Vite plugin (a WebSocket at `/shell`: the
+    service spawned, files read and written under the repository, for a
+    page of the server's own origin alone); `src-tauri/`, Tauri's
+    template and three plugins, the capability allowing the sidecar with
+    `serve` alone; `tools/sidecar.mjs` builds `reflux` as the sidecar
+    (tcc for development; step 16 builds it with gcc `-prod`).
+  - `src/lib/`: `rpc.ts` (JSON-RPC: requests, progress by id, cancel,
+    a server's request refused), `service.ts` (D3's life: start, restart
+    with every document's text, the crash limit, units, stop), `uri.ts`,
+    `lsp.ts` (UTF-16 positions), `tree.ts` (the model tree from the
+    outline, the diagnostics, the model and the solve), `problems.ts`
+    (F8), `area.ts` (tabs in groups), `documents.ts` (a file changed
+    outside judged, the title, New flowsheet's text), `settings.ts`,
+    `format.ts`, `fuzzy.ts`, `keys.ts`. Each a set of plain functions
+    or a class with no Svelte in it, so Vitest runs it alone.
+  - `src/app.svelte.ts`, the window's state and its one list of
+    commands (menu, shortcut, whether it applies), which the menus, Go to
+    anything's `>` and the keys all run; 16 components (`MenuBar`,
+    `Toolbar` with the basis chip and the unit set, `Tree`,
+    `Documents` with tabs in up to four groups, `TextDoc`, `StartPage`,
+    `SettingsDoc`, `UnitsDoc`, `Inspector`, `Results` with Streams,
+    Messages, Convergence and Plots, `StatusBar`, `Overlay` for Go to
+    anything and the commands, `Splitter`, `Icon`, `Mark`, `App`).
+    `src/tokens.css` is step 0's tokens with the layout's sizes added
+    (`ui-design.md`, "Space").
+  - What steps 8 and 9 own is here only as far as step 7 needs it: the
+    text is a `<textarea>` with a line gutter until Monaco (step 8), and
+    Solve, Stop, the stream table and the convergence history are the
+    service's `reflux/solve` shown plainly, enough to show a unit's state
+    in the tree; Auto-solve is a setting that nothing acts on yet (step 9).
+  - CI's `ui` job on both OSes (svelte-check, ESLint, Vitest), brought
+    forward from step 16, which adds the browser tests.
+- **Tests:**
+  - Vitest, 12 files, 184 tests (3 s): each module of `lib/`; the
+    service against a fake shell (crash, restart with the texts, the
+    limit and its window's edges, a hang killed, one deaf to a kill
+    forgotten, a request during a restart sent to the new service, a stop
+    or a unit set asked during a start); the model tree held whole to
+    `test/fixtures/trees.txt`, a row a line, in eleven states (not solved,
+    solved, failed with warnings, stale, a planted error and a loose
+    diagnostic, reactions, an optimisation, a study, every kind of table,
+    an empty text), read through; and `tokens.test.ts`, criterion 11's: every `.svelte`
+    style and stylesheet but the tokens' names no hex, colour function,
+    named colour, px, pt or rem; a font, type size and weight only by
+    its token; no shadow, gradient, transition or animation; and every
+    `var(--…)` a token that exists. And criterion 10's: `shell.ts` is the
+    one importer of `@tauri-apps` (ESLint's `no-restricted-imports` too).
+    The tree's fixtures, `test/fixtures/*.json`, are the real service's
+    outlines and diagnostics of four goldens and one planted bad unit
+    (`tools/outline.mjs`).
+  - `e2e/app.test.ts`, 12 tests (35 s), the application in Edge
+    (Chrome on Linux) through the bridge against `reflux serve`: the
+    reference flowsheet's tree, solve, stream table and inspector; every
+    tree row selected; F8 and Shift+F8 to a planted error, the caret on
+    its line; Go to anything to a unit and a command; every menu by click
+    and F10 and arrows; **the service killed mid-solve** (the solve fails
+    with why, the window says so, a new service gets the unsaved text and
+    solves it: criterion 9); another unit set (°C); open, save, the recent
+    list, a file changed outside with and without unsaved text, Keep mine;
+    New flowsheet and Save as; closing unsaved text (Cancel, Don't save);
+    a split, and a tab moved to its own window with its unsaved text; the
+    settings and a pane's width kept across a reload. Four screens (the
+    main window light and dark, Go to anything, the start page) held to
+    `e2e/screens/` on Windows at 0.1% of their pixels, the solve's time
+    set to one value first.
+  - `e2e/shell.test.ts`: the built application (`tauri build --debug
+    --no-bundle`, 11 minutes the first time; a debug build's page is
+    Vite's on port 1420, which the test starts if need be) driven over
+    WebView2's debugging port: the shell is Tauri's, the sidecar starts, a file is
+    read and solved, the sidecar killed mid-solve and replaced with the
+    unsaved text (6.8 s).
+  - svelte-check with warnings as errors: 0; ESLint: 0.
+- **Found:**
+  - A unit set chosen while the service was still starting was lost:
+    the stop found no process yet and did nothing, and the restart took
+    the start under way, in the old set. A stop now lets a start finish
+    first (planted mistakes found it).
+  - A failed solve marked every unit without a warning "The solve failed
+    before it", upstream units too, and its streams and feeds "solved":
+    a failed report keeps no unit's numbers, so they're "unsolved: The
+    solve failed at second" (the tree's golden, read through, found it).
+  - A restart said "restarting" only once the old process had gone, so
+    during its shutdown the unit set could be changed again and a second
+    restart begun beside it. A restart says so as it begins, and the
+    unit-set controls and `setUnits` wait for "ready" (a unit test and
+    the browser test hold it).
+  - A request asked while the service restarted for another unit set
+    went to the service being stopped, and failed as "stopped (exit 0)":
+    a request now waits for a restart under way, and the state reads
+    "restarting", not "stopped", meanwhile (two tests).
+  - Five significant figures went to an exponent from 10⁵
+    (`toPrecision`'s rule): 123 456 showed as 1.2346×10⁵. The decimal
+    range is now the rounded value's exponent from −3 to 5, as the design
+    says, 999 999.7 going on to 1.0000×10⁶.
+  - The service's units are ASCII (`degC`, `m3/s`, `J/(mol K)`): the
+    screen now writes them as the design's (°C, m³/s, J/(mol·K)), the
+    report's own to be kept for the clipboard and CSV (step 9).
+  - A write to a service that had just died threw in the bridge's
+    process; it's now the window's to hear, as stderr.
+  - Stryker finds no plugin under pnpm's strict `node_modules`: the
+    Vitest runner is named in `stryker.config.mjs`.
+  - A replacement string in JavaScript reads `$\`` as "the text before
+    the match": an edit script pasted a test file's start into a regular
+    expression. The scripts now pass replacements as functions.
+- **Planted mistakes** (StrykerJS 10.1.1 on `src/lib/*.ts`, 8 minutes;
+  `pnpm mutate`): the first run planted 1,409, caught 1,100 (10 by
+  timeout), and 307 lived or were reached by no test. Each was given a
+  test, or its code went, or is explained. The last runs planted 1,359
+  (fewer, the code that went), caught 1,326 (7 by timeout); 33 explained:
+  - Code that went, doing nothing a test could see: `keys.ts`'s
+    `k.length > 1` (every named key has a capital); the index
+    tiebreaks in `problems.sorted` and `fuzzy.rank` and `rank`'s
+    empty-query guard (sort is stable); `rpc.receive`'s `typeof` test
+    (a parsed number or string has no `jsonrpc` either); `settings`'
+    array test (a list's settings are none, as `{}`'s); `format`'s null
+    and undefined tests (one `finite` type guard); `area.close`'s
+    fallbacks; the tree's label rule (always the table's name), Streams'
+    and Plots' `target: null`, and the Components row's join over one
+    table's rows.
+  - Tests added: the service's 14 above; JSON-RPC's codes, a bad line's
+    reasons, progress with no listener; keys' named keys and Shift, a
+    shortcut matched whole; positions at an empty first line; URIs with a
+    colon or two slashes; problems' severities and sources, a line's
+    characters, equals' order, a file not listed; settings' key and
+    defaults, `1e999`, a stored null; documents' fields and every
+    model's name; the dash, the minus, no value, a time at each edge;
+    fuzzy's exact scores and places, worked by hand (one hand-worked
+    case was wrong: "sp" is a substring of "saveaspath"); area's 12 (the
+    focused group found wherever it is, a tab shown where focus is, moves
+    and closes at each edge); the tree's golden and `rowAt` at line 0.
+  - Explained (33): initial values set again before use (service 2,
+    fuzzy and tree defaults never taken 5); guards that can't be reached
+    (the service's stopped guard after a start 3, a cancel before sending
+    3 and notify's `?.` 1, area's 3, `m ?? ''` 1, `proc?.write` with
+    no process 1, `!rpc && !proc` once a stop waits for a start 1); ties
+    and edges that give the same answer (`worst`'s tie, `step`'s
+    `j <= 0`, fuzzy's scan past the end, its `best <= 0` since 0 is
+    always a word's start, its `last !== undefined`, `rowAt`'s
+    same-line leaves and doc targets 2, an unknown state's rank, joining
+    the names' lines with nothing, `SI` as the default, a primitive's
+    settings, folding case up or down); and two restarts at once, which
+    can't happen now (below).
 
 ### 8. The editor
 

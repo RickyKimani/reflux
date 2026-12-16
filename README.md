@@ -613,8 +613,19 @@ python/             the Python package over the C API (M10a): reflux/
                     reference_flowsheet.py, M10b's, notebook-style, and
                     envelopes.py, M12's
                     (docs/python.md is its guide)
-ui/                 the application (M14): parity.json, every action it takes
-                    through reflux serve and its twin on the command line (D19)
+ui/                 the application (M14), Svelte 5 and TypeScript in Tauri 2:
+                    src/ (shell.ts, the one module that touches Tauri; app.svelte.ts,
+                    the window's state and commands; lib/, the logic: the service's
+                    life, the model tree, problems, tabs, files, settings, numbers;
+                    components/; tokens.css, the design system's tokens);
+                    src-tauri/ (Tauri's template, the sidecar reflux serve);
+                    tools/ (bridge.ts, the shell for a browser; sidecar.mjs;
+                    outline.mjs, the fixtures from the service); test/ (Vitest);
+                    e2e/ (the application in Edge or Chrome against reflux serve,
+                    and the real shell over WebView2; screens/, the golden
+                    screenshots); stryker.config.mjs (planted mistakes in
+                    src/lib); parity.json, every action it takes through
+                    reflux serve and its twin on the command line (D19)
 docs/               roadmap, milestone plans, design notes, data format,
                     data-quality report, spike write-ups, V notes, the
                     Python guide (python.md, its figures in images/)

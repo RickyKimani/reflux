@@ -1,0 +1,399 @@
+// The application in a browser against a real `reflux serve` (criterion 10,
+// D15): Edge (Chrome on Linux) driven by Playwright, the page served by Vite
+// with the bridge standing in for Tauri. Run from ui/: `pnpm e2e`. It writes
+// its screenshots to e2e/out/, and on Windows holds them to e2e/screens/
+// (REFLUX_UI_UPDATE=1 writes those again, to be looked at before they're kept).
+
+import assert from 'node:assert/strict';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { after, before, describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { chromium, type Browser, type Page } from 'playwright-core';
+import { PNG } from 'pngjs';
+import { createServer, type ViteDevServer } from 'vite';
+
+const ui = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const repo = resolve(ui, '..');
+const out = join(ui, 'e2e', 'out');
+const work = join(out, 'work');
+const screens = join(ui, 'e2e', 'screens');
+const reference = join(repo, 'testdata', 'flowsheets', 'reference.toml');
+
+let server: ViteDevServer;
+let browser: Browser;
+let url = '';
+
+interface Probe {
+  serviceState: string;
+  docs: { name: string; text: string; saved: string; outside: string | null; path: string | null }[];
+  solved: { status: string; message: string } | null;
+  run: unknown;
+  settings: { theme: string; units: string; recent: string[] };
+  area: { groups: { tabs: { kind: string; uri: string | null }[] }[] };
+  selected: { id: string } | null;
+  notes: { message: string }[];
+}
+const state = (page: Page) =>
+  page.evaluate(() => {
+    const a = (window as unknown as { __reflux: Probe }).__reflux;
+    return JSON.parse(JSON.stringify({
+      serviceState: a.serviceState, docs: a.docs, solved: a.solved, run: a.run, settings: a.settings,
+      area: a.area, selected: a.selected, notes: a.notes,
+    })) as Probe;
+  });
+const until = async (page: Page, what: string, ok: (s: Probe) => boolean, ms = 20_000) => {
+  const end = Date.now() + ms;
+  for (;;) {
+    const s = await state(page);
+    if (ok(s)) return s;
+    if (Date.now() > end) assert.fail(`timed out waiting for ${what}: ${JSON.stringify({ ...s, docs: s.docs.map((d) => d.name) })}`);
+    await page.waitForTimeout(50);
+  }
+};
+async function open(path?: string, query = ''): Promise<Page> {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  (page as unknown as { errors: string[] }).errors = errors;
+  await page.goto(`${url}?${path ? `open=${encodeURIComponent(path)}` : query}`);
+  await until(page, 'the service', (s) => s.serviceState === 'ready');
+  if (path) await page.locator('[data-id^="unit."]').first().waitFor();
+  return page;
+}
+const noErrors = (page: Page) => assert.deepEqual((page as unknown as { errors: string[] }).errors, []);
+const press = (page: Page, key: string) => page.keyboard.press(key);
+const row = (page: Page, id: string) => page.locator(`[role=treeitem][data-id="${id}"]`);
+const unitRows = (page: Page) => page.locator('[role=treeitem][data-id^="unit."]');
+
+/** A screenshot, held to its golden on Windows, where the fonts are the bundled ones. */
+async function shot(page: Page, name: string) {
+  await page.evaluate(() => document.fonts.ready);
+  // The one number that differs between runs: the solve's time, set to one
+  // value so the screen can be held to its golden.
+  await page.evaluate(() => {
+    const s = (window as unknown as { __reflux: { solved: { ms: number } | null } }).__reflux.solved;
+    if (s) s.ms = 250;
+  });
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await page.mouse.move(0, 899);
+  const file = join(out, `${name}.png`);
+  await page.screenshot({ path: file });
+  const golden = join(screens, `${name}.png`);
+  if (process.env.REFLUX_UI_UPDATE === '1') {
+    copyFileSync(file, golden);
+    return;
+  }
+  if (process.platform !== 'win32' || !existsSync(golden)) return;
+  const a = PNG.sync.read(readFileSync(file));
+  const b = PNG.sync.read(readFileSync(golden));
+  assert.equal(`${a.width}x${a.height}`, `${b.width}x${b.height}`, `${name}: its size`);
+  let differ = 0;
+  for (let i = 0; i < a.data.length; i += 4) {
+    if ([0, 1, 2].some((k) => Math.abs((a.data[i + k] ?? 0) - (b.data[i + k] ?? 0)) > 8)) differ++;
+  }
+  // Text antialiasing moves a few pixels between runs; a changed screen moves thousands.
+  assert.ok(differ <= a.width * a.height * 0.001, `${name}: ${differ} pixels differ from e2e/screens/${name}.png (out/${name}.png has it)`);
+}
+
+before(async () => {
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(work, { recursive: true });
+  mkdirSync(screens, { recursive: true });
+  server = await createServer({ configFile: join(ui, 'vite.config.ts'), root: ui, logLevel: 'error', server: { port: 0, strictPort: false } });
+  await server.listen();
+  const address = server.httpServer?.address();
+  assert.ok(address && typeof address === 'object');
+  url = `http://127.0.0.1:${address.port}/`;
+  browser = await chromium.launch({ channel: process.platform === 'win32' ? 'msedge' : 'chrome', headless: true });
+});
+
+after(async () => {
+  await browser?.close();
+  await server?.close();
+});
+
+describe('the window', () => {
+  it("shows the reference flowsheet's model, solves it, and shows its numbers", async () => {
+    const page = await open(reference);
+    assert.equal(await unitRows(page).filter({ has: page.getByLabel('Not solved') }).count(), 7, 'seven units, none solved');
+    for (const [name, type] of [['mixer', 'mixer'], ['cooler', 'heater'], ['drum', 'flash_drum'], ['second', 'flash_drum']]) {
+      assert.match(await row(page, `unit.${name}`).innerText(), new RegExp(`${name}\\s+${type}`));
+    }
+    await press(page, 'F5');
+    await until(page, 'the solve', (s) => s.solved?.status === 'solved');
+    assert.match(await page.locator('footer').innerText(), /Solved in [\d.]+ m?s[\s\S]*wegstein, 4 passes/);
+    assert.equal(await unitRows(page).filter({ has: page.getByLabel('Solved', { exact: true }) }).count(), 7);
+    const table = page.locator('.results table');
+    assert.equal(await table.locator('thead th.num').count(), 11, 'eleven streams across');
+    const firstRow = (await table.locator('tbody tr').first().innerText()).split('\t');
+    assert.deepEqual(firstRow.slice(0, 4), ['T', 'K', '300.00', '278.11']);
+    await row(page, 'unit.drum').click();
+    const inspector = await page.getByRole('complementary', { name: 'Inspector' }).innerText();
+    assert.match(inspector, /drum\s+flash_drum/);
+    assert.match(inspector, /reference\.toml › Flowsheet › Units › drum/);
+    assert.match(inspector, /vapour\s+"gas"\s+:34/);
+    await shot(page, 'main_window');
+    await page.getByRole('button', { name: 'Light' }).click();
+    await until(page, 'the dark theme', (s) => s.settings.theme === 'dark');
+    await shot(page, 'main_window_dark');
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('opens every row of the tree, each to its place', async () => {
+    const page = await open(reference);
+    for (const id of ['flowsheet.units', 'flowsheet.feeds', 'basis.models']) {
+      const r = row(page, id);
+      if ((await r.getAttribute('aria-expanded')) === 'false') await r.getByRole('button').click();
+    }
+    const rows = page.getByRole('treeitem');
+    const n = await rows.count();
+    assert.ok(n >= 17, `${n} rows`);
+    for (let i = 0; i < n; i++) {
+      const r = rows.nth(i);
+      await r.click();
+      const id = await r.getAttribute('data-id');
+      const s = await state(page);
+      assert.equal(s.selected?.id, id, `row ${i} selected`);
+    }
+    noErrors(page);
+    await page.context().close();
+  });
+});
+
+describe('navigation', () => {
+  it('F8 and Shift+F8 walk the problems, the text and the tree following', async () => {
+    const page = await open(reference);
+    const text = (await state(page)).docs[0]?.text ?? '';
+    const planted = text.replace('outlet_T = "230 K"', 'outlet_T = "230 Q"');
+    await page.evaluate((t) => {
+      const a = (window as unknown as { __reflux: { edited(u: string, t: string): void; docs: { uri: string }[] } }).__reflux;
+      a.edited(a.docs[0]?.uri ?? '', t);
+    }, planted);
+    await row(page, 'unit.cooler').getByLabel('Error').waitFor();
+    await row(page, 'unit.mixer').click();
+    await press(page, 'F8');
+    let s = await state(page);
+    assert.equal(s.selected?.id, 'unit.cooler');
+    const area = page.getByRole('textbox', { name: /the text/ });
+    const caretLine = () => area.evaluate((el) => (el as HTMLTextAreaElement).value.slice(0, (el as HTMLTextAreaElement).selectionStart).split('\n').length);
+    assert.equal(await caretLine(), planted.split('\n').indexOf('outlet_T = "230 Q"') + 1);
+    await page.getByRole('tab', { name: /Messages/ }).click();
+    assert.match(await page.locator('.results').innerText(), /Error\s+no unit Q \(did you mean K, R\?\)\s+cooler\s+reference\.toml:29/);
+    await press(page, 'Shift+F8');
+    s = await state(page);
+    assert.equal(s.selected?.id, 'unit.cooler', 'one problem: Shift+F8 comes back to it');
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('Go to anything finds a unit, a table and a command', async () => {
+    const page = await open(reference);
+    await press(page, 'Control+P');
+    const box = page.getByRole('dialog').getByRole('combobox');
+    await box.fill('second');
+    await shot(page, 'go_to_anything');
+    await press(page, 'Enter');
+    const s = await state(page);
+    assert.equal(s.selected?.id, 'unit.second');
+    await press(page, 'Control+Shift+P');
+    await box.fill('dark');
+    const options = await page.getByRole('dialog').getByRole('option').allInnerTexts();
+    assert.ok(options.every((o) => /command$/.test(o.trim())), `only commands: ${options}`);
+    await press(page, 'Enter');
+    await until(page, 'the dark theme', (x) => x.settings.theme === 'dark');
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
+    await press(page, 'Control+P');
+    await box.fill('>save as');
+    assert.match((await page.getByRole('dialog').getByRole('option').first().innerText()).replace(/\s+/g, ' '), /^Save as… File · Ctrl\+Shift\+S command$/);
+    await press(page, 'Escape');
+    assert.equal(await page.getByRole('dialog').count(), 0);
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('every menu holds its commands, each with its shortcut, opened by click or F10', async () => {
+    const page = await open(reference);
+    await page.getByRole('button', { name: 'File' }).click();
+    const file = await page.getByRole('menu', { name: 'File' }).innerText();
+    assert.match(file.replace(/\s+/g, ' '), /New flowsheet Ctrl\+N Open… Ctrl\+O Start page Save Ctrl\+S Save as… Ctrl\+Shift\+S Close tab Ctrl\+W New window Ctrl\+Shift\+N Settings Ctrl\+,/);
+    await press(page, 'ArrowRight');
+    assert.equal(await page.getByRole('menu').getAttribute('aria-label'), 'Edit');
+    await press(page, 'Escape');
+    assert.equal(await page.getByRole('menu').count(), 0);
+    await press(page, 'F10');
+    assert.equal(await page.getByRole('menu').getAttribute('aria-label'), 'File');
+    await press(page, 'ArrowLeft');
+    await press(page, 'ArrowDown');
+    await press(page, 'Enter');
+    assert.equal(await page.getByRole('menu').count(), 0, 'Help › About ran and the menu closed');
+    assert.match((await state(page)).notes.at(-1)?.message ?? '', /^reflux 0\.10\.0/);
+    noErrors(page);
+    await page.context().close();
+  });
+});
+
+describe('the service', () => {
+  it('a service killed mid-solve is said, restarted, and given the unsaved text (criterion 9)', async () => {
+    const page = await open(reference);
+    const text = (await state(page)).docs[0]?.text ?? '';
+    await page.getByRole('textbox', { name: /the text/ }).fill(text.replace('outlet_T = "230 K"', 'outlet_T = "240 K"'));
+    await press(page, 'F5');
+    await until(page, 'a pass of the solve', (s) => s.run !== null && (s.run as { passes: number }).passes >= 1, 20_000);
+    await page.evaluate(() => (window as unknown as { __reflux: { service: { kill(): Promise<void> } } }).__reflux.service.kill());
+    let s = await until(page, 'the solve to fail', (x) => x.run === null && x.solved !== null);
+    if (s.solved?.status === 'solved') assert.fail('the solve finished before the kill: not mid-solve');
+    assert.match(s.solved?.message ?? '', /^The service stopped/);
+    assert.match(s.notes.at(-1)?.message ?? '', /^The service stopped.*\. A new one was started, and your text is kept\.$/);
+    s = await until(page, 'a new service', (x) => x.serviceState === 'ready');
+    assert.match(s.docs[0]?.text ?? '', /outlet_T = "240 K"/, 'the unsaved text kept');
+    await press(page, 'F5');
+    await until(page, 'the solve on the new service', (x) => x.solved?.status === 'solved');
+    assert.equal(await page.getByRole('tab', { name: /Messages/ }).getAttribute('aria-selected'), 'true', 'the failure showed its message, and it stays');
+    await page.getByRole('tab', { name: 'Streams' }).click();
+    const cold = (await page.locator('.results table tbody tr').first().innerText()).split('\t')[4];
+    assert.equal(cold, '240.00', "the new service solved the window's text, not the file's");
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('another unit set starts the service again and shows its units', async () => {
+    const page = await open(reference);
+    await page.getByRole('combobox', { name: 'Units' }).selectOption('engineering');
+    // One restart at a time: the select is disabled, and a set asked meanwhile is refused.
+    assert.equal(await page.getByRole('combobox', { name: 'Units' }).isDisabled(), true);
+    await page.evaluate(() => (window as unknown as { __reflux: { setUnits(u: string): Promise<void> } }).__reflux.setUnits('field'));
+    await until(page, 'the service', (s) => s.settings.units === 'engineering' && s.serviceState === 'ready');
+    assert.equal(await page.getByRole('combobox', { name: 'Units' }).isDisabled(), false);
+    await press(page, 'F5');
+    await until(page, 'the solve', (s) => s.solved?.status === 'solved');
+    const t = (await page.locator('.results table tbody tr').first().innerText()).split('\t');
+    assert.deepEqual(t.slice(0, 3), ['T', '°C', '26.850']);
+    noErrors(page);
+    await page.context().close();
+  });
+});
+
+describe('files', () => {
+  it('opens, saves, remembers, and notices a file changed outside', async () => {
+    const file = join(work, 'flowsheet.toml');
+    copyFileSync(reference, file);
+    const page = await open(undefined, '');
+    await shot(page, 'start_page');
+    await page.evaluate((f) => ((window as unknown as { __refluxDialogs: string[] }).__refluxDialogs = [f]), file);
+    await press(page, 'Control+O');
+    await until(page, 'the file', (s) => s.docs.length === 1);
+    const area = page.getByRole('textbox', { name: /the text/ });
+    await area.press('Control+End');
+    await area.type('\n# added here\n');
+    let s = await state(page);
+    assert.notEqual(s.docs[0]?.text, s.docs[0]?.saved);
+    assert.equal(await page.title(), 'flowsheet.toml ● — reflux');
+    await press(page, 'Control+S');
+    s = await until(page, 'the save', (x) => x.docs[0]?.text === x.docs[0]?.saved);
+    assert.equal(readFileSync(file, 'utf8'), s.docs[0]?.text);
+    assert.equal(await page.title(), 'flowsheet.toml — reflux');
+    assert.equal(s.settings.recent[0]?.toLowerCase(), file.toLowerCase());
+
+    // Changed outside, nothing unsaved: taken.
+    await page.waitForTimeout(20);
+    writeFileSync(file, `${readFileSync(file, 'utf8')}# from outside\n`);
+    await page.evaluate(() => (window as unknown as { __reflux: { checkOutside(): Promise<void> } }).__reflux.checkOutside());
+    s = await until(page, 'the reload', (x) => /# from outside/.test(x.docs[0]?.text ?? ''));
+    assert.equal(s.docs[0]?.outside, null);
+
+    // Changed outside with unsaved changes: asked; kept mine; saved over it.
+    await area.press('Control+End');
+    await area.type('# mine\n');
+    await page.waitForTimeout(20);
+    writeFileSync(file, 'theirs\n');
+    await page.evaluate(() => (window as unknown as { __reflux: { checkOutside(): Promise<void> } }).__reflux.checkOutside());
+    await page.getByRole('alert').filter({ hasText: 'changed on disk' }).waitFor();
+    await page.getByRole('button', { name: 'Keep mine' }).click();
+    await press(page, 'Control+S');
+    await until(page, 'the save', (x) => x.docs[0]?.text === x.docs[0]?.saved);
+    assert.match(readFileSync(file, 'utf8'), /# mine\n$/);
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('a new flowsheet starts with its basis, and Save as names it', async () => {
+    const page = await open(undefined, '');
+    await press(page, 'Control+N');
+    let s = await until(page, 'the new flowsheet', (x) => x.docs.length === 1);
+    assert.match(s.docs[0]?.text ?? '', /^# .*\nformat = 9\n\n\[components\]\nnames = \[\]\n/);
+    assert.equal(s.docs[0]?.path, null);
+    const file = join(work, 'new.toml');
+    rmSync(file, { force: true });
+    await page.evaluate((f) => ((window as unknown as { __refluxDialogs: string[] }).__refluxDialogs = [f]), file);
+    await press(page, 'Control+S');
+    s = await until(page, 'the save', (x) => x.docs[0]?.path !== null);
+    assert.equal(s.docs[0]?.name, 'new.toml');
+    assert.equal(readFileSync(file, 'utf8'), s.docs[0]?.text);
+    assert.equal(await page.getByRole('tab', { name: /new\.toml/ }).count(), 1);
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('closing an unsaved document asks, and Cancel keeps it', async () => {
+    const page = await open(reference);
+    const area = page.getByRole('textbox', { name: /the text/ });
+    await area.press('Control+End');
+    await area.type('# unsaved\n');
+    await page.evaluate(() => ((window as unknown as { __refluxAnswers: string[] }).__refluxAnswers = ['cancel', 'no']));
+    await press(page, 'Control+W');
+    await page.waitForTimeout(100);
+    assert.equal((await state(page)).docs.length, 1, 'Cancel kept it');
+    await press(page, 'Control+W');
+    await until(page, 'the close', (x) => x.docs.length === 0);
+    assert.doesNotMatch(readFileSync(reference, 'utf8'), /# unsaved/, "Don't save left the file alone");
+    noErrors(page);
+    await page.context().close();
+  });
+});
+
+describe('documents', () => {
+  it('splits a document beside itself and moves one to a window of its own, its unsaved text with it', async () => {
+    const page = await open(reference);
+    await press(page, 'Control+\\');
+    let s = await state(page);
+    assert.equal(s.area.groups.length, 2);
+    assert.equal(await page.getByRole('textbox', { name: /the text/ }).count(), 2);
+    const area = page.getByRole('textbox', { name: /the text/ }).first();
+    await area.press('Control+End');
+    await area.type('# moving\n');
+    const popup = page.waitForEvent('popup');
+    await page.getByRole('button', { name: 'Move to new window' }).first().click();
+    const other = await popup;
+    await other.waitForFunction(() => {
+      const a = (window as unknown as { __reflux?: Probe }).__reflux;
+      return !!a && a.serviceState === 'ready' && a.docs.length === 1;
+    });
+    const moved = await state(other);
+    assert.match(moved.docs[0]?.text ?? '', /# moving\n$/);
+    assert.notEqual(moved.docs[0]?.text, moved.docs[0]?.saved, 'still unsaved there');
+    s = await until(page, 'the document gone', (x) => x.docs.length === 0);
+    assert.equal(s.area.groups[0]?.tabs[0]?.kind, 'start');
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('keeps the settings and panes between sessions, shared by windows', async () => {
+    const page = await open(reference);
+    await page.getByRole('combobox', { name: 'Units' }).selectOption('field');
+    const grip = page.getByRole('separator', { name: "The tree's width" });
+    await grip.focus();
+    await press(page, 'ArrowRight');
+    await press(page, 'ArrowRight');
+    await page.reload();
+    await until(page, 'the service', (x) => x.serviceState === 'ready');
+    const s = await state(page);
+    assert.equal(s.settings.units, 'field');
+    assert.equal((s.settings as unknown as { panes: { tree: number } }).panes.tree, 248);
+    noErrors(page);
+    await page.context().close();
+  });
+});

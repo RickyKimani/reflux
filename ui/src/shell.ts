@@ -1,0 +1,191 @@
+// The shell: the one module that talks to Tauri (D2, criterion 10). It starts
+// the service and carries its lines, opens and saves files, asks a question,
+// names the window and opens another. Everything else in the application asks
+// this module, so it runs in a browser too, where tools/bridge.mjs stands in for
+// Tauri: it starts `reflux serve` and reads and writes files for the tests.
+// Moving to vulpi is this module and the packaging.
+
+/** What the service's process says: a line of stdout, stderr's text, its exit. */
+export interface ServiceHandlers {
+  line(text: string): void;
+  stderr(text: string): void;
+  exit(code: number | null): void;
+}
+
+/** A running `reflux serve`. */
+export interface ServiceProcess {
+  write(line: string): Promise<void>;
+  kill(): Promise<void>;
+}
+
+/** The answer to a question with three buttons. */
+export type Answer = 'yes' | 'no' | 'cancel';
+
+export interface Shell {
+  readonly kind: 'tauri' | 'browser';
+  startService(handlers: ServiceHandlers): Promise<ServiceProcess>;
+  /** A flowsheet to open, or null if none was chosen. */
+  openDialog(): Promise<string | null>;
+  /** Where to save, or null if no place was chosen. */
+  saveDialog(suggested: string): Promise<string | null>;
+  readText(path: string): Promise<string>;
+  writeText(path: string, text: string): Promise<void>;
+  /** The file's modification time in ms, or null if it isn't there. */
+  modified(path: string): Promise<number | null>;
+  ask(message: string, buttons: { yes: string; no: string; cancel: string }): Promise<Answer>;
+  setTitle(title: string): Promise<void>;
+  /** A new window of the application, its page's query string `query`. */
+  openWindow(query: string): Promise<void>;
+  /** Before the window closes: `decide` says whether it may (unsaved work).
+   *  A browser can only ask its own question, when `unsaved` says so. */
+  guardClose(unsaved: () => boolean, decide: () => Promise<boolean>): void;
+  closeWindow(): Promise<void>;
+}
+
+const tauriPresent = (): boolean => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+
+let made: Shell | undefined;
+
+/** The shell this page runs in: Tauri's, or the browser's over the bridge. */
+export async function shell(): Promise<Shell> {
+  made ??= tauriPresent() ? await tauriShell() : browserShell();
+  return made;
+}
+
+async function tauriShell(): Promise<Shell> {
+  const { Command } = await import('@tauri-apps/plugin-shell');
+  const dialog = await import('@tauri-apps/plugin-dialog');
+  const fs = await import('@tauri-apps/plugin-fs');
+  const { getCurrentWindow } = await import('@tauri-apps/api/window');
+  const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow');
+  const win = getCurrentWindow();
+  const filters = [{ name: 'reflux flowsheet', extensions: ['toml'] }];
+  return {
+    kind: 'tauri',
+    async startService(h) {
+      const cmd = Command.sidecar('binaries/reflux', ['serve']);
+      // The plugin gives stdout a line an event, never a broken one (step 0).
+      cmd.stdout.on('data', (line: string) => h.line(line.replace(/\r?\n$/, '')));
+      cmd.stderr.on('data', (text: string) => h.stderr(text));
+      cmd.on('close', (e: { code: number | null }) => h.exit(e.code));
+      cmd.on('error', (e: string) => h.stderr(e));
+      const child = await cmd.spawn();
+      return {
+        write: (line) => child.write(line + '\n'),
+        kill: () => child.kill(),
+      };
+    },
+    async openDialog() {
+      const p = await dialog.open({ multiple: false, directory: false, filters });
+      return typeof p === 'string' ? p : null;
+    },
+    async saveDialog(suggested) {
+      return (await dialog.save({ defaultPath: suggested, filters })) ?? null;
+    },
+    readText: (path) => fs.readTextFile(path),
+    writeText: (path, text) => fs.writeTextFile(path, text),
+    async modified(path) {
+      try {
+        return (await fs.stat(path)).mtime?.getTime() ?? null;
+      } catch {
+        return null;
+      }
+    },
+    async ask(message, b) {
+      const r = await dialog.message(message, { title: 'reflux', kind: 'warning', buttons: b });
+      return r === b.yes ? 'yes' : r === b.no ? 'no' : 'cancel';
+    },
+    setTitle: (title) => win.setTitle(title),
+    async openWindow(query) {
+      const label = `w${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
+      new WebviewWindow(label, { url: `index.html?${query}`, title: 'reflux', width: 1440, height: 900 });
+    },
+    guardClose(_unsaved, decide) {
+      void win.onCloseRequested(async (event) => {
+        if (!(await decide())) event.preventDefault();
+      });
+    },
+    closeWindow: () => win.destroy(),
+  };
+}
+
+/** The bridge's answers, by request id. */
+interface Waiting {
+  resolve(v: unknown): void;
+  reject(e: Error): void;
+}
+
+/** The test harness's answers to dialogs, set by the browser tests. */
+interface Scripted {
+  __refluxDialogs?: (string | null)[];
+  __refluxAnswers?: Answer[];
+}
+
+function browserShell(): Shell {
+  const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/shell`;
+  const socket = new WebSocket(url);
+  const open = new Promise<void>((resolve, reject) => {
+    socket.addEventListener('open', () => resolve(), { once: true });
+    socket.addEventListener('error', () => reject(new Error(`no bridge at ${url}`)), { once: true });
+  });
+  const waiting = new Map<number, Waiting>();
+  let next = 0;
+  let service: ServiceHandlers | undefined;
+  socket.addEventListener('message', (e) => {
+    const m = JSON.parse(String(e.data)) as {
+      id?: number; ok?: unknown; error?: string; ev?: string; text?: string; code?: number | null;
+    };
+    if (m.id !== undefined) {
+      const w = waiting.get(m.id);
+      waiting.delete(m.id);
+      if (m.error !== undefined) w?.reject(new Error(m.error));
+      else w?.resolve(m.ok);
+    } else if (m.ev === 'line') service?.line(m.text ?? '');
+    else if (m.ev === 'stderr') service?.stderr(m.text ?? '');
+    else if (m.ev === 'exit') service?.exit(m.code ?? null);
+  });
+  const call = async (op: string, args: Record<string, unknown> = {}): Promise<unknown> => {
+    await open;
+    const id = ++next;
+    return new Promise((resolve, reject) => {
+      waiting.set(id, { resolve, reject });
+      socket.send(JSON.stringify({ id, op, ...args }));
+    });
+  };
+  const scripted = window as unknown as Scripted;
+  return {
+    kind: 'browser',
+    async startService(h) {
+      service = h;
+      await call('spawn');
+      return {
+        write: async (line) => void (await call('write', { text: line })),
+        kill: async () => void (await call('kill')),
+      };
+    },
+    async openDialog() {
+      if (scripted.__refluxDialogs?.length) return scripted.__refluxDialogs.shift() ?? null;
+      return window.prompt('Open a flowsheet: its path');
+    },
+    async saveDialog(suggested) {
+      if (scripted.__refluxDialogs?.length) return scripted.__refluxDialogs.shift() ?? null;
+      return window.prompt('Save as: its path', suggested);
+    },
+    readText: async (path) => String(await call('read', { path })),
+    writeText: async (path, text) => void (await call('writeFile', { path, text })),
+    modified: async (path) => (await call('modified', { path })) as number | null,
+    async ask(message, b) {
+      if (scripted.__refluxAnswers?.length) return scripted.__refluxAnswers.shift() ?? 'cancel';
+      if (window.confirm(`${message}\n\nOK: ${b.yes}. Cancel: ${b.cancel}.`)) return 'yes';
+      return 'cancel';
+    },
+    setTitle: async (title) => void (document.title = title),
+    openWindow: async (query) => void window.open(`/?${query}`, '_blank'),
+    guardClose(unsaved) {
+      window.addEventListener('beforeunload', (e) => {
+        if (unsaved()) e.preventDefault();
+      });
+    },
+    closeWindow: async () => window.close(),
+  };
+}

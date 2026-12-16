@@ -21,6 +21,15 @@ Items marked "the owner's" wait for his decision.
   takes 20 minutes or more there, its UV flashes on associating mixtures
   stepping back through slow-failing TV flashes; Ubuntu's tcc compiles take
   3.6 times Windows'. To triage.
+- **The application's screenshots on Linux** (M14 step 7): `ui/e2e` holds
+  its screens to `e2e/screens/` on Windows alone, where they were made;
+  Chrome on Linux draws the same fonts with other hinting. Goldens of
+  Linux's own, or a looser comparison there, once CI runs the browser tests
+  (step 16).
+- **The real shell on Linux** (M14 step 7): `ui/e2e/shell.test.ts` drives
+  the built application over WebView2's debugging port, which Windows alone
+  has; WebKitGTK needs `tauri-driver` and WebDriver. The browser tests run
+  on both.
 - **CI's compilers** (the owner set it aside): msvc passes 148 of 149 test
   files (`capi_test.v`'s `as` hits cl's C1026); CI's V is built
   unoptimised.

@@ -1,0 +1,298 @@
+{
+ "file": "../testdata/flowsheets/methanol_study.toml",
+ "text": "# Tutorial 2's methanol reactor (M9 step 10) with a study (M8 step 6): the\n# feed's T over four values, CO's conversion at each, and methanol's\n# \"conversion\", (in - out)/in, which DWSIM plotted as -inf: the feed has no\n# methanol, so it has no value, with its reason, at every point. And their\n# derivatives by the feed's T (M8 step 8): CO's is -0.0018 per K exactly,\n# the correlation being linear in T, and methanol's has none either.\nformat = 3\n\n[components]\nnames = [\"carbon monoxide\", \"hydrogen\", \"methanol\"]\n\n[model]\nequation = \"PR\"\n\n[feed.syngas]\nT = \"320 degC\"\nP = \"30 bar\"\nflow = \"1500 kg/h\"\nmole_fractions = { \"carbon monoxide\" = 0.2, hydrogen = 0.8 }\n\n[unit.reactor]\ntype = \"conversion_reactor\"\nin = \"syngas\"\nout = \"product\"\nconversions = [{ reaction = \"synthesis\", key = \"carbon monoxide\", conversion = \"0.85 - 0.0018*(T in degC)\" }]\n\n[reaction.synthesis]\nequation = \"CO + 2 H2 = CH3OH\"\n\n[study.temperature]\nvary = [{ key = \"feed.syngas.T\", values = [\"200 degC\", \"240 degC\", \"280 degC\", \"320 degC\"] }]\nreport = { CO_conversion = \"(syngas.n[CO] - product.n[CO]) / syngas.n[CO]\", methanol_conversion = \"(syngas.n[methanol] - product.n[methanol]) / syngas.n[methanol]\", T_out = \"(product.T in degC)\" }\nsensitivities = { outputs = [\"CO_conversion\", \"methanol_conversion\"], inputs = [\"feed.syngas.T\"] }\n",
+ "outline": [
+  {
+   "name": "Basis",
+   "detail": "",
+   "kind": 3,
+   "range": {
+    "start": {
+     "line": 8,
+     "character": 0
+    },
+    "end": {
+     "line": 27,
+     "character": 30
+    }
+   },
+   "selectionRange": {
+    "start": {
+     "line": 8,
+     "character": 1
+    },
+    "end": {
+     "line": 8,
+     "character": 11
+    }
+   },
+   "children": [
+    {
+     "name": "components",
+     "detail": "",
+     "kind": 3,
+     "range": {
+      "start": {
+       "line": 8,
+       "character": 0
+      },
+      "end": {
+       "line": 9,
+       "character": 51
+      }
+     },
+     "selectionRange": {
+      "start": {
+       "line": 8,
+       "character": 1
+      },
+      "end": {
+       "line": 8,
+       "character": 11
+      }
+     },
+     "children": [
+      {
+       "name": "names",
+       "detail": "",
+       "kind": 8,
+       "range": {
+        "start": {
+         "line": 9,
+         "character": 0
+        },
+        "end": {
+         "line": 9,
+         "character": 51
+        }
+       },
+       "selectionRange": {
+        "start": {
+         "line": 9,
+         "character": 0
+        },
+        "end": {
+         "line": 9,
+         "character": 5
+        }
+       },
+       "children": []
+      }
+     ]
+    },
+    {
+     "name": "model",
+     "detail": "",
+     "kind": 3,
+     "range": {
+      "start": {
+       "line": 11,
+       "character": 0
+      },
+      "end": {
+       "line": 12,
+       "character": 15
+      }
+     },
+     "selectionRange": {
+      "start": {
+       "line": 11,
+       "character": 1
+      },
+      "end": {
+       "line": 11,
+       "character": 6
+      }
+     },
+     "children": [
+      {
+       "name": "equation",
+       "detail": "",
+       "kind": 8,
+       "range": {
+        "start": {
+         "line": 12,
+         "character": 0
+        },
+        "end": {
+         "line": 12,
+         "character": 15
+        }
+       },
+       "selectionRange": {
+        "start": {
+         "line": 12,
+         "character": 0
+        },
+        "end": {
+         "line": 12,
+         "character": 8
+        }
+       },
+       "children": []
+      }
+     ]
+    },
+    {
+     "name": "synthesis",
+     "detail": "",
+     "kind": 24,
+     "range": {
+      "start": {
+       "line": 26,
+       "character": 0
+      },
+      "end": {
+       "line": 27,
+       "character": 30
+      }
+     },
+     "selectionRange": {
+      "start": {
+       "line": 26,
+       "character": 10
+      },
+      "end": {
+       "line": 26,
+       "character": 19
+      }
+     },
+     "children": []
+    }
+   ]
+  },
+  {
+   "name": "Flowsheet",
+   "detail": "",
+   "kind": 3,
+   "range": {
+    "start": {
+     "line": 14,
+     "character": 0
+    },
+    "end": {
+     "line": 24,
+     "character": 109
+    }
+   },
+   "selectionRange": {
+    "start": {
+     "line": 14,
+     "character": 6
+    },
+    "end": {
+     "line": 14,
+     "character": 12
+    }
+   },
+   "children": [
+    {
+     "name": "syngas",
+     "detail": "",
+     "kind": 19,
+     "range": {
+      "start": {
+       "line": 14,
+       "character": 0
+      },
+      "end": {
+       "line": 18,
+       "character": 60
+      }
+     },
+     "selectionRange": {
+      "start": {
+       "line": 14,
+       "character": 6
+      },
+      "end": {
+       "line": 14,
+       "character": 12
+      }
+     },
+     "children": []
+    },
+    {
+     "name": "reactor",
+     "detail": "conversion_reactor",
+     "kind": 5,
+     "range": {
+      "start": {
+       "line": 20,
+       "character": 0
+      },
+      "end": {
+       "line": 24,
+       "character": 109
+      }
+     },
+     "selectionRange": {
+      "start": {
+       "line": 20,
+       "character": 6
+      },
+      "end": {
+       "line": 20,
+       "character": 13
+      }
+     },
+     "children": []
+    }
+   ]
+  },
+  {
+   "name": "Analysis",
+   "detail": "",
+   "kind": 3,
+   "range": {
+    "start": {
+     "line": 29,
+     "character": 0
+    },
+    "end": {
+     "line": 32,
+     "character": 98
+    }
+   },
+   "selectionRange": {
+    "start": {
+     "line": 29,
+     "character": 7
+    },
+    "end": {
+     "line": 29,
+     "character": 18
+    }
+   },
+   "children": [
+    {
+     "name": "temperature",
+     "detail": "",
+     "kind": 12,
+     "range": {
+      "start": {
+       "line": 29,
+       "character": 0
+      },
+      "end": {
+       "line": 32,
+       "character": 98
+      }
+     },
+     "selectionRange": {
+      "start": {
+       "line": 29,
+       "character": 7
+      },
+      "end": {
+       "line": 29,
+       "character": 18
+      }
+     },
+     "children": []
+    }
+   ]
+  }
+ ],
+ "diagnostics": []
+}

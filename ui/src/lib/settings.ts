@@ -1,0 +1,76 @@
+// What the application keeps between sessions: the theme, the unit set, the
+// figures shown, Auto-solve, the panes' sizes and the recent files. Stored as
+// JSON under one key, so every window of the application shares it.
+
+import type { UnitSet } from './service';
+import { finite } from './format';
+
+export interface Panes {
+  tree: number;
+  inspector: number;
+  results: number;
+}
+
+export interface Settings {
+  theme: 'light' | 'dark';
+  units: UnitSet;
+  figures: number;
+  autoSolve: boolean;
+  panes: Panes;
+  recent: string[];
+}
+
+export const storageKey = 'reflux.settings';
+export const maxRecent = 10;
+export const figuresRange = [3, 8] as const;
+
+/** The design system's sizes at first (tokens.css). */
+export const defaults: Settings = {
+  theme: 'light',
+  units: 'SI',
+  figures: 5,
+  autoSolve: true,
+  panes: { tree: 232, inspector: 288, results: 280 },
+  recent: [],
+};
+
+const unitSets: readonly UnitSet[] = ['SI', 'engineering', 'field'];
+
+const num = (x: unknown, lo: number, hi: number, d: number): number =>
+  finite(x) ? Math.min(Math.max(Math.round(x), lo), hi) : d;
+
+/** The settings in `raw`, each one that's missing or wrong its default. */
+export function parse(raw: string | null): Settings {
+  let o: Record<string, unknown> = {};
+  try {
+    const v: unknown = raw ? JSON.parse(raw) : {};
+    // A list's settings are none, as {}'s are.
+    if (v && typeof v === 'object') o = v as Record<string, unknown>;
+  } catch {
+    // Kept as the defaults.
+  }
+  const p = (o.panes && typeof o.panes === 'object' ? o.panes : {}) as Record<string, unknown>;
+  return {
+    theme: o.theme === 'dark' ? 'dark' : 'light',
+    units: unitSets.includes(o.units as UnitSet) ? (o.units as UnitSet) : defaults.units,
+    figures: num(o.figures, figuresRange[0], figuresRange[1], defaults.figures),
+    autoSolve: typeof o.autoSolve === 'boolean' ? o.autoSolve : defaults.autoSolve,
+    panes: {
+      tree: num(p.tree, 120, 800, defaults.panes.tree),
+      inspector: num(p.inspector, 120, 800, defaults.panes.inspector),
+      results: num(p.results, 80, 1200, defaults.panes.results),
+    },
+    recent: Array.isArray(o.recent) ? o.recent.filter((x): x is string => typeof x === 'string').slice(0, maxRecent) : [],
+  };
+}
+
+/** Two paths name one file: on Windows, case and slashes aside. */
+export function samePath(a: string, b: string, windows: boolean): boolean {
+  const n = (s: string) => (windows ? s.replace(/\//g, '\\').toLowerCase() : s);
+  return n(a) === n(b);
+}
+
+/** A file opened or saved goes to the top of the recent list, once. */
+export function addRecent(list: readonly string[], path: string, windows: boolean): string[] {
+  return [path, ...list.filter((p) => !samePath(p, path, windows))].slice(0, maxRecent);
+}

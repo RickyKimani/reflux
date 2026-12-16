@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { addRecent, defaults, maxRecent, parse, samePath, storageKey } from '../src/lib/settings';
+
+describe('settings', () => {
+  it('are the defaults for nothing, or for what is not JSON', () => {
+    expect(parse(null)).toEqual(defaults);
+    expect(parse('{')).toEqual(defaults);
+    expect(parse('[1]')).toEqual(defaults);
+    expect(parse('7')).toEqual(defaults);
+  });
+  it('take each one that is right and default each one that is wrong', () => {
+    const s = parse(JSON.stringify({ theme: 'dark', units: 'field', figures: 6, autoSolve: false, panes: { tree: 300 }, recent: ['a', 3, 'b'] }));
+    expect(s).toEqual({ ...defaults, theme: 'dark', units: 'field', figures: 6, autoSolve: false, panes: { ...defaults.panes, tree: 300 }, recent: ['a', 'b'] });
+    const w = parse(JSON.stringify({ theme: 'blue', units: 'imperial', figures: 'many', autoSolve: 1, panes: 5, recent: 'x' }));
+    expect(w).toEqual(defaults);
+  });
+  it('keep figures and panes in their ranges, as whole numbers', () => {
+    expect(parse('{"figures": 1}').figures).toBe(3);
+    expect(parse('{"figures": 20}').figures).toBe(8);
+    expect(parse('{"figures": 5.6}').figures).toBe(6);
+    expect(parse('{"panes": {"tree": 5, "inspector": 9000, "results": 300.4}}').panes).toEqual({ tree: 120, inspector: 800, results: 300 });
+  });
+  it(`keep at most ${maxRecent} recent files`, () => {
+    expect(parse(JSON.stringify({ recent: [...Array(20).keys()].map(String) })).recent.length).toBe(maxRecent);
+  });
+});
+
+describe('recent files', () => {
+  it('put the latest first, once, and keep at most the limit', () => {
+    let r: string[] = [];
+    for (const p of ['a', 'b', 'c', 'b']) r = addRecent(r, p, false);
+    expect(r).toEqual(['b', 'c', 'a']);
+    for (let i = 0; i < 20; i++) r = addRecent(r, `f${i}`, false);
+    expect(r.length).toBe(maxRecent);
+    expect(r[0]).toBe('f19');
+  });
+  it('know one file by two names on Windows, case and slashes aside', () => {
+    expect(addRecent(['C:\\X\\a.toml'], 'c:/x/A.toml', true)).toEqual(['c:/x/A.toml']);
+    expect(addRecent(['/x/a.toml'], '/x/A.toml', false)).toEqual(['/x/A.toml', '/x/a.toml']);
+    expect(samePath('C:\\a', 'c:/A', true)).toBe(true);
+    expect(samePath('C:\\a', 'c:/A', false)).toBe(false);
+  });
+  it("are kept under their key, the defaults the design's", () => {
+    expect(storageKey).toBe('reflux.settings');
+    expect(parse(null)).toEqual({
+      theme: 'light', units: 'SI', figures: 5, autoSolve: true, panes: { tree: 232, inspector: 288, results: 280 }, recent: [],
+    });
+  });
+  it('keep each unit set, and take a number only as a number', () => {
+    for (const units of ['SI', 'engineering', 'field']) expect(parse(JSON.stringify({ units })).units).toBe(units);
+    expect(parse('{"figures": "7"}').figures).toBe(5);
+    expect(parse('{"figures": 7}').figures).toBe(7);
+    expect(parse('{"figures": 1e999}').figures, 'JSON reads 1e999 as infinity').toBe(5);
+  });
+  it('are the defaults when what is stored is null, a number or a list', () => {
+    for (const raw of ['null', '5', '["dark"]', '"dark"']) expect(parse(raw), raw).toEqual(defaults);
+  });
+});

@@ -57,8 +57,8 @@ Keep this section current: update it whenever a step is committed.
   - **Bundle B, steps 1–6, done and committed** (steps 0–4 on
     2026-12-15, steps 5 and 6 on 2026-12-16); each step's touched tests
     and planted mistakes passed, write-ups in the plan; its full tcc check
-    passed (D20: 213 test files, fmt, vet, build, smoke). Bundle C (steps
-    7–10, the application in `ui/`) is next.
+    passed (D20: 213 test files, fmt, vet, build, smoke). CI passed on
+    step 6's push, all four jobs (run 49808991709).
     - Step 1: `reflux serve`, the `service` module (framing, JSON-RPC,
       documents, the session). Step 2: spans and diagnostics, each
       refusal at its bytes. Step 3: semantic tokens, hover, completion,
@@ -98,6 +98,31 @@ Keep this section current: update it whenever a step is committed.
     - CI on step 5's push (run 49669168396) failed both Ubuntu jobs:
       `run_test.v` built `file:////home/…` from a Linux path. The
       service was right; five tests' URIs fixed in step 6, checked in WSL.
+  - **Bundle C (steps 7–10, the application in `ui/`), step 7 done and
+    committed** (2026-12-16); no V changed, so no tcc check (D20, the
+    owner's word: bundle C has none unless it touches V). Step 8 (the
+    editor: Monaco, the basis editors) is next.
+    - Step 7: `ui/`, Svelte 5, TypeScript, Vite, Tauri 2 (`src-tauri/`, the
+      template and the sidecar `reflux serve`), pinned (Node 24.22.1, pnpm
+      10.11.1, Rust 1.100.0); `src/shell.ts` (Tauri's half and a browser's
+      over `tools/bridge.ts`), `src/lib/` (the service's life, the tree,
+      problems, tabs, files, settings, numbers), 16 components, the layout
+      tokens. The text is a textarea until step 8; Solve and the stream
+      table plain until step 9.
+    - Checks (run from `ui/`): `pnpm check` (svelte-check), `pnpm lint`,
+      `pnpm test` (Vitest, 184, the tree's golden `test/fixtures/trees.txt`
+      and the tokens test among them), `pnpm e2e` (12 browser tests in
+      Edge against `reflux serve`, four screens held on Windows to
+      `e2e/screens/`, `REFLUX_UI_UPDATE=1` writes them),
+      `node --test e2e/shell.test.ts` (the built app over WebView2's port,
+      after `pnpm tauri build --debug --no-bundle`, 11 minutes the first
+      time), `pnpm mutate` (StrykerJS on `src/lib`, 9 minutes).
+    - CI gained a `ui` job (check, lint, Vitest) on both OSes, from step
+      16; the browser tests join it there.
+    - Found: a unit set changed while the service started was lost; two
+      restarts could run at once; a failed solve called upstream units
+      "failed before it" and its streams solved. Planted mistakes 1,359,
+      1,326 caught, 33 explained.
 - **CI's Ubuntu tcc job is too slow** (2026-12-15): on PR #16's run it was
   cancelled at the 60-minute limit with no test failing (47 minutes on the
   push run). The owner merged without rerunning it and raised the limit to

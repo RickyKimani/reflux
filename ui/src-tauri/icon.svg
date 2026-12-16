@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- reflux's icon: a column, drawn as the diagram draws a vessel, on the
+       design system's dark chrome; its overhead stream returning as reflux. -->
+  <rect width="1024" height="1024" rx="160" fill="#24272c"/>
+  <g fill="none" stroke="#e6e8eb" stroke-width="44" stroke-linejoin="round" stroke-linecap="round">
+    <rect x="352" y="176" width="200" height="672" rx="100"/>
+    <path d="M452 176v-56h264v232h-164"/>
+    <path d="M608 352l-56 0"/>
+    <path d="M352 368h200 M352 512h200 M352 656h200" stroke-width="28"/>
+  </g>
+  <path d="M552 352l60-34v68z" fill="#78a9ff"/>
+</svg>

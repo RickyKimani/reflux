@@ -136,3 +136,44 @@ jobs:
       - name: Python package
         if: matrix.cc == 'gcc'
         run: v run tools/python.vsh test
+
+  # M14: the application's frontend (ui/), its checks at every step (D20):
+  # svelte-check (types, with warnings as errors), ESLint (Tauri only in
+  # src/shell.ts, criterion 10) and Vitest (the logic, and the styles held to
+  # the tokens, criterion 11). Its browser tests (e2e/) need reflux built and
+  # join it with step 16's packaging.
+  ui:
+    name: ${{ matrix.os }} / ui
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.11.1
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24.22.1
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Types
+        run: pnpm check
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Tests
+        run: pnpm test

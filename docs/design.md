@@ -4709,6 +4709,81 @@ the flashes it keeps between checks, the last clean load, the worker's
 queue. `reflux kinetics check --json` came for this, the twin of
 `reflux/kinetics`, its writer shared.
 
+## The application (M14)
+
+`ui/` is the application: Svelte 5 in TypeScript (strict), built by Vite,
+in Tauri 2's window (D7). Its design is `docs/ui-design.md`; every colour,
+size and font it draws is a token of `ui/src/tokens.css`.
+
+**The shell.** `ui/src/shell.ts` is the one module that touches Tauri
+(D2), behind an interface of its own: start the service, open and save
+dialogs, read and write a file, its modified time, a question with three
+answers, the window's title, another window, closing. It has two halves:
+Tauri's (the sidecar `binaries/reflux serve` by the shell plugin, the
+dialog and fs plugins, `WebviewWindow`) and a browser's, over a WebSocket to
+`/shell` on Vite's server (`ui/tools/bridge.ts`), which spawns the service
+and reads and writes files under the repository for a page of its own
+origin. So the whole application runs in a browser against the real
+service (criterion 10), and vulpi later replaces one file. An ESLint rule and
+a test hold every other module to it. `src-tauri/` is Tauri's template and
+its three plugins, nothing of reflux's own; its capabilities allow the
+sidecar with `serve` alone.
+
+**The service's life** (D3, `lib/service.ts`). One service a window, started
+with the window's unit set (fixed for a session, so another set starts it
+again), each open document sent at `didOpen`. A request asked while it
+starts or restarts waits for it. If it exits unasked, what was waiting fails
+with "The service stopped (exit N)" and the last of its stderr, the window
+says so and starts another, and sends it every document's text, saved or
+not (criterion 9); more than three exits in 30 s and it waits for Run ›
+Restart the service. A stop is `shutdown` then `exit`, killed after 2 s,
+and lets a start under way finish first. A restart says "restarting" as it
+begins, and the unit set can't be changed again until the service is ready,
+so one restart runs at a time.
+
+**The text is the model.** A document is its text, the text last saved and
+its version. Every change goes to the service whole (`didChange` with the
+full text: a flowsheet is kilobytes), and 60 ms after the last, the window
+asks for its outline (`documentSymbol`) and its model (`reflux/model`).
+The model tree is built from those, the diagnostics and the last solve
+(`lib/tree.ts`): Basis, Flowsheet, Analysis, each row's state the worst of
+what it holds (complete, solved, unsolved, incomplete, warning, error,
+failed), a diagnostic marking the row of the table it's in, the units'
+states from the solve and greyed once the text has changed since. A row
+under the caret is the deepest whose line is at or above it.
+
+**Problems** (`lib/problems.ts`) are the diagnostics and the last solve's
+failure and warnings, each at its line or its unit's, sorted by file, line
+and character; F8 and Shift+F8 step through them from the caret, wrapping.
+
+**Documents** (`lib/area.ts`) are tabs in up to four groups side by side,
+each function of the area returning a new one: open (in the focused group,
+or beside it), close (an emptied group goes), split, move a tab between
+groups. A tab moved to a window of its own goes as a key in local storage,
+read once and removed by the new window, with its text unsaved as it was.
+
+**Files.** Open, save and save as through the shell; a recent list of ten.
+A file is looked at when the window gets the focus and every 2 s while it
+has it: changed outside with nothing unsaved, it's taken; with something
+unsaved, the document asks (take the file's or keep mine); deleted, it says
+so. Closing a window or a tab with unsaved text asks Save, Don't save or
+Cancel.
+
+**Settings** (`lib/settings.ts`): theme, unit set, figures (3 to 8), Auto-solve
+and the panes' sizes, in local storage, each read back checked and clamped.
+
+**Numbers** (`lib/format.ts`) are shown to the figures set: decimal where the
+rounded value's exponent is −3 to 5, else m×10ⁿ; a fraction to four
+places; a true minus; an em dash where there's no value. A unit is shown
+as written by hand (°C, m³/s, J/(mol·K)); the clipboard and CSV (step 9)
+are to keep the report's own text.
+
+**Commands** are one list (`app.svelte.ts`): each with its menu, its
+shortcut and whether it applies now; the menus, Go to anything's `>` and
+the keys all run it. Go to anything ranks the tree's rows, recent files and
+commands by a fuzzy match (`lib/fuzzy.ts`): a substring first, preferring
+a prefix and a word's start, else the letters in order.
+
 ## Performance
 
 These notes respond to the slow solves and slow sensitivity runs in DWSIM.

@@ -125,6 +125,12 @@ is:
   bar 22 px.
 - **Rules are 1 px,** `--rule`; nothing has a shadow. Corners are square,
   but buttons' and inputs' 2 px.
+- **The layout's sizes are tokens too** (step 7): the bars (`--menu`,
+  `--button`, `--doc-bar`), the panes' first widths (`--tree`,
+  `--inspector`, `--results`, `--palette`), a pane's least (`--pane-min`),
+  the splitters, an overlay's and the start page's widths, an icon, a
+  state's mark and the tree's indent, so a component names no size of its
+  own.
 
 ## Colour
 
