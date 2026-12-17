@@ -1,0 +1,159 @@
+# test/fixtures/grammar.toml by the flowsheet grammar
+root        | # Every rule of the editor's grammar (src/lib/code.ts), run by Monaco's own
+            | comment‹# Every rule of the editor's grammar (src/lib/code.ts), run by Monaco's own›
+root        | # lexer in code.test.ts and held to tokens.txt. Not a flowsheet.
+            | comment‹# lexer in code.test.ts and held to tokens.txt. Not a flowsheet.›
+root        | format = 9
+            | property‹format› ·‹ › delimiter‹=› ·‹ › number‹9›
+root        | 
+            | 
+root        | [feed.gas]  # a header, then a comment
+            | namespace‹[feed.gas]› ·‹  › comment‹# a header, then a comment›
+root        | T = "300 K"
+            | property‹T› ·‹ › delimiter‹=› ·‹ › string‹"› number‹300› string‹ K"›
+root        | P = "15 bar"
+            | property‹P› ·‹ › delimiter‹=› ·‹ › string‹"› number‹15› string‹ bar"›
+root        | flow = "1.5e3 kmol/h"
+            | property‹flow› ·‹ › delimiter‹=› ·‹ › string‹"› number‹1.5e3› string‹ kmol/h"›
+root        | mole_fractions = { methane = 0.9, "carbon dioxide" = 0.1, a.b = 2 }
+            | property‹mole_fractions› ·‹ › delimiter‹=› ·‹ › delimiter.curly‹{› ·‹ › property‹methane› ·‹ › delimiter‹=› ·‹ › number‹0.9› delimiter‹,› ·‹ › property‹"carbon dioxide"› ·‹ › delimiter‹=› ·‹ › number‹0.1› delimiter‹,› ·‹ › property‹a› delimiter‹.› property‹b› ·‹ › delimiter‹=› ·‹ › number‹2› ·‹ › delimiter.curly‹}›
+root        | 
+            | 
+root        | [[study.points]]
+            | namespace‹[[study.points]]›
+root        | [unit."let down"]
+            | namespace‹[unit."let down"]›
+root        | "quoted key" = 1
+            | property‹"quoted key"› ·‹ › delimiter‹=› ·‹ › number‹1›
+root        | 'literal key' = 2
+            | property‹'literal key'› ·‹ › delimiter‹=› ·‹ › number‹2›
+root        | a.b = 3
+            | property‹a› delimiter‹.› property‹b› ·‹ › delimiter‹=› ·‹ › number‹3›
+root        | a."b c".d = -4.5e-3
+            | property‹a› delimiter‹.› property‹"b c"› delimiter‹.› property‹d› ·‹ › delimiter‹=› ·‹ › number‹-4.5e-3›
+root        | under_scored = 1_000
+            | property‹under_scored› ·‹ › delimiter‹=› ·‹ › number‹1_000›
+root        | hex = 0xFF_ff
+            | property‹hex› ·‹ › delimiter‹=› ·‹ › number‹0xFF_ff›
+root        | oct = 0o17
+            | property‹oct› ·‹ › delimiter‹=› ·‹ › number‹0o17›
+root        | bin = 0b1010
+            | property‹bin› ·‹ › delimiter‹=› ·‹ › number‹0b1010›
+root        | big = +inf
+            | property‹big› ·‹ › delimiter‹=› ·‹ › number‹+inf›
+root        | small = -inf
+            | property‹small› ·‹ › delimiter‹=› ·‹ › number‹-inf›
+root        | none = nan
+            | property‹none› ·‹ › delimiter‹=› ·‹ › number‹nan›
+root        | yes = true
+            | property‹yes› ·‹ › delimiter‹=› ·‹ › keyword‹true›
+root        | no = false
+            | property‹no› ·‹ › delimiter‹=› ·‹ › keyword‹false›
+root        | day = 2026-12-17
+            | property‹day› ·‹ › delimiter‹=› ·‹ › number‹2026-12-17›
+root        | when = 2026-12-17T08:30:00Z
+            | property‹when› ·‹ › delimiter‹=› ·‹ › number‹2026-12-17T08:30:00Z›
+root        | offset = 2026-12-17 08:30:00.5+03:00
+            | property‹offset› ·‹ › delimiter‹=› ·‹ › number‹2026-12-17 08:30:00.5+03:00›
+root        | bare = abc
+            | property‹bare› ·‹ › delimiter‹=› ·‹ abc›
+root        | after = 1  # a value, then a comment
+            | property‹after› ·‹ › delimiter‹=› ·‹ › number‹1› ·‹  › comment‹# a value, then a comment›
+root        | escaped = "a \"q\" \\ b \u00b0"
+            | property‹escaped› ·‹ › delimiter‹=› ·‹ › string‹"a › string.escape‹\"› string‹q› string.escape‹\"› string‹ › string.escape‹\\› string‹ b › string.escape‹\u00b0› string‹"›
+root        | path = 'C:\no\escapes'
+            | property‹path› ·‹ › delimiter‹=› ·‹ › string‹'C:\no\escapes'›
+root        | rate = "k * p[CH4] * (T in degC)^2 / (1 + K[CO])"
+            | property‹rate› ·‹ › delimiter‹=› ·‹ › string‹"k * p[CH4] * (T › keyword‹in› string‹ › unitOfMeasure‹degC› string‹)^› number‹2› string‹ / (› number‹1› string‹ + K[CO])"›
+root        | unit_in_brackets = "5 [in] and 3 [%]"
+            | property‹unit_in_brackets› ·‹ › delimiter‹=› ·‹ › string‹"› number‹5› string‹ › unitOfMeasure‹[in]› string‹ and › number‹3› string‹ › unitOfMeasure‹[%]› string‹"›
+root        | in_a_unit = "exp(-E / (R * T)) in J/(mol*K)"
+            | property‹in_a_unit› ·‹ › delimiter‹=› ·‹ › string‹"exp(-E / (R * T)) › keyword‹in› string‹ › unitOfMeasure‹J/(mol*K)› string‹"›
+root        | inside = "inlet, main and bin"
+            | property‹inside› ·‹ › delimiter‹=› ·‹ › string‹"inlet, main and bin"›
+root        | multi = """
+            | property‹multi› ·‹ › delimiter‹=› ·‹ › string‹"""›
+multi       | first line 12 [bar]
+            | string‹first line › number‹12› string‹ › unitOfMeasure‹[bar]›
+multi       | (T in K) last"""
+            | string‹(T › keyword‹in› string‹ › unitOfMeasure‹K› string‹) last"""›
+root        | literal_multi = '''
+            | property‹literal_multi› ·‹ › delimiter‹=› ·‹ › string‹'''›
+multiLiteral| raw \n 7 (x in m)'''
+            | string‹raw \n › number‹7› string‹ (x › keyword‹in› string‹ › unitOfMeasure‹m› string‹)'''›
+root        | list = ["a", 'b', 1, -2.5, true, [3, [4]], { x = 1 }]
+            | property‹list› ·‹ › delimiter‹=› ·‹ › delimiter.bracket‹[› string‹"a"› delimiter‹,› ·‹ › string‹'b'› delimiter‹,› ·‹ › number‹1› delimiter‹,› ·‹ › number‹-2.5› delimiter‹,› ·‹ › keyword‹true› delimiter‹,› ·‹ › delimiter.bracket‹[› number‹3› delimiter‹,› ·‹ › delimiter.bracket‹[› number‹4› delimiter.bracket‹]]› delimiter‹,› ·‹ › delimiter.curly‹{› ·‹ › property‹x› ·‹ › delimiter‹=› ·‹ › number‹1› ·‹ › delimiter.curly‹}› delimiter.bracket‹]›
+root        | lines = [
+            | property‹lines› ·‹ › delimiter‹=› ·‹ › delimiter.bracket‹[›
+array       |   "feed",  # a comment inside
+            | ·‹  › string‹"feed"› delimiter‹,› ·‹  › comment‹# a comment inside›
+array       |   { name = "K_CO", K = { A = "8.23e-5 bar^-1", dH = "-70.65 kJ/mol" } },
+            | ·‹  › delimiter.curly‹{› ·‹ › property‹name› ·‹ › delimiter‹=› ·‹ › string‹"K_CO"› delimiter‹,› ·‹ › property‹K› ·‹ › delimiter‹=› ·‹ › delimiter.curly‹{› ·‹ › property‹A› ·‹ › delimiter‹=› ·‹ › string‹"› number‹8.23e-5› string‹ bar^-› number‹1› string‹"› delimiter‹,› ·‹ › property‹dH› ·‹ › delimiter‹=› ·‹ › string‹"-› number‹70.65› string‹ kJ/mol"› ·‹ › delimiter.curly‹}› ·‹ › delimiter.curly‹}› delimiter‹,›
+array       |   [5, 6],
+            | ·‹  › delimiter.bracket‹[› number‹5› delimiter‹,› ·‹ › number‹6› delimiter.bracket‹]› delimiter‹,›
+array       | ]
+            | delimiter.bracket‹]›
+root        | next = "after the array"
+            | property‹next› ·‹ › delimiter‹=› ·‹ › string‹"after the array"›
+root        | nested = { a = { b = [1, "two"] }, c = true, d = 'lit' }
+            | property‹nested› ·‹ › delimiter‹=› ·‹ › delimiter.curly‹{› ·‹ › property‹a› ·‹ › delimiter‹=› ·‹ › delimiter.curly‹{› ·‹ › property‹b› ·‹ › delimiter‹=› ·‹ › delimiter.bracket‹[› number‹1› delimiter‹,› ·‹ › string‹"two"› delimiter.bracket‹]› ·‹ › delimiter.curly‹}› delimiter‹,› ·‹ › property‹c› ·‹ › delimiter‹=› ·‹ › keyword‹true› delimiter‹,› ·‹ › property‹d› ·‹ › delimiter‹=› ·‹ › string‹'lit'› ·‹ › delimiter.curly‹}›
+root        | words = "H2O, 1-butanol and a main feed in K; y[H2O] at 5 [bar]"
+            | property‹words› ·‹ › delimiter‹=› ·‹ › string‹"H2O, › number‹1› string‹-butanol and a main feed › keyword‹in› string‹ › unitOfMeasure‹K› string‹; y[H2O] at › number‹5› string‹ › unitOfMeasure‹[bar]› string‹"›
+root        | more = "(x in kJ/(mol*K) * 2), y in bar, z"
+            | property‹more› ·‹ › delimiter‹=› ·‹ › string‹"(x › keyword‹in› string‹ › unitOfMeasure‹kJ/(mol*K)› string‹ * › number‹2› string‹), y › keyword‹in› string‹ › unitOfMeasure‹bar› string‹, z"›
+root        | spaced = "T in  degC, \U0001F600 [ 5 C10H22"
+            | property‹spaced› ·‹ › delimiter‹=› ·‹ › string‹"T › keyword‹in› string‹  › unitOfMeasure‹degC› string‹, › string.escape‹\U0001F600› string‹ [ › number‹5› string‹ C10H22"›
+root        | lit_words = 'H2O and C10H22 in a main [ 5 p[CH4]'
+            | property‹lit_words› ·‹ › delimiter‹=› ·‹ › string‹'H2O and C10H22 › keyword‹in› string‹ › unitOfMeasure‹a› string‹ main [ › number‹5› string‹ p[CH4]'›
+root        | multi_words = """
+            | property‹multi_words› ·‹ › delimiter‹=› ·‹ › string‹"""›
+multi       | H2O and C10H22 (T in K) \u00b0 \U0001F600 p[CH4] [ 5"""
+            | string‹H2O and C10H22 (T › keyword‹in› string‹ › unitOfMeasure‹K› string‹) › string.escape‹\u00b0› string‹ › string.escape‹\U0001F600› string‹ p[CH4] [ › number‹5› string‹"""›
+root        | lit_multi_words = '''
+            | property‹lit_multi_words› ·‹ › delimiter‹=› ·‹ › string‹'''›
+multiLiteral| H2O and C10H22 (T in K) p[CH4] [ 5'''
+            | string‹H2O and C10H22 (T › keyword‹in› string‹ › unitOfMeasure‹K› string‹) p[CH4] [ › number‹5› string‹'''›
+root        | sci = 6.022e23
+            | property‹sci› ·‹ › delimiter‹=› ·‹ › number‹6.022e23›
+root        | local = 1979-05-27T07:32:00
+            | property‹local› ·‹ › delimiter‹=› ·‹ › number‹1979-05-27T07:32:00›
+root        | 'k'= 1
+            | property‹'k'› delimiter‹=› ·‹ › number‹1›
+root        | a. b = 2
+            | property‹a› delimiter‹.› ·‹ › property‹b› ·‹ › delimiter‹=› ·‹ › number‹2›
+root        |   [indented.header]
+            | namespace‹  [indented.header]›
+root        |   [[indented.array]]
+            | namespace‹  [[indented.array]]›
+root        | x = 1 [not a header]
+            | property‹x› ·‹ › delimiter‹=› ·‹ › number‹1› ·‹ [not a header]›
+root        | y = 1 [[nor this]]
+            | property‹y› ·‹ › delimiter‹=› ·‹ › number‹1› ·‹ [[nor this]]›
+root        | triples = ["""x [bar]""", '''y [bar]''']
+            | property‹triples› ·‹ › delimiter‹=› ·‹ › delimiter.bracket‹[› string‹"""x › unitOfMeasure‹[bar]› string‹"""› delimiter‹,› ·‹ › string‹'''y › unitOfMeasure‹[bar]› string‹'''› delimiter.bracket‹]›
+root        | nums = [inf, +inf, -nan, 1e5, 1e+5, 2.5E-3, 12.25]
+            | property‹nums› ·‹ › delimiter‹=› ·‹ › delimiter.bracket‹[› number‹inf› delimiter‹,› ·‹ › number‹+inf› delimiter‹,› ·‹ › number‹-nan› delimiter‹,› ·‹ › number‹1e5› delimiter‹,› ·‹ › number‹1e+5› delimiter‹,› ·‹ › number‹2.5E-3› delimiter‹,› ·‹ › number‹12.25› delimiter.bracket‹]›
+root        | inl = { "q"= 1, e = 1e5, f = 1e+5, g = 12.25 }
+            | property‹inl› ·‹ › delimiter‹=› ·‹ › delimiter.curly‹{› ·‹ › property‹"q"› delimiter‹=› ·‹ › number‹1› delimiter‹,› ·‹ › property‹e› ·‹ › delimiter‹=› ·‹ › number‹1e5› delimiter‹,› ·‹ › property‹f› ·‹ › delimiter‹=› ·‹ › number‹1e+5› delimiter‹,› ·‹ › property‹g› ·‹ › delimiter‹=› ·‹ › number‹12.25› ·‹ › delimiter.curly‹}›
+root        | 
+            | 
+
+# test/fixtures/expressions.txt by the expression grammar
+root        | k * p[CH4] * p[H2O]^0.5 / (1 + K_CO*p[CO])^2
+            | definition‹k› ·‹ › operator‹*› ·‹ › variable‹p› delimiter‹[› ·‹CH4› delimiter‹]› ·‹ › operator‹*› ·‹ › variable‹p› delimiter‹[› ·‹H2O› delimiter‹]› operator‹^› number‹0.5› ·‹ › operator‹/› ·‹ › delimiter‹(› number‹1› ·‹ › operator‹+› ·‹ › definition‹K_CO› operator‹*› variable‹p› delimiter‹[› ·‹CO› delimiter‹])› operator‹^› number‹2›
+root        | A * exp(-E / (R * T)) - Keq[r1]
+            | definition‹A› ·‹ › operator‹*› ·‹ › function‹exp› delimiter‹(› operator‹-› definition‹E› ·‹ › operator‹/› ·‹ › delimiter‹(› constant‹R› ·‹ › operator‹*› ·‹ › definition‹T› delimiter‹))› ·‹ › operator‹-› ·‹ › variable‹Keq› delimiter‹[› ·‹r1› delimiter‹]›
+root        | c[A] + f[x] - y[x] * pi * π
+            | variable‹c› delimiter‹[› ·‹A› delimiter‹]› ·‹ › operator‹+› ·‹ › variable‹f› delimiter‹[› ·‹x› delimiter‹]› ·‹ › operator‹-› ·‹ › variable‹y› delimiter‹[› ·‹x› delimiter‹]› ·‹ › operator‹*› ·‹ › constant‹pi› ·‹ › operator‹*› ·‹ › constant‹π›
+root        | (T in degC) * 5 [bar] + 2.5e-3 [kJ/mol]
+            | delimiter‹(› definition‹T› ·‹ › keyword‹in› ·‹ › unitOfMeasure‹degC› delimiter‹)› ·‹ › operator‹*› ·‹ › number‹5› ·‹ › unitOfMeasure‹[bar]› ·‹ › operator‹+› ·‹ › number‹2.5e-3› ·‹ › unitOfMeasure‹[kJ/mol]›
+root        | x >= 3, a <= b = c
+            | definition‹x› ·‹ › operator‹>=› ·‹ › number‹3› delimiter‹,› ·‹ › definition‹a› ·‹ › operator‹<=› ·‹ › definition‹b› ·‹ › operator‹=› ·‹ › definition‹c›
+root        | dH_rxn * (T in J/(mol*K))
+            | definition‹dH_rxn› ·‹ › operator‹*› ·‹ › delimiter‹(› definition‹T› ·‹ › keyword‹in› ·‹ › unitOfMeasure‹J/(mol*K)› delimiter‹)›
+root        | Rate * R + K1 * y[H2O] / x[n]
+            | definition‹Rate› ·‹ › operator‹*› ·‹ › constant‹R› ·‹ › operator‹+› ·‹ › definition‹K1› ·‹ › operator‹*› ·‹ › variable‹y› delimiter‹[› ·‹H2O› delimiter‹]› ·‹ › operator‹/› ·‹ › definition‹x› delimiter‹[› ·‹n› delimiter‹]›
+root        | exp (x) + product.T - 'let down'.T
+            | function‹exp› ·‹ › delimiter‹(› definition‹x› delimiter‹)› ·‹ › operator‹+› ·‹ › definition‹product› ·‹.› definition‹T› ·‹ › operator‹-› ·‹ › definition‹'let down'› ·‹.› definition‹T›
+root        | 
+            | 

@@ -243,11 +243,11 @@ screenshots the tests make.
 | D5 | The text is the model | The file is what's saved. The diagram and inspector ask the service for a change (`reflux/edit`: add, remove, connect, rename, set a value, move), and get back text edits on the document's own text, computed from spans (step 2), which keep every byte outside them. The editor applies them, so undo is Monaco's one history. An edit that wouldn't load is refused with why. *Amended in step 4, approved on 2026-12-15:* refused when the file loads and the edit would leave it not loading, with the first refusal's line and reason; a file that doesn't load yet (a keystroke half made) takes the edit, which can't make it worse by that measure. Several operations in one request are one edit: a unit between two goes with the `connect` that bridges it. | Comments, order and diffs survive; a script and the application edit the same file the same way; there's no second model to fall out of step. |
 | D6 | The layout's place | **Drafted:** in the flowsheet file, in a `[diagram]` table at its end, which the solver reads past (file format 9). Positions in grid cells, integers, so no units: `[diagram.unit.heater] at = [24, 10]`, `flip = true`; `[diagram.stream.hot] bends = [[30, 10], [30, 14]]`. A file without it is laid out automatically, and the table is written only when the user moves something. **The alternative:** a file beside it, `NAME.layout.toml`. | One file holds a flowsheet, as DWSIM's does; moving a block shows in the diff as a few lines in one table. The alternative keeps the model file free of drawing. The owner's to choose. |
 | D7 | Frontend | TypeScript (strict), Svelte 5, Vite, pnpm with its lockfile; Monaco 0.58 or newer, pinned. No component kit (no MUI, shadcn, Bootstrap): reflux's own components on the design system's tokens. | Svelte compiles away and is in both Tauri's and vulpi's templates. A kit brings its own look, the "vibe-coded" one the owner wants avoided. |
-| D8 | Design system first | `docs/ui-design.md` and `ui/src/tokens.css`, approved by the owner before bundle C: a 4 px grid; type at 11, 12 and 13 px; IBM Plex Sans and Mono bundled (OFL), tabular figures for every number; neutral greys, one accent for selection, colour only for meaning (converged, warning, failed; vapour, liquid, liquid2, the same everywhere); light by default, dark as an option; no shadows, gradients or animation. Layout: menus, a toolbar, the model tree, the diagram and the editor, the inspector, the results' tabs (streams, messages, convergence, plots), a status bar; panes docked and resizable, kept between sessions. **Approved on 2026-12-15, with plots as documents. Amended in step 0, approved on 2026-12-15:** one window and no modes (the basis never hides the diagram); the tree in three sections, Basis (components, models, reactions, units of measure), Flowsheet and Analysis, each row with its state from the diagnostics and the last solve; the centre a document area (the diagram, the text, each basis editor, a unit's own editor, each plot, a study's results) in tabs that split side by side or move to a window of their own; the diagram's own toolbar (grid, snap, align, distribute, auto-layout, zoom) and its palette of the 19 unit types; Go to anything (Ctrl+P), the commands (Ctrl+Shift+P), F8 to the next problem; the toolbar's Auto-solve and the basis chip; every value's source on hover; equations typeset beside their text. | The owner's aim (2026-12-14): professional engineering software, in the line of HYSYS, gPROMS and JetBrains' IDEs. Written rules before screens are what keep twenty screens one design. The amendment is the owner's review (2026-12-15): `ui-design.md`'s "How it compares" against HYSYS, Aspen Plus, DWSIM, gPROMS and the IDEs. |
+| D8 | Design system first | `docs/ui-design.md` and `ui/src/tokens.css`, approved by the owner before bundle C: a 4 px grid; type at 11, 12 and 13 px; IBM Plex Sans and Mono bundled (OFL), tabular figures for every number; neutral greys, one accent for selection, colour only for meaning (converged, warning, failed; vapour, liquid, liquid2, the same everywhere); light by default, dark as an option; no shadows, gradients or animation. Layout: menus, a toolbar, the model tree, the diagram and the editor, the inspector, the results' tabs (streams, messages, convergence, plots), a status bar; panes docked and resizable, kept between sessions. **Approved on 2026-12-15, with plots as documents. Amended in step 0, approved on 2026-12-15:** one window and no modes (the basis never hides the diagram); the tree in three sections, Basis (components, models, reactions, units of measure), Flowsheet and Analysis, each row with its state from the diagnostics and the last solve; the centre a document area (the diagram, the text, each basis editor, a unit's own editor, each plot, a study's results) in tabs that split side by side or move to a window of their own; the diagram's own toolbar (grid, snap, align, distribute, auto-layout, zoom) and its palette of the 19 unit types; Go to anything (Ctrl+P), the commands (Ctrl+Shift+P), F8 to the next problem; the toolbar's Auto-solve and the basis chip; every value's source on hover; equations typeset beside their text. **Amended in step 8:** the editor's five code colours, one a kind of semantic token (key, number, unit with `in`, name, comment), each at least 4.76:1; typeset maths at a fourth size, 16 px (`--text-math`), in Noto Sans Math (OFL, bundled), since Plex has no OpenType MATH table; the editor's scrollbars always shown. | The owner's aim (2026-12-14): professional engineering software, in the line of HYSYS, gPROMS and JetBrains' IDEs. Written rules before screens are what keep twenty screens one design. The amendment is the owner's review (2026-12-15): `ui-design.md`'s "How it compares" against HYSYS, Aspen Plus, DWSIM, gPROMS and the IDEs. |
 | D9 | The diagram | reflux's own SVG renderer. Symbols in the style of ISO 10628, drawn once as one set with one stroke width. A grid shown or hidden, snapping on (Alt to place freely), guides while dragging, align, distribute and same-size, nudge by a cell. Streams routed orthogonally by A* on the grid with a cost per bend, around blocks; a stream's bends may be set by hand and are kept. | A node-editor library's look is the giveaway the owner named. A grid makes routing a search on cells. |
 | D10 | Automatic layout | Layered (Sugiyama): flow left to right, a recycle drawn back below. elkjs if its licence allows (EPL-2.0 chosen, never GPL), else dagre (MIT), else our own; step 0 compares them on the 24 flowsheets. Deterministic: the same file gives the same drawing. | Every existing file has no layout. Layered drawing is what process diagrams are. |
 | D11 | Highlighting | A Monarch grammar colours TOML at once; semantic tokens from the service colour what's inside: expressions by `expr`'s parser, keys by what the unit's maker reads. | The parser alone knows `(T in degC)` from `5 [in]`; the grammar keeps the file coloured before the service answers. |
-| D12 | Units | SI in the file's meaning, the service and the reports, as always. A session has a unit set (SI; SI with bar, °C and kmol/h; field units; or one of the user's), and the service converts by `quantity` for what it shows. The frontend never converts. Display rounds to a number of significant figures; copying and export give the report's numbers. | One conversion table, `quantity`'s, which M9 checked against SP 811. |
+| D12 | Units | SI in the file's meaning, the service and the reports, as always. A session has a unit set (SI; SI with bar, °C and kmol/h; field units; or one of the user's: *built in step 8,* a name and a unit for each of nine quantities, sent whole at `initialize`), and the service converts by `quantity` for what it shows. The frontend never converts. Display rounds to a number of significant figures; copying and export give the report's numbers. | One conversion table, `quantity`'s, which M9 checked against SP 811. |
 | D13 | Plots | Our own SVG chart on d3-scale and d3-shape (ISC): axes with units, a grid, a crosshair that reads values, zoom, export as SVG, PNG and CSV. **Amended in step 0, approved on 2026-12-15 with D8:** each plot a document: a tab in the centre, split or in a window of its own; the bottom tab lists them and previews the selection's. | A chart library brings its look; envelopes and studies are thousands of points at most, which SVG draws easily. |
 | D14 | Long work | Solves, studies, optimisations, fits and envelopes run on the service's worker thread. `flowsheet` and `study` take an optional observer interface (passes, each tear's residual, a study's points; M4's carried callback, `--trace` then printing as it happens), and a cancel flag read between passes and points. No closures. | The service must keep reading to hear "cancel" and the next keystroke. Interfaces, as `numeric`'s, because V never frees a closure. |
 | D15 | Tests | The service in V: in process and through a pipe, its fuzz and heap. The frontend: Vitest for its logic, a browser against a real `reflux serve` for its screens (criterion 10), screenshots on Windows with the bundled fonts, light and dark. End to end through the installed application by WebdriverIO's Tauri service or Playwright over WebView2's debugging port, whichever step 0 finds reliable on both OSes. Planted mistakes as ever: in V as before; in TypeScript by StrykerJS (Apache-2.0) on the logic (protocol, routing, layout, edits' application, formatting). | Screens are judged by eye once and then held by their screenshots, as reports are held by goldens. |
@@ -1269,13 +1269,172 @@ Go to anything; F8; the basis chip; the start page and New flowsheet.
     settings, folding case up or down); and two restarts at once, which
     can't happen now (below).
 
-### 8. The editor
+### 8. The editor — done
 
 Monaco: the Monarch grammar, semantic tokens, diagnostics, hover,
 completion, definitions; the model tree from the outline. *Amended in step
 0, approved on 2026-12-15:* and the basis editors on step 3's queries and step 4's
 edits: Components, Models, Reactions (its rate in a small Monaco editor
 with the typeset rate beside it), Units of measure.
+
+- **Built** (2026-12-16 to 12-17). V changed (the service's reads), so
+  bundle E's full check covers it (D20); here, the touched tests and
+  `tools/affected.vsh`.
+  - `ui/src/editor/`, the one place Monaco 0.58.0 is imported, loaded
+    once the window is up: each open document one Monaco model while it's
+    open (so one undo history holds the typing and every form's edits);
+    the Monarch grammars, the flowsheet's and an expression's
+    (`lib/code.ts`); the service's semantic tokens, diagnostics as
+    markers, hover, completion, definitions and references; the theme
+    from the tokens, five code colours (D8 amended below). The model tree
+    is the outline's, read against the text the outline was made from.
+  - The basis editors, each a form on the file's own tables whose every
+    change is a `reflux/edit`, applied as one minimal replacement, one
+    step of undo (`lib/edits.ts`, D5): **Components** (the catalogue
+    searched, the file's list with its constants in the session's set,
+    added, moved, removed with its uses if asked; New flowsheet opens it);
+    **Models** (the family and its options, each with when it suits; the
+    pairs as a matrix with each value's source, a pair set by hand);
+    **Reactions** (sites, reactions, definitions; the law's fields, the
+    rate in a small Monaco editor with the rate typeset by Temml beside
+    it; `kinetics check`'s findings; the reactions × reactors matrix; at
+    a state, `kinetics explain`'s factors and K(T)); **Units of
+    measure** (reflux's three sets and the user's own, D12). The
+    inspector shows a form's selection (`lib/inspected.ts`).
+  - The service: `reflux/values` (a document's TOML as JSON in its
+    keys' order, the last good values while it doesn't parse),
+    `reflux/rates` (`kinetics explain` as JSON, with no state or at
+    one), compounds with their structure, SMILES, constants (in SI and in
+    the session's set) and file, a document's own compounds; a unit set
+    of the user's at `initialize`, its choices in the answer
+    (`service/units.v`); `reflux kinetics explain [STATE] --json`, the
+    same report (`plain` beside `unicode` and `latex`).
+  - Not here: Models' "Fit…" is a run, step 9's with the other runs; a
+    plot of K(T) is step 10's.
+- **Tests:**
+  - V: `service/units_test.v` (new: reflux's sets as they were, each
+    quantity's choices, a set of one's own, ten refused with why,
+    `initialize` with one), `basis_test.v` (the values in order, keys
+    escaped, a closed document's values gone; compounds' constants in SI
+    and in the set), `run_test.v` (a solve's tables in a set of one's
+    own), `main_test.v` (`kinetics explain --json`'s parts and state),
+    `render_test.v`, `parity_test.v`. Those and every test of `service`
+    and `kinetics` and `flowsheet/reactions_test.v`, 21 files, pass under
+    tcc (8 minutes on 4 jobs). `affected.vsh` reaches 186 since `main`
+    (step 2's `expr`): the full check, bundle E's (D20).
+  - Vitest, 253 tests in 16 files: `code.test.ts` runs Monaco's own Monarch lexer in
+    Node over a corpus of every rule of both grammars
+    (`test/fixtures/grammar.toml`, `expressions.txt`), held whole to
+    `tokens.txt`, read through, and over every golden flowsheet and
+    kinetics file (each line read from the top level, a header a header
+    and a key a key); `basis.test.ts` holds every menu's choices to
+    `choices.txt`, read through, each value a word `flowsheet/` reads;
+    `units.test.ts` holds reflux's sets to `service/units.v`'s;
+    `edits.test.ts` checks the minimal replacement against a code-point
+    oracle on 2,000 seeded pairs.
+  - The browser tests, 16 in Edge against `reflux serve` (four new: a
+    set of one's own kept and removed; the editor's colours, hover,
+    completion and definitions; every basis editor's edit undone byte for
+    byte; Reactions' typeset rate, reactor sets and a law written out), eight
+    screens held, four new (`components`, `editor`, `models`,
+    `reactions`). The three written before the grammar's fix were written
+    again: keys the service's tokens don't colour (`in`, `out`, an inline
+    table's) are now the key's colour, not the text's.
+  - The built application: `e2e/shell.test.ts` passes (11.4 s; the debug
+    build again in 2.5 minutes). A debug build's page is Vite's, so
+    Tauri's CSP was checked apart: the production build served with the
+    CSP read from `tauri.conf.json` (`connect-src` the bridge's), a
+    flowsheet and Reactions opened, no violation, and the editor's
+    worker, Plex, Noto Sans Math, Temml's font and the codicons loaded.
+  - svelte-check with warnings as errors: 0; ESLint: 0.
+- **Measured:** Monaco's chunk is 3.7 MB (951 kB gzipped), loaded after
+  the window; the production build takes 5 s.
+- **Found:**
+  - The grammar never left a key's value: Monarch tries no rule once a
+    line's characters are spent, so its `$` rule never matched, and after
+    a file's first `key = value` every key was plain and every header an
+    array (760 of the goldens' 1,301 lines). The service's tokens covered
+    it once they came, so the browser test didn't see it; the planted
+    mistakes' survivors led to running Monaco's lexer in the tests, which
+    did. Six more from the corpus, read through: `in` matched at the end
+    of a word (`main and` coloured "and" a unit), a subscript coloured a
+    unit (`p[CH4]`), a name's digits numbers (`H2O`), `\u00b0`'s
+    digits numbers, a quoted part of a dotted key plain, and `π` never a
+    constant (`\b` needs a word's character). Then from the survivors: a
+    bracketed unit took a `[` (`[ 5 p[CH4]` one unit), and the rate's
+    grammar split a quoted name (`'let down'.T`).
+  - `tableAt` read through the prototype: `unit.constructor.prototype`
+    was a table (`Object.prototype`), and `orderKey` found `toString` in
+    an empty `orders`. Each reads a table's own keys now.
+  - The Components table showed constants in SI in a set of one's own:
+    the window converted for reflux's three sets by name. The service now
+    sends each constant in the session's set, the molar mass in g/mol by
+    `quantity`'s unit, and the window converts nothing (D12).
+  - The editor was made again at each keystroke, losing the focus (a
+    Svelte effect read the text: `untrack`); a reveal (F8, a tree row)
+    was taken as the user's own move and the tree followed it; the tree
+    read its rows against the newest text, not the outline's.
+  - `p°` squared typeset as `p^{\circ}^{2}`, a double superscript
+    TeX refuses: a base with a superscript of its own goes in braces.
+  - IBM Plex has no OpenType MATH table, so Temml's stretchy brackets and
+    fractions fell back to the system's fonts: Noto Sans Math (D8
+    amended).
+  - V: a smart-cast sum-type parameter interpolated inside an `or` block
+    makes C tcc refuses, and V falls back to gcc unasked (a 37 s test
+    build past ten minutes; v-for-go). V's compiler panicked in its
+    transform on an `assert` comparing two `or` blocks in a `match`
+    arm of `basis_test.v`; a probe of the block alone compiles
+    (deferred.md, to probe further).
+  - json2 writes a map's keys sorted, so `reflux/values` writes the
+    TOML's order itself; and json2 already writes NaN as null, so the
+    rates report's own NaN test (a closure) went.
+- **Planted mistakes:**
+  - V (59, in a copy of the tree): 50 caught, 6 after tests were added
+    (a key's escaping and `false` in `reflux/values`, a closed
+    document's values forgotten, and three of `kinetics explain --json`'s
+    fields: a part's `plain`, the state's y by compound, the rate's
+    `plain`), 2 whose code went (`own_compounds`' second count check,
+    the loop's own; the rates' NaN test, json2's), 1 explained
+    (`path_of`'s `all_after_last('/')` does nothing to a Windows path;
+    Linux CI's `components/71-36-3.toml` holds it).
+  - StrykerJS on `src/lib/*.ts`: the first run planted 3,140 and 800
+    survived, 451 of them in the grammar, which no test ran: that led to
+    running Monaco's own lexer in the tests, and to the grammar's bugs
+    above. The last run planted 3,094, caught 3,025 (10 by timeout, 2 a
+    worker crashed by a string grown without end); 69 explained.
+    - Tests added: the corpus's lines for every rule, each string form's
+      words, escapes and stray brackets, every number's edge; the
+      languages' configuration and word pattern; the styles the design
+      names (`ui-design.md` now says which); the theme's ground; every
+      menu's choices (`choices.txt`) and each a value `flowsheet/`
+      reads; reflux's sets against `service/units.v`; the service's
+      legend and unit choices from `initialize`; `minimalEdit` against a
+      code-point oracle; the basis tables' edits, pairs, orders and rates
+      written out.
+    - Code that went, doing nothing a test could see: the grammar's
+      `brackets` (no rule has an `@brackets` action); `hex`'s slice
+      (`hexColour` gives #rrggbb); `basisKinds`; `applyEdits`' index
+      tiebreak (sort is stable); `minimalEdit`'s three bounds guards (a
+      read past the end is NaN); `parseOwnSets`' object test and
+      `isBuiltIn`'s trim (each caller's); null tests that `formatNumber`
+      and `typeof` already make; `withFormat`'s `set` test and its
+      fallbacks (`formatNeeded` of no value is 1); `orderKey`'s
+      unknown compound's list; the window's g/mol (the service's now).
+    - Explained (69): step 7's 33, the same lines. New, 36: in the
+      grammar 30, a class of one character where a run's (Monarch
+      merges neighbouring tokens of one type), a class's complement that
+      earlier rules leave nothing to (`\S`, `\W`, a word's last
+      characters), `#.*$` and `#.*`, `/^#/` and `/#/`; in
+      `basis.ts` 6: `notIn`'s filter (an unknown has no CAS number),
+      `Math.max(1, …)` as `+1`, a label's `^` (the rates report's
+      labels are names or subscripted, never dotted), and `writtenOut`'s
+      changed flag (3, cost only: it stops the passes early).
+- **For 0.11.0's CHANGELOG:** `reflux kinetics explain [STATE] --json`
+  (the rates report, each part's `plain` beside `unicode` and
+  `latex`); `kinetics explain`'s LaTeX braces a superscripted base;
+  `reflux serve`'s `reflux/values` and `reflux/rates`, compounds'
+  structure, SMILES, constants and file, a unit set of one's own at
+  `initialize` and the answer's `reflux` block.
 
 ### 9. Solving and results
 

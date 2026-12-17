@@ -454,7 +454,7 @@ fn test_every_kind_of_edit_on_every_golden_flowsheet() {
 		if input.key != '' {
 			named := input.named or { panic('') }
 			v := input.value * 1.25
-			value := '${toml_number(v)!} ${display_unit(.si, named)}'
+			value := '${toml_number(v)!} ${display_unit(si_set, named)}'
 			step(mut s, mut d, '[{"op":"set","key":["unit",${str_json(input.name)},${str_json(input.path)}],"value":${str_json(value)}}]') or {
 				panic('${name}: ${input.key}: ${err}')
 			}

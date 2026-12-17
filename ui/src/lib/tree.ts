@@ -19,7 +19,7 @@ export function worst(states: readonly State[]): State {
 }
 
 /** Where a row leads: a line of the text, or a document of its own. */
-export type Target = { line: number } | { doc: 'settings' | 'units' | 'diagram' } | null;
+export type Target = { line: number } | { doc: 'settings' | 'units' | 'diagram' | 'components' | 'models' | 'reactions' } | null;
 
 export interface TreeNode {
   id: string;
@@ -80,6 +80,7 @@ export function componentCount(text: string, outline: readonly DocumentSymbol[])
 const unitSetLabel: Record<string, string> = { SI: 'SI', engineering: 'SI, °C, bar', field: 'Field' };
 
 export interface TreeInput {
+  /** The text the outline was made from (Doc.outlineText). */
   text: string;
   outline: readonly DocumentSymbol[];
   diagnostics: readonly Diagnostic[];
@@ -142,14 +143,14 @@ export function buildTree(input: TreeInput): TreeNode[] {
   // One table (TOML refuses a second); its row is the Components row itself.
   const comp = of('components').map((t) => row(t))[0];
   const components = group('basis.components', 'Components', [], {
-    count: componentCount(text, outline), state: comp?.state ?? 'complete', why: comp?.why ?? '', target: comp?.target ?? null,
+    count: componentCount(text, outline), state: comp?.state ?? 'complete', why: comp?.why ?? '', target: { doc: 'components' },
   });
   const modelRows = of('model', 'transport').map((t) => row(t));
   const models = group('basis.models', 'Models', modelRows, {
-    detail: input.model, count: of('model').length,
+    detail: input.model, count: of('model').length, target: { doc: 'models' },
   });
   const reactionRows = of('site', 'reaction', 'definitions').map((t) => row(t));
-  const reactions = group('basis.reactions', 'Reactions', reactionRows, { count: of('reaction').length });
+  const reactions = group('basis.reactions', 'Reactions', reactionRows, { count: of('reaction').length, target: { doc: 'reactions' } });
   const unitsOfMeasure: TreeNode = {
     id: 'basis.units', label: 'Units of measure', detail: unitSetLabel[input.units] ?? input.units, count: null,
     state: 'complete', why: '', target: { doc: 'units' }, children: [],

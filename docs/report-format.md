@@ -667,6 +667,23 @@ writes nothing, and exits 1 with why.
 | `reactions`, `rates` | How many reactions and rate laws it has. |
 | `findings` | Each finding, as printed: `severity` (`"note"` or `"warning"`), `reaction` (its index from 0, −1 for the set), `site` (its site's name, or empty), `message`. |
 
+## The rates report
+
+`reflux kinetics explain reactions.toml [T P NAME=y ...] --json rates.json`
+writes each rate as reflux read it, and given a state its factor table there
+(M14 step 8, the twin of the service's `reflux/rates`): a format of its own,
+format 1. Every value is in SI, and `null` with no state. A file that
+doesn't read, or a state that's wrong, writes nothing, and exits 1 with why.
+
+| Key | |
+|---|---|
+| `format` | 1. |
+| `reflux` | The version of reflux that wrote it. |
+| `file` | The file, as named. |
+| `state` | `null`, or the state: `T` (K), `P` (Pa), and `y`, each species' `{"species", "y"}` in the file's order. |
+| `rates` | Each rate, in the order of its reactions: `reaction` (its index from 0), `name`, `equation`, `law` (its form, basis and what it's per, as printed), `plain` (the rate as text that reads back), `unicode`, `latex`, `unit` (the rate's SI unit), `rate` (its value), `parts` and `uses`. |
+| `rates[].parts`, `rates[].uses` | A rate's parts (its constant, its site's term and each of its terms, K, Q, Q/K), and every definition it uses, in the order defined: `label`, `text` (in Unicode), `plain` (as text that reads back), `value`, `unit`. |
+
 ## The envelope report
 
 `reflux envelope plant.toml [--stream NAME] --json env.json` writes a

@@ -4,6 +4,7 @@
 
 import type { UnitSet } from './service';
 import { finite } from './format';
+import { allSets, parseOwnSets, type OwnSet } from './units';
 
 export interface Panes {
   tree: number;
@@ -14,6 +15,8 @@ export interface Panes {
 export interface Settings {
   theme: 'light' | 'dark';
   units: UnitSet;
+  /** The user's own unit sets (lib/units.ts). */
+  unitSets: OwnSet[];
   figures: number;
   autoSolve: boolean;
   panes: Panes;
@@ -28,13 +31,12 @@ export const figuresRange = [3, 8] as const;
 export const defaults: Settings = {
   theme: 'light',
   units: 'SI',
+  unitSets: [],
   figures: 5,
   autoSolve: true,
   panes: { tree: 232, inspector: 288, results: 280 },
   recent: [],
 };
-
-const unitSets: readonly UnitSet[] = ['SI', 'engineering', 'field'];
 
 const num = (x: unknown, lo: number, hi: number, d: number): number =>
   finite(x) ? Math.min(Math.max(Math.round(x), lo), hi) : d;
@@ -49,10 +51,12 @@ export function parse(raw: string | null): Settings {
   } catch {
     // Kept as the defaults.
   }
+  const unitSets = parseOwnSets(o.unitSets);
   const p = (o.panes && typeof o.panes === 'object' ? o.panes : {}) as Record<string, unknown>;
   return {
     theme: o.theme === 'dark' ? 'dark' : 'light',
-    units: unitSets.includes(o.units as UnitSet) ? (o.units as UnitSet) : defaults.units,
+    units: allSets(unitSets).some((s) => s.name === o.units) ? (o.units as UnitSet) : defaults.units,
+    unitSets,
     figures: num(o.figures, figuresRange[0], figuresRange[1], defaults.figures),
     autoSolve: typeof o.autoSolve === 'boolean' ? o.autoSolve : defaults.autoSolve,
     panes: {

@@ -6,6 +6,7 @@
 module flowsheet
 
 import components
+import expr
 import json2
 import kinetics
 import math
@@ -229,6 +230,80 @@ fn test_the_factor_table() {
 	text := e.str()
 	assert text.starts_with('reforming: CH4 + H2O = CO + 3 H2\n  LHHW over')
 	assert text.ends_with('  r = ${kinetics.sig(out[0])} mol/(kg·s)')
+}
+
+// The rates read with no state (M14 step 8): explain's text, part for
+// part, with no value; printed without values; and every rate of every
+// kinetics file typeset as TeX takes it, no double superscript.
+fn test_the_rates_read_with_no_state() {
+	for name in ['xu_froment.toml', 'vanden_bussche_froment.toml', 'dwsim_reforming.toml'] {
+		k := kfile(name).kinetics
+		read := k.read()
+		at := k.explain(kinetics.State{
+			t: 900
+			p: 15e5
+			y: []f64{len: k.species.len, init: 1.0 / f64(k.species.len)}
+		}) or { k.read() }
+		assert read.len == k.rates.len
+		assert read.len == at.len
+		for i, r in read {
+			assert !r.at_state
+			assert r.rate != r.rate, '${name}: a rate with no state has no value'
+			assert r.plain == at[i].plain && r.unicode == at[i].unicode && r.latex == at[i].latex
+			assert r.law == at[i].law && r.equation == at[i].equation && r.unit == at[i].unit
+			assert r.parts.map(it.text) == at[i].parts.map(it.text)
+			assert r.parts.all(it.value != it.value) && r.uses.all(it.value != it.value)
+			assert r.uses.map(it.label) == at[i].uses.map(it.label)
+			// Each part's and definition's plain text reads back to itself,
+			// so the editor can write a law's rate out whole from them.
+			mut rows := r.parts.clone()
+			rows << r.uses
+			for written in rows {
+				assert written.plain != ''
+				e := expr.parse(k.ctx, &k.defs, written.plain) or { panic('${name}: ${written.plain}: ${err}') }
+				assert e.unicode() == written.text, '${name}: ${written.plain}'
+				assert e.plain() == written.plain
+			}
+			assert !double_superscript(r.latex), '${name}: ${r.latex}'
+			text := r.str()
+			assert !text.contains('nan'), text
+			assert text.ends_with('  in ${r.unit}')
+		}
+	}
+	assert double_superscript('p^{\\circ}^{2}') && double_superscript('x_{a}^{b}^{c}')
+	assert !double_superscript('{p^{\\circ}}^{2}') && !double_superscript('\\left(x^{2}\\right)^{3}')
+}
+
+// double_superscript is whether TeX would refuse a superscript on a
+// superscript: a ^ straight after a ^{…} group at the same depth.
+fn double_superscript(tex string) bool {
+	mut depth := 0
+	mut sup_closed_at := -1 // the depth a ^{…} group just closed at
+	mut opening := []bool{} // each open brace: whether a ^ opened it
+	for i, c in tex {
+		match c {
+			`{` {
+				opening << (i > 0 && tex[i - 1] == `^`)
+				depth++
+				sup_closed_at = -1
+			}
+			`}` {
+				depth--
+				was := opening.pop()
+				sup_closed_at = if was { depth } else { -1 }
+			}
+			`^` {
+				if sup_closed_at == depth {
+					return true
+				}
+			}
+			`_` {}
+			else {
+				sup_closed_at = -1
+			}
+		}
+	}
+	return false
 }
 
 fn refused_text(text string) string {

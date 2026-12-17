@@ -92,6 +92,9 @@ mut:
 	units UnitSet
 	// compounds are the data root's, for reflux/compounds, read once.
 	compounds []Compound
+	// good_values are each open document's last values that parsed, for
+	// reflux/values while its text doesn't (step 8).
+	good_values map[string]string
 	// The runs (step 5): main's tools, the worker's queue, whether it has
 	// started, and the runs not yet answered, for $/cancelRequest.
 	tools   Tools     = NoTools{}
@@ -243,6 +246,9 @@ fn (mut s Server) request(m Message) !string {
 		'reflux/reaction' {
 			s.reaction_request(m.params)!
 		}
+		'reflux/values' {
+			s.values_request(m.params)!
+		}
 		'reflux/edit' {
 			s.edit_request(m.params)!
 		}
@@ -298,20 +304,19 @@ fn (mut s Server) initialize(params json2.Any) !string {
 		}
 	}
 	s.encoding = if 'utf-8' in offered { .utf8 } else { .utf16 }
-	// The session's unit set (D12), SI unless the client names another.
+	// The session's unit set (D12), SI unless the client names another or
+	// sends one of the user's own.
 	if options := field(params, 'initializationOptions') {
 		if units := field(options, 'units') {
-			if units is string {
-				s.units = unit_set_of(units) or {
-					return rpc_error(invalid_params, 'initializationOptions.units: no unit set ${units}: SI, engineering or field')
-				}
+			s.units = unit_set_from(units) or {
+				return rpc_error(invalid_params, 'initializationOptions.units: ${err.msg()}')
 			}
 		}
 	}
 	s.initialized = true
 	legend := '{"tokenTypes":[${token_types.map(str_json(it)).join(',')}],"tokenModifiers":[${token_modifiers.map(str_json(it)).join(',')}]}'
 	encoding := if s.encoding == .utf8 { 'utf-8' } else { 'utf-16' }
-	return '{"capabilities":{"positionEncoding":"${encoding}","textDocumentSync":{"openClose":true,"change":2},"semanticTokensProvider":{"legend":${legend},"full":true},"hoverProvider":true,"completionProvider":{"triggerCharacters":["\\""," ",".","["]},"definitionProvider":true,"referencesProvider":true,"documentSymbolProvider":true},"serverInfo":{"name":"reflux","version":${str_json(flowsheet.version())}}}'
+	return '{"capabilities":{"positionEncoding":"${encoding}","textDocumentSync":{"openClose":true,"change":2},"semanticTokensProvider":{"legend":${legend},"full":true},"hoverProvider":true,"completionProvider":{"triggerCharacters":["\\""," ",".","["]},"definitionProvider":true,"referencesProvider":true,"documentSymbolProvider":true},"reflux":{"units":${set_json(s.units)},"unitChoices":${choices_json()}},"serverInfo":{"name":"reflux","version":${str_json(flowsheet.version())}}}'
 }
 
 fn (mut s Server) did_open(params json2.Any) ! {
@@ -363,6 +368,7 @@ fn (mut s Server) did_close(params json2.Any) ! {
 	s.docs.delete(uri)
 	s.flashes.delete(uri)
 	s.states.delete(uri)
+	s.good_values.delete(uri)
 	if s.diagnosing {
 		// What was published stays shown until it's replaced: by nothing.
 		s.out.send(notification('textDocument/publishDiagnostics', '{"uri":${str_json(uri)},"diagnostics":[]}'))
@@ -473,9 +479,9 @@ pub const methods = ['initialize', 'shutdown', 'exit', 'initialized', 'textDocum
 	'textDocument/didChange', 'textDocument/didClose', '$/cancelRequest',
 	'textDocument/semanticTokens/full', 'textDocument/hover', 'textDocument/completion',
 	'textDocument/definition', 'textDocument/references', 'textDocument/documentSymbol',
-	'reflux/compounds', 'reflux/model', 'reflux/reaction', 'reflux/edit', 'reflux/solve', 'reflux/study',
-	'reflux/optimize', 'reflux/fit', 'reflux/envelope', 'reflux/binary', 'reflux/water',
-	'reflux/kinetics']
+	'reflux/compounds', 'reflux/model', 'reflux/reaction', 'reflux/values', 'reflux/edit',
+	'reflux/solve', 'reflux/study', 'reflux/optimize', 'reflux/fit', 'reflux/envelope', 'reflux/binary',
+	'reflux/water', 'reflux/kinetics', 'reflux/rates']
 
 fn hint(method string) string {
 	close := quantity.closest(method, methods)

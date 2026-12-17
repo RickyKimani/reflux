@@ -199,6 +199,11 @@ fn (e &Expr) power_form(n Node, s Style) string {
 	}
 	exp_node := e.nodes[n.b]
 	if s == .latex {
+		// A base with a superscript of its own, p° as p^{\circ}, goes in
+		// braces: p^{\circ}^{2} is a double superscript, which TeX refuses.
+		if base.contains('^') && !base.starts_with('\\left(') {
+			base = '{${base}}'
+		}
 		return '${base}^{${e.form(n.b, s)}}'
 	}
 	if s == .unicode {

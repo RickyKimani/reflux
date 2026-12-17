@@ -1974,6 +1974,18 @@ makes C that casts through `_object` twice, and both tcc and gcc refuse it
 compiler, which fails on something else. Take the field into a local first,
 `kij := m.kij`, and interpolate that. A report to make upstream.
 
+**Nor a smart-cast sum-type parameter inside an `or` block's `${}`.**
+With `fn read(a json2.Any) !int`, after `if a is string`, the line
+`return pick(a) or { error('no ${a}') }` makes C that hands
+`json2.Any.str` the value where it takes a pointer: tcc refuses it
+("cannot convert 'struct json2__Any' to 'struct json2__Any *'"), and V
+then builds with gcc: a test that builds in 37 s under tcc was still
+building after ten minutes. `pick(a)` outside the `or` block is fine. Take it into a local
+first, `name := a`, and use `name` in both places: a probe built under
+tcc both ways, the first refused and the second printing `no two` (M14
+step 8, `service/units.v`'s `unit_set_from`). A slow test build may be
+this fallback: `-cc tcc` shows the C error that V otherwise hides.
+
 **On Windows, `import runtime` breaks the default build.** Even a
 three-line program that prints `runtime.nr_cpus()` fails: tcc can't parse
 the `psapi.h` that `runtime` includes, and V's gcc retry fails in its

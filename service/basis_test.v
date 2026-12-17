@@ -9,6 +9,7 @@ import math
 import os
 import quantity
 import reactors
+import toml
 
 // The basis queries (M14 step 3, D17): compounds by any name, the file's
 // model with its pairs' coverage, a reaction's balance and standard values.
@@ -107,6 +108,139 @@ fn test_the_compounds_method_answers_the_catalogue() {
 	assert (first['name'] or { panic('') }).str() == 'Methane'
 	assert (first['formula'] or { panic('') }).str() == 'CH4'
 	assert (first['models'] or { panic('') }).as_array().len >= 7
+}
+
+// Each compound's constants are its file's, with their sources, and its
+// file (M14 step 8, the Components editor's columns and inspector).
+fn test_a_compounds_constants_and_file_are_its_records() {
+	mut s, rec := session()
+	db := components.open(components.data_root(), []string{}) or { panic(err) }
+	r := rpc_result(mut s, rec, 'reflux/compounds', '{"query":"1-butanol"}')
+	first := (r['compounds'] or { panic('') }).as_array()[0].as_map()
+	assert (first['name'] or { panic('') }).str() == '1-Butanol'
+	rec_ := db.find('71-36-3') or { panic(err) }
+	consts := (first['constants'] or { panic('') }).as_array().map(it.as_map())
+	assert consts.map((it['name'] or { panic('') }).str()) == ['molar mass', 'Tc', 'Pc', 'omega',
+		'Tb']
+	want := [rec_.constants.mw, rec_.constants.tc, rec_.constants.pc, rec_.constants.omega,
+		rec_.constants.tb]
+	for i, c in consts {
+		w := want[i] or { panic('1-butanol has every one') }
+		assert (c['value'] or { panic('') }).f64() == w
+		assert (c['source'] or { panic('') }).str() != ''
+	}
+	assert consts.map((it['unit'] or { panic('') }).str()) == ['kg/mol', 'K', 'Pa', '', 'K']
+	assert (first['structure'] or { panic('') }).str() == rec_.ids.structure or { '' }
+	assert (first['smiles'] or { panic('') }).str() == rec_.ids.smiles or { '' }
+	assert (first['file'] or { panic('') }).str() == 'components/71-36-3.toml'
+	// A constant the file lacks is null, never a number.
+	no_tb := s.catalogue() or { panic(err) }
+	for c in no_tb {
+		dbr := db.find(c.cas) or { continue }
+		if dbr.constants.tb == none {
+			j := json2.decode[json2.Any](compound_json(c, si_set)) or { panic(err) }
+			tb := j.as_map()['constants'] or { panic('') }
+			assert (tb.as_array()[4].as_map()['value'] or { panic('') }) is json2.Null
+			in_set := (tb.as_array()[4].as_map()['shown'] or { panic('') }).as_map()
+			assert (in_set['value'] or { panic('') }) is json2.Null
+			assert (in_set['unit'] or { panic('') }).str() == 'K'
+			break
+		}
+	}
+}
+
+// A document's own compounds: in its order, each with the name the file
+// gives it, from its last load or else the data root, or why not.
+fn test_a_documents_own_compounds_are_its_names_in_order() {
+	mut s, rec := session()
+	uri := opened(mut s, 'reference.toml', file('reference.toml'))
+	td := '{"textDocument":{"uri":${str_json(uri)}}}'
+	r := rpc_result(mut s, rec, 'reflux/compounds', td)
+	cs := (r['compounds'] or { panic('') }).as_array().map(it.as_map())
+	assert cs.map((it['as'] or { panic('') }).str()) == ['methane', 'ethane', 'propane', 'n-butane',
+		'n-pentane']
+	assert cs.map((it['cas'] or { panic('') }).str()) == ['74-82-8', '74-84-0', '74-98-6', '106-97-8',
+		'109-66-0']
+	assert cs.all((it['models'] or { panic('') }).as_array().len >= 7)
+	// Each constant in SI and in the session's set (engineering here): a
+	// temperature in °C, a pressure in bar, a molar mass in g/mol, the others
+	// as in SI.
+	ks := (cs[0]['constants'] or { panic('') }).as_array().map(it.as_map())
+	for k in ks {
+		si := (k['value'] or { panic('') }).f64()
+		set := (k['shown'] or { panic('') }).as_map()
+		v := (set['value'] or { panic('') }).f64()
+		si_unit := (k['unit'] or { panic('') }).str()
+		set_unit := (set['unit'] or { panic('') }).str()
+		if si_unit == 'K' {
+			assert set_unit == 'degC'
+			assert math.abs(v - (si - 273.15)) <= 1e-12 * si
+		} else if si_unit == 'Pa' {
+			assert set_unit == 'bar'
+			assert math.abs(v - si / 1e5) <= 1e-15 * v
+		} else if si_unit == 'kg/mol' {
+			assert set_unit == 'g/mol'
+			assert math.abs(v - si * 1000) <= 1e-15 * v
+		} else {
+			assert set_unit == si_unit
+			assert v == si
+		}
+	}
+	assert ks.map((it['name'] or { panic('') }).str()) == ['molar mass', 'Tc', 'Pc', 'omega', 'Tb']
+	// A name that isn't a compound, in a text that doesn't load: the others
+	// found in the data root, it with why.
+	bad := file('reference.toml').replace('"n-pentane"', '"n-pentanol-x"')
+	s.handle('{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":${str_json(uri)},"version":2},"contentChanges":[{"text":${str_json(bad)}}]}}')
+	r2 := rpc_result(mut s, rec, 'reflux/compounds', td)
+	cs2 := (r2['compounds'] or { panic('') }).as_array().map(it.as_map())
+	assert cs2.len == 5
+	assert (cs2[0]['cas'] or { panic('') }).str() == '74-82-8'
+	assert (cs2[4]['as'] or { panic('') }).str() == 'n-pentanol-x'
+	assert 'cas' !in cs2[4]
+	assert (cs2[4]['why'] or { panic('') }).str().contains('n-pentanol-x')
+}
+
+// reflux/values is the text's TOML as JSON, the file's key order kept,
+// every string escaped; a text that doesn't parse answers its last that did,
+// marked stale.
+fn test_a_documents_values_are_its_toml_in_order() {
+	mut s, rec := session()
+	// A key with a quote in it, and a false, are written as JSON has them.
+	text := 'format = 9\n"q \\"k\\"" = "a \\"quoted\\" \\\\ word"\n[components]\nnames = ["b", "a"]\n[unit.z]\ntype = "heater"\nx = 1.5\nn = 3\nt = true\nf = false\n[unit.a]\ntype = "valve"\n[[estimate]]\nT = "300 K"\n'
+	uri := opened(mut s, 'values.toml', text)
+	td := '{"textDocument":{"uri":${str_json(uri)}}}'
+	n := rec.messages.len
+	s.handle('{"jsonrpc":"2.0","id":7,"method":"reflux/values","params":${td}}')
+	got := rec.messages[n]
+	assert got.contains('"result":{"values":{"format":9,"q \\"k\\"":"a \\"quoted\\" \\\\ word","components":{"names":["b","a"]},"unit":{"z":{"type":"heater","x":1.5,"n":3,"t":true,"f":false},"a":{"type":"valve"}},"estimate":[{"T":"300 K"}]},"stale":false}'), got
+	// Broken TOML: the last values, stale.
+	s.handle('{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":${str_json(uri)},"version":2},"contentChanges":[{"text":"[unit\n"}]}}')
+	r := rpc_result(mut s, rec, 'reflux/values', td)
+	assert (r['stale'] or { panic('') }).bool()
+	assert ((r['values'] or { panic('') }).as_map()['format'] or { panic('') }).int() == 9
+	// Closed, its values go with it: opened again broken, it has none.
+	s.handle('{"jsonrpc":"2.0","method":"textDocument/didClose","params":${td}}')
+	opened(mut s, 'values.toml', '[unit\n')
+	gone := rpc_result(mut s, rec, 'reflux/values', td)
+	assert gone['values'] or { panic('') } is json2.Null
+	// Every golden flowsheet's values are its TOML's.
+	for f in os.ls(sheets) or { [] } {
+		if !f.ends_with('.toml') {
+			continue
+		}
+		u := opened(mut s, f, file(f))
+		v := rpc_result(mut s, rec, 'reflux/values', '{"textDocument":{"uri":${str_json(u)}}}')
+		assert !(v['stale'] or { panic('') }).bool(), f
+		assert (v['values'] or { panic('') }).as_map().len > 0, f
+	}
+	// A document never parsed has none, and says why.
+	u3 := opened(mut s, 'never.toml', '[x\n')
+	r3 := rpc_result(mut s, rec, 'reflux/values', '{"textDocument":{"uri":${str_json(u3)}}}')
+	assert r3['values'] or { panic('') } is json2.Null
+	assert (r3['why'] or { panic('') }).str() != ''
+	// A non-finite float has no JSON: null.
+	assert toml_json(toml.Any(math.inf(1))) == 'null'
+	assert toml_json(toml.Any(f64(-0.5))) == '-0.5'
 }
 
 fn test_the_model_method_gives_the_report_and_each_pairs_source() {

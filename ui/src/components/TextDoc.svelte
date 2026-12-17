@@ -1,35 +1,54 @@
 <script lang="ts">
-  // A flowsheet's text. Step 8 puts Monaco here, with its grammar, tokens and
-  // diagnostics; until then a plain editor whose every change goes to the
-  // service, and a bar when its file changed on disk.
-  import { tick } from 'svelte';
+  // A flowsheet's text, in Monaco (step 8): the grammar's colours at once and
+  // the service's tokens over them, its diagnostics as markers, hovers,
+  // completions, definitions; a bar when its file changed on disk. The
+  // model is the document's, held by the App's editor host, so closing this
+  // tab keeps its history.
+  import { tick, untrack } from 'svelte';
   import type { App } from '../app.svelte';
   import type { Doc } from '../lib/documents';
-  import { offsetAt, positionAt } from '../lib/lsp';
+  import type { EditorView } from '../lib/host';
   let { app, doc }: { app: App; doc: Doc } = $props();
-  let area: HTMLTextAreaElement | undefined = $state();
+  let el: HTMLElement | undefined = $state();
+  let view: EditorView | undefined = $state.raw();
 
-  const lines = $derived(doc.text.split('\n').length);
-  let gutter: HTMLElement | undefined = $state();
-
+  // One editor for this pane, on whichever document it shows: made again
+  // only when the host, the element or the document does, never as the text
+  // changes (a keystroke would make a new editor, and lose the focus).
   $effect(() => {
-    const r = app.reveal;
-    if (!r || r.uri !== doc.uri || !area) return;
-    void r.seq;
-    void tick().then(() => {
-      if (!area) return;
-      const at = offsetAt(doc.text, { line: r.line, character: r.character });
-      area.focus();
-      area.setSelectionRange(at, at);
-      const lineHeight = parseFloat(getComputedStyle(area).lineHeight) || 16;
-      area.scrollTop = Math.max(0, r.line * lineHeight - area.clientHeight / 3);
-    });
+    const host = app.host;
+    const uri = doc.uri;
+    if (!host || !el) return;
+    host.opened(uri, untrack(() => doc.text));
+    const v = host.mount(el, uri, { label: `${doc.name}: the text`, moved: (line) => app.moved(uri, line) });
+    view = v;
+    return () => {
+      v.dispose();
+      if (view === v) view = undefined;
+    };
   });
 
-  const where = () => {
-    if (area) app.moved(doc.uri, positionAt(doc.text, area.selectionStart).line);
-  };
-  const errorLines = $derived(new Set(doc.diagnostics.map((d) => d.range.start.line)));
+  // A change of text made elsewhere (another pane's editor shares the model;
+  // a basis editor goes through app.change): only a text the model doesn't
+  // already have is taken, as one step.
+  $effect(() => {
+    const host = app.host;
+    const text = doc.text;
+    if (host && host.text(doc.uri) !== null && host.text(doc.uri) !== text) host.replace(doc.uri, text);
+  });
+
+  // A place to show, taken once: a later editor on this document (another
+  // tab shown, a split) mustn't move its caret back there.
+  $effect(() => {
+    const r = app.reveal;
+    const v = view;
+    if (!r || r.uri !== doc.uri || !v) return;
+    void tick().then(() => {
+      if (app.reveal !== r) return;
+      app.reveal = null;
+      v.reveal({ line: r.line, character: r.character });
+    });
+  });
 </script>
 
 {#if doc.outside === 'changed'}
@@ -41,13 +60,8 @@
 {:else if doc.outside === 'deleted'}
   <div class="bar" role="alert"><span>{doc.name} is no longer on disk. Saving writes it again.</span></div>
 {/if}
-<div class="text">
-  <div class="gutter mono" aria-hidden="true" bind:this={gutter}>
-    {#each Array.from({ length: lines }, (_, i) => i) as i (i)}<div class:err={errorLines.has(i)}>{i + 1}</div>{/each}
-  </div>
-  <textarea class="mono" spellcheck="false" aria-label="{doc.name}: the text" bind:this={area} value={doc.text}
-    oninput={(e) => app.edited(doc.uri, (e.currentTarget as HTMLTextAreaElement).value)}
-    onkeyup={where} onclick={where} onscroll={() => { if (gutter && area) gutter.scrollTop = area.scrollTop; }}></textarea>
+<div class="text" bind:this={el} data-uri={doc.uri}>
+  {#if !app.host}<p class="loading">Loading the editor…</p>{/if}
 </div>
 
 <style>
@@ -57,15 +71,6 @@
   }
   .bar span { flex: 1; }
   .bar button { border-color: var(--rule-strong); background: var(--bg); padding: 0 var(--s2); }
-  .text { flex: 1; min-height: 0; display: flex; background: var(--bg); }
-  .gutter {
-    overflow: hidden; padding: var(--s1) var(--s2) var(--s1) var(--s3); text-align: right; color: var(--text-3);
-    font-size: var(--text-md); line-height: var(--leading); border-right: var(--line) solid var(--rule); flex: none;
-  }
-  .gutter .err { color: var(--error); font-weight: 600; }
-  textarea {
-    flex: 1; resize: none; border: 0; padding: var(--s1) var(--s2); background: var(--bg); color: var(--text);
-    font-size: var(--text-md); line-height: var(--leading); white-space: pre; overflow: auto; tab-size: 4; user-select: text;
-    outline: none;
-  }
+  .text { flex: 1; min-height: 0; position: relative; background: var(--bg); overflow: hidden; }
+  .loading { margin: var(--s3); color: var(--text-3); }
 </style>

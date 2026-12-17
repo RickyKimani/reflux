@@ -35,8 +35,13 @@ class FakeShell {
         if (this.started !== n) return;
         const m = JSON.parse(line) as { id?: number; method: string; params: unknown };
         mine.push(m);
-        const info = this.anonymous ? {} : { serverInfo: { name: 'reflux', version: '0.10.0' } };
-        const answer = () => h.line(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { capabilities: {}, ...info } }));
+        // An anonymous service gives no version, no token legend and no unit choices.
+        const info = this.anonymous ? { capabilities: {} } : {
+          capabilities: { semanticTokensProvider: { legend: { tokenTypes: ['unitOfMeasure'], tokenModifiers: ['reading'] } } },
+          serverInfo: { name: 'reflux', version: '0.10.0' },
+          reflux: { units: {}, unitChoices: { temperature: ['K', 'R'] } },
+        };
+        const answer = () => h.line(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: info }));
         if (m.method === 'initialize') {
           if (this.slow) setTimeout(answer, 5);
           else answer();
@@ -93,15 +98,20 @@ describe('the service', () => {
     expect(states).toEqual(['starting', 'ready']);
     expect(whys).toEqual(['', '']);
     expect(svc.version).toBe('0.10.0');
+    expect(svc.legend).toEqual({ tokenTypes: ['unitOfMeasure'], tokenModifiers: ['reading'] });
+    expect(svc.unitChoices).toEqual({ temperature: ['K', 'R'] });
     expect((h[0]?.params as { capabilities: unknown }).capabilities).toEqual({ general: { positionEncodings: ['utf-16'] } });
   });
   it('is stopped, with no version, until started; a version it doesn\'t give is none', async () => {
     const { shell, svc } = make();
     expect(svc.state).toBe('stopped');
     expect(svc.version).toBe('');
+    expect(svc.legend).toEqual({ tokenTypes: [], tokenModifiers: [] });
     shell.anonymous = true;
     await svc.start();
     expect(svc.version).toBe('');
+    expect(svc.legend).toEqual({ tokenTypes: [], tokenModifiers: [] });
+    expect(svc.unitChoices).toEqual({});
   });
   it('passes on diagnostics, says log messages by their type, and a line that is no message', async () => {
     const { shell, svc, messages, diagnostics } = make();

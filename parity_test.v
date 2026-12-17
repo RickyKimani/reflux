@@ -168,7 +168,7 @@ fn test_every_method_and_operation_has_its_row() {
 	}
 	// Every run method is an action, never a read.
 	for m in service.methods.filter(it.starts_with('reflux/')) {
-		if m !in ['reflux/compounds', 'reflux/model', 'reflux/reaction'] {
+		if m !in ['reflux/compounds', 'reflux/model', 'reflux/reaction', 'reflux/values'] {
 			assert listed[m] == 'actions', '${m} runs or edits: it needs a twin'
 		}
 	}
@@ -242,8 +242,8 @@ fn test_each_run_is_its_command_byte_for_byte() {
 		}
 	}
 	// The goldens' solves, and the study's, optimisations', fits', envelopes',
-	// diagrams', water's and kinetics' (the table's rows).
-	assert runs == 19 + 15
+	// diagrams', water's, kinetics' and rates' (the table's rows).
+	assert runs == 19 + 19
 }
 
 fn test_each_edit_is_its_text_byte_for_byte() {

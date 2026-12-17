@@ -50,6 +50,8 @@ describe('units on screen', () => {
       ['degC', '\u00b0C'], ['degF', '\u00b0F'], ['m3/s', 'm\u00b3/s'], ['m3/mol', 'm\u00b3/mol'], ['kg/m3', 'kg/m\u00b3'],
       ['J/(mol K)', 'J/(mol\u00b7K)'], ['J/(kg K)', 'J/(kg\u00b7K)'], ['W/(m K)', 'W/(m\u00b7K)'], ['Pa s', 'Pa\u00b7s'],
       ['m2', 'm\u00b2'], ['s-1', 's\u207b\u00b9'], ['mol/(m3 s)', 'mol/(m\u00b3\u00b7s)'],
+      ['Pa^2', 'Pa\u00b2'], ['mol/(kg*s*Pa^-1)', 'mol/(kg*s*Pa\u207b\u00b9)'], ['(mol/m3)^2', '(mol/m\u00b3)\u00b2'],
+      ['Pa^0.5', 'Pa^0.5'], ['Pa^12', 'Pa\u00b9\u00b2'],
       ['K', 'K'], ['kmol/h', 'kmol/h'], ['%', '%'], ['gal/min', 'gal/min'], ['Btu/lbmol', 'Btu/lbmol'], ['1', '1'],
     ];
     for (const [a, b] of pairs) expect(displayUnit(a), a).toBe(b);

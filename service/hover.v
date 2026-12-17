@@ -155,7 +155,7 @@ pub fn (mut s Server) hover(uri string, offset int) ?Hovered {
 fn (s &Server) quantity_text(value string, r flowsheet.Read) ?string {
 	n := r.named or { return none }
 	si := quantity.parse(value, n) or { return '${n.name()}: ${err.msg()}' }
-	si_text := shown(si, n, .si)
+	si_text := shown(si, n, si_set)
 	mine := shown(si, n, s.units)
 	return if mine == si_text {
 		'**${value.trim_space()}** = ${si_text}, ${with_article(n.name())}'
@@ -304,7 +304,7 @@ fn si_unit(d quantity.Dim) string {
 	for n in [quantity.Dimension.temperature, .pressure, .molar_flow, .mass_flow, .volume_flow,
 		.power, .molar_enthalpy, .specific_enthalpy] {
 		if d.eq(n.dim()) {
-			return display_unit(.si, n)
+			return display_unit(si_set, n)
 		}
 	}
 	return d.str()

@@ -31,7 +31,7 @@ describe('the styles', () => {
         const [, prop = '', value = ''] = m;
         if (/color|background|border|fill|stroke|outline/.test(prop)) expect(value, `${prop}: ${value}`).not.toMatch(named);
         if (prop === 'font-family') expect(value.trim(), 'a font').toMatch(/^var\(--font-(ui|mono)\)$/);
-        if (prop === 'font-size') expect(value.trim(), 'a type size').toMatch(/^var\(--text-(xs|sm|md)\)$/);
+        if (prop === 'font-size') expect(value.trim(), 'a type size').toMatch(/^var\(--text-(xs|sm|md|math)\)$/);
         if (prop === 'font-weight') expect(value.trim(), 'a weight').toMatch(/^(400|500|600)$/);
         if (prop === 'box-shadow' || prop === 'text-shadow') expect.fail(`${name} has a shadow: ${value}`);
         if (/^(transition|animation)/.test(prop)) expect.fail(`${name} moves: ${prop}`);

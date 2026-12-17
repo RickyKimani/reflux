@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { judge, modelName, newDoc, newFlowsheet, unsaved, windowTitle } from '../src/lib/documents';
+import { judge, keepOutline, modelName, newDoc, newFlowsheet, unsaved, windowTitle } from '../src/lib/documents';
 
 describe('a document', () => {
   it('is saved when its text is what was read, and a new one is unsaved', () => {
@@ -8,6 +8,10 @@ describe('a document', () => {
     d.text = 'b';
     expect(unsaved(d)).toBe(true);
     expect(unsaved(newDoc('untitled:1', null, 'f.toml', newFlowsheet, null))).toBe(true);
+  });
+  it('has no outline, nor the text one was made from, until the service sends one', () => {
+    const d = newDoc('file:///x', 'x', 'x.toml', 'a', 5);
+    expect([d.outline, d.outlineText, d.diagnostics]).toEqual([[], '', []]);
   });
   it('names the window, a dot when unsaved', () => {
     const d = newDoc('file:///x', 'x', 'x.toml', 'a', 5);
@@ -67,5 +71,20 @@ describe('names', () => {
     const names = ['PR', 'PR78', 'SRK', 'RK', 'VDW', 'LKP', 'CPA', 'PC-SAFT', 'IAPWS-95', 'IF97', 'ideal'].map((equation) => modelName({ equation }));
     expect(names).toEqual(['Peng–Robinson', 'Peng–Robinson 1978', 'Soave–Redlich–Kwong', 'Redlich–Kwong', 'van der Waals',
       'Lee–Kesler–Plöcker', 'CPA', 'PC-SAFT', 'IAPWS-95', 'IAPWS-IF97', 'Ideal gas']);
+  });
+});
+
+describe('the outline while a line is half typed', () => {
+  const syntax = { range: { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } }, message: 'x', code: 'syntax' };
+  const other = { ...syntax, code: 'unknown_key' };
+  it('keeps the last one while the TOML doesn’t parse', () => {
+    expect(keepOutline({ outline: [{}], diagnostics: [syntax] } as never, [])).toBe(true);
+    // A syntax error among others is enough.
+    expect(keepOutline({ outline: [{}], diagnostics: [other, syntax] } as never, [])).toBe(true);
+  });
+  it('takes the new one otherwise', () => {
+    expect(keepOutline({ outline: [{}], diagnostics: [other] } as never, [])).toBe(false);
+    expect(keepOutline({ outline: [], diagnostics: [syntax] } as never, [])).toBe(false);
+    expect(keepOutline({ outline: [{}], diagnostics: [syntax] } as never, [{}])).toBe(false);
   });
 });

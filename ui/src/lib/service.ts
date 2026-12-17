@@ -7,7 +7,10 @@
 import type { ServiceProcess, Shell } from '../shell';
 import { Rpc, RpcError, serviceStopped, type Pending } from './rpc';
 
-export type UnitSet = 'SI' | 'engineering' | 'field';
+/** A unit set's name: reflux's (SI, engineering, field) or the user's (lib/units.ts). */
+export type UnitSet = string;
+/** What initialize is sent for the set: reflux's name, or a set of the user's whole. */
+export type UnitsOption = string | Record<string, string>;
 
 export type ServiceState = 'starting' | 'ready' | 'restarting' | 'stopped';
 
@@ -41,12 +44,16 @@ export class Service {
   private readonly crashes: number[] = [];
   state: ServiceState = 'stopped';
   version = '';
+  /** The semantic tokens' legend, as the service said it at its start. */
+  legend: { tokenTypes: string[]; tokenModifiers: string[] } = { tokenTypes: [], tokenModifiers: [] };
+  /** Each quantity's units a set may take, as the service said them at its start. */
+  unitChoices: Record<string, string[]> = {};
   /** How long a stop waits at each stage (answer, exit, kill) before the next, in ms. */
   grace = 2000;
 
   constructor(
     private readonly shell: Shell,
-    private units: UnitSet,
+    private units: UnitsOption,
     private readonly opened: () => Opened[],
     private readonly events: ServiceEvents,
     private readonly now: () => number = Date.now,
@@ -80,13 +87,19 @@ export class Service {
       stderr: (t) => void (this.stderr = (this.stderr + t).slice(-4000)),
       exit: (code) => this.exited(rpc, code),
     });
-    const init = rpc.request<{ serverInfo?: { version?: string } }>('initialize', {
+    const init = rpc.request<{
+      serverInfo?: { version?: string };
+      capabilities?: { semanticTokensProvider?: { legend?: { tokenTypes: string[]; tokenModifiers: string[] } } };
+      reflux?: { unitChoices?: Record<string, string[]> };
+    }>('initialize', {
       processId: null,
       capabilities: { general: { positionEncodings: ['utf-16'] } },
       initializationOptions: { units: this.units },
     });
     const r = await init.result;
     this.version = r.serverInfo?.version ?? '';
+    this.legend = r.capabilities?.semanticTokensProvider?.legend ?? { tokenTypes: [], tokenModifiers: [] };
+    this.unitChoices = r.reflux?.unitChoices ?? {};
     rpc.notify('initialized', {});
     for (const d of this.opened()) {
       rpc.notify('textDocument/didOpen', { textDocument: { uri: d.uri, languageId: 'toml', version: d.version, text: d.text } });
@@ -155,8 +168,8 @@ export class Service {
   }
 
   /** Another unit set: the service is started again in it (it's fixed at initialize). */
-  async setUnits(units: UnitSet): Promise<void> {
-    if (units === this.units) return;
+  async setUnits(units: UnitsOption): Promise<void> {
+    if (JSON.stringify(units) === JSON.stringify(this.units)) return;
     this.units = units;
     await this.restart();
   }

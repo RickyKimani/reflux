@@ -6,11 +6,12 @@
   import { counted, formatDuration, scientific } from '../lib/format';
   import { componentCount } from '../lib/tree';
   import Mark from './Mark.svelte';
+  import { setNamed } from '../lib/units';
   let { app }: { app: App } = $props();
 
   const solved = $derived(app.solved && app.solved.uri === app.current?.uri ? app.solved : null);
   const stale = $derived(!!app.current?.solve?.stale);
-  const unitSet: Record<string, string> = { SI: 'SI', engineering: 'SI, °C, bar', field: 'Field' };
+  const unitSet = $derived(setNamed(app.settings.units, app.settings.unitSets).label);
   const tree = $derived(app.tree());
   const units = $derived(tree.find((s) => s.id === 'flowsheet')?.children.find((c) => c.id === 'flowsheet.units')?.count ?? 0);
   const service: Record<string, string> = { starting: 'Starting the service', restarting: 'Restarting the service', stopped: 'The service is stopped' };
@@ -29,12 +30,12 @@
     <span class="item"><Mark state="unsolved" />Not solved</span>
   {/if}
   {#if app.current}
-    <span class="item secondary">{[app.current.model, counted(componentCount(app.current.text, app.current.outline), 'component'), counted(units, 'unit')].filter(Boolean).join(' · ')}</span>
+    <span class="item secondary">{[app.current.model, counted(componentCount(app.current.outlineText, app.current.outline), 'component'), counted(units, 'unit')].filter(Boolean).join(' · ')}</span>
   {/if}
   {#if app.serviceState !== 'ready'}<span class="item warn">{service[app.serviceState] ?? ''}</span>{/if}
   <span class="grow"></span>
   <button class="item" onclick={() => { app.settings.autoSolve = !app.settings.autoSolve; app.save(); }}>Auto-solve {app.settings.autoSolve ? 'on' : 'off'}</button>
-  <button class="item" onclick={() => app.show({ kind: 'units', uri: null })}>{unitSet[app.settings.units]}</button>
+  <button class="item" onclick={() => app.show({ kind: 'units', uri: null })}>{unitSet}</button>
   <button class="item" onclick={() => app.setTheme(app.settings.theme === 'dark' ? 'light' : 'dark')}>{app.settings.theme === 'dark' ? 'Dark' : 'Light'}</button>
 </footer>
 

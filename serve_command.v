@@ -74,3 +74,17 @@ fn (t ServeTools) kinetics(text string, file string, state []string) !string {
 	}
 	return kinetics_json(file, k, findings)
 }
+
+// rates is `reflux kinetics explain` as JSON: each rate as read, and at a
+// state its factors.
+fn (t ServeTools) rates(text string, file string, state []string) !string {
+	loaded := flowsheet.load_kinetics_text(text, dir: os.dir(file)) or {
+		return error(kinetics_failure(file, err))
+	}
+	k := loaded.kinetics
+	if state.len == 0 {
+		return rates_json(file, k, none, k.read())
+	}
+	s := read_state(k, state)!
+	return rates_json(file, k, s, k.explain(s)!)
+}

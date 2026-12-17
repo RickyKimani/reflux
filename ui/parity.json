@@ -105,6 +105,20 @@
       "on": ["testdata/kinetics/xu_froment.toml"]
     },
     {
+      "action": "Show the rates as reflux reads them, typeset, in Reactions",
+      "method": "reflux/rates",
+      "params": {},
+      "command": ["kinetics", "explain", "{file}"],
+      "on": ["testdata/kinetics/xu_froment.toml", "testdata/kinetics/vanden_bussche_froment.toml", "testdata/flowsheets/reformer.toml"]
+    },
+    {
+      "action": "Explain the rates at a state, in Reactions",
+      "method": "reflux/rates",
+      "params": {"state": ["900 K", "15 bar", "CH4=0.2", "H2O=0.45", "H2=0.2", "CO=0.1", "CO2=0.05"]},
+      "command": ["kinetics", "explain", "{file}", "900 K", "15 bar", "CH4=0.2", "H2O=0.45", "H2=0.2", "CO=0.1", "CO2=0.05"],
+      "on": ["testdata/kinetics/xu_froment.toml"]
+    },
+    {
       "action": "Change a value in the inspector",
       "method": "reflux/edit",
       "operations": [{"op": "set", "key": ["unit", "cooler", "outlet_T"], "value": "240 K"}],
@@ -218,7 +232,8 @@
     {"method": "textDocument/documentSymbol", "why": "the model tree and the outline: it changes nothing"},
     {"method": "reflux/compounds", "why": "the catalogue Components searches: adding one is the compound edit"},
     {"method": "reflux/model", "why": "the model as the file's last load built it, for Models: a change is an edit"},
-    {"method": "reflux/reaction", "why": "an equation's balance and ΔH°, ΔG°, K as typed in Reactions: saving it is an edit"}
+    {"method": "reflux/reaction", "why": "an equation's balance and ΔH°, ΔG°, K as typed in Reactions: saving it is an edit"},
+    {"method": "reflux/values", "why": "the file's values as its TOML reads, for the basis editors' fields: a change is an edit"}
   ],
   "protocol": [
     {"method": "initialize", "why": "the session: its position encoding and unit set"},

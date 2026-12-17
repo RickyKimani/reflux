@@ -1,9 +1,9 @@
 # reference, not solved
 basis | Basis |  | - | complete |  | null
-  basis.components | Components |  | 5 | complete |  | {"line":4}
-  basis.models | Models | Peng–Robinson | 1 | complete |  | {"line":7}
+  basis.components | Components |  | 5 | complete |  | {"doc":"components"}
+  basis.models | Models | Peng–Robinson | 1 | complete |  | {"doc":"models"}
     model.model | model |  | - | complete |  | {"line":7}
-  basis.reactions | Reactions |  | 0 | complete |  | null
+  basis.reactions | Reactions |  | 0 | complete |  | {"doc":"reactions"}
   basis.units | Units of measure | SI | - | complete |  | {"doc":"units"}
 flowsheet | Flowsheet |  | - | unsolved |  | null
   flowsheet.diagram | Diagram |  | - | complete |  | {"doc":"diagram"}
@@ -27,10 +27,10 @@ analysis | Analysis |  | - | complete |  | null
 
 # reference, solved
 basis | Basis |  | - | complete |  | null
-  basis.components | Components |  | 5 | complete |  | {"line":4}
-  basis.models | Models | Peng–Robinson | 1 | complete |  | {"line":7}
+  basis.components | Components |  | 5 | complete |  | {"doc":"components"}
+  basis.models | Models | Peng–Robinson | 1 | complete |  | {"doc":"models"}
     model.model | model |  | - | complete |  | {"line":7}
-  basis.reactions | Reactions |  | 0 | complete |  | null
+  basis.reactions | Reactions |  | 0 | complete |  | {"doc":"reactions"}
   basis.units | Units of measure | SI | - | complete |  | {"doc":"units"}
 flowsheet | Flowsheet |  | - | solved |  | null
   flowsheet.diagram | Diagram |  | - | complete |  | {"doc":"diagram"}
@@ -57,10 +57,10 @@ analysis | Analysis |  | - | complete |  | null
 
 # reference, failed at second, drum warned
 basis | Basis |  | - | complete |  | null
-  basis.components | Components |  | 5 | complete |  | {"line":4}
-  basis.models | Models | Peng–Robinson | 1 | complete |  | {"line":7}
+  basis.components | Components |  | 5 | complete |  | {"doc":"components"}
+  basis.models | Models | Peng–Robinson | 1 | complete |  | {"doc":"models"}
     model.model | model |  | - | complete |  | {"line":7}
-  basis.reactions | Reactions |  | 0 | complete |  | null
+  basis.reactions | Reactions |  | 0 | complete |  | {"doc":"reactions"}
   basis.units | Units of measure | SI | - | complete |  | {"doc":"units"}
 flowsheet | Flowsheet |  | - | failed |  | null
   flowsheet.diagram | Diagram |  | - | complete |  | {"doc":"diagram"}
@@ -87,10 +87,10 @@ analysis | Analysis |  | - | complete |  | null
 
 # reference, solved then changed
 basis | Basis |  | - | complete |  | null
-  basis.components | Components |  | 5 | complete |  | {"line":4}
-  basis.models | Models | Peng–Robinson | 1 | complete |  | {"line":7}
+  basis.components | Components |  | 5 | complete |  | {"doc":"components"}
+  basis.models | Models | Peng–Robinson | 1 | complete |  | {"doc":"models"}
     model.model | model |  | - | complete |  | {"line":7}
-  basis.reactions | Reactions |  | 0 | complete |  | null
+  basis.reactions | Reactions |  | 0 | complete |  | {"doc":"reactions"}
   basis.units | Units of measure | SI | - | complete |  | {"doc":"units"}
 flowsheet | Flowsheet |  | - | unsolved |  | null
   flowsheet.diagram | Diagram |  | - | complete |  | {"doc":"diagram"}
@@ -117,10 +117,10 @@ analysis | Analysis |  | - | complete |  | null
 
 # reference, a unit with no unit and a loose diagnostic
 basis | Basis |  | - | complete |  | null
-  basis.components | Components |  | 5 | complete |  | {"line":4}
-  basis.models | Models | Peng–Robinson | 1 | complete |  | {"line":7}
+  basis.components | Components |  | 5 | complete |  | {"doc":"components"}
+  basis.models | Models | Peng–Robinson | 1 | complete |  | {"doc":"models"}
     model.model | model |  | - | complete |  | {"line":7}
-  basis.reactions | Reactions |  | 0 | complete |  | null
+  basis.reactions | Reactions |  | 0 | complete |  | {"doc":"reactions"}
   basis.units | Units of measure | SI | - | complete |  | {"doc":"units"}
 flowsheet | Flowsheet |  | - | error | format 1 is old | null
   flowsheet.diagram | Diagram |  | - | complete |  | {"doc":"diagram"}
@@ -144,10 +144,10 @@ analysis | Analysis |  | - | complete |  | null
 
 # reformer, engineering units
 basis | Basis |  | - | complete |  | null
-  basis.components | Components |  | 5 | complete |  | {"line":6}
-  basis.models | Models | Peng–Robinson | 1 | complete |  | {"line":9}
+  basis.components | Components |  | 5 | complete |  | {"doc":"components"}
+  basis.models | Models | Peng–Robinson | 1 | complete |  | {"doc":"models"}
     model.model | model |  | - | complete |  | {"line":9}
-  basis.reactions | Reactions |  | 3 | complete |  | {"line":27}
+  basis.reactions | Reactions |  | 3 | complete |  | {"doc":"reactions"}
     site.Ni | Ni |  | - | complete |  | {"line":27}
     reaction.reforming | reforming |  | - | complete |  | {"line":36}
     reaction.shift | shift |  | - | complete |  | {"line":46}
@@ -169,10 +169,10 @@ analysis | Analysis |  | - | complete |  | null
 
 # series, field units
 basis | Basis |  | - | complete |  | null
-  basis.components | Components |  | 3 | complete |  | {"line":9}
-  basis.models | Models |  | 1 | complete |  | {"line":12}
+  basis.components | Components |  | 3 | complete |  | {"doc":"components"}
+  basis.models | Models |  | 1 | complete |  | {"doc":"models"}
     model.model | model |  | - | complete |  | {"line":12}
-  basis.reactions | Reactions |  | 2 | complete |  | {"line":21}
+  basis.reactions | Reactions |  | 2 | complete |  | {"doc":"reactions"}
     reaction.first | first |  | - | complete |  | {"line":21}
     reaction.second | second |  | - | complete |  | {"line":29}
   basis.units | Units of measure | Field | - | complete |  | {"doc":"units"}
@@ -194,10 +194,10 @@ analysis | Analysis |  | - | complete |  | null
 
 # methanol study, an unknown unit set
 basis | Basis |  | - | complete |  | null
-  basis.components | Components |  | 3 | complete |  | {"line":8}
-  basis.models | Models |  | 1 | complete |  | {"line":11}
+  basis.components | Components |  | 3 | complete |  | {"doc":"components"}
+  basis.models | Models |  | 1 | complete |  | {"doc":"models"}
     model.model | model |  | - | complete |  | {"line":11}
-  basis.reactions | Reactions |  | 1 | complete |  | {"line":26}
+  basis.reactions | Reactions |  | 1 | complete |  | {"doc":"reactions"}
     reaction.synthesis | synthesis |  | - | complete |  | {"line":26}
   basis.units | Units of measure | imperial | - | complete |  | {"doc":"units"}
 flowsheet | Flowsheet |  | - | unsolved |  | null
@@ -217,11 +217,11 @@ analysis | Analysis |  | - | complete |  | null
 
 # every kind of table, failed with no unit named
 basis | Basis |  | - | error |  | null
-  basis.components | Components |  | 2 | error | alias is old / no compound b | {"line":5}
-  basis.models | Models | NRTL | 1 | complete |  | {"line":1}
+  basis.components | Components |  | 2 | error | alias is old / no compound b | {"doc":"components"}
+  basis.models | Models | NRTL | 1 | complete |  | {"doc":"models"}
     model.model | model |  | - | complete |  | {"line":1}
     transport.transport | transport |  | - | complete |  | {"line":3}
-  basis.reactions | Reactions |  | 0 | error |  | {"line":8}
+  basis.reactions | Reactions |  | 0 | error |  | {"doc":"reactions"}
     definitions.definitions | definitions |  | - | error | no unit s | {"line":8}
   basis.units | Units of measure | SI | - | complete |  | {"doc":"units"}
 flowsheet | Flowsheet |  | - | error | format 9 is new / a header unclosed | null
@@ -243,9 +243,9 @@ analysis | Analysis |  | - | complete |  | null
 
 # an empty text
 basis | Basis |  | - | complete |  | null
-  basis.components | Components |  | 0 | complete |  | null
-  basis.models | Models |  | 0 | complete |  | null
-  basis.reactions | Reactions |  | 0 | complete |  | null
+  basis.components | Components |  | 0 | complete |  | {"doc":"components"}
+  basis.models | Models |  | 0 | complete |  | {"doc":"models"}
+  basis.reactions | Reactions |  | 0 | complete |  | {"doc":"reactions"}
   basis.units | Units of measure | SI | - | complete |  | {"doc":"units"}
 flowsheet | Flowsheet |  | - | complete |  | null
   flowsheet.diagram | Diagram |  | - | complete |  | {"doc":"diagram"}
@@ -261,11 +261,11 @@ analysis | Analysis |  | - | complete |  | null
 
 # every kind of table, failed with no error
 basis | Basis |  | - | complete |  | null
-  basis.components | Components |  | 2 | complete |  | {"line":5}
-  basis.models | Models | NRTL | 1 | complete |  | {"line":1}
+  basis.components | Components |  | 2 | complete |  | {"doc":"components"}
+  basis.models | Models | NRTL | 1 | complete |  | {"doc":"models"}
     model.model | model |  | - | complete |  | {"line":1}
     transport.transport | transport |  | - | complete |  | {"line":3}
-  basis.reactions | Reactions |  | 0 | complete |  | {"line":8}
+  basis.reactions | Reactions |  | 0 | complete |  | {"doc":"reactions"}
     definitions.definitions | definitions |  | - | complete |  | {"line":8}
   basis.units | Units of measure | SI | - | complete |  | {"doc":"units"}
 flowsheet | Flowsheet |  | - | unsolved |  | null

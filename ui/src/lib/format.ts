@@ -66,6 +66,7 @@ export function formatDuration(ms: number): string {
 export function displayUnit(u: string): string {
   return u
     .replace(/\bdeg([CFR])\b/g, '\u00b0$1')
+    .replace(/([A-Za-z)])\^(-?\d+)(?![.\d])/g, (_m, s: string, n: string) => s + superscripted(Number(n)))
     .replace(/([A-Za-z])(-?\d+)\b/g, (_m, s: string, n: string) => s + superscripted(Number(n)))
     .replace(/([A-Za-z\u00b2\u00b3\u00b9\u2070-\u2079]) (?=[A-Za-z])/g, '$1\u00b7');
 }

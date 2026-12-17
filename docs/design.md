@@ -4709,6 +4709,24 @@ the flashes it keeps between checks, the last clean load, the worker's
 queue. `reflux kinetics check --json` came for this, the twin of
 `reflux/kinetics`, its writer shared.
 
+**The basis's reads, and sets of one's own** (step 8). `reflux/values`
+is a document's TOML as JSON, each table in its keys' order (json2 would
+sort a map), a float by `json_number`, one not finite as null; while the
+text doesn't parse it answers the last good values, marked stale, so a
+basis editor keeps its rows mid-keystroke. `reflux/compounds` with a
+document answers its own list in order, each with its constants (molar
+mass, Tc, Pc, ω, Tb, each with its source, in SI and in the session's set)
+and its component file's path;
+a name it can't find answers why in its place. `reflux/rates` is
+`kinetics explain` as JSON, with no state (each part's expression alone)
+or at one (each factor's value, K(T) among them). A unit set is a name and a
+unit for each of nine quantities (`service/units.v`); a difference takes
+its quantity's unit, so a set's unit must convert a difference too, which
+leaves gauge pressures out. reflux's three are constants; one of the user's
+comes whole at `initialize`, is checked there (each unit among
+`quantity`'s common ones for its quantity), and the answer gives the set
+back with every quantity's choices.
+
 ## The application (M14)
 
 `ui/` is the application: Svelte 5 in TypeScript (strict), built by Vite,
@@ -4783,6 +4801,53 @@ shortcut and whether it applies now; the menus, Go to anything's `>` and
 the keys all run it. Go to anything ranks the tree's rows, recent files and
 commands by a fuzzy match (`lib/fuzzy.ts`): a substring first, preferring
 a prefix and a word's start, else the letters in order.
+
+**The editor** (step 8, `ui/src/editor/`, the one place Monaco is
+imported). Each open document is one Monaco model for as long as it's
+open, so one undo history holds the typing and every basis editor's edits.
+A Monarch grammar (`lib/code.ts`) colours the TOML at once, `in`'s unit
+included, before the service answers. A key's value leaves its state at its
+last token (a string, array or inline table switching to its own state),
+since Monarch tries no rule once a line's characters are spent, so a `$`
+rule never matches; a string takes a word whole, so `in` is only a word of
+its own, and a name's subscript (`p[CH4]`) is the name's, not a unit.
+Its tests run Monaco's own lexer in Node over a corpus of every rule. The
+service's semantic tokens then colour by what each key and name was read
+as, all from the design's five code tokens. Markers are the diagnostics; hover, completion, definitions
+and references are the service's, positions converted UTF-16 to Monaco's
+1-based columns. The editor is made once per document and element, never
+again per keystroke (a Svelte effect that read the text did, and lost the
+focus at each key: `untrack`). A reveal (F8, a tree row) moves the caret
+once and isn't taken as the user's own move, so the tree doesn't follow it;
+the tree reads its rows against the text the outline was made from, not the
+newest, so no row reads a line an edit has just moved.
+
+**Edits from the forms** (D5). A basis editor asks `reflux/edit` for
+operations and gets LSP text edits on the text it sent; `lib/edits.ts`
+applies them together (refusing overlaps), and the editor is handed the
+change as its smallest single replacement (the common start and end kept,
+never splitting a surrogate pair), so a form's change is one step of undo
+and a caret elsewhere stays put. An edit that needs a newer file format
+(a model's or mixing rule's) raises `format` in the same change.
+
+**The basis editors** (`lib/basis.ts`, `ComponentsDoc`, `ModelsDoc`,
+`ReactionsDoc`). Components: the catalogue searched by name, formula, CAS
+number or alias, each with its coverage, added by Enter; the document's
+own list with its constants in the session's units, moved and removed
+(with its uses, if asked). Models: the model and its options from the
+values, the pairs as a matrix (kᵢⱼ symmetric, an activity pair each way),
+each with its source, a pair set by hand written into the file
+(`kij_overrides`, or the model's own pairs). Reactions:
+each reaction's equation and balance, its rate's law as forms whose every
+change is the expression it writes, the rate as reflux reads it typeset by
+Temml beside it, the factors and K(T) at a state, and the reactors ×
+reactions matrix, a tick a change to a reactor's `reactions`.
+
+**Unit sets** (`lib/units.ts`). reflux's three and the user's own, kept
+with the settings; a set is chosen by name, and the service is started
+again in it (a set is fixed for a session), the user's sent whole. Units of
+measure edits the user's: a name refused if blank, reflux's or taken, each
+unit from the service's choices.
 
 ## Performance
 

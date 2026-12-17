@@ -74,19 +74,34 @@ dropped).
 
 - **Params:** LSP's `InitializeParams`. reflux reads
   `capabilities.general.positionEncodings` and
-  `initializationOptions.units`: `"SI"` (the default), `"engineering"` or
-  `"field"`, the unit set of the runs' tables.
-- **Result:** `{"capabilities": {...}, "serverInfo": {"name": "reflux",
-  "version": "0.10.0"}}`, the capabilities being the position encoding
-  chosen, `textDocumentSync` (open and close, changes by range: 2),
-  semantic tokens in full with their legend, hover, completion (triggered
-  by `"`, space, `.` and `[`), definition, references and document symbols.
+  `initializationOptions.units`, the unit set of the runs' tables and the
+  hovers: reflux's by name, `"SI"` (the default), `"engineering"` or
+  `"field"` (case aside), or a set of the user's own, `{"name": "Plant",
+  "temperature": "R", "pressure": "psia"}`. A set of one's own names any
+  of the quantities below by its key, each in one of its choices (or `""`,
+  the quantity bare); the rest are SI's. A temperature or pressure
+  difference takes its quantity's unit, so a unit must show the difference
+  too: a gauge pressure (`barg`, `psig`) can't. A wrong set is refused
+  with InvalidParams, its message saying the quantity, the unit and the
+  choices (`initializationOptions.units: Plant: kg is no unit of
+  temperature that shows its differences too: K, degC, °C, degF, °F, R`),
+  and the session isn't begun.
+- **Result:** `{"capabilities": {...}, "reflux": {"units": {...},
+  "unitChoices": {...}}, "serverInfo": {"name": "reflux", "version":
+  "0.10.0"}}`, the capabilities being the position encoding chosen,
+  `textDocumentSync` (open and close, changes by range: 2), semantic tokens
+  in full with their legend, hover, completion (triggered by `"`, space,
+  `.` and `[`), definition, references and document symbols; `reflux.units`
+  the session's set, its name and each quantity's unit by key, and
+  `reflux.unitChoices` each quantity's choices, quantity's common units
+  that show their differences, for a client's editor of sets.
 
 | Unit set | Temperature | Pressure | Molar flow | Mass flow | Volume flow | Power | Molar H | Specific H | Fractions |
 |---|---|---|---|---|---|---|---|---|---|
 | SI | K | Pa | mol/s | kg/s | m³/s | W | J/mol | J/kg | 1 |
 | engineering | °C | bar | kmol/h | kg/h | m³/h | kW | kJ/mol | kJ/kg | % |
 | field | °F | psi | lbmol/h | lb/h | gal/min | Btu/h | Btu/lbmol | Btu/lb | % |
+| key | `temperature` | `pressure` | `molar_flow` | `mass_flow` | `volume_flow` | `power` | `molar_enthalpy` | `specific_enthalpy` | `fraction` |
 
 ### `initialized`
 
@@ -201,7 +216,19 @@ matching by name, alias, formula or CAS number, case ignored, whole matches
 first, then those starting with it, then those holding it (at most 50; an
 empty query the first 50). `models` says, for each model family that needs
 parameters of its own (UNIFAC, Dortmund, PC-SAFT, CPA, IAPWS-95 and IF97 for
-water), whether this compound has them and from where.
+water), whether this compound has them and from where. Each compound has its
+`structure` (ChemSep's structural formula, `CH3(CH2)3OH`) and `smiles`,
+`""` where its file has none; its `constants`, `[{"name", "value", "unit",
+"shown": {"value", "unit"}, "source"}]`, the molar mass, Tc, Pc, ω and Tb
+in SI and as the session's unit set shows them (a temperature or pressure in
+the set's unit, the molar mass in g/mol, ω bare), each value `null` where
+its file lacks it; and its `file`, relative to the data root.
+
+`{"textDocument"}` → the same for the document's own compounds, in its
+order, each with `as`, the name the file gives it: from the text's load,
+its own data directories included, or where the text doesn't load each
+looked up in the data root, a name that isn't one answered
+`{"as", "why"}`.
 
 ### `reflux/model`
 
@@ -222,6 +249,15 @@ an equation over a document's compounds or the ones named, at T (a quantity,
 `"standard": null` with `why` where they can't be had; or
 `{"balanced": false, "why", "column", "imbalances": [{"element", "left",
 "right"}], "suggestion"}`, the balanced equation suggested.
+
+### `reflux/values`
+
+`{"textDocument"}` → `{"values", "stale"}`: the document's TOML as JSON,
+read by the parser `load` reads it with, each table's keys in the file's
+order, a date or time as its text, a float that isn't finite (TOML's `inf`
+and `nan`) `null`. The basis editors' fields show it. A text that doesn't
+parse answers its last that did, `stale` true; one that never has,
+`{"values": null, "stale": true, "why"}`.
 
 ## Edits
 
@@ -378,6 +414,14 @@ state. Not cancellable.
 the command takes it (`["900 K", "15 bar", "CH4=0.2", …]`) →
 `reflux kinetics check FILE [STATE] --json`'s report. Not cancellable.
 
+### `reflux/rates`
+
+`{"textDocument", "state"}`, a reactions or flowsheet file and an optional
+state as `reflux/kinetics` takes one → `reflux kinetics explain FILE
+[STATE] --json`'s rates report: each rate as reflux read it, as plain
+text, Unicode and LaTeX, its parts and the definitions it uses, and at a
+state their values in SI (each `null` with none). Not cancellable.
+
 ### `reflux/progress`
 
 Sent by reflux while a run goes: `{"id", "kind", …}`, `id` the run's
@@ -408,8 +452,8 @@ or is already answered, is ignored.
 | `initialized`, `exit` | notification | the session |
 | `textDocument/didOpen`, `didChange`, `didClose` | notification | the file's text |
 | `textDocument/semanticTokens/full`, `hover`, `completion`, `definition`, `references`, `documentSymbol` | request | reads |
-| `reflux/compounds`, `reflux/model`, `reflux/reaction` | request | reads for the basis editors |
+| `reflux/compounds`, `reflux/model`, `reflux/reaction`, `reflux/values` | request | reads for the basis editors |
 | `reflux/edit` | request | the edited text |
-| `reflux/solve`, `study`, `optimize`, `fit`, `envelope`, `binary`, `water`, `kinetics` | request, on the worker | the command line's `--json` |
+| `reflux/solve`, `study`, `optimize`, `fit`, `envelope`, `binary`, `water`, `kinetics`, `rates` | request, on the worker | the command line's `--json` |
 | `$/cancelRequest` | notification | stopping the command |
 | `textDocument/publishDiagnostics`, `window/logMessage`, `reflux/progress` | sent by reflux | |

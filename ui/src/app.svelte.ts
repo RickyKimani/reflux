@@ -3,11 +3,16 @@
 
 import { addRecent, defaults, parse, samePath, storageKey, type Settings } from './lib/settings';
 import { activeTab, close, closeEvery, keyOf, newArea, open as openTab, rename, split, uris, type Area, type DocKind, type Tab } from './lib/area';
-import { judge, modelName, newDoc, newFlowsheet, unsaved, windowTitle, type Doc } from './lib/documents';
+import { judge, modelName, newDoc, newFlowsheet, unsaved, windowTitle, type Doc, keepOutline } from './lib/documents';
 import type { Diagnostic, DocumentSymbol } from './lib/lsp';
 import { fromDiagnostics, fromReport, sorted, step, type Problem, type Severity } from './lib/problems';
 import { RpcError, requestCancelled } from './lib/rpc';
+import type { EditorHost, HostApp } from './lib/host';
+import { applyEdits, type TextEdit } from './lib/edits';
+import type { Operation } from './lib/basis';
+import type { Inspected } from './lib/inspected';
 import { Service, type ServiceState, type UnitSet } from './lib/service';
+import { badName, freshName, serviceOption, setNamed, type Quantity } from './lib/units';
 import { buildTree, flatten, rowAt, type TreeNode } from './lib/tree';
 import { baseName, uriOf, untitledUri } from './lib/uri';
 import { shortcutOf, belongsToText, type KeyLike } from './lib/keys';
@@ -74,6 +79,8 @@ export class App {
   /** The service's own messages and the application's: crashes, restarts. */
   notes = $state<Problem[]>([]);
   serviceState = $state<ServiceState>('stopped');
+  /** Each quantity's units a set may take, from the service (Units of measure). */
+  unitChoices = $state<Record<string, string[]>>({});
   overlay = $state<{ mode: 'anything' | 'commands'; query: string } | null>(null);
   menu = $state<string | null>(null);
   results = $state<ResultsTab>('streams');
@@ -90,6 +97,10 @@ export class App {
   private untitled = 0;
   private refreshTimers: Record<string, ReturnType<typeof setTimeout>> = {};
   service!: Service;
+  /** What a basis editor shows in the inspector: its selection's details. */
+  inspected = $state<Inspected | null>(null);
+  /** The editor, once Monaco has loaded (src/editor/): null until then, and in tests. */
+  host = $state.raw<EditorHost | null>(null);
 
   constructor(
     readonly shell: Shell,
@@ -107,12 +118,14 @@ export class App {
   // --- start -------------------------------------------------------------
 
   async start(query: URLSearchParams): Promise<void> {
-    this.service = new Service(this.shell, this.settings.units, () => this.docs.map((d) => ({ uri: d.uri, text: d.text, version: d.version })), {
+    this.service = new Service(this.shell, serviceOption(this.settings.units, this.settings.unitSets), () => this.docs.map((d) => ({ uri: d.uri, text: d.text, version: d.version })), {
       state: (s, why) => {
         this.serviceState = s;
         if (s === 'ready') {
           this.version = this.service.version;
+          this.unitChoices = this.service.unitChoices;
           for (const d of this.docs) this.refresh(d.uri);
+          this.host?.restarted();
         }
         void why;
       },
@@ -127,6 +140,61 @@ export class App {
     if (this.area.groups.every((g) => g.tabs.length === 0)) this.area = openTab(this.area, { kind: 'start', uri: null });
     await this.service.start().catch((e: unknown) => this.note('error', `The service didn't start: ${String(e)}`));
     this.title();
+  }
+
+  /** The editor has loaded: a model for each open document. */
+  attach(host: EditorHost): void {
+    this.host = host;
+    for (const d of this.docs) {
+      host.opened(d.uri, d.text);
+      host.markers(d.uri, d.diagnostics);
+    }
+  }
+
+  /** What the editor asks of the App. */
+  get hostApp(): HostApp {
+    return {
+      request: <T>(method: string, params: Record<string, unknown>) => this.service.request<T>(method, params).result,
+      legend: () => this.service.legend,
+      edited: (uri, text) => this.edited(uri, text),
+      open: (uri, at) => {
+        if (!this.doc(uri)) return;
+        this.show({ kind: 'text', uri });
+        this.revealAt(uri, at.line, at.character);
+      },
+    };
+  }
+
+  /**
+   * The text made `text` by the App (a basis editor's edit, the file taken
+   * from disk): through the editor's model where there is one, so it's one
+   * step to undo there; the service hears either way.
+   */
+  change(uri: string, text: string): void {
+    if (!this.host?.replace(uri, text)) this.edited(uri, text);
+  }
+
+  /**
+   * A basis editor's change (D5): the operations made by the service as
+   * text edits on this version of the text, applied as one change. The
+   * answer's notes, or why it was refused, nothing changed.
+   */
+  async editText(uri: string, operations: Operation[]): Promise<{ ok: true; notes: string[] } | { ok: false; why: string }> {
+    const d = this.doc(uri);
+    if (!d) return { ok: false, why: 'The document is closed.' };
+    const version = d.version;
+    const text = d.text;
+    try {
+      const r = await this.service.request<{ edits: TextEdit[]; notes?: string[] }>('reflux/edit', { textDocument: { uri, version }, operations }).result;
+      // The text moved on while it was asked: the edits are for the old one.
+      if (d.version !== version) return { ok: false, why: 'The text changed meanwhile: try again.' };
+      this.change(uri, applyEdits(text, r.edits));
+      const notes = r.notes ?? [];
+      for (const n of notes) this.note('info', n);
+      return { ok: true, notes };
+    } catch (e) {
+      return { ok: false, why: e instanceof Error ? e.message : String(e) };
+    }
   }
 
   // --- settings ----------------------------------------------------------
@@ -148,10 +216,50 @@ export class App {
   async setUnits(units: UnitSet): Promise<void> {
     // One restart at a time: another set is asked once this one has started.
     if (this.serviceState !== 'ready') return;
-    this.settings.units = units;
+    this.settings.units = setNamed(units, this.settings.unitSets).name;
     this.save();
     this.solved = null;
-    await this.service.setUnits(units);
+    await this.service.setUnits(serviceOption(this.settings.units, this.settings.unitSets));
+  }
+
+  /** A set of the user's, begun as a copy of `from`, and chosen. */
+  async addUnitSet(from: UnitSet): Promise<void> {
+    if (this.serviceState !== 'ready') return;
+    const name = freshName(this.settings.unitSets);
+    this.settings.unitSets = [...this.settings.unitSets, { name, units: { ...setNamed(from, this.settings.unitSets).units } }];
+    await this.setUnits(name);
+  }
+
+  /** A set of the user's renamed; why not, if it can't be. */
+  renameUnitSet(from: string, to: string): string | null {
+    const why = badName(to, this.settings.unitSets, from);
+    if (why) return why;
+    const name = to.trim();
+    this.settings.unitSets = this.settings.unitSets.map((s) => (s.name === from ? { ...s, name } : s));
+    if (this.settings.units === from) this.settings.units = name;
+    this.save();
+    // The service shows the set's units, not its name: nothing to start again.
+    return null;
+  }
+
+  /** A quantity's unit in a set of the user's: the service starts again if it's the one shown. */
+  async setUnitOf(set: string, q: Quantity, unit: string): Promise<void> {
+    if (this.serviceState !== 'ready') return;
+    this.settings.unitSets = this.settings.unitSets.map((s) => (s.name === set ? { ...s, units: { ...s.units, [q]: unit } } : s));
+    this.save();
+    if (this.settings.units === set) {
+      this.solved = null;
+      await this.service.setUnits(serviceOption(set, this.settings.unitSets));
+    }
+  }
+
+  /** A set of the user's removed; the one shown, SI shown in its place. */
+  async removeUnitSet(name: string): Promise<void> {
+    if (this.serviceState !== 'ready') return;
+    const shown = this.settings.units === name;
+    this.settings.unitSets = this.settings.unitSets.filter((s) => s.name !== name);
+    if (shown) await this.setUnits('SI');
+    else this.save();
   }
 
   // --- documents ---------------------------------------------------------
@@ -172,6 +280,7 @@ export class App {
 
   private add(d: Doc): void {
     this.docs.push(d);
+    this.host?.opened(d.uri, d.text);
     this.service.notify('textDocument/didOpen', { textDocument: { uri: d.uri, languageId: 'toml', version: d.version, text: d.text } });
   }
 
@@ -180,6 +289,9 @@ export class App {
     this.add(newDoc(uri, null, `flowsheet-${this.untitled}.toml`, newFlowsheet, null));
     this.show({ kind: 'text', uri });
     this.revealAt(uri, 4, 0);
+    // Its compounds first, as DWSIM's wizard begins, without its modal
+    // (D17 as amended): the Components editor in front of the text.
+    this.show({ kind: 'components', uri });
   }
 
   async openDialog(): Promise<void> {
@@ -258,6 +370,7 @@ export class App {
       d.version = 1;
       this.service.notify('textDocument/didOpen', { textDocument: { uri, languageId: 'toml', version: 1, text: d.text } });
       this.area = rename(this.area, old, uri);
+      this.host?.renamed(old, uri);
       if (this.selected?.uri === old) this.selected = { ...this.selected, uri };
     }
     this.remember(path);
@@ -291,6 +404,7 @@ export class App {
   private forget(d: Doc): void {
     this.docs = this.docs.filter((x) => x !== d);
     this.service.notify('textDocument/didClose', { textDocument: { uri: d.uri } });
+    this.host?.closed(d.uri);
     if (this.selected?.uri === d.uri) this.selected = null;
   }
 
@@ -323,7 +437,7 @@ export class App {
     d.modified = await this.shell.modified(d.path);
     d.saved = text;
     d.outside = null;
-    this.edited(d.uri, text);
+    this.change(d.uri, text);
   }
 
   /** Keeps the document's text over the file's: it's saved over it when saved. */
@@ -361,6 +475,7 @@ export class App {
     const d = newDoc(uri, h.path, h.name, h.text, h.modified);
     d.saved = h.saved;
     this.docs.push(d);
+    this.host?.opened(d.uri, d.text);
     this.show({ kind: 'text', uri });
   }
 
@@ -374,6 +489,7 @@ export class App {
     const d = this.doc(p.uri);
     if (!d || (p.version !== undefined && p.version !== d.version)) return;
     d.diagnostics = p.diagnostics;
+    this.host?.markers(d.uri, d.diagnostics);
     this.refresh(d.uri);
   }
 
@@ -387,6 +503,7 @@ export class App {
     const d = this.doc(uri);
     if (!d || this.serviceState !== 'ready') return;
     const version = d.version;
+    const text = d.text;
     try {
       const [outline, model] = await Promise.all([
         this.service.request<DocumentSymbol[]>('textDocument/documentSymbol', { textDocument: { uri } }).result,
@@ -394,8 +511,14 @@ export class App {
       ]);
       const now = this.doc(uri);
       if (!now || now.version !== version) return;
-      now.outline = outline ?? [];
-      now.model = modelName(model?.model);
+      // A line half typed doesn't parse, and the service then has no
+      // outline: the tree keeps the last one rather than emptying at
+      // each keystroke, until the text reads again.
+      if (!keepOutline(now, outline ?? [])) {
+        now.outline = outline ?? [];
+        now.outlineText = text;
+        now.model = modelName(model?.model);
+      }
     } catch {
       // A stopped service is said elsewhere; the next answer refreshes.
     }
@@ -405,7 +528,7 @@ export class App {
 
   tree(d: Doc | undefined = this.current): TreeNode[] {
     if (!d) return [];
-    return buildTree({ text: d.text, outline: d.outline, diagnostics: d.diagnostics, solve: d.solve, units: this.settings.units, model: d.model });
+    return buildTree({ text: d.outlineText, outline: d.outline, diagnostics: d.diagnostics, solve: d.solve, units: this.settings.units, model: d.model });
   }
 
   /** Every problem, in the order F8 takes them. */
@@ -473,7 +596,8 @@ export class App {
     if ('line' in t) {
       this.show({ kind: 'text', uri: d.uri });
       this.revealAt(d.uri, t.line, 0);
-    } else if (t.doc === 'units') this.show({ kind: 'units', uri: null });
+    } else if (t.doc === 'components' || t.doc === 'models' || t.doc === 'reactions') this.show({ kind: t.doc, uri: d.uri });
+    else if (t.doc === 'units') this.show({ kind: 'units', uri: null });
     else if (t.doc === 'diagram') this.show({ kind: 'text', uri: d.uri });
     else this.show({ kind: 'settings', uri: null });
   }
@@ -557,8 +681,8 @@ export class App {
     { id: 'file.close', title: 'Close tab', menu: 'File', group: 2, key: 'Ctrl+W', run: () => this.closeActive(), enabled: () => !!activeTab(this.area) },
     { id: 'file.newWindow', title: 'New window', menu: 'File', group: 2, key: 'Ctrl+Shift+N', run: () => this.newWindow() },
     { id: 'file.settings', title: 'Settings', menu: 'File', group: 3, key: 'Ctrl+,', run: () => this.show({ kind: 'settings', uri: null }) },
-    { id: 'edit.undo', title: 'Undo', menu: 'Edit', group: 0, key: 'Ctrl+Z', run: () => void document.execCommand('undo') },
-    { id: 'edit.redo', title: 'Redo', menu: 'Edit', group: 0, key: 'Ctrl+Y', run: () => void document.execCommand('redo') },
+    { id: 'edit.undo', title: 'Undo', menu: 'Edit', group: 0, key: 'Ctrl+Z', run: () => this.undo(false) },
+    { id: 'edit.redo', title: 'Redo', menu: 'Edit', group: 0, key: 'Ctrl+Y', run: () => this.undo(true) },
     { id: 'edit.anything', title: 'Go to anything', menu: 'Edit', group: 1, key: 'Ctrl+P', run: () => this.openOverlay('anything') },
     { id: 'edit.commands', title: 'Commands', menu: 'Edit', group: 1, key: 'Ctrl+Shift+P', run: () => this.openOverlay('commands') },
     { id: 'view.text', title: 'Text', menu: 'View', group: 0, run: () => this.showCurrent('text'), enabled: () => !!this.current },
@@ -620,6 +744,24 @@ export class App {
   openOverlay(mode: 'anything' | 'commands'): void {
     this.menu = null;
     this.overlay = { mode, query: '' };
+  }
+
+  /**
+   * Undo (or redo) in a field undoes its own typing; anywhere else the
+   * current document's text, in the editor's one history, whichever editor
+   * made the change (the text, or a basis editor's edit).
+   */
+  undo(redo: boolean): void {
+    const el = typeof document === 'undefined' ? null : document.activeElement;
+    const field = !!el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || (el.tagName === 'TEXTAREA' && !el.closest('.monaco-editor')));
+    if (field) {
+      document.execCommand(redo ? 'redo' : 'undo');
+      return;
+    }
+    const d = this.current;
+    if (!d || !this.host) return;
+    if (redo) this.host.redo(d.uri);
+    else this.host.undo(d.uri);
   }
 
   private closeActive(): void {

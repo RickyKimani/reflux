@@ -26,6 +26,7 @@ pub interface Tools {
 	binary(loaded flowsheet.Loaded, file string, a string, b string, at string, stop envelope.Stops) !string
 	water(a string, b string, if97 bool) !string
 	kinetics(text string, file string, state []string) !string
+	rates(text string, file string, state []string) !string
 }
 
 // NoTools is a session without main's runs: the protocol's tests.
@@ -49,6 +50,11 @@ pub fn (t NoTools) water(_ string, _ string, _ bool) !string {
 // kinetics refuses: the protocol's tests have no kinetics.
 pub fn (t NoTools) kinetics(_ string, _ string, _ []string) !string {
 	return error("this session has no kinetics checks: they're reflux serve's")
+}
+
+// rates refuses: the protocol's tests have no rates.
+pub fn (t NoTools) rates(_ string, _ string, _ []string) !string {
+	return error("this session has no rates explained: they're reflux serve's")
 }
 
 // Flag is a run's cancel: set by the reader, read by the worker between
@@ -77,7 +83,7 @@ pub fn (mut f Flag) cancel() {
 
 // The methods that run on the worker.
 const run_methods = ['reflux/solve', 'reflux/study', 'reflux/optimize', 'reflux/fit', 'reflux/envelope',
-	'reflux/binary', 'reflux/water', 'reflux/kinetics']
+	'reflux/binary', 'reflux/water', 'reflux/kinetics', 'reflux/rates']
 
 // Job is a run as the reader prepared it: everything it needs, taken from
 // the session while the reader held it, so the worker touches nothing the
@@ -210,16 +216,16 @@ fn (mut s Server) job(m Message) !&Job {
 	}
 	uri := need_string(need_object(p, '', 'textDocument')!, 'textDocument.', 'uri')!
 	doc := s.docs[uri] or { return rpc_error(invalid_params, '${uri} is not open') }
-	file := uri_path(uri) or { uri }
+	doc_file := uri_path(uri) or { uri }
 	mut j := &Job{
 		id:     m.id
 		method: m.method
 		units:  s.units
-		file:   file
+		file:   doc_file
 		dir:    file_dir(uri)
 		text:   doc.text
 	}
-	if m.method in ['reflux/fit', 'reflux/kinetics'] {
+	if m.method in ['reflux/fit', 'reflux/kinetics', 'reflux/rates'] {
 		// Neither is a flowsheet: each is read on the worker from its text.
 		s.open_db()
 		j = &Job{
@@ -410,6 +416,7 @@ fn run_job(j &Job, mut out Sink, tools Tools) string {
 		'reflux/binary' { run_binary(j, tools, mut prog) }
 		'reflux/water' { run_water(j, tools) }
 		'reflux/kinetics' { run_kinetics(j, tools) }
+		'reflux/rates' { run_rates(j, tools) }
 		else { error_response(j.id, method_not_found, 'no run ${j.method}') }
 	}
 }
@@ -511,6 +518,15 @@ fn run_water(j &Job, tools Tools) string {
 
 fn run_kinetics(j &Job, tools Tools) string {
 	report := tools.kinetics(j.text, j.file, j.args) or {
+		return error_response(j.id, request_failed, err.msg())
+	}
+	return answered(j.id, report, [])
+}
+
+// run_rates is each rate as reflux reads it, and at a state its factors:
+// `reflux kinetics explain FILE [STATE] --json`.
+fn run_rates(j &Job, tools Tools) string {
+	report := tools.rates(j.text, j.file, j.args) or {
 		return error_response(j.id, request_failed, err.msg())
 	}
 	return answered(j.id, report, [])

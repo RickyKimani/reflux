@@ -99,9 +99,13 @@ is:
 - **Minus is U+2212 (−),** not a hyphen; exponents are superscripts
   (1.3×10⁻¹⁶), never `e-16` on screen. The clipboard and CSV get the
   report's own numbers, in the report's notation.
-- **Typeset maths** (an expression shown as maths) in Plex Sans italic for
-  symbols and upright for units and functions, from `expr`'s own
-  rendering.
+- **Typeset maths** (an expression shown as maths) italic for symbols and
+  upright for units and functions, from `expr`'s own rendering, at
+  `--text-math` (16 px: a fraction's sub- and superscripts stay
+  readable). *Amended in step 8:* not in Plex Sans, which has no OpenType
+  MATH table, so no stretchy brackets or fraction rules; in Noto Sans
+  Math (SIL OFL), bundled as Plex is, a sans to sit with Plex
+  (`--font-math`). MathML by Temml, never `{@html}`.
 
 ## Numbers
 
@@ -151,6 +155,18 @@ themes are the same tokens with other values; light is the default.
 | `--liquid` | #0e6e78 | #4cc3cf | the liquid phase |
 | `--liquid2` | #6d3fc4 | #b49af0 | the second liquid |
 
+- **The editor's colours** (step 8): five more tokens, each a kind of
+  token the service names (semantic tokens, `service/language.v`), never a
+  rainbow: `--code-key` (a key; a table's header in `--text`, bold),
+  `--code-number`, `--code-unit` (units of measure and `in`, so the
+  binding reads as one), `--code-name` (species, streams, variables,
+  definitions, constants), `--code-comment` (italic). A name read as an
+  input is underlined. Light #4b5159, #1c4f8c, #8b2c7e, #7a4614, #5f656e;
+  dark #aeb4bc, #8db7ee, #e295d6, #e0ad7a, #9aa0a8: 5.88:1 at the lowest on
+  `--bg`, 4.76:1 on a selection. Only these are styled: a header and
+  `in` bold, a family bold, a constant (`R`, π) italic, a comment
+  italic, an input underlined. The editor's scrollbars are always shown,
+  not faded in, so the screen is the same at every moment.
 - **Every text colour is at least 4.5:1** against every background it's
   drawn on, both themes (step 0's `contrast.mjs`; a test in step 15). The
   lowest is the vapour colour on a hovered row, 4.59:1.
@@ -277,7 +293,13 @@ Side by side, the flowsheet's list and the database's clipped both at
 
 The unit sets (SI; SI with bar, °C and kmol/h; field units; your own) as a
 table of quantity and unit, the current one in the toolbar. A unit set
-changes what's shown, never the file.
+changes what's shown, never the file. *Step 8:* a set of your own is a
+column of its own, begun as a copy of the set shown ("New unit set from the
+one shown"), its name typed in its header (a name of reflux's, or one
+taken, refused with why), each quantity's unit chosen from the service's
+list for it (quantity's common units that show a difference too, so no
+gauge pressure), and removed with Remove, SI shown in its place. Your sets
+are kept with the settings, in every window.
 
 ### A new flowsheet
 

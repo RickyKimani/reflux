@@ -2,7 +2,10 @@
 // document split beside itself or moved to another group, a group closed when
 // its last tab goes. Each function returns a new area; none changes its input.
 
-export type DocKind = 'start' | 'text' | 'settings' | 'units' | 'diagram';
+export type DocKind = 'start' | 'text' | 'settings' | 'units' | 'diagram' | BasisKind;
+
+/** The basis editors (step 8): views of a flowsheet's text, its uri theirs. */
+export type BasisKind = 'components' | 'models' | 'reactions';
 
 export interface Tab {
   kind: DocKind;

@@ -451,6 +451,55 @@ fn test_kinetics_explain() {
 	assert code2 == 0 && err2 == '', err2
 	assert out2.starts_with("methanol: CO2 + 3 H2 = CH3OH + H2O\n  LHHW over site Cu's adsorption term cubed on partial pressures, per mass of catalyst, reversible, K fitted\n  r = k₁·p_CO₂·p_H₂·(1 − p_CH₃OH·p_H₂O/(p_CO₂·p_H₂³)/K₁)/θ_Cu³")
 	assert out2.contains('\n\nRWGS: CO2 + H2 = CO + H2O\n')
+	// With no state, each rate as read (M14 step 8), and --json the rates
+	// report: the state null, each value null.
+	json_path := scratch('rates.json')
+	code3, out3, err3 := quiet(['kinetics', 'explain', file, '--json', json_path])
+	assert code3 == 0 && err3 == '', err3
+	assert out3.starts_with("methanol: CO2 + 3 H2 = CH3OH + H2O\n  LHHW over site Cu's adsorption term cubed")
+	assert !out3.contains('nan') && out3.contains('\n  in mol/(kg·s)')
+	report := json2.decode[json2.Any](os.read_file(json_path)!)!.as_map()
+	assert (report['format'] or { panic('') }).int() == 1
+	assert report['state'] or { panic('') } is json2.Null
+	rates := (report['rates'] or { panic('') }).as_array()
+	assert rates.len == 2
+	first := rates[0].as_map()
+	assert first['rate'] or { panic('') } is json2.Null
+	assert (first['latex'] or { panic('') }).str().starts_with('\\frac{')
+	// The rate's plain text is as typed, ASCII operators, not its Unicode.
+	plain := (first['plain'] or { panic('') }).str()
+	assert plain != '' && plain != (first['unicode'] or { panic('') }).str() && !plain.contains('·'), plain
+	// Each part with its plain text (an expression as typed) and no value.
+	for r in rates {
+		for p in (r.as_map()['parts'] or { panic('') }).as_array().map(it.as_map()) {
+			assert (p['plain'] or { panic('') }).str() != '', '${p}'
+			assert p['value'] or { panic('') } is json2.Null
+		}
+	}
+	// At a state, its values and the state, T and P in SI.
+	code4, _, err4 := quiet(['kinetics', 'explain', file, '513.15 K', '50 bar', 'CO2=0.2',
+		'hydrogen=0.65', 'CH3OH=0.04', 'H2O=0.03', 'CO=0.08', '--json', json_path])
+	assert code4 == 0 && err4 == '', err4
+	at := json2.decode[json2.Any](os.read_file(json_path)!)!.as_map()
+	st := (at['state'] or { panic('') }).as_map()
+	assert (st['T'] or { panic('') }).f64() == 513.15 && (st['P'] or { panic('') }).f64() == 50e5
+	ys := (st['y'] or { panic('') }).as_array().map(it.as_map())
+	// Each species' own y, as given (they sum to 1), by its compound's name.
+	mut y_of := map[string]f64{}
+	for y in ys {
+		y_of[(y['species'] or { panic('') }).str()] = (y['y'] or { panic('') }).f64()
+	}
+	assert ys.len == 5 && y_of.len == 5, '${y_of}'
+	for name, want in {
+		'Carbon dioxide':  0.2
+		'Hydrogen':        0.65
+		'Methanol':        0.04
+		'Water':           0.03
+		'Carbon monoxide': 0.08
+	} {
+		assert math.abs((y_of[name] or { -1.0 }) - want) <= 1e-15, '${name}: ${y_of}'
+	}
+	assert (at['rates'] or { panic('') }).as_array().all(it.as_map()['rate'] or { panic('') } !is json2.Null)
 }
 
 // A file that doesn't read, or a state that's wrong, exits 1 with why; a
@@ -481,7 +530,8 @@ fn test_kinetics_failures() {
 		['kinetics'],
 		['kinetics', 'chek', file],
 		['kinetics', 'check'],
-		['kinetics', 'explain', file],
+		['kinetics', 'explain', file, '900 K'],
+		['kinetics', 'explain', file, '900 K', '15 bar'],
 		['kinetics', 'check', file, '900 K'],
 	] {
 		c, _, _ := quiet(args)

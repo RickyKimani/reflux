@@ -4,6 +4,7 @@
   // menu's command too, so the toolbar is a shortcut, never the only way.
   import type { App } from '../app.svelte';
   import type { UnitSet } from '../lib/service';
+  import { allSets } from '../lib/units';
   import { counted } from '../lib/format';
   import { componentCount } from '../lib/tree';
   import Icon from './Icon.svelte';
@@ -17,12 +18,10 @@
   const chip = $derived.by(() => {
     const d = app.current;
     if (!d) return '';
-    const n = componentCount(d.text, d.outline);
+    const n = componentCount(d.outlineText, d.outline);
     return [d.model || 'No model', counted(n, 'component')].join(' · ');
   });
-  const sets: { value: UnitSet; label: string }[] = [
-    { value: 'SI', label: 'SI' }, { value: 'engineering', label: 'SI, °C, bar' }, { value: 'field', label: 'Field' },
-  ];
+  const sets = $derived(allSets(app.settings.unitSets));
 </script>
 
 <div class="toolbar" role="toolbar" aria-label="Toolbar">
@@ -43,7 +42,7 @@
   <span class="grow"></span>
   <label class="secondary" for="unit-set">Units</label>
   <select id="unit-set" value={app.settings.units} disabled={app.serviceState !== 'ready'} onchange={(e) => void app.setUnits((e.currentTarget as HTMLSelectElement).value as UnitSet)}>
-    {#each sets as s (s.value)}<option value={s.value}>{s.label}</option>{/each}
+    {#each sets as s (s.name)}<option value={s.name}>{s.label}</option>{/each}
   </select>
 </div>
 

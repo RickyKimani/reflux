@@ -4,6 +4,7 @@
   import type { App } from '../app.svelte';
   import { figuresRange } from '../lib/settings';
   import type { UnitSet } from '../lib/service';
+  import { allSets } from '../lib/units';
   import { formatNumber } from '../lib/format';
   let { app }: { app: App } = $props();
   const sample = [101325, 0.0123456, -87666.0985, 3.41e-12];
@@ -19,7 +20,7 @@
   <div class="label">Numbers</div>
   <div class="field"><label for="s-units">Unit set</label>
     <select id="s-units" value={app.settings.units} disabled={app.serviceState !== 'ready'} onchange={(e) => void app.setUnits((e.currentTarget as HTMLSelectElement).value as UnitSet)}>
-      <option value="SI">SI</option><option value="engineering">SI, °C, bar</option><option value="field">Field</option>
+      {#each allSets(app.settings.unitSets) as s (s.name)}<option value={s.name}>{s.label}</option>{/each}
     </select>
   </div>
   <div class="field"><label for="s-figures">Significant figures</label>

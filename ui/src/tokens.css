@@ -7,9 +7,11 @@
   /* type */
   --font-ui: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", Consolas, monospace;
+  --font-math: "Noto Sans Math", "Cambria Math", math; /* typeset maths: Plex has no MATH table (step 8) */
   --text-xs: 11px;   /* secondary labels, units in headers, the status bar */
   --text-sm: 12px;   /* the UI's text, tables, the inspector */
   --text-md: 13px;   /* the editor, panel titles */
+  --text-math: 16px; /* typeset equations: a rate as reflux read it (step 8) */
   --leading: 16px;
 
   /* the 4 px grid */
@@ -71,6 +73,14 @@
   --ink: #16181b;          /* symbols and streams */
   --stroke-symbol: 1.25px;
   --stroke-stream: 1px;
+
+  /* the editor's text (step 8): structure in greys and weight, colour for
+     what reflux reads in a value. Each at least 4.5:1 on --bg and --bg-hover. */
+  --code-comment: #5f656e;  /* italic */
+  --code-key: #4b5159;      /* a key; a table's header is --text, bold */
+  --code-number: #1c4f8c;
+  --code-unit: #8b2c7e;     /* units of measure, and `in` */
+  --code-name: #7a4614;     /* species, streams, variables, definitions, constants */
 }
 
 :root[data-theme="dark"] {
@@ -97,4 +107,9 @@
   --grid-minor: #23262b;
   --grid-major: #2d3036;
   --ink: #d9dce0;
+  --code-comment: #9aa0a8;
+  --code-key: #aeb4bc;
+  --code-number: #8db7ee;
+  --code-unit: #e295d6;
+  --code-name: #e0ad7a;
 }

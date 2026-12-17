@@ -569,15 +569,20 @@ service/            reflux serve (M14): the application's engine, JSON-RPC 2.0
                     components, units by dimension, after in by the name's
   navigate.v        definitions, references, the outline as the model tree
   requests.v        the language methods' requests and answers
-  basis.v           reflux/compounds, reflux/model, reflux/reaction
+  basis.v           reflux/compounds (the catalogue, or a document's own with
+                    their constants and files), reflux/model, reflux/reaction
+  values.v          reflux/values: a document's TOML as JSON, the last good
+                    values while it doesn't parse
   edit.v            reflux/edit: operations as text edits on the original,
                     folded, checked as a keystroke is
   edit_ops.v        add, remove, set, rename, connect, move, flip, bends
   edit_basis.v      compounds added, moved, removed with their uses; pairs
   toml_text.v       JSON values, keys and names as the file writes them
-  units.v           the session's unit sets (D12)
+  units.v           the session's unit sets (D12): reflux's three and the
+                    user's own, each quantity's choices
   run.v             the runs on the worker thread: solve, study, optimize,
-                    fit, envelope, binary, water, kinetics; progress, cancel
+                    fit, envelope, binary, water, kinetics, rates; progress,
+                    cancel
   tables.v          a run's numbers as tables in the session's unit set
   stdio_*.c.v       stdin and stdout in binary mode on Windows
 capi/               the C API (M10a): reflux.h, and the functions it declares,
@@ -616,11 +621,18 @@ python/             the Python package over the C API (M10a): reflux/
 ui/                 the application (M14), Svelte 5 and TypeScript in Tauri 2:
                     src/ (shell.ts, the one module that touches Tauri; app.svelte.ts,
                     the window's state and commands; lib/, the logic: the service's
-                    life, the model tree, problems, tabs, files, settings, numbers;
-                    components/; tokens.css, the design system's tokens);
+                    life, the model tree, problems, tabs, files, settings, numbers,
+                    unit sets, the grammar and code colours (code.ts), text edits
+                    (edits.ts), the basis editors' edits and tables (basis.ts);
+                    editor/, Monaco and its features over the service;
+                    components/, the documents among them: the text, Components,
+                    Models, Reactions, Units of measure; tokens.css, the design
+                    system's tokens);
                     src-tauri/ (Tauri's template, the sidecar reflux serve);
                     tools/ (bridge.ts, the shell for a browser; sidecar.mjs;
-                    outline.mjs, the fixtures from the service); test/ (Vitest);
+                    outline.mjs, the fixtures from the service); test/ (Vitest;
+                    fixtures/, the goldens: the tree's rows, the grammar's corpus
+                    and Monaco's tokens of it, the basis editors' choices);
                     e2e/ (the application in Edge or Chrome against reflux serve,
                     and the real shell over WebView2; screens/, the golden
                     screenshots); stryker.config.mjs (planted mistakes in

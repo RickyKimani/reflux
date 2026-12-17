@@ -29,9 +29,14 @@ fn all_makers() map[string]flowsheet.Maker {
 const run_db = components.open(components.data_root(), []string{}) or { panic(err) }
 
 fn session(units string) (&Server, &Recorder) {
+	return session_in('"${units}"')
+}
+
+// session_in starts a session in a set as initialize takes it: JSON.
+fn session_in(units string) (&Server, &Recorder) {
 	mut rec := &Recorder{}
 	mut s := new_server(mut rec, makers: all_makers(), db: run_db)
-	s.handle('{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"capabilities":{},"initializationOptions":{"units":"${units}"}}}')
+	s.handle('{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"capabilities":{},"initializationOptions":{"units":${units}}}}')
 	return s, rec
 }
 
@@ -167,6 +172,27 @@ fn test_tables_are_in_the_sessions_unit_set() {
 	}
 }
 
+// A set of one's own: the streams in R, psia and SI's mol/s, each the
+// report's number converted.
+fn test_tables_are_in_a_set_of_ones_own() {
+	mut s, rec := session_in('{"name":"Plant","temperature":"R","pressure":"psia"}')
+	path := os.join_path(sheets, 'reference.toml')
+	uri := opened(mut s, path, os.read_file(path)!)
+	ask(mut s, 1, 'reflux/solve', doc_params(uri, ''))
+	res := answer_to(mut s, rec, 1)['result']!.as_map()
+	report := json2.decode[flowsheet.Report](res['report']!.json_str())!
+	t := res['tables']!.as_array()[0].as_map()
+	cols := t['columns']!.as_array().map(it.as_map())
+	assert cols.map(it['unit']!.str())[..4] == ['R', 'psia', '', 'mol/s']
+	for i, r in t['rows']!.as_array().map(it.as_map()) {
+		v := r['values']!.as_array().map(it.f64())
+		st := report.streams[i]
+		assert math.abs(v[0] - st.t * 1.8) <= 1e-15 * v[0]
+		assert math.abs(v[1] - st.p / 6894.757293168361) <= 1e-14 * v[1]
+		assert v[3] == st.molar_flow
+	}
+}
+
 // A study cancelled mid-run answers RequestCancelled with its report so
 // far, solving no point after the cancel but the one it was on; a run
 // queued behind it is never begun.
@@ -273,7 +299,7 @@ fn (t Echo) envelope(_ flowsheet.Loaded, file string, stream string, _ envelope.
 	return '{"file":${str_json(file)},"stream":${str_json(stream)}}'
 }
 
-fn (t Echo) binary(_ flowsheet.Loaded, file string, a string, b string, at string, _ envelope.Stops) !string {
+fn (t Echo) binary(_ flowsheet.Loaded, _ string, a string, b string, at string, _ envelope.Stops) !string {
 	return '{"a":${str_json(a)},"b":${str_json(b)},"at":${str_json(at)}}'
 }
 
@@ -281,8 +307,12 @@ fn (t Echo) water(a string, b string, if97 bool) !string {
 	return '{"a":${str_json(a)},"b":${str_json(b)},"if97":${if97}}'
 }
 
-fn (t Echo) kinetics(text string, file string, state []string) !string {
+fn (t Echo) kinetics(_ string, _ string, state []string) !string {
 	return '{"state":[${state.map(str_json(it)).join(',')}]}'
+}
+
+fn (t Echo) rates(text string, _ string, state []string) !string {
+	return '{"rates":[${state.map(str_json(it)).join(',')}],"text":${text.len > 0}}'
 }
 
 // What a run asks of main's tools is what the request gave.
@@ -294,6 +324,10 @@ fn test_the_tools_are_given_the_requests_values() {
 	kin := opened(mut s, path, os.read_file(path)!)
 	ask(mut s, 1, 'reflux/kinetics', doc_params(kin, ',"state":["T=900 K","P=10 bar"]'))
 	assert answer_to(mut s, rec, 1)['result']!.as_map()['report']!.json_str() == '{"state":["T=900 K","P=10 bar"]}'
+	ask(mut s, 30, 'reflux/rates', doc_params(kin, ',"state":["900 K","15 bar","CH4=1"]'))
+	assert answer_to(mut s, rec, 30)['result']!.as_map()['report']!.json_str() == '{"rates":["900 K","15 bar","CH4=1"],"text":true}'
+	ask(mut s, 31, 'reflux/rates', doc_params(kin, ''))
+	assert answer_to(mut s, rec, 31)['result']!.as_map()['report']!.json_str() == '{"rates":[],"text":true}'
 	ask(mut s, 2, 'reflux/water', '{"a":"T=450degC","b":"P=40bar","if97":true}')
 	assert answer_to(mut s, rec, 2)['result']!.as_map()['report']!.json_str() == '{"a":"T=450degC","b":"P=40bar","if97":true}'
 	sheet := os.join_path(sheets, 'lkp_gas.toml')

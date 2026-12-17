@@ -7,13 +7,21 @@
   import { unsaved } from '../lib/documents';
   import Icon from './Icon.svelte';
   import TextDoc from './TextDoc.svelte';
+  import ComponentsDoc from './ComponentsDoc.svelte';
+  import ModelsDoc from './ModelsDoc.svelte';
+  import ReactionsDoc from './ReactionsDoc.svelte';
   import StartPage from './StartPage.svelte';
   import SettingsDoc from './SettingsDoc.svelte';
   import UnitsDoc from './UnitsDoc.svelte';
   let { app }: { app: App } = $props();
 
   const titles: Record<string, string> = { start: 'Start', settings: 'Settings', units: 'Units of measure', diagram: 'Diagram' };
-  const title = (t: Tab) => (t.uri ? (app.doc(t.uri)?.name ?? t.uri) : (titles[t.kind] ?? t.kind));
+  const basisTitles: Record<string, string> = { components: 'Components', models: 'Models', reactions: 'Reactions' };
+  const title = (t: Tab) => {
+    const name = t.uri ? (app.doc(t.uri)?.name ?? t.uri) : '';
+    if (basisTitles[t.kind]) return `${basisTitles[t.kind]} — ${name}`;
+    return t.uri ? name : (titles[t.kind] ?? t.kind);
+  };
   const dirty = (t: Tab) => {
     const d = app.doc(t.uri);
     return t.kind === 'text' && !!d && unsaved(d);
@@ -55,6 +63,13 @@
         {#if t?.kind === 'text' && t.uri}
           {@const d = app.doc(t.uri)}
           {#if d}<TextDoc {app} doc={d} />{/if}
+        {:else if (t?.kind === 'components' || t?.kind === 'models' || t?.kind === 'reactions') && t.uri}
+          {@const d = app.doc(t.uri)}
+          {#if d}
+            {#if t.kind === 'components'}<ComponentsDoc {app} doc={d} />
+            {:else if t.kind === 'models'}<ModelsDoc {app} doc={d} />
+            {:else}<ReactionsDoc {app} doc={d} />{/if}
+          {/if}
         {:else if t?.kind === 'start'}<StartPage {app} />
         {:else if t?.kind === 'settings'}<SettingsDoc {app} />
         {:else if t?.kind === 'units'}<UnitsDoc {app} />

@@ -108,6 +108,11 @@ Items marked "the owner's" wait for his decision.
   want `fit`'s Levenberg–Marquardt to ask between iterations, as the
   solver asks between passes. An envelope's critical points, found after
   its trace, aren't stopped either.
+- **A hover on a unit's `type` says only "a choice"** (M14 step 8): the
+  service's hover gives a key's choices from its `Read`'s words, and a
+  unit's type has none, since the makers are `main`'s and the service only
+  knows them by the map it's given. The hover could list the makers' names
+  (completion already offers them) with each one's line from the docs.
 
 ## Data
 
@@ -126,8 +131,14 @@ Items marked "the owner's" wait for his decision.
   next, TOML's `token.Pos.pos` one past its value (M14 step 0); the TOML parser's
   digit-and-dash key swallowing what follows up to an `=`, its errors with no
   line, its leading commas, an Option field assigned `f() or { ...; none }`
-  compiled to C that doesn't build (M14 step 2), and an `or` block whose
-  value is an error built with `[]` (tcc refuses its C, M14 step 4); a smart-cast interface's field inside
+  compiled to C that doesn't build (M14 step 2), an `or` block whose
+  value is an error built with `[]` (tcc refuses its C, M14 step 4), and
+  a smart-cast sum-type parameter interpolated inside an `or` block (its
+  `str()` given the value for a pointer, tcc refuses its C, M14 step 8),
+  and the compiler's own panic (`array.slice` in `transform_infix_expr`) on
+  `service/basis_test.v` with an `assert` comparing two `or` blocks inside a
+  `match` arm, not made again in a probe of that block alone (M14 step 8:
+  to probe further before reporting); a smart-cast interface's field inside
   `${}`; a shared library's first call; `x = f() or { none }` making an
   Option that holds an empty error; `'''x'''` compiled to `''`.
 - **DWSIM:** its two-inlet flash drum and silent unit failures (M4); four

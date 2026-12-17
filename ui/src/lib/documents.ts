@@ -18,6 +18,12 @@ export interface Doc {
   modified: number | null;
   diagnostics: Diagnostic[];
   outline: DocumentSymbol[];
+  /**
+   * The text the outline was made from: its lines are that text's, so the
+   * tree reads table headers there, not in a text edited since (each row
+   * below an added line would read the line above its own).
+   */
+  outlineText: string;
   /** The model's name, for the basis chip and the tree. */
   model: string;
   solve: SolveSummary | null;
@@ -28,11 +34,19 @@ export interface Doc {
 export function newDoc(uri: string, path: string | null, name: string, text: string, modified: number | null): Doc {
   return {
     uri, path, name, text, saved: path === null ? '' : text, version: 1, modified,
-    diagnostics: [], outline: [], model: '', solve: null, outside: null,
+    diagnostics: [], outline: [], outlineText: '', model: '', solve: null, outside: null,
   };
 }
 
 export const unsaved = (d: Doc): boolean => d.text !== d.saved;
+
+/**
+ * Whether a new outline is ignored for the last: it's empty because the
+ * text doesn't parse as TOML (a syntax diagnostic), and there was one.
+ */
+export function keepOutline(d: Pick<Doc, 'outline' | 'diagnostics'>, outline: unknown[]): boolean {
+  return outline.length === 0 && d.outline.length > 0 && d.diagnostics.some((x) => x.code === 'syntax');
+}
 
 /** What to do on finding a document's file as it is now on disk. */
 export type Outside = 'none' | 'reload' | 'ask' | 'deleted';

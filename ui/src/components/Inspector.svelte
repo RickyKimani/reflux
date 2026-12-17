@@ -4,6 +4,7 @@
   // each entry shows its line, and Open goes there.
   import type { App } from '../app.svelte';
   import type { TreeNode } from '../lib/tree';
+  import { activeTab } from '../lib/area';
   import Mark, { words } from './Mark.svelte';
   let { app }: { app: App } = $props();
 
@@ -25,6 +26,12 @@
     const node = walk(app.tree(d));
     return node ? { node, path: path.map((p) => p.label), d } : null;
   });
+  // A basis editor's selection, while its tab is the one in front.
+  const basis = $derived.by(() => {
+    const i = app.inspected;
+    const t = activeTab(app.area);
+    return i && t && t.kind === i.kind && t.uri === i.uri ? i : null;
+  });
   const entries = $derived.by(() => {
     const f = found;
     if (!f || !f.node.target || !('line' in f.node.target)) return [];
@@ -41,7 +48,18 @@
 </script>
 
 <aside class="inspector" aria-label="Inspector">
-  {#if found}
+  {#if basis}
+    <div class="head"><span class="name">{basis.title}</span><span class="secondary">{basis.detail}</span></div>
+    {#each basis.sections as s (s.label)}
+      <div class="label">{s.label}</div>
+      {#each s.rows as r, i (i)}
+        <div class="entry" title={r.source ?? ''}>
+          <span class="key">{r.key}</span><span class="value" class:mono={r.mono}>{r.value}{#if r.unit}<span class="unit"> {r.unit}</span>{/if}</span>
+        </div>
+      {/each}
+      {#if s.note}<p class="note secondary">{s.note}</p>{/if}
+    {/each}
+  {:else if found}
     <div class="head">
       <span class="name">{found.node.label}</span><span class="secondary">{found.node.detail}</span>
       <span class="grow"></span>
@@ -81,4 +99,8 @@
   .key { width: calc(var(--inspector) / 3); text-align: left; color: var(--text-2); flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .value { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--bg-sunken); padding: 0 var(--s1); }
   .line { color: var(--accent); font-size: var(--text-xs); }
+  div.entry { align-items: center; }
+  div.entry .value { background: none; padding: 0; user-select: text; }
+  .unit { color: var(--text-2); margin-left: var(--s1); }
+  .note { padding: var(--s1) var(--s2); white-space: pre-wrap; user-select: text; }
 </style>

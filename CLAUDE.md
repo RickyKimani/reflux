@@ -98,10 +98,12 @@ Keep this section current: update it whenever a step is committed.
     - CI on step 5's push (run 49669168396) failed both Ubuntu jobs:
       `run_test.v` built `file:////home/…` from a Linux path. The
       service was right; five tests' URIs fixed in step 6, checked in WSL.
-  - **Bundle C (steps 7–10, the application in `ui/`), step 7 done and
-    committed** (2026-12-16); no V changed, so no tcc check (D20, the
-    owner's word: bundle C has none unless it touches V). Step 8 (the
-    editor: Monaco, the basis editors) is next.
+  - **Bundle C (steps 7–10, the application in `ui/`), steps 7 and 8
+    done and committed** (step 7 on 2026-12-16, step 8 on 2026-12-17).
+    Step 7 changed no V, so no tcc check (D20, the owner's word: bundle C
+    has none unless it touches V); step 8 changed V (the service's
+    reads), so bundle E's full check covers it, its touched tests run
+    here. Step 9 (results: Solve, the stream table, runs) is next.
     - Step 7: `ui/`, Svelte 5, TypeScript, Vite, Tauri 2 (`src-tauri/`, the
       template and the sidecar `reflux serve`), pinned (Node 24.22.1, pnpm
       10.11.1, Rust 1.100.0); `src/shell.ts` (Tauri's half and a browser's
@@ -123,6 +125,23 @@ Keep this section current: update it whenever a step is committed.
       restarts could run at once; a failed solve called upstream units
       "failed before it" and its streams solved. Planted mistakes 1,359,
       1,326 caught, 33 explained.
+    - Step 8: `ui/src/editor/` (Monaco 0.58.0, the one place it's
+      imported), the Monarch grammars (`lib/code.ts`), the service's
+      tokens, markers, hover, completion, definitions; the basis editors
+      (Components, Models, Reactions with Temml's typeset rate, Units of
+      measure), each change a `reflux/edit` applied as one minimal
+      replacement (`lib/edits.ts`); unit sets of one's own (D12);
+      `reflux/values`, `reflux/rates`, compounds' constants in the
+      session's set, `kinetics explain --json`. D8 amended (five code
+      colours, Noto Sans Math at 16 px, scrollbars shown): flagged.
+      Vitest 253, browser tests 16 (eight screens), 21 V test files pass.
+    - Found in step 8: the grammar never left a key's value (Monarch
+      tries no rule at a line's end), hidden by the service's tokens;
+      `code.test.ts` now runs Monaco's own lexer in Node over a corpus
+      held to `test/fixtures/tokens.txt`. Constants showed SI in a set of
+      one's own. Planted mistakes: V 59, 50 caught, 6 after tests were
+      added, 2 whose code went, 1 explained; Stryker 3,094, 3,025 caught,
+      69 explained (step 7's 33 and 36 equivalent).
 - **CI's Ubuntu tcc job is too slow** (2026-12-15): on PR #16's run it was
   cancelled at the 60-minute limit with no test failing (47 minutes on the
   push run). The owner merged without rerunning it and raised the limit to
