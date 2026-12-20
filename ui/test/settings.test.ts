@@ -41,7 +41,13 @@ describe('settings', () => {
       tree: 120,
       inspector: 800,
       results: 300,
+      resultsVisible: true,
     });
+  });
+  it('keep bottom pane visibility on save and default old settings to visible', () => {
+    expect(parse('{"panes": {"resultsVisible": false}}').panes.resultsVisible).toBe(false);
+    expect(parse('{"panes": {"results": 300}}').panes.resultsVisible).toBe(true);
+    expect(parse('{"panes": {"resultsVisible": "no"}}').panes.resultsVisible).toBe(true);
   });
   it(`keep at most ${maxRecent} recent files`, () => {
     expect(parse(JSON.stringify({ recent: [...Array(20).keys()].map(String) })).recent.length).toBe(maxRecent);
@@ -71,7 +77,7 @@ describe('recent files', () => {
       unitSets: [],
       figures: 5,
       autoSolve: true,
-      panes: { tree: 232, inspector: 288, results: 280 },
+      panes: { tree: 232, inspector: 288, results: 280, resultsVisible: true },
       recent: [],
     });
   });

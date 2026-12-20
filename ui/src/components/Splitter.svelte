@@ -5,12 +5,16 @@
     vertical = false,
     label,
     value,
+    min = 120,
+    max = 1200,
     onmove,
     ondone,
   }: {
     vertical?: boolean;
     label: string;
     value: number;
+    min?: number;
+    max?: number;
     onmove: (delta: number) => void;
     ondone: () => void;
   } = $props();
@@ -49,8 +53,8 @@
   aria-label={label}
   aria-orientation={vertical ? 'horizontal' : 'vertical'}
   aria-valuenow={value}
-  aria-valuemin={120}
-  aria-valuemax={1200}
+  aria-valuemin={min}
+  aria-valuemax={max}
   onpointerdown={down}
   onpointermove={drag}
   onpointerup={up}

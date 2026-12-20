@@ -34,6 +34,7 @@ interface Probe {
     units: string;
     recent: string[];
     unitSets: { name: string; units: Record<string, string> }[];
+    panes: { tree: number; inspector: number; results: number; resultsVisible: boolean };
   };
   area: { groups: { tabs: { kind: string; uri: string | null }[] }[] };
   selected: { id: string } | null;
@@ -187,6 +188,26 @@ after(async () => {
 });
 
 describe('the window', () => {
+  it('hides, restores, and persists the bottom results pane', async () => {
+    const page = await open(reference);
+    await press(page, 'Control+J');
+    await page.locator('.bottom').waitFor({ state: 'detached' });
+    await until(page, 'the bottom pane hidden', (s) => s.settings.panes.resultsVisible === false);
+
+    await page.getByRole('button', { name: 'Results', exact: true }).click();
+    await page.locator('.bottom').waitFor({ state: 'visible' });
+    await until(page, 'the bottom pane visible', (s) => s.settings.panes.resultsVisible === true);
+
+    await page.getByRole('button', { name: 'Hide bottom pane' }).click();
+    await page.reload();
+    await until(page, 'the service after reload', (s) => s.serviceState === 'ready');
+    await page.locator('.bottom').waitFor({ state: 'detached' });
+    await until(page, 'the hidden state persisted', (s) => s.settings.panes.resultsVisible === false);
+
+    noErrors(page);
+    await page.context().close();
+  });
+
   it("shows the reference flowsheet's model, solves it, and shows its numbers", async () => {
     const page = await open(reference);
     assert.equal(

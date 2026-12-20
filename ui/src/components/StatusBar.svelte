@@ -6,6 +6,7 @@
   import { counted, formatDuration, scientific } from '../lib/format';
   import { componentCount } from '../lib/tree';
   import Mark from './Mark.svelte';
+  import Icon from './Icon.svelte';
   import { setNamed } from '../lib/units';
   let { app }: { app: App } = $props();
 
@@ -56,6 +57,12 @@
   {/if}
   {#if app.serviceState !== 'ready'}<span class="item warn">{service[app.serviceState] ?? ''}</span>{/if}
   <span class="grow"></span>
+  {#if !app.settings.panes.resultsVisible}
+    <button class="item" title="Show bottom pane (Ctrl+J)" onclick={() => app.toggleResults()}>
+      <Icon name="up" />
+      Results
+    </button>
+  {/if}
   <button
     class="item"
     onclick={() => {

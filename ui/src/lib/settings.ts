@@ -10,6 +10,7 @@ export interface Panes {
   tree: number;
   inspector: number;
   results: number;
+  resultsVisible: boolean;
 }
 
 export interface Settings {
@@ -34,7 +35,7 @@ export const defaults: Settings = {
   unitSets: [],
   figures: 5,
   autoSolve: true,
-  panes: { tree: 232, inspector: 288, results: 280 },
+  panes: { tree: 232, inspector: 288, results: 280, resultsVisible: true },
   recent: [],
 };
 
@@ -63,6 +64,7 @@ export function parse(raw: string | null): Settings {
       tree: num(p.tree, 120, 800, defaults.panes.tree),
       inspector: num(p.inspector, 120, 800, defaults.panes.inspector),
       results: num(p.results, 80, 1200, defaults.panes.results),
+      resultsVisible: typeof p.resultsVisible === 'boolean' ? p.resultsVisible : defaults.panes.resultsVisible,
     },
     recent: Array.isArray(o.recent)
       ? o.recent.filter((x): x is string => typeof x === 'string').slice(0, maxRecent)

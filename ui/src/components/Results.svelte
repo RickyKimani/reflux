@@ -6,6 +6,7 @@
   import type { App, ResultsTab } from '../app.svelte';
   import { displayUnit, formatFraction, formatNumber, scientific } from '../lib/format';
   import Mark from './Mark.svelte';
+  import Icon from './Icon.svelte';
   let { app }: { app: App } = $props();
 
   const problems = $derived(app.problems);
@@ -43,6 +44,14 @@
         Clear the service's messages
       </button>{/if}
     <span class="secondary version">{app.version ? `reflux ${app.version}` : ''}</span>
+    <button
+      class="pane-toggle"
+      title="Hide bottom pane (Ctrl+J)"
+      aria-label="Hide bottom pane"
+      onclick={() => app.toggleResults()}
+    >
+      <Icon name="down" />
+    </button>
   </div>
   <div class="body" class:stale={stale && app.results === 'streams'}>
     {#if app.results === 'streams'}
@@ -146,6 +155,12 @@
   .version {
     align-self: center;
     padding: 0 var(--s2);
+  }
+  .pane-toggle {
+    width: var(--button);
+    height: var(--tab);
+    border-radius: 0;
+    flex: none;
   }
   .body {
     flex: 1;

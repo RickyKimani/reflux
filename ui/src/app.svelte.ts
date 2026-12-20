@@ -236,6 +236,11 @@ export class App {
     this.save();
   }
 
+  toggleResults(): void {
+    this.settings.panes.resultsVisible = !this.settings.panes.resultsVisible;
+    this.save();
+  }
+
   setFigures(n: number): void {
     this.settings = parse(JSON.stringify({ ...this.settings, figures: n }));
     this.save();
@@ -904,6 +909,14 @@ export class App {
       group: 3,
       run: () => this.setTheme(this.settings.theme === 'dark' ? 'light' : 'dark'),
       checked: () => this.settings.theme === 'dark',
+    },
+    {
+      id: 'view.toggleResults',
+      title: 'Toggle bottom pane',
+      menu: 'View',
+      group: 2,
+      key: 'Ctrl+J',
+      run: () => this.toggleResults(),
     },
     {
       id: 'flowsheet.next',

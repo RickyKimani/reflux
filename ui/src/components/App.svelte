@@ -48,7 +48,10 @@
 
 <svelte:window onkeydown={keys} />
 
-<div class="window" style:grid-template-rows="var(--menu) var(--bar) minmax(0, 1fr) {p.results}px var(--status)">
+<div
+  class="window"
+  style:grid-template-rows={`var(--menu) var(--bar) minmax(0, 1fr) ${p.resultsVisible ? `${p.results}px` : '0px'} var(--status)`}
+>
   <MenuBar {app} />
   <Toolbar {app} />
   <main style:grid-template-columns="{p.tree}px auto minmax(0, 1fr) auto {p.inspector}px">
@@ -68,16 +71,22 @@
     />
     <Inspector {app} />
   </main>
-  <div class="bottom">
-    <Splitter
-      vertical
-      label="The results' height"
-      value={p.results}
-      onmove={(d) => (app.settings.panes.results = clamp(p.results - d, 80, 1200))}
-      ondone={() => app.save()}
-    />
-    <Results {app} />
-  </div>
+  {#if p.resultsVisible}
+    <div class="bottom">
+      <Splitter
+        vertical
+        label="The results' height"
+        value={p.results}
+        min={80}
+        max={1200}
+        onmove={(d) => {
+          app.settings.panes.results = clamp(p.results - d, 80, 1200);
+        }}
+        ondone={() => app.save()}
+      />
+      <Results {app} />
+    </div>
+  {/if}
   <StatusBar {app} />
   <Overlay {app} />
 </div>
