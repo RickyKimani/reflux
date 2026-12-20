@@ -8,7 +8,13 @@ import { contains, type Diagnostic, type DocumentSymbol } from './lsp';
 export type State = 'complete' | 'solved' | 'unsolved' | 'incomplete' | 'warning' | 'error' | 'failed';
 
 const rank: Record<State, number> = {
-  complete: 0, solved: 1, unsolved: 2, incomplete: 3, warning: 4, error: 5, failed: 6,
+  complete: 0,
+  solved: 1,
+  unsolved: 2,
+  incomplete: 3,
+  warning: 4,
+  error: 5,
+  failed: 6,
 };
 
 /** The worse of states, `complete` for none. */
@@ -19,7 +25,8 @@ export function worst(states: readonly State[]): State {
 }
 
 /** Where a row leads: a line of the text, or a document of its own. */
-export type Target = { line: number } | { doc: 'settings' | 'units' | 'diagram' | 'components' | 'models' | 'reactions' } | null;
+export type Target =
+  { line: number } | { doc: 'settings' | 'units' | 'diagram' | 'components' | 'models' | 'reactions' } | null;
 
 export interface TreeNode {
   id: string;
@@ -61,10 +68,12 @@ export function topKey(text: string, line: number): string {
 }
 
 function tables(text: string, outline: readonly DocumentSymbol[]): Table[] {
-  return outline.flatMap((section) => (section.children ?? []).map((sym) => {
-    const line = sym.range.start.line;
-    return { top: topKey(text, line), name: sym.name, detail: sym.detail ?? '', line, sym };
-  }));
+  return outline.flatMap((section) =>
+    (section.children ?? []).map((sym) => {
+      const line = sym.range.start.line;
+      return { top: topKey(text, line), name: sym.name, detail: sym.detail ?? '', line, sym };
+    }),
+  );
 }
 
 /** How many names `[components] names = [...]` lists. */
@@ -72,7 +81,10 @@ export function componentCount(text: string, outline: readonly DocumentSymbol[])
   const t = tables(text, outline).find((x) => x.top === 'components');
   const names = t?.sym.children?.find((c) => c.name === 'names');
   if (!names) return 0;
-  const lines = text.split('\n').slice(names.range.start.line, names.range.end.line + 1).join('\n');
+  const lines = text
+    .split('\n')
+    .slice(names.range.start.line, names.range.end.line + 1)
+    .join('\n');
   const list = lines.slice(lines.indexOf('['));
   return [...list.matchAll(/"(?:[^"\\]|\\.)*"|'[^']*'/g)].length;
 }
@@ -110,22 +122,29 @@ export function buildTree(input: TreeInput): TreeNode[] {
   const row = (t: Table, extra: { state?: State; why?: string } = {}): TreeNode => {
     const ds = diagsIn(t);
     ds.forEach((d) => placed.add(d));
-    const own: State = ds.length ? 'error' : extra.state ?? 'complete';
+    const own: State = ds.length ? 'error' : (extra.state ?? 'complete');
     return {
       id: idOf(t),
       label: t.name,
       detail: t.detail,
       count: null,
       state: own,
-      why: ds.length ? ds.map((d) => d.message).join('\n') : extra.why ?? '',
+      why: ds.length ? ds.map((d) => d.message).join('\n') : (extra.why ?? ''),
       target: { line: t.line },
       children: [],
     };
   };
 
   const group = (id: string, label: string, rows: TreeNode[], more: Partial<TreeNode> = {}): TreeNode => ({
-    id, label, detail: '', count: rows.length, state: worst(rows.map((r) => r.state)), why: '',
-    target: rows[0]?.target ?? null, children: rows, ...more,
+    id,
+    label,
+    detail: '',
+    count: rows.length,
+    state: worst(rows.map((r) => r.state)),
+    why: '',
+    target: rows[0]?.target ?? null,
+    children: rows,
+    ...more,
   });
 
   const unitState = (name: string): { state: State; why: string } => {
@@ -135,7 +154,11 @@ export function buildTree(input: TreeInput): TreeNode[] {
     const u = solve.units.find((x) => x.name === name);
     if (u && u.warnings.length) return { state: 'warning', why: u.warnings.join('\n') };
     // A failed solve's report keeps no unit's numbers, before the failure or after.
-    if (solve.status === 'failed') return { state: 'unsolved', why: solve.error?.unit ? `The solve failed at ${solve.error.unit}` : 'The solve failed' };
+    if (solve.status === 'failed')
+      return {
+        state: 'unsolved',
+        why: solve.error?.unit ? `The solve failed at ${solve.error.unit}` : 'The solve failed',
+      };
     return { state: 'solved', why: '' };
   };
 
@@ -143,45 +166,107 @@ export function buildTree(input: TreeInput): TreeNode[] {
   // One table (TOML refuses a second); its row is the Components row itself.
   const comp = of('components').map((t) => row(t))[0];
   const components = group('basis.components', 'Components', [], {
-    count: componentCount(text, outline), state: comp?.state ?? 'complete', why: comp?.why ?? '', target: { doc: 'components' },
+    count: componentCount(text, outline),
+    state: comp?.state ?? 'complete',
+    why: comp?.why ?? '',
+    target: { doc: 'components' },
   });
   const modelRows = of('model', 'transport').map((t) => row(t));
   const models = group('basis.models', 'Models', modelRows, {
-    detail: input.model, count: of('model').length, target: { doc: 'models' },
+    detail: input.model,
+    count: of('model').length,
+    target: { doc: 'models' },
   });
   const reactionRows = of('site', 'reaction', 'definitions').map((t) => row(t));
-  const reactions = group('basis.reactions', 'Reactions', reactionRows, { count: of('reaction').length, target: { doc: 'reactions' } });
+  const reactions = group('basis.reactions', 'Reactions', reactionRows, {
+    count: of('reaction').length,
+    target: { doc: 'reactions' },
+  });
   const unitsOfMeasure: TreeNode = {
-    id: 'basis.units', label: 'Units of measure', detail: unitSetLabel[input.units] ?? input.units, count: null,
-    state: 'complete', why: '', target: { doc: 'units' }, children: [],
+    id: 'basis.units',
+    label: 'Units of measure',
+    detail: unitSetLabel[input.units] ?? input.units,
+    count: null,
+    state: 'complete',
+    why: '',
+    target: { doc: 'units' },
+    children: [],
   };
 
   // Flowsheet
-  const feeds = group('flowsheet.feeds', 'Feeds', of('feed', 'estimate').map((t) => row(t, live ? { state: 'solved' } : { state: 'unsolved' })));
-  const units = group('flowsheet.units', 'Units', of('unit').map((t) => row(t, unitState(t.name))));
-  const streams = group('flowsheet.streams', 'Streams', (solve?.streams ?? []).map((s) => ({
-    id: `stream.${s}`, label: s, detail: '', count: null, state: live ? 'solved' : 'unsolved',
-    why: '', target: null, children: [],
-  } satisfies TreeNode)));
-  const specs = group('flowsheet.specs', 'Specifications', of('spec').map((t) => row(t)));
+  const feeds = group(
+    'flowsheet.feeds',
+    'Feeds',
+    of('feed', 'estimate').map((t) => row(t, live ? { state: 'solved' } : { state: 'unsolved' })),
+  );
+  const units = group(
+    'flowsheet.units',
+    'Units',
+    of('unit').map((t) => row(t, unitState(t.name))),
+  );
+  const streams = group(
+    'flowsheet.streams',
+    'Streams',
+    (solve?.streams ?? []).map(
+      (s) =>
+        ({
+          id: `stream.${s}`,
+          label: s,
+          detail: '',
+          count: null,
+          state: live ? 'solved' : 'unsolved',
+          why: '',
+          target: null,
+          children: [],
+        }) satisfies TreeNode,
+    ),
+  );
+  const specs = group(
+    'flowsheet.specs',
+    'Specifications',
+    of('spec').map((t) => row(t)),
+  );
   const diagram: TreeNode = {
-    id: 'flowsheet.diagram', label: 'Diagram', detail: '', count: null, state: 'complete', why: '',
-    target: { doc: 'diagram' }, children: [],
+    id: 'flowsheet.diagram',
+    label: 'Diagram',
+    detail: '',
+    count: null,
+    state: 'complete',
+    why: '',
+    target: { doc: 'diagram' },
+    children: [],
   };
 
   // Analysis
-  const studies = group('analysis.studies', 'Studies', of('study').map((t) => row(t)));
-  const optimisations = group('analysis.optimisations', 'Optimisations', of('optimize').map((t) => row(t)));
-  const fits = group('analysis.fits', 'Fits', of('fit').map((t) => row(t)));
+  const studies = group(
+    'analysis.studies',
+    'Studies',
+    of('study').map((t) => row(t)),
+  );
+  const optimisations = group(
+    'analysis.optimisations',
+    'Optimisations',
+    of('optimize').map((t) => row(t)),
+  );
+  const fits = group(
+    'analysis.fits',
+    'Fits',
+    of('fit').map((t) => row(t)),
+  );
   const plots = group('analysis.plots', 'Plots', []);
 
   // A diagnostic outside every table (format, a syntax error between tables)
   // goes on the Flowsheet section itself.
   const loose = diagnostics.filter((d) => !placed.has(d));
   const section = (id: string, label: string, rows: TreeNode[], extra: Diagnostic[] = []): TreeNode => ({
-    id, label, detail: '', count: null,
+    id,
+    label,
+    detail: '',
+    count: null,
     state: worst([...rows.map((r) => r.state), ...(extra.length ? ['error' as State] : [])]),
-    why: extra.map((d) => d.message).join('\n'), target: null, children: rows,
+    why: extra.map((d) => d.message).join('\n'),
+    target: null,
+    children: rows,
   });
   return [
     section('basis', 'Basis', [components, models, reactions, unitsOfMeasure]),
@@ -200,7 +285,13 @@ export function rowAt(nodes: readonly TreeNode[], line: number): string | null {
   let best: string | null = null;
   let bestLine = -1;
   for (const n of flatten(nodes)) {
-    if (n.target && 'line' in n.target && n.target.line <= line && n.target.line > bestLine && n.children.length === 0) {
+    if (
+      n.target &&
+      'line' in n.target &&
+      n.target.line <= line &&
+      n.target.line > bestLine &&
+      n.children.length === 0
+    ) {
       best = n.id;
       bestLine = n.target.line;
     }

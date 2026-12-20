@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { belongsToText, shortcutOf } from '../src/lib/keys';
 
-const k = (key: string, m: Partial<{ ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean }> = {}) => ({
-  key, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...m,
+const k = (
+  key: string,
+  m: Partial<{ ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean }> = {},
+) => ({
+  key,
+  ctrlKey: false,
+  metaKey: false,
+  shiftKey: false,
+  altKey: false,
+  ...m,
 });
 
 describe('shortcutOf', () => {
@@ -29,7 +37,19 @@ describe('shortcutOf', () => {
 
 describe('belongsToText', () => {
   it("keeps typing and a text field's own keys for it", () => {
-    for (const s of ['A', 'Shift+A', '?', 'Ctrl+Z', 'Ctrl+Y', 'Ctrl+A', 'Ctrl+Shift+Left', 'Enter', 'Shift+Tab', 'Backspace', 'Space'])
+    for (const s of [
+      'A',
+      'Shift+A',
+      '?',
+      'Ctrl+Z',
+      'Ctrl+Y',
+      'Ctrl+A',
+      'Ctrl+Shift+Left',
+      'Enter',
+      'Shift+Tab',
+      'Backspace',
+      'Space',
+    ])
       expect(belongsToText(s), s).toBe(true);
   });
   it('lets the application have its own shortcuts in a text field', () => {
@@ -37,10 +57,17 @@ describe('belongsToText', () => {
       expect(belongsToText(s), s).toBe(false);
   });
   it('names the keys a menu writes, Shift on a letter, a digit or a named key only', () => {
-    const k = (key: string, m: Partial<{ ctrlKey: boolean; shiftKey: boolean; altKey: boolean; metaKey: boolean }> = {}) =>
-      shortcutOf({ key, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...m });
+    const k = (
+      key: string,
+      m: Partial<{ ctrlKey: boolean; shiftKey: boolean; altKey: boolean; metaKey: boolean }> = {},
+    ) => shortcutOf({ key, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...m });
     expect(k(' ', { ctrlKey: true })).toBe('Ctrl+Space');
-    expect(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].map((x) => k(x, { altKey: true }))).toEqual(['Alt+Up', 'Alt+Down', 'Alt+Left', 'Alt+Right']);
+    expect(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].map((x) => k(x, { altKey: true }))).toEqual([
+      'Alt+Up',
+      'Alt+Down',
+      'Alt+Left',
+      'Alt+Right',
+    ]);
     expect(k('F8', { shiftKey: true })).toBe('Shift+F8');
     expect(k('P', { ctrlKey: true, shiftKey: true })).toBe('Ctrl+Shift+P');
     expect(k('1', { shiftKey: true })).toBe('Shift+1');

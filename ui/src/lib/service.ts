@@ -75,7 +75,8 @@ export class Service {
     this.stopping = false;
     this.stderr = '';
     const rpc = new Rpc((line) => void this.proc?.write(line));
-    rpc.onBadLine = (line, why) => this.events.message('warning', `The service wrote a line that isn't a message (${why}): ${line.slice(0, 120)}`);
+    rpc.onBadLine = (line, why) =>
+      this.events.message('warning', `The service wrote a line that isn't a message (${why}): ${line.slice(0, 120)}`);
     rpc.on('textDocument/publishDiagnostics', (p) => this.events.diagnostics(p));
     rpc.on('window/logMessage', (p) => {
       const m = p as { type: number; message: string };
@@ -102,7 +103,9 @@ export class Service {
     this.unitChoices = r.reflux?.unitChoices ?? {};
     rpc.notify('initialized', {});
     for (const d of this.opened()) {
-      rpc.notify('textDocument/didOpen', { textDocument: { uri: d.uri, languageId: 'toml', version: d.version, text: d.text } });
+      rpc.notify('textDocument/didOpen', {
+        textDocument: { uri: d.uri, languageId: 'toml', version: d.version, text: d.text },
+      });
     }
     this.set('ready', '');
   }
@@ -126,17 +129,26 @@ export class Service {
     this.crashes.push(t);
     while (this.crashes.length && t - (this.crashes[0] ?? t) > crashWindow) this.crashes.shift();
     if (this.crashes.length > crashLimit) {
-      this.events.message('error', `${why}. It stopped ${this.crashes.length} times in ${crashWindow / 1000} s, so it isn't started again: Run › Restart the service. Your text is kept.`);
+      this.events.message(
+        'error',
+        `${why}. It stopped ${this.crashes.length} times in ${crashWindow / 1000} s, so it isn't started again: Run › Restart the service. Your text is kept.`,
+      );
       this.set('stopped', why);
       return;
     }
     this.events.message('error', `${why}. A new one was started, and your text is kept.`);
     this.set('restarting', why);
-    void this.start().catch((e: unknown) => this.events.message('error', `The service didn't start again: ${String(e)}`));
+    void this.start().catch((e: unknown) =>
+      this.events.message('error', `The service didn't start again: ${String(e)}`),
+    );
   }
 
   /** A request, started once the service is ready. */
-  request<T>(method: string, params: unknown, progress?: (p: Record<string, unknown>) => void): Pending<T> & { cancel(): void } {
+  request<T>(
+    method: string,
+    params: unknown,
+    progress?: (p: Record<string, unknown>) => void,
+  ): Pending<T> & { cancel(): void } {
     let id = -1;
     let cancelled = false;
     let rpc: Rpc | undefined;

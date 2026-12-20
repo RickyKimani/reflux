@@ -2,8 +2,13 @@
   import type { State } from '../lib/tree';
   /** Each state's word, beside its mark or on hover. */
   export const words: Record<State, string> = {
-    complete: 'Complete', solved: 'Solved', unsolved: 'Not solved', incomplete: 'Incomplete',
-    warning: 'Warning', error: 'Error', failed: 'Failed',
+    complete: 'Complete',
+    solved: 'Solved',
+    unsolved: 'Not solved',
+    incomplete: 'Incomplete',
+    warning: 'Warning',
+    error: 'Error',
+    failed: 'Failed',
   };
 </script>
 
@@ -27,10 +32,29 @@
 {/if}
 
 <style>
-  .mk, .none { width: var(--mark); height: var(--mark); flex: none; display: inline-block; }
-  .solved { fill: var(--ok); }
-  .unsolved, .incomplete { fill: none; stroke: var(--unsolved); }
-  .ring { stroke-width: 1; }
-  .warning { fill: var(--warn); }
-  .error, .failed { fill: var(--error); }
+  .mk,
+  .none {
+    width: var(--mark);
+    height: var(--mark);
+    flex: none;
+    display: inline-block;
+  }
+  .solved {
+    fill: var(--ok);
+  }
+  .unsolved,
+  .incomplete {
+    fill: none;
+    stroke: var(--unsolved);
+  }
+  .ring {
+    stroke-width: 1;
+  }
+  .warning {
+    fill: var(--warn);
+  }
+  .error,
+  .failed {
+    fill: var(--error);
+  }
 </style>

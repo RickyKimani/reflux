@@ -29,7 +29,12 @@ interface Probe {
   docs: { name: string; text: string; saved: string; outside: string | null; path: string | null }[];
   solved: { status: string; message: string } | null;
   run: unknown;
-  settings: { theme: string; units: string; recent: string[]; unitSets: { name: string; units: Record<string, string> }[] };
+  settings: {
+    theme: string;
+    units: string;
+    recent: string[];
+    unitSets: { name: string; units: Record<string, string> }[];
+  };
   area: { groups: { tabs: { kind: string; uri: string | null }[] }[] };
   selected: { id: string } | null;
   notes: { message: string }[];
@@ -37,17 +42,26 @@ interface Probe {
 const state = (page: Page) =>
   page.evaluate(() => {
     const a = (window as unknown as { __reflux: Probe }).__reflux;
-    return JSON.parse(JSON.stringify({
-      serviceState: a.serviceState, docs: a.docs, solved: a.solved, run: a.run, settings: a.settings,
-      area: a.area, selected: a.selected, notes: a.notes,
-    })) as Probe;
+    return JSON.parse(
+      JSON.stringify({
+        serviceState: a.serviceState,
+        docs: a.docs,
+        solved: a.solved,
+        run: a.run,
+        settings: a.settings,
+        area: a.area,
+        selected: a.selected,
+        notes: a.notes,
+      }),
+    ) as Probe;
   });
 const until = async (page: Page, what: string, ok: (s: Probe) => boolean, ms = 20_000) => {
   const end = Date.now() + ms;
   for (;;) {
     const s = await state(page);
     if (ok(s)) return s;
-    if (Date.now() > end) assert.fail(`timed out waiting for ${what}: ${JSON.stringify({ ...s, docs: s.docs.map((d) => d.name) })}`);
+    if (Date.now() > end)
+      assert.fail(`timed out waiting for ${what}: ${JSON.stringify({ ...s, docs: s.docs.map((d) => d.name) })}`);
     await page.waitForTimeout(50);
   }
 };
@@ -56,7 +70,9 @@ async function open(path?: string, query = ''): Promise<Page> {
   const page = await ctx.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
   (page as unknown as { errors: string[] }).errors = errors;
   await page.goto(`${url}?${path ? `open=${encodeURIComponent(path)}` : query}`);
   await until(page, 'the service', (s) => s.serviceState === 'ready');
@@ -76,14 +92,20 @@ const unitRows = (page: Page) => page.locator('[role=treeitem][data-id^="unit."]
  * screen isn't taken half coloured.
  */
 async function coloured(page: Page) {
-  await page.waitForFunction(() => {
-    const p = document.createElement('span');
-    p.style.color = 'var(--code-unit)';
-    document.body.append(p);
-    const unit = getComputedStyle(p).color;
-    p.remove();
-    return [...document.querySelectorAll('.monaco-editor .view-line span span')].some((s) => getComputedStyle(s).color === unit);
-  }, undefined, { timeout: 20_000 });
+  await page.waitForFunction(
+    () => {
+      const p = document.createElement('span');
+      p.style.color = 'var(--code-unit)';
+      document.body.append(p);
+      const unit = getComputedStyle(p).color;
+      p.remove();
+      return [...document.querySelectorAll('.monaco-editor .view-line span span')].some(
+        (s) => getComputedStyle(s).color === unit,
+      );
+    },
+    undefined,
+    { timeout: 20_000 },
+  );
 }
 /** Until the editor's caret is on a line, counted from 1. */
 async function untilCaret(page: Page, line: number) {
@@ -96,7 +118,10 @@ const editor = (page: Page) => page.getByRole('textbox', { name: /the text/ }).f
  * The editor's caret line, counted from 1, as its gutter shows it: the main
  * gutter's, not sticky scroll's header line, whose number can be marked too.
  */
-const caretLine = async (page: Page) => Number(await page.locator('.monaco-editor .margin-view-overlays .line-numbers.active-line-number').first().innerText());
+const caretLine = async (page: Page) =>
+  Number(
+    await page.locator('.monaco-editor .margin-view-overlays .line-numbers.active-line-number').first().innerText(),
+  );
 /** Into the editor, by a click on its text (its input is a 1-pixel element). */
 const clickText = (page: Page) => page.locator('.monaco-editor .view-lines').first().click();
 /** The whole text replaced from the keyboard: one insertion, as a paste is. */
@@ -133,14 +158,22 @@ async function shot(page: Page, name: string) {
     if ([0, 1, 2].some((k) => Math.abs((a.data[i + k] ?? 0) - (b.data[i + k] ?? 0)) > 8)) differ++;
   }
   // Text antialiasing moves a few pixels between runs; a changed screen moves thousands.
-  assert.ok(differ <= a.width * a.height * 0.001, `${name}: ${differ} pixels differ from e2e/screens/${name}.png (out/${name}.png has it)`);
+  assert.ok(
+    differ <= a.width * a.height * 0.001,
+    `${name}: ${differ} pixels differ from e2e/screens/${name}.png (out/${name}.png has it)`,
+  );
 }
 
 before(async () => {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(work, { recursive: true });
   mkdirSync(screens, { recursive: true });
-  server = await createServer({ configFile: join(ui, 'vite.config.ts'), root: ui, logLevel: 'error', server: { port: 0, strictPort: false } });
+  server = await createServer({
+    configFile: join(ui, 'vite.config.ts'),
+    root: ui,
+    logLevel: 'error',
+    server: { port: 0, strictPort: false },
+  });
   await server.listen();
   const address = server.httpServer?.address();
   assert.ok(address && typeof address === 'object');
@@ -156,14 +189,30 @@ after(async () => {
 describe('the window', () => {
   it("shows the reference flowsheet's model, solves it, and shows its numbers", async () => {
     const page = await open(reference);
-    assert.equal(await unitRows(page).filter({ has: page.getByLabel('Not solved') }).count(), 7, 'seven units, none solved');
-    for (const [name, type] of [['mixer', 'mixer'], ['cooler', 'heater'], ['drum', 'flash_drum'], ['second', 'flash_drum']]) {
+    assert.equal(
+      await unitRows(page)
+        .filter({ has: page.getByLabel('Not solved') })
+        .count(),
+      7,
+      'seven units, none solved',
+    );
+    for (const [name, type] of [
+      ['mixer', 'mixer'],
+      ['cooler', 'heater'],
+      ['drum', 'flash_drum'],
+      ['second', 'flash_drum'],
+    ]) {
       assert.match(await row(page, `unit.${name}`).innerText(), new RegExp(`${name}\\s+${type}`));
     }
     await press(page, 'F5');
     await until(page, 'the solve', (s) => s.solved?.status === 'solved');
     assert.match(await page.locator('footer').innerText(), /Solved in [\d.]+ m?s[\s\S]*wegstein, 4 passes/);
-    assert.equal(await unitRows(page).filter({ has: page.getByLabel('Solved', { exact: true }) }).count(), 7);
+    assert.equal(
+      await unitRows(page)
+        .filter({ has: page.getByLabel('Solved', { exact: true }) })
+        .count(),
+      7,
+    );
     const table = page.locator('.results table');
     assert.equal(await table.locator('thead th.num').count(), 11, 'eleven streams across');
     const firstRow = (await table.locator('tbody tr').first().innerText()).split('\t');
@@ -208,7 +257,8 @@ describe('navigation', () => {
     const text = (await state(page)).docs[0]?.text ?? '';
     const planted = text.replace('outlet_T = "230 K"', 'outlet_T = "230 Q"');
     await page.evaluate((t) => {
-      const a = (window as unknown as { __reflux: { edited(u: string, t: string): void; docs: { uri: string }[] } }).__reflux;
+      const a = (window as unknown as { __reflux: { edited(u: string, t: string): void; docs: { uri: string }[] } })
+        .__reflux;
       a.edited(a.docs[0]?.uri ?? '', t);
     }, planted);
     await row(page, 'unit.cooler').getByLabel('Error').waitFor();
@@ -218,9 +268,16 @@ describe('navigation', () => {
     assert.equal(s.selected?.id, 'unit.cooler');
     await untilCaret(page, planted.split('\n').indexOf('outlet_T = "230 Q"') + 1);
     // The problem's marker, under the unit's two characters.
-    assert.equal(await page.locator('.monaco-editor .squiggly-error').count() >= 1, true, 'the error marked in the text');
+    assert.equal(
+      (await page.locator('.monaco-editor .squiggly-error').count()) >= 1,
+      true,
+      'the error marked in the text',
+    );
     await page.getByRole('tab', { name: /Messages/ }).click();
-    assert.match(await page.locator('.results').innerText(), /Error\s+no unit Q \(did you mean K, R\?\)\s+cooler\s+reference\.toml:29/);
+    assert.match(
+      await page.locator('.results').innerText(),
+      /Error\s+no unit Q \(did you mean K, R\?\)\s+cooler\s+reference\.toml:29/,
+    );
     await press(page, 'Shift+F8');
     s = await state(page);
     assert.equal(s.selected?.id, 'unit.cooler', 'one problem: Shift+F8 comes back to it');
@@ -240,13 +297,19 @@ describe('navigation', () => {
     await press(page, 'Control+Shift+P');
     await box.fill('dark');
     const options = await page.getByRole('dialog').getByRole('option').allInnerTexts();
-    assert.ok(options.every((o) => /command$/.test(o.trim())), `only commands: ${options}`);
+    assert.ok(
+      options.every((o) => /command$/.test(o.trim())),
+      `only commands: ${options}`,
+    );
     await press(page, 'Enter');
     await until(page, 'the dark theme', (x) => x.settings.theme === 'dark');
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
     await press(page, 'Control+P');
     await box.fill('>save as');
-    assert.match((await page.getByRole('dialog').getByRole('option').first().innerText()).replace(/\s+/g, ' '), /^Save as… File · Ctrl\+Shift\+S command$/);
+    assert.match(
+      (await page.getByRole('dialog').getByRole('option').first().innerText()).replace(/\s+/g, ' '),
+      /^Save as… File · Ctrl\+Shift\+S command$/,
+    );
     await press(page, 'Escape');
     assert.equal(await page.getByRole('dialog').count(), 0);
     noErrors(page);
@@ -257,7 +320,10 @@ describe('navigation', () => {
     const page = await open(reference);
     await page.getByRole('button', { name: 'File' }).click();
     const file = await page.getByRole('menu', { name: 'File' }).innerText();
-    assert.match(file.replace(/\s+/g, ' '), /New flowsheet Ctrl\+N Open… Ctrl\+O Start page Save Ctrl\+S Save as… Ctrl\+Shift\+S Close tab Ctrl\+W New window Ctrl\+Shift\+N Settings Ctrl\+,/);
+    assert.match(
+      file.replace(/\s+/g, ' '),
+      /New flowsheet Ctrl\+N Open… Ctrl\+O Start page Save Ctrl\+S Save as… Ctrl\+Shift\+S Close tab Ctrl\+W New window Ctrl\+Shift\+N Settings Ctrl\+,/,
+    );
     await press(page, 'ArrowRight');
     assert.equal(await page.getByRole('menu').getAttribute('aria-label'), 'Edit');
     await press(page, 'Escape');
@@ -281,17 +347,31 @@ describe('the service', () => {
     await replaceText(page, text.replace('outlet_T = "230 K"', 'outlet_T = "240 K"'));
     await until(page, 'the text', (s) => /outlet_T = "240 K"/.test(s.docs[0]?.text ?? ''));
     await press(page, 'F5');
-    await until(page, 'a pass of the solve', (s) => s.run !== null && (s.run as { passes: number }).passes >= 1, 20_000);
-    await page.evaluate(() => (window as unknown as { __reflux: { service: { kill(): Promise<void> } } }).__reflux.service.kill());
+    await until(
+      page,
+      'a pass of the solve',
+      (s) => s.run !== null && (s.run as { passes: number }).passes >= 1,
+      20_000,
+    );
+    await page.evaluate(() =>
+      (window as unknown as { __reflux: { service: { kill(): Promise<void> } } }).__reflux.service.kill(),
+    );
     let s = await until(page, 'the solve to fail', (x) => x.run === null && x.solved !== null);
     if (s.solved?.status === 'solved') assert.fail('the solve finished before the kill: not mid-solve');
     assert.match(s.solved?.message ?? '', /^The service stopped/);
-    assert.match(s.notes.at(-1)?.message ?? '', /^The service stopped.*\. A new one was started, and your text is kept\.$/);
+    assert.match(
+      s.notes.at(-1)?.message ?? '',
+      /^The service stopped.*\. A new one was started, and your text is kept\.$/,
+    );
     s = await until(page, 'a new service', (x) => x.serviceState === 'ready');
     assert.match(s.docs[0]?.text ?? '', /outlet_T = "240 K"/, 'the unsaved text kept');
     await press(page, 'F5');
     await until(page, 'the solve on the new service', (x) => x.solved?.status === 'solved');
-    assert.equal(await page.getByRole('tab', { name: /Messages/ }).getAttribute('aria-selected'), 'true', 'the failure showed its message, and it stays');
+    assert.equal(
+      await page.getByRole('tab', { name: /Messages/ }).getAttribute('aria-selected'),
+      'true',
+      'the failure showed its message, and it stays',
+    );
     await page.getByRole('tab', { name: 'Streams' }).click();
     const cold = (await page.locator('.results table tbody tr').first().innerText()).split('\t')[4];
     assert.equal(cold, '240.00', "the new service solved the window's text, not the file's");
@@ -304,7 +384,9 @@ describe('the service', () => {
     await page.getByRole('combobox', { name: 'Units' }).selectOption('engineering');
     // One restart at a time: the select is disabled, and a set asked meanwhile is refused.
     assert.equal(await page.getByRole('combobox', { name: 'Units' }).isDisabled(), true);
-    await page.evaluate(() => (window as unknown as { __reflux: { setUnits(u: string): Promise<void> } }).__reflux.setUnits('field'));
+    await page.evaluate(() =>
+      (window as unknown as { __reflux: { setUnits(u: string): Promise<void> } }).__reflux.setUnits('field'),
+    );
     await until(page, 'the service', (s) => s.settings.units === 'engineering' && s.serviceState === 'ready');
     assert.equal(await page.getByRole('combobox', { name: 'Units' }).isDisabled(), false);
     await press(page, 'F5');
@@ -322,7 +404,11 @@ describe('the service', () => {
     await until(page, 'the new set', (s) => s.settings.units === 'My units' && s.serviceState === 'ready');
     await page.getByRole('combobox', { name: 'My units: Temperature' }).selectOption('R');
     await page.getByRole('combobox', { name: 'My units: Pressure' }).selectOption('psia');
-    await until(page, 'the service', (s) => s.serviceState === 'ready' && s.settings.unitSets[0]?.units.pressure === 'psia');
+    await until(
+      page,
+      'the service',
+      (s) => s.serviceState === 'ready' && s.settings.unitSets[0]?.units.pressure === 'psia',
+    );
     await press(page, 'F5');
     await until(page, 'the solve', (s) => s.solved?.status === 'solved');
     const rows = await page.locator('.results table tbody tr').allInnerTexts();
@@ -333,13 +419,20 @@ describe('the service', () => {
     const name = page.getByRole('textbox', { name: 'The name of My units' });
     await name.fill('field');
     await name.press('Tab');
-    assert.match(await page.locator('p.why[role=alert]').innerText(), /“field” is the name of one of reflux's own sets/);
+    assert.match(
+      await page.locator('p.why[role=alert]').innerText(),
+      /“field” is the name of one of reflux's own sets/,
+    );
     assert.equal(await name.inputValue(), 'My units');
     // Kept between sessions: stored, and chosen.
     const stored = await page.evaluate(() => localStorage.getItem('reflux.settings'));
     assert.match(stored ?? '', /"units":"My units"/);
     await page.getByRole('button', { name: 'Remove My units' }).click();
-    await until(page, 'SI again', (s) => s.settings.units === 'SI' && s.settings.unitSets.length === 0 && s.serviceState === 'ready');
+    await until(
+      page,
+      'SI again',
+      (s) => s.settings.units === 'SI' && s.settings.unitSets.length === 0 && s.serviceState === 'ready',
+    );
     assert.equal(await page.locator('p.why[role=alert]').count(), 0, 'the reason goes with the next action');
     noErrors(page);
     await page.context().close();
@@ -372,7 +465,9 @@ describe('files', () => {
     // Changed outside, nothing unsaved: taken.
     await page.waitForTimeout(20);
     writeFileSync(file, `${readFileSync(file, 'utf8')}# from outside\n`);
-    await page.evaluate(() => (window as unknown as { __reflux: { checkOutside(): Promise<void> } }).__reflux.checkOutside());
+    await page.evaluate(() =>
+      (window as unknown as { __reflux: { checkOutside(): Promise<void> } }).__reflux.checkOutside(),
+    );
     s = await until(page, 'the reload', (x) => /# from outside/.test(x.docs[0]?.text ?? ''));
     assert.equal(s.docs[0]?.outside, null);
 
@@ -381,7 +476,9 @@ describe('files', () => {
     await area.pressSequentially('# mine\n');
     await page.waitForTimeout(20);
     writeFileSync(file, 'theirs\n');
-    await page.evaluate(() => (window as unknown as { __reflux: { checkOutside(): Promise<void> } }).__reflux.checkOutside());
+    await page.evaluate(() =>
+      (window as unknown as { __reflux: { checkOutside(): Promise<void> } }).__reflux.checkOutside(),
+    );
     await page.getByRole('alert').filter({ hasText: 'changed on disk' }).waitFor();
     await page.getByRole('button', { name: 'Keep mine' }).click();
     await press(page, 'Control+S');
@@ -407,7 +504,11 @@ describe('files', () => {
     assert.equal(s.docs[0]?.name, 'new.toml');
     assert.equal(readFileSync(file, 'utf8'), s.docs[0]?.text);
     assert.equal(await page.getByRole('tab', { name: /^new\.toml/ }).count(), 1);
-    assert.equal(await page.getByRole('tab', { name: /^Components — new\.toml/ }).count(), 1, 'Components opened with it, renamed with it');
+    assert.equal(
+      await page.getByRole('tab', { name: /^Components — new\.toml/ }).count(),
+      1,
+      'Components opened with it, renamed with it',
+    );
     noErrors(page);
     await page.context().close();
   });
@@ -418,7 +519,9 @@ describe('files', () => {
     await clickText(page);
     await area.press('Control+End');
     await area.pressSequentially('# unsaved\n');
-    await page.evaluate(() => ((window as unknown as { __refluxAnswers: string[] }).__refluxAnswers = ['cancel', 'no']));
+    await page.evaluate(
+      () => ((window as unknown as { __refluxAnswers: string[] }).__refluxAnswers = ['cancel', 'no']),
+    );
     await press(page, 'Control+W');
     await page.waitForTimeout(100);
     assert.equal((await state(page)).docs.length, 1, 'Cancel kept it');
@@ -436,19 +539,25 @@ describe('the editor', () => {
     const text = (await state(page)).docs[0]?.text ?? '';
     const lines = text.split('\n');
     // The feed's T: a key, a number and a unit, each in its token's colour.
-    const colours = () => page.evaluate(() => {
-      const of = (v: string) => {
-        const p = document.createElement('span');
-        p.style.color = `var(${v})`;
-        document.body.append(p);
-        const c = getComputedStyle(p).color;
-        p.remove();
-        return c;
-      };
-      const line = [...document.querySelectorAll('.monaco-editor .view-line')].find((l) => l.textContent?.replace(/\u00a0/g, ' ') === 'T = "300 K"');
-      const spans = [...(line?.querySelectorAll('span span') ?? [])].map((s) => [s.textContent?.replace(/\u00a0/g, ' ').trim(), getComputedStyle(s).color]);
-      return { spans, key: of('--code-key'), number: of('--code-number'), unit: of('--code-unit') };
-    });
+    const colours = () =>
+      page.evaluate(() => {
+        const of = (v: string) => {
+          const p = document.createElement('span');
+          p.style.color = `var(${v})`;
+          document.body.append(p);
+          const c = getComputedStyle(p).color;
+          p.remove();
+          return c;
+        };
+        const line = [...document.querySelectorAll('.monaco-editor .view-line')].find(
+          (l) => l.textContent?.replace(/\u00a0/g, ' ') === 'T = "300 K"',
+        );
+        const spans = [...(line?.querySelectorAll('span span') ?? [])].map((s) => [
+          s.textContent?.replace(/\u00a0/g, ' ').trim(),
+          getComputedStyle(s).color,
+        ]);
+        return { spans, key: of('--code-key'), number: of('--code-number'), unit: of('--code-unit') };
+      });
     let c = await colours();
     for (let i = 0; i < 100 && !c.spans.some(([s, col]) => s === 'K' && col === c.unit); i++) {
       await page.waitForTimeout(50);
@@ -471,8 +580,14 @@ describe('the editor', () => {
     const suggest = page.locator('.suggest-widget .monaco-list-row');
     await suggest.first().waitFor();
     const offered = await suggest.allInnerTexts();
-    assert.ok(offered.some((o) => /^pressure_drop/.test(o)), `the heater's keys: ${offered.join(', ')}`);
-    assert.ok(!offered.some((o) => /^(duty|outlet_T|type)\b/.test(o)), `none it has or can't take: ${offered.join(', ')}`);
+    assert.ok(
+      offered.some((o) => /^pressure_drop/.test(o)),
+      `the heater's keys: ${offered.join(', ')}`,
+    );
+    assert.ok(
+      !offered.some((o) => /^(duty|outlet_T|type)\b/.test(o)),
+      `none it has or can't take: ${offered.join(', ')}`,
+    );
     await press(page, 'Escape');
     await press(page, 'Control+Z');
     await until(page, 'the undo', (s) => s.docs[0]?.text === text);
@@ -495,7 +610,10 @@ describe('the editor', () => {
     await untilCaret(page, lines.indexOf('out = "mixed"') + 1);
 
     // A hover on the stream: its two ends, from the last load.
-    const stream = page.locator('.monaco-editor .view-line', { hasText: /^out\s=\s"mixed"$/ }).locator('span span', { hasText: /mixed/ }).last();
+    const stream = page
+      .locator('.monaco-editor .view-line', { hasText: /^out\s=\s"mixed"$/ })
+      .locator('span span', { hasText: /mixed/ })
+      .last();
     await stream.hover();
     const hover = page.locator('.monaco-hover-content').first();
     await hover.waitFor();
@@ -519,7 +637,9 @@ describe('the basis', () => {
     await find.fill('water');
     await page.getByRole('checkbox', { name: 'Add Water' }).waitFor();
     await find.press('Enter');
-    await until(page, 'water added', (s) => /names = \["methane", "ethane", "propane", "n-butane", "n-pentane", "water"\]/.test(s.docs[0]?.text ?? ''));
+    await until(page, 'water added', (s) =>
+      /names = \["methane", "ethane", "propane", "n-butane", "n-pentane", "water"\]/.test(s.docs[0]?.text ?? ''),
+    );
     await page.getByRole('checkbox', { name: 'Remove water' }).waitFor();
     await shot(page, 'components');
     // The search keeps the focus, so its Ctrl+Z is its own: the toolbar's undoes the edit.
@@ -528,11 +648,19 @@ describe('the basis', () => {
 
     // Models: a kᵢⱼ by hand, from the matrix.
     await row(page, 'basis.models').click();
-    await page.getByRole('button', { name: /^methane with ethane:/ }).first().click();
+    await page
+      .getByRole('button', { name: /^methane with ethane:/ })
+      .first()
+      .click();
     await page.getByRole('textbox', { name: 'methane with ethane: k' }).fill('0.01');
     await page.getByRole('button', { name: 'Set by hand' }).click();
-    await until(page, 'the pair', (s) => /kij_overrides = \[\{ a = "methane", b = "ethane", k = 0\.01 \}\]/.test(s.docs[0]?.text ?? ''));
-    await page.getByRole('button', { name: /^methane with ethane: 0\.01$/ }).first().waitFor();
+    await until(page, 'the pair', (s) =>
+      /kij_overrides = \[\{ a = "methane", b = "ethane", k = 0\.01 \}\]/.test(s.docs[0]?.text ?? ''),
+    );
+    await page
+      .getByRole('button', { name: /^methane with ethane: 0\.01$/ })
+      .first()
+      .waitFor();
     await shot(page, 'models');
     await press(page, 'Control+Z');
     await until(page, 'the undo', (s) => s.docs[0]?.text === original);
@@ -551,7 +679,10 @@ describe('the basis', () => {
     await page.locator('p.ok', { hasText: /^Balanced: ΔH°₂₉₈ 205\.80 kJ\/mol, ΔG°₂₉₈ 141\.92 kJ\/mol/ }).waitFor();
     const overall = page.getByRole('checkbox', { name: / runs overall$/ });
     const counts = new Set<string>();
-    const count = () => row(page, 'basis.reactions').innerText().then((x) => x.replace(/\s+/g, ' ').trim());
+    const count = () =>
+      row(page, 'basis.reactions')
+        .innerText()
+        .then((x) => x.replace(/\s+/g, ' ').trim());
     counts.add(await count());
     await overall.click();
     // The tree reads its tables in the outline's own text: between the edit
@@ -579,7 +710,10 @@ describe('documents', () => {
     await press(page, 'Control+\\');
     let s = await state(page);
     assert.equal(s.area.groups.length, 2);
-    await page.getByRole('textbox', { name: /the text/ }).nth(1).waitFor({ state: 'attached' });
+    await page
+      .getByRole('textbox', { name: /the text/ })
+      .nth(1)
+      .waitFor({ state: 'attached' });
     assert.equal(await page.getByRole('textbox', { name: /the text/ }).count(), 2);
     const area = editor(page);
     await clickText(page);

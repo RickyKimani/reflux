@@ -18,32 +18,54 @@ export interface Problem {
   source: 'file' | 'solve' | 'service';
 }
 
-const severityOf = (d: Diagnostic): Severity => (d.severity === 2 ? 'warning' : d.severity === 3 || d.severity === 4 ? 'info' : 'error');
+const severityOf = (d: Diagnostic): Severity =>
+  d.severity === 2 ? 'warning' : d.severity === 3 || d.severity === 4 ? 'info' : 'error';
 
 export function fromDiagnostics(uri: string, ds: readonly Diagnostic[], unitAt: (line: number) => string): Problem[] {
   return ds.map((d) => ({
-    uri, severity: severityOf(d), message: d.message, line: d.range.start.line,
-    character: d.range.start.character, unit: unitAt(d.range.start.line), source: 'file',
+    uri,
+    severity: severityOf(d),
+    message: d.message,
+    line: d.range.start.line,
+    character: d.range.start.character,
+    unit: unitAt(d.range.start.line),
+    source: 'file',
   }));
 }
 
 /** A solve's report's problems: its error and each unit's warnings. */
 export function fromReport(
   uri: string,
-  report: { error: { unit: string; message: string; line: number } | null; units: { name: string; warnings: string[] }[] },
+  report: {
+    error: { unit: string; message: string; line: number } | null;
+    units: { name: string; warnings: string[] }[];
+  },
   lineOfUnit: (name: string) => number | null,
 ): Problem[] {
   const out: Problem[] = [];
   if (report.error) {
     const e = report.error;
     out.push({
-      uri, severity: 'error', message: e.message, line: e.line > 0 ? e.line - 1 : e.unit ? lineOfUnit(e.unit) : null,
-      character: 0, unit: e.unit, source: 'solve',
+      uri,
+      severity: 'error',
+      message: e.message,
+      line: e.line > 0 ? e.line - 1 : e.unit ? lineOfUnit(e.unit) : null,
+      character: 0,
+      unit: e.unit,
+      source: 'solve',
     });
   }
   for (const u of report.units) {
     for (const w of u.warnings) {
-      out.push({ uri, severity: 'warning', message: w, line: lineOfUnit(u.name), character: 0, unit: u.name, source: 'solve' });
+      out.push({
+        uri,
+        severity: 'warning',
+        message: w,
+        line: lineOfUnit(u.name),
+        character: 0,
+        unit: u.name,
+        source: 'solve',
+      });
     }
   }
   return out;

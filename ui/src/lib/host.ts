@@ -49,7 +49,11 @@ export interface EditorHost {
    * `commit` is called with its text on Ctrl+Enter and when it loses the
    * focus, if changed.
    */
-  snippet(el: HTMLElement, text: string, events: { label: string; commit(text: string): void }): { set(text: string): void; dispose(): void };
+  snippet(
+    el: HTMLElement,
+    text: string,
+    events: { label: string; commit(text: string): void },
+  ): { set(text: string): void; dispose(): void };
   /** An editor in `el` on the document's model. */
   mount(el: HTMLElement, uri: string, events: { label: string; moved(line: number): void }): EditorView;
 }

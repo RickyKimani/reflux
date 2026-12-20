@@ -64,7 +64,9 @@ export function parse(raw: string | null): Settings {
       inspector: num(p.inspector, 120, 800, defaults.panes.inspector),
       results: num(p.results, 80, 1200, defaults.panes.results),
     },
-    recent: Array.isArray(o.recent) ? o.recent.filter((x): x is string => typeof x === 'string').slice(0, maxRecent) : [],
+    recent: Array.isArray(o.recent)
+      ? o.recent.filter((x): x is string => typeof x === 'string').slice(0, maxRecent)
+      : [],
   };
 }
 

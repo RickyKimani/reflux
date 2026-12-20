@@ -19,7 +19,10 @@
     const host = app.host;
     const uri = doc.uri;
     if (!host || !el) return;
-    host.opened(uri, untrack(() => doc.text));
+    host.opened(
+      uri,
+      untrack(() => doc.text),
+    );
     const v = host.mount(el, uri, { label: `${doc.name}: the text`, moved: (line) => app.moved(uri, line) });
     view = v;
     return () => {
@@ -66,11 +69,33 @@
 
 <style>
   .bar {
-    display: flex; align-items: center; gap: var(--s2); padding: 0 var(--s2); height: var(--doc-bar); flex: none;
-    background: var(--warn-bg); border-bottom: var(--line) solid var(--rule); color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    padding: 0 var(--s2);
+    height: var(--doc-bar);
+    flex: none;
+    background: var(--warn-bg);
+    border-bottom: var(--line) solid var(--rule);
+    color: var(--text);
   }
-  .bar span { flex: 1; }
-  .bar button { border-color: var(--rule-strong); background: var(--bg); padding: 0 var(--s2); }
-  .text { flex: 1; min-height: 0; position: relative; background: var(--bg); overflow: hidden; }
-  .loading { margin: var(--s3); color: var(--text-3); }
+  .bar span {
+    flex: 1;
+  }
+  .bar button {
+    border-color: var(--rule-strong);
+    background: var(--bg);
+    padding: 0 var(--s2);
+  }
+  .text {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    background: var(--bg);
+    overflow: hidden;
+  }
+  .loading {
+    margin: var(--s3);
+    color: var(--text-3);
+  }
 </style>

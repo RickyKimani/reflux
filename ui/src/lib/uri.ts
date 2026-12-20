@@ -3,7 +3,14 @@
 
 export function uriOf(path: string): string {
   const p = path.replace(/\\/g, '/').replace(/^\/+/, '');
-  return 'file:///' + p.split('/').map(encodeURIComponent).join('/').replace(/^([A-Za-z])%3A/, '$1:');
+  return (
+    'file:///' +
+    p
+      .split('/')
+      .map(encodeURIComponent)
+      .join('/')
+      .replace(/^([A-Za-z])%3A/, '$1:')
+  );
 }
 
 export function pathOf(uri: string, windows: boolean): string | null {

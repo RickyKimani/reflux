@@ -37,14 +37,36 @@
 {#if app.overlay}
   <button class="away" aria-label="Close" tabindex="-1" onclick={() => (app.overlay = null)}></button>
   <div class="overlay" role="dialog" aria-label={commandsOnly ? 'Commands' : 'Go to anything'}>
-    <input type="text" bind:this={input} placeholder={commandsOnly ? 'A command' : 'A unit, stream, component, table, file or command (> for commands)'}
-      value={app.overlay.query} oninput={(e) => { if (app.overlay) app.overlay.query = (e.currentTarget as HTMLInputElement).value; }} onkeydown={keys}
-      role="combobox" aria-expanded="true" aria-controls="overlay-list" aria-activedescendant="overlay-{at}" />
+    <input
+      type="text"
+      bind:this={input}
+      placeholder={commandsOnly ? 'A command' : 'A unit, stream, component, table, file or command (> for commands)'}
+      value={app.overlay.query}
+      oninput={(e) => {
+        if (app.overlay) app.overlay.query = (e.currentTarget as HTMLInputElement).value;
+      }}
+      onkeydown={keys}
+      role="combobox"
+      aria-expanded="true"
+      aria-controls="overlay-list"
+      aria-activedescendant="overlay-{at}"
+    />
     <div class="list" id="overlay-list" role="listbox">
       {#each found as f, i (i)}
-        <button id="overlay-{i}" role="option" aria-selected={i === at} class:at={i === at} onmouseenter={() => (at = i)}
-          onclick={() => { app.overlay = null; f.item.run(); }}>
-          <span class="name">{#each parts(f.item.label, f.match.at) as p, k (k)}{#if p.hit}<b>{p.c}</b>{:else}{p.c}{/if}{/each}</span>
+        <button
+          id="overlay-{i}"
+          role="option"
+          aria-selected={i === at}
+          class:at={i === at}
+          onmouseenter={() => (at = i)}
+          onclick={() => {
+            app.overlay = null;
+            f.item.run();
+          }}
+        >
+          <span class="name">
+            {#each parts(f.item.label, f.match.at) as p, k (k)}{#if p.hit}<b>{p.c}</b>{:else}{p.c}{/if}{/each}
+          </span>
           <span class="secondary detail">{f.item.detail}</span>
           <span class="secondary kind">{f.item.kind}</span>
         </button>
@@ -56,19 +78,70 @@
 {/if}
 
 <style>
-  .away { position: fixed; inset: 0; background: transparent; border: 0; border-radius: 0; height: auto; z-index: 4; }
-  .away:hover { background: transparent; }
-  .overlay {
-    position: fixed; top: calc(var(--menu) + var(--s1)); left: 50%; transform: translateX(-50%); width: var(--overlay); z-index: 5;
-    background: var(--bg); border: var(--line) solid var(--rule-strong); display: flex; flex-direction: column;
+  .away {
+    position: fixed;
+    inset: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    height: auto;
+    z-index: 4;
   }
-  input { margin: var(--s2); }
-  .list { max-height: calc(var(--row) * 16); overflow: auto; border-top: var(--line) solid var(--rule); }
-  .list button { display: flex; width: 100%; justify-content: flex-start; gap: var(--s2); height: var(--row); padding: 0 var(--s2); border-radius: 0; }
-  .list button.at { background: var(--accent-bg); }
-  .name { white-space: nowrap; }
-  b { font-weight: 600; color: var(--accent); }
-  .detail { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .kind { width: calc(var(--s6) * 3); text-align: right; }
-  p { margin: 0; padding: var(--s2); }
+  .away:hover {
+    background: transparent;
+  }
+  .overlay {
+    position: fixed;
+    top: calc(var(--menu) + var(--s1));
+    left: 50%;
+    transform: translateX(-50%);
+    width: var(--overlay);
+    z-index: 5;
+    background: var(--bg);
+    border: var(--line) solid var(--rule-strong);
+    display: flex;
+    flex-direction: column;
+  }
+  input {
+    margin: var(--s2);
+  }
+  .list {
+    max-height: calc(var(--row) * 16);
+    overflow: auto;
+    border-top: var(--line) solid var(--rule);
+  }
+  .list button {
+    display: flex;
+    width: 100%;
+    justify-content: flex-start;
+    gap: var(--s2);
+    height: var(--row);
+    padding: 0 var(--s2);
+    border-radius: 0;
+  }
+  .list button.at {
+    background: var(--accent-bg);
+  }
+  .name {
+    white-space: nowrap;
+  }
+  b {
+    font-weight: 600;
+    color: var(--accent);
+  }
+  .detail {
+    flex: 1;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .kind {
+    width: calc(var(--s6) * 3);
+    text-align: right;
+  }
+  p {
+    margin: 0;
+    padding: var(--s2);
+  }
 </style>

@@ -152,7 +152,10 @@ export const expressionGrammar: languages.IMonarchLanguage = {
  * its own (not the end of `main`) and a name's digits (`H2O`) aren't
  * numbers.
  */
-function expression(plain: string, name: string | languages.IExpandedMonarchLanguageAction): languages.IMonarchLanguageRule[] {
+function expression(
+  plain: string,
+  name: string | languages.IExpandedMonarchLanguageAction,
+): languages.IMonarchLanguageRule[] {
   return [
     [/\s+/, plain],
     [/([A-Za-z_]\w*)(\[)([^\]"']*)(\])/, [name, plain || 'delimiter', plain, plain || 'delimiter']],
@@ -202,7 +205,24 @@ export const expressionConfiguration: languages.LanguageConfiguration = {
 };
 
 /** Each colour the editor uses, by its design token. */
-export const codeTokens = ['--bg', '--text', '--text-2', '--text-3', '--bg-hover', '--bg-chrome', '--accent', '--accent-bg', '--rule', '--error', '--warn', '--code-comment', '--code-key', '--code-number', '--code-unit', '--code-name'] as const;
+export const codeTokens = [
+  '--bg',
+  '--text',
+  '--text-2',
+  '--text-3',
+  '--bg-hover',
+  '--bg-chrome',
+  '--accent',
+  '--accent-bg',
+  '--rule',
+  '--error',
+  '--warn',
+  '--code-comment',
+  '--code-key',
+  '--code-number',
+  '--code-unit',
+  '--code-name',
+] as const;
 export type CodeToken = (typeof codeTokens)[number];
 
 /**
@@ -292,7 +312,7 @@ export function themeFrom(t: Record<CodeToken, string>, dark: boolean): editor.I
       'list.highlightForeground': t['--accent'],
       'list.focusHighlightForeground': t['--accent'],
       'list.focusOutline': t['--accent'],
-      'descriptionForeground': t['--text-2'],
+      descriptionForeground: t['--text-2'],
       'textLink.foreground': t['--accent'],
       'textCodeBlock.background': t['--bg'],
       focusBorder: t['--accent'],
@@ -310,12 +330,25 @@ export function themeFrom(t: Record<CodeToken, string>, dark: boolean): editor.I
 }
 
 /** An LSP range as Monaco's: lines and columns from 1. */
-export function toMonacoRange(r: Range): { startLineNumber: number; startColumn: number; endLineNumber: number; endColumn: number } {
-  return { startLineNumber: r.start.line + 1, startColumn: r.start.character + 1, endLineNumber: r.end.line + 1, endColumn: r.end.character + 1 };
+export function toMonacoRange(r: Range): {
+  startLineNumber: number;
+  startColumn: number;
+  endLineNumber: number;
+  endColumn: number;
+} {
+  return {
+    startLineNumber: r.start.line + 1,
+    startColumn: r.start.character + 1,
+    endLineNumber: r.end.line + 1,
+    endColumn: r.end.character + 1,
+  };
 }
 
 /** A Monaco position as LSP's. */
-export const fromMonacoPosition = (p: { lineNumber: number; column: number }): Position => ({ line: p.lineNumber - 1, character: p.column - 1 });
+export const fromMonacoPosition = (p: { lineNumber: number; column: number }): Position => ({
+  line: p.lineNumber - 1,
+  character: p.column - 1,
+});
 
 /** LSP's diagnostic severity (1 error … 4 hint) as Monaco's MarkerSeverity (8 error, 4 warning, 2 info, 1 hint). */
 export const markerSeverity = (s: number | undefined): number => ({ 1: 8, 2: 4, 3: 2, 4: 1 })[s ?? 1] ?? 8;

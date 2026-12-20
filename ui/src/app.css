@@ -1,6 +1,14 @@
 /* The application's base: every value a token (tokens.css). */
-* { box-sizing: border-box; }
-html, body, #app { margin: 0; height: 100%; overflow: hidden; }
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
 body {
   font: var(--text-sm)/var(--leading) var(--font-ui);
   color: var(--text);
@@ -9,37 +17,91 @@ body {
   -webkit-font-smoothing: antialiased;
   user-select: none;
 }
-:focus { outline: none; }
-:focus-visible { outline: var(--rule-2) solid var(--accent); outline-offset: calc(-1 * var(--rule-2)); }
-button {
-  font: inherit; color: var(--text); background: transparent;
-  border: var(--line) solid transparent; border-radius: var(--radius);
-  height: var(--button); min-width: var(--button); padding: 0 var(--s1);
-  display: inline-flex; align-items: center; justify-content: center; gap: var(--s1);
+:focus {
+  outline: none;
 }
-button:hover:not(:disabled) { background: var(--bg-hover); }
-button:disabled { color: var(--text-3); }
-input, select, textarea { font: inherit; color: var(--text); }
-input, select, textarea { caret-color: var(--text); accent-color: var(--accent); }
-option { color: var(--text); background: var(--bg); }
+:focus-visible {
+  outline: var(--rule-2) solid var(--accent);
+  outline-offset: calc(-1 * var(--rule-2));
+}
+button {
+  font: inherit;
+  color: var(--text);
+  background: transparent;
+  border: var(--line) solid transparent;
+  border-radius: var(--radius);
+  height: var(--button);
+  min-width: var(--button);
+  padding: 0 var(--s1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s1);
+}
+button:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+button:disabled {
+  color: var(--text-3);
+}
+input,
+select,
+textarea {
+  font: inherit;
+  color: var(--text);
+}
+input,
+select,
+textarea {
+  caret-color: var(--text);
+  accent-color: var(--accent);
+}
+option {
+  color: var(--text);
+  background: var(--bg);
+}
 input:-webkit-autofill,
 input:-webkit-autofill:hover,
-input:-webkit-autofill:focus{
-	-webkit-text-fill-color: var(--text);
-	box-shadow: 0 0 0 1000px var(--bg) inset;
-	caret-color: var(--text);
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text);
+  box-shadow: 0 0 0 1000px var(--bg) inset;
+  caret-color: var(--text);
 }
-input[type='text'], input[type='number'], select {
-  height: var(--row); padding: 0 var(--s1); background: var(--bg);
-  border: var(--line) solid var(--rule-strong); border-radius: var(--radius);
+input[type='text'],
+input[type='number'],
+select {
+  height: var(--row);
+  padding: 0 var(--s1);
+  background: var(--bg);
+  border: var(--line) solid var(--rule-strong);
+  border-radius: var(--radius);
 }
-.mono { font-family: var(--font-mono); }
-.secondary { color: var(--text-2); font-size: var(--text-xs); }
+.mono {
+  font-family: var(--font-mono);
+}
+.secondary {
+  color: var(--text-2);
+  font-size: var(--text-xs);
+}
 .label {
-  font-size: var(--text-xs); font-weight: 600; text-transform: uppercase;
-  letter-spacing: 0.04em; color: var(--text-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-2);
 }
-::-webkit-scrollbar { width: var(--s3); height: var(--s3); }
-::-webkit-scrollbar-thumb { background: var(--rule); border: var(--s1) solid transparent; background-clip: padding-box; }
-::-webkit-scrollbar-thumb:hover { background-color: var(--rule-strong); }
-::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar {
+  width: var(--s3);
+  height: var(--s3);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--rule);
+  border: var(--s1) solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--rule-strong);
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}

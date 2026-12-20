@@ -54,7 +54,9 @@
       <div class="label">{s.label}</div>
       {#each s.rows as r, i (i)}
         <div class="entry" title={r.source ?? ''}>
-          <span class="key">{r.key}</span><span class="value" class:mono={r.mono}>{r.value}{#if r.unit}<span class="unit"> {r.unit}</span>{/if}</span>
+          <span class="key">{r.key}</span><span class="value" class:mono={r.mono}>
+            {r.value}{#if r.unit}<span class="unit"> {r.unit}</span>{/if}
+          </span>
         </div>
       {/each}
       {#if s.note}<p class="note secondary">{s.note}</p>{/if}
@@ -69,13 +71,19 @@
     </div>
     <div class="crumbs secondary">{[found.d.name, ...found.path].join(' › ')}</div>
     {#if found.node.state !== 'complete'}
-      <div class="state"><Mark state={found.node.state} why={found.node.why} /><span><b>{words[found.node.state]}</b>{found.node.why ? `: ${found.node.why}` : ''}</span></div>
+      <div class="state">
+        <Mark state={found.node.state} why={found.node.why} /><span>
+          <b>{words[found.node.state]}</b>{found.node.why ? `: ${found.node.why}` : ''}
+        </span>
+      </div>
     {/if}
     {#if entries.length}
       <div class="label">In the file</div>
       {#each entries as e (e.line)}
         <button class="entry" onclick={() => app.revealAt(found.d.uri, e.line, 0)} title="{found.d.name}:{e.line + 1}">
-          <span class="key">{e.key}</span><span class="value mono">{e.value}</span><span class="line">:{e.line + 1}</span>
+          <span class="key">{e.key}</span><span class="value mono">{e.value}</span><span class="line">
+            :{e.line + 1}
+          </span>
         </button>
       {/each}
     {/if}
@@ -85,22 +93,103 @@
 </aside>
 
 <style>
-  .inspector { display: flex; flex-direction: column; min-height: 0; overflow: auto; background: var(--bg); border-left: var(--line) solid var(--rule); }
-  .head { display: flex; align-items: center; gap: var(--s2); height: var(--tab); padding: 0 var(--s2); flex: none; background: var(--bg-chrome); border-bottom: var(--line) solid var(--rule); }
-  .name { font-size: var(--text-md); font-weight: 600; }
-  .grow { flex: 1; }
-  .open { border-color: var(--rule-strong); background: var(--bg); padding: 0 var(--s2); height: calc(var(--button) - var(--s1)); }
-  .crumbs { padding: var(--s2); }
-  .state { display: flex; align-items: flex-start; gap: var(--s2); padding: 0 var(--s2) var(--s2); white-space: pre-wrap; user-select: text; }
-  .state :global(svg) { margin-top: var(--s1); }
-  .state b { font-weight: 600; }
-  .label { padding: var(--s3) var(--s2) var(--s1); }
-  .entry { display: flex; width: 100%; height: var(--row); justify-content: flex-start; gap: var(--s2); padding: 0 var(--s2); border-radius: 0; }
-  .key { width: calc(var(--inspector) / 3); text-align: left; color: var(--text-2); flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .value { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--bg-sunken); padding: 0 var(--s1); }
-  .line { color: var(--accent); font-size: var(--text-xs); }
-  div.entry { align-items: center; }
-  div.entry .value { background: none; padding: 0; user-select: text; }
-  .unit { color: var(--text-2); margin-left: var(--s1); }
-  .note { padding: var(--s1) var(--s2); white-space: pre-wrap; user-select: text; }
+  .inspector {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: auto;
+    background: var(--bg);
+    border-left: var(--line) solid var(--rule);
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    height: var(--tab);
+    padding: 0 var(--s2);
+    flex: none;
+    background: var(--bg-chrome);
+    border-bottom: var(--line) solid var(--rule);
+  }
+  .name {
+    font-size: var(--text-md);
+    font-weight: 600;
+  }
+  .grow {
+    flex: 1;
+  }
+  .open {
+    border-color: var(--rule-strong);
+    background: var(--bg);
+    padding: 0 var(--s2);
+    height: calc(var(--button) - var(--s1));
+  }
+  .crumbs {
+    padding: var(--s2);
+  }
+  .state {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--s2);
+    padding: 0 var(--s2) var(--s2);
+    white-space: pre-wrap;
+    user-select: text;
+  }
+  .state :global(svg) {
+    margin-top: var(--s1);
+  }
+  .state b {
+    font-weight: 600;
+  }
+  .label {
+    padding: var(--s3) var(--s2) var(--s1);
+  }
+  .entry {
+    display: flex;
+    width: 100%;
+    height: var(--row);
+    justify-content: flex-start;
+    gap: var(--s2);
+    padding: 0 var(--s2);
+    border-radius: 0;
+  }
+  .key {
+    width: calc(var(--inspector) / 3);
+    text-align: left;
+    color: var(--text-2);
+    flex: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .value {
+    flex: 1;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    background: var(--bg-sunken);
+    padding: 0 var(--s1);
+  }
+  .line {
+    color: var(--accent);
+    font-size: var(--text-xs);
+  }
+  div.entry {
+    align-items: center;
+  }
+  div.entry .value {
+    background: none;
+    padding: 0;
+    user-select: text;
+  }
+  .unit {
+    color: var(--text-2);
+    margin-left: var(--s1);
+  }
+  .note {
+    padding: var(--s1) var(--s2);
+    white-space: pre-wrap;
+    user-select: text;
+  }
 </style>

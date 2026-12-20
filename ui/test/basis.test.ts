@@ -2,17 +2,70 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  alphas, bases, constantColumns, constantUnit, cubics, drivings, equations, families, laws, liquids, mixings, pers, vapours, waters,
-  addCompound, constant, familyEdits, familyOf, fileName, isUnknown, moveCompound, removeCompound, setModelKey, setReactionKey, formatNeeded, lawEdits, missingPairs, newReaction, notIn, orderKey, pairKeys, pairList, pairMatrix,
-  reactionsOf, reactorSets, setPair, shownConstant, tableAt, text, toggleReaction, withFormat, writtenOut,
-  type Compound, type Operation, type PairReport, type Table, type Unknown,
+  alphas,
+  bases,
+  constantColumns,
+  constantUnit,
+  cubics,
+  drivings,
+  equations,
+  families,
+  laws,
+  liquids,
+  mixings,
+  pers,
+  vapours,
+  waters,
+  addCompound,
+  constant,
+  familyEdits,
+  familyOf,
+  fileName,
+  isUnknown,
+  moveCompound,
+  removeCompound,
+  setModelKey,
+  setReactionKey,
+  formatNeeded,
+  lawEdits,
+  missingPairs,
+  newReaction,
+  notIn,
+  orderKey,
+  pairKeys,
+  pairList,
+  pairMatrix,
+  reactionsOf,
+  reactorSets,
+  setPair,
+  shownConstant,
+  tableAt,
+  text,
+  toggleReaction,
+  withFormat,
+  writtenOut,
+  type Compound,
+  type Operation,
+  type PairReport,
+  type Table,
+  type Unknown,
 } from '../src/lib/basis';
 import { setNamed } from '../src/lib/units';
 import { root } from './root';
 
-const compound = (name: string, formula: string, cas: string, as?: string): Compound => ({
-  name, formula, cas, structure: formula, smiles: '', synonyms: [], constants: [], coverage: [], file: '', ...(as ? { as } : {}),
-}) as unknown as Compound;
+const compound = (name: string, formula: string, cas: string, as?: string): Compound =>
+  ({
+    name,
+    formula,
+    cas,
+    structure: formula,
+    smiles: '',
+    synonyms: [],
+    constants: [],
+    coverage: [],
+    file: '',
+    ...(as ? { as } : {}),
+  }) as unknown as Compound;
 
 describe('the values', () => {
   it('are read by path, a table or nothing', () => {
@@ -44,13 +97,21 @@ describe('the values', () => {
 
 describe('the Components editor', () => {
   // The service sends each constant in SI and as the session's set shows it.
-  const k = (name: string, value: number | null, unit: string, shown: number | null, shownUnit: string) =>
-    ({ name, value, unit, shown: { value: shown, unit: shownUnit }, source: '' });
+  const k = (name: string, value: number | null, unit: string, shown: number | null, shownUnit: string) => ({
+    name,
+    value,
+    unit,
+    shown: { value: shown, unit: shownUnit },
+    source: '',
+  });
   it("shows a constant as the session's set does, the molar mass in g/mol", () => {
     expect(shownConstant(k('Tc', 647.14, 'K', 373.99, 'degC'))).toEqual({ text: '373.99', unit: '°C' });
     expect(shownConstant(k('Tc', 647.14, 'K', 1164.852, 'R'))).toEqual({ text: '1164.9', unit: 'R' });
     expect(shownConstant(k('Pc', 22064000, 'Pa', 3200.1, 'psia'))).toEqual({ text: '3200.1', unit: 'psia' });
-    expect(shownConstant(k('molar mass', 0.018015, 'kg/mol', 18.015, 'g/mol'))).toEqual({ text: '18.015', unit: 'g/mol' });
+    expect(shownConstant(k('molar mass', 0.018015, 'kg/mol', 18.015, 'g/mol'))).toEqual({
+      text: '18.015',
+      unit: 'g/mol',
+    });
     expect(shownConstant(k('omega', 0.344, '', 0.344, ''))).toEqual({ text: '0.3440', unit: '' });
   });
   it('shows a missing constant as a dash, its unit still', () => {
@@ -61,14 +122,22 @@ describe('the Components editor', () => {
   it("heads each constant's column with its set's unit", () => {
     const own = { ...setNamed('SI', []).units, temperature: 'R', pressure: 'psia' };
     expect(constantColumns.map((c) => constantUnit(c, own))).toEqual(['g/mol', 'R', 'psia', '']);
-    expect(constantColumns.map((c) => constantUnit(c, setNamed('engineering', []).units))).toEqual(['g/mol', '°C', 'bar', '']);
+    expect(constantColumns.map((c) => constantUnit(c, setNamed('engineering', []).units))).toEqual([
+      'g/mol',
+      '°C',
+      'bar',
+      '',
+    ]);
   });
   it('knows a compound found from a name not found', () => {
     expect(isUnknown({ as: 'x', why: 'no compound x' })).toBe(true);
     expect(isUnknown(compound('Water', 'H2O', '7732-18-5'))).toBe(false);
   });
   it('finds a constant by its name', () => {
-    const c = { ...compound('Water', 'H2O', '7732-18-5'), constants: [k('Tc', 647.1, 'K', 647.1, 'K'), k('Pc', 2.2e7, 'Pa', 2.2e7, 'Pa')] } as Compound;
+    const c = {
+      ...compound('Water', 'H2O', '7732-18-5'),
+      constants: [k('Tc', 647.1, 'K', 647.1, 'K'), k('Pc', 2.2e7, 'Pa', 2.2e7, 'Pa')],
+    } as Compound;
     expect(constant(c, 'Pc')?.value).toBe(2.2e7);
     expect(constant(c, 'Tc')?.value).toBe(647.1);
     expect(constant(c, 'omega')).toBeUndefined();
@@ -88,7 +157,10 @@ describe('the Components editor', () => {
   it("lists only the database's matches the file doesn't have, by CAS number", () => {
     const water = compound('Water', 'H2O', '7732-18-5');
     const methanol = compound('Methanol', 'CH4O', '67-56-1');
-    const own: (Compound | Unknown)[] = [compound('Water', 'H2O', '7732-18-5', 'water'), { as: 'unobtainium', why: 'not found' }];
+    const own: (Compound | Unknown)[] = [
+      compound('Water', 'H2O', '7732-18-5', 'water'),
+      { as: 'unobtainium', why: 'not found' },
+    ];
     expect(notIn([water, methanol], own)).toEqual([methanol]);
   });
 });
@@ -114,9 +186,22 @@ describe('the Models editor', () => {
       { op: 'set', key: ['model', 'mixing'], value: null },
       { op: 'set', key: ['model', 'equation'], value: 'PR', prune: true },
     ]);
-    expect(familyEdits(['model', 'hot'], { equation: 'PR' }, 'activity').at(-1)).toEqual({ op: 'set', key: ['model', 'hot', 'liquid'], value: 'NRTL', prune: true });
-    expect(familyEdits(['model'], { equation: 'LKP' }, 'mixing')[0]).toEqual({ op: 'set', key: ['model', 'equation'], value: 'SRK' });
-    expect(familyEdits(['model'], { equation: 'PR', liquid: 'UNIQUAC' }, 'mixing').map((o) => o.value)).toEqual(['PR', 'UNIQUAC', 'MHV2']);
+    expect(familyEdits(['model', 'hot'], { equation: 'PR' }, 'activity').at(-1)).toEqual({
+      op: 'set',
+      key: ['model', 'hot', 'liquid'],
+      value: 'NRTL',
+      prune: true,
+    });
+    expect(familyEdits(['model'], { equation: 'LKP' }, 'mixing')[0]).toEqual({
+      op: 'set',
+      key: ['model', 'equation'],
+      value: 'SRK',
+    });
+    expect(familyEdits(['model'], { equation: 'PR', liquid: 'UNIQUAC' }, 'mixing').map((o) => o.value)).toEqual([
+      'PR',
+      'UNIQUAC',
+      'MHV2',
+    ]);
     expect(familyEdits(['model'], { equation: 'IF97' }, 'eos').at(-1)?.value).toBe('PR');
     // Every family's edits whole: what it sets, what it takes out.
     expect(familyEdits(['model'], { equation: 'CPA' }, 'eos').at(-1)?.value).toBe('CPA');
@@ -157,7 +242,10 @@ describe('the Models editor', () => {
     expect(withFormat(ops, 4)).toBe(ops);
     expect(withFormat(ops, 9)).toBe(ops);
     // An operation that sets nothing needs nothing: a compound added, a key removed.
-    const none = [{ op: 'compound', name: 'water' }, { op: 'remove', key: ['model', 'equation'] }] as never[];
+    const none = [
+      { op: 'compound', name: 'water' },
+      { op: 'remove', key: ['model', 'equation'] },
+    ] as never[];
     expect(withFormat(none, 1)).toBe(none);
     const lkp: Operation[] = [{ op: 'set', key: ['model', 'equation'], value: 'LKP', prune: true }];
     expect(withFormat(lkp, 7)[0]).toEqual({ op: 'set', key: ['format'], value: 8 });
@@ -167,10 +255,16 @@ describe('the Models editor', () => {
     expect(withFormat(named, 1)).toBe(named);
   });
   it("sets one key of a model, pruning what it then can't have", () => {
-    expect(setModelKey(['model', 'hot'], 'alpha', 'mathias_copeman')).toEqual([{ op: 'set', key: ['model', 'hot', 'alpha'], value: 'mathias_copeman', prune: true }]);
+    expect(setModelKey(['model', 'hot'], 'alpha', 'mathias_copeman')).toEqual([
+      { op: 'set', key: ['model', 'hot', 'alpha'], value: 'mathias_copeman', prune: true },
+    ]);
   });
   it("knows a bank's missing pairs from the file's refusal", () => {
-    expect(missingPairs("it would leave the file not loading: line 9: nrtl.ipd doesn't list Methane with Ethane, Methane with Propane")).toBe(true);
+    expect(
+      missingPairs(
+        "it would leave the file not loading: line 9: nrtl.ipd doesn't list Methane with Ethane, Methane with Propane",
+      ),
+    ).toBe(true);
     expect(missingPairs('UNIFAC: Methane has no UNIFAC groups')).toBe(false);
   });
   it('sets pairs in the list the model reads them from', () => {
@@ -187,7 +281,11 @@ describe('the Models editor', () => {
     expect(pairList('mixing', { equation: 'PSRK', liquid: 'NRTL', mixing: 'MHV1' })).toBeNull();
     expect(pairList('mixing', { equation: 'SRK', liquid: 'UNIFAC-Dortmund', mixing: 'MHV2' })).toBeNull();
     // No model table yet: the family's own list.
-    expect([pairList('eos', null), pairList('activity', null), pairList('mixing', null)]).toEqual(['kij', 'pairs', 'pairs']);
+    expect([pairList('eos', null), pairList('activity', null), pairList('mixing', null)]).toEqual([
+      'kij',
+      'pairs',
+      'pairs',
+    ]);
     expect(pairKeys('eos_pairs', null)).toEqual(['k', 'epsilon', 'beta']);
     expect(pairKeys('pairs', null)).toEqual(['tau_ab', 'tau_ba', 'alpha']);
     expect(pairKeys('kij', null)).toEqual(['k']);
@@ -201,7 +299,16 @@ describe('the Models editor', () => {
     const names = ['a', 'b', 'c'];
     const pairs: PairReport[] = [
       { a: 'a', b: 'b', parameters: [{ name: 'kij', text: '0.01' }], source: 'the file' },
-      { a: 'c', b: 'a', parameters: [{ name: 'tau_ab', text: '100 K / T' }, { name: 'tau_ba', text: '-50 K / T' }, { name: 'alpha', text: '0.3' }], source: 'nrtl.ipd' },
+      {
+        a: 'c',
+        b: 'a',
+        parameters: [
+          { name: 'tau_ab', text: '100 K / T' },
+          { name: 'tau_ba', text: '-50 K / T' },
+          { name: 'alpha', text: '0.3' },
+        ],
+        source: 'nrtl.ipd',
+      },
       { a: 'a', b: 'zz', parameters: [{ name: 'kij', text: '1' }], source: 'x' },
       { a: 'b', b: 'b', parameters: [{ name: 'kij', text: '1' }], source: 'x' },
     ] as PairReport[];
@@ -216,16 +323,41 @@ describe('the Models editor', () => {
     expect(m[1]?.[1]).toBeNull();
     // An EoS pair's k is a kᵢⱼ too; an activity pair's τ found by name, not
     // place; a pair with none shows nothing.
-    const k2 = pairMatrix(['a', 'b'], [{ a: 'a', b: 'b', parameters: [{ name: 'epsilon', text: '1' }, { name: 'k', text: '0.2' }], source: 'the file' }] as PairReport[]);
+    const k2 = pairMatrix(['a', 'b'], [
+      {
+        a: 'a',
+        b: 'b',
+        parameters: [
+          { name: 'epsilon', text: '1' },
+          { name: 'k', text: '0.2' },
+        ],
+        source: 'the file',
+      },
+    ] as PairReport[]);
     expect([k2[0]?.[1]?.text, k2[1]?.[0]?.text]).toEqual(['0.2', '0.2']);
-    const tau = pairMatrix(['a', 'b'], [{ a: 'a', b: 'b', parameters: [{ name: 'alpha', text: '0.3' }, { name: 'tau_ba', text: '2' }, { name: 'tau_ab', text: '1' }], source: 'x' }] as PairReport[]);
+    const tau = pairMatrix(['a', 'b'], [
+      {
+        a: 'a',
+        b: 'b',
+        parameters: [
+          { name: 'alpha', text: '0.3' },
+          { name: 'tau_ba', text: '2' },
+          { name: 'tau_ab', text: '1' },
+        ],
+        source: 'x',
+      },
+    ] as PairReport[]);
     expect([tau[0]?.[1]?.text, tau[1]?.[0]?.text]).toEqual(['1', '2']);
     const none = pairMatrix(['a', 'b'], [{ a: 'a', b: 'b', parameters: [], source: 'x' }] as PairReport[]);
     expect([none[0]?.[1]?.text, none[1]?.[0]?.text]).toEqual(['', '']);
   });
   it('sets a pair by hand, or takes it out with null', () => {
-    expect(setPair('kij', null, 'a', 'b', { k: 0.01 })).toEqual([{ op: 'pair', list: 'kij', a: 'a', b: 'b', values: { k: 0.01 } }]);
-    expect(setPair('pairs', 'cold', 'a', 'b', null)).toEqual([{ op: 'pair', list: 'pairs', model: 'cold', a: 'a', b: 'b', values: null }]);
+    expect(setPair('kij', null, 'a', 'b', { k: 0.01 })).toEqual([
+      { op: 'pair', list: 'kij', a: 'a', b: 'b', values: { k: 0.01 } },
+    ]);
+    expect(setPair('pairs', 'cold', 'a', 'b', null)).toEqual([
+      { op: 'pair', list: 'pairs', model: 'cold', a: 'a', b: 'b', values: null },
+    ]);
   });
 });
 
@@ -235,7 +367,14 @@ const reformer: Table = {
   components: { names: ['methane', 'water', 'hydrogen', 'carbon monoxide', 'carbon dioxide'] },
   site: { Ni: { symbol: 'DEN' } },
   reaction: {
-    reforming: { equation: 'CH4 + H2O = CO + 3 H2', law: 'lhhw', k: { A: '4.225e15 kmol*bar^0.5/(kg*h)', Ea: '240.1 kJ/mol' }, orders: { CH4: 1, H2O: 1, H2: -2.5 }, K: 'gibbs', site: 'Ni' },
+    reforming: {
+      equation: 'CH4 + H2O = CO + 3 H2',
+      law: 'lhhw',
+      k: { A: '4.225e15 kmol*bar^0.5/(kg*h)', Ea: '240.1 kJ/mol' },
+      orders: { CH4: 1, H2O: 1, H2: -2.5 },
+      K: 'gibbs',
+      site: 'Ni',
+    },
     shift: { equation: 'CO + H2O = CO2 + H2', law: 'lhhw', K: 'gibbs', site: 'Ni' },
     overall: { equation: 'CH4 + 2 H2O = CO2 + 4 H2' },
   },
@@ -251,10 +390,15 @@ describe('the Reactions editor', () => {
     const r = reactionsOf({ ...reformer, definitions: { DEN2: '1 + x', k9: 2 } });
     expect(r.reactions.map((x) => x.name)).toEqual(['reforming', 'shift', 'overall']);
     expect(r.sites.map((x) => x.name)).toEqual(['Ni']);
-    expect(r.definitions).toEqual([['DEN2', '1 + x'], ['k9', '2']]);
+    expect(r.definitions).toEqual([
+      ['DEN2', '1 + x'],
+      ['k9', '2'],
+    ]);
     expect(reactionsOf(null)).toEqual({ reactions: [], sites: [], definitions: [] });
     // A key of [reaction] that isn't a table, an array or a null, isn't a reaction.
-    const odd = reactionsOf({ reaction: { r1: { equation: 'A = B' }, note: 'x', list: [{ equation: 'C = D' }], gone: null } });
+    const odd = reactionsOf({
+      reaction: { r1: { equation: 'A = B' }, note: 'x', list: [{ equation: 'C = D' }], gone: null },
+    });
     expect(odd.reactions.map((x) => x.name)).toEqual(['r1']);
   });
   it('knows which reactions each reactor runs: a PFR every rated one by default, an equilibrium reactor its list', () => {
@@ -275,19 +419,29 @@ describe('the Reactions editor', () => {
     const [pfr, eq] = reactorSets(reformer);
     const order = ['reforming', 'shift', 'overall'];
     if (!pfr || !eq) throw new Error('no sets');
-    expect(toggleReaction(pfr, 'reforming', order)).toEqual([{ op: 'set', key: ['unit', 'reformer', 'reactions'], value: ['shift'] }]);
-    expect(toggleReaction(eq, 'reforming', order)).toEqual([{ op: 'set', key: ['unit', 'eq', 'reactions'], value: ['reforming', 'overall'] }]);
+    expect(toggleReaction(pfr, 'reforming', order)).toEqual([
+      { op: 'set', key: ['unit', 'reformer', 'reactions'], value: ['shift'] },
+    ]);
+    expect(toggleReaction(eq, 'reforming', order)).toEqual([
+      { op: 'set', key: ['unit', 'eq', 'reactions'], value: ['reforming', 'overall'] },
+    ]);
     expect(toggleReaction(eq, 'overall', order)[0]?.value).toEqual([]);
   });
   it('finds an order under the key the file uses: name, formula or CAS number', () => {
-    const cs = [compound('Methane', 'CH4', '74-82-8', 'methane'), compound('Hydrogen', 'H2', '1333-74-0', 'hydrogen'), compound('Carbon dioxide', 'CO2', '124-38-9', 'carbon dioxide')];
+    const cs = [
+      compound('Methane', 'CH4', '74-82-8', 'methane'),
+      compound('Hydrogen', 'H2', '1333-74-0', 'hydrogen'),
+      compound('Carbon dioxide', 'CO2', '124-38-9', 'carbon dioxide'),
+    ];
     const orders = { CH4: 1, '1333-74-0': -2 };
     expect(orderKey('methane', cs, orders, 'CH4 + H2O = CO + 3 H2')).toBe('CH4');
     expect(orderKey('hydrogen', cs, orders, 'CH4 + H2O = CO + 3 H2')).toBe('1333-74-0');
     // Not there yet: its formula, as the equation is written in formulas …
     expect(orderKey('carbon dioxide', cs, {}, 'CO + H2O = CO2 + H2')).toBe('CO2');
     // … else its name, as one written in names.
-    expect(orderKey('carbon dioxide', cs, {}, 'carbon monoxide + water = carbon dioxide + hydrogen')).toBe('carbon dioxide');
+    expect(orderKey('carbon dioxide', cs, {}, 'carbon monoxide + water = carbon dioxide + hydrogen')).toBe(
+      'carbon dioxide',
+    );
     // CO isn't CO2's formula's prefix match.
     expect(orderKey('carbon dioxide', cs, {}, 'CO + H2O = CH4')).toBe('carbon dioxide');
     expect(orderKey('unknown', [{ as: 'unknown', why: '' }], {}, 'x')).toBe('unknown');
@@ -320,16 +474,22 @@ describe('the Reactions editor', () => {
       { label: 'DEN', plain: '1 + K_CO * p[CO]' },
       { label: 'k2', plain: '2 mol/(kg*s)' },
     ];
-    expect(writtenOut(law, own, new Set())).toBe('(2 mol/(kg*s)) / p[H2] * (p[CO] * p[H2O] - p[CO2] * p[H2] / Keq[shift]) / (1 + (8.23e-5 bar^-1) * p[CO])^2');
+    expect(writtenOut(law, own, new Set())).toBe(
+      '(2 mol/(kg*s)) / p[H2] * (p[CO] * p[H2O] - p[CO2] * p[H2] / Keq[shift]) / (1 + (8.23e-5 bar^-1) * p[CO])^2',
+    );
     // A name inside another isn't replaced: k2 in k22, K_CO in p[K_CO].
     expect(writtenOut('k22 + k2 + p[k2]', [{ label: 'k2', plain: '1' }], new Set())).toBe('k22 + (1) + p[k2]');
     // Only a name is replaced, never a label like p[CH4] (which would
     // otherwise read as a pattern: p, then one of C, H and 4).
     expect(writtenOut('k * p[CH4] * pH', [{ label: 'p[CH4]', plain: 'X' }], new Set())).toBe('k * p[CH4] * pH');
     // Every use in one pass, however many.
-    expect(writtenOut(Array(10).fill('k').join(' + '), [{ label: 'k', plain: '1' }], new Set())).toBe(Array(10).fill('(1)').join(' + '));
+    expect(writtenOut(Array(10).fill('k').join(' + '), [{ label: 'k', plain: '1' }], new Set())).toBe(
+      Array(10).fill('(1)').join(' + '),
+    );
     // A name defined by itself stops after eight passes.
-    expect(writtenOut('a', [{ label: 'a', plain: 'a + 1' }], new Set())).toBe('(((((((((a + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1)'.slice(1));
+    expect(writtenOut('a', [{ label: 'a', plain: 'a + 1' }], new Set())).toBe(
+      '(((((((((a + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1)'.slice(1),
+    );
   });
   it('moves a reaction to another law with what that law needs, in one edit', () => {
     const shift = tableAt(reformer, 'reaction', 'shift') as Table;
@@ -337,7 +497,9 @@ describe('the Reactions editor', () => {
       { op: 'set', key: ['reaction', 'shift', 'rate'], value: 'k * p[CO]' },
       { op: 'set', key: ['reaction', 'shift', 'law'], value: 'expression', prune: true },
     ]);
-    expect(lawEdits('shift', shift, '', '', [])).toEqual([{ op: 'set', key: ['reaction', 'shift', 'law'], value: null, prune: true }]);
+    expect(lawEdits('shift', shift, '', '', [])).toEqual([
+      { op: 'set', key: ['reaction', 'shift', 'law'], value: null, prune: true },
+    ]);
     // From an expression: a k in the rate's unit and K, the first site.
     expect(lawEdits('r', { equation: 'A = B', law: 'expression', rate: 'x' }, 'lhhw', '', ['Ni', 'Cu'])).toEqual([
       { op: 'set', key: ['reaction', 'r', 'k'], value: '1 mol/(kg*s)' },
@@ -345,10 +507,18 @@ describe('the Reactions editor', () => {
       { op: 'set', key: ['reaction', 'r', 'site'], value: 'Ni' },
       { op: 'set', key: ['reaction', 'r', 'law'], value: 'lhhw', prune: true },
     ]);
-    expect(lawEdits('r', { per: 'volume', K: 'none' }, 'power_law', '', [])[0]).toEqual({ op: 'set', key: ['reaction', 'r', 'k'], value: '1 mol/(m^3*s)' });
+    expect(lawEdits('r', { per: 'volume', K: 'none' }, 'power_law', '', [])[0]).toEqual({
+      op: 'set',
+      key: ['reaction', 'r', 'k'],
+      value: '1 mol/(m^3*s)',
+    });
     expect(lawEdits('r', { k: '2 mol/(kg*s)', K: 'none' }, 'power_law', '', [])).toHaveLength(1);
     // An expression from no rate yet: none, in a rate's unit.
-    expect(lawEdits('r', {}, 'expression', '', [])[0]).toEqual({ op: 'set', key: ['reaction', 'r', 'rate'], value: '0 mol/(kg*s)' });
+    expect(lawEdits('r', {}, 'expression', '', [])[0]).toEqual({
+      op: 'set',
+      key: ['reaction', 'r', 'rate'],
+      value: '0 mol/(kg*s)',
+    });
     // A site only for LHHW, only if it has none, and only if there's one.
     const ready = { k: '1 mol/(kg*s)', K: 'gibbs' };
     expect(lawEdits('r', { ...ready, site: 'Cu' }, 'lhhw', '', ['Ni'])).toHaveLength(1);
@@ -356,21 +526,43 @@ describe('the Reactions editor', () => {
     expect(lawEdits('r', ready, 'eley_rideal', '', ['Ni'])).toHaveLength(1);
   });
   it("sets a reaction's key, pruning what its law no longer has", () => {
-    expect(setReactionKey('r1', 'basis', 'fugacity')).toEqual([{ op: 'set', key: ['reaction', 'r1', 'basis'], value: 'fugacity', prune: true }]);
+    expect(setReactionKey('r1', 'basis', 'fugacity')).toEqual([
+      { op: 'set', key: ['reaction', 'r1', 'basis'], value: 'fugacity', prune: true },
+    ]);
   });
   it('names a new reaction by the first number not taken', () => {
-    expect(newReaction(['r1', 'r3'], 'A = B')).toEqual([{ op: 'add', table: ['reaction', 'r4'], values: { equation: 'A = B' } }]);
+    expect(newReaction(['r1', 'r3'], 'A = B')).toEqual([
+      { op: 'add', table: ['reaction', 'r4'], values: { equation: 'A = B' } },
+    ]);
     expect(newReaction(['r2', 'x'], 'A = B')[0]?.table).toEqual(['reaction', 'r3']);
     expect(newReaction([], '')[0]?.table).toEqual(['reaction', 'r1']);
   });
 });
 
 describe('the choices', () => {
-  const lists = { families: families.map((f) => ({ value: f.id, label: f.label, note: '' })), equations, cubics, liquids, mixings, waters, alphas, vapours, laws, bases, pers, drivings };
+  const lists = {
+    families: families.map((f) => ({ value: f.id, label: f.label, note: '' })),
+    equations,
+    cubics,
+    liquids,
+    mixings,
+    waters,
+    alphas,
+    vapours,
+    laws,
+    bases,
+    pers,
+    drivings,
+  };
   // Every menu the basis editors offer, each choice's value, label and note,
   // as the editors show them: test/fixtures/choices.txt, read through.
   it('are held whole, as the menus show them', async () => {
-    const text = Object.entries(lists).map(([name, l]) => [`${name}:`, ...l.map((c) => `  ${JSON.stringify(c.value)} | ${c.label} | ${c.note}`)].join('\n')).join('\n') + '\n';
+    const text =
+      Object.entries(lists)
+        .map(([name, l]) =>
+          [`${name}:`, ...l.map((c) => `  ${JSON.stringify(c.value)} | ${c.label} | ${c.note}`)].join('\n'),
+        )
+        .join('\n') + '\n';
     await expect(text).toMatchFileSnapshot('fixtures/choices.txt');
   });
   // A value is written into the file: each is a word flowsheet/ reads
@@ -378,10 +570,14 @@ describe('the choices', () => {
   // which are the editor's own.
   it('each write a word the loader reads', () => {
     const dir = join(root, 'flowsheet');
-    const source = readdirSync(dir).filter((n) => n.endsWith('.v') && !n.endsWith('_test.v')).map((n) => readFileSync(join(dir, n), 'utf8')).join('\n');
+    const source = readdirSync(dir)
+      .filter((n) => n.endsWith('.v') && !n.endsWith('_test.v'))
+      .map((n) => readFileSync(join(dir, n), 'utf8'))
+      .join('\n');
     for (const [name, l] of Object.entries(lists)) {
       if (name === 'families') continue;
-      for (const c of l) if (c.value !== '' || name !== 'laws') expect(source, `${name}: ${c.value}`).toContain(`'${c.value}'`);
+      for (const c of l)
+        if (c.value !== '' || name !== 'laws') expect(source, `${name}: ${c.value}`).toContain(`'${c.value}'`);
       expect(new Set(l.map((c) => c.value)).size, name).toBe(l.length);
     }
   });

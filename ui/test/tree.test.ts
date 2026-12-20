@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { Diagnostic, DocumentSymbol } from '../src/lib/lsp';
-import { buildTree, componentCount, flatten, rowAt, topKey, worst, type SolveSummary, type TreeNode } from '../src/lib/tree';
+import {
+  buildTree,
+  componentCount,
+  flatten,
+  rowAt,
+  topKey,
+  worst,
+  type SolveSummary,
+  type TreeNode,
+} from '../src/lib/tree';
 import reference from './fixtures/reference.json';
 import bad from './fixtures/reference_bad.json';
 import reformer from './fixtures/reformer.json';
@@ -8,16 +17,29 @@ import series from './fixtures/series.json';
 import study from './fixtures/methanol_study.json';
 
 // The fixtures are `reflux serve`'s own outlines (tools/outline.mjs).
-interface Fixture { text: string; outline: DocumentSymbol[]; diagnostics: Diagnostic[] }
+interface Fixture {
+  text: string;
+  outline: DocumentSymbol[];
+  diagnostics: Diagnostic[];
+}
 const tree = (f: Fixture, solve: SolveSummary | null = null) =>
-  buildTree({ text: f.text, outline: f.outline, diagnostics: f.diagnostics, solve, units: 'SI', model: 'Peng–Robinson' });
+  buildTree({
+    text: f.text,
+    outline: f.outline,
+    diagnostics: f.diagnostics,
+    solve,
+    units: 'SI',
+    model: 'Peng–Robinson',
+  });
 const find = (nodes: TreeNode[], id: string) => {
   const n = flatten(nodes).find((x) => x.id === id);
   if (!n) throw new Error(`no row ${id}`);
   return n;
 };
 const solved: SolveSummary = {
-  status: 'solved', stale: false, error: null,
+  status: 'solved',
+  stale: false,
+  error: null,
   units: ['mixer', 'cooler', 'drum', 'split', 'pump', 'valve', 'second'].map((name) => ({ name, warnings: [] })),
   streams: ['feed', 'mixed', 'cold'],
 };
@@ -54,22 +76,36 @@ const synthetic = (() => {
   const key = (name: string, l: number) => sym(name, l, l);
   const outline = [
     sym('Basis', 1, 13, [
-      sym('model', 1, 2, [key('names', 2)]), sym('transport', 3, 4, [key('method', 4)]),
-      sym('components', 5, 7, [key('alias', 6), key('names', 7)]), sym('definitions', 8, 9, [key('k', 9)]),
+      sym('model', 1, 2, [key('names', 2)]),
+      sym('transport', 3, 4, [key('method', 4)]),
+      sym('components', 5, 7, [key('alias', 6), key('names', 7)]),
+      sym('definitions', 8, 9, [key('k', 9)]),
     ]),
     sym('Flowsheet', 10, 20, [
-      sym('estimate', 10, 11), sym('estimate', 12, 13), sym('mix', 14, 15), sym('purity', 16, 17), sym('k', 18, 19), sym('', 20, 20),
+      sym('estimate', 10, 11),
+      sym('estimate', 12, 13),
+      sym('mix', 14, 15),
+      sym('purity', 16, 17),
+      sym('k', 18, 19),
+      sym('', 20, 20),
     ]),
   ];
   const d = (line: number, message: string): Diagnostic => ({ range: at(line, line), severity: 1, message });
   return {
-    text: lines.join('\n') + '\n', outline,
-    diagnostics: [d(6, 'alias is old'), d(7, 'no compound b'), d(9, 'no unit s'), d(0, 'format 9 is new'), d(20, 'a header unclosed')],
+    text: lines.join('\n') + '\n',
+    outline,
+    diagnostics: [
+      d(6, 'alias is old'),
+      d(7, 'no compound b'),
+      d(9, 'no unit s'),
+      d(0, 'format 9 is new'),
+      d(20, 'a header unclosed'),
+    ],
   };
 })();
 
 describe('the model tree', () => {
-  it('has the three sections and their rows, in the design\'s order', () => {
+  it("has the three sections and their rows, in the design's order", () => {
     const t = tree(reference);
     expect(t.map((s) => s.label)).toEqual(['Basis', 'Flowsheet', 'Analysis']);
     expect(t[0]?.children.map((c) => c.label)).toEqual(['Components', 'Models', 'Reactions', 'Units of measure']);
@@ -83,7 +119,13 @@ describe('the model tree', () => {
     expect(find(t, 'basis.models').detail).toBe('Peng–Robinson');
     expect(find(t, 'flowsheet.feeds').count).toBe(1);
     expect(find(t, 'flowsheet.units').children.map((u) => `${u.label}:${u.detail}`)).toEqual([
-      'mixer:mixer', 'cooler:heater', 'drum:flash_drum', 'split:splitter', 'pump:pump', 'valve:valve', 'second:flash_drum',
+      'mixer:mixer',
+      'cooler:heater',
+      'drum:flash_drum',
+      'split:splitter',
+      'pump:pump',
+      'valve:valve',
+      'second:flash_drum',
     ]);
     expect(find(t, 'basis.reactions').count).toBe(0);
     expect(find(t, 'basis.units').detail).toBe('SI');
@@ -107,7 +149,9 @@ describe('the model tree', () => {
   });
   it('marks a failed unit failed, a warned one warned, and those after the failure unsolved', () => {
     const t = tree(reference, {
-      ...solved, status: 'failed', error: { unit: 'drum', message: 'the flash failed' },
+      ...solved,
+      status: 'failed',
+      error: { unit: 'drum', message: 'the flash failed' },
       units: solved.units.map((u) => (u.name === 'cooler' ? { ...u, warnings: ['cold'] } : u)),
     });
     expect(find(t, 'unit.drum').state).toBe('failed');
@@ -127,7 +171,11 @@ describe('the model tree', () => {
     expect(find(t, 'unit.drum').state).toBe('unsolved');
   });
   it('puts a diagnostic outside every table on the Flowsheet section', () => {
-    const d: Diagnostic = { range: { start: { line: 2, character: 0 }, end: { line: 2, character: 6 } }, message: 'format 99', severity: 1 };
+    const d: Diagnostic = {
+      range: { start: { line: 2, character: 0 }, end: { line: 2, character: 6 } },
+      message: 'format 99',
+      severity: 1,
+    };
     const t = tree({ ...reference, diagnostics: [d] });
     expect(find(t, 'flowsheet').state).toBe('error');
     expect(find(t, 'flowsheet').why).toBe('format 99');
@@ -143,7 +191,11 @@ describe('the model tree', () => {
     expect(find(tree(series), 'analysis.optimisations').children.length).toBeGreaterThan(0);
   });
   it('lists the solved streams', () => {
-    expect(find(tree(reference, solved), 'flowsheet.streams').children.map((c) => c.label)).toEqual(['feed', 'mixed', 'cold']);
+    expect(find(tree(reference, solved), 'flowsheet.streams').children.map((c) => c.label)).toEqual([
+      'feed',
+      'mixed',
+      'cold',
+    ]);
     expect(find(tree(reference), 'flowsheet.streams').count).toBe(0);
   });
 });
@@ -168,10 +220,23 @@ describe('the pieces', () => {
   it('counts the components on one line or over several', () => {
     expect(componentCount(reference.text, reference.outline)).toBe(5);
     const text = '[components]\nnames = [\n  "water", # a comment\n  \'ethanol\',\n]\n';
-    const outline: DocumentSymbol[] = [{
-      name: 'Basis', kind: 3, range: r(0, 4), selectionRange: r(0, 0),
-      children: [{ name: 'components', kind: 3, range: r(0, 4), selectionRange: r(0, 0), children: [{ name: 'names', kind: 8, range: r(1, 4), selectionRange: r(1, 1) }] }],
-    }];
+    const outline: DocumentSymbol[] = [
+      {
+        name: 'Basis',
+        kind: 3,
+        range: r(0, 4),
+        selectionRange: r(0, 0),
+        children: [
+          {
+            name: 'components',
+            kind: 3,
+            range: r(0, 4),
+            selectionRange: r(0, 0),
+            children: [{ name: 'names', kind: 8, range: r(1, 4), selectionRange: r(1, 1) }],
+          },
+        ],
+      },
+    ];
     expect(componentCount(text, outline)).toBe(2);
     expect(componentCount('', [])).toBe(0);
   });
@@ -185,8 +250,20 @@ describe('the pieces', () => {
   });
   it('gives the rows of an array table their own ids', () => {
     const text = '[[transport.pairs]]\na = 1\n[[transport.pairs]]\na = 2\n';
-    const sym = (line: number): DocumentSymbol => ({ name: 'pairs', kind: 3, range: r(line, line + 1), selectionRange: r(line, line) });
-    const t = buildTree({ text, outline: [{ name: 'Basis', kind: 3, range: r(0, 3), selectionRange: r(0, 0), children: [sym(0), sym(2)] }], diagnostics: [], solve: null, units: 'SI', model: '' });
+    const sym = (line: number): DocumentSymbol => ({
+      name: 'pairs',
+      kind: 3,
+      range: r(line, line + 1),
+      selectionRange: r(line, line),
+    });
+    const t = buildTree({
+      text,
+      outline: [{ name: 'Basis', kind: 3, range: r(0, 3), selectionRange: r(0, 0), children: [sym(0), sym(2)] }],
+      diagnostics: [],
+      solve: null,
+      units: 'SI',
+      model: '',
+    });
     const ids = flatten(t).map((n) => n.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
@@ -199,22 +276,81 @@ describe('the pieces', () => {
         `${'  '.repeat(depth)}${n.id} | ${n.label} | ${n.detail} | ${n.count ?? '-'} | ${n.state} | ${n.why.replace(/\n/g, ' / ')} | ${JSON.stringify(n.target)}`,
         ...render(n.children, depth + 1),
       ]);
-    const loose: Diagnostic = { range: { start: { line: 2, character: 0 }, end: { line: 2, character: 10 } }, severity: 1, message: 'format 1 is old' };
+    const loose: Diagnostic = {
+      range: { start: { line: 2, character: 0 }, end: { line: 2, character: 10 } },
+      severity: 1,
+      message: 'format 1 is old',
+    };
     const cases: [string, TreeNode[]][] = [
       ['reference, not solved', tree(reference)],
       ['reference, solved', tree(reference, solved)],
-      ['reference, failed at second, drum warned', tree(reference, {
-        ...solved, status: 'failed', error: { unit: 'second', message: 'no split' },
-        units: [{ name: 'drum', warnings: ['two liquids', 'cold'] }],
-      })],
+      [
+        'reference, failed at second, drum warned',
+        tree(reference, {
+          ...solved,
+          status: 'failed',
+          error: { unit: 'second', message: 'no split' },
+          units: [{ name: 'drum', warnings: ['two liquids', 'cold'] }],
+        }),
+      ],
       ['reference, solved then changed', tree(reference, { ...solved, stale: true })],
-      ['reference, a unit with no unit and a loose diagnostic', tree({ ...bad, diagnostics: [...bad.diagnostics, loose] })],
-      ['reformer, engineering units', buildTree({ text: reformer.text, outline: reformer.outline, diagnostics: [], solve: null, units: 'engineering', model: 'Peng–Robinson' })],
-      ['series, field units', buildTree({ text: series.text, outline: series.outline, diagnostics: [], solve: null, units: 'field', model: '' })],
-      ['methanol study, an unknown unit set', buildTree({ text: study.text, outline: study.outline, diagnostics: [], solve: null, units: 'imperial', model: '' })],
-      ['every kind of table, failed with no unit named', buildTree({ ...synthetic, solve: { status: 'failed', stale: false, units: [], streams: [], error: { unit: '', message: 'no tears' } }, units: 'SI', model: 'NRTL' })],
+      [
+        'reference, a unit with no unit and a loose diagnostic',
+        tree({ ...bad, diagnostics: [...bad.diagnostics, loose] }),
+      ],
+      [
+        'reformer, engineering units',
+        buildTree({
+          text: reformer.text,
+          outline: reformer.outline,
+          diagnostics: [],
+          solve: null,
+          units: 'engineering',
+          model: 'Peng–Robinson',
+        }),
+      ],
+      [
+        'series, field units',
+        buildTree({
+          text: series.text,
+          outline: series.outline,
+          diagnostics: [],
+          solve: null,
+          units: 'field',
+          model: '',
+        }),
+      ],
+      [
+        'methanol study, an unknown unit set',
+        buildTree({
+          text: study.text,
+          outline: study.outline,
+          diagnostics: [],
+          solve: null,
+          units: 'imperial',
+          model: '',
+        }),
+      ],
+      [
+        'every kind of table, failed with no unit named',
+        buildTree({
+          ...synthetic,
+          solve: { status: 'failed', stale: false, units: [], streams: [], error: { unit: '', message: 'no tears' } },
+          units: 'SI',
+          model: 'NRTL',
+        }),
+      ],
       ['an empty text', buildTree({ text: '', outline: [], diagnostics: [], solve: null, units: 'SI', model: '' })],
-      ['every kind of table, failed with no error', buildTree({ ...synthetic, diagnostics: [], solve: { status: 'failed', stale: false, units: [], streams: [], error: null }, units: 'SI', model: 'NRTL' })],
+      [
+        'every kind of table, failed with no error',
+        buildTree({
+          ...synthetic,
+          diagnostics: [],
+          solve: { status: 'failed', stale: false, units: [], streams: [], error: null },
+          units: 'SI',
+          model: 'NRTL',
+        }),
+      ],
     ];
     const text = cases.map(([name, nodes]) => `# ${name}\n${render(nodes).join('\n')}\n`).join('\n');
     await expect(text).toMatchFileSnapshot('fixtures/trees.txt');
@@ -224,17 +360,35 @@ describe('the pieces', () => {
     expect(rowAt(nodes, 19)).toBe('unit.mixer');
     expect(rowAt(nodes, 23)).toBe('unit.mixer');
     expect(rowAt(nodes, 0)).toBe(null);
-    const first: TreeNode = { id: 'x', label: 'x', detail: '', count: null, state: 'complete', why: '', target: { line: 0 }, children: [] };
+    const first: TreeNode = {
+      id: 'x',
+      label: 'x',
+      detail: '',
+      count: null,
+      state: 'complete',
+      why: '',
+      target: { line: 0 },
+      children: [],
+    };
     expect(rowAt([first], 0)).toBe('x');
   });
   it('reads a top key only from a header', () => {
     expect(topKey('names = [ "a" ]', 0)).toBe('');
     expect(topKey('  [[ reaction.x ]]', 0)).toBe('reaction');
   });
-  it("counts components only in [components], whatever comes first, and none with no names", () => {
+  it('counts components only in [components], whatever comes first, and none with no names', () => {
     const sym = (name: string, line: number, end: number, children?: DocumentSymbol[]): DocumentSymbol =>
-      ({ name, kind: 19, range: { start: { line, character: 0 }, end: { line: end, character: 0 } }, selectionRange: { start: { line, character: 0 }, end: { line, character: 0 } }, ...(children ? { children } : {}) }) as DocumentSymbol;
-    expect(componentCount(synthetic.text, synthetic.outline), 'components, not the model first; its names, not its first key').toBe(2);
+      ({
+        name,
+        kind: 19,
+        range: { start: { line, character: 0 }, end: { line: end, character: 0 } },
+        selectionRange: { start: { line, character: 0 }, end: { line, character: 0 } },
+        ...(children ? { children } : {}),
+      }) as DocumentSymbol;
+    expect(
+      componentCount(synthetic.text, synthetic.outline),
+      'components, not the model first; its names, not its first key',
+    ).toBe(2);
     const text = '[components]\n"names" = [\n  "a", # a "comment"\n  "b",\n]\n';
     const outline = [sym('Basis', 0, 5, [sym('components', 0, 4, [sym('names', 1, 4)])])];
     expect(componentCount(text, outline), 'its key quoted, a quote in a comment').toBe(3);

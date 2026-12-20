@@ -102,7 +102,9 @@ export function shownConstant(c: Constant | undefined): { text: string; unit: st
 
 /** A constant column's unit in a set, for its header: the set's T and P. */
 export function constantUnit(name: (typeof constantColumns)[number], units: Units): string {
-  return { 'molar mass': 'g/mol', Tc: displayUnit(units.temperature), Pc: displayUnit(units.pressure), omega: '' }[name];
+  return { 'molar mass': 'g/mol', Tc: displayUnit(units.temperature), Pc: displayUnit(units.pressure), omega: '' }[
+    name
+  ];
 }
 
 export const constant = (c: Compound, name: string): Constant | undefined => c.constants.find((x) => x.name === name);
@@ -152,7 +154,11 @@ export interface Choice {
 }
 
 export const cubics: Choice[] = [
-  { value: 'PR', label: 'Peng–Robinson', note: 'Hydrocarbons and light gases, gas processing and refining; liquid densities 5–10% off.' },
+  {
+    value: 'PR',
+    label: 'Peng–Robinson',
+    note: 'Hydrocarbons and light gases, gas processing and refining; liquid densities 5–10% off.',
+  },
   { value: 'SRK', label: 'Soave–Redlich–Kwong', note: 'As Peng–Robinson; the usual base for EoS/Gᴱ mixing and CPA.' },
   { value: 'RK', label: 'Redlich–Kwong', note: 'Gases only: no ω, so vapour pressures are poor.' },
   { value: 'vdW', label: 'van der Waals', note: 'For teaching and checks, not design.' },
@@ -160,9 +166,21 @@ export const cubics: Choice[] = [
 
 export const equations: Choice[] = [
   ...cubics,
-  { value: 'LKP', label: 'Lee–Kesler–Plöcker', note: 'Hydrocarbons and light gases, enthalpies especially; no TV or UV flash.' },
-  { value: 'CPA', label: 'CPA', note: 'Water, alcohols and glycols with hydrocarbons: association, by Kontogeorgis et al.’s parameters.' },
-  { value: 'PC-SAFT', label: 'PC-SAFT', note: 'Chains and polymers, high pressures; Gross and Sadowski’s parameters, else Esper et al.’s.' },
+  {
+    value: 'LKP',
+    label: 'Lee–Kesler–Plöcker',
+    note: 'Hydrocarbons and light gases, enthalpies especially; no TV or UV flash.',
+  },
+  {
+    value: 'CPA',
+    label: 'CPA',
+    note: 'Water, alcohols and glycols with hydrocarbons: association, by Kontogeorgis et al.’s parameters.',
+  },
+  {
+    value: 'PC-SAFT',
+    label: 'PC-SAFT',
+    note: 'Chains and polymers, high pressures; Gross and Sadowski’s parameters, else Esper et al.’s.',
+  },
   { value: 'PSRK', label: 'PSRK', note: 'Polar mixtures at high pressure, predicted from UNIFAC groups.' },
 ];
 
@@ -172,11 +190,19 @@ export const liquids: Choice[] = [
   { value: 'Wilson', label: 'Wilson', note: 'Miscible polar mixtures: it can’t give two liquids.' },
   { value: 'UNIFAC', label: 'UNIFAC', note: 'Predicted from groups where no pair is measured; vapour–liquid.' },
   { value: 'UNIFAC-LLE', label: 'UNIFAC (LLE)', note: 'Groups fitted to liquid–liquid data.' },
-  { value: 'UNIFAC-Dortmund', label: 'UNIFAC (Dortmund)', note: 'Groups with T-dependent energies; better excess enthalpies.' },
+  {
+    value: 'UNIFAC-Dortmund',
+    label: 'UNIFAC (Dortmund)',
+    note: 'Groups with T-dependent energies; better excess enthalpies.',
+  },
 ];
 
 export const mixings: Choice[] = [
-  { value: 'MHV2', label: 'MHV2', note: 'Michelsen’s second order: the activity model’s Gᴱ at low pressure, carried to high.' },
+  {
+    value: 'MHV2',
+    label: 'MHV2',
+    note: 'Michelsen’s second order: the activity model’s Gᴱ at low pressure, carried to high.',
+  },
   { value: 'MHV1', label: 'MHV1', note: 'Michelsen’s first order: simpler, a little less exact.' },
   { value: 'HV', label: 'Huron–Vidal', note: 'Gᴱ at infinite pressure: parameters fitted for it.' },
   { value: 'WS', label: 'Wong–Sandler', note: 'A correct second virial coefficient; its own kᵢⱼ.' },
@@ -189,10 +215,17 @@ export const waters: Choice[] = [
 
 export const alphas: Choice[] = [
   { value: 'equation', label: 'The equation’s own', note: 'Soave’s form, from ω.' },
-  { value: 'mathias_copeman', label: 'Mathias–Copeman', note: 'Fitted to each compound’s vapour pressure: polar compounds; where a compound lacks constants, Soave’s, noted.' },
+  {
+    value: 'mathias_copeman',
+    label: 'Mathias–Copeman',
+    note: 'Fitted to each compound’s vapour pressure: polar compounds; where a compound lacks constants, Soave’s, noted.',
+  },
 ];
 
-export const vapours: Choice[] = [{ value: 'ideal gas', label: 'Ideal gas', note: 'Low pressures, a few bar.' }, ...cubics.map((c) => ({ ...c, note: 'Moderate pressures.' }))];
+export const vapours: Choice[] = [
+  { value: 'ideal gas', label: 'Ideal gas', note: 'Low pressures, a few bar.' },
+  ...cubics.map((c) => ({ ...c, note: 'Moderate pressures.' })),
+];
 
 /**
  * The least file format a model's choice needs (the loader's own refusals:
@@ -203,7 +236,8 @@ export function formatNeeded(name: string | undefined, value: Value): number {
   const v = text(value);
   if (name === 'liquid' && v !== '') return 4;
   if (name === 'mixing' && v !== '') return 8;
-  if (name === 'equation') return ({ 'IAPWS-95': 4, IF97: 5, LKP: 8, CPA: 8, 'PC-SAFT': 8, PSRK: 8 } as Record<string, number>)[v] ?? 1;
+  if (name === 'equation')
+    return ({ 'IAPWS-95': 4, IF97: 5, LKP: 8, CPA: 8, 'PC-SAFT': 8, PSRK: 8 } as Record<string, number>)[v] ?? 1;
   return 1;
 }
 
@@ -230,7 +264,8 @@ export function orderKey(name: string, compounds: (Compound | Unknown)[], orders
   if (!c || isUnknown(c)) return name;
   const there = [name, c.formula, c.cas].find((k) => Object.hasOwn(orders, k));
   if (there) return there;
-  if (c.formula && new RegExp(`(^|[\\s=+])(\\d+\\s*)?${c.formula.replace(/[()[\]]/g, '\\$&')}(?=\\s|$)`).test(equation)) return c.formula;
+  if (c.formula && new RegExp(`(^|[\\s=+])(\\d+\\s*)?${c.formula.replace(/[()[\]]/g, '\\$&')}(?=\\s|$)`).test(equation))
+    return c.formula;
   return name;
 }
 
@@ -285,7 +320,9 @@ export function familyEdits(key: string[], m: Table | null, to: Family): Operati
 }
 
 /** One key of a model set, the keys the file would then refuse taken out. */
-export const setModelKey = (key: string[], name: string, value: Value): Operation[] => [{ op: 'set', key: [...key, name], value, prune: true }];
+export const setModelKey = (key: string[], name: string, value: Value): Operation[] => [
+  { op: 'set', key: [...key, name], value, prune: true },
+];
 
 /** Which list a model's pairs are set in, by hand (the `pair` operation). */
 export function pairList(f: Family, m: Table | null): 'kij' | 'pairs' | 'eos_pairs' | null {
@@ -349,7 +386,13 @@ export function pairMatrix(names: string[], pairs: PairReport[]): (Cell | null)[
 }
 
 /** A pair set by hand: `values` null takes it out, the bank's then used. */
-export function setPair(list: 'kij' | 'pairs' | 'eos_pairs', model: string | null, a: string, b: string, values: Record<string, string | number> | null): Operation[] {
+export function setPair(
+  list: 'kij' | 'pairs' | 'eos_pairs',
+  model: string | null,
+  a: string,
+  b: string,
+  values: Record<string, string | number> | null,
+): Operation[] {
   return [{ op: 'pair', list, ...(model ? { model } : {}), a, b, values }];
 }
 
@@ -386,10 +429,18 @@ export interface Reaction {
 }
 
 const named = (t: Table | null): { name: string; table: Table }[] =>
-  t ? Object.entries(t).filter((e): e is [string, Table] => !!e[1] && typeof e[1] === 'object' && !Array.isArray(e[1])).map(([name, table]) => ({ name, table })) : [];
+  t
+    ? Object.entries(t)
+        .filter((e): e is [string, Table] => !!e[1] && typeof e[1] === 'object' && !Array.isArray(e[1]))
+        .map(([name, table]) => ({ name, table }))
+    : [];
 
 /** The file's reactions, sites and definitions, in the file's order. */
-export function reactionsOf(values: Table | null): { reactions: Reaction[]; sites: Reaction[]; definitions: [string, string][] } {
+export function reactionsOf(values: Table | null): {
+  reactions: Reaction[];
+  sites: Reaction[];
+  definitions: [string, string][];
+} {
   const defs = tableAt(values ?? undefined, 'definitions');
   return {
     reactions: named(tableAt(values ?? undefined, 'reaction')),
@@ -421,7 +472,13 @@ export function reactorSets(values: Table | null): ReactorSet[] {
     const may = new Set(reactions.filter((r) => kind === 'all' || text(r.table.law) !== '').map((r) => r.name));
     const list = u.table.reactions;
     const explicit = Array.isArray(list);
-    out.push({ unit: u.name, type: text(u.table.type), explicit, runs: explicit ? new Set(list.map(text)) : new Set(may), may });
+    out.push({
+      unit: u.name,
+      type: text(u.table.type),
+      explicit,
+      runs: explicit ? new Set(list.map(text)) : new Set(may),
+      may,
+    });
   }
   return out;
 }
@@ -435,7 +492,9 @@ export function toggleReaction(s: ReactorSet, reaction: string, order: string[])
 }
 
 /** A reaction's key set: a value, or null to take it out; the keys its law no longer has pruned. */
-export const setReactionKey = (name: string, key: string, value: Value): Operation[] => [{ op: 'set', key: ['reaction', name, key], value, prune: true }];
+export const setReactionKey = (name: string, key: string, value: Value): Operation[] => [
+  { op: 'set', key: ['reaction', name, key], value, prune: true },
+];
 
 /**
  * A rate written out whole: the law's own names (k2, DEN, K_CO, …), which
@@ -472,12 +531,17 @@ export function lawEdits(name: string, reaction: Table, to: string, plain: strin
   const at = (key: string) => ['reaction', name, key];
   if (to === '') return [{ op: 'set', key: at('law'), value: null, prune: true }];
   if (to === 'expression') {
-    return [{ op: 'set', key: at('rate'), value: plain || '0 mol/(kg*s)' }, { op: 'set', key: at('law'), value: to, prune: true }];
+    return [
+      { op: 'set', key: at('rate'), value: plain || '0 mol/(kg*s)' },
+      { op: 'set', key: at('law'), value: to, prune: true },
+    ];
   }
   const ops: Operation[] = [];
-  if (reaction.k === undefined) ops.push({ op: 'set', key: at('k'), value: text(reaction.per) === 'volume' ? '1 mol/(m^3*s)' : '1 mol/(kg*s)' });
+  if (reaction.k === undefined)
+    ops.push({ op: 'set', key: at('k'), value: text(reaction.per) === 'volume' ? '1 mol/(m^3*s)' : '1 mol/(kg*s)' });
   if (reaction.K === undefined) ops.push({ op: 'set', key: at('K'), value: 'gibbs' });
-  if (to === 'lhhw' && reaction.site === undefined && sites[0] !== undefined) ops.push({ op: 'set', key: at('site'), value: sites[0] });
+  if (to === 'lhhw' && reaction.site === undefined && sites[0] !== undefined)
+    ops.push({ op: 'set', key: at('site'), value: sites[0] });
   return [...ops, { op: 'set', key: at('law'), value: to, prune: true }];
 }
 

@@ -107,7 +107,9 @@ export class Rpc {
     }
     if ('id' in m) {
       // The service sends no requests; answer one so it isn't left waiting.
-      this.send(JSON.stringify({ jsonrpc: '2.0', id: m.id, error: { code: -32601, message: `no method ${m.method}` } }));
+      this.send(
+        JSON.stringify({ jsonrpc: '2.0', id: m.id, error: { code: -32601, message: `no method ${m.method}` } }),
+      );
       return;
     }
     this.handlers.get(m.method)?.(m.params);

@@ -133,7 +133,12 @@ function browserShell(): Shell {
   let service: ServiceHandlers | undefined;
   socket.addEventListener('message', (e) => {
     const m = JSON.parse(String(e.data)) as {
-      id?: number; ok?: unknown; error?: string; ev?: string; text?: string; code?: number | null;
+      id?: number;
+      ok?: unknown;
+      error?: string;
+      ev?: string;
+      text?: string;
+      code?: number | null;
     };
     if (m.id !== undefined) {
       const w = waiting.get(m.id);

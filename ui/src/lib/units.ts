@@ -30,9 +30,54 @@ export interface UnitSetDef {
 
 /** reflux's sets, as the service has them (service/units.v). */
 export const builtIn: readonly UnitSetDef[] = [
-  { name: 'SI', label: 'SI', own: false, units: { temperature: 'K', pressure: 'Pa', molar_flow: 'mol/s', mass_flow: 'kg/s', volume_flow: 'm3/s', power: 'W', molar_enthalpy: 'J/mol', specific_enthalpy: 'J/kg', fraction: '' } },
-  { name: 'engineering', label: 'SI, °C, bar', own: false, units: { temperature: 'degC', pressure: 'bar', molar_flow: 'kmol/h', mass_flow: 'kg/h', volume_flow: 'm3/h', power: 'kW', molar_enthalpy: 'kJ/mol', specific_enthalpy: 'kJ/kg', fraction: '%' } },
-  { name: 'field', label: 'Field', own: false, units: { temperature: 'degF', pressure: 'psi', molar_flow: 'lbmol/h', mass_flow: 'lb/h', volume_flow: 'gal/min', power: 'Btu/h', molar_enthalpy: 'Btu/lbmol', specific_enthalpy: 'Btu/lb', fraction: '%' } },
+  {
+    name: 'SI',
+    label: 'SI',
+    own: false,
+    units: {
+      temperature: 'K',
+      pressure: 'Pa',
+      molar_flow: 'mol/s',
+      mass_flow: 'kg/s',
+      volume_flow: 'm3/s',
+      power: 'W',
+      molar_enthalpy: 'J/mol',
+      specific_enthalpy: 'J/kg',
+      fraction: '',
+    },
+  },
+  {
+    name: 'engineering',
+    label: 'SI, °C, bar',
+    own: false,
+    units: {
+      temperature: 'degC',
+      pressure: 'bar',
+      molar_flow: 'kmol/h',
+      mass_flow: 'kg/h',
+      volume_flow: 'm3/h',
+      power: 'kW',
+      molar_enthalpy: 'kJ/mol',
+      specific_enthalpy: 'kJ/kg',
+      fraction: '%',
+    },
+  },
+  {
+    name: 'field',
+    label: 'Field',
+    own: false,
+    units: {
+      temperature: 'degF',
+      pressure: 'psi',
+      molar_flow: 'lbmol/h',
+      mass_flow: 'lb/h',
+      volume_flow: 'gal/min',
+      power: 'Btu/h',
+      molar_enthalpy: 'Btu/lbmol',
+      specific_enthalpy: 'Btu/lb',
+      fraction: '%',
+    },
+  },
 ];
 
 /** A set of the user's, as settings keep it. */
@@ -72,7 +117,8 @@ export function badName(name: string, own: readonly OwnSet[], self?: string): st
   const n = name.trim();
   if (n === '') return 'A unit set needs a name';
   if (isBuiltIn(n)) return `“${n}” is the name of one of reflux's own sets`;
-  if (own.some((o) => o.name !== self && o.name.toLowerCase() === n.toLowerCase())) return `There is a unit set called “${n}” already`;
+  if (own.some((o) => o.name !== self && o.name.toLowerCase() === n.toLowerCase()))
+    return `There is a unit set called “${n}” already`;
   return null;
 }
 
@@ -86,7 +132,10 @@ export function parseOwnSets(raw: unknown): OwnSet[] {
     if (typeof o.name !== 'string' || badName(o.name, out) !== null) continue;
     const u = (o.units && typeof o.units === 'object' ? o.units : {}) as Record<string, unknown>;
     if (!quantities.every((q) => typeof u[q.key] === 'string')) continue;
-    out.push({ name: o.name.trim(), units: Object.fromEntries(quantities.map((q) => [q.key, u[q.key] as string])) as Units });
+    out.push({
+      name: o.name.trim(),
+      units: Object.fromEntries(quantities.map((q) => [q.key, u[q.key] as string])) as Units,
+    });
   }
   return out;
 }

@@ -61,21 +61,38 @@ describe('names', () => {
   it("of a new flowsheet's text: the basis first", () => {
     expect(newFlowsheet).toMatch(/^# .*\nformat = 9\n\n\[components\]\nnames = \[\]\n\n\[model\]\n/);
   });
-  it("a new one has nothing but its text, and one with no file has nothing saved", () => {
+  it('a new one has nothing but its text, and one with no file has nothing saved', () => {
     const d = newDoc('untitled:a', null, 'a', 'text', null);
     expect(d.saved).toBe('');
     expect([d.diagnostics, d.outline, d.model, d.solve, d.outside, d.version]).toEqual([[], [], '', null, null, 1]);
     expect(newDoc('file:///a', '/a', 'a', 'text', 5).saved).toBe('text');
   });
-  it("names every model family by its own name", () => {
-    const names = ['PR', 'PR78', 'SRK', 'RK', 'VDW', 'LKP', 'CPA', 'PC-SAFT', 'IAPWS-95', 'IF97', 'ideal'].map((equation) => modelName({ equation }));
-    expect(names).toEqual(['Peng–Robinson', 'Peng–Robinson 1978', 'Soave–Redlich–Kwong', 'Redlich–Kwong', 'van der Waals',
-      'Lee–Kesler–Plöcker', 'CPA', 'PC-SAFT', 'IAPWS-95', 'IAPWS-IF97', 'Ideal gas']);
+  it('names every model family by its own name', () => {
+    const names = ['PR', 'PR78', 'SRK', 'RK', 'VDW', 'LKP', 'CPA', 'PC-SAFT', 'IAPWS-95', 'IF97', 'ideal'].map(
+      (equation) => modelName({ equation }),
+    );
+    expect(names).toEqual([
+      'Peng–Robinson',
+      'Peng–Robinson 1978',
+      'Soave–Redlich–Kwong',
+      'Redlich–Kwong',
+      'van der Waals',
+      'Lee–Kesler–Plöcker',
+      'CPA',
+      'PC-SAFT',
+      'IAPWS-95',
+      'IAPWS-IF97',
+      'Ideal gas',
+    ]);
   });
 });
 
 describe('the outline while a line is half typed', () => {
-  const syntax = { range: { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } }, message: 'x', code: 'syntax' };
+  const syntax = {
+    range: { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } },
+    message: 'x',
+    code: 'syntax',
+  };
   const other = { ...syntax, code: 'unknown_key' };
   it('keeps the last one while the TOML doesn’t parse', () => {
     expect(keepOutline({ outline: [{}], diagnostics: [syntax] } as never, [])).toBe(true);

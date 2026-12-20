@@ -12,7 +12,10 @@ describe('JSON-RPC', () => {
     const { rpc, sent } = make();
     const a = rpc.request<number>('a', { x: 1 });
     const b = rpc.request<number>('b', null);
-    expect(sent).toEqual([{ jsonrpc: '2.0', id: 1, method: 'a', params: { x: 1 } }, { jsonrpc: '2.0', id: 2, method: 'b', params: null }]);
+    expect(sent).toEqual([
+      { jsonrpc: '2.0', id: 1, method: 'a', params: { x: 1 } },
+      { jsonrpc: '2.0', id: 2, method: 'b', params: null },
+    ]);
     expect(rpc.inFlight).toBe(2);
     rpc.receive('{"jsonrpc":"2.0","id":2,"result":20}');
     rpc.receive('{"jsonrpc":"2.0","id":1,"result":10}');
@@ -22,7 +25,9 @@ describe('JSON-RPC', () => {
   it('fails a request with its error, code, message and data', async () => {
     const { rpc } = make();
     const a = rpc.request('solve', {});
-    rpc.receive(`{"jsonrpc":"2.0","id":1,"error":{"code":${requestCancelled},"message":"cancelled, after 2 passes","data":{"report":{}}}}`);
+    rpc.receive(
+      `{"jsonrpc":"2.0","id":1,"error":{"code":${requestCancelled},"message":"cancelled, after 2 passes","data":{"report":{}}}}`,
+    );
     const e = await a.result.catch((x: unknown) => x);
     expect(e).toBeInstanceOf(RpcError);
     expect((e as RpcError).code).toBe(requestCancelled);
@@ -64,7 +69,9 @@ describe('JSON-RPC', () => {
   it("refuses the service's requests, so it isn't left waiting", () => {
     const { rpc, sent } = make();
     rpc.receive('{"jsonrpc":"2.0","id":"s1","method":"workspace/configuration","params":{}}');
-    expect(sent).toEqual([{ jsonrpc: '2.0', id: 's1', error: { code: -32601, message: 'no method workspace/configuration' } }]);
+    expect(sent).toEqual([
+      { jsonrpc: '2.0', id: 's1', error: { code: -32601, message: 'no method workspace/configuration' } },
+    ]);
   });
   it('fails everything waiting when the service goes', async () => {
     const { rpc } = make();
@@ -92,12 +99,18 @@ describe('JSON-RPC', () => {
     rpc.receive('{"jsonrpc":"1.0","id":1,"result":2}');
     expect(bad[0]).toMatch(/JSON/);
     expect(bad[0], "the parser's own reason").not.toBe('not a JSON-RPC 2.0 message');
-    expect(bad.slice(1)).toEqual(['not a JSON-RPC 2.0 message', 'not a JSON-RPC 2.0 message', 'not a JSON-RPC 2.0 message']);
+    expect(bad.slice(1)).toEqual([
+      'not a JSON-RPC 2.0 message',
+      'not a JSON-RPC 2.0 message',
+      'not a JSON-RPC 2.0 message',
+    ]);
   });
   it('takes progress for a request that asked for none', async () => {
     const { rpc, sent } = make();
     const r = rpc.request('reflux/solve', {});
-    expect(() => rpc.receive(JSON.stringify({ jsonrpc: '2.0', method: 'reflux/progress', params: { id: r.id, kind: 'pass' } }))).not.toThrow();
+    expect(() =>
+      rpc.receive(JSON.stringify({ jsonrpc: '2.0', method: 'reflux/progress', params: { id: r.id, kind: 'pass' } })),
+    ).not.toThrow();
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[0]?.id, result: 1 }));
     expect(await r.result).toBe(1);
   });

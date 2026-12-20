@@ -10,8 +10,18 @@ declare module 'monaco-editor/editor/standalone/common/monarch/monarchLexer.js' 
     stack: { state: string; depth: number };
   }
   export class MonarchTokenizer {
-    constructor(languageService: unknown, themeService: unknown, languageId: string, lexer: unknown, configuration: unknown);
+    constructor(
+      languageService: unknown,
+      themeService: unknown,
+      languageId: string,
+      lexer: unknown,
+      configuration: unknown,
+    );
     getInitialState(): LineState;
-    tokenize(line: string, hasEOL: boolean, state: LineState): { tokens: { offset: number; type: string }[]; endState: LineState };
+    tokenize(
+      line: string,
+      hasEOL: boolean,
+      state: LineState,
+    ): { tokens: { offset: number; type: string }[]; endState: LineState };
   }
 }

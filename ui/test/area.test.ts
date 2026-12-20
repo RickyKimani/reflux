@@ -1,9 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { activate, activeTab, close, closeEvery, keyOf, maxGroups, move, newArea, open, rename, split, uris, type Area, type Tab } from '../src/lib/area';
+import {
+  activate,
+  activeTab,
+  close,
+  closeEvery,
+  keyOf,
+  maxGroups,
+  move,
+  newArea,
+  open,
+  rename,
+  split,
+  uris,
+  type Area,
+  type Tab,
+} from '../src/lib/area';
 
 const text = (uri: string): Tab => ({ kind: 'text', uri });
 const start: Tab = { kind: 'start', uri: null };
-const shape = (a: Area) => a.groups.map((g) => g.tabs.map((t, i) => (i === g.active ? `*${keyOf(t)}` : keyOf(t))).join(' '));
+const shape = (a: Area) =>
+  a.groups.map((g) => g.tabs.map((t, i) => (i === g.active ? `*${keyOf(t)}` : keyOf(t))).join(' '));
 
 describe('documents in tabs', () => {
   it('opens after the active tab, and shows one already open rather than opening it again', () => {
@@ -85,7 +101,7 @@ describe('groups side by side', () => {
     expect(move(a, 1, 5, right)).toBe(a);
     expect(move(a, 1, 0, 99)).toBe(a);
   });
-  it("moving a tab to a group showing it already just shows it there", () => {
+  it('moving a tab to a group showing it already just shows it there', () => {
     let a = open(newArea(), text('x'));
     a = open(a, text('y'));
     a = split(a, 1);
@@ -95,7 +111,7 @@ describe('groups side by side', () => {
     a = move(a, 1, 0, right);
     expect(shape(a)).toEqual(['*text:y text:x']);
   });
-  it("closes every tab of a document, and lists the documents shown", () => {
+  it('closes every tab of a document, and lists the documents shown', () => {
     let a = open(open(newArea(), text('x')), text('y'));
     a = split(a, 1);
     expect(uris(a)).toEqual(['x', 'y']);

@@ -6,7 +6,9 @@ import { describe, expect, it } from 'vitest';
 // (src/tokens.css). Every style the application has is read here.
 const src = join(__dirname, '..', 'src');
 const files = (dir: string): string[] =>
-  readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)]));
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)],
+  );
 const tokens = readFileSync(join(src, 'tokens.css'), 'utf8');
 const styled = files(src).filter((f) => /\.(svelte|css)$/.test(f) && !f.endsWith('tokens.css'));
 const css = (f: string) => {
@@ -29,7 +31,8 @@ describe('the styles', () => {
       expect(s.match(/\b\d+(\.\d+)?(px|pt|rem)\b/g) ?? [], 'a size').toEqual([]);
       for (const m of s.matchAll(/([\w-]+)\s*:\s*([^;}]+)/g)) {
         const [, prop = '', value = ''] = m;
-        if (/color|background|border|fill|stroke|outline/.test(prop)) expect(value, `${prop}: ${value}`).not.toMatch(named);
+        if (/color|background|border|fill|stroke|outline/.test(prop))
+          expect(value, `${prop}: ${value}`).not.toMatch(named);
         if (prop === 'font-family') expect(value.trim(), 'a font').toMatch(/^var\(--font-(ui|mono)\)$/);
         if (prop === 'font-size') expect(value.trim(), 'a type size').toMatch(/^var\(--text-(xs|sm|md|math)\)$/);
         if (prop === 'font-weight') expect(value.trim(), 'a weight').toMatch(/^(400|500|600)$/);
@@ -49,7 +52,11 @@ describe('the styles', () => {
 describe('the shell', () => {
   it('is the only module that imports Tauri (criterion 10)', () => {
     const importers = files(src)
-      .filter((f) => /\.(ts|svelte)$/.test(f) && /from\s+['"]@tauri-apps\/|import\(\s*['"]@tauri-apps\//.test(readFileSync(f, 'utf8')))
+      .filter(
+        (f) =>
+          /\.(ts|svelte)$/.test(f) &&
+          /from\s+['"]@tauri-apps\/|import\(\s*['"]@tauri-apps\//.test(readFileSync(f, 'utf8')),
+      )
       .map((f) => f.slice(src.length + 1).replace(/\\/g, '/'));
     expect(importers).toEqual(['shell.ts']);
   });

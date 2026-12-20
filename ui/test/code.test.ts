@@ -4,7 +4,22 @@ import { compile } from 'monaco-editor/editor/standalone/common/monarch/monarchC
 import { MonarchTokenizer } from 'monaco-editor/editor/standalone/common/monarch/monarchLexer.js';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { codeTokens, completionKind, expressionConfiguration, expressionGrammar, expressionLanguageId, languageId, fromMonacoPosition, grammar, languageConfiguration, markerSeverity, themeFrom, toMonacoRange, tokenStyles, type CodeToken } from '../src/lib/code';
+import {
+  codeTokens,
+  completionKind,
+  expressionConfiguration,
+  expressionGrammar,
+  expressionLanguageId,
+  languageId,
+  fromMonacoPosition,
+  grammar,
+  languageConfiguration,
+  markerSeverity,
+  themeFrom,
+  toMonacoRange,
+  tokenStyles,
+  type CodeToken,
+} from '../src/lib/code';
 import { root } from './root';
 
 // The service's legend, read from its source (service/language.v), so a
@@ -51,14 +66,27 @@ describe("the editor's colours", () => {
   });
   it('are drawn plain but a header, `in` and a family bold, a constant and a comment italic, a reading underlined', () => {
     // The design's (docs/ui-design.md, "The editor's colours").
-    const styled = Object.fromEntries(Object.entries(tokenStyles).filter(([, s]) => s.style).map(([k, s]) => [k, s.style]));
-    expect(styled).toEqual({ comment: 'italic', namespace: 'bold', keyword: 'bold', constant: 'italic', family: 'bold', 'variable.reading': 'underline' });
+    const styled = Object.fromEntries(
+      Object.entries(tokenStyles)
+        .filter(([, s]) => s.style)
+        .map(([k, s]) => [k, s.style]),
+    );
+    expect(styled).toEqual({
+      comment: 'italic',
+      namespace: 'bold',
+      keyword: 'bold',
+      constant: 'italic',
+      family: 'bold',
+      'variable.reading': 'underline',
+    });
   });
   it('are only design tokens, every one a code token', () => {
     for (const [k, s] of Object.entries(tokenStyles)) expect(codeTokens, k).toContain(s.color);
   });
   it('are a theme made of the tokens alone, nothing inherited, brackets grey', () => {
-    const t = Object.fromEntries(codeTokens.map((c, i) => [c, `#${(i * 0x0f0f0f + 0x101010).toString(16).slice(-6)}`])) as Record<CodeToken, string>;
+    const t = Object.fromEntries(
+      codeTokens.map((c, i) => [c, `#${(i * 0x0f0f0f + 0x101010).toString(16).slice(-6)}`]),
+    ) as Record<CodeToken, string>;
     const th = themeFrom(t, false);
     expect(th.inherit).toBe(false);
     expect(th.base).toBe('vs');
@@ -83,7 +111,8 @@ describe('the grammar', () => {
   // starting in the state the one before ended in. Its services are wanted
   // only for embedded languages and the theme, which neither grammar has.
   const config = { getValue: () => 20000, onDidChangeConfiguration: () => ({ dispose() {} }) };
-  const lexer = (id: string, g: languages.IMonarchLanguage) => new MonarchTokenizer(null, null, id, compile(id, g), config);
+  const lexer = (id: string, g: languages.IMonarchLanguage) =>
+    new MonarchTokenizer(null, null, id, compile(id, g), config);
   const lines = (name: string) => readFileSync(join(__dirname, 'fixtures', name), 'utf8').split(/\r?\n/);
   // Each line, its state as it begins and its tokens, `·` a token with no
   // colour of its own.
@@ -92,7 +121,9 @@ describe('the grammar', () => {
     const out: string[] = [];
     for (const line of text) {
       const r = t.tokenize(line, true, state);
-      const toks = r.tokens.map((k, i) => `${k.type || '·'}‹${line.slice(k.offset, r.tokens[i + 1]?.offset ?? line.length)}›`);
+      const toks = r.tokens.map(
+        (k, i) => `${k.type || '·'}‹${line.slice(k.offset, r.tokens[i + 1]?.offset ?? line.length)}›`,
+      );
       out.push(`${state.stack.state.padEnd(12)}| ${line}`, `${''.padEnd(12)}| ${toks.join(' ')}`);
       state = r.endState;
     }
@@ -143,19 +174,44 @@ describe("the editor's languages", () => {
     expect(expressionLanguageId).toBe('reflux-expression');
   });
   it('comment with #, match and close brackets, and a quote outside a string', () => {
-    const pairs = [['[', ']'], ['{', '}'], ['(', ')']];
+    const pairs = [
+      ['[', ']'],
+      ['{', '}'],
+      ['(', ')'],
+    ];
     expect(languageConfiguration.comments).toEqual({ lineComment: '#' });
     expect(languageConfiguration.brackets).toEqual(pairs);
-    expect(languageConfiguration.autoClosingPairs).toEqual([...pairs.map(([open, close]) => ({ open, close })), { open: '"', close: '"', notIn: ['string'] }]);
-    expect(languageConfiguration.surroundingPairs).toEqual([{ open: '"', close: '"' }, { open: '[', close: ']' }, { open: '(', close: ')' }]);
+    expect(languageConfiguration.autoClosingPairs).toEqual([
+      ...pairs.map(([open, close]) => ({ open, close })),
+      { open: '"', close: '"', notIn: ['string'] },
+    ]);
+    expect(languageConfiguration.surroundingPairs).toEqual([
+      { open: '"', close: '"' },
+      { open: '[', close: ']' },
+      { open: '(', close: ')' },
+    ]);
     // A rate: brackets and parentheses, no strings or comments.
-    expect(expressionConfiguration.brackets).toEqual([['(', ')'], ['[', ']']]);
-    expect(expressionConfiguration.autoClosingPairs).toEqual([{ open: '(', close: ')' }, { open: '[', close: ']' }]);
+    expect(expressionConfiguration.brackets).toEqual([
+      ['(', ')'],
+      ['[', ']'],
+    ]);
+    expect(expressionConfiguration.autoClosingPairs).toEqual([
+      { open: '(', close: ')' },
+      { open: '[', close: ']' },
+    ]);
     expect(expressionConfiguration.comments).toBeUndefined();
   });
   it("take a key, a name or a number as one word, a unit's parts apart", () => {
     const words = (s: string) => s.match(new RegExp(languageConfiguration.wordPattern?.source ?? '', 'g'));
-    expect(words('mole_fractions = "K_CO-2 * p[H2O] in kJ/mol"')).toEqual(['mole_fractions', 'K_CO-2', 'p', 'H2O', 'in', 'kJ', 'mol']);
+    expect(words('mole_fractions = "K_CO-2 * p[H2O] in kJ/mol"')).toEqual([
+      'mole_fractions',
+      'K_CO-2',
+      'p',
+      'H2O',
+      'in',
+      'kJ',
+      'mol',
+    ]);
     expect(words('1.5e-3 + 12.25 - 6E+23 - 2e5x')).toEqual(['1.5e-3', '12.25', '6E+23', '2e5', 'x']);
   });
 });
@@ -169,7 +225,7 @@ describe('positions between LSP and Monaco', () => {
   it("take a diagnostic's severity, an error when it has none", () => {
     expect([1, 2, 3, 4, undefined, 9].map(markerSeverity)).toEqual([8, 4, 2, 1, 8, 8]);
   });
-  it("take each completion kind the service sends, text for any other", () => {
+  it('take each completion kind the service sends, text for any other', () => {
     expect([3, 6, 10, 11, 12, 14, 18, 20, 21].map(completionKind)).toEqual([1, 4, 9, 12, 13, 17, 21, 16, 14]);
     expect(completionKind(undefined)).toBe(18);
     expect(completionKind(99)).toBe(18);

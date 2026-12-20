@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { counted, displayUnit, formatDuration, formatFraction, formatNumber, minus, noValue, scientific, superscripted } from '../src/lib/format';
+import {
+  counted,
+  displayUnit,
+  formatDuration,
+  formatFraction,
+  formatNumber,
+  minus,
+  noValue,
+  scientific,
+  superscripted,
+} from '../src/lib/format';
 
 // docs/ui-design.md's "Numbers": the design screen's own figures.
 describe('formatNumber', () => {
@@ -47,12 +57,29 @@ describe('formatNumber', () => {
 describe('units on screen', () => {
   it("write the service's units as the design does", () => {
     const pairs: [string, string][] = [
-      ['degC', '\u00b0C'], ['degF', '\u00b0F'], ['m3/s', 'm\u00b3/s'], ['m3/mol', 'm\u00b3/mol'], ['kg/m3', 'kg/m\u00b3'],
-      ['J/(mol K)', 'J/(mol\u00b7K)'], ['J/(kg K)', 'J/(kg\u00b7K)'], ['W/(m K)', 'W/(m\u00b7K)'], ['Pa s', 'Pa\u00b7s'],
-      ['m2', 'm\u00b2'], ['s-1', 's\u207b\u00b9'], ['mol/(m3 s)', 'mol/(m\u00b3\u00b7s)'],
-      ['Pa^2', 'Pa\u00b2'], ['mol/(kg*s*Pa^-1)', 'mol/(kg*s*Pa\u207b\u00b9)'], ['(mol/m3)^2', '(mol/m\u00b3)\u00b2'],
-      ['Pa^0.5', 'Pa^0.5'], ['Pa^12', 'Pa\u00b9\u00b2'],
-      ['K', 'K'], ['kmol/h', 'kmol/h'], ['%', '%'], ['gal/min', 'gal/min'], ['Btu/lbmol', 'Btu/lbmol'], ['1', '1'],
+      ['degC', '\u00b0C'],
+      ['degF', '\u00b0F'],
+      ['m3/s', 'm\u00b3/s'],
+      ['m3/mol', 'm\u00b3/mol'],
+      ['kg/m3', 'kg/m\u00b3'],
+      ['J/(mol K)', 'J/(mol\u00b7K)'],
+      ['J/(kg K)', 'J/(kg\u00b7K)'],
+      ['W/(m K)', 'W/(m\u00b7K)'],
+      ['Pa s', 'Pa\u00b7s'],
+      ['m2', 'm\u00b2'],
+      ['s-1', 's\u207b\u00b9'],
+      ['mol/(m3 s)', 'mol/(m\u00b3\u00b7s)'],
+      ['Pa^2', 'Pa\u00b2'],
+      ['mol/(kg*s*Pa^-1)', 'mol/(kg*s*Pa\u207b\u00b9)'],
+      ['(mol/m3)^2', '(mol/m\u00b3)\u00b2'],
+      ['Pa^0.5', 'Pa^0.5'],
+      ['Pa^12', 'Pa\u00b9\u00b2'],
+      ['K', 'K'],
+      ['kmol/h', 'kmol/h'],
+      ['%', '%'],
+      ['gal/min', 'gal/min'],
+      ['Btu/lbmol', 'Btu/lbmol'],
+      ['1', '1'],
     ];
     for (const [a, b] of pairs) expect(displayUnit(a), a).toBe(b);
   });
@@ -95,7 +122,15 @@ describe('the rest', () => {
     }
   });
   it('writes a time at each edge', () => {
-    expect([0, 999.4, 1000, 9_999, 10_000, 59_999, 60_000].map(formatDuration)).toEqual(['0 ms', '999 ms', '1.0 s', '10.0 s', '10 s', '60 s', '1 min 0 s']);
+    expect([0, 999.4, 1000, 9_999, 10_000, 59_999, 60_000].map(formatDuration)).toEqual([
+      '0 ms',
+      '999 ms',
+      '1.0 s',
+      '10.0 s',
+      '10 s',
+      '60 s',
+      '1 min 0 s',
+    ]);
     expect(formatDuration(-1)).toBe(noValue);
   });
   it('writes an exponent of two digits', () => {

@@ -19,7 +19,11 @@ const ui = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 /** The service the bridge starts: REFLUX_SERVE_EXE, else the sidecar `pnpm sidecar` built. */
 export function serviceExe(): string {
   if (process.env.REFLUX_SERVE_EXE) return process.env.REFLUX_SERVE_EXE;
-  const host = execFileSync('rustc', ['-vV'], { encoding: 'utf8' }).split('\n').find((l) => l.startsWith('host:'))?.slice(5).trim();
+  const host = execFileSync('rustc', ['-vV'], { encoding: 'utf8' })
+    .split('\n')
+    .find((l) => l.startsWith('host:'))
+    ?.slice(5)
+    .trim();
   return join(ui, 'src-tauri', 'binaries', `reflux-${host}${process.platform === 'win32' ? '.exe' : ''}`);
 }
 

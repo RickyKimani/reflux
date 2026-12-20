@@ -14,7 +14,8 @@
   /** A quantity's choices, each once as shown (degC and °C are one). */
   function choices(q: Quantity, current: string): string[] {
     const out: string[] = [];
-    for (const u of [current, ...(app.unitChoices[q] ?? [])]) if (!out.some((o) => displayUnit(o) === displayUnit(u))) out.push(u);
+    for (const u of [current, ...(app.unitChoices[q] ?? [])])
+      if (!out.some((o) => displayUnit(o) === displayUnit(u))) out.push(u);
     return out;
   }
 
@@ -38,11 +39,31 @@
         {#each sets as s (s.name)}
           <th class:on={app.settings.units === s.name}>
             {#if s.own}
-              <input class="name" value={s.name} aria-label="The name of {s.name}" spellcheck="false" onchange={(e) => rename(s.name, e.currentTarget)} />
+              <input
+                class="name"
+                value={s.name}
+                aria-label="The name of {s.name}"
+                spellcheck="false"
+                onchange={(e) => rename(s.name, e.currentTarget)}
+              />
             {/if}
-            <button onclick={() => then(() => app.setUnits(s.name))} disabled={busy} aria-label={s.own ? `Show ${s.name}` : undefined} aria-pressed={app.settings.units === s.name}>{s.own ? 'Show' : s.label}</button>
+            <button
+              onclick={() => then(() => app.setUnits(s.name))}
+              disabled={busy}
+              aria-label={s.own ? `Show ${s.name}` : undefined}
+              aria-pressed={app.settings.units === s.name}
+            >
+              {s.own ? 'Show' : s.label}
+            </button>
             {#if s.own}
-              <button class="remove" disabled={busy} aria-label="Remove {s.name}" onclick={() => then(() => app.removeUnitSet(s.name))}>Remove</button>
+              <button
+                class="remove"
+                disabled={busy}
+                aria-label="Remove {s.name}"
+                onclick={() => then(() => app.removeUnitSet(s.name))}
+              >
+                Remove
+              </button>
             {/if}
           </th>
         {/each}
@@ -55,9 +76,18 @@
           {#each sets as s (s.name)}
             <td class:on={app.settings.units === s.name}>
               {#if s.own}
-                <select value={s.units[q.key]} disabled={busy} aria-label="{s.name}: {q.label}"
-                  onchange={(e) => { const u = e.currentTarget.value; then(() => app.setUnitOf(s.name, q.key, u)); }}>
-                  {#each choices(q.key, s.units[q.key]) as u (u)}<option value={u}>{u === '' ? '1' : displayUnit(u)}</option>{/each}
+                <select
+                  value={s.units[q.key]}
+                  disabled={busy}
+                  aria-label="{s.name}: {q.label}"
+                  onchange={(e) => {
+                    const u = e.currentTarget.value;
+                    then(() => app.setUnitOf(s.name, q.key, u));
+                  }}
+                >
+                  {#each choices(q.key, s.units[q.key]) as u (u)}<option value={u}>
+                      {u === '' ? '1' : displayUnit(u)}
+                    </option>{/each}
                 </select>
               {:else}
                 {s.units[q.key] === '' ? '1' : displayUnit(s.units[q.key])}
@@ -69,20 +99,59 @@
     </tbody>
   </table>
   {#if why}<p class="why" role="alert">{why}</p>{/if}
-  <p><button disabled={busy} onclick={() => then(() => app.addUnitSet(app.settings.units))}>New unit set from the one shown</button></p>
-  <p class="secondary">The unit set shown everywhere: the toolbar's, and the status bar's. The file keeps what was typed.</p>
+  <p>
+    <button disabled={busy} onclick={() => then(() => app.addUnitSet(app.settings.units))}>
+      New unit set from the one shown
+    </button>
+  </p>
+  <p class="secondary">
+    The unit set shown everywhere: the toolbar's, and the status bar's. The file keeps what was typed.
+  </p>
 </div>
 
 <style>
-  .page { overflow: auto; padding: var(--s4) var(--s6); }
-  table { border-collapse: collapse; }
-  th, td { height: var(--row); padding: 0 var(--s3); text-align: left; border-bottom: var(--line) solid var(--rule); white-space: nowrap; }
-  th { font-weight: 500; background: var(--bg-chrome); }
-  th button { padding: 0 var(--s1); height: var(--row); font-weight: 500; }
-  th .remove { font-weight: 400; color: var(--text-2); }
-  .name { width: var(--field); font-weight: 500; }
-  td select { min-width: calc(0.75 * var(--field)); }
-  .on { background: var(--accent-bg); }
-  p { margin-top: var(--s3); }
-  .why { color: var(--error); }
+  .page {
+    overflow: auto;
+    padding: var(--s4) var(--s6);
+  }
+  table {
+    border-collapse: collapse;
+  }
+  th,
+  td {
+    height: var(--row);
+    padding: 0 var(--s3);
+    text-align: left;
+    border-bottom: var(--line) solid var(--rule);
+    white-space: nowrap;
+  }
+  th {
+    font-weight: 500;
+    background: var(--bg-chrome);
+  }
+  th button {
+    padding: 0 var(--s1);
+    height: var(--row);
+    font-weight: 500;
+  }
+  th .remove {
+    font-weight: 400;
+    color: var(--text-2);
+  }
+  .name {
+    width: var(--field);
+    font-weight: 500;
+  }
+  td select {
+    min-width: calc(0.75 * var(--field));
+  }
+  .on {
+    background: var(--accent-bg);
+  }
+  p {
+    margin-top: var(--s3);
+  }
+  .why {
+    color: var(--error);
+  }
 </style>

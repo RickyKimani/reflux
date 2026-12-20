@@ -2,7 +2,20 @@
 // the shell are behind it; the components read it and call its commands.
 
 import { addRecent, defaults, parse, samePath, storageKey, type Settings } from './lib/settings';
-import { activeTab, close, closeEvery, keyOf, newArea, open as openTab, rename, split, uris, type Area, type DocKind, type Tab } from './lib/area';
+import {
+  activeTab,
+  close,
+  closeEvery,
+  keyOf,
+  newArea,
+  open as openTab,
+  rename,
+  split,
+  uris,
+  type Area,
+  type DocKind,
+  type Tab,
+} from './lib/area';
 import { judge, modelName, newDoc, newFlowsheet, unsaved, windowTitle, type Doc, keepOutline } from './lib/documents';
 import type { Diagnostic, DocumentSymbol } from './lib/lsp';
 import { fromDiagnostics, fromReport, sorted, step, type Problem, type Severity } from './lib/problems';
@@ -118,26 +131,35 @@ export class App {
   // --- start -------------------------------------------------------------
 
   async start(query: URLSearchParams): Promise<void> {
-    this.service = new Service(this.shell, serviceOption(this.settings.units, this.settings.unitSets), () => this.docs.map((d) => ({ uri: d.uri, text: d.text, version: d.version })), {
-      state: (s, why) => {
-        this.serviceState = s;
-        if (s === 'ready') {
-          this.version = this.service.version;
-          this.unitChoices = this.service.unitChoices;
-          for (const d of this.docs) this.refresh(d.uri);
-          this.host?.restarted();
-        }
-        void why;
+    this.service = new Service(
+      this.shell,
+      serviceOption(this.settings.units, this.settings.unitSets),
+      () => this.docs.map((d) => ({ uri: d.uri, text: d.text, version: d.version })),
+      {
+        state: (s, why) => {
+          this.serviceState = s;
+          if (s === 'ready') {
+            this.version = this.service.version;
+            this.unitChoices = this.service.unitChoices;
+            for (const d of this.docs) this.refresh(d.uri);
+            this.host?.restarted();
+          }
+          void why;
+        },
+        message: (severity, text) => this.note(severity, text),
+        diagnostics: (p) => this.diagnostics(p as { uri: string; version?: number; diagnostics: Diagnostic[] }),
       },
-      message: (severity, text) => this.note(severity, text),
-      diagnostics: (p) => this.diagnostics(p as { uri: string; version?: number; diagnostics: Diagnostic[] }),
-    });
-    this.shell.guardClose(() => this.docs.some(unsaved), () => this.closeAll());
+    );
+    this.shell.guardClose(
+      () => this.docs.some(unsaved),
+      () => this.closeAll(),
+    );
     const handoff = query.get('handoff');
     const path = query.get('open');
     if (handoff) this.takeHandoff(handoff);
     else if (path) await this.openPath(path);
-    if (this.area.groups.every((g) => g.tabs.length === 0)) this.area = openTab(this.area, { kind: 'start', uri: null });
+    if (this.area.groups.every((g) => g.tabs.length === 0))
+      this.area = openTab(this.area, { kind: 'start', uri: null });
     await this.service.start().catch((e: unknown) => this.note('error', `The service didn't start: ${String(e)}`));
     this.title();
   }
@@ -179,13 +201,19 @@ export class App {
    * text edits on this version of the text, applied as one change. The
    * answer's notes, or why it was refused, nothing changed.
    */
-  async editText(uri: string, operations: Operation[]): Promise<{ ok: true; notes: string[] } | { ok: false; why: string }> {
+  async editText(
+    uri: string,
+    operations: Operation[],
+  ): Promise<{ ok: true; notes: string[] } | { ok: false; why: string }> {
     const d = this.doc(uri);
     if (!d) return { ok: false, why: 'The document is closed.' };
     const version = d.version;
     const text = d.text;
     try {
-      const r = await this.service.request<{ edits: TextEdit[]; notes?: string[] }>('reflux/edit', { textDocument: { uri, version }, operations }).result;
+      const r = await this.service.request<{ edits: TextEdit[]; notes?: string[] }>('reflux/edit', {
+        textDocument: { uri, version },
+        operations,
+      }).result;
       // The text moved on while it was asked: the edits are for the old one.
       if (d.version !== version) return { ok: false, why: 'The text changed meanwhile: try again.' };
       this.change(uri, applyEdits(text, r.edits));
@@ -226,7 +254,10 @@ export class App {
   async addUnitSet(from: UnitSet): Promise<void> {
     if (this.serviceState !== 'ready') return;
     const name = freshName(this.settings.unitSets);
-    this.settings.unitSets = [...this.settings.unitSets, { name, units: { ...setNamed(from, this.settings.unitSets).units } }];
+    this.settings.unitSets = [
+      ...this.settings.unitSets,
+      { name, units: { ...setNamed(from, this.settings.unitSets).units } },
+    ];
     await this.setUnits(name);
   }
 
@@ -245,7 +276,9 @@ export class App {
   /** A quantity's unit in a set of the user's: the service starts again if it's the one shown. */
   async setUnitOf(set: string, q: Quantity, unit: string): Promise<void> {
     if (this.serviceState !== 'ready') return;
-    this.settings.unitSets = this.settings.unitSets.map((s) => (s.name === set ? { ...s, units: { ...s.units, [q]: unit } } : s));
+    this.settings.unitSets = this.settings.unitSets.map((s) =>
+      s.name === set ? { ...s, units: { ...s.units, [q]: unit } } : s,
+    );
     this.save();
     if (this.settings.units === set) {
       this.solved = null;
@@ -281,7 +314,9 @@ export class App {
   private add(d: Doc): void {
     this.docs.push(d);
     this.host?.opened(d.uri, d.text);
-    this.service.notify('textDocument/didOpen', { textDocument: { uri: d.uri, languageId: 'toml', version: d.version, text: d.text } });
+    this.service.notify('textDocument/didOpen', {
+      textDocument: { uri: d.uri, languageId: 'toml', version: d.version, text: d.text },
+    });
   }
 
   async newFlowsheet(): Promise<void> {
@@ -338,7 +373,10 @@ export class App {
     d.text = text;
     d.version++;
     if (d.solve) d.solve.stale = true;
-    this.service.notify('textDocument/didChange', { textDocument: { uri, version: d.version }, contentChanges: [{ text }] });
+    this.service.notify('textDocument/didChange', {
+      textDocument: { uri, version: d.version },
+      contentChanges: [{ text }],
+    });
     this.title();
   }
 
@@ -368,7 +406,9 @@ export class App {
       d.path = path;
       d.name = baseName(path);
       d.version = 1;
-      this.service.notify('textDocument/didOpen', { textDocument: { uri, languageId: 'toml', version: 1, text: d.text } });
+      this.service.notify('textDocument/didOpen', {
+        textDocument: { uri, languageId: 'toml', version: 1, text: d.text },
+      });
       this.area = rename(this.area, old, uri);
       this.host?.renamed(old, uri);
       if (this.selected?.uri === old) this.selected = { ...this.selected, uri };
@@ -381,7 +421,11 @@ export class App {
   /** Whether a document may go: saved, or its changes saved or let go. */
   private async mayClose(d: Doc): Promise<boolean> {
     if (!unsaved(d)) return true;
-    const a = await this.shell.ask(`${d.name} has unsaved changes.`, { yes: 'Save', no: "Don't save", cancel: 'Cancel' });
+    const a = await this.shell.ask(`${d.name} has unsaved changes.`, {
+      yes: 'Save',
+      no: "Don't save",
+      cancel: 'Cancel',
+    });
     if (a === 'cancel') return false;
     if (a === 'yes') return this.saveDoc(d);
     return true;
@@ -391,7 +435,11 @@ export class App {
     const t = this.area.groups.find((g) => g.id === group)?.tabs[index];
     if (!t) return;
     const d = this.doc(t.uri);
-    const elsewhere = d ? this.area.groups.some((g) => g.tabs.some((x, i) => x.uri === d.uri && x.kind === 'text' && !(g.id === group && i === index))) : false;
+    const elsewhere = d
+      ? this.area.groups.some((g) =>
+          g.tabs.some((x, i) => x.uri === d.uri && x.kind === 'text' && !(g.id === group && i === index)),
+        )
+      : false;
     if (d && t.kind === 'text' && !elsewhere) {
       if (!(await this.mayClose(d))) return;
       this.forget(d);
@@ -458,11 +506,15 @@ export class App {
     const d = this.doc(t?.uri ?? null);
     if (!t || !d) return;
     const key = `reflux.handoff.${Date.now().toString(36)}${Math.floor(Math.random() * 1e9).toString(36)}`;
-    this.storage.setItem(key, JSON.stringify({ path: d.path, name: d.name, text: d.text, saved: d.saved, modified: d.modified }));
+    this.storage.setItem(
+      key,
+      JSON.stringify({ path: d.path, name: d.name, text: d.text, saved: d.saved, modified: d.modified }),
+    );
     await this.shell.openWindow(`handoff=${encodeURIComponent(key)}`);
     this.forget(d);
     this.area = closeEvery(this.area, (x) => x.uri === d.uri);
-    if (this.area.groups.every((g) => g.tabs.length === 0)) this.area = openTab(this.area, { kind: 'start', uri: null });
+    if (this.area.groups.every((g) => g.tabs.length === 0))
+      this.area = openTab(this.area, { kind: 'start', uri: null });
     this.title();
   }
 
@@ -470,7 +522,13 @@ export class App {
     const raw = this.storage.getItem(key);
     this.storage.removeItem(key);
     if (!raw) return;
-    const h = JSON.parse(raw) as { path: string | null; name: string; text: string; saved: string; modified: number | null };
+    const h = JSON.parse(raw) as {
+      path: string | null;
+      name: string;
+      text: string;
+      saved: string;
+      modified: number | null;
+    };
     const uri = h.path ? uriOf(h.path) : untitledUri(++this.untitled);
     const d = newDoc(uri, h.path, h.name, h.text, h.modified);
     d.saved = h.saved;
@@ -507,7 +565,10 @@ export class App {
     try {
       const [outline, model] = await Promise.all([
         this.service.request<DocumentSymbol[]>('textDocument/documentSymbol', { textDocument: { uri } }).result,
-        this.service.request<{ model: { equation?: string; liquid?: string; vapour?: string } | null }>('reflux/model', { textDocument: { uri } }).result,
+        this.service.request<{ model: { equation?: string; liquid?: string; vapour?: string } | null }>(
+          'reflux/model',
+          { textDocument: { uri } },
+        ).result,
       ]);
       const now = this.doc(uri);
       if (!now || now.version !== version) return;
@@ -528,7 +589,14 @@ export class App {
 
   tree(d: Doc | undefined = this.current): TreeNode[] {
     if (!d) return [];
-    return buildTree({ text: d.outlineText, outline: d.outline, diagnostics: d.diagnostics, solve: d.solve, units: this.settings.units, model: d.model });
+    return buildTree({
+      text: d.outlineText,
+      outline: d.outline,
+      diagnostics: d.diagnostics,
+      solve: d.solve,
+      units: this.settings.units,
+      model: d.model,
+    });
   }
 
   /** Every problem, in the order F8 takes them. */
@@ -545,7 +613,13 @@ export class App {
         out.push(...fromReport(d.uri, this.lastReport, (name) => lineOfUnit(tree, name)));
       }
     }
-    return [...sorted(out, this.docs.map((d) => d.uri)), ...this.notes];
+    return [
+      ...sorted(
+        out,
+        this.docs.map((d) => d.uri),
+      ),
+      ...this.notes,
+    ];
   }
 
   private lastReport: Report | null = null;
@@ -562,7 +636,13 @@ export class App {
   /** F8 and Shift+F8: the next problem, shown in the text and selected in the tree. */
   goToProblem(dir: 1 | -1): void {
     const list = this.problems.filter((p) => p.uri !== '');
-    const i = step(list, this.lastProblem, this.cursor, dir, this.docs.map((d) => d.uri));
+    const i = step(
+      list,
+      this.lastProblem,
+      this.cursor,
+      dir,
+      this.docs.map((d) => d.uri),
+    );
     const p = list[i];
     if (!p) return;
     this.lastProblem = p;
@@ -596,7 +676,8 @@ export class App {
     if ('line' in t) {
       this.show({ kind: 'text', uri: d.uri });
       this.revealAt(d.uri, t.line, 0);
-    } else if (t.doc === 'components' || t.doc === 'models' || t.doc === 'reactions') this.show({ kind: t.doc, uri: d.uri });
+    } else if (t.doc === 'components' || t.doc === 'models' || t.doc === 'reactions')
+      this.show({ kind: t.doc, uri: d.uri });
     else if (t.doc === 'units') this.show({ kind: 'units', uri: null });
     else if (t.doc === 'diagram') this.show({ kind: 'text', uri: d.uri });
     else this.show({ kind: 'settings', uri: null });
@@ -616,14 +697,22 @@ export class App {
     if (!d || this.run) return;
     const started = performance.now();
     const history: Solved['history'] = [];
-    const req = this.service.request<{ report: Report; tables: ResultTable[] }>('reflux/solve', { textDocument: { uri: d.uri } }, (p) => {
-      if (p.kind === 'pass' && this.run) {
-        this.run.passes++;
-        const tears = (p.tears as number[]) ?? [];
-        const specs = (p.specs as number[]) ?? [];
-        history.push({ block: p.block as number, number: p.number as number, residual: Math.max(0, ...tears.map(Math.abs), ...specs.map(Math.abs)) });
-      }
-    });
+    const req = this.service.request<{ report: Report; tables: ResultTable[] }>(
+      'reflux/solve',
+      { textDocument: { uri: d.uri } },
+      (p) => {
+        if (p.kind === 'pass' && this.run) {
+          this.run.passes++;
+          const tears = (p.tears as number[]) ?? [];
+          const specs = (p.specs as number[]) ?? [];
+          history.push({
+            block: p.block as number,
+            number: p.number as number,
+            residual: Math.max(0, ...tears.map(Math.abs), ...specs.map(Math.abs)),
+          });
+        }
+      },
+    );
     this.run = { uri: d.uri, started, passes: 0, cancel: () => req.cancel() };
     const version = d.version;
     let report: Report | null;
@@ -639,7 +728,8 @@ export class App {
     } catch (e) {
       if (e instanceof RpcError && e.code === requestCancelled) status = 'cancelled';
       message = e instanceof Error ? e.message : String(e);
-      const data = e instanceof RpcError ? (e.data as { report?: Report; tables?: ResultTable[] } | undefined) : undefined;
+      const data =
+        e instanceof RpcError ? (e.data as { report?: Report; tables?: ResultTable[] } | undefined) : undefined;
       report = data?.report ?? null;
       tables = data?.tables ?? [];
     }
@@ -649,7 +739,14 @@ export class App {
     const now = this.doc(d.uri);
     this.lastReport = report;
     this.solved = {
-      uri: d.uri, ms, status, message, method: report?.solver?.method ?? '', passes, tables, history,
+      uri: d.uri,
+      ms,
+      status,
+      message,
+      method: report?.solver?.method ?? '',
+      passes,
+      tables,
+      history,
       balance: report?.balance ? Math.abs(report.balance.energy) : null,
     };
     if (now) {
@@ -675,38 +772,238 @@ export class App {
   readonly commands: Command[] = [
     { id: 'file.new', title: 'New flowsheet', menu: 'File', group: 0, key: 'Ctrl+N', run: () => this.newFlowsheet() },
     { id: 'file.open', title: 'Open…', menu: 'File', group: 0, key: 'Ctrl+O', run: () => this.openDialog() },
-    { id: 'file.start', title: 'Start page', menu: 'File', group: 0, run: () => this.show({ kind: 'start', uri: null }) },
-    { id: 'file.save', title: 'Save', menu: 'File', group: 1, key: 'Ctrl+S', run: () => void this.saveDoc(), enabled: () => !!this.current },
-    { id: 'file.saveAs', title: 'Save as…', menu: 'File', group: 1, key: 'Ctrl+Shift+S', run: () => void this.saveDoc(this.current, true), enabled: () => !!this.current },
-    { id: 'file.close', title: 'Close tab', menu: 'File', group: 2, key: 'Ctrl+W', run: () => this.closeActive(), enabled: () => !!activeTab(this.area) },
-    { id: 'file.newWindow', title: 'New window', menu: 'File', group: 2, key: 'Ctrl+Shift+N', run: () => this.newWindow() },
-    { id: 'file.settings', title: 'Settings', menu: 'File', group: 3, key: 'Ctrl+,', run: () => this.show({ kind: 'settings', uri: null }) },
+    {
+      id: 'file.start',
+      title: 'Start page',
+      menu: 'File',
+      group: 0,
+      run: () => this.show({ kind: 'start', uri: null }),
+    },
+    {
+      id: 'file.save',
+      title: 'Save',
+      menu: 'File',
+      group: 1,
+      key: 'Ctrl+S',
+      run: () => void this.saveDoc(),
+      enabled: () => !!this.current,
+    },
+    {
+      id: 'file.saveAs',
+      title: 'Save as…',
+      menu: 'File',
+      group: 1,
+      key: 'Ctrl+Shift+S',
+      run: () => void this.saveDoc(this.current, true),
+      enabled: () => !!this.current,
+    },
+    {
+      id: 'file.close',
+      title: 'Close tab',
+      menu: 'File',
+      group: 2,
+      key: 'Ctrl+W',
+      run: () => this.closeActive(),
+      enabled: () => !!activeTab(this.area),
+    },
+    {
+      id: 'file.newWindow',
+      title: 'New window',
+      menu: 'File',
+      group: 2,
+      key: 'Ctrl+Shift+N',
+      run: () => this.newWindow(),
+    },
+    {
+      id: 'file.settings',
+      title: 'Settings',
+      menu: 'File',
+      group: 3,
+      key: 'Ctrl+,',
+      run: () => this.show({ kind: 'settings', uri: null }),
+    },
     { id: 'edit.undo', title: 'Undo', menu: 'Edit', group: 0, key: 'Ctrl+Z', run: () => this.undo(false) },
     { id: 'edit.redo', title: 'Redo', menu: 'Edit', group: 0, key: 'Ctrl+Y', run: () => this.undo(true) },
-    { id: 'edit.anything', title: 'Go to anything', menu: 'Edit', group: 1, key: 'Ctrl+P', run: () => this.openOverlay('anything') },
-    { id: 'edit.commands', title: 'Commands', menu: 'Edit', group: 1, key: 'Ctrl+Shift+P', run: () => this.openOverlay('commands') },
-    { id: 'view.text', title: 'Text', menu: 'View', group: 0, run: () => this.showCurrent('text'), enabled: () => !!this.current },
-    { id: 'view.split', title: 'Split right', menu: 'View', group: 1, key: 'Ctrl+\\', run: () => void (this.area = split(this.area, this.area.focus)), enabled: () => !!activeTab(this.area) },
-    { id: 'view.window', title: 'Move to new window', menu: 'View', group: 1, run: () => this.moveToWindow(), enabled: () => !!this.active },
-    { id: 'view.nextTab', title: 'Next tab', menu: 'View', group: 1, key: 'Ctrl+PageDown', run: () => this.cycleTab(1) },
-    { id: 'view.prevTab', title: 'Previous tab', menu: 'View', group: 1, key: 'Ctrl+PageUp', run: () => this.cycleTab(-1) },
-    { id: 'view.messages', title: 'Messages', menu: 'View', group: 2, key: 'Ctrl+Shift+M', run: () => void (this.results = 'messages') },
+    {
+      id: 'edit.anything',
+      title: 'Go to anything',
+      menu: 'Edit',
+      group: 1,
+      key: 'Ctrl+P',
+      run: () => this.openOverlay('anything'),
+    },
+    {
+      id: 'edit.commands',
+      title: 'Commands',
+      menu: 'Edit',
+      group: 1,
+      key: 'Ctrl+Shift+P',
+      run: () => this.openOverlay('commands'),
+    },
+    {
+      id: 'view.text',
+      title: 'Text',
+      menu: 'View',
+      group: 0,
+      run: () => this.showCurrent('text'),
+      enabled: () => !!this.current,
+    },
+    {
+      id: 'view.split',
+      title: 'Split right',
+      menu: 'View',
+      group: 1,
+      key: 'Ctrl+\\',
+      run: () => void (this.area = split(this.area, this.area.focus)),
+      enabled: () => !!activeTab(this.area),
+    },
+    {
+      id: 'view.window',
+      title: 'Move to new window',
+      menu: 'View',
+      group: 1,
+      run: () => this.moveToWindow(),
+      enabled: () => !!this.active,
+    },
+    {
+      id: 'view.nextTab',
+      title: 'Next tab',
+      menu: 'View',
+      group: 1,
+      key: 'Ctrl+PageDown',
+      run: () => this.cycleTab(1),
+    },
+    {
+      id: 'view.prevTab',
+      title: 'Previous tab',
+      menu: 'View',
+      group: 1,
+      key: 'Ctrl+PageUp',
+      run: () => this.cycleTab(-1),
+    },
+    {
+      id: 'view.messages',
+      title: 'Messages',
+      menu: 'View',
+      group: 2,
+      key: 'Ctrl+Shift+M',
+      run: () => void (this.results = 'messages'),
+    },
     { id: 'view.streams', title: 'Streams', menu: 'View', group: 2, run: () => void (this.results = 'streams') },
-    { id: 'view.convergence', title: 'Convergence', menu: 'View', group: 2, run: () => void (this.results = 'convergence') },
-    { id: 'view.dark', title: 'Dark theme', menu: 'View', group: 3, run: () => this.setTheme(this.settings.theme === 'dark' ? 'light' : 'dark'), checked: () => this.settings.theme === 'dark' },
-    { id: 'flowsheet.next', title: 'Next problem', menu: 'Flowsheet', group: 0, key: 'F8', run: () => this.goToProblem(1) },
-    { id: 'flowsheet.prev', title: 'Previous problem', menu: 'Flowsheet', group: 0, key: 'Shift+F8', run: () => this.goToProblem(-1) },
-    { id: 'basis.components', title: 'Components', menu: 'Basis', group: 0, run: () => this.chooseRow('basis.components'), enabled: () => !!this.current },
-    { id: 'basis.models', title: 'Models', menu: 'Basis', group: 0, run: () => this.chooseRow('basis.models'), enabled: () => !!this.current },
-    { id: 'basis.reactions', title: 'Reactions', menu: 'Basis', group: 0, run: () => this.chooseRow('basis.reactions'), enabled: () => !!this.current },
-    { id: 'basis.units', title: 'Units of measure', menu: 'Basis', group: 0, run: () => this.show({ kind: 'units', uri: null }) },
-    { id: 'run.solve', title: 'Solve', menu: 'Run', group: 0, key: 'F5', run: () => this.solve(), enabled: () => !!this.current && !this.run },
-    { id: 'run.stop', title: 'Stop', menu: 'Run', group: 0, key: 'Shift+F5', run: () => this.stop(), enabled: () => !!this.run },
-    { id: 'run.auto', title: 'Auto-solve', menu: 'Run', group: 0, run: () => this.toggleAuto(), checked: () => this.settings.autoSolve },
+    {
+      id: 'view.convergence',
+      title: 'Convergence',
+      menu: 'View',
+      group: 2,
+      run: () => void (this.results = 'convergence'),
+    },
+    {
+      id: 'view.dark',
+      title: 'Dark theme',
+      menu: 'View',
+      group: 3,
+      run: () => this.setTheme(this.settings.theme === 'dark' ? 'light' : 'dark'),
+      checked: () => this.settings.theme === 'dark',
+    },
+    {
+      id: 'flowsheet.next',
+      title: 'Next problem',
+      menu: 'Flowsheet',
+      group: 0,
+      key: 'F8',
+      run: () => this.goToProblem(1),
+    },
+    {
+      id: 'flowsheet.prev',
+      title: 'Previous problem',
+      menu: 'Flowsheet',
+      group: 0,
+      key: 'Shift+F8',
+      run: () => this.goToProblem(-1),
+    },
+    {
+      id: 'basis.components',
+      title: 'Components',
+      menu: 'Basis',
+      group: 0,
+      run: () => this.chooseRow('basis.components'),
+      enabled: () => !!this.current,
+    },
+    {
+      id: 'basis.models',
+      title: 'Models',
+      menu: 'Basis',
+      group: 0,
+      run: () => this.chooseRow('basis.models'),
+      enabled: () => !!this.current,
+    },
+    {
+      id: 'basis.reactions',
+      title: 'Reactions',
+      menu: 'Basis',
+      group: 0,
+      run: () => this.chooseRow('basis.reactions'),
+      enabled: () => !!this.current,
+    },
+    {
+      id: 'basis.units',
+      title: 'Units of measure',
+      menu: 'Basis',
+      group: 0,
+      run: () => this.show({ kind: 'units', uri: null }),
+    },
+    {
+      id: 'run.solve',
+      title: 'Solve',
+      menu: 'Run',
+      group: 0,
+      key: 'F5',
+      run: () => this.solve(),
+      enabled: () => !!this.current && !this.run,
+    },
+    {
+      id: 'run.stop',
+      title: 'Stop',
+      menu: 'Run',
+      group: 0,
+      key: 'Shift+F5',
+      run: () => this.stop(),
+      enabled: () => !!this.run,
+    },
+    {
+      id: 'run.auto',
+      title: 'Auto-solve',
+      menu: 'Run',
+      group: 0,
+      run: () => this.toggleAuto(),
+      checked: () => this.settings.autoSolve,
+    },
     { id: 'run.restart', title: 'Restart the service', menu: 'Run', group: 1, run: () => this.service.restart() },
-    { id: 'tools.settings', title: 'Settings', menu: 'Tools', group: 0, run: () => this.show({ kind: 'settings', uri: null }) },
-    { id: 'help.commands', title: 'Keyboard shortcuts', menu: 'Help', group: 0, run: () => this.openOverlay('commands') },
-    { id: 'help.about', title: 'About reflux', menu: 'Help', group: 0, run: () => this.note('info', `reflux ${this.version || '(the service is starting)'}: an open-source steady-state process simulator.`) },
+    {
+      id: 'tools.settings',
+      title: 'Settings',
+      menu: 'Tools',
+      group: 0,
+      run: () => this.show({ kind: 'settings', uri: null }),
+    },
+    {
+      id: 'help.commands',
+      title: 'Keyboard shortcuts',
+      menu: 'Help',
+      group: 0,
+      run: () => this.openOverlay('commands'),
+    },
+    {
+      id: 'help.about',
+      title: 'About reflux',
+      menu: 'Help',
+      group: 0,
+      run: () =>
+        this.note(
+          'info',
+          `reflux ${this.version || '(the service is starting)'}: an open-source steady-state process simulator.`,
+        ),
+    },
   ];
 
   command(id: string): Command | undefined {
@@ -753,7 +1050,11 @@ export class App {
    */
   undo(redo: boolean): void {
     const el = typeof document === 'undefined' ? null : document.activeElement;
-    const field = !!el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || (el.tagName === 'TEXTAREA' && !el.closest('.monaco-editor')));
+    const field =
+      !!el &&
+      (el.tagName === 'INPUT' ||
+        el.tagName === 'SELECT' ||
+        (el.tagName === 'TEXTAREA' && !el.closest('.monaco-editor')));
     if (field) {
       document.execCommand(redo ? 'redo' : 'undo');
       return;
@@ -772,7 +1073,12 @@ export class App {
   private cycleTab(dir: 1 | -1): void {
     const g = this.area.groups.find((x) => x.id === this.area.focus);
     if (!g || g.tabs.length === 0) return;
-    this.area = { ...this.area, groups: this.area.groups.map((x) => (x === g ? { ...g, active: (g.active + dir + g.tabs.length) % g.tabs.length } : x)) };
+    this.area = {
+      ...this.area,
+      groups: this.area.groups.map((x) =>
+        x === g ? { ...g, active: (g.active + dir + g.tabs.length) % g.tabs.length } : x,
+      ),
+    };
     this.title();
   }
 
@@ -796,20 +1102,49 @@ export class App {
     const out: { label: string; detail: string; kind: string; run(): void }[] = [];
     const walk = (nodes: TreeNode[], path: string[]) => {
       for (const n of nodes) {
-        if (path.length > 0) out.push({ label: n.label, detail: [...path, n.detail].filter(Boolean).join(' › '), kind: kindOf(n), run: () => this.choose(n) });
+        if (path.length > 0)
+          out.push({
+            label: n.label,
+            detail: [...path, n.detail].filter(Boolean).join(' › '),
+            kind: kindOf(n),
+            run: () => this.choose(n),
+          });
         walk(n.children, [...path, n.label]);
       }
     };
     walk(this.tree(), []);
-    for (const p of this.settings.recent) out.push({ label: baseName(p), detail: p, kind: 'file', run: () => void this.openPath(p) });
-    for (const c of this.commands) out.push({ label: c.title, detail: [c.menu, c.key].filter(Boolean).join(' · '), kind: 'command', run: () => void this.runCommand(c) });
+    for (const p of this.settings.recent)
+      out.push({ label: baseName(p), detail: p, kind: 'file', run: () => void this.openPath(p) });
+    for (const c of this.commands)
+      out.push({
+        label: c.title,
+        detail: [c.menu, c.key].filter(Boolean).join(' · '),
+        kind: 'command',
+        run: () => void this.runCommand(c),
+      });
     return out;
   }
 }
 
 function kindOf(n: TreeNode): string {
   const top = n.id.split('.')[0] ?? '';
-  return ({ unit: 'unit', stream: 'stream', feed: 'feed', reaction: 'reaction', site: 'reaction', study: 'study', optimize: 'study', fit: 'study', spec: 'spec', model: 'model', components: 'basis' } as Record<string, string>)[top] ?? 'section';
+  return (
+    (
+      {
+        unit: 'unit',
+        stream: 'stream',
+        feed: 'feed',
+        reaction: 'reaction',
+        site: 'reaction',
+        study: 'study',
+        optimize: 'study',
+        fit: 'study',
+        spec: 'spec',
+        model: 'model',
+        components: 'basis',
+      } as Record<string, string>
+    )[top] ?? 'section'
+  );
 }
 
 function lineOfUnit(tree: TreeNode[], name: string): number | null {

@@ -73,10 +73,25 @@ describe("the editor's one replacement", () => {
     // Each surrogate range's ends among them: U+10000 (D800 DC00), U+103FF
     // (D800 DFFF), U+10FC00 (DBFF DC00) and U+10FFFF (DBFF DFFF); and two
     // above the surrogates, U+E000 and U+FFFD, no halves of anything.
-    const alphabet = ['a', 'b', '\n', ' ', '𝛼', '𝛽', '"', '\u{10000}', '\u{103FF}', '\u{10FC00}', '\u{10FFFF}', '\uE000', '\uFFFD'];
+    const alphabet = [
+      'a',
+      'b',
+      '\n',
+      ' ',
+      '𝛼',
+      '𝛽',
+      '"',
+      '\u{10000}',
+      '\u{103FF}',
+      '\u{10FC00}',
+      '\u{10FFFF}',
+      '\uE000',
+      '\uFFFD',
+    ];
     let seed = 7;
     const next = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
-    const word = () => Array.from({ length: Math.floor(next() * 12) }, () => alphabet[Math.floor(next() * alphabet.length)]).join('');
+    const word = () =>
+      Array.from({ length: Math.floor(next() * 12) }, () => alphabet[Math.floor(next() * alphabet.length)]).join('');
     for (let i = 0; i < 2000; i++) {
       const a = word();
       const b = word();
@@ -84,7 +99,8 @@ describe("the editor's one replacement", () => {
       const r = minimalEdit(a, b);
       if (r) {
         // No lone half of a pair at either edge.
-        const cut = (s: string, k: number) => k > 0 && k < s.length && /[\ud800-\udbff]/.test(s[k - 1] ?? '') && /[\udc00-\udfff]/.test(s[k] ?? '');
+        const cut = (s: string, k: number) =>
+          k > 0 && k < s.length && /[\ud800-\udbff]/.test(s[k - 1] ?? '') && /[\udc00-\udfff]/.test(s[k] ?? '');
         expect(cut(a, r.start) || cut(a, r.end), JSON.stringify([a, b])).toBe(false);
       }
       expect(r, JSON.stringify([a, b])).toEqual(byCodePoints(a, b));
@@ -108,6 +124,16 @@ describe('a colour', () => {
     expect(hexColour('#12')).toBeNull();
     expect(hexColour('')).toBeNull();
     // Whole: nothing before or after.
-    for (const s of ['x#abc', '#abcx', 'x#aabbcc', '#aabbccx', '#aabbccddx', 'xrgb(1, 2, 3)', 'rgb(1, 2, 3)x', 'rgb(1, 2, 3, 0.5)x']) expect(hexColour(s), s).toBeNull();
+    for (const s of [
+      'x#abc',
+      '#abcx',
+      'x#aabbcc',
+      '#aabbccx',
+      '#aabbccddx',
+      'xrgb(1, 2, 3)',
+      'rgb(1, 2, 3)x',
+      'rgb(1, 2, 3, 0.5)x',
+    ])
+      expect(hexColour(s), s).toBeNull();
   });
 });

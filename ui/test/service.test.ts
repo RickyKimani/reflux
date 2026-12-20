@@ -36,20 +36,24 @@ class FakeShell {
         const m = JSON.parse(line) as { id?: number; method: string; params: unknown };
         mine.push(m);
         // An anonymous service gives no version, no token legend and no unit choices.
-        const info = this.anonymous ? { capabilities: {} } : {
-          capabilities: { semanticTokensProvider: { legend: { tokenTypes: ['unitOfMeasure'], tokenModifiers: ['reading'] } } },
-          serverInfo: { name: 'reflux', version: '0.10.0' },
-          reflux: { units: {}, unitChoices: { temperature: ['K', 'R'] } },
-        };
+        const info = this.anonymous
+          ? { capabilities: {} }
+          : {
+              capabilities: {
+                semanticTokensProvider: { legend: { tokenTypes: ['unitOfMeasure'], tokenModifiers: ['reading'] } },
+              },
+              serverInfo: { name: 'reflux', version: '0.10.0' },
+              reflux: { units: {}, unitChoices: { temperature: ['K', 'R'] } },
+            };
         const answer = () => h.line(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: info }));
         if (m.method === 'initialize') {
           if (this.slow) setTimeout(answer, 5);
           else answer();
-        }
-        else if (m.method === 'shutdown') h.line(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: null }));
+        } else if (m.method === 'shutdown') h.line(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: null }));
         // A process ends a moment after it's told to, not at once.
-        else if (m.method === 'exit') { if (!this.hang) setTimeout(() => h.exit(0), 1); }
-        else if (m.method === 'echo') h.line(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: m.params }));
+        else if (m.method === 'exit') {
+          if (!this.hang) setTimeout(() => h.exit(0), 1);
+        } else if (m.method === 'echo') h.line(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: m.params }));
       },
       kill: async () => {
         this.kills++;
@@ -74,14 +78,20 @@ function make(opened: Opened[] = []) {
   const diagnostics: unknown[] = [];
   // A clock like Date.now's, far from 0, so a sum of times can't pass for a difference.
   let t = 1_800_000_000_000;
-  const svc = new Service(shell as unknown as Shell, 'SI', () => opened, {
-    state: (s, why) => {
-      states.push(s);
-      whys.push(why);
+  const svc = new Service(
+    shell as unknown as Shell,
+    'SI',
+    () => opened,
+    {
+      state: (s, why) => {
+        states.push(s);
+        whys.push(why);
+      },
+      message: (sev, text) => messages.push(`${sev}: ${text}`),
+      diagnostics: (p) => diagnostics.push(p),
     },
-    message: (sev, text) => messages.push(`${sev}: ${text}`),
-    diagnostics: (p) => diagnostics.push(p),
-  }, () => t);
+    () => t,
+  );
   svc.grace = 20;
   return { shell, svc, states, whys, messages, diagnostics, advance: (ms: number) => (t += ms) };
 }
@@ -94,15 +104,22 @@ describe('the service', () => {
     const h = shell.heard[0] ?? [];
     expect(h.map((m) => m.method)).toEqual(['initialize', 'initialized', 'textDocument/didOpen']);
     expect((h[0]?.params as { initializationOptions: unknown }).initializationOptions).toEqual({ units: 'SI' });
-    expect((h[2]?.params as { textDocument: unknown }).textDocument).toEqual({ uri: 'file:///a', languageId: 'toml', version: 3, text: 'x' });
+    expect((h[2]?.params as { textDocument: unknown }).textDocument).toEqual({
+      uri: 'file:///a',
+      languageId: 'toml',
+      version: 3,
+      text: 'x',
+    });
     expect(states).toEqual(['starting', 'ready']);
     expect(whys).toEqual(['', '']);
     expect(svc.version).toBe('0.10.0');
     expect(svc.legend).toEqual({ tokenTypes: ['unitOfMeasure'], tokenModifiers: ['reading'] });
     expect(svc.unitChoices).toEqual({ temperature: ['K', 'R'] });
-    expect((h[0]?.params as { capabilities: unknown }).capabilities).toEqual({ general: { positionEncodings: ['utf-16'] } });
+    expect((h[0]?.params as { capabilities: unknown }).capabilities).toEqual({
+      general: { positionEncodings: ['utf-16'] },
+    });
   });
-  it('is stopped, with no version, until started; a version it doesn\'t give is none', async () => {
+  it("is stopped, with no version, until started; a version it doesn't give is none", async () => {
     const { shell, svc } = make();
     expect(svc.state).toBe('stopped');
     expect(svc.version).toBe('');
@@ -123,7 +140,9 @@ describe('the service', () => {
     shell.h?.line(`[${'x'.repeat(200)}`);
     expect(diagnostics).toEqual([{ uri: 'file:///a', diagnostics: [] }]);
     expect(messages.slice(0, 4)).toEqual(['error: m1', 'warning: m2', 'info: m3', 'info: m4']);
-    expect(messages[4]).toMatch(/^warning: The service wrote a line that isn't a message \(.+\): panic: not json at all$/);
+    expect(messages[4]).toMatch(
+      /^warning: The service wrote a line that isn't a message \(.+\): panic: not json at all$/,
+    );
     expect(messages[5]).toMatch(new RegExp(`: \\[x{119}$`));
   });
   it('answers requests, starting first if need be', async () => {
@@ -148,7 +167,9 @@ describe('the service', () => {
     const e = (await waiting.result.catch((x: unknown) => x)) as RpcError;
     expect(e.code).toBe(serviceStopped);
     expect(e.message).toBe('The service stopped (exit 1): V panic: index out of range');
-    expect(messages).toEqual(['error: The service stopped (exit 1): V panic: index out of range. A new one was started, and your text is kept.']);
+    expect(messages).toEqual([
+      'error: The service stopped (exit 1): V panic: index out of range. A new one was started, and your text is kept.',
+    ]);
     await svc.start();
     expect(shell.started).toBe(2);
     expect(states).toEqual(['starting', 'ready', 'restarting', 'starting', 'ready']);
@@ -159,7 +180,9 @@ describe('the service', () => {
     const { shell, svc, messages } = make();
     await svc.start();
     shell.crash('one\n  two\nthree\nfour\n', null);
-    expect(messages).toEqual(['error: The service stopped: two three four. A new one was started, and your text is kept.']);
+    expect(messages).toEqual([
+      'error: The service stopped: two three four. A new one was started, and your text is kept.',
+    ]);
     await svc.start();
     shell.crash('');
     expect(messages[1]).toBe('error: The service stopped (exit 1). A new one was started, and your text is kept.');
@@ -169,7 +192,9 @@ describe('the service', () => {
     await svc.start();
     shell.h?.stderr('x'.repeat(5000));
     shell.crash('y');
-    expect(messages[0]).toBe(`error: The service stopped (exit 1): ${'x'.repeat(3999)}y. A new one was started, and your text is kept.`);
+    expect(messages[0]).toBe(
+      `error: The service stopped (exit 1): ${'x'.repeat(3999)}y. A new one was started, and your text is kept.`,
+    );
   });
   /** Crashes it, then waits for it to start again by itself, if it does. */
   async function crashAndWait(shell: FakeShell, states: ServiceState[]) {
@@ -190,7 +215,9 @@ describe('the service', () => {
     await crashAndWait(shell, states);
     expect(states.at(-1)).toBe('stopped');
     expect(whys.at(-1)).toBe('The service stopped (exit 1)');
-    expect(messages.at(-1)).toBe("error: The service stopped (exit 1). It stopped 4 times in 30 s, so it isn't started again: Run › Restart the service. Your text is kept.");
+    expect(messages.at(-1)).toBe(
+      "error: The service stopped (exit 1). It stopped 4 times in 30 s, so it isn't started again: Run › Restart the service. Your text is kept.",
+    );
     expect(shell.started).toBe(crashLimit + 1);
     await svc.restart();
     expect(states.at(-1)).toBe('ready');
@@ -290,7 +317,9 @@ describe('the service', () => {
     void svc.start();
     await svc.setUnits('field');
     expect(shell.started).toBe(2);
-    expect((shell.heard[1]?.[0]?.params as { initializationOptions: unknown }).initializationOptions).toEqual({ units: 'field' });
+    expect((shell.heard[1]?.[0]?.params as { initializationOptions: unknown }).initializationOptions).toEqual({
+      units: 'field',
+    });
   });
   it('sends no notification while it starts', async () => {
     const { shell, svc } = make();
@@ -309,7 +338,9 @@ describe('the service', () => {
     expect(shell.started).toBe(1);
     await svc.setUnits('engineering');
     expect(shell.started).toBe(2);
-    expect((shell.heard[1]?.[0]?.params as { initializationOptions: unknown }).initializationOptions).toEqual({ units: 'engineering' });
+    expect((shell.heard[1]?.[0]?.params as { initializationOptions: unknown }).initializationOptions).toEqual({
+      units: 'engineering',
+    });
   });
   it('sends what is asked during a restart to the new service, not the one going', async () => {
     const { shell, svc } = make();

@@ -51,12 +51,18 @@ const until = async (what: string, ok: () => Promise<boolean>, ms = 30_000) => {
 
 before(async () => {
   if (skip) return;
-  const up = await fetch('http://127.0.0.1:1420/').then(() => true, () => false);
+  const up = await fetch('http://127.0.0.1:1420/').then(
+    () => true,
+    () => false,
+  );
   if (!up) {
     vite = await createServer({ configFile: join(ui, 'vite.config.ts'), root: ui, logLevel: 'error' });
     await vite.listen();
   }
-  app = spawn(exe, [], { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` }, stdio: 'ignore' });
+  app = spawn(exe, [], {
+    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` },
+    stdio: 'ignore',
+  });
   for (let i = 0; i < 200 && !browser; i++) {
     try {
       browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
@@ -87,11 +93,16 @@ it('starts its sidecar, opens and solves a file, and survives a killed service',
   await page.screenshot({ path: join(ui, 'e2e', 'out', 'shell.png') });
 
   // Criterion 9 in the real shell: the sidecar killed mid-solve.
-  await page.evaluate(`window.__reflux.edited(window.__reflux.docs[0].uri, window.__reflux.docs[0].text.replace('outlet_T = "230 K"', 'outlet_T = "250 K"'))`);
+  await page.evaluate(
+    `window.__reflux.edited(window.__reflux.docs[0].uri, window.__reflux.docs[0].text.replace('outlet_T = "230 K"', 'outlet_T = "250 K"'))`,
+  );
   await page.keyboard.press('F5');
   await until('a pass', async () => ((await probe((a) => a.run?.passes ?? 0)) ?? 0) >= 1);
   await probe((a) => a.service.kill());
-  await until('the failure', async () => (await probe((a) => a.run === null && a.solved?.status !== 'solved')) === true);
+  await until(
+    'the failure',
+    async () => (await probe((a) => a.run === null && a.solved?.status !== 'solved')) === true,
+  );
   assert.match(await probe((a) => a.solved?.message ?? ''), /^The service stopped/);
   await until('a new service', async () => (await probe((a) => a.serviceState)) === 'ready');
   await page.keyboard.press('F5');

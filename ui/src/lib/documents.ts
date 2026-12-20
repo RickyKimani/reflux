@@ -33,8 +33,19 @@ export interface Doc {
 
 export function newDoc(uri: string, path: string | null, name: string, text: string, modified: number | null): Doc {
   return {
-    uri, path, name, text, saved: path === null ? '' : text, version: 1, modified,
-    diagnostics: [], outline: [], outlineText: '', model: '', solve: null, outside: null,
+    uri,
+    path,
+    name,
+    text,
+    saved: path === null ? '' : text,
+    version: 1,
+    modified,
+    diagnostics: [],
+    outline: [],
+    outlineText: '',
+    model: '',
+    solve: null,
+    outside: null,
   };
 }
 
@@ -84,9 +95,17 @@ equation = "PR"
 `;
 
 const families: Record<string, string> = {
-  PR: 'Peng–Robinson', PR78: 'Peng–Robinson 1978', SRK: 'Soave–Redlich–Kwong',
-  RK: 'Redlich–Kwong', VDW: 'van der Waals', LKP: 'Lee–Kesler–Plöcker',
-  CPA: 'CPA', 'PC-SAFT': 'PC-SAFT', 'IAPWS-95': 'IAPWS-95', IF97: 'IAPWS-IF97', ideal: 'Ideal gas',
+  PR: 'Peng–Robinson',
+  PR78: 'Peng–Robinson 1978',
+  SRK: 'Soave–Redlich–Kwong',
+  RK: 'Redlich–Kwong',
+  VDW: 'van der Waals',
+  LKP: 'Lee–Kesler–Plöcker',
+  CPA: 'CPA',
+  'PC-SAFT': 'PC-SAFT',
+  'IAPWS-95': 'IAPWS-95',
+  IF97: 'IAPWS-IF97',
+  ideal: 'Ideal gas',
 };
 
 /** A model's name for the basis chip, from the report's `model` section. */

@@ -6,9 +6,12 @@ import ts from 'typescript-eslint';
 // Criterion 10: only src/shell.ts may import Tauri, so the application runs in
 // a browser against a service the test harness starts.
 const noTauri = {
-  'no-restricted-imports': ['error', {
-    patterns: [{ group: ['@tauri-apps/*'], message: 'Only src/shell.ts talks to Tauri (D2).' }],
-  }],
+  'no-restricted-imports': [
+    'error',
+    {
+      patterns: [{ group: ['@tauri-apps/*'], message: 'Only src/shell.ts talks to Tauri (D2).' }],
+    },
+  ],
 };
 
 export default ts.config(

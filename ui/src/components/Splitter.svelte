@@ -1,8 +1,18 @@
 <script lang="ts">
   // The grip between two panes: dragged, it says how far; arrows move it a
   // grid step, for the keyboard.
-  let { vertical = false, label, value, onmove, ondone }: {
-    vertical?: boolean; label: string; value: number; onmove: (delta: number) => void; ondone: () => void;
+  let {
+    vertical = false,
+    label,
+    value,
+    onmove,
+    ondone,
+  }: {
+    vertical?: boolean;
+    label: string;
+    value: number;
+    onmove: (delta: number) => void;
+    ondone: () => void;
   } = $props();
   let from: number | null = null;
   const down = (e: PointerEvent) => {
@@ -31,12 +41,40 @@
 <!-- WAI-ARIA's window splitter is a focusable separator with a value, which
      Svelte's checks take for a plain one. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-<div class="splitter" class:vertical role="separator" tabindex="0" aria-label={label} aria-orientation={vertical ? 'horizontal' : 'vertical'}
-  aria-valuenow={value} aria-valuemin={120} aria-valuemax={1200}
-  onpointerdown={down} onpointermove={drag} onpointerup={up} onpointercancel={up} onkeydown={keys}></div>
+<div
+  class="splitter"
+  class:vertical
+  role="separator"
+  tabindex="0"
+  aria-label={label}
+  aria-orientation={vertical ? 'horizontal' : 'vertical'}
+  aria-valuenow={value}
+  aria-valuemin={120}
+  aria-valuemax={1200}
+  onpointerdown={down}
+  onpointermove={drag}
+  onpointerup={up}
+  onpointercancel={up}
+  onkeydown={keys}
+></div>
 
 <style>
-  .splitter { width: var(--splitter); cursor: col-resize; flex: none; margin: 0 calc(var(--splitter) / -2); z-index: 1; position: relative; }
-  .splitter.vertical { width: auto; height: var(--splitter); cursor: row-resize; margin: calc(var(--splitter) / -2) 0; }
-  .splitter:hover, .splitter:focus-visible { background: var(--accent); }
+  .splitter {
+    width: var(--splitter);
+    cursor: col-resize;
+    flex: none;
+    margin: 0 calc(var(--splitter) / -2);
+    z-index: 1;
+    position: relative;
+  }
+  .splitter.vertical {
+    width: auto;
+    height: var(--splitter);
+    cursor: row-resize;
+    margin: calc(var(--splitter) / -2) 0;
+  }
+  .splitter:hover,
+  .splitter:focus-visible {
+    background: var(--accent);
+  }
 </style>

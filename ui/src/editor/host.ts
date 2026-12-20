@@ -7,7 +7,21 @@
 import './features';
 import * as monaco from 'monaco-editor/editor/editor.api';
 import EditorWorker from 'monaco-editor/editor/editor.worker?worker';
-import { codeTokens, completionKind, expressionConfiguration, expressionGrammar, expressionLanguageId, fromMonacoPosition, grammar, languageConfiguration, languageId, markerSeverity, themeFrom, toMonacoRange, type CodeToken } from '../lib/code';
+import {
+  codeTokens,
+  completionKind,
+  expressionConfiguration,
+  expressionGrammar,
+  expressionLanguageId,
+  fromMonacoPosition,
+  grammar,
+  languageConfiguration,
+  languageId,
+  markerSeverity,
+  themeFrom,
+  toMonacoRange,
+  type CodeToken,
+} from '../lib/code';
 import { hexColour, minimalEdit } from '../lib/edits';
 import type { Diagnostic, Position, Range } from '../lib/lsp';
 import type { EditorHost, EditorView, HostApp } from '../lib/host';
@@ -51,7 +65,11 @@ export function createHost(app: HostApp): EditorHost {
   // Monaco measures its font once; the bundled one may load after.
   void document.fonts.ready.then(() => monaco.editor.remeasureFonts());
 
-  const ask = async <T>(method: string, model: monaco.editor.ITextModel, extra: Record<string, unknown> = {}): Promise<T | null> => {
+  const ask = async <T>(
+    method: string,
+    model: monaco.editor.ITextModel,
+    extra: Record<string, unknown> = {},
+  ): Promise<T | null> => {
     const uri = uriOf.get(model);
     if (!uri) return null;
     try {
@@ -77,22 +95,36 @@ export function createHost(app: HostApp): EditorHost {
 
   monaco.languages.registerHoverProvider(languageId, {
     provideHover: async (model, p) => {
-      const r = await ask<{ contents: { kind: string; value: string }; range?: Range } | null>('textDocument/hover', model, at(p));
+      const r = await ask<{ contents: { kind: string; value: string }; range?: Range } | null>(
+        'textDocument/hover',
+        model,
+        at(p),
+      );
       if (!r) return null;
-      return { contents: [{ value: r.contents.value, isTrusted: false, supportHtml: false }], ...(r.range ? { range: toMonacoRange(r.range) } : {}) };
+      return {
+        contents: [{ value: r.contents.value, isTrusted: false, supportHtml: false }],
+        ...(r.range ? { range: toMonacoRange(r.range) } : {}),
+      };
     },
   });
 
   monaco.languages.registerCompletionItemProvider(languageId, {
     triggerCharacters: ['"', ' ', '.', '['],
     provideCompletionItems: async (model, p) => {
-      const r = await ask<{ isIncomplete: boolean; items: { label: string; kind?: number; detail?: string }[] } | null>('textDocument/completion', model, at(p));
+      const r = await ask<{ isIncomplete: boolean; items: { label: string; kind?: number; detail?: string }[] } | null>(
+        'textDocument/completion',
+        model,
+        at(p),
+      );
       const w = model.getWordUntilPosition(p);
       const range = new monaco.Range(p.lineNumber, w.startColumn, p.lineNumber, w.endColumn);
       return {
         incomplete: r?.isIncomplete ?? false,
         suggestions: (r?.items ?? []).map((it) => ({
-          label: it.label, kind: completionKind(it.kind), insertText: it.label, range,
+          label: it.label,
+          kind: completionKind(it.kind),
+          insertText: it.label,
+          range,
           ...(it.detail ? { detail: it.detail } : {}),
         })),
       };
@@ -112,7 +144,10 @@ export function createHost(app: HostApp): EditorHost {
   });
   monaco.languages.registerReferenceProvider(languageId, {
     provideReferences: async (model, p, context) => {
-      const r = await ask<Location[] | null>('textDocument/references', model, { ...at(p), context: { includeDeclaration: context.includeDeclaration } });
+      const r = await ask<Location[] | null>('textDocument/references', model, {
+        ...at(p),
+        context: { includeDeclaration: context.includeDeclaration },
+      });
       return (r ?? []).map(location);
     },
   });
@@ -138,7 +173,11 @@ export function createHost(app: HostApp): EditorHost {
       if (model(uri)) return;
       // Monaco's URI rewrites a file URI (its drive letter, its colon), so
       // the model's is its own, and the map knows ours.
-      const m = monaco.editor.createModel(text, languageId, monaco.Uri.from({ scheme: 'reflux', path: `/${models.size}/${encodeURIComponent(uri)}` }));
+      const m = monaco.editor.createModel(
+        text,
+        languageId,
+        monaco.Uri.from({ scheme: 'reflux', path: `/${models.size}/${encodeURIComponent(uri)}` }),
+      );
       m.updateOptions({ tabSize: 4, insertSpaces: true, trimAutoWhitespace: true });
       models.set(uri, m);
       uriOf.set(m, uri);
@@ -168,10 +207,20 @@ export function createHost(app: HostApp): EditorHost {
       const a = m.getPositionAt(r.start);
       const b = m.getPositionAt(r.end);
       m.pushStackElement();
-      m.pushEditOperations([], [{ range: new monaco.Range(a.lineNumber, a.column, b.lineNumber, b.column), text: r.text, forceMoveMarkers: true }], () => {
-        if (!cursor) return null;
-        return [new monaco.Selection(cursor.line + 1, cursor.character + 1, cursor.line + 1, cursor.character + 1)];
-      });
+      m.pushEditOperations(
+        [],
+        [
+          {
+            range: new monaco.Range(a.lineNumber, a.column, b.lineNumber, b.column),
+            text: r.text,
+            forceMoveMarkers: true,
+          },
+        ],
+        () => {
+          if (!cursor) return null;
+          return [new monaco.Selection(cursor.line + 1, cursor.character + 1, cursor.line + 1, cursor.character + 1)];
+        },
+      );
       m.pushStackElement();
       return true;
     },
@@ -190,10 +239,17 @@ export function createHost(app: HostApp): EditorHost {
     markers(uri, diagnostics) {
       const m = model(uri);
       if (!m) return;
-      monaco.editor.setModelMarkers(m, 'reflux', diagnostics.map((d: Diagnostic) => ({
-        ...toMonacoRange(d.range), severity: markerSeverity(d.severity), message: d.message,
-        ...(d.code ? { code: d.code } : {}), source: d.source ?? 'reflux',
-      })));
+      monaco.editor.setModelMarkers(
+        m,
+        'reflux',
+        diagnostics.map((d: Diagnostic) => ({
+          ...toMonacoRange(d.range),
+          severity: markerSeverity(d.severity),
+          message: d.message,
+          ...(d.code ? { code: d.code } : {}),
+          source: d.source ?? 'reflux',
+        })),
+      );
       // The service has the text these markers are for: its tokens too.
       tokensChanged.fire();
     },
@@ -204,11 +260,24 @@ export function createHost(app: HostApp): EditorHost {
       const m = monaco.editor.createModel(text, expressionLanguageId);
       let last = text;
       const ed = monaco.editor.create(el, {
-        model: m, theme: 'reflux', automaticLayout: true, ariaLabel: events.label,
+        model: m,
+        theme: 'reflux',
+        automaticLayout: true,
+        ariaLabel: events.label,
         fontFamily: getComputedStyle(document.documentElement).getPropertyValue('--font-mono').trim() || 'monospace',
-        fontSize: 13, lineHeight: 20, wordWrap: 'on', lineNumbers: 'off', glyphMargin: false, folding: false,
-        lineDecorationsWidth: 4, minimap: { enabled: false }, scrollBeyondLastLine: false, renderLineHighlight: 'none',
-        overviewRulerLanes: 0, scrollbar: { vertical: 'auto', horizontal: 'hidden' }, fixedOverflowWidgets: true,
+        fontSize: 13,
+        lineHeight: 20,
+        wordWrap: 'on',
+        lineNumbers: 'off',
+        glyphMargin: false,
+        folding: false,
+        lineDecorationsWidth: 4,
+        minimap: { enabled: false },
+        scrollBeyondLastLine: false,
+        renderLineHighlight: 'none',
+        overviewRulerLanes: 0,
+        scrollbar: { vertical: 'auto', horizontal: 'hidden' },
+        fixedOverflowWidgets: true,
       });
       const commit = () => {
         const t = m.getValue();

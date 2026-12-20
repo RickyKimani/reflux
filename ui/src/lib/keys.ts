@@ -9,8 +9,14 @@ export interface KeyLike {
 }
 
 const named: Record<string, string> = {
-  ' ': 'Space', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right',
-  Escape: 'Esc', ',': ',', '\\': '\\',
+  ' ': 'Space',
+  ArrowUp: 'Up',
+  ArrowDown: 'Down',
+  ArrowLeft: 'Left',
+  ArrowRight: 'Right',
+  Escape: 'Esc',
+  ',': ',',
+  '\\': '\\',
 };
 
 /** The shortcut a key press is, or '' for a modifier alone. */
@@ -30,5 +36,7 @@ export function shortcutOf(e: KeyLike): string {
 /** Whether a shortcut is one a text field types or edits with itself. */
 export function belongsToText(shortcut: string): boolean {
   if (/^(Shift\+)?.$/.test(shortcut)) return true;
-  return /^(Ctrl\+(Shift\+)?(Z|Y|A|C|X|V|Left|Right|Up|Down|Home|End|Backspace|Delete)|(Shift\+)?(Left|Right|Up|Down|Home|End|Backspace|Delete|Enter|Tab|PageUp|PageDown|Space))$/.test(shortcut);
+  return /^(Ctrl\+(Shift\+)?(Z|Y|A|C|X|V|Left|Right|Up|Down|Home|End|Backspace|Delete)|(Shift\+)?(Left|Right|Up|Down|Home|End|Backspace|Delete|Enter|Tab|PageUp|PageDown|Space))$/.test(
+    shortcut,
+  );
 }

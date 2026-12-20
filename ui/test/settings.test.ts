@@ -9,16 +9,39 @@ describe('settings', () => {
     expect(parse('7')).toEqual(defaults);
   });
   it('take each one that is right and default each one that is wrong', () => {
-    const s = parse(JSON.stringify({ theme: 'dark', units: 'field', figures: 6, autoSolve: false, panes: { tree: 300 }, recent: ['a', 3, 'b'] }));
-    expect(s).toEqual({ ...defaults, theme: 'dark', units: 'field', figures: 6, autoSolve: false, panes: { ...defaults.panes, tree: 300 }, recent: ['a', 'b'] });
-    const w = parse(JSON.stringify({ theme: 'blue', units: 'imperial', figures: 'many', autoSolve: 1, panes: 5, recent: 'x' }));
+    const s = parse(
+      JSON.stringify({
+        theme: 'dark',
+        units: 'field',
+        figures: 6,
+        autoSolve: false,
+        panes: { tree: 300 },
+        recent: ['a', 3, 'b'],
+      }),
+    );
+    expect(s).toEqual({
+      ...defaults,
+      theme: 'dark',
+      units: 'field',
+      figures: 6,
+      autoSolve: false,
+      panes: { ...defaults.panes, tree: 300 },
+      recent: ['a', 'b'],
+    });
+    const w = parse(
+      JSON.stringify({ theme: 'blue', units: 'imperial', figures: 'many', autoSolve: 1, panes: 5, recent: 'x' }),
+    );
     expect(w).toEqual(defaults);
   });
   it('keep figures and panes in their ranges, as whole numbers', () => {
     expect(parse('{"figures": 1}').figures).toBe(3);
     expect(parse('{"figures": 20}').figures).toBe(8);
     expect(parse('{"figures": 5.6}').figures).toBe(6);
-    expect(parse('{"panes": {"tree": 5, "inspector": 9000, "results": 300.4}}').panes).toEqual({ tree: 120, inspector: 800, results: 300 });
+    expect(parse('{"panes": {"tree": 5, "inspector": 9000, "results": 300.4}}').panes).toEqual({
+      tree: 120,
+      inspector: 800,
+      results: 300,
+    });
   });
   it(`keep at most ${maxRecent} recent files`, () => {
     expect(parse(JSON.stringify({ recent: [...Array(20).keys()].map(String) })).recent.length).toBe(maxRecent);
@@ -43,13 +66,32 @@ describe('recent files', () => {
   it("are kept under their key, the defaults the design's", () => {
     expect(storageKey).toBe('reflux.settings');
     expect(parse(null)).toEqual({
-      theme: 'light', units: 'SI', unitSets: [], figures: 5, autoSolve: true, panes: { tree: 232, inspector: 288, results: 280 }, recent: [],
+      theme: 'light',
+      units: 'SI',
+      unitSets: [],
+      figures: 5,
+      autoSolve: true,
+      panes: { tree: 232, inspector: 288, results: 280 },
+      recent: [],
     });
   });
   it('keep each unit set, and take a number only as a number', () => {
     for (const units of ['SI', 'engineering', 'field']) expect(parse(JSON.stringify({ units })).units).toBe(units);
     // A set of the user's is kept with its units, and chosen by its name.
-    const mine = { name: 'Rankine', units: { temperature: 'R', pressure: 'psi', molar_flow: 'lbmol/h', mass_flow: 'lb/h', volume_flow: 'gal/min', power: 'Btu/h', molar_enthalpy: 'Btu/lbmol', specific_enthalpy: 'Btu/lb', fraction: '%' } };
+    const mine = {
+      name: 'Rankine',
+      units: {
+        temperature: 'R',
+        pressure: 'psi',
+        molar_flow: 'lbmol/h',
+        mass_flow: 'lb/h',
+        volume_flow: 'gal/min',
+        power: 'Btu/h',
+        molar_enthalpy: 'Btu/lbmol',
+        specific_enthalpy: 'Btu/lb',
+        fraction: '%',
+      },
+    };
     const s = parse(JSON.stringify({ units: 'Rankine', unitSets: [mine] }));
     expect(s.unitSets).toEqual([mine]);
     expect(s.units).toBe('Rankine');

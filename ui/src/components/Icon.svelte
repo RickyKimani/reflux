@@ -28,15 +28,29 @@
   let { name, label = '' }: { name: string; label?: string } = $props();
 </script>
 
-<svg class="i" viewBox="0 0 16 16" role={label ? 'img' : undefined} aria-hidden={label ? undefined : 'true'} aria-label={label || undefined}>
+<svg
+  class="i"
+  viewBox="0 0 16 16"
+  role={label ? 'img' : undefined}
+  aria-hidden={label ? undefined : 'true'}
+  aria-label={label || undefined}
+>
   {#if filled[name]}<path class="f" d={filled[name]} />{:else}<path d={icons[name] ?? ''} />{/if}
 </svg>
 
 <style>
   .i {
-    width: var(--icon); height: var(--icon); flex: none;
-    fill: none; stroke: currentColor; stroke-width: var(--stroke-symbol);
-    stroke-linejoin: round; stroke-linecap: round;
+    width: var(--icon);
+    height: var(--icon);
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: var(--stroke-symbol);
+    stroke-linejoin: round;
+    stroke-linecap: round;
   }
-  .f { fill: currentColor; stroke: none; }
+  .f {
+    fill: currentColor;
+    stroke: none;
+  }
 </style>

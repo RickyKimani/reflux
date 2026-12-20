@@ -22,13 +22,19 @@
   $effect(() => {
     const look = () => void app.checkOutside();
     window.addEventListener('focus', look);
-    const t = setInterval(() => { if (document.hasFocus()) look(); }, 2000);
-    return () => { window.removeEventListener('focus', look); clearInterval(t); };
+    const t = setInterval(() => {
+      if (document.hasFocus()) look();
+    }, 2000);
+    return () => {
+      window.removeEventListener('focus', look);
+      clearInterval(t);
+    };
   });
 
   function keys(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
-    const inText = !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && (el as HTMLInputElement).type !== 'checkbox'));
+    const inText =
+      !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && (el as HTMLInputElement).type !== 'checkbox'));
     if (e.key === 'F10' && !e.shiftKey && !e.ctrlKey) {
       e.preventDefault();
       app.menu = app.menu ? null : 'File';
@@ -47,13 +53,29 @@
   <Toolbar {app} />
   <main style:grid-template-columns="{p.tree}px auto minmax(0, 1fr) auto {p.inspector}px">
     <Tree {app} />
-    <Splitter label="The tree's width" value={p.tree} onmove={(d) => (app.settings.panes.tree = clamp(p.tree + d, 120, 800))} ondone={() => app.save()} />
+    <Splitter
+      label="The tree's width"
+      value={p.tree}
+      onmove={(d) => (app.settings.panes.tree = clamp(p.tree + d, 120, 800))}
+      ondone={() => app.save()}
+    />
     <Documents {app} />
-    <Splitter label="The inspector's width" value={p.inspector} onmove={(d) => (app.settings.panes.inspector = clamp(p.inspector - d, 120, 800))} ondone={() => app.save()} />
+    <Splitter
+      label="The inspector's width"
+      value={p.inspector}
+      onmove={(d) => (app.settings.panes.inspector = clamp(p.inspector - d, 120, 800))}
+      ondone={() => app.save()}
+    />
     <Inspector {app} />
   </main>
   <div class="bottom">
-    <Splitter vertical label="The results' height" value={p.results} onmove={(d) => (app.settings.panes.results = clamp(p.results - d, 80, 1200))} ondone={() => app.save()} />
+    <Splitter
+      vertical
+      label="The results' height"
+      value={p.results}
+      onmove={(d) => (app.settings.panes.results = clamp(p.results - d, 80, 1200))}
+      ondone={() => app.save()}
+    />
     <Results {app} />
   </div>
   <StatusBar {app} />
@@ -61,8 +83,21 @@
 </div>
 
 <style>
-  .window { display: grid; height: 100vh; width: 100vw; }
-  main { display: grid; min-height: 0; }
-  .bottom { display: flex; flex-direction: column; min-height: 0; }
-  .bottom > :global(.results) { flex: 1; }
+  .window {
+    display: grid;
+    height: 100vh;
+    width: 100vw;
+  }
+  main {
+    display: grid;
+    min-height: 0;
+  }
+  .bottom {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .bottom > :global(.results) {
+    flex: 1;
+  }
 </style>
