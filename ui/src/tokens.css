@@ -4,6 +4,7 @@
    test/tokens.test.ts); nothing outside this file names a colour or a size. */
 
 :root {
+	color-scheme: light;
   /* type */
   --font-ui: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", Consolas, monospace;
@@ -84,6 +85,7 @@
 }
 
 :root[data-theme="dark"] {
+	color-scheme: dark;
   --bg: #1b1d21;
   --bg-chrome: #24272c;
   --bg-hover: #2e3238;
