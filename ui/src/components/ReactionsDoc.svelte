@@ -1,15 +1,19 @@
 <script lang="ts">
-  // Reactions (the design's "The basis", step 8): the file's sites,
-  // reactions and definitions; a reaction's equation checked as it's typed
-  // (its balance, ΔH°, ΔG° and K), its rate law's fields, an expression rate
+  // Reactions (the design's "The basis", step 8, and the owner's notes,
+  // approved on 2026-12-21): the file's sites, reactions and definitions; a
+  // reaction's equation typeset, edited in a table of the simulation's
+  // compounds and checked as it changes (its balance, ΔH°, ΔG° and K); its
+  // type (the application's: conversion, equilibrium or kinetic) and the
+  // reactors that run it; a rate law's fields in groups, an expression rate
   // in a small editor, the rate typeset as reflux read it, its factors at a
-  // state; and which reactor runs which reaction. Every change is a
-  // reflux/edit (D5).
+  // state; which reactor runs which reaction, and each conversion's base
+  // component and conversion. Every change is a reflux/edit (D5).
   import temml from 'temml';
   import 'temml/dist/Temml-Local.css';
   import type { App } from '../app.svelte';
   import type { Doc } from '../lib/documents';
   import {
+    basisEdits,
     bases,
     drivings,
     lawEdits,
@@ -31,6 +35,25 @@
     type Value,
   } from '../lib/basis';
   import { displayUnit, formatNumber } from '../lib/format';
+  import {
+    compoundOf,
+    equationLatex,
+    equationUnicode,
+    fromStoichiometry,
+    kindOf,
+    kinds,
+    massAction,
+    parseEquation,
+    reactants,
+    reversible,
+    setSteps,
+    signedCoefficient,
+    stepsOf,
+    stoichiometry,
+    usesOf,
+    type Kind,
+    type Stoichiometry,
+  } from '../lib/reaction';
   let { app, doc }: { app: App; doc: Doc } = $props();
 
   interface Row {
@@ -68,7 +91,12 @@
   let ratesWhy = $state('');
   let chosen = $state<string | null>(null);
   let refusal = $state<string | null>(null);
-  let busy = $state(false);
+  let running = $state(false);
+  // The text's version the values were read from: an edit is made from
+  // values that are the text's as it is, so the form waits for them after
+  // each change (a reactor's steps are written whole, from them).
+  let valuesAt = $state(-1);
+  const busy = $derived(running || valuesAt < doc.version);
   let equation = $state('');
   let check = $state<Check | null>(null);
   let checked = '';
@@ -80,7 +108,7 @@
   let snippetEl: HTMLElement | undefined = $state();
 
   $effect(() => {
-    void doc.version;
+    const version = doc.version;
     const uri = doc.uri;
     if (app.serviceState !== 'ready') return;
     const t = setTimeout(() => {
@@ -88,8 +116,10 @@
         .request<{ values: Table | null }>('reflux/values', { textDocument: { uri } })
         .result.then((r) => {
           if (r.values) values = r.values;
+          // A text that doesn't load keeps the last values, and frees the form.
+          valuesAt = Math.max(valuesAt, version);
         })
-        .catch(() => {});
+        .catch(() => (valuesAt = Math.max(valuesAt, version)));
       app.service
         .request<{ report: { rates: Rate[] } }>('reflux/rates', { textDocument: { uri } })
         .result.then((r) => {
@@ -179,16 +209,34 @@
   });
 
   async function run(ops: Operation[]) {
-    busy = true;
+    running = true;
     refusal = null;
     const res = await app.editText(doc.uri, ops);
-    busy = false;
+    running = false;
     if (!res.ok) refusal = res.why;
     return res.ok;
   }
   const set = (key: string, value: Value) => {
+    if (key === 'k') refit = null;
     if (r) void run(setReactionKey(r.name, key, value));
   };
+  // A basis or per changed, k's unit with it; the select put back if refused.
+  let refit = $state<string | null>(null);
+  function rebase(key: 'basis' | 'per', sel: HTMLSelectElement, standard: string) {
+    if (!r) return;
+    const name = r.name;
+    const was = text(r.table[key]) || standard;
+    const { ops, rewritten } = basisEdits(name, r.table, key, sel.value === standard ? null : sel.value);
+    void run(ops).then((ok) => {
+      if (!ok) sel.value = was;
+      else if (rewritten) refit = name;
+    });
+  }
+  // One of k's parts (A, Ea) set: k as the user has it now.
+  function setK(part: string, value: string) {
+    refit = null;
+    if (r) void run([{ op: 'set', key: ['reaction', r.name, 'k', part], value }]);
+  }
   // An equation the check found unbalanced isn't sent: the file would
   // refuse it, and its reason is already under the field.
   const commitEquation = () => {
@@ -197,10 +245,6 @@
     typing = false;
     if (r && eq !== text(r.table.equation)) set('equation', eq);
   };
-  async function add() {
-    const eq = species.length >= 2 ? `${species[0]} = ${species[1]}` : '';
-    if (await run(newReaction(order, eq))) chosen = null;
-  }
 
   // The expression rate's own small editor.
   $effect(() => {
@@ -276,7 +320,194 @@
       : {},
   );
   const kOf = $derived(text(r?.table.K));
+
+  // What it is and who runs it: the application's, the file keeps no type.
+  let chosenKinds = $state<Record<string, Kind>>({});
+  const uses = $derived(r ? usesOf(r.name, values) : []);
+  const kind = $derived(kindOf(law, uses, r ? chosenKinds[r.name] : undefined));
+  const known = (sp: string) =>
+    species.some((x) => x.toLowerCase() === sp.toLowerCase()) || compoundOf(sp, compounds) !== null;
+  const terms = $derived(parseEquation(text(r?.table.equation), known));
+  const shown = $derived(terms ? equationLatex(terms, compounds, reversible(kind, kOf)) : '');
+  const shownText = $derived(terms ? equationUnicode(terms, compounds, reversible(kind, kOf)) : '');
+
+  /** A type chosen: to or from kinetic, the rate law set or taken out; else the form alone. */
+  function chooseKind(to: Kind) {
+    if (!r || to === kind) return;
+    const name = r.name;
+    if (to === 'kinetic')
+      void run(
+        lawEdits(
+          name,
+          r.table,
+          'power_law',
+          '',
+          all.sites.map((x) => x.name),
+        ),
+      );
+    else if (kind === 'kinetic')
+      void run(lawEdits(name, r.table, '', '', [])).then((ok) => ok && (chosenKinds[name] = to));
+    else chosenKinds[name] = to;
+  }
+
+  // The equation's table: open while it's edited, its rows the simulation's compounds.
+  let table = $state<Stoichiometry[] | null>(null);
+  // The kind of a new reaction being made, its table open and nothing in the file yet.
+  let adding = $state<Kind | null>(null);
+  const draft = $derived(table ? fromStoichiometry(table, adding ? [] : (terms ?? []), compounds) : null);
+  const left = $derived(table && terms && !adding ? stoichiometry(terms, species, compounds).unmatched : []);
+  const badCoefficient = $derived(table?.some((x) => signedCoefficient(x.coefficient) === undefined) ?? false);
+  function editEquation() {
+    if (!terms) {
+      table = species.map((name) => ({ name, formula: compoundOf(name, compounds)?.formula ?? '', coefficient: '' }));
+      return;
+    }
+    table = stoichiometry(terms, species, compounds).rows;
+  }
+  // The table's equation is checked as it changes, as a typed one was.
+  $effect(() => {
+    if (table && draft !== null) {
+      typing = true;
+      equation = draft;
+    }
+  });
+  function applyTable() {
+    if (draft === null) return;
+    equation = draft;
+    commitEquation();
+    if (!(check && !check.balanced && checked === draft)) table = null;
+  }
+  function cancelTable() {
+    table = null;
+    adding = null;
+    typing = false;
+    equation = text(r?.table.equation);
+  }
+
+  // Conversion reactors: their steps, by reaction, for the sets' table.
+  const converters = $derived(
+    Object.entries(tableAt(values ?? undefined, 'unit') ?? {})
+      .filter(
+        ([, u]) =>
+          typeof u === 'object' && u !== null && !Array.isArray(u) && text((u as Table).type) === 'conversion_reactor',
+      )
+      .map(([unit, u]) => ({ unit, steps: stepsOf(u as Table) })),
+  );
+  function toggleStep(unit: string, reaction: string) {
+    const c = converters.find((x) => x.unit === unit);
+    if (!c) return;
+    const there = c.steps.some((x) => x.reaction === reaction);
+    const t = parseEquation(text(all.reactions.find((x) => x.name === reaction)?.table.equation), known);
+    const key = t ? (reactants(t, species, compounds)[0] ?? '') : '';
+    void run(
+      setSteps(
+        unit,
+        there ? c.steps.filter((x) => x.reaction !== reaction) : [...c.steps, { reaction, key, conversion: 0 }],
+      ),
+    );
+  }
+  function setStep(unit: string, i: number, field: 'key' | 'conversion', value: Value) {
+    const c = converters.find((x) => x.unit === unit);
+    const st = c?.steps[i];
+    if (!c || !st) return;
+    void run(
+      setSteps(
+        unit,
+        c.steps.map((x, k) => (k === i ? { ...x, [field]: value } : x)),
+      ),
+    );
+  }
+  const stepKeys = (reaction: string) => {
+    const t = parseEquation(text(all.reactions.find((x) => x.name === reaction)?.table.equation), known);
+    return t ? reactants(t, species, compounds) : [];
+  };
+
+  // A new reaction is its table first: the file has it once its equation
+  // balances (a rated reaction's must, for the file to load).
+  function addOf(k: Kind) {
+    adding = k;
+    typing = true;
+    equation = '';
+    table = species.map((name) => ({ name, formula: compoundOf(name, compounds)?.formula ?? '', coefficient: '' }));
+  }
+  async function addReaction() {
+    const k = adding;
+    const eq = draft;
+    if (k === null || eq === null || (check && !check.balanced && checked === eq)) return;
+    const t = parseEquation(eq, known);
+    const ops = newReaction(order, eq, k === 'kinetic' && t ? massAction(t) : undefined);
+    const name = String((ops[0]?.table as string[] | undefined)?.[1] ?? '');
+    if (await run(ops)) {
+      chosen = name;
+      if (k !== 'kinetic') chosenKinds[name] = k;
+      adding = null;
+      table = null;
+      typing = false;
+    }
+  }
 </script>
+
+{#snippet stoichTable(apply: string, onapply: () => void)}
+  <table class="stoich" aria-label="The equation's coefficients">
+    <thead>
+      <tr><th>Compound</th><th>Formula</th><th>Coefficient</th></tr>
+    </thead>
+    <tbody>
+      {#each table as row (row.name)}
+        <tr>
+          <td>{row.name}</td>
+          <td class="mono">{row.formula}</td>
+          <td>
+            <input
+              class="num"
+              bind:value={row.coefficient}
+              placeholder="—"
+              aria-label="{row.name}'s coefficient"
+              aria-invalid={signedCoefficient(row.coefficient) === undefined}
+            />
+          </td>
+        </tr>
+      {/each}
+    </tbody>
+  </table>
+  <p class="note">Below zero a reactant, above a product; blank or 0 not in it.</p>
+  {#if left.length}<p class="bad">
+      Not one of the simulation's compounds, so left out: {left.map((t) => t.species).join(', ')}.
+    </p>{/if}
+  <div class="row">
+    <button disabled={busy || draft === null} onclick={onapply}>{apply}</button>
+    <button onclick={cancelTable}>Cancel</button>
+    {#if badCoefficient}<span class="bad">A coefficient is a number, a decimal or a fraction (1/2).</span>
+    {:else if draft === null}<span class="bad">It needs a reactant and a product.</span>
+    {:else}<span class="mono secondary">{draft}</span>{/if}
+  </div>
+{/snippet}
+
+{#snippet checkLine()}
+  {#if check}
+    {#if check.balanced}
+      <p class="ok">
+        Balanced{#if check.standard}: ΔH°₂₉₈ {formatNumber(check.standard.dH / 1000, 5)} kJ/mol, ΔG°₂₉₈ {formatNumber(
+            check.standard.dG / 1000,
+            5,
+          )} kJ/mol, K₂₉₈ {formatNumber(Math.exp(check.standard.ln_K), 4)}{/if}
+      </p>
+    {:else}
+      <p class="bad">{check.why}</p>
+      {#if check.suggestion}<button
+          class="link"
+          onmousedown={(e) => e.preventDefault()}
+          onclick={() => {
+            equation = check?.suggestion ?? equation;
+            table = null;
+            commitEquation();
+          }}
+        >
+          Use {check.suggestion}
+        </button>{/if}
+    {/if}
+  {/if}
+{/snippet}
 
 <div class="page">
   <nav aria-label="Reactions">
@@ -292,7 +523,12 @@
         <span>{x.name}</span><span class="secondary eq">{text(x.table.equation)}</span>
       </button>
     {/each}
-    <button class="add" disabled={busy || !values} onclick={() => void add()}>New reaction</button>
+    <div class="new">
+      <span class="secondary">New</span>
+      {#each kinds as k (k.value)}<button class="add" disabled={busy || !values} onclick={() => void addOf(k.value)}>
+          {k.label}
+        </button>{/each}
+    </div>
     {#if all.sites.length}
       <div class="label">Sites</div>
       {#each all.sites as s (s.name)}<div class="item">
@@ -309,7 +545,12 @@
     {#if refusal}<div class="refusal" role="alert">
         <span>{refusal}</span><button onclick={() => (refusal = null)}>Dismiss</button>
       </div>{/if}
-    {#if !r}
+    {#if adding}
+      <h2>New {adding} reaction</h2>
+      <p class="note">Its compounds and their coefficients: the reaction is added once it balances.</p>
+      {@render stoichTable('Add', () => void addReaction())}
+      {@render checkLine()}
+    {:else if !r}
       <p class="secondary">{values ? 'No reactions yet.' : 'Reading the file…'}</p>
     {:else}
       {#if forSet.length}<ul class="findings" aria-label="The set's findings">
@@ -320,209 +561,223 @@
           {#each own as f, i (i)}<li class={f.severity}>{f.message}</li>{/each}
         </ul>{/if}
       <div class="fields">
-        <label for="equation">Equation</label>
+        <span class="lab">Equation</span>
         <div>
-          <input
-            id="equation"
-            class="mono wide"
-            bind:value={equation}
-            spellcheck="false"
-            disabled={busy}
-            oninput={() => (typing = true)}
-            onblur={commitEquation}
-            onkeydown={(e) => {
-              if (e.key === 'Enter') commitEquation();
-            }}
-          />
-          {#if check}
-            {#if check.balanced}
-              <p class="ok">
-                Balanced{#if check.standard}: ΔH°₂₉₈ {formatNumber(check.standard.dH / 1000, 5)} kJ/mol, ΔG°₂₉₈ {formatNumber(
-                    check.standard.dG / 1000,
-                    5,
-                  )} kJ/mol, K₂₉₈ {formatNumber(Math.exp(check.standard.ln_K), 4)}{/if}
-              </p>
-            {:else}
-              <p class="bad">{check.why}</p>
-              {#if check.suggestion}<button
-                  class="link"
-                  onmousedown={(e) => e.preventDefault()}
-                  onclick={() => {
-                    equation = check?.suggestion ?? equation;
-                    commitEquation();
-                  }}
-                >
-                  Use {check.suggestion}
-                </button>{/if}
-            {/if}
-          {/if}
-        </div>
-
-        <label for="law">Rate law</label>
-        <div>
-          <select
-            id="law"
-            value={law}
-            disabled={busy}
-            onchange={(e) => {
-              const sel = e.currentTarget;
-              if (!r) return;
-              const whole = rate ? writtenOut(rate.plain, rate.uses, new Set(all.definitions.map(([k]) => k))) : '';
-              void run(
-                lawEdits(
-                  r.name,
-                  r.table,
-                  sel.value,
-                  whole,
-                  all.sites.map((s) => s.name),
-                ),
-              ).then((ok) => {
-                if (!ok) sel.value = law;
-              });
-            }}
-          >
-            {#each laws as l (l.value)}<option value={l.value}>{l.label}</option>{/each}
-          </select>
-          <p class="note">{laws.find((l) => l.value === law)?.note}</p>
-        </div>
-
-        {#if law !== '' && law !== 'expression'}
-          <span class="lab">k</span>
-          <div class="row">
-            {#if kTable}
-              {#each Object.keys(kTable) as part (part)}
-                <label class="part">
-                  {part}
-                  <input
-                    class="mono"
-                    value={text(kTable[part])}
-                    spellcheck="false"
-                    disabled={busy}
-                    onchange={(e) =>
-                      r &&
-                      void run([{ op: 'set', key: ['reaction', r.name, 'k', part], value: e.currentTarget.value }])}
-                  />
-                </label>
-              {/each}
-            {:else}
-              <input
-                class="mono wide"
-                value={text(r.table.k)}
-                spellcheck="false"
-                disabled={busy}
-                onchange={(e) => set('k', e.currentTarget.value)}
-              />
-            {/if}
-          </div>
-          {#if law !== 'eley_rideal'}
-            <span class="lab">Orders</span>
+          {#if !table}
             <div class="row">
-              {#each species as s (s)}
-                <label class="part">
-                  {s}
-                  <input
-                    class="num"
-                    value={orders[keyOf(s)] === undefined ? '' : String(orders[keyOf(s)])}
-                    placeholder="0"
-                    disabled={busy}
-                    onchange={(e) => {
-                      const v = e.currentTarget.value.trim();
-                      if (r)
-                        void run([
-                          {
-                            op: 'set',
-                            key: ['reaction', r.name, 'orders', keyOf(s)],
-                            value: v === '' ? null : Number(v),
-                          },
-                        ]);
-                    }}
-                  />
-                </label>
-              {/each}
+              {#if terms}
+                <div class="equation" role="img" aria-label={shownText} use:typeset={shown}></div>
+              {:else}
+                <span class="mono">{text(r.table.equation)}</span>
+              {/if}
+              <button disabled={busy || !species.length} onclick={editEquation}>Edit</button>
             </div>
+          {:else}
+            {@render stoichTable('Apply', applyTable)}
           {/if}
-          <label for="K">K</label>
-          <div class="row">
-            <select
-              id="K"
-              value={kOf === 'gibbs' || kOf === 'none' ? kOf : 'own'}
-              disabled={busy}
-              onchange={(e) => set('K', e.currentTarget.value === 'own' ? '1' : e.currentTarget.value)}
-            >
-              <option value="gibbs">From the Gibbs energies</option><option value="none">
-                None: irreversible
-              </option><option value="own">A correlation…</option>
-            </select>
-            {#if kOf !== 'gibbs' && kOf !== 'none'}<input
-                class="mono wide"
-                value={kOf}
-                spellcheck="false"
-                disabled={busy}
-                onchange={(e) => set('K', e.currentTarget.value)}
-              />{/if}
+          {@render checkLine()}
+        </div>
+
+        <span class="lab">Type</span>
+        <div>
+          <div class="kinds" role="radiogroup" aria-label="{r.name}'s type">
+            {#each kinds as k (k.value)}
+              <button
+                role="radio"
+                aria-checked={kind === k.value}
+                class:on={kind === k.value}
+                disabled={busy ||
+                  (k.value !== 'kinetic' && kind !== 'kinetic' && uses.some((u) => u.as === 'conversion'))}
+                onclick={() => chooseKind(k.value)}
+              >
+                {k.label}
+              </button>
+            {/each}
           </div>
-          <label for="driving">Driving force</label>
+          <p class="note">{kinds.find((k) => k.value === kind)?.note}</p>
+          {#if uses.length}
+            <p class="note">
+              Run by {#each uses as u, i (u.unit + i)}{i ? ', ' : ''}<span class="used">{u.unit}</span>
+                <span class="secondary">
+                  ({u.type.replace('_', ' ')}{u.as === 'conversion' ? `, ${u.key} by ${u.conversion}` : ''})
+                </span>{/each}.
+            </p>
+          {:else}<p class="note">No reactor runs it yet: tick one under Reaction sets.</p>{/if}
+        </div>
+
+        {#if kind === 'kinetic'}
+          <h4>Rate law</h4>
+          <label for="law">Law</label>
           <div>
             <select
-              id="driving"
-              value={text(r.table.driving) || 'approach'}
+              id="law"
+              value={law}
               disabled={busy}
-              onchange={(e) => set('driving', e.currentTarget.value === 'approach' ? null : e.currentTarget.value)}
+              onchange={(e) => {
+                const sel = e.currentTarget;
+                if (!r) return;
+                const whole = rate ? writtenOut(rate.plain, rate.uses, new Set(all.definitions.map(([k]) => k))) : '';
+                void run(
+                  lawEdits(
+                    r.name,
+                    r.table,
+                    sel.value,
+                    whole,
+                    all.sites.map((s) => s.name),
+                  ),
+                ).then((ok) => {
+                  if (!ok) sel.value = law;
+                });
+              }}
             >
-              {#each drivings as d (d.value)}<option value={d.value}>{d.label}</option>{/each}
+              {#each laws.filter((l) => l.value !== '') as l (l.value)}<option value={l.value}>{l.label}</option>{/each}
             </select>
-            <p class="note mono">{drivings.find((d) => d.value === (text(r?.table.driving) || 'approach'))?.note}</p>
+            <p class="note">{laws.find((l) => l.value === law)?.note}</p>
           </div>
-          {#if law === 'lhhw' || law === 'eley_rideal'}
-            <label for="site">Site</label>
+
+          {#if law !== 'expression'}
+            <h4>Rate constant</h4>
+            <span class="lab">k</span>
+            <div class="row">
+              {#if kTable}
+                {#each Object.keys(kTable) as part (part)}
+                  <label class="part">
+                    {part}
+                    <input
+                      class="mono"
+                      value={text(kTable[part])}
+                      spellcheck="false"
+                      disabled={busy}
+                      onchange={(e) => setK(part, e.currentTarget.value)}
+                    />
+                  </label>
+                {/each}
+              {:else}
+                <input
+                  class="mono wide"
+                  value={text(r.table.k)}
+                  spellcheck="false"
+                  disabled={busy}
+                  onchange={(e) => set('k', e.currentTarget.value)}
+                />
+              {/if}
+              {#if refit === r.name}<p class="note refit" role="status">
+                  k's unit followed the basis and its number was kept: no factor converts one basis's k to another's, so
+                  fit it again.
+                </p>{/if}
+            </div>
+            {#if law !== 'eley_rideal'}
+              <h4>Orders</h4>
+              <span class="lab">αᵢ</span>
+              <div class="row">
+                {#each species as s (s)}
+                  <label class="part">
+                    {s}
+                    <input
+                      class="num"
+                      value={orders[keyOf(s)] === undefined ? '' : String(orders[keyOf(s)])}
+                      placeholder="0"
+                      disabled={busy}
+                      onchange={(e) => {
+                        const v = e.currentTarget.value.trim();
+                        if (r)
+                          void run([
+                            {
+                              op: 'set',
+                              key: ['reaction', r.name, 'orders', keyOf(s)],
+                              value: v === '' ? null : Number(v),
+                            },
+                          ]);
+                      }}
+                    />
+                  </label>
+                {/each}
+              </div>
+            {/if}
+            <h4>Equilibrium</h4>
+            <label for="K">K</label>
             <div class="row">
               <select
-                id="site"
-                value={text(r.table.site)}
+                id="K"
+                value={kOf === 'gibbs' || kOf === 'none' ? kOf : 'own'}
                 disabled={busy}
-                onchange={(e) => set('site', e.currentTarget.value)}
+                onchange={(e) => set('K', e.currentTarget.value === 'own' ? '1' : e.currentTarget.value)}
               >
-                {#each all.sites as s (s.name)}<option value={s.name}>{s.name}</option>{/each}
+                <option value="gibbs">From the Gibbs energies</option><option value="none">
+                  None: irreversible
+                </option><option value="own">A correlation…</option>
               </select>
-              <label class="part">
-                power <input
-                  class="num"
-                  value={String(r.table.site_power ?? 1)}
+              {#if kOf !== 'gibbs' && kOf !== 'none'}<input
+                  class="mono wide"
+                  value={kOf}
+                  spellcheck="false"
                   disabled={busy}
-                  onchange={(e) =>
-                    set('site_power', e.currentTarget.value === '1' ? null : Number(e.currentTarget.value))}
-                />
-              </label>
+                  onchange={(e) => set('K', e.currentTarget.value)}
+                />{/if}
             </div>
+            <label for="driving">Driving force</label>
+            <div>
+              <select
+                id="driving"
+                value={text(r.table.driving) || 'approach'}
+                disabled={busy}
+                onchange={(e) => set('driving', e.currentTarget.value === 'approach' ? null : e.currentTarget.value)}
+              >
+                {#each drivings as d (d.value)}<option value={d.value}>{d.label}</option>{/each}
+              </select>
+              <p class="note mono">{drivings.find((d) => d.value === (text(r?.table.driving) || 'approach'))?.note}</p>
+            </div>
+            {#if law === 'lhhw' || law === 'eley_rideal'}
+              <h4>Adsorption</h4>
+              <label for="site">Site</label>
+              <div class="row">
+                <select
+                  id="site"
+                  value={text(r.table.site)}
+                  disabled={busy}
+                  onchange={(e) => set('site', e.currentTarget.value)}
+                >
+                  {#each all.sites as s (s.name)}<option value={s.name}>{s.name}</option>{/each}
+                </select>
+                <label class="part">
+                  power <input
+                    class="num"
+                    value={String(r.table.site_power ?? 1)}
+                    disabled={busy}
+                    onchange={(e) =>
+                      set('site_power', e.currentTarget.value === '1' ? null : Number(e.currentTarget.value))}
+                  />
+                </label>
+              </div>
+            {/if}
           {/if}
-        {/if}
-        {#if law !== ''}
-          <label for="basis">Basis</label>
+          <h4>Basis</h4>
+          <label for="basis">Activities</label>
           <div class="row">
             <select
               id="basis"
               value={text(r.table.basis) || 'partial_pressure'}
               disabled={busy}
-              onchange={(e) =>
-                set('basis', e.currentTarget.value === 'partial_pressure' ? null : e.currentTarget.value)}
+              onchange={(e) => rebase('basis', e.currentTarget, 'partial_pressure')}
             >
               {#each bases as b (b.value)}<option value={b.value}>{b.label}</option>{/each}
             </select>
             <span class="lab">per</span><select
               value={text(r.table.per) || 'catalyst_mass'}
               disabled={busy}
-              onchange={(e) => set('per', e.currentTarget.value === 'catalyst_mass' ? null : e.currentTarget.value)}
+              onchange={(e) => rebase('per', e.currentTarget, 'catalyst_mass')}
             >
               {#each pers as p (p.value)}<option value={p.value}>{p.label}, {p.note}</option>{/each}
             </select>
           </div>
-        {/if}
-        {#if law === 'expression'}
-          <span class="lab">Rate</span>
-          <div>
-            <div class="snippet" bind:this={snippetEl}></div>
-            <p class="note">Ctrl+Enter or leaving it writes it to the file.</p>
-          </div>
+          {#if law === 'expression'}
+            <h4>Rate</h4>
+            <span class="lab">r</span>
+            <div>
+              <div class="snippet" bind:this={snippetEl}></div>
+              <p class="note">Ctrl+Enter or leaving it writes it to the file.</p>
+            </div>
+          {/if}
         {/if}
       </div>
 
@@ -550,7 +805,7 @@
       {/if}
     {/if}
 
-    {#if sets.length && all.reactions.length}
+    {#if (sets.length || converters.length) && all.reactions.length}
       <h3>Reaction sets <span class="secondary">which reactor runs which reaction</span></h3>
       <table class="sets">
         <thead>
@@ -576,11 +831,79 @@
                   />
                 </td>
               {/each}
-              <td class="secondary">{s.explicit ? '' : 'by default, every one it can'}</td>
+              <td class="secondary note-cell">{s.explicit ? '' : 'by default, every one it can'}</td>
+            </tr>
+          {/each}
+          {#each converters as c (c.unit)}
+            <tr>
+              <th>{c.unit} <span class="secondary">conversion_reactor</span></th>
+              {#each order as n (n)}
+                <td>
+                  <input
+                    type="checkbox"
+                    aria-label="{c.unit} runs {n}"
+                    checked={c.steps.some((x) => x.reaction === n)}
+                    disabled={busy}
+                    onclick={(e) => {
+                      e.preventDefault();
+                      toggleStep(c.unit, n);
+                    }}
+                  />
+                </td>
+              {/each}
+              <td></td>
             </tr>
           {/each}
         </tbody>
       </table>
+      {#if converters.length}<p class="note">
+          A conversion reactor runs its reactions in turn, each by its conversion.
+        </p>{/if}
+      {#if converters.some((c) => c.steps.length)}
+        <h3>Conversions <span class="secondary">each step's base component and its conversion, 0 to 1</span></h3>
+        <table class="sets steps">
+          <thead>
+            <tr><th>Reactor</th><th>Reaction</th><th>Base component</th><th>Conversion</th></tr>
+          </thead>
+          <tbody>
+            {#each converters as c (c.unit)}
+              {#each c.steps as st, i (c.unit + i)}
+                <tr>
+                  <th>{c.unit}</th>
+                  <td>{st.reaction}</td>
+                  <td>
+                    <select
+                      value={st.key}
+                      aria-label="{c.unit}'s base component of {st.reaction}"
+                      disabled={busy}
+                      onchange={(e) => setStep(c.unit, i, 'key', e.currentTarget.value)}
+                    >
+                      {#each [...new Set([st.key, ...stepKeys(st.reaction)])].filter((x) => x !== '') as k (k)}<option
+                          value={k}
+                        >
+                          {k}
+                        </option>{/each}
+                    </select>
+                  </td>
+                  <td>
+                    <input
+                      class="mono wide"
+                      value={text(st.conversion)}
+                      spellcheck="false"
+                      aria-label="{c.unit}'s conversion of {st.reaction}"
+                      disabled={busy}
+                      onchange={(e) => {
+                        const v = e.currentTarget.value.trim();
+                        setStep(c.unit, i, 'conversion', /^\d+(\.\d+)?$/.test(v) ? Number(v) : v);
+                      }}
+                    />
+                  </td>
+                </tr>
+              {/each}
+            {/each}
+          </tbody>
+        </table>
+      {/if}
     {/if}
   </div>
 </div>
@@ -728,6 +1051,80 @@
   .typeset :global(math) {
     font-family: var(--font-math);
   }
+  .equation :global(math) {
+    font-family: var(--font-math);
+  }
+  /* The equation typeset at the maths size, inline with its Edit button. */
+  .equation {
+    font-size: var(--text-math);
+    color: var(--text);
+    user-select: text;
+  }
+  /* A group of the rate law's fields: a heading across both columns, a rule above. */
+  .fields > h4 {
+    grid-column: 1 / -1;
+    margin: var(--s2) 0 0;
+    padding-top: var(--s2);
+    border-top: var(--line) solid var(--rule);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-2);
+  }
+  .kinds {
+    display: inline-flex;
+    border: var(--line) solid var(--rule-strong);
+    border-radius: var(--radius);
+  }
+  .kinds button {
+    border-radius: 0;
+    padding: 0 var(--s3);
+    height: var(--row);
+  }
+  .kinds button + button {
+    border-left: var(--line) solid var(--rule-strong);
+  }
+  .kinds button.on {
+    background: var(--accent-bg);
+    color: var(--accent);
+  }
+  .used {
+    color: var(--text);
+  }
+  .stoich {
+    border-collapse: collapse;
+    margin-bottom: var(--s1);
+  }
+  .stoich th,
+  .stoich td {
+    height: var(--row);
+    padding: 0 var(--s2);
+    text-align: left;
+    border-bottom: var(--line) solid var(--rule);
+  }
+  .stoich th {
+    font-weight: 600;
+    color: var(--text-2);
+  }
+  .stoich input[aria-invalid='true'] {
+    border-color: var(--error);
+  }
+  .refit {
+    flex-basis: 100%;
+    color: var(--warn);
+  }
+  .new {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--s2);
+    padding: var(--s1) var(--s2);
+  }
+  .new button.add {
+    padding: 0;
+    height: auto;
+  }
   .typeset {
     padding: var(--s2) var(--s3);
     background: var(--bg-sunken);
@@ -798,5 +1195,10 @@
   }
   .sets td {
     text-align: center;
+  }
+  /* A row's note wraps rather than run past the pane. */
+  .sets td.note-cell {
+    white-space: normal;
+    text-align: left;
   }
 </style>

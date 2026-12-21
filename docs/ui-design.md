@@ -186,18 +186,23 @@ are open together.
   reactions, keys, plots and commands by name.
 - **The toolbar, what applies everywhere:** open, save; undo, redo;
   Solve, Stop, and **Auto-solve**; the **basis chip** (Peng–Robinson ·
-  5 components, which opens the basis); the unit set.
-- **Left, the model tree** (232 px), in three sections, each row with its
+  5 components, which opens the Simulation tab); the unit set, its list
+  ending in *New unit set…*, which begins one from the set shown and
+  opens it (the owner's notes, 2026-12-21).
+- **Left, the model tree** (232 px), in two sections, each row with its
   state (below):
-  - *Basis:* Components, Models, Reactions (sites, reactions,
-    definitions), Units of measure;
   - *Flowsheet:* Diagram, Feeds, Units, Streams, Specifications;
   - *Analysis:* Studies, Optimisations, Fits, Plots.
+
+  The basis, once the tree's third section, is the Simulation tab's (the
+  owner's notes, 2026-12-21).
 - **Centre, documents in tabs,** split side by side or moved to a window
-  of their own (a second monitor): the diagram, the text, each basis
-  editor, a unit's own editor, each plot, a study's results. A document
-  has its own toolbar: the diagram's holds the grid, snap, align,
-  distribute, auto-layout and zoom.
+  of their own (a second monitor): first, pinned and never closed while
+  its flowsheet is open, the flowsheet's **Simulation** (the basis,
+  below); then the diagram, the text, a unit's own editor, each plot, a
+  study's results. Ctrl+W leaves Simulation open. A document has its own
+  toolbar: the diagram's holds the grid, snap, align, distribute,
+  auto-layout and zoom.
 - **The diagram's palette** on its left edge, 40 px: every unit type's
   symbol in groups (mixing and splitting; heat transfer; pressure change;
   separation; reactors; columns; your own), named on hover; drag one in,
@@ -209,7 +214,9 @@ are open together.
   them), Messages (with F8 and Shift+F8), Convergence (each tear's
   residual by pass), Plots (this flowsheet's plots, and a small preview
   of the selection's own: a column's or a PFR's profile; open one to read
-  it).
+  it). Hidden and brought back by Ctrl+J (as in VS Code) or the double
+  chevron at its tabs' right; hidden, the status bar has "Results" to
+  bring it back. Its height and whether it shows are kept.
 - **Status bar:** the state and its time (Solved in 21 ms), the solver
   and its passes, the balance, the unit set, the theme.
 
@@ -234,10 +241,14 @@ are open together.
 
 The basis is the components, the models, the reactions and the units of
 measure: what DWSIM puts in its configuration window and HYSYS in its
-properties environment. In reflux each is a document, opened from the
-tree, the basis chip or Ctrl+P, beside the diagram. Each change is a text
-edit (D5), checked as it's made, so a basis that won't load says why
-before it's saved. Every editor's tables follow the table rules below.
+properties environment. In reflux they are the four sections of one
+document, the flowsheet's **Simulation** tab, pinned first among its tabs
+(the owner's notes, 2026-12-21): the sections listed on its left (Up and
+Down move between them), each opened from the basis chip, Ctrl+Shift+,
+(Ctrl+, stays the application's settings), the Basis menu or Ctrl+P,
+beside the diagram. Each change is a text edit (D5), checked as it's
+made, so a basis that won't load says why before it's saved. Every
+section's tables follow the table rules below.
 
 ### Components
 
@@ -273,19 +284,50 @@ Side by side, the flowsheet's list and the database's clipped both at
   (`pr.ipd line 115`), a pair set by hand marked, a missing pair in the
   warning colour. "Fit…" opens a fit of the selected pairs (M8's fits).
 
-### Reactions
+A reaction's type and its sets are the application's, not the file's (the
+owner's notes, 2026-12-21): the file keeps a reaction as chemistry, its
+equation and a rate law if it has one, and each reactor says how it uses
+it (a conversion reactor its `conversions`, a PFR or CSTR its
+`reactions`, an equilibrium reactor the ones it balances). So one
+reaction can be a PFR's kinetics and an equilibrium reactor's at once.
 
 - **The list:** sites, reactions and definitions, each with its state
-  (the reformer's site Ni carries `check`'s warning on K_H2O).
-- **A reaction:** its equation, checked as typed (each element balanced,
-  the balanced equation offered where only one exists), with ΔH°, ΔG°
-  and K at a chosen T beside it; its law, constants (A and Eₐ with their
-  units), orders, K's source, basis and driving force; the rate as reflux
-  reads it, typeset; `kinetics check`'s notes and warnings under it.
+  (the reformer's site Ni carries `check`'s warning on K_H2O); under it
+  *New* Conversion, Equilibrium or Kinetic, which opens an empty table of
+  the simulation's components (below) and adds the reaction on *Add*. A
+  kinetic one comes with a power law of mass action, k = 1 in the unit
+  its orders need, and K from the Gibbs energies, so the file still
+  loads.
+- **A reaction:** its equation typeset (Temml), ⇌ where it runs both
+  ways (an equilibrium reaction, or a rate with a K), → where it doesn't
+  (a conversion, or a rate with K none), with ΔH°, ΔG° and K at a chosen
+  T beside it. *Edit* opens the table: each of the simulation's
+  components with its formula and a signed coefficient (below zero a
+  reactant, above a product, blank not in it; whole, decimal or a
+  fraction), the equation it makes shown and checked by the service as
+  it's typed, written back on *Apply* with each species named as the
+  equation had it. A species the table can't match is named, as left
+  out.
+- **Its type** (Conversion, Equilibrium, Kinetic) decides the form: a
+  rate law makes it kinetic, a conversion reactor running it a
+  conversion, else equilibrium; a type chosen for a reaction no reactor
+  runs yet is the application's, not written in the file. Under it, the reactors that run it and as what,
+  or that none does yet.
+- **A kinetic reaction's form** in labelled groups: the rate law; the
+  rate constant (A and Eₐ with their units); the orders; equilibrium (K's
+  source, the driving force); adsorption (site, power); the basis
+  (partial pressure, fugacity, concentration or mole fraction, per
+  catalyst mass or volume); the rate as reflux reads it, typeset;
+  `kinetics check`'s notes and warnings under it. A change of basis
+  rewrites k's unit in the same edit and keeps its number, saying so: no
+  factor converts one basis's k to another's, so it's to be fitted again.
 - **Reaction sets are the reactors' choices:** a matrix of reactions
-  against reactors, each cell whether that reactor runs that reaction
-  (its `reactions` key), as DWSIM's sets are ticked. A reactor left to its
-  default (every reaction it can run) is shown so.
+  against reactors, each cell whether that reactor runs that reaction,
+  as DWSIM's sets are ticked. A reactor left to its default (every
+  reaction it can run) is shown so. A conversion reactor's row ticks its
+  steps, and under the matrix each of its steps has its base component
+  (a reactant) and conversion (0 to 1, or an expression in T), run in
+  turn.
 - **At a state:** T, P and a composition give each rate's factor table
   (`kinetics explain`) and K(T) and the rate against T as small plots.
 
@@ -299,15 +341,21 @@ one shown"), its name typed in its header (a name of reflux's, or one
 taken, refused with why), each quantity's unit chosen from the service's
 list for it (quantity's common units that show a difference too, so no
 gauge pressure), and removed with Remove, SI shown in its place. Your sets
-are kept with the settings, in every window.
+are kept with the settings, in every window. The toolbar's unit list ends
+in *New unit set…*, the same, found where a set is chosen.
 
 ### A new flowsheet
 
-File › New opens a start page with recent files, and "New flowsheet",
-which writes the file's header and opens Components with the model's
-family above it: DWSIM's wizard's order (components, model, units), on
-the editors themselves rather than in a modal wizard. The diagram is
-next, empty, with its palette.
+File › Start page shows New, Open and the recent flowsheets as a table:
+name, folder, when last opened (today, yesterday, days ago, then the
+date), and each one's model and counts of components, feeds and units,
+read by the service as the page shows (its reason where one doesn't read
+as a flowsheet). With it in front the tree, inspector and results are
+hidden, and the toolbar keeps open and save alone (the owner's notes,
+2026-12-21). "New flowsheet" writes the file's header and opens
+Components with the model's family above it: DWSIM's wizard's order
+(components, model, units), on the editors themselves rather than in a
+modal wizard. The diagram is next, empty, with its palette.
 
 ## Components
 

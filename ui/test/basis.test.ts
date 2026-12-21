@@ -580,5 +580,6 @@ describe('the choices', () => {
         if (c.value !== '' || name !== 'laws') expect(source, `${name}: ${c.value}`).toContain(`'${c.value}'`);
       expect(new Set(l.map((c) => c.value)).size, name).toBe(l.length);
     }
-  });
+    // It reads every flowsheet source: once over 5 s with the other files running.
+  }, 30_000);
 });

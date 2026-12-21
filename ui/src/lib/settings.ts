@@ -1,5 +1,6 @@
 // What the application keeps between sessions: the theme, the unit set, the
-// figures shown, Auto-solve, the panes' sizes and the recent files. Stored as
+// figures shown, Auto-solve, the panes' sizes and the recent files, each
+// with when it was last opened. Stored as
 // JSON under one key, so every window of the application shares it.
 
 import type { UnitSet } from './service';
@@ -22,6 +23,8 @@ export interface Settings {
   autoSolve: boolean;
   panes: Panes;
   recent: string[];
+  /** When each recent file was last opened or saved, in ms since 1970. */
+  opened: Record<string, number>;
 }
 
 export const storageKey = 'reflux.settings';
@@ -37,6 +40,7 @@ export const defaults: Settings = {
   autoSolve: true,
   panes: { tree: 232, inspector: 288, results: 280, resultsVisible: true },
   recent: [],
+  opened: {},
 };
 
 const num = (x: unknown, lo: number, hi: number, d: number): number =>
@@ -54,6 +58,10 @@ export function parse(raw: string | null): Settings {
   }
   const unitSets = parseOwnSets(o.unitSets);
   const p = (o.panes && typeof o.panes === 'object' ? o.panes : {}) as Record<string, unknown>;
+  const recent = Array.isArray(o.recent)
+    ? o.recent.filter((x): x is string => typeof x === 'string').slice(0, maxRecent)
+    : [];
+  const opened = (o.opened && typeof o.opened === 'object' ? o.opened : {}) as Record<string, unknown>;
   return {
     theme: o.theme === 'dark' ? 'dark' : 'light',
     units: allSets(unitSets).some((s) => s.name === o.units) ? (o.units as UnitSet) : defaults.units,
@@ -66,9 +74,13 @@ export function parse(raw: string | null): Settings {
       results: num(p.results, 80, 1200, defaults.panes.results),
       resultsVisible: typeof p.resultsVisible === 'boolean' ? p.resultsVisible : defaults.panes.resultsVisible,
     },
-    recent: Array.isArray(o.recent)
-      ? o.recent.filter((x): x is string => typeof x === 'string').slice(0, maxRecent)
-      : [],
+    recent,
+    opened: Object.fromEntries(
+      recent.flatMap((r) => {
+        const at = opened[r];
+        return finite(at) && at >= 0 ? [[r, at]] : [];
+      }),
+    ),
   };
 }
 
@@ -76,6 +88,21 @@ export function parse(raw: string | null): Settings {
 export function samePath(a: string, b: string, windows: boolean): boolean {
   const n = (s: string) => (windows ? s.replace(/\//g, '\\').toLowerCase() : s);
   return n(a) === n(b);
+}
+
+/** The times kept for the files still recent, and `path`'s now. */
+export function openedAt(
+  opened: Readonly<Record<string, number>>,
+  recent: readonly string[],
+  path: string,
+  now: number,
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const r of recent) {
+    const at = r === path ? now : opened[r];
+    if (at !== undefined) out[r] = at;
+  }
+  return out;
 }
 
 /** A file opened or saved goes to the top of the recent list, once. */

@@ -50,7 +50,7 @@
       aria-label="Hide bottom pane"
       onclick={() => app.toggleResults()}
     >
-      <Icon name="down" />
+      <Icon name="chevrons-down" />
     </button>
   </div>
   <div class="body" class:stale={stale && app.results === 'streams'}>

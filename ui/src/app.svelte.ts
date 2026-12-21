@@ -1,7 +1,7 @@
 // The application's state and what it does: one per window. The service and
 // the shell are behind it; the components read it and call its commands.
 
-import { addRecent, defaults, parse, samePath, storageKey, type Settings } from './lib/settings';
+import { addRecent, defaults, openedAt, parse, samePath, storageKey, type Settings } from './lib/settings';
 import {
   activeTab,
   close,
@@ -9,11 +9,14 @@ import {
   keyOf,
   newArea,
   open as openTab,
+  pin,
+  pinned,
   rename,
   split,
   uris,
   type Area,
   type DocKind,
+  type Section,
   type Tab,
 } from './lib/area';
 import { judge, modelName, newDoc, newFlowsheet, unsaved, windowTitle, type Doc, keepOutline } from './lib/documents';
@@ -27,6 +30,7 @@ import type { Inspected } from './lib/inspected';
 import { Service, type ServiceState, type UnitSet } from './lib/service';
 import { badName, freshName, serviceOption, setNamed, type Quantity } from './lib/units';
 import { buildTree, flatten, rowAt, type TreeNode } from './lib/tree';
+import { summaryOf, type Summary } from './lib/recent';
 import { baseName, uriOf, untitledUri } from './lib/uri';
 import { shortcutOf, belongsToText, type KeyLike } from './lib/keys';
 import type { Shell } from './shell';
@@ -81,6 +85,10 @@ export interface Solved {
   history: { block: number; number: number; residual: number }[];
 }
 
+/** A record without one of its keys. */
+const without = <T>(o: Record<string, T>, key: string): Record<string, T> =>
+  Object.fromEntries(Object.entries(o).filter(([k]) => k !== key));
+
 export const menus: Command['menu'][] = ['File', 'Edit', 'View', 'Flowsheet', 'Basis', 'Run', 'Tools', 'Help'];
 
 const windows = typeof navigator !== 'undefined' && /Win/i.test(navigator.platform || navigator.userAgent);
@@ -110,6 +118,12 @@ export class App {
   private untitled = 0;
   private refreshTimers: Record<string, ReturnType<typeof setTimeout>> = {};
   service!: Service;
+  /** Each flowsheet's Simulation tab's section, by its URI: Components first. */
+  sections = $state<Record<string, Section>>({});
+  /** The recent files' summaries for the start page, by path: or why there's none. */
+  summaries = $state<Record<string, Summary | { why: string }>>({});
+  /** A recent file the service has open to summarise it, until it's closed again. */
+  private peeking: Record<string, Promise<void> | undefined> = {};
   /** What a basis editor shows in the inspector: its selection's details. */
   inspected = $state<Inspected | null>(null);
   /** The editor, once Monaco has loaded (src/editor/): null until then, and in tests. */
@@ -318,6 +332,7 @@ export class App {
 
   private add(d: Doc): void {
     this.docs.push(d);
+    this.area = pin(this.area, { kind: 'simulation', uri: d.uri });
     this.host?.opened(d.uri, d.text);
     this.service.notify('textDocument/didOpen', {
       textDocument: { uri: d.uri, languageId: 'toml', version: d.version, text: d.text },
@@ -331,12 +346,80 @@ export class App {
     this.revealAt(uri, 4, 0);
     // Its compounds first, as DWSIM's wizard begins, without its modal
     // (D17 as amended): the Components editor in front of the text.
-    this.show({ kind: 'components', uri });
+    this.showSection(uri, 'components');
+  }
+
+  /** The Simulation tab of a flowsheet, at one of its sections. */
+  showSection(uri: string, section: Section): void {
+    this.sections[uri] = section;
+    this.show({ kind: 'simulation', uri });
+  }
+
+  /** A flowsheet's Simulation tab's section. */
+  sectionOf(uri: string): Section {
+    return this.sections[uri] ?? 'components';
+  }
+
+  /** The units of measure: the current flowsheet's Simulation tab, else a tab of their own. */
+  showUnits(): void {
+    const d = this.current;
+    if (d) this.showSection(d.uri, 'units');
+    else this.show({ kind: 'units', uri: null });
   }
 
   async openDialog(): Promise<void> {
     const p = await this.shell.openDialog();
     if (p) await this.openPath(p);
+  }
+
+  /** Whether the start page is in front: the flowsheet's panes and controls then hide. */
+  get starting(): boolean {
+    return activeTab(this.area)?.kind === 'start';
+  }
+
+  /**
+   * A recent file's summary, read once a session: an open document's from
+   * its own outline, another's by opening it in the service, asking, and
+   * closing it again.
+   */
+  async summarise(path: string): Promise<void> {
+    if (path in this.summaries || this.peeking[uriOf(path)] !== undefined || this.serviceState !== 'ready') return;
+    const open = this.docs.find((d) => d.path !== null && samePath(d.path, path, windows));
+    if (open) {
+      if (open.outlineText !== '') this.summaries[path] = summaryOf(open.outlineText, open.outline, open.model);
+      return;
+    }
+    const uri = uriOf(path);
+    const done = (async () => {
+      let text: string;
+      try {
+        text = await this.shell.readText(path);
+      } catch (e) {
+        this.summaries[path] = { why: `it can't be read: ${e instanceof Error ? e.message : String(e)}` };
+        return;
+      }
+      this.service.notify('textDocument/didOpen', { textDocument: { uri, languageId: 'toml', version: 0, text } });
+      try {
+        const [outline, model] = await Promise.all([
+          this.service.request<DocumentSymbol[] | null>('textDocument/documentSymbol', { textDocument: { uri } })
+            .result,
+          this.service.request<{ model: { equation?: string; liquid?: string; vapour?: string } | null }>(
+            'reflux/model',
+            { textDocument: { uri } },
+          ).result,
+        ]);
+        this.summaries[path] = outline?.length
+          ? summaryOf(text, outline, modelName(model.model))
+          : { why: "it doesn't read as a flowsheet" };
+      } catch {
+        // A stopped service: asked again when the page next shows.
+      } finally {
+        this.service.notify('textDocument/didClose', { textDocument: { uri } });
+      }
+    })();
+    this.peeking[uri] = done;
+    await done;
+    this.peeking[uri] = undefined;
   }
 
   async openPath(path: string): Promise<void> {
@@ -345,6 +428,8 @@ export class App {
       this.show({ kind: 'text', uri: there.uri });
       return;
     }
+    // The service has it open for the start page's summary: closed first.
+    await this.peeking[uriOf(path)];
     let text: string;
     try {
       text = await this.shell.readText(path);
@@ -363,6 +448,9 @@ export class App {
 
   private remember(path: string): void {
     this.settings.recent = addRecent(this.settings.recent, path, windows);
+    this.settings.opened = openedAt(this.settings.opened, this.settings.recent, path, Date.now());
+    // Its summary is read again when the start page next shows.
+    this.summaries = without(this.summaries, path);
     this.save();
   }
 
@@ -415,6 +503,9 @@ export class App {
         textDocument: { uri, languageId: 'toml', version: 1, text: d.text },
       });
       this.area = rename(this.area, old, uri);
+      const section = this.sections[old];
+      this.sections = without(this.sections, old);
+      if (section) this.sections[uri] = section;
       this.host?.renamed(old, uri);
       if (this.selected?.uri === old) this.selected = { ...this.selected, uri };
     }
@@ -438,7 +529,8 @@ export class App {
 
   async closeTab(group: number, index: number): Promise<void> {
     const t = this.area.groups.find((g) => g.id === group)?.tabs[index];
-    if (!t) return;
+    // A pinned tab goes with its flowsheet, never alone.
+    if (!t || pinned(t)) return;
     const d = this.doc(t.uri);
     const elsewhere = d
       ? this.area.groups.some((g) =>
@@ -459,6 +551,7 @@ export class App {
     this.service.notify('textDocument/didClose', { textDocument: { uri: d.uri } });
     this.host?.closed(d.uri);
     if (this.selected?.uri === d.uri) this.selected = null;
+    this.sections = without(this.sections, d.uri);
   }
 
   /** Before the window closes: every unsaved document saved or let go. */
@@ -538,6 +631,7 @@ export class App {
     const d = newDoc(uri, h.path, h.name, h.text, h.modified);
     d.saved = h.saved;
     this.docs.push(d);
+    this.area = pin(this.area, { kind: 'simulation', uri });
     this.host?.opened(d.uri, d.text);
     this.show({ kind: 'text', uri });
   }
@@ -681,9 +775,8 @@ export class App {
     if ('line' in t) {
       this.show({ kind: 'text', uri: d.uri });
       this.revealAt(d.uri, t.line, 0);
-    } else if (t.doc === 'components' || t.doc === 'models' || t.doc === 'reactions')
-      this.show({ kind: t.doc, uri: d.uri });
-    else if (t.doc === 'units') this.show({ kind: 'units', uri: null });
+    } else if (t.doc === 'components' || t.doc === 'models' || t.doc === 'reactions' || t.doc === 'units')
+      this.showSection(d.uri, t.doc);
     else if (t.doc === 'diagram') this.show({ kind: 'text', uri: d.uri });
     else this.show({ kind: 'settings', uri: null });
   }
@@ -963,7 +1056,19 @@ export class App {
       title: 'Units of measure',
       menu: 'Basis',
       group: 0,
-      run: () => this.show({ kind: 'units', uri: null }),
+      run: () => this.showUnits(),
+    },
+    {
+      id: 'basis.simulation',
+      title: 'Simulation settings',
+      menu: 'Basis',
+      group: 1,
+      key: 'Ctrl+Shift+,',
+      run: () => {
+        const d = this.current;
+        if (d) this.showSection(d.uri, this.sectionOf(d.uri));
+      },
+      enabled: () => !!this.current,
     },
     {
       id: 'run.solve',

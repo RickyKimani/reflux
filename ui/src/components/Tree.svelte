@@ -1,6 +1,7 @@
 <script lang="ts">
-  // The model tree: Basis, Flowsheet and Analysis, each row with its state
-  // (docs/ui-design.md's Navigation). A row opens its place; arrows move,
+  // The model tree: Flowsheet and Analysis, each row with its state
+  // (docs/ui-design.md's Navigation). The basis is the Simulation tab's
+  // (the owner's notes, approved on 2026-12-21), its rows drawn there. A row opens its place; arrows move,
   // Right and Left open and close, Enter shows.
   import type { App } from '../app.svelte';
   import type { TreeNode } from '../lib/tree';
@@ -17,17 +18,19 @@
     depth: number;
   }
   const sections = $derived(
-    tree.map((s) => {
-      const out: Row[] = [];
-      const walk = (ns: TreeNode[], depth: number) => {
-        for (const n of ns) {
-          out.push({ node: n, depth });
-          if (n.children.length && open[n.id]) walk(n.children, depth + 1);
-        }
-      };
-      walk(s.children, 0);
-      return { s, rows: out };
-    }),
+    tree
+      .filter((s) => s.id !== 'basis')
+      .map((s) => {
+        const out: Row[] = [];
+        const walk = (ns: TreeNode[], depth: number) => {
+          for (const n of ns) {
+            out.push({ node: n, depth });
+            if (n.children.length && open[n.id]) walk(n.children, depth + 1);
+          }
+        };
+        walk(s.children, 0);
+        return { s, rows: out };
+      }),
   );
   const rows = $derived(sections.flatMap((x) => x.rows));
   const selected = $derived(app.selected && app.selected.uri === app.current?.uri ? app.selected.id : null);

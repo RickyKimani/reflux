@@ -623,10 +623,13 @@ ui/                 the application (M14), Svelte 5 and TypeScript in Tauri 2:
                     the window's state and commands; lib/, the logic: the service's
                     life, the model tree, problems, tabs, files, settings, numbers,
                     unit sets, the grammar and code colours (code.ts), text edits
-                    (edits.ts), the basis editors' edits and tables (basis.ts);
+                    (edits.ts), the basis editors' edits and tables (basis.ts),
+                    a reaction's equation, table, type and uses (reaction.ts),
+                    the start page's recent flowsheets (recent.ts);
                     editor/, Monaco and its features over the service;
-                    components/, the documents among them: the text, Components,
-                    Models, Reactions, Units of measure; tokens.css, the design
+                    components/, the documents among them: the text, the
+                    Simulation tab (Components, Models, Reactions, Units of
+                    measure), the start page; tokens.css, the design
                     system's tokens);
                     src-tauri/ (Tauri's template, the sidecar reflux serve);
                     tools/ (bridge.ts, the shell for a browser; sidecar.mjs;

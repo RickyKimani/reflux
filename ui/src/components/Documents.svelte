@@ -3,13 +3,11 @@
   // is dragged to another group, a group's document split to the right or moved
   // to a window of its own; each group keeps its own active document.
   import type { App } from '../app.svelte';
-  import { activate, move, split, type Group, type Tab } from '../lib/area';
+  import { activate, move, pinned, split, type Group, type Tab } from '../lib/area';
   import { unsaved } from '../lib/documents';
   import Icon from './Icon.svelte';
   import TextDoc from './TextDoc.svelte';
-  import ComponentsDoc from './ComponentsDoc.svelte';
-  import ModelsDoc from './ModelsDoc.svelte';
-  import ReactionsDoc from './ReactionsDoc.svelte';
+  import SimulationDoc from './SimulationDoc.svelte';
   import StartPage from './StartPage.svelte';
   import SettingsDoc from './SettingsDoc.svelte';
   import UnitsDoc from './UnitsDoc.svelte';
@@ -21,10 +19,10 @@
     units: 'Units of measure',
     diagram: 'Diagram',
   };
-  const basisTitles: Record<string, string> = { components: 'Components', models: 'Models', reactions: 'Reactions' };
   const title = (t: Tab) => {
     const name = t.uri ? (app.doc(t.uri)?.name ?? t.uri) : '';
-    if (basisTitles[t.kind]) return `${basisTitles[t.kind]} — ${name}`;
+    // One flowsheet open: its Simulation tab needs no name.
+    if (t.kind === 'simulation') return app.docs.length > 1 ? `Simulation — ${name}` : 'Simulation';
     return t.uri ? name : (titles[t.kind] ?? t.kind);
   };
   const dirty = (t: Tab) => {
@@ -55,6 +53,7 @@
           <div
             class="tab"
             class:active={i === g.active}
+            class:pinned={pinned(tab)}
             role="tab"
             tabindex="0"
             aria-selected={i === g.active}
@@ -77,19 +76,19 @@
             }}
           >
             <span>{title(tab)}</span>
-            <button
-              class="x"
-              class:dirty={dirty(tab)}
-              tabindex="-1"
-              aria-label="Close {title(tab)}"
-              title="Close (Ctrl+W)"
-              onclick={(e) => {
-                e.stopPropagation();
-                void app.closeTab(g.id, i);
-              }}
-            >
-              {#if dirty(tab)}<span class="dot">●</span>{/if}<Icon name="close" />
-            </button>
+            {#if !pinned(tab)}<button
+                class="x"
+                class:dirty={dirty(tab)}
+                tabindex="-1"
+                aria-label="Close {title(tab)}"
+                title="Close (Ctrl+W)"
+                onclick={(e) => {
+                  e.stopPropagation();
+                  void app.closeTab(g.id, i);
+                }}
+              >
+                {#if dirty(tab)}<span class="dot">●</span>{/if}<Icon name="close" />
+              </button>{/if}
           </div>
         {/each}
         <span class="grow"></span>
@@ -112,13 +111,9 @@
         {#if t?.kind === 'text' && t.uri}
           {@const d = app.doc(t.uri)}
           {#if d}<TextDoc {app} doc={d} />{/if}
-        {:else if (t?.kind === 'components' || t?.kind === 'models' || t?.kind === 'reactions') && t.uri}
+        {:else if t?.kind === 'simulation' && t.uri}
           {@const d = app.doc(t.uri)}
-          {#if d}
-            {#if t.kind === 'components'}<ComponentsDoc {app} doc={d} />
-            {:else if t.kind === 'models'}<ModelsDoc {app} doc={d} />
-            {:else}<ReactionsDoc {app} doc={d} />{/if}
-          {/if}
+          {#if d}<SimulationDoc {app} doc={d} />{/if}
         {:else if t?.kind === 'start'}<StartPage {app} />
         {:else if t?.kind === 'settings'}<SettingsDoc {app} />
         {:else if t?.kind === 'units'}<UnitsDoc {app} />
@@ -168,6 +163,10 @@
     border-bottom: var(--rule-2) solid transparent;
     cursor: default;
     color: var(--text-2);
+  }
+  /* A pinned tab has no close button: its text keeps the left margin's. */
+  .tab.pinned {
+    padding-right: var(--s3);
   }
   .tab.active {
     background: var(--bg);

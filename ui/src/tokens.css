@@ -35,6 +35,7 @@
   --doc-bar: 28px; /* a document's own toolbar */
   --indent: 16px; /* a tree level */
   --tree: 232px; /* the model tree's width, at first */
+  --sections: 160px; /* the Simulation tab's list of its sections */
   --inspector: 288px; /* the inspector's width, at first */
   --results: 280px; /* the results' height, at first */
   --palette: 40px; /* the diagram's palette */

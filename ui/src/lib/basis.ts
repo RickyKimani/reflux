@@ -527,6 +527,66 @@ export function writtenOut(plain: string, uses: { label: string; plain: string }
  * the Gibbs energies, where the reaction has none; LHHW takes the file's
  * first site. What else a law needs, the service's refusal says.
  */
+/** An exponent as a unit writes it: none for 1, a decimal otherwise. */
+const power = (n: number) => (n === 1 ? '' : `^${+n.toFixed(6)}`);
+
+/**
+ * A rate constant's unit, k = r / Π aᵢ^αᵢ: the rate per catalyst mass or
+ * volume over the activities' unit (Pa for partial pressures and
+ * fugacities, mol/m³ for concentrations, none for mole fractions) to the
+ * orders' sum.
+ */
+export function kUnit(per: string, basis: string, orders: Table): string {
+  const n = Object.values(orders).reduce<number>((a, x) => a + (typeof x === 'number' ? x : 0), 0);
+  const of = per === 'volume' ? 'm^3' : 'kg';
+  if (n === 0 || basis === 'mole_fraction') return `mol/(${of}*s)`;
+  if (basis === 'concentration') {
+    // mol/(of·s) / (mol/m³)ⁿ = mol^(1−n)·m^(3n) / (of·s)
+    const m3 = per === 'volume' ? 3 * n - 3 : 3 * n;
+    const top = [1 - n > 0 ? `mol${power(1 - n)}` : '', m3 > 0 ? `m${power(m3)}` : ''].filter((x) => x).join('*');
+    const bottom = [
+      1 - n < 0 ? `mol${power(n - 1)}` : '',
+      m3 < 0 ? `m${power(-m3)}` : '',
+      per === 'volume' ? '' : 'kg',
+      's',
+    ]
+      .filter((x) => x)
+      .join('*');
+    return `${top || '1'}/${bottom.includes('*') ? `(${bottom})` : bottom}`;
+  }
+  return `mol/(${of}*s*Pa${power(n)})`;
+}
+
+/**
+ * A reaction's basis or per changed (null for the default), with k's unit
+ * rewritten in the same edit where its dimension changes, for the file to
+ * load: no factor turns one basis's k into another's (a concentration's
+ * needs T, a volume's the bed's density), so the number is kept and
+ * `rewritten` says it needs fitting again. k as A and Ea has A's rewritten;
+ * k that isn't a number and a unit is left for the user.
+ */
+export function basisEdits(
+  name: string,
+  reaction: Table,
+  key: 'basis' | 'per',
+  value: string | null,
+): { ops: Operation[]; rewritten: boolean } {
+  const ops: Operation[] = [{ op: 'set', key: ['reaction', name, key], value, prune: true }];
+  const was = { basis: text(reaction.basis), per: text(reaction.per) };
+  const now = { ...was, [key]: value ?? '' };
+  const orders = tableAt(reaction, 'orders') ?? {};
+  // Partial pressures (the default) and fugacities are both in Pa.
+  const before = kUnit(was.per, was.basis, orders);
+  const after = kUnit(now.per, now.basis, orders);
+  if (before === after || text(reaction.law) === '' || text(reaction.law) === 'expression')
+    return { ops, rewritten: false };
+  const kTable = tableAt(reaction, 'k');
+  const at = kTable ? ['reaction', name, 'k', 'A'] : ['reaction', name, 'k'];
+  const m = /^\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s+\S/.exec(text(kTable ? kTable.A : reaction.k));
+  if (!m) return { ops, rewritten: false };
+  return { ops: [...ops, { op: 'set', key: at, value: `${m[1]} ${after}` }], rewritten: true };
+}
+
 export function lawEdits(name: string, reaction: Table, to: string, plain: string, sites: string[]): Operation[] {
   const at = (key: string) => ['reaction', name, key];
   if (to === '') return [{ op: 'set', key: at('law'), value: null, prune: true }];
@@ -538,16 +598,29 @@ export function lawEdits(name: string, reaction: Table, to: string, plain: strin
   }
   const ops: Operation[] = [];
   if (reaction.k === undefined)
-    ops.push({ op: 'set', key: at('k'), value: text(reaction.per) === 'volume' ? '1 mol/(m^3*s)' : '1 mol/(kg*s)' });
+    ops.push({
+      op: 'set',
+      key: at('k'),
+      value: `1 ${kUnit(text(reaction.per), text(reaction.basis), tableAt(reaction, 'orders') ?? {})}`,
+    });
   if (reaction.K === undefined) ops.push({ op: 'set', key: at('K'), value: 'gibbs' });
   if (to === 'lhhw' && reaction.site === undefined && sites[0] !== undefined)
     ops.push({ op: 'set', key: at('site'), value: sites[0] });
   return [...ops, { op: 'set', key: at('law'), value: to, prune: true }];
 }
 
-/** A new reaction: a name not yet used, and its equation. */
-export function newReaction(existing: string[], equation: string): Operation[] {
+/**
+ * A new reaction: a name not yet used, and its equation; one given orders
+ * rated by a power law of them, k and K from the Gibbs energies, all in the
+ * one table it adds
+ * (each operation is placed on the text as it was, so a `set` after it
+ * wouldn't find the table).
+ */
+export function newReaction(existing: string[], equation: string, orders?: Table): Operation[] {
   let n = existing.length + 1;
   while (existing.includes(`r${n}`)) n++;
-  return [{ op: 'add', table: ['reaction', `r${n}`], values: { equation } }];
+  const values: Table = orders
+    ? { equation, law: 'power_law', k: `1 ${kUnit('', '', orders)}`, K: 'gibbs', orders }
+    : { equation };
+  return [{ op: 'add', table: ['reaction', `r${n}`], values }];
 }

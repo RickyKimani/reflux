@@ -108,6 +108,13 @@ Items marked "the owner's" wait for his decision.
   want `fit`'s Levenberg–Marquardt to ask between iterations, as the
   solver asks between passes. An envelope's critical points, found after
   its trace, aren't stopped either.
+- **Components and Models may build an edit on values a step behind**
+  (M14, the owner's notes, 2026-12-21): each reads the file's compounds or
+  model 80 ms after an edit, and is busy only while the edit runs, so a
+  second change in that window (a second reorder) may be made from the
+  list before the first. The Reactions section was found doing so and now
+  waits for its values to reach the text's version (`valuesAt`). To check
+  in step 9 or 15, and do the same if so.
 - **A hover on a unit's `type` says only "a choice"** (M14 step 8): the
   service's hover gives a key's choices from its `Read`'s words, and a
   unit's type has none, since the makers are `main`'s and the service only

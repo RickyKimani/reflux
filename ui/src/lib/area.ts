@@ -2,10 +2,17 @@
 // document split beside itself or moved to another group, a group closed when
 // its last tab goes. Each function returns a new area; none changes its input.
 
-export type DocKind = 'start' | 'text' | 'settings' | 'units' | 'diagram' | BasisKind;
+export type DocKind = 'start' | 'text' | 'settings' | 'units' | 'diagram' | 'simulation';
 
-/** The basis editors (step 8): views of a flowsheet's text, its uri theirs. */
-export type BasisKind = 'components' | 'models' | 'reactions';
+/**
+ * The Simulation tab's sections (the owner's notes, approved on 2026-12-21):
+ * step 8's basis editors, views of a flowsheet's text, and the units of
+ * measure, the application's.
+ */
+export type Section = 'components' | 'models' | 'reactions' | 'units';
+
+/** A tab that stays while its flowsheet is open: no closing it alone. */
+export const pinned = (t: Tab): boolean => t.kind === 'simulation';
 
 export interface Tab {
   kind: DocKind;
@@ -169,6 +176,24 @@ export function move(area: Area, from: number, index: number, to: number, at?: n
     g.active = k;
   }
   a.focus = to;
+  return a;
+}
+
+/**
+ * A pinned tab first in the first group, unless it's open already; the tab
+ * in front and the focus stay as they were.
+ */
+export function pin(area: Area, tab: Tab): Area {
+  if (area.groups.some((g) => g.tabs.some((t) => same(t, tab)))) return area;
+  const a = copy(area);
+  const g = a.groups[0] as Group;
+  // After the pinned tabs already there, so the first flowsheet's stays first.
+  const at = g.tabs.findIndex((t) => !pinned(t));
+  const k = at < 0 ? g.tabs.length : at;
+  g.tabs.splice(k, 0, tab);
+  // In an empty group it's in front, so what opens next opens after it.
+  if (g.active < 0) g.active = k;
+  else if (g.active >= k) g.active++;
   return a;
 }
 

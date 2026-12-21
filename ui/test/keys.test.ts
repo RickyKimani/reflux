@@ -32,6 +32,12 @@ describe('shortcutOf', () => {
   it("leaves Shift out of a character it's part of", () => {
     expect(shortcutOf(k('?', { shiftKey: true }))).toBe('?');
     expect(shortcutOf(k('A', { shiftKey: true }))).toBe('Shift+A');
+    // Ctrl+Shift+, arrives as <, the shifted comma; typed alone it stays <.
+    expect(shortcutOf(k('<', { ctrlKey: true, shiftKey: true }))).toBe('Ctrl+Shift+,');
+    expect(shortcutOf(k('<', { metaKey: true, shiftKey: true }))).toBe('Ctrl+Shift+,');
+    expect(shortcutOf(k(',', { ctrlKey: true, shiftKey: true }))).toBe('Ctrl+Shift+,');
+    expect(shortcutOf(k('<', { shiftKey: true }))).toBe('<');
+    expect(shortcutOf(k('<', { ctrlKey: true }))).toBe('Ctrl+<');
   });
 });
 

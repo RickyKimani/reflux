@@ -9,6 +9,8 @@ import {
   move,
   newArea,
   open,
+  pin,
+  pinned,
   rename,
   split,
   uris,
@@ -231,5 +233,50 @@ describe('groups side by side', () => {
     const c = close(b, 3, 0);
     expect(c.focus).toBe(2);
     expect(close(a, 2, 0).focus).toBe(3);
+  });
+});
+
+describe("a flowsheet's pinned Simulation tab", () => {
+  const sim = (uri: string): Tab => ({ kind: 'simulation', uri });
+  const first = (a: Area) => a.groups[0]?.id ?? -1;
+  it('goes first in the first group, after the tabs pinned before it', () => {
+    let a = open(newArea(), start);
+    a = open(a, text('x'));
+    a = pin(a, sim('x'));
+    expect(shape(a)).toEqual(['simulation:x start: *text:x']);
+    a = pin(a, sim('y'));
+    expect(shape(a)).toEqual(['simulation:x simulation:y start: *text:x']);
+  });
+  it('keeps the active tab active, or makes itself so in an empty group', () => {
+    let a = pin(newArea(), sim('x'));
+    expect(shape(a)).toEqual(['*simulation:x']);
+    a = open(a, text('x'));
+    a = activate(a, first(a), 0);
+    a = pin(a, sim('y'));
+    // The active tab was at the place it went to: it moves right, still active.
+    expect(shape(a)).toEqual(['*simulation:x simulation:y text:x']);
+    a = activate(a, first(a), 2);
+    a = pin(a, sim('z'));
+    expect(shape(a)).toEqual(['simulation:x simulation:y simulation:z *text:x']);
+  });
+  it('is opened once, wherever it is', () => {
+    let a = open(newArea(), text('x'));
+    a = pin(a, sim('x'));
+    a = split(a, first(a));
+    const b = pin(a, sim('x'));
+    expect(b).toBe(a);
+  });
+  it('goes into the first group, the focus where it was', () => {
+    let a = open(newArea(), text('x'));
+    a = split(a, first(a));
+    a = pin(a, sim('x'));
+    expect(shape(a)).toEqual(['simulation:x *text:x', '*text:x']);
+    expect(activeTab(a)).toEqual(text('x'));
+  });
+  it('is the only kind pinned', () => {
+    expect(pinned(sim('x'))).toBe(true);
+    for (const kind of ['start', 'text', 'settings', 'units', 'diagram'] as const) {
+      expect(pinned({ kind, uri: 'x' })).toBe(false);
+    }
   });
 });

@@ -142,6 +142,21 @@ Keep this section current: update it whenever a step is committed.
       one's own. Planted mistakes: V 59, 50 caught, 6 after tests were
       added, 2 whose code went, 1 explained; Stryker 3,094, 3,025 caught,
       69 explained (step 7's 33 and 36 equivalent).
+    - Then the owner's three commits (`41f23fb` dark-mode fields,
+      `adaa7f8` Prettier, `812bf5f` the results pane hidden by Ctrl+J)
+      and his eight notes on steps 7 and 8 (2026-12-17), written into the
+      plan and approved as drafted on 2026-12-21: D8 amended (the basis in
+      a pinned Simulation tab, Ctrl+Shift+,; the start page; the typeset
+      equation), reaction types and sets kept in the application, not the
+      file. Notes 2, 3, 6 and 8 built and committed (2026-12-21): the
+      Simulation tab, Reactions (the equation typeset and edited in a
+      table, New Conversion/Equilibrium/Kinetic, conversion reactors'
+      steps, k's unit following the basis), the start page's recent table
+      with the panes hidden, New unit set… in the toolbar; CI's ui job
+      runs Prettier (the owner's). Note 5 waits for step 12, 4 deferred.
+      Vitest 299, browser tests 18 (nine screens); Stryker 1,002, 114
+      survived first, 14 explained. Found: a conversion step built on
+      values a step behind (Components and Models to check, deferred.md).
 - **CI's Ubuntu tcc job is too slow** (2026-12-15): on PR #16's run it was
   cancelled at the 60-minute limit with no test failing (47 minutes on the
   push run). The owner merged without rerunning it and raised the limit to

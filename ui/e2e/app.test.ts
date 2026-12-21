@@ -86,6 +86,11 @@ async function open(path?: string, query = ''): Promise<Page> {
 const noErrors = (page: Page) => assert.deepEqual((page as unknown as { errors: string[] }).errors, []);
 const press = (page: Page, key: string) => page.keyboard.press(key);
 const row = (page: Page, id: string) => page.locator(`[role=treeitem][data-id="${id}"]`);
+// A section of the pinned Simulation tab: its tab, then the section's button.
+const section = async (page: Page, name: 'components' | 'models' | 'reactions' | 'units') => {
+  await page.getByRole('tab', { name: /^Simulation/ }).click();
+  await page.locator(`[data-section="${name}"]`).click();
+};
 const unitRows = (page: Page) => page.locator('[role=treeitem][data-id^="unit."]');
 /**
  * Until the service's tokens colour the text: a quantity's unit inside its
@@ -253,13 +258,15 @@ describe('the window', () => {
 
   it('opens every row of the tree, each to its place', async () => {
     const page = await open(reference);
-    for (const id of ['flowsheet.units', 'flowsheet.feeds', 'basis.models']) {
+    // The basis is the Simulation tab's, not the tree's.
+    assert.equal(await page.locator('[role=treeitem][data-id^="basis"]').count(), 0);
+    for (const id of ['flowsheet.units', 'flowsheet.feeds']) {
       const r = row(page, id);
       if ((await r.getAttribute('aria-expanded')) === 'false') await r.getByRole('button').click();
     }
     const rows = page.getByRole('treeitem');
     const n = await rows.count();
-    assert.ok(n >= 17, `${n} rows`);
+    assert.ok(n >= 12, `${n} rows`);
     for (let i = 0; i < n; i++) {
       const r = rows.nth(i);
       await r.click();
@@ -483,6 +490,22 @@ describe('files', () => {
     assert.equal(await page.title(), 'flowsheet.toml — reflux');
     assert.equal(s.settings.recent[0]?.toLowerCase(), file.toLowerCase());
 
+    // The start page: the flowsheet's panes aside, the file summarised.
+    await page.getByRole('button', { name: 'File' }).click();
+    await page.getByRole('menuitem', { name: /^Start page/ }).click();
+    const recent = page.getByRole('table', { name: 'Recent flowsheets' }).locator('tbody tr').first();
+    await recent.getByText('Peng–Robinson').waitFor();
+    assert.match(
+      (await recent.innerText()).replace(/\s+/g, ' ').trim(),
+      /^flowsheet\.toml .+ today, \d\d:\d\d Peng–Robinson 5 1 7$/,
+    );
+    assert.equal(await page.getByRole('tree').count(), 0, 'no tree');
+    assert.equal(await page.getByRole('button', { name: /^Solve/ }).count(), 0, 'no Solve');
+    assert.equal(await page.locator('.results').count(), 0, 'no results');
+    assert.equal(await page.locator('#unit-set').count(), 0, 'no unit set');
+    await page.getByRole('tab', { name: /^flowsheet\.toml/ }).click();
+    await page.getByRole('tree').waitFor();
+
     // Changed outside, nothing unsaved: taken.
     await page.waitForTimeout(20);
     writeFileSync(file, `${readFileSync(file, 'utf8')}# from outside\n`);
@@ -513,8 +536,12 @@ describe('files', () => {
     const page = await open(undefined, '');
     await press(page, 'Control+N');
     let s = await until(page, 'the new flowsheet', (x) => x.docs.length === 1);
-    // New flowsheet opens Components (D17 as amended), its search ready.
-    await until(page, 'Components', (x) => x.area.groups.some((g) => g.tabs.some((tab) => tab.kind === 'components')));
+    // New flowsheet opens the Simulation tab's Components (D17 as amended),
+    // pinned first, with no close button.
+    await until(page, 'Components', (x) => x.area.groups[0]?.tabs[0]?.kind === 'simulation');
+    await page.getByRole('textbox', { name: 'Find a compound' }).waitFor();
+    assert.equal(await page.locator('[data-section="components"][aria-current="page"]').count(), 1);
+    assert.equal(await page.getByRole('button', { name: /^Close Simulation/ }).count(), 0);
     assert.match(s.docs[0]?.text ?? '', /^# .*\nformat = 9\n\n\[components\]\nnames = \[\]\n/);
     assert.equal(s.docs[0]?.path, null);
     const file = join(work, 'new.toml');
@@ -525,11 +552,11 @@ describe('files', () => {
     assert.equal(s.docs[0]?.name, 'new.toml');
     assert.equal(readFileSync(file, 'utf8'), s.docs[0]?.text);
     assert.equal(await page.getByRole('tab', { name: /^new\.toml/ }).count(), 1);
-    assert.equal(
-      await page.getByRole('tab', { name: /^Components — new\.toml/ }).count(),
-      1,
-      'Components opened with it, renamed with it',
-    );
+    assert.equal(await page.getByRole('tab', { name: /^Simulation/ }).count(), 1, 'the Simulation tab kept');
+    // Ctrl+W leaves it: it closes with its document.
+    await page.getByRole('tab', { name: /^Simulation/ }).click();
+    await press(page, 'Control+W');
+    assert.equal(await page.getByRole('tab', { name: /^Simulation/ }).count(), 1, 'pinned');
     noErrors(page);
     await page.context().close();
   });
@@ -588,6 +615,15 @@ describe('the editor', () => {
     assert.equal(colour('T'), c.key, JSON.stringify(c));
     assert.equal(colour('300'), c.number, JSON.stringify(c));
     assert.equal(colour('K'), c.unit, JSON.stringify(c));
+    // The grammar gives those colours; the service's tokens come after, a
+    // table's name bold, and the screen waits for them.
+    await page.waitForFunction(() =>
+      [
+        ...([...document.querySelectorAll('.monaco-editor .view-line')]
+          .find((l) => l.textContent === '[components]')
+          ?.querySelectorAll('span span') ?? []),
+      ].some((x) => Number(getComputedStyle(x).fontWeight) >= 600),
+    );
     await shot(page, 'editor');
 
     // Completion: a new line in the cooler's table offers the keys it can
@@ -653,7 +689,7 @@ describe('the basis', () => {
     const text = async () => (await state(page)).docs[0]?.text ?? '';
 
     // Components: found by name and added with Enter, in the file's own case.
-    await row(page, 'basis.components').click();
+    await section(page, 'components');
     const find = page.getByRole('textbox', { name: 'Find a compound' });
     await find.fill('water');
     await page.getByRole('checkbox', { name: 'Add Water' }).waitFor();
@@ -668,7 +704,7 @@ describe('the basis', () => {
     await until(page, 'the undo', (s) => s.docs[0]?.text === original);
 
     // Models: a kᵢⱼ by hand, from the matrix.
-    await row(page, 'basis.models').click();
+    await section(page, 'models');
     await page
       .getByRole('button', { name: /^methane with ethane:/ })
       .first()
@@ -695,13 +731,16 @@ describe('the basis', () => {
     copyFileSync(join(repo, 'testdata', 'flowsheets', 'reformer.toml'), file);
     const original = readFileSync(file, 'utf8');
     const page = await open(file);
-    await row(page, 'basis.reactions').click();
+    await section(page, 'reactions');
     await page.locator('.typeset math').first().waitFor();
+    // The equation typeset, both ways: its rate has K.
+    await page.getByRole('img', { name: 'CH₄ + H₂O ⇌ CO + 3 H₂' }).waitFor();
     await page.locator('p.ok', { hasText: /^Balanced: ΔH°₂₉₈ 205\.80 kJ\/mol, ΔG°₂₉₈ 141\.92 kJ\/mol/ }).waitFor();
     const overall = page.getByRole('checkbox', { name: / runs overall$/ });
     const counts = new Set<string>();
     const count = () =>
-      row(page, 'basis.reactions')
+      page
+        .locator('[data-section="reactions"]')
         .innerText()
         .then((x) => x.replace(/\s+/g, ' ').trim());
     counts.add(await count());
@@ -715,10 +754,81 @@ describe('the basis', () => {
     assert.deepEqual([...counts], ['Reactions 3']);
     await until(page, 'the set', (s) => /reactions = \["reforming", "shift"\]/.test(s.docs[0]?.text ?? ''));
     // The click scrolled as Playwright chose, a pixel here or there: the
-    // sets at the pane's end, for the screen.
-    await overall.evaluate((el) => el.closest('table')?.scrollIntoView({ block: 'end' }));
+    // form from its top, its equation and type, for the screen.
+    await page.locator('.form[aria-busy="false"]').waitFor();
+    await page.locator('.form').evaluate((el) => (el.scrollTop = 0));
     await shot(page, 'reactions');
     await press(page, 'Control+Z');
+    await until(page, 'the undo', (s) => s.docs[0]?.text === original);
+
+    // The equation edited in its table: CO for CO₂, more water and hydrogen.
+    await page.locator('.form').evaluate((el) => (el.scrollTop = 0));
+    await page.locator('.form').getByRole('button', { name: 'Edit', exact: true }).click();
+    const coefficient = (name: string) => page.getByRole('textbox', { name: `${name}'s coefficient` });
+    assert.equal(await coefficient('methane').inputValue(), '-1');
+    await coefficient('water').fill('-2');
+    await coefficient('hydrogen').fill('4');
+    await coefficient('carbon monoxide').fill('');
+    await coefficient('carbon dioxide').fill('1');
+    await page.locator('p.ok', { hasText: /^Balanced: ΔH°₂₉₈ 164\.64 kJ\/mol/ }).waitFor();
+    await page.getByRole('button', { name: 'Apply' }).click();
+    await until(page, 'the equation', (s) => /equation = "CH4 \+ 2 H2O = 4 H2 \+ CO2"/.test(s.docs[0]?.text ?? ''));
+    await page.getByRole('img', { name: 'CH₄ + 2 H₂O ⇌ 4 H₂ + CO₂' }).waitFor();
+    await press(page, 'Control+Z');
+    await until(page, 'the undo', (s) => s.docs[0]?.text === original);
+
+    // A new kinetic reaction: its table first, added once it balances, at mass action.
+    await page.getByRole('button', { name: 'Kinetic', exact: true }).first().click();
+    await page.getByRole('heading', { name: 'New kinetic reaction' }).waitFor();
+    await coefficient('methane').fill('-1');
+    await coefficient('water').fill('-1');
+    await coefficient('carbon monoxide').fill('1');
+    await coefficient('hydrogen').fill('3');
+    await page.locator('p.ok', { hasText: /^Balanced/ }).waitFor();
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await until(page, 'the new reaction', (s) =>
+      /\[reaction\.r4\]\nequation = "CH4 \+ H2O = 3 H2 \+ CO"\nlaw = "power_law"\nk = "1 mol\/\(kg\*s\*Pa\^2\)"\nK = "gibbs"\norders = \{ CH4 = 1, H2O = 1 \}\n/.test(
+        s.docs[0]?.text ?? '',
+      ),
+    );
+    await page.getByRole('heading', { name: 'r4' }).waitFor();
+    assert.equal(await page.getByRole('radio', { name: 'Kinetic' }).getAttribute('aria-checked'), 'true');
+    await press(page, 'Control+Z');
+    await until(page, 'the undo', (s) => s.docs[0]?.text === original);
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it("conversions: each reactor's reaction, base component and conversion", async () => {
+    const file = join(work, 'cat1.toml');
+    copyFileSync(join(repo, 'testdata', 'flowsheets', 'cat1.toml'), file);
+    const original = readFileSync(file, 'utf8');
+    const page = await open(file);
+    await section(page, 'reactions');
+    // Run by conversion reactors: one way, its uses listed.
+    await page.getByRole('img', { name: '2 H₂ + O₂ → 2 H₂O' }).waitFor();
+    assert.equal(await page.getByRole('radio', { name: 'Conversion' }).getAttribute('aria-checked'), 'true');
+    assert.match(
+      (await page.locator('.form').innerText()).replace(/\s+/g, ' '),
+      /Run by fuel cell \(conversion reactor, hydrogen by 0\.75\), afterburner \(conversion reactor, hydrogen by 1\)\./,
+    );
+    await page.getByRole('checkbox', { name: 'fuel cell runs methane' }).click();
+    await until(page, 'the step', (s) =>
+      /\{ reaction = "methane", key = "methane", conversion = 0 \}/.test(s.docs[0]?.text ?? ''),
+    );
+    await page.getByRole('textbox', { name: "fuel cell's conversion of methane" }).fill('0.5');
+    await page.getByRole('textbox', { name: "fuel cell's conversion of methane" }).press('Tab');
+    await until(page, 'the conversion', (s) =>
+      /\{ reaction = "methane", key = "methane", conversion = 0\.5 \}/.test(s.docs[0]?.text ?? ''),
+    );
+    await page.locator('.form[aria-busy="false"]').waitFor();
+    await page.locator('.form').evaluate((el) => (el.scrollTop = el.scrollHeight));
+    await shot(page, 'conversions');
+    await page.getByRole('combobox', { name: "fuel cell's base component of methane" }).selectOption('oxygen');
+    await until(page, 'the key', (s) =>
+      /\{ reaction = "methane", key = "oxygen", conversion = 0\.5 \}/.test(s.docs[0]?.text ?? ''),
+    );
+    for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Undo', exact: true }).click();
     await until(page, 'the undo', (s) => s.docs[0]?.text === original);
     noErrors(page);
     await page.context().close();

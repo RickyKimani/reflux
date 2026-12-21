@@ -4,3 +4,4 @@ src-tauri/
 reports/
 .stryker-tmp/
 pnpm-lock.yaml
+test/fixtures/

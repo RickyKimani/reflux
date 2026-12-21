@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addRecent, defaults, maxRecent, parse, samePath, storageKey } from '../src/lib/settings';
+import { addRecent, defaults, maxRecent, openedAt, parse, samePath, storageKey } from '../src/lib/settings';
 
 describe('settings', () => {
   it('are the defaults for nothing, or for what is not JSON', () => {
@@ -79,6 +79,7 @@ describe('recent files', () => {
       autoSolve: true,
       panes: { tree: 232, inspector: 288, results: 280, resultsVisible: true },
       recent: [],
+      opened: {},
     });
   });
   it('keep each unit set, and take a number only as a number', () => {
@@ -109,5 +110,19 @@ describe('recent files', () => {
   });
   it('are the defaults when what is stored is null, a number or a list', () => {
     for (const raw of ['null', '5', '["dark"]', '"dark"']) expect(parse(raw), raw).toEqual(defaults);
+  });
+});
+
+describe("recent files' times", () => {
+  it('keep a time for each recent file alone, a number at or after 1970', () => {
+    const s = parse(JSON.stringify({ recent: ['a', 'b', 'c', 'd'], opened: { a: 5, b: 'x', c: -1, e: 7, d: 0 } }));
+    expect(s.opened).toEqual({ a: 5, d: 0 });
+    expect(parse(JSON.stringify({ recent: ['a'], opened: [1] })).opened).toEqual({});
+    expect(parse(JSON.stringify({ recent: ['a'], opened: null })).opened).toEqual({});
+  });
+  it("set the file opened's now, dropping files no longer recent", () => {
+    expect(openedAt({ a: 1, b: 2, gone: 3 }, ['b', 'a', 'c'], 'b', 10)).toStrictEqual({ a: 1, b: 10 });
+    expect(openedAt({}, ['c'], 'c', 10)).toEqual({ c: 10 });
+    expect(openedAt({ a: 1 }, [], 'a', 10)).toEqual({});
   });
 });

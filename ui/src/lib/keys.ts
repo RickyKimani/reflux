@@ -19,6 +19,9 @@ const named: Record<string, string> = {
   '\\': '\\',
 };
 
+/** A character Shift makes of a key a shortcut names unshifted. */
+const shiftedOf: Record<string, string> = { '<': ',' };
+
 /** The shortcut a key press is, or '' for a modifier alone. */
 export function shortcutOf(e: KeyLike): string {
   if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return '';
@@ -29,7 +32,15 @@ export function shortcutOf(e: KeyLike): string {
   if (e.altKey) mods.push('Alt');
   // Shift is part of a printed character (?, +) but a modifier of a letter, a
   // digit or a named key (each named key has a capital: F8, Up, Space).
-  if (e.shiftKey && /[A-Z0-9]/.test(k)) mods.push('Shift');
+  // Shift makes , a < on most layouts: with Ctrl the menus still write
+  // Ctrl+Shift+, (the simulation's settings).
+  // Some layouts and tools send the comma itself, Shift held.
+  const unshifted =
+    e.shiftKey && (e.ctrlKey || e.metaKey)
+      ? (shiftedOf[k] ?? (Object.values(shiftedOf).includes(k) ? k : undefined))
+      : undefined;
+  if (unshifted) k = unshifted;
+  if (e.shiftKey && (unshifted || /[A-Z0-9]/.test(k))) mods.push('Shift');
   return [...mods, k].join('+');
 }
 

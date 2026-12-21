@@ -1,455 +1,455 @@
 {
-  "file": "../testdata/flowsheets/reference.toml",
-  "text": "# M4's reference flowsheet: a feed, a mixer, a cooler, a flash drum, a splitter\n# sending half the liquid back through a pump, and a valve to a second drum.\nformat = 1\n\n[components]\nnames = [\"methane\", \"ethane\", \"propane\", \"n-butane\", \"n-pentane\"]\n\n[model]\nequation = \"PR\"\n\n[solver]\nmethod = \"wegstein\"\n\n[feed.feed]\nT = \"300 K\"\nP = \"30 bar\"\nflow = \"100 mol/s\"\nmole_fractions = { methane = 0.7, ethane = 0.1, propane = 0.08, n-butane = 0.07, n-pentane = 0.05 }\n\n[unit.mixer]\ntype = \"mixer\"\nin = [\"feed\", \"recycle\"]\nout = \"mixed\"\n\n[unit.cooler]\ntype = \"heater\"\nin = \"mixed\"\nout = \"cold\"\noutlet_T = \"230 K\"\n\n[unit.drum]\ntype = \"flash_drum\"\nin = \"cold\"\nvapour = \"gas\"\nliquid = \"liquid\"\nduty = \"0 W\"\n\n[unit.split]\ntype = \"splitter\"\nin = \"liquid\"\nout = [\"back\", \"on\"]\nfractions = [0.5, 0.5]\n\n[unit.pump]\ntype = \"pump\"\nin = \"back\"\nout = \"recycle\"\noutlet_P = \"31 bar\"\nefficiency = 0.75\n\n[unit.valve]\ntype = \"valve\"\nin = \"on\"\nout = \"let down\"\noutlet_P = \"5 bar\"\n\n[unit.second]\ntype = \"flash_drum\"\nin = \"let down\"\nvapour = \"flash gas\"\nliquid = \"product\"\nduty = \"0 W\"\n",
-  "outline": [
-    {
-      "name": "Basis",
-      "detail": "",
-      "kind": 3,
-      "range": {
-        "start": {
-          "line": 4,
-          "character": 0
-        },
-        "end": {
-          "line": 8,
-          "character": 15
-        }
-      },
-      "selectionRange": {
-        "start": {
-          "line": 4,
-          "character": 1
-        },
-        "end": {
-          "line": 4,
-          "character": 11
-        }
-      },
-      "children": [
-        {
-          "name": "components",
-          "detail": "",
-          "kind": 3,
-          "range": {
-            "start": {
-              "line": 4,
-              "character": 0
-            },
-            "end": {
-              "line": 5,
-              "character": 65
-            }
-          },
-          "selectionRange": {
-            "start": {
-              "line": 4,
-              "character": 1
-            },
-            "end": {
-              "line": 4,
-              "character": 11
-            }
-          },
-          "children": [
-            {
-              "name": "names",
-              "detail": "",
-              "kind": 8,
-              "range": {
-                "start": {
-                  "line": 5,
-                  "character": 0
-                },
-                "end": {
-                  "line": 5,
-                  "character": 65
-                }
-              },
-              "selectionRange": {
-                "start": {
-                  "line": 5,
-                  "character": 0
-                },
-                "end": {
-                  "line": 5,
-                  "character": 5
-                }
-              },
-              "children": []
-            }
-          ]
-        },
-        {
-          "name": "model",
-          "detail": "",
-          "kind": 3,
-          "range": {
-            "start": {
-              "line": 7,
-              "character": 0
-            },
-            "end": {
-              "line": 8,
-              "character": 15
-            }
-          },
-          "selectionRange": {
-            "start": {
-              "line": 7,
-              "character": 1
-            },
-            "end": {
-              "line": 7,
-              "character": 6
-            }
-          },
-          "children": [
-            {
-              "name": "equation",
-              "detail": "",
-              "kind": 8,
-              "range": {
-                "start": {
-                  "line": 8,
-                  "character": 0
-                },
-                "end": {
-                  "line": 8,
-                  "character": 15
-                }
-              },
-              "selectionRange": {
-                "start": {
-                  "line": 8,
-                  "character": 0
-                },
-                "end": {
-                  "line": 8,
-                  "character": 8
-                }
-              },
-              "children": []
-            }
-          ]
-        }
-      ]
+ "file": "../testdata/flowsheets/reference.toml",
+ "text": "# M4's reference flowsheet: a feed, a mixer, a cooler, a flash drum, a splitter\n# sending half the liquid back through a pump, and a valve to a second drum.\nformat = 1\n\n[components]\nnames = [\"methane\", \"ethane\", \"propane\", \"n-butane\", \"n-pentane\"]\n\n[model]\nequation = \"PR\"\n\n[solver]\nmethod = \"wegstein\"\n\n[feed.feed]\nT = \"300 K\"\nP = \"30 bar\"\nflow = \"100 mol/s\"\nmole_fractions = { methane = 0.7, ethane = 0.1, propane = 0.08, n-butane = 0.07, n-pentane = 0.05 }\n\n[unit.mixer]\ntype = \"mixer\"\nin = [\"feed\", \"recycle\"]\nout = \"mixed\"\n\n[unit.cooler]\ntype = \"heater\"\nin = \"mixed\"\nout = \"cold\"\noutlet_T = \"230 K\"\n\n[unit.drum]\ntype = \"flash_drum\"\nin = \"cold\"\nvapour = \"gas\"\nliquid = \"liquid\"\nduty = \"0 W\"\n\n[unit.split]\ntype = \"splitter\"\nin = \"liquid\"\nout = [\"back\", \"on\"]\nfractions = [0.5, 0.5]\n\n[unit.pump]\ntype = \"pump\"\nin = \"back\"\nout = \"recycle\"\noutlet_P = \"31 bar\"\nefficiency = 0.75\n\n[unit.valve]\ntype = \"valve\"\nin = \"on\"\nout = \"let down\"\noutlet_P = \"5 bar\"\n\n[unit.second]\ntype = \"flash_drum\"\nin = \"let down\"\nvapour = \"flash gas\"\nliquid = \"product\"\nduty = \"0 W\"\n",
+ "outline": [
+  {
+   "name": "Basis",
+   "detail": "",
+   "kind": 3,
+   "range": {
+    "start": {
+     "line": 4,
+     "character": 0
     },
-    {
-      "name": "Flowsheet",
-      "detail": "",
-      "kind": 3,
-      "range": {
-        "start": {
-          "line": 13,
-          "character": 0
-        },
-        "end": {
-          "line": 61,
-          "character": 12
-        }
-      },
-      "selectionRange": {
-        "start": {
-          "line": 13,
-          "character": 6
-        },
-        "end": {
-          "line": 13,
-          "character": 10
-        }
-      },
-      "children": [
-        {
-          "name": "feed",
-          "detail": "",
-          "kind": 19,
-          "range": {
-            "start": {
-              "line": 13,
-              "character": 0
-            },
-            "end": {
-              "line": 17,
-              "character": 99
-            }
-          },
-          "selectionRange": {
-            "start": {
-              "line": 13,
-              "character": 6
-            },
-            "end": {
-              "line": 13,
-              "character": 10
-            }
-          },
-          "children": []
-        },
-        {
-          "name": "mixer",
-          "detail": "mixer",
-          "kind": 5,
-          "range": {
-            "start": {
-              "line": 19,
-              "character": 0
-            },
-            "end": {
-              "line": 22,
-              "character": 13
-            }
-          },
-          "selectionRange": {
-            "start": {
-              "line": 19,
-              "character": 6
-            },
-            "end": {
-              "line": 19,
-              "character": 11
-            }
-          },
-          "children": []
-        },
-        {
-          "name": "cooler",
-          "detail": "heater",
-          "kind": 5,
-          "range": {
-            "start": {
-              "line": 24,
-              "character": 0
-            },
-            "end": {
-              "line": 28,
-              "character": 18
-            }
-          },
-          "selectionRange": {
-            "start": {
-              "line": 24,
-              "character": 6
-            },
-            "end": {
-              "line": 24,
-              "character": 12
-            }
-          },
-          "children": []
-        },
-        {
-          "name": "drum",
-          "detail": "flash_drum",
-          "kind": 5,
-          "range": {
-            "start": {
-              "line": 30,
-              "character": 0
-            },
-            "end": {
-              "line": 35,
-              "character": 12
-            }
-          },
-          "selectionRange": {
-            "start": {
-              "line": 30,
-              "character": 6
-            },
-            "end": {
-              "line": 30,
-              "character": 10
-            }
-          },
-          "children": []
-        },
-        {
-          "name": "split",
-          "detail": "splitter",
-          "kind": 5,
-          "range": {
-            "start": {
-              "line": 37,
-              "character": 0
-            },
-            "end": {
-              "line": 41,
-              "character": 22
-            }
-          },
-          "selectionRange": {
-            "start": {
-              "line": 37,
-              "character": 6
-            },
-            "end": {
-              "line": 37,
-              "character": 11
-            }
-          },
-          "children": []
-        },
-        {
-          "name": "pump",
-          "detail": "pump",
-          "kind": 5,
-          "range": {
-            "start": {
-              "line": 43,
-              "character": 0
-            },
-            "end": {
-              "line": 48,
-              "character": 17
-            }
-          },
-          "selectionRange": {
-            "start": {
-              "line": 43,
-              "character": 6
-            },
-            "end": {
-              "line": 43,
-              "character": 10
-            }
-          },
-          "children": []
-        },
-        {
-          "name": "valve",
-          "detail": "valve",
-          "kind": 5,
-          "range": {
-            "start": {
-              "line": 50,
-              "character": 0
-            },
-            "end": {
-              "line": 54,
-              "character": 18
-            }
-          },
-          "selectionRange": {
-            "start": {
-              "line": 50,
-              "character": 6
-            },
-            "end": {
-              "line": 50,
-              "character": 11
-            }
-          },
-          "children": []
-        },
-        {
-          "name": "second",
-          "detail": "flash_drum",
-          "kind": 5,
-          "range": {
-            "start": {
-              "line": 56,
-              "character": 0
-            },
-            "end": {
-              "line": 61,
-              "character": 12
-            }
-          },
-          "selectionRange": {
-            "start": {
-              "line": 56,
-              "character": 6
-            },
-            "end": {
-              "line": 56,
-              "character": 12
-            }
-          },
-          "children": []
-        }
-      ]
-    },
-    {
-      "name": "Settings",
-      "detail": "",
-      "kind": 3,
-      "range": {
-        "start": {
-          "line": 10,
-          "character": 0
-        },
-        "end": {
-          "line": 11,
-          "character": 19
-        }
-      },
-      "selectionRange": {
-        "start": {
-          "line": 10,
-          "character": 1
-        },
-        "end": {
-          "line": 10,
-          "character": 7
-        }
-      },
-      "children": [
-        {
-          "name": "solver",
-          "detail": "",
-          "kind": 3,
-          "range": {
-            "start": {
-              "line": 10,
-              "character": 0
-            },
-            "end": {
-              "line": 11,
-              "character": 19
-            }
-          },
-          "selectionRange": {
-            "start": {
-              "line": 10,
-              "character": 1
-            },
-            "end": {
-              "line": 10,
-              "character": 7
-            }
-          },
-          "children": [
-            {
-              "name": "method",
-              "detail": "",
-              "kind": 8,
-              "range": {
-                "start": {
-                  "line": 11,
-                  "character": 0
-                },
-                "end": {
-                  "line": 11,
-                  "character": 19
-                }
-              },
-              "selectionRange": {
-                "start": {
-                  "line": 11,
-                  "character": 0
-                },
-                "end": {
-                  "line": 11,
-                  "character": 6
-                }
-              },
-              "children": []
-            }
-          ]
-        }
-      ]
+    "end": {
+     "line": 8,
+     "character": 15
     }
-  ],
-  "diagnostics": []
+   },
+   "selectionRange": {
+    "start": {
+     "line": 4,
+     "character": 1
+    },
+    "end": {
+     "line": 4,
+     "character": 11
+    }
+   },
+   "children": [
+    {
+     "name": "components",
+     "detail": "",
+     "kind": 3,
+     "range": {
+      "start": {
+       "line": 4,
+       "character": 0
+      },
+      "end": {
+       "line": 5,
+       "character": 65
+      }
+     },
+     "selectionRange": {
+      "start": {
+       "line": 4,
+       "character": 1
+      },
+      "end": {
+       "line": 4,
+       "character": 11
+      }
+     },
+     "children": [
+      {
+       "name": "names",
+       "detail": "",
+       "kind": 8,
+       "range": {
+        "start": {
+         "line": 5,
+         "character": 0
+        },
+        "end": {
+         "line": 5,
+         "character": 65
+        }
+       },
+       "selectionRange": {
+        "start": {
+         "line": 5,
+         "character": 0
+        },
+        "end": {
+         "line": 5,
+         "character": 5
+        }
+       },
+       "children": []
+      }
+     ]
+    },
+    {
+     "name": "model",
+     "detail": "",
+     "kind": 3,
+     "range": {
+      "start": {
+       "line": 7,
+       "character": 0
+      },
+      "end": {
+       "line": 8,
+       "character": 15
+      }
+     },
+     "selectionRange": {
+      "start": {
+       "line": 7,
+       "character": 1
+      },
+      "end": {
+       "line": 7,
+       "character": 6
+      }
+     },
+     "children": [
+      {
+       "name": "equation",
+       "detail": "",
+       "kind": 8,
+       "range": {
+        "start": {
+         "line": 8,
+         "character": 0
+        },
+        "end": {
+         "line": 8,
+         "character": 15
+        }
+       },
+       "selectionRange": {
+        "start": {
+         "line": 8,
+         "character": 0
+        },
+        "end": {
+         "line": 8,
+         "character": 8
+        }
+       },
+       "children": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Flowsheet",
+   "detail": "",
+   "kind": 3,
+   "range": {
+    "start": {
+     "line": 13,
+     "character": 0
+    },
+    "end": {
+     "line": 61,
+     "character": 12
+    }
+   },
+   "selectionRange": {
+    "start": {
+     "line": 13,
+     "character": 6
+    },
+    "end": {
+     "line": 13,
+     "character": 10
+    }
+   },
+   "children": [
+    {
+     "name": "feed",
+     "detail": "",
+     "kind": 19,
+     "range": {
+      "start": {
+       "line": 13,
+       "character": 0
+      },
+      "end": {
+       "line": 17,
+       "character": 99
+      }
+     },
+     "selectionRange": {
+      "start": {
+       "line": 13,
+       "character": 6
+      },
+      "end": {
+       "line": 13,
+       "character": 10
+      }
+     },
+     "children": []
+    },
+    {
+     "name": "mixer",
+     "detail": "mixer",
+     "kind": 5,
+     "range": {
+      "start": {
+       "line": 19,
+       "character": 0
+      },
+      "end": {
+       "line": 22,
+       "character": 13
+      }
+     },
+     "selectionRange": {
+      "start": {
+       "line": 19,
+       "character": 6
+      },
+      "end": {
+       "line": 19,
+       "character": 11
+      }
+     },
+     "children": []
+    },
+    {
+     "name": "cooler",
+     "detail": "heater",
+     "kind": 5,
+     "range": {
+      "start": {
+       "line": 24,
+       "character": 0
+      },
+      "end": {
+       "line": 28,
+       "character": 18
+      }
+     },
+     "selectionRange": {
+      "start": {
+       "line": 24,
+       "character": 6
+      },
+      "end": {
+       "line": 24,
+       "character": 12
+      }
+     },
+     "children": []
+    },
+    {
+     "name": "drum",
+     "detail": "flash_drum",
+     "kind": 5,
+     "range": {
+      "start": {
+       "line": 30,
+       "character": 0
+      },
+      "end": {
+       "line": 35,
+       "character": 12
+      }
+     },
+     "selectionRange": {
+      "start": {
+       "line": 30,
+       "character": 6
+      },
+      "end": {
+       "line": 30,
+       "character": 10
+      }
+     },
+     "children": []
+    },
+    {
+     "name": "split",
+     "detail": "splitter",
+     "kind": 5,
+     "range": {
+      "start": {
+       "line": 37,
+       "character": 0
+      },
+      "end": {
+       "line": 41,
+       "character": 22
+      }
+     },
+     "selectionRange": {
+      "start": {
+       "line": 37,
+       "character": 6
+      },
+      "end": {
+       "line": 37,
+       "character": 11
+      }
+     },
+     "children": []
+    },
+    {
+     "name": "pump",
+     "detail": "pump",
+     "kind": 5,
+     "range": {
+      "start": {
+       "line": 43,
+       "character": 0
+      },
+      "end": {
+       "line": 48,
+       "character": 17
+      }
+     },
+     "selectionRange": {
+      "start": {
+       "line": 43,
+       "character": 6
+      },
+      "end": {
+       "line": 43,
+       "character": 10
+      }
+     },
+     "children": []
+    },
+    {
+     "name": "valve",
+     "detail": "valve",
+     "kind": 5,
+     "range": {
+      "start": {
+       "line": 50,
+       "character": 0
+      },
+      "end": {
+       "line": 54,
+       "character": 18
+      }
+     },
+     "selectionRange": {
+      "start": {
+       "line": 50,
+       "character": 6
+      },
+      "end": {
+       "line": 50,
+       "character": 11
+      }
+     },
+     "children": []
+    },
+    {
+     "name": "second",
+     "detail": "flash_drum",
+     "kind": 5,
+     "range": {
+      "start": {
+       "line": 56,
+       "character": 0
+      },
+      "end": {
+       "line": 61,
+       "character": 12
+      }
+     },
+     "selectionRange": {
+      "start": {
+       "line": 56,
+       "character": 6
+      },
+      "end": {
+       "line": 56,
+       "character": 12
+      }
+     },
+     "children": []
+    }
+   ]
+  },
+  {
+   "name": "Settings",
+   "detail": "",
+   "kind": 3,
+   "range": {
+    "start": {
+     "line": 10,
+     "character": 0
+    },
+    "end": {
+     "line": 11,
+     "character": 19
+    }
+   },
+   "selectionRange": {
+    "start": {
+     "line": 10,
+     "character": 1
+    },
+    "end": {
+     "line": 10,
+     "character": 7
+    }
+   },
+   "children": [
+    {
+     "name": "solver",
+     "detail": "",
+     "kind": 3,
+     "range": {
+      "start": {
+       "line": 10,
+       "character": 0
+      },
+      "end": {
+       "line": 11,
+       "character": 19
+      }
+     },
+     "selectionRange": {
+      "start": {
+       "line": 10,
+       "character": 1
+      },
+      "end": {
+       "line": 10,
+       "character": 7
+      }
+     },
+     "children": [
+      {
+       "name": "method",
+       "detail": "",
+       "kind": 8,
+       "range": {
+        "start": {
+         "line": 11,
+         "character": 0
+        },
+        "end": {
+         "line": 11,
+         "character": 19
+        }
+       },
+       "selectionRange": {
+        "start": {
+         "line": 11,
+         "character": 0
+        },
+        "end": {
+         "line": 11,
+         "character": 6
+        }
+       },
+       "children": []
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "diagnostics": []
 }

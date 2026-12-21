@@ -30,7 +30,7 @@
   const basis = $derived.by(() => {
     const i = app.inspected;
     const t = activeTab(app.area);
-    return i && t && t.kind === i.kind && t.uri === i.uri ? i : null;
+    return i && t?.kind === 'simulation' && t.uri === i.uri && app.sectionOf(t.uri) === i.kind ? i : null;
   });
   const entries = $derived.by(() => {
     const f = found;

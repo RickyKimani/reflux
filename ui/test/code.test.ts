@@ -165,7 +165,9 @@ describe('the grammar', () => {
       }
     }
     expect(count).toBeGreaterThan(1000);
-  });
+    // Thousands of lines through Monaco's lexer: 0.7 s alone, past Vitest's
+    // 5 s default when every file runs at once on a loaded machine.
+  }, 30_000);
 });
 
 describe("the editor's languages", () => {

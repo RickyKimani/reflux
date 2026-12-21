@@ -59,7 +59,7 @@
   <span class="grow"></span>
   {#if !app.settings.panes.resultsVisible}
     <button class="item" title="Show bottom pane (Ctrl+J)" onclick={() => app.toggleResults()}>
-      <Icon name="up" />
+      <Icon name="chevrons-up" />
       Results
     </button>
   {/if}
@@ -72,7 +72,7 @@
   >
     Auto-solve {app.settings.autoSolve ? 'on' : 'off'}
   </button>
-  <button class="item" onclick={() => app.show({ kind: 'units', uri: null })}>{unitSet}</button>
+  <button class="item" onclick={() => app.showUnits()}>{unitSet}</button>
   <button class="item" onclick={() => app.setTheme(app.settings.theme === 'dark' ? 'light' : 'dark')}>
     {app.settings.theme === 'dark' ? 'Dark' : 'Light'}
   </button>

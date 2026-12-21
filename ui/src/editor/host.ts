@@ -116,6 +116,8 @@ export function createHost(app: HostApp): EditorHost {
         model,
         at(p),
       );
+      // Its document closed while the service answered (moved to a new window, say).
+      if (model.isDisposed()) return { suggestions: [] };
       const w = model.getWordUntilPosition(p);
       const range = new monaco.Range(p.lineNumber, w.startColumn, p.lineNumber, w.endColumn);
       return {

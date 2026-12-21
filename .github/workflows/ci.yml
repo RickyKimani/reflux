@@ -172,6 +172,9 @@ jobs:
       - name: Types
         run: pnpm check
 
+      - name: Format
+        run: pnpm format:check
+
       - name: Lint
         run: pnpm lint
 

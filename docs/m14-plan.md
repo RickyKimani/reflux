@@ -243,7 +243,7 @@ screenshots the tests make.
 | D5 | The text is the model | The file is what's saved. The diagram and inspector ask the service for a change (`reflux/edit`: add, remove, connect, rename, set a value, move), and get back text edits on the document's own text, computed from spans (step 2), which keep every byte outside them. The editor applies them, so undo is Monaco's one history. An edit that wouldn't load is refused with why. *Amended in step 4, approved on 2026-12-15:* refused when the file loads and the edit would leave it not loading, with the first refusal's line and reason; a file that doesn't load yet (a keystroke half made) takes the edit, which can't make it worse by that measure. Several operations in one request are one edit: a unit between two goes with the `connect` that bridges it. | Comments, order and diffs survive; a script and the application edit the same file the same way; there's no second model to fall out of step. |
 | D6 | The layout's place | **Drafted:** in the flowsheet file, in a `[diagram]` table at its end, which the solver reads past (file format 9). Positions in grid cells, integers, so no units: `[diagram.unit.heater] at = [24, 10]`, `flip = true`; `[diagram.stream.hot] bends = [[30, 10], [30, 14]]`. A file without it is laid out automatically, and the table is written only when the user moves something. **The alternative:** a file beside it, `NAME.layout.toml`. | One file holds a flowsheet, as DWSIM's does; moving a block shows in the diff as a few lines in one table. The alternative keeps the model file free of drawing. The owner's to choose. |
 | D7 | Frontend | TypeScript (strict), Svelte 5, Vite, pnpm with its lockfile; Monaco 0.58 or newer, pinned. No component kit (no MUI, shadcn, Bootstrap): reflux's own components on the design system's tokens. | Svelte compiles away and is in both Tauri's and vulpi's templates. A kit brings its own look, the "vibe-coded" one the owner wants avoided. |
-| D8 | Design system first | `docs/ui-design.md` and `ui/src/tokens.css`, approved by the owner before bundle C: a 4 px grid; type at 11, 12 and 13 px; IBM Plex Sans and Mono bundled (OFL), tabular figures for every number; neutral greys, one accent for selection, colour only for meaning (converged, warning, failed; vapour, liquid, liquid2, the same everywhere); light by default, dark as an option; no shadows, gradients or animation. Layout: menus, a toolbar, the model tree, the diagram and the editor, the inspector, the results' tabs (streams, messages, convergence, plots), a status bar; panes docked and resizable, kept between sessions. **Approved on 2026-12-15, with plots as documents. Amended in step 0, approved on 2026-12-15:** one window and no modes (the basis never hides the diagram); the tree in three sections, Basis (components, models, reactions, units of measure), Flowsheet and Analysis, each row with its state from the diagnostics and the last solve; the centre a document area (the diagram, the text, each basis editor, a unit's own editor, each plot, a study's results) in tabs that split side by side or move to a window of their own; the diagram's own toolbar (grid, snap, align, distribute, auto-layout, zoom) and its palette of the 19 unit types; Go to anything (Ctrl+P), the commands (Ctrl+Shift+P), F8 to the next problem; the toolbar's Auto-solve and the basis chip; every value's source on hover; equations typeset beside their text. **Amended in step 8:** the editor's five code colours, one a kind of semantic token (key, number, unit with `in`, name, comment), each at least 4.76:1; typeset maths at a fourth size, 16 px (`--text-math`), in Noto Sans Math (OFL, bundled), since Plex has no OpenType MATH table; the editor's scrollbars always shown. | The owner's aim (2026-12-14): professional engineering software, in the line of HYSYS, gPROMS and JetBrains' IDEs. Written rules before screens are what keep twenty screens one design. The amendment is the owner's review (2026-12-15): `ui-design.md`'s "How it compares" against HYSYS, Aspen Plus, DWSIM, gPROMS and the IDEs. |
+| D8 | Design system first | `docs/ui-design.md` and `ui/src/tokens.css`, approved by the owner before bundle C: a 4 px grid; type at 11, 12 and 13 px; IBM Plex Sans and Mono bundled (OFL), tabular figures for every number; neutral greys, one accent for selection, colour only for meaning (converged, warning, failed; vapour, liquid, liquid2, the same everywhere); light by default, dark as an option; no shadows, gradients or animation. Layout: menus, a toolbar, the model tree, the diagram and the editor, the inspector, the results' tabs (streams, messages, convergence, plots), a status bar; panes docked and resizable, kept between sessions. **Approved on 2026-12-15, with plots as documents. Amended in step 0, approved on 2026-12-15:** one window and no modes (the basis never hides the diagram); the tree in three sections, Basis (components, models, reactions, units of measure), Flowsheet and Analysis, each row with its state from the diagnostics and the last solve; the centre a document area (the diagram, the text, each basis editor, a unit's own editor, each plot, a study's results) in tabs that split side by side or move to a window of their own; the diagram's own toolbar (grid, snap, align, distribute, auto-layout, zoom) and its palette of the 19 unit types; Go to anything (Ctrl+P), the commands (Ctrl+Shift+P), F8 to the next problem; the toolbar's Auto-solve and the basis chip; every value's source on hover; equations typeset beside their text. **Amended in step 8:** the editor's five code colours, one a kind of semantic token (key, number, unit with `in`, name, comment), each at least 4.76:1; typeset maths at a fourth size, 16 px (`--text-math`), in Noto Sans Math (OFL, bundled), since Plex has no OpenType MATH table; the editor's scrollbars always shown. **Amended after step 8 by the owner's notes, approved on 2026-12-21:** the basis leaves the tree for one pinned Simulation tab (Components, Models, Reactions, Units of measure; Ctrl+Shift+,); the results pane hidden by Ctrl+J; the start page without the flowsheet's panes; a reaction's equation typeset with a table to edit it. | The owner's aim (2026-12-14): professional engineering software, in the line of HYSYS, gPROMS and JetBrains' IDEs. Written rules before screens are what keep twenty screens one design. The amendment is the owner's review (2026-12-15): `ui-design.md`'s "How it compares" against HYSYS, Aspen Plus, DWSIM, gPROMS and the IDEs. |
 | D9 | The diagram | reflux's own SVG renderer. Symbols in the style of ISO 10628, drawn once as one set with one stroke width. A grid shown or hidden, snapping on (Alt to place freely), guides while dragging, align, distribute and same-size, nudge by a cell. Streams routed orthogonally by A* on the grid with a cost per bend, around blocks; a stream's bends may be set by hand and are kept. | A node-editor library's look is the giveaway the owner named. A grid makes routing a search on cells. |
 | D10 | Automatic layout | Layered (Sugiyama): flow left to right, a recycle drawn back below. elkjs if its licence allows (EPL-2.0 chosen, never GPL), else dagre (MIT), else our own; step 0 compares them on the 24 flowsheets. Deterministic: the same file gives the same drawing. | Every existing file has no layout. Layered drawing is what process diagrams are. |
 | D11 | Highlighting | A Monarch grammar colours TOML at once; semantic tokens from the service colour what's inside: expressions by `expr`'s parser, keys by what the unit's maker reads. | The parser alone knows `(T in degC)` from `5 [in]`; the grammar keeps the file coloured before the service answers. |
@@ -1435,6 +1435,157 @@ with the typeset rate beside it), Units of measure.
   `reflux serve`'s `reflux/values` and `reflux/rates`, compounds'
   structure, SMILES, constants and file, a unit set of one's own at
   `initialize` and the answer's `reflux` block.
+
+### The owner's notes on steps 7 and 8 — approved as drafted on 2026-12-21
+
+The owner ran the application after step 8 and wrote eight notes
+(2026-12-17, kept outside the repository with their screenshots). Each
+below with what's proposed and where it goes. The notes that move the
+layout amend D8 (`docs/ui-design.md`'s Layout) and step 8's basis
+editors, marked so in D8's row. Approved as drafted on 2026-12-21, with
+reaction types and sets in the application, not the file (3).
+
+1. **Hide the bottom pane** (Ctrl+J, a double chevron down to hide, up to
+   bring back). *Done:* the owner's commit (`812bf5f`), then its grid row
+   taken out when hidden (the status bar fell into a 0 px row) and the
+   double chevrons the note draws; `docs/ui-design.md`'s Layout says so.
+2. **Simulation settings in one permanent tab.** Proposed: the tree loses
+   its Basis section (Flowsheet and Analysis stay). One document,
+   *Simulation*, pinned first among the tabs while a flowsheet is open,
+   not closeable, holds Components, Models, Reactions and Units of
+   measure as four sections on its left. The basis chip and Ctrl+Shift+,
+   open it; Ctrl+, stays the application's settings. The four editors
+   are step 8's, moved into it, so every edit is still a `reflux/edit`.
+   Before step 9, whose screens it changes.
+3. **Reactions.**
+   - The equation typeset (Temml, as the rate is) in place of its text
+     box: ⇌ when the rate law has a reverse term or an equilibrium reactor
+     runs it, → otherwise. Beside it, *Edit* opens a table of the
+     simulation's own components, each with its coefficient and side,
+     written back as the equation's text. Before step 9.
+   - The rate law's form in labelled groups, each with its units: the
+     rate constant (A, Ea), the orders, equilibrium (K, the driving
+     force), adsorption (site, power), the basis. The typeset rate below
+     stays. Before step 9.
+   - **For the owner to decide: types and sets.** reflux's file keeps a
+     reaction as chemistry alone (its equation, and a rate law if it has
+     one); each reactor says how it uses it: a conversion reactor lists
+     `conversions` (the reaction, its base component as `key`, the
+     conversion), a PFR or CSTR its `reactions`, an equilibrium reactor
+     the ones it balances. So one reaction can be a PFR's kinetics and an
+     equilibrium reactor's at once, which DWSIM's typed reactions can't.
+     Recommended: types and sets in the application, not the file. *New
+     reaction* asks Conversion, Equilibrium or Kinetic, which decides
+     the form it shows; each reaction lists where it's used and as what;
+     the Reaction sets table (reactor by reaction, step 8's) is the
+     sets, and a conversion reactor's row there holds its base component
+     and conversion. The alternative is DWSIM's: `[reaction_set.NAME]`
+     tables and a type on each reaction, file format 10, with every
+     reactor reading its set, a change to `flowsheet` and `reactors`.
+4. **Better hover information.** Kept deferred (`docs/deferred.md`, the
+   owner's word on 2026-12-21).
+5. **The text and the diagram as one document's two views:** a code icon
+   at the document's right shows the text, a flowsheet icon the diagram;
+   switching keeps the selection (one already, by step 7) and remakes
+   nothing. Split still shows both side by side. With step 12, since the
+   diagram is what it switches to; until then the text opens as now.
+6. **A better start page.** Proposed: with the Start tab in front, the
+   tree, inspector, results and the toolbar's flowsheet controls (Solve,
+   Auto-solve, the basis chip, the units) are hidden. The page lists
+   recent flowsheets with their folder, when last opened, and their model
+   and counts (the service's outline of each, read on showing), and New
+   and Open. Discovering others' Python units waits for a place to find
+   them (not in M14). Before step 9.
+7. **Dark-mode text boxes.** *Done:* the owner's commit (`41f23fb`,
+   `color-scheme` per theme), then the fields with no `type`, most of the
+   forms', styled as text fields (they were the browser's white), and
+   placeholders in `--text-3`. Its autofill rule (an inset shadow,
+   refused by the tokens test: CI's failure) taken out, `color-scheme`
+   tinting autofill already.
+8. **Custom unit sets.** Built in step 8: Units of measure › *New unit
+   set from the one shown*, kept in the application's settings so every
+   flowsheet has it. Proposed besides: *New unit set…* at the end of the
+   toolbar's unit list, so it's found where a set is chosen.
+
+#### Built before step 9 — done
+
+Notes 2, 3, 6 and 8 as approved (2026-12-21); 5 waits for step 12, 4
+stays deferred. `docs/ui-design.md`'s Layout, The basis, Reactions,
+Units of measure and A new flowsheet say what's built.
+
+- **The Simulation tab (2):** `components/SimulationDoc.svelte`, the four
+  step-8 editors as its sections (`data-section`, Up and Down between
+  them); `lib/area.ts`'s `pin` (first in the first group, before any
+  other tab) and `pinned`, which Ctrl+W and the tab's close button skip;
+  `basis.simulation` on Ctrl+Shift+, (`lib/keys.ts` reads Ctrl+Shift+<
+  as Ctrl+Shift+, , the key under it); the tree without Basis; the chip,
+  the Basis menu, Ctrl+P and the status bar's unit set open a section.
+- **Reactions (3):** `lib/reaction.ts`: an equation's terms read and
+  written as `kinetics/equation.v` does (quoted names, a coefficient
+  touching its species unless the whole is a compound's name),
+  typeset (Temml) and in Unicode for a screen reader; the table of the
+  simulation's components and back, each species kept as the equation
+  named it; a reaction's uses from the reactors and its type from them;
+  a conversion reactor's steps; mass action's orders. `lib/basis.ts`:
+  `kUnit` (k's unit from the basis, per and orders), a kinetic
+  reaction added whole (law, k, K, orders) so the file loads, and
+  `basisEdits`, a basis or per changed with k's unit in one edit.
+  `ReactionsDoc.svelte` reworked: New Conversion, Equilibrium, Kinetic;
+  the typeset equation and Edit; the type as a radio group; "Run by …";
+  the kinetic form in labelled groups; conversion reactors' rows in the
+  sets and each step's base component and conversion.
+- **The start page (6):** `lib/recent.ts` (a file's summary from the
+  service's outline and model; its folder; when it was opened),
+  `settings.opened` (when each recent file was last opened or saved,
+  kept for the files still recent), `App.summarise`, which opens a file
+  that isn't open to the service, asks, and closes it, one at a time;
+  `StartPage.svelte`'s table; the tree, inspector, results and the
+  toolbar's flowsheet controls and unit list hidden while it's in front.
+- **New unit set… (8)** at the end of the toolbar's list: step 8's
+  "New unit set from the one shown", then its section shown.
+- **Tests:** Vitest 299 (was 253; `reaction.test.ts` 31 and
+  `recent.test.ts` new; `area`, `keys` and `settings`' grown). Browser
+  tests 18 (nine screens: `conversions.png` new, the rest written again
+  for the tab and the tree): the Simulation tab pinned through Ctrl+W;
+  each section by its tab; the typeset equation, an edit through the
+  table and a new kinetic reaction, each undone; cat1's fuel cell given
+  a second step, its base component and conversion; the start page's row
+  for a saved file with the panes and controls gone. Each run twice
+  clean. svelte-check, lint and Prettier clean.
+- **Found:**
+  - A kinetic reaction couldn't be added: an edit's operations are each
+    placed against the original text, so a `set` after the `add` in one
+    list found no table; then the file refused it unbalanced, without
+    orders, and with k in a unit the rate didn't fit. Now one `add`
+    with its values, from a table the user fills.
+  - A basis couldn't be changed on a power law: the new basis made k's
+    unit wrong, and k couldn't move first. `basisEdits` rewrites both;
+    the section says the number was kept, to be fitted again.
+  - A conversion step changed right after another was built on the
+    file's values from before the first, undoing it. The section is now
+    busy until its values are the text's version (`valuesAt`). The same
+    may hold in Components and Models (`docs/deferred.md`).
+  - The editor's screen was shot before the service's tokens (a table's
+    name bold) and failed when run alone: it waits for them now. A
+    completion answered after its document closed read a disposed model
+    (seen once): it now gives none.
+  - A Vitest test reading every flowsheet source failed once in the full
+    run at Vitest's 5 s; given 30 s, as the grammar's.
+- **Planted mistakes:** Stryker on the new and changed code of
+  `src/lib` (`reaction.ts`, `recent.ts`, `basis.ts` from `kUnit` on,
+  `area.ts`'s `pin`, `keys.ts`, `settings.ts`'s opened times): 1,002
+  mutants, 114 survived or uncovered, `area.ts` and `keys.ts` none.
+  Tests were added for most; the code of others went (`basis.ts`'s
+  `measure`, which `kUnit` already did; the parser's unreachable
+  checks; one `sameSpecies` for three copies of a match). 14 explained,
+  each equivalent: a default never read (`known`'s `undefined` for
+  `false`, a `per` or `basis` that `kUnit` takes as its default, an
+  alias list for data that has one, the tree's unit set for counts), a
+  regex whose input can't tell (`\d` for `\d+` before `\d*`, a
+  fraction's `$`), a guard whose case can't arise (the tree always has
+  Flowsheet, Feeds and Units; a unit that isn't a table has no type), an
+  `at === undefined` that `!(at <= now)` already is, and a path compared
+  in upper case on both sides.
 
 ### 9. Solving and results
 
