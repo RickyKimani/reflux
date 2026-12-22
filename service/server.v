@@ -249,6 +249,9 @@ fn (mut s Server) request(m Message) !string {
 		'reflux/values' {
 			s.values_request(m.params)!
 		}
+		'reflux/flowsheet' {
+			s.flowsheet_request(m.params)!
+		}
 		'reflux/edit' {
 			s.edit_request(m.params)!
 		}
@@ -479,9 +482,9 @@ pub const methods = ['initialize', 'shutdown', 'exit', 'initialized', 'textDocum
 	'textDocument/didChange', 'textDocument/didClose', '$/cancelRequest',
 	'textDocument/semanticTokens/full', 'textDocument/hover', 'textDocument/completion',
 	'textDocument/definition', 'textDocument/references', 'textDocument/documentSymbol',
-	'reflux/compounds', 'reflux/model', 'reflux/reaction', 'reflux/values', 'reflux/edit',
-	'reflux/solve', 'reflux/study', 'reflux/optimize', 'reflux/fit', 'reflux/envelope', 'reflux/binary',
-	'reflux/water', 'reflux/kinetics', 'reflux/rates']
+	'reflux/compounds', 'reflux/model', 'reflux/reaction', 'reflux/values', 'reflux/flowsheet',
+	'reflux/edit', 'reflux/solve', 'reflux/study', 'reflux/optimize', 'reflux/fit', 'reflux/envelope',
+	'reflux/binary', 'reflux/water', 'reflux/kinetics', 'reflux/rates']
 
 fn hint(method string) string {
 	close := quantity.closest(method, methods)

@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="736" height="1664">
+<!-- mixer -->
+<g transform="translate(16,16)"><g><path d="M0,0 L32,16 L0,32 Z" class="outline"/></g></g>
+<!-- mixer, flipped horizontal -->
+<g transform="translate(192,16)"><g transform="translate(32,0) scale(-1,1)"><path d="M0,0 L32,16 L0,32 Z" class="outline"/></g></g>
+<!-- mixer, flipped vertical -->
+<g transform="translate(368,16)"><g transform="translate(0,32) scale(1,-1)"><path d="M0,0 L32,16 L0,32 Z" class="outline"/></g></g>
+<!-- mixer, flipped both -->
+<g transform="translate(544,16)"><g transform="translate(32,32) scale(-1,-1)"><path d="M0,0 L32,16 L0,32 Z" class="outline"/></g></g>
+<!-- splitter -->
+<g transform="translate(16,80)"><g><path d="M32,0 L0,16 L32,32 Z" class="outline"/></g></g>
+<!-- splitter, flipped horizontal -->
+<g transform="translate(192,80)"><g transform="translate(32,0) scale(-1,1)"><path d="M32,0 L0,16 L32,32 Z" class="outline"/></g></g>
+<!-- splitter, flipped vertical -->
+<g transform="translate(368,80)"><g transform="translate(0,32) scale(1,-1)"><path d="M32,0 L0,16 L32,32 Z" class="outline"/></g></g>
+<!-- splitter, flipped both -->
+<g transform="translate(544,80)"><g transform="translate(32,32) scale(-1,-1)"><path d="M32,0 L0,16 L32,32 Z" class="outline"/></g></g>
+<!-- heater -->
+<g transform="translate(16,144)"><g><circle cx="16" cy="16" r="16" class="outline"/><path d="M4,28 L28,4 M28,4 l-7,1 M28,4 l-1,7" class="line"/></g></g>
+<!-- heater, flipped horizontal -->
+<g transform="translate(192,144)"><g transform="translate(32,0) scale(-1,1)"><circle cx="16" cy="16" r="16" class="outline"/><path d="M4,28 L28,4 M28,4 l-7,1 M28,4 l-1,7" class="line"/></g></g>
+<!-- heater, flipped vertical -->
+<g transform="translate(368,144)"><g transform="translate(0,32) scale(1,-1)"><circle cx="16" cy="16" r="16" class="outline"/><path d="M4,28 L28,4 M28,4 l-7,1 M28,4 l-1,7" class="line"/></g></g>
+<!-- heater, flipped both -->
+<g transform="translate(544,144)"><g transform="translate(32,32) scale(-1,-1)"><circle cx="16" cy="16" r="16" class="outline"/><path d="M4,28 L28,4 M28,4 l-7,1 M28,4 l-1,7" class="line"/></g></g>
+<!-- heat_exchanger -->
+<g transform="translate(16,208)"><g><circle cx="16" cy="16" r="16" class="outline"/><path d="M16,32 V27 L8,21 L24,11 L16,5 V0" class="line"/></g></g>
+<!-- heat_exchanger, flipped horizontal -->
+<g transform="translate(192,208)"><g transform="translate(32,0) scale(-1,1)"><circle cx="16" cy="16" r="16" class="outline"/><path d="M16,32 V27 L8,21 L24,11 L16,5 V0" class="line"/></g></g>
+<!-- heat_exchanger, flipped vertical -->
+<g transform="translate(368,208)"><g transform="translate(0,32) scale(1,-1)"><circle cx="16" cy="16" r="16" class="outline"/><path d="M16,32 V27 L8,21 L24,11 L16,5 V0" class="line"/></g></g>
+<!-- heat_exchanger, flipped both -->
+<g transform="translate(544,208)"><g transform="translate(32,32) scale(-1,-1)"><circle cx="16" cy="16" r="16" class="outline"/><path d="M16,32 V27 L8,21 L24,11 L16,5 V0" class="line"/></g></g>
+<!-- valve -->
+<g transform="translate(16,272)"><g><path d="M0,0 V16 L32,0 V16 Z" class="outline"/></g></g>
+<!-- valve, flipped horizontal -->
+<g transform="translate(192,272)"><g transform="translate(32,0) scale(-1,1)"><path d="M0,0 V16 L32,0 V16 Z" class="outline"/></g></g>
+<!-- valve, flipped vertical -->
+<g transform="translate(368,272)"><g transform="translate(0,16) scale(1,-1)"><path d="M0,0 V16 L32,0 V16 Z" class="outline"/></g></g>
+<!-- valve, flipped both -->
+<g transform="translate(544,272)"><g transform="translate(32,16) scale(-1,-1)"><path d="M0,0 V16 L32,0 V16 Z" class="outline"/></g></g>
+<!-- pump -->
+<g transform="translate(16,320)"><g><circle cx="16" cy="16" r="16" class="outline"/><path d="M27,16 L8,6 V26 Z" class="line"/></g></g>
+<!-- pump, flipped horizontal -->
+<g transform="translate(192,320)"><g transform="translate(32,0) scale(-1,1)"><circle cx="16" cy="16" r="16" class="outline"/><path d="M27,16 L8,6 V26 Z" class="line"/></g></g>
+<!-- pump, flipped vertical -->
+<g transform="translate(368,320)"><g transform="translate(0,32) scale(1,-1)"><circle cx="16" cy="16" r="16" class="outline"/><path d="M27,16 L8,6 V26 Z" class="line"/></g></g>
+<!-- pump, flipped both -->
+<g transform="translate(544,320)"><g transform="translate(32,32) scale(-1,-1)"><circle cx="16" cy="16" r="16" class="outline"/><path d="M27,16 L8,6 V26 Z" class="line"/></g></g>
+<!-- compressor -->
+<g transform="translate(16,384)"><g><path d="M0,0 L32,8 V24 L0,32 Z" class="outline"/></g></g>
+<!-- compressor, flipped horizontal -->
+<g transform="translate(192,384)"><g transform="translate(32,0) scale(-1,1)"><path d="M0,0 L32,8 V24 L0,32 Z" class="outline"/></g></g>
+<!-- compressor, flipped vertical -->
+<g transform="translate(368,384)"><g transform="translate(0,32) scale(1,-1)"><path d="M0,0 L32,8 V24 L0,32 Z" class="outline"/></g></g>
+<!-- compressor, flipped both -->
+<g transform="translate(544,384)"><g transform="translate(32,32) scale(-1,-1)"><path d="M0,0 L32,8 V24 L0,32 Z" class="outline"/></g></g>
+<!-- expander -->
+<g transform="translate(16,448)"><g><path d="M0,8 L32,0 V32 L0,24 Z" class="outline"/></g></g>
+<!-- expander, flipped horizontal -->
+<g transform="translate(192,448)"><g transform="translate(32,0) scale(-1,1)"><path d="M0,8 L32,0 V32 L0,24 Z" class="outline"/></g></g>
+<!-- expander, flipped vertical -->
+<g transform="translate(368,448)"><g transform="translate(0,32) scale(1,-1)"><path d="M0,8 L32,0 V32 L0,24 Z" class="outline"/></g></g>
+<!-- expander, flipped both -->
+<g transform="translate(544,448)"><g transform="translate(32,32) scale(-1,-1)"><path d="M0,8 L32,0 V32 L0,24 Z" class="outline"/></g></g>
+<!-- flash_drum -->
+<g transform="translate(16,512)"><g><rect x="0" y="0" width="32" height="80" rx="16" class="outline"/></g></g>
+<!-- flash_drum, flipped horizontal -->
+<g transform="translate(192,512)"><g transform="translate(32,0) scale(-1,1)"><rect x="0" y="0" width="32" height="80" rx="16" class="outline"/></g></g>
+<!-- flash_drum, flipped vertical -->
+<g transform="translate(368,512)"><g transform="translate(0,80) scale(1,-1)"><rect x="0" y="0" width="32" height="80" rx="16" class="outline"/></g></g>
+<!-- flash_drum, flipped both -->
+<g transform="translate(544,512)"><g transform="translate(32,80) scale(-1,-1)"><rect x="0" y="0" width="32" height="80" rx="16" class="outline"/></g></g>
+<!-- decanter -->
+<g transform="translate(16,624)"><g><path d="M48,24 V40 A8,8 0 0 0 64,40 V24 Z" class="outline"/><rect x="0" y="0" width="80" height="32" rx="16" class="outline"/><path d="M12,20 H68" class="line dashed"/></g></g>
+<!-- decanter, flipped horizontal -->
+<g transform="translate(192,624)"><g transform="translate(80,0) scale(-1,1)"><path d="M48,24 V40 A8,8 0 0 0 64,40 V24 Z" class="outline"/><rect x="0" y="0" width="80" height="32" rx="16" class="outline"/><path d="M12,20 H68" class="line dashed"/></g></g>
+<!-- decanter, flipped vertical -->
+<g transform="translate(368,624)"><g transform="translate(0,48) scale(1,-1)"><path d="M48,24 V40 A8,8 0 0 0 64,40 V24 Z" class="outline"/><rect x="0" y="0" width="80" height="32" rx="16" class="outline"/><path d="M12,20 H68" class="line dashed"/></g></g>
+<!-- decanter, flipped both -->
+<g transform="translate(544,624)"><g transform="translate(80,48) scale(-1,-1)"><path d="M48,24 V40 A8,8 0 0 0 64,40 V24 Z" class="outline"/><rect x="0" y="0" width="80" height="32" rx="16" class="outline"/><path d="M12,20 H68" class="line dashed"/></g></g>
+<!-- component_separator -->
+<g transform="translate(16,704)"><g><rect x="0" y="0" width="32" height="48" rx="0" class="outline"/><path d="M0,48 L32,0" class="line"/></g></g>
+<!-- component_separator, flipped horizontal -->
+<g transform="translate(192,704)"><g transform="translate(32,0) scale(-1,1)"><rect x="0" y="0" width="32" height="48" rx="0" class="outline"/><path d="M0,48 L32,0" class="line"/></g></g>
+<!-- component_separator, flipped vertical -->
+<g transform="translate(368,704)"><g transform="translate(0,48) scale(1,-1)"><rect x="0" y="0" width="32" height="48" rx="0" class="outline"/><path d="M0,48 L32,0" class="line"/></g></g>
+<!-- component_separator, flipped both -->
+<g transform="translate(544,704)"><g transform="translate(32,48) scale(-1,-1)"><rect x="0" y="0" width="32" height="48" rx="0" class="outline"/><path d="M0,48 L32,0" class="line"/></g></g>
+<!-- conversion_reactor -->
+<g transform="translate(16,784)"><g><rect x="0" y="0" width="40" height="64" rx="20" class="outline"/></g><text x="20" y="37" class="letter">X</text></g>
+<!-- conversion_reactor, flipped horizontal -->
+<g transform="translate(192,784)"><g transform="translate(40,0) scale(-1,1)"><rect x="0" y="0" width="40" height="64" rx="20" class="outline"/></g><text x="20" y="37" class="letter">X</text></g>
+<!-- conversion_reactor, flipped vertical -->
+<g transform="translate(368,784)"><g transform="translate(0,64) scale(1,-1)"><rect x="0" y="0" width="40" height="64" rx="20" class="outline"/></g><text x="20" y="37" class="letter">X</text></g>
+<!-- conversion_reactor, flipped both -->
+<g transform="translate(544,784)"><g transform="translate(40,64) scale(-1,-1)"><rect x="0" y="0" width="40" height="64" rx="20" class="outline"/></g><text x="20" y="37" class="letter">X</text></g>
+<!-- equilibrium_reactor -->
+<g transform="translate(16,880)"><g><rect x="0" y="0" width="40" height="64" rx="20" class="outline"/></g><text x="20" y="37" class="letter">K</text></g>
+<!-- equilibrium_reactor, flipped horizontal -->
+<g transform="translate(192,880)"><g transform="translate(40,0) scale(-1,1)"><rect x="0" y="0" width="40" height="64" rx="20" class="outline"/></g><text x="20" y="37" class="letter">K</text></g>
+<!-- equilibrium_reactor, flipped vertical -->
+<g transform="translate(368,880)"><g transform="translate(0,64) scale(1,-1)"><rect x="0" y="0" width="40" height="64" rx="20" class="outline"/></g><text x="20" y="37" class="letter">K</text></g>
+<!-- equilibrium_reactor, flipped both -->
+<g transform="translate(544,880)"><g transform="translate(40,64) scale(-1,-1)"><rect x="0" y="0" width="40" height="64" rx="20" class="outline"/></g><text x="20" y="37" class="letter">K</text></g>
+<!-- gibbs_reactor -->
+<g transform="translate(16,976)"><g><rect x="0" y="0" width="40" height="64" rx="20" class="outline"/></g><text x="20" y="37" class="letter">G</text></g>
+<!-- gibbs_reactor, flipped horizontal -->
+<g transform="translate(192,976)"><g transform="translate(40,0) scale(-1,1)"><rect x="0" y="0" width="40" height="64" rx="20" class="outline"/></g><text x="20" y="37" class="letter">G</text></g>
+<!-- gibbs_reactor, flipped vertical -->
+<g transform="translate(368,976)"><g transform="translate(0,64) scale(1,-1)"><rect x="0" y="0" width="40" height="64" rx="20" class="outline"/></g><text x="20" y="37" class="letter">G</text></g>
+<!-- gibbs_reactor, flipped both -->
+<g transform="translate(544,976)"><g transform="translate(40,64) scale(-1,-1)"><rect x="0" y="0" width="40" height="64" rx="20" class="outline"/></g><text x="20" y="37" class="letter">G</text></g>
+<!-- cstr -->
+<g transform="translate(16,1072)"><g><rect x="0" y="0" width="40" height="64" rx="20" class="outline"/><path d="M20,6 V46 M11,46 H29 M11,43 V49 M29,43 V49" class="line"/></g></g>
+<!-- cstr, flipped horizontal -->
+<g transform="translate(192,1072)"><g transform="translate(40,0) scale(-1,1)"><rect x="0" y="0" width="40" height="64" rx="20" class="outline"/><path d="M20,6 V46 M11,46 H29 M11,43 V49 M29,43 V49" class="line"/></g></g>
+<!-- cstr, flipped vertical -->
+<g transform="translate(368,1072)"><g transform="translate(0,64) scale(1,-1)"><rect x="0" y="0" width="40" height="64" rx="20" class="outline"/><path d="M20,6 V46 M11,46 H29 M11,43 V49 M29,43 V49" class="line"/></g></g>
+<!-- cstr, flipped both -->
+<g transform="translate(544,1072)"><g transform="translate(40,64) scale(-1,-1)"><rect x="0" y="0" width="40" height="64" rx="20" class="outline"/><path d="M20,6 V46 M11,46 H29 M11,43 V49 M29,43 V49" class="line"/></g></g>
+<!-- pfr -->
+<g transform="translate(16,1168)"><g><rect x="0" y="4" width="80" height="24" rx="4" class="outline"/><path d="M0,4 L80,28 M0,28 L80,4" class="line"/></g></g>
+<!-- pfr, flipped horizontal -->
+<g transform="translate(192,1168)"><g transform="translate(80,0) scale(-1,1)"><rect x="0" y="4" width="80" height="24" rx="4" class="outline"/><path d="M0,4 L80,28 M0,28 L80,4" class="line"/></g></g>
+<!-- pfr, flipped vertical -->
+<g transform="translate(368,1168)"><g transform="translate(0,32) scale(1,-1)"><rect x="0" y="4" width="80" height="24" rx="4" class="outline"/><path d="M0,4 L80,28 M0,28 L80,4" class="line"/></g></g>
+<!-- pfr, flipped both -->
+<g transform="translate(544,1168)"><g transform="translate(80,32) scale(-1,-1)"><rect x="0" y="4" width="80" height="24" rx="4" class="outline"/><path d="M0,4 L80,28 M0,28 L80,4" class="line"/></g></g>
+<!-- column -->
+<g transform="translate(16,1232)"><g><rect x="0" y="0" width="32" height="160" rx="16" class="outline"/><path d="M0,24 H24" class="line"/><path d="M8,40 H32" class="line"/><path d="M0,56 H24" class="line"/><path d="M8,72 H32" class="line"/><path d="M0,88 H24" class="line"/><path d="M8,104 H32" class="line"/><path d="M0,120 H24" class="line"/><path d="M8,136 H32" class="line"/></g></g>
+<!-- column, flipped horizontal -->
+<g transform="translate(192,1232)"><g transform="translate(32,0) scale(-1,1)"><rect x="0" y="0" width="32" height="160" rx="16" class="outline"/><path d="M0,24 H24" class="line"/><path d="M8,40 H32" class="line"/><path d="M0,56 H24" class="line"/><path d="M8,72 H32" class="line"/><path d="M0,88 H24" class="line"/><path d="M8,104 H32" class="line"/><path d="M0,120 H24" class="line"/><path d="M8,136 H32" class="line"/></g></g>
+<!-- column, flipped vertical -->
+<g transform="translate(368,1232)"><g transform="translate(0,160) scale(1,-1)"><rect x="0" y="0" width="32" height="160" rx="16" class="outline"/><path d="M0,24 H24" class="line"/><path d="M8,40 H32" class="line"/><path d="M0,56 H24" class="line"/><path d="M8,72 H32" class="line"/><path d="M0,88 H24" class="line"/><path d="M8,104 H32" class="line"/><path d="M0,120 H24" class="line"/><path d="M8,136 H32" class="line"/></g></g>
+<!-- column, flipped both -->
+<g transform="translate(544,1232)"><g transform="translate(32,160) scale(-1,-1)"><rect x="0" y="0" width="32" height="160" rx="16" class="outline"/><path d="M0,24 H24" class="line"/><path d="M8,40 H32" class="line"/><path d="M0,56 H24" class="line"/><path d="M8,72 H32" class="line"/><path d="M0,88 H24" class="line"/><path d="M8,104 H32" class="line"/><path d="M0,120 H24" class="line"/><path d="M8,136 H32" class="line"/></g></g>
+<!-- shortcut_column -->
+<g transform="translate(16,1424)"><g><rect x="0" y="0" width="32" height="112" rx="16" class="outline"/><path d="M0,24 H24" class="line dashed"/><path d="M8,40 H32" class="line dashed"/><path d="M0,56 H24" class="line dashed"/><path d="M8,72 H32" class="line dashed"/><path d="M0,88 H24" class="line dashed"/></g></g>
+<!-- shortcut_column, flipped horizontal -->
+<g transform="translate(192,1424)"><g transform="translate(32,0) scale(-1,1)"><rect x="0" y="0" width="32" height="112" rx="16" class="outline"/><path d="M0,24 H24" class="line dashed"/><path d="M8,40 H32" class="line dashed"/><path d="M0,56 H24" class="line dashed"/><path d="M8,72 H32" class="line dashed"/><path d="M0,88 H24" class="line dashed"/></g></g>
+<!-- shortcut_column, flipped vertical -->
+<g transform="translate(368,1424)"><g transform="translate(0,112) scale(1,-1)"><rect x="0" y="0" width="32" height="112" rx="16" class="outline"/><path d="M0,24 H24" class="line dashed"/><path d="M8,40 H32" class="line dashed"/><path d="M0,56 H24" class="line dashed"/><path d="M8,72 H32" class="line dashed"/><path d="M0,88 H24" class="line dashed"/></g></g>
+<!-- shortcut_column, flipped both -->
+<g transform="translate(544,1424)"><g transform="translate(32,112) scale(-1,-1)"><rect x="0" y="0" width="32" height="112" rx="16" class="outline"/><path d="M0,24 H24" class="line dashed"/><path d="M8,40 H32" class="line dashed"/><path d="M0,56 H24" class="line dashed"/><path d="M8,72 H32" class="line dashed"/><path d="M0,88 H24" class="line dashed"/></g></g>
+<!-- python -->
+<g transform="translate(16,1568)"><g><rect x="0" y="0" width="48" height="32" rx="2" class="outline"/><path d="M19,10 L13,16 L19,22 M29,10 L35,16 L29,22 M26,8 L22,24" class="line"/></g></g>
+<!-- python, flipped horizontal -->
+<g transform="translate(192,1568)"><g transform="translate(48,0) scale(-1,1)"><rect x="0" y="0" width="48" height="32" rx="2" class="outline"/><path d="M19,10 L13,16 L19,22 M29,10 L35,16 L29,22 M26,8 L22,24" class="line"/></g></g>
+<!-- python, flipped vertical -->
+<g transform="translate(368,1568)"><g transform="translate(0,32) scale(1,-1)"><rect x="0" y="0" width="48" height="32" rx="2" class="outline"/><path d="M19,10 L13,16 L19,22 M29,10 L35,16 L29,22 M26,8 L22,24" class="line"/></g></g>
+<!-- python, flipped both -->
+<g transform="translate(544,1568)"><g transform="translate(48,32) scale(-1,-1)"><rect x="0" y="0" width="48" height="32" rx="2" class="outline"/><path d="M19,10 L13,16 L19,22 M29,10 L35,16 L29,22 M26,8 L22,24" class="line"/></g></g>
+<g transform="translate(16,1632)"><g><path d="M0,0 H40 L48,8 L40,16 H0 Z" class="outline"/></g></g>
+<g transform="translate(192,1632)"><g><path d="M0,0 H56 L64,8 L56,16 H0 Z" class="outline"/></g></g>
+</svg>

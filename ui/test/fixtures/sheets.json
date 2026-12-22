@@ -1,0 +1,2510 @@
+{
+ "butanol.toml": {
+  "units": [
+   {
+    "name": "decanter",
+    "type": "decanter",
+    "ports": [
+     {
+      "name": "in1",
+      "dir": "in",
+      "stream": "feed",
+      "key": "in",
+      "index": 0
+     },
+     {
+      "name": "in2",
+      "dir": "in",
+      "stream": "condensate",
+      "key": "in",
+      "index": 1
+     },
+     {
+      "name": "vapour",
+      "dir": "out",
+      "stream": "vent",
+      "key": "vapour",
+      "index": null
+     },
+     {
+      "name": "light",
+      "dir": "out",
+      "stream": "organic",
+      "key": "light",
+      "index": null
+     },
+     {
+      "name": "heavy",
+      "dir": "out",
+      "stream": "aqueous",
+      "key": "heavy",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "butanol column",
+    "type": "column",
+    "ports": [
+     {
+      "name": "organic",
+      "dir": "in",
+      "stream": "organic",
+      "key": "organic",
+      "index": null
+     },
+     {
+      "name": "vapour",
+      "dir": "out",
+      "stream": "butanol overhead",
+      "key": "vapour",
+      "index": null
+     },
+     {
+      "name": "bottoms",
+      "dir": "out",
+      "stream": "butanol",
+      "key": "bottoms",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "water column",
+    "type": "column",
+    "ports": [
+     {
+      "name": "aqueous",
+      "dir": "in",
+      "stream": "aqueous",
+      "key": "aqueous",
+      "index": null
+     },
+     {
+      "name": "vapour",
+      "dir": "out",
+      "stream": "water overhead",
+      "key": "vapour",
+      "index": null
+     },
+     {
+      "name": "bottoms",
+      "dir": "out",
+      "stream": "water",
+      "key": "bottoms",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "overheads",
+    "type": "mixer",
+    "ports": [
+     {
+      "name": "in1",
+      "dir": "in",
+      "stream": "butanol overhead",
+      "key": "in",
+      "index": 0
+     },
+     {
+      "name": "in2",
+      "dir": "in",
+      "stream": "water overhead",
+      "key": "in",
+      "index": 1
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "vapours",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "condenser",
+    "type": "heater",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "vapours",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "condensate",
+      "key": "out",
+      "index": null
+     }
+    ]
+   }
+  ],
+  "feeds": [
+   "feed"
+  ],
+  "products": [
+   "vent",
+   "butanol",
+   "water"
+  ],
+  "layout": {
+   "units": [],
+   "streams": []
+  },
+  "stale": false
+ },
+ "cat1.toml": {
+  "units": [
+   {
+    "name": "mix",
+    "type": "mixer",
+    "ports": [
+     {
+      "name": "in1",
+      "dir": "in",
+      "stream": "methane",
+      "key": "in",
+      "index": 0
+     },
+     {
+      "name": "in2",
+      "dir": "in",
+      "stream": "steam",
+      "key": "in",
+      "index": 1
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "reformer feed",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "preheater",
+    "type": "heater",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "reformer feed",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "hot feed",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "reformer",
+    "type": "gibbs_reactor",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "hot feed",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "syngas",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "oxygen heater",
+    "type": "heater",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "oxygen",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "hot oxygen",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "anode mix",
+    "type": "mixer",
+    "ports": [
+     {
+      "name": "in1",
+      "dir": "in",
+      "stream": "syngas",
+      "key": "in",
+      "index": 0
+     },
+     {
+      "name": "in2",
+      "dir": "in",
+      "stream": "hot oxygen",
+      "key": "in",
+      "index": 1
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "anode feed",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "fuel cell",
+    "type": "conversion_reactor",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "anode feed",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "exhaust",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "afterburner",
+    "type": "conversion_reactor",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "exhaust",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "flue",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "separator",
+    "type": "component_separator",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "flue",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out1",
+      "dir": "out",
+      "stream": "water",
+      "key": "out",
+      "index": 0
+     },
+     {
+      "name": "out2",
+      "dir": "out",
+      "stream": "gas",
+      "key": "out",
+      "index": 1
+     }
+    ]
+   },
+   {
+    "name": "splitter",
+    "type": "splitter",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "water",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out1",
+      "dir": "out",
+      "stream": "steam",
+      "key": "out",
+      "index": 0
+     },
+     {
+      "name": "out2",
+      "dir": "out",
+      "stream": "purge",
+      "key": "out",
+      "index": 1
+     }
+    ]
+   }
+  ],
+  "feeds": [
+   "methane",
+   "oxygen"
+  ],
+  "products": [
+   "gas",
+   "purge"
+  ],
+  "layout": {
+   "units": [],
+   "streams": []
+  },
+  "stale": false
+ },
+ "compression_dwsim.toml": {
+  "units": [
+   {
+    "name": "c1",
+    "type": "compressor",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "gas",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "hot",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "cooler",
+    "type": "heater",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "hot",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "cooled",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "c2",
+    "type": "compressor",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "cooled",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "out",
+      "key": "out",
+      "index": null
+     }
+    ]
+   }
+  ],
+  "feeds": [
+   "gas"
+  ],
+  "products": [
+   "out"
+  ],
+  "layout": {
+   "units": [],
+   "streams": []
+  },
+  "stale": false
+ },
+ "cpa_decanter.toml": {
+  "units": [
+   {
+    "name": "decanter",
+    "type": "decanter",
+    "ports": [
+     {
+      "name": "in1",
+      "dir": "in",
+      "stream": "feed",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "vapour",
+      "dir": "out",
+      "stream": "vapour",
+      "key": "vapour",
+      "index": null
+     },
+     {
+      "name": "light",
+      "dir": "out",
+      "stream": "organic",
+      "key": "light",
+      "index": null
+     },
+     {
+      "name": "heavy",
+      "dir": "out",
+      "stream": "aqueous",
+      "key": "heavy",
+      "index": null
+     }
+    ]
+   }
+  ],
+  "feeds": [
+   "feed"
+  ],
+  "products": [
+   "vapour",
+   "organic",
+   "aqueous"
+  ],
+  "layout": {
+   "units": [],
+   "streams": []
+  },
+  "stale": false
+ },
+ "decanter.toml": {
+  "units": [
+   {
+    "name": "heater",
+    "type": "heater",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "feed",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "hot",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "decanter",
+    "type": "decanter",
+    "ports": [
+     {
+      "name": "in1",
+      "dir": "in",
+      "stream": "hot",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "vapour",
+      "dir": "out",
+      "stream": "vapour",
+      "key": "vapour",
+      "index": null
+     },
+     {
+      "name": "light",
+      "dir": "out",
+      "stream": "organic",
+      "key": "light",
+      "index": null
+     },
+     {
+      "name": "heavy",
+      "dir": "out",
+      "stream": "aqueous",
+      "key": "heavy",
+      "index": null
+     }
+    ]
+   }
+  ],
+  "feeds": [
+   "feed"
+  ],
+  "products": [
+   "vapour",
+   "organic",
+   "aqueous"
+  ],
+  "layout": {
+   "units": [],
+   "streams": []
+  },
+  "stale": false
+ },
+ "depropanizer.toml": {
+  "units": [
+   {
+    "name": "column",
+    "type": "column",
+    "ports": [
+     {
+      "name": "feed",
+      "dir": "in",
+      "stream": "feed",
+      "key": "feed",
+      "index": null
+     },
+     {
+      "name": "distillate",
+      "dir": "out",
+      "stream": "top",
+      "key": "distillate",
+      "index": null
+     },
+     {
+      "name": "bottoms",
+      "dir": "out",
+      "stream": "bottom",
+      "key": "bottoms",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "shortcut",
+    "type": "shortcut_column",
+    "ports": [
+     {
+      "name": "feed",
+      "dir": "in",
+      "stream": "design",
+      "key": "feed",
+      "index": null
+     },
+     {
+      "name": "distillate",
+      "dir": "out",
+      "stream": "design top",
+      "key": "distillate",
+      "index": null
+     },
+     {
+      "name": "bottoms",
+      "dir": "out",
+      "stream": "design bottom",
+      "key": "bottoms",
+      "index": null
+     }
+    ]
+   }
+  ],
+  "feeds": [
+   "feed",
+   "design"
+  ],
+  "products": [
+   "top",
+   "bottom",
+   "design top",
+   "design bottom"
+  ],
+  "layout": {
+   "units": [],
+   "streams": []
+  },
+  "stale": false
+ },
+ "every_unit.toml": {
+  "units": [
+   {
+    "name": "join",
+    "type": "mixer",
+    "ports": [
+     {
+      "name": "in1",
+      "dir": "in",
+      "stream": "gas",
+      "key": "in",
+      "index": 0
+     },
+     {
+      "name": "in2",
+      "dir": "in",
+      "stream": "back",
+      "key": "in",
+      "index": 1
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "joined",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "squeeze",
+    "type": "compressor",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "joined",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "squeezed",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "warm",
+    "type": "heater",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "squeezed",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "warmed",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "turbine",
+    "type": "expander",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "warmed",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "turned",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "part",
+    "type": "component_separator",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "turned",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out1",
+      "dir": "out",
+      "stream": "rich",
+      "key": "out",
+      "index": 0
+     },
+     {
+      "name": "out2",
+      "dir": "out",
+      "stream": "lean",
+      "key": "out",
+      "index": 1
+     }
+    ]
+   },
+   {
+    "name": "ease",
+    "type": "valve",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "rich",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "eased",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "share",
+    "type": "splitter",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "eased",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out1",
+      "dir": "out",
+      "stream": "back",
+      "key": "out",
+      "index": 0
+     },
+     {
+      "name": "out2",
+      "dir": "out",
+      "stream": "vent",
+      "key": "out",
+      "index": 1
+     }
+    ]
+   },
+   {
+    "name": "settle",
+    "type": "flash_drum",
+    "ports": [
+     {
+      "name": "in1",
+      "dir": "in",
+      "stream": "lean",
+      "key": "in",
+      "index": 0
+     },
+     {
+      "name": "in2",
+      "dir": "in",
+      "stream": "oil",
+      "key": "in",
+      "index": 1
+     },
+     {
+      "name": "vapour",
+      "dir": "out",
+      "stream": "top",
+      "key": "vapour",
+      "index": null
+     },
+     {
+      "name": "liquid",
+      "dir": "out",
+      "stream": "bottom",
+      "key": "liquid",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "lift",
+    "type": "pump",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "bottom",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "lifted",
+      "key": "out",
+      "index": null
+     }
+    ]
+   }
+  ],
+  "feeds": [
+   "gas",
+   "oil"
+  ],
+  "products": [
+   "vent",
+   "top",
+   "lifted"
+  ],
+  "layout": {
+   "units": [],
+   "streams": []
+  },
+  "stale": false
+ },
+ "interlocking.toml": {
+  "units": [
+   {
+    "name": "mixer",
+    "type": "mixer",
+    "ports": [
+     {
+      "name": "in1",
+      "dir": "in",
+      "stream": "feed",
+      "key": "in",
+      "index": 0
+     },
+     {
+      "name": "in2",
+      "dir": "in",
+      "stream": "recycle",
+      "key": "in",
+      "index": 1
+     },
+     {
+      "name": "in3",
+      "dir": "in",
+      "stream": "recycle2",
+      "key": "in",
+      "index": 2
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "mixed",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "cooler",
+    "type": "heater",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "mixed",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "cold",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "drum",
+    "type": "flash_drum",
+    "ports": [
+     {
+      "name": "in1",
+      "dir": "in",
+      "stream": "cold",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "vapour",
+      "dir": "out",
+      "stream": "gas",
+      "key": "vapour",
+      "index": null
+     },
+     {
+      "name": "liquid",
+      "dir": "out",
+      "stream": "liquid",
+      "key": "liquid",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "split",
+    "type": "splitter",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "liquid",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out1",
+      "dir": "out",
+      "stream": "back",
+      "key": "out",
+      "index": 0
+     },
+     {
+      "name": "out2",
+      "dir": "out",
+      "stream": "back2",
+      "key": "out",
+      "index": 1
+     },
+     {
+      "name": "out3",
+      "dir": "out",
+      "stream": "on",
+      "key": "out",
+      "index": 2
+     }
+    ]
+   },
+   {
+    "name": "pump",
+    "type": "pump",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "back",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "recycle",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "pump2",
+    "type": "pump",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "back2",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "recycle2",
+      "key": "out",
+      "index": null
+     }
+    ]
+   }
+  ],
+  "feeds": [
+   "feed"
+  ],
+  "products": [
+   "gas",
+   "on"
+  ],
+  "layout": {
+   "units": [],
+   "streams": []
+  },
+  "stale": false
+ },
+ "lkp_gas.toml": {
+  "units": [
+   {
+    "name": "chiller",
+    "type": "heater",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "gas",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "cold",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "drum",
+    "type": "flash_drum",
+    "ports": [
+     {
+      "name": "in1",
+      "dir": "in",
+      "stream": "cold",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "vapour",
+      "dir": "out",
+      "stream": "sales_gas",
+      "key": "vapour",
+      "index": null
+     },
+     {
+      "name": "liquid",
+      "dir": "out",
+      "stream": "condensate",
+      "key": "liquid",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "letdown",
+    "type": "valve",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "condensate",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "flashed",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "stabiliser",
+    "type": "flash_drum",
+    "ports": [
+     {
+      "name": "in1",
+      "dir": "in",
+      "stream": "flashed",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "vapour",
+      "dir": "out",
+      "stream": "flash_gas",
+      "key": "vapour",
+      "index": null
+     },
+     {
+      "name": "liquid",
+      "dir": "out",
+      "stream": "ngl",
+      "key": "liquid",
+      "index": null
+     }
+    ]
+   }
+  ],
+  "feeds": [
+   "gas"
+  ],
+  "products": [
+   "sales_gas",
+   "flash_gas",
+   "ngl"
+  ],
+  "layout": {
+   "units": [],
+   "streams": []
+  },
+  "stale": false
+ },
+ "methanol.toml": {
+  "units": [
+   {
+    "name": "reactor",
+    "type": "conversion_reactor",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "syngas",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "product",
+      "key": "out",
+      "index": null
+     }
+    ]
+   }
+  ],
+  "feeds": [
+   "syngas"
+  ],
+  "products": [
+   "product"
+  ],
+  "layout": {
+   "units": [],
+   "streams": []
+  },
+  "stale": false
+ },
+ "methanol_column.toml": {
+  "units": [
+   {
+    "name": "reactor",
+    "type": "conversion_reactor",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "syngas",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "product",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "separator",
+    "type": "component_separator",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "product",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out1",
+      "dir": "out",
+      "stream": "crude",
+      "key": "out",
+      "index": 0
+     },
+     {
+      "name": "out2",
+      "dir": "out",
+      "stream": "gas",
+      "key": "out",
+      "index": 1
+     }
+    ]
+   },
+   {
+    "name": "mix",
+    "type": "mixer",
+    "ports": [
+     {
+      "name": "in1",
+      "dir": "in",
+      "stream": "crude",
+      "key": "in",
+      "index": 0
+     },
+     {
+      "name": "in2",
+      "dir": "in",
+      "stream": "water",
+      "key": "in",
+      "index": 1
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "column feed",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "column",
+    "type": "column",
+    "ports": [
+     {
+      "name": "column feed",
+      "dir": "in",
+      "stream": "column feed",
+      "key": "column feed",
+      "index": null
+     },
+     {
+      "name": "distillate",
+      "dir": "out",
+      "stream": "methanol",
+      "key": "distillate",
+      "index": null
+     },
+     {
+      "name": "bottoms",
+      "dir": "out",
+      "stream": "bottoms",
+      "key": "bottoms",
+      "index": null
+     }
+    ]
+   }
+  ],
+  "feeds": [
+   "syngas",
+   "water"
+  ],
+  "products": [
+   "gas",
+   "methanol",
+   "bottoms"
+  ],
+  "layout": {
+   "units": [],
+   "streams": []
+  },
+  "stale": false
+ },
+ "methanol_study.toml": {
+  "units": [
+   {
+    "name": "reactor",
+    "type": "conversion_reactor",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "syngas",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "product",
+      "key": "out",
+      "index": null
+     }
+    ]
+   }
+  ],
+  "feeds": [
+   "syngas"
+  ],
+  "products": [
+   "product"
+  ],
+  "layout": {
+   "units": [],
+   "streams": []
+  },
+  "stale": false
+ },
+ "mhv2_nrtl.toml": {
+  "units": [
+   {
+    "name": "heater",
+    "type": "heater",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "feed",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "hot",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "drum",
+    "type": "flash_drum",
+    "ports": [
+     {
+      "name": "in1",
+      "dir": "in",
+      "stream": "hot",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "vapour",
+      "dir": "out",
+      "stream": "vapour",
+      "key": "vapour",
+      "index": null
+     },
+     {
+      "name": "liquid",
+      "dir": "out",
+      "stream": "liquid",
+      "key": "liquid",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "compressor",
+    "type": "compressor",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "vapour",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "compressed",
+      "key": "out",
+      "index": null
+     }
+    ]
+   }
+  ],
+  "feeds": [
+   "feed"
+  ],
+  "products": [
+   "liquid",
+   "compressed"
+  ],
+  "layout": {
+   "units": [],
+   "streams": []
+  },
+  "stale": false
+ },
+ "no_recycle.toml": {
+  "units": [
+   {
+    "name": "choke",
+    "type": "valve",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "well",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "choked",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "chill",
+    "type": "heater",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "choked",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "chilled",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "separator",
+    "type": "flash_drum",
+    "ports": [
+     {
+      "name": "in1",
+      "dir": "in",
+      "stream": "chilled",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "vapour",
+      "dir": "out",
+      "stream": "gas",
+      "key": "vapour",
+      "index": null
+     },
+     {
+      "name": "liquid",
+      "dir": "out",
+      "stream": "condensate",
+      "key": "liquid",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "boost",
+    "type": "compressor",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "gas",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "compressed",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "knockout",
+    "type": "flash_drum",
+    "ports": [
+     {
+      "name": "in1",
+      "dir": "in",
+      "stream": "compressed",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "vapour",
+      "dir": "out",
+      "stream": "sales gas",
+      "key": "vapour",
+      "index": null
+     },
+     {
+      "name": "liquid",
+      "dir": "out",
+      "stream": "knocked out",
+      "key": "liquid",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "stabilise",
+    "type": "heater",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "condensate",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "stabilised",
+      "key": "out",
+      "index": null
+     }
+    ]
+   }
+  ],
+  "feeds": [
+   "well"
+  ],
+  "products": [
+   "sales gas",
+   "knocked out",
+   "stabilised"
+  ],
+  "layout": {
+   "units": [],
+   "streams": []
+  },
+  "stale": false
+ },
+ "psrk_absorber.toml": {
+  "units": [
+   {
+    "name": "mixer",
+    "type": "mixer",
+    "ports": [
+     {
+      "name": "in1",
+      "dir": "in",
+      "stream": "gas",
+      "key": "in",
+      "index": 0
+     },
+     {
+      "name": "in2",
+      "dir": "in",
+      "stream": "solvent",
+      "key": "in",
+      "index": 1
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "mixed",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "drum",
+    "type": "flash_drum",
+    "ports": [
+     {
+      "name": "in1",
+      "dir": "in",
+      "stream": "mixed",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "vapour",
+      "dir": "out",
+      "stream": "clean_gas",
+      "key": "vapour",
+      "index": null
+     },
+     {
+      "name": "liquid",
+      "dir": "out",
+      "stream": "rich_solvent",
+      "key": "liquid",
+      "index": null
+     }
+    ]
+   }
+  ],
+  "feeds": [
+   "gas",
+   "solvent"
+  ],
+  "products": [
+   "clean_gas",
+   "rich_solvent"
+  ],
+  "layout": {
+   "units": [],
+   "streams": []
+  },
+  "stale": false
+ },
+ "rankine.toml": {
+  "units": [
+   {
+    "name": "pump",
+    "type": "pump",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "condensate",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "feedwater",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "boiler",
+    "type": "heater",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "feedwater",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "steam",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "turbine",
+    "type": "expander",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "steam",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "exhaust",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "condenser",
+    "type": "heater",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "exhaust",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "return",
+      "key": "out",
+      "index": null
+     }
+    ]
+   }
+  ],
+  "feeds": [
+   "condensate"
+  ],
+  "products": [
+   "return"
+  ],
+  "layout": {
+   "units": [],
+   "streams": []
+  },
+  "stale": false
+ },
+ "rankine_if97.toml": {
+  "units": [
+   {
+    "name": "pump",
+    "type": "pump",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "condensate",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "feedwater",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "boiler",
+    "type": "heater",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "feedwater",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "steam",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "turbine",
+    "type": "expander",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "steam",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "exhaust",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "condenser",
+    "type": "heater",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "exhaust",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "return",
+      "key": "out",
+      "index": null
+     }
+    ]
+   }
+  ],
+  "feeds": [
+   "condensate"
+  ],
+  "products": [
+   "return"
+  ],
+  "layout": {
+   "units": [],
+   "streams": []
+  },
+  "stale": false
+ },
+ "reference.toml": {
+  "units": [
+   {
+    "name": "mixer",
+    "type": "mixer",
+    "ports": [
+     {
+      "name": "in1",
+      "dir": "in",
+      "stream": "feed",
+      "key": "in",
+      "index": 0
+     },
+     {
+      "name": "in2",
+      "dir": "in",
+      "stream": "recycle",
+      "key": "in",
+      "index": 1
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "mixed",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "cooler",
+    "type": "heater",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "mixed",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "cold",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "drum",
+    "type": "flash_drum",
+    "ports": [
+     {
+      "name": "in1",
+      "dir": "in",
+      "stream": "cold",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "vapour",
+      "dir": "out",
+      "stream": "gas",
+      "key": "vapour",
+      "index": null
+     },
+     {
+      "name": "liquid",
+      "dir": "out",
+      "stream": "liquid",
+      "key": "liquid",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "split",
+    "type": "splitter",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "liquid",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out1",
+      "dir": "out",
+      "stream": "back",
+      "key": "out",
+      "index": 0
+     },
+     {
+      "name": "out2",
+      "dir": "out",
+      "stream": "on",
+      "key": "out",
+      "index": 1
+     }
+    ]
+   },
+   {
+    "name": "pump",
+    "type": "pump",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "back",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "recycle",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "valve",
+    "type": "valve",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "on",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "let down",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "second",
+    "type": "flash_drum",
+    "ports": [
+     {
+      "name": "in1",
+      "dir": "in",
+      "stream": "let down",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "vapour",
+      "dir": "out",
+      "stream": "flash gas",
+      "key": "vapour",
+      "index": null
+     },
+     {
+      "name": "liquid",
+      "dir": "out",
+      "stream": "product",
+      "key": "liquid",
+      "index": null
+     }
+    ]
+   }
+  ],
+  "feeds": [
+   "feed"
+  ],
+  "products": [
+   "gas",
+   "flash gas",
+   "product"
+  ],
+  "layout": {
+   "units": [],
+   "streams": []
+  },
+  "stale": false
+ },
+ "reference_dwsim.toml": {
+  "units": [
+   {
+    "name": "mixer",
+    "type": "mixer",
+    "ports": [
+     {
+      "name": "in1",
+      "dir": "in",
+      "stream": "feed",
+      "key": "in",
+      "index": 0
+     },
+     {
+      "name": "in2",
+      "dir": "in",
+      "stream": "recycle",
+      "key": "in",
+      "index": 1
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "mixed",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "cooler",
+    "type": "heater",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "mixed",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "cold",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "drum",
+    "type": "flash_drum",
+    "ports": [
+     {
+      "name": "in1",
+      "dir": "in",
+      "stream": "cold",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "vapour",
+      "dir": "out",
+      "stream": "gas",
+      "key": "vapour",
+      "index": null
+     },
+     {
+      "name": "liquid",
+      "dir": "out",
+      "stream": "liquid",
+      "key": "liquid",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "split",
+    "type": "splitter",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "liquid",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out1",
+      "dir": "out",
+      "stream": "back",
+      "key": "out",
+      "index": 0
+     },
+     {
+      "name": "out2",
+      "dir": "out",
+      "stream": "on",
+      "key": "out",
+      "index": 1
+     }
+    ]
+   },
+   {
+    "name": "pump",
+    "type": "pump",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "back",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "recycle",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "valve",
+    "type": "valve",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "on",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "let down",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "second",
+    "type": "flash_drum",
+    "ports": [
+     {
+      "name": "in1",
+      "dir": "in",
+      "stream": "let down",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "vapour",
+      "dir": "out",
+      "stream": "flash gas",
+      "key": "vapour",
+      "index": null
+     },
+     {
+      "name": "liquid",
+      "dir": "out",
+      "stream": "product",
+      "key": "liquid",
+      "index": null
+     }
+    ]
+   }
+  ],
+  "feeds": [
+   "feed"
+  ],
+  "products": [
+   "gas",
+   "flash gas",
+   "product"
+  ],
+  "layout": {
+   "units": [],
+   "streams": []
+  },
+  "stale": false
+ },
+ "reformer.toml": {
+  "units": [
+   {
+    "name": "reformer",
+    "type": "pfr",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "feed",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "product",
+      "key": "out",
+      "index": null
+     }
+    ]
+   }
+  ],
+  "feeds": [
+   "feed"
+  ],
+  "products": [
+   "product"
+  ],
+  "layout": {
+   "units": [],
+   "streams": []
+  },
+  "stale": false
+ },
+ "reformer_dwsim.toml": {
+  "units": [
+   {
+    "name": "reformer",
+    "type": "pfr",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "feed",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "product",
+      "key": "out",
+      "index": null
+     }
+    ]
+   }
+  ],
+  "feeds": [
+   "feed"
+  ],
+  "products": [
+   "product"
+  ],
+  "layout": {
+   "units": [],
+   "streams": []
+  },
+  "stale": false
+ },
+ "saturated_loop.toml": {
+  "units": [
+   {
+    "name": "join",
+    "type": "mixer",
+    "ports": [
+     {
+      "name": "in1",
+      "dir": "in",
+      "stream": "vapour",
+      "key": "in",
+      "index": 0
+     },
+     {
+      "name": "in2",
+      "dir": "in",
+      "stream": "back",
+      "key": "in",
+      "index": 1
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "joined",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "condense",
+    "type": "heater",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "joined",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "wet",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "share",
+    "type": "splitter",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "wet",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out1",
+      "dir": "out",
+      "stream": "back",
+      "key": "out",
+      "index": 0
+     },
+     {
+      "name": "out2",
+      "dir": "out",
+      "stream": "out",
+      "key": "out",
+      "index": 1
+     }
+    ]
+   }
+  ],
+  "feeds": [
+   "vapour"
+  ],
+  "products": [
+   "out"
+  ],
+  "layout": {
+   "units": [],
+   "streams": []
+  },
+  "stale": false
+ },
+ "series.toml": {
+  "units": [
+   {
+    "name": "tube",
+    "type": "pfr",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "f",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "product",
+      "key": "out",
+      "index": null
+     }
+    ]
+   }
+  ],
+  "feeds": [
+   "f"
+  ],
+  "products": [
+   "product"
+  ],
+  "layout": {
+   "units": [],
+   "streams": []
+  },
+  "stale": false
+ },
+ "two_columns.toml": {
+  "units": [
+   {
+    "name": "deethanizer",
+    "type": "column",
+    "ports": [
+     {
+      "name": "ngl",
+      "dir": "in",
+      "stream": "ngl",
+      "key": "ngl",
+      "index": null
+     },
+     {
+      "name": "vapour",
+      "dir": "out",
+      "stream": "light ends",
+      "key": "vapour",
+      "index": null
+     },
+     {
+      "name": "bottoms",
+      "dir": "out",
+      "stream": "c3 plus",
+      "key": "bottoms",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "valve",
+    "type": "valve",
+    "ports": [
+     {
+      "name": "in",
+      "dir": "in",
+      "stream": "c3 plus",
+      "key": "in",
+      "index": null
+     },
+     {
+      "name": "out",
+      "dir": "out",
+      "stream": "let down",
+      "key": "out",
+      "index": null
+     }
+    ]
+   },
+   {
+    "name": "depropanizer",
+    "type": "column",
+    "ports": [
+     {
+      "name": "let down",
+      "dir": "in",
+      "stream": "let down",
+      "key": "let down",
+      "index": null
+     },
+     {
+      "name": "distillate",
+      "dir": "out",
+      "stream": "propane",
+      "key": "distillate",
+      "index": null
+     },
+     {
+      "name": "bottoms",
+      "dir": "out",
+      "stream": "c4 plus",
+      "key": "bottoms",
+      "index": null
+     }
+    ]
+   }
+  ],
+  "feeds": [
+   "ngl"
+  ],
+  "products": [
+   "light ends",
+   "propane",
+   "c4 plus"
+  ],
+  "layout": {
+   "units": [],
+   "streams": []
+  },
+  "stale": false
+ }
+}

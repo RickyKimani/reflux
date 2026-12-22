@@ -505,7 +505,8 @@ flowsheet/
                     edited (M14)
   reads.v           what each key was read as, for the editor (M14)
   keys.v            the keys a unit type reads, by probing its maker (M14)
-  diagram.v         format 9's [diagram]: blocks' cells, streams' bends (M14)
+  diagram.v         format 9's [diagram]: blocks' cells and flips, streams'
+                    bends (M14)
   makers.v          a unit type's table in a file, to the unit
   reactions.v       a file's [definitions], [site.NAME] and [reaction.NAME],
                     to kinetics (format 2)
@@ -584,6 +585,8 @@ service/            reflux serve (M14): the application's engine, JSON-RPC 2.0
                     fit, envelope, binary, water, kinetics, rates; progress,
                     cancel
   tables.v          a run's numbers as tables in the session's unit set
+  diagram.v         reflux/flowsheet: units with their ports and streams,
+                    feeds, products and [diagram]'s layout, for the diagram
   stdio_*.c.v       stdin and stdout in binary mode on Windows
 capi/               the C API (M10a): reflux.h, and the functions it declares,
   capi.v            each registering its thread with the collector
@@ -631,19 +634,31 @@ ui/                 the application (M14), Svelte 5 and TypeScript in Tauri 2:
                     the chart: scales, ticks, gaps, the nearest point, zoom,
                     labels' places, a plot's CSV (chart.ts); each plot from
                     the service's tables (plots.ts); a chart as SVG and PNG
-                    (exports.ts); editor/, Monaco and its features over the service;
+                    (exports.ts); the diagram: the 19 unit types' symbols,
+                    ports and flips (symbols.ts), the drawing, names' places
+                    and the edits it makes (diagram.ts), the layered layout
+                    on elkjs (layout.ts), the orthogonal router (route.ts),
+                    the inspector's values (inspected.ts); diagram.svelte.ts,
+                    a document's diagram: its view, selection and edits;
+                    editor/, Monaco and its features over the service;
                     components/, the documents among them: the text, the
                     Simulation tab (Components, Models, Reactions, Units of
                     measure), the start page, a study's, optimisation's or
                     fit's run (RunDoc), the steam table (WaterDoc), a plot
-                    (PlotDoc, over Chart), and the results pane (Results);
+                    (PlotDoc, over Chart), the diagram (DiagramDoc, its
+                    toolbar and palette, over Symbol), the symbols' sheet
+                    (SymbolsDoc), and the results pane (Results);
                     tokens.css, the design
                     system's tokens);
                     src-tauri/ (Tauri's template, the sidecar reflux serve);
                     tools/ (bridge.ts, the shell for a browser; sidecar.mjs;
-                    outline.mjs, the fixtures from the service); test/ (Vitest;
-                    fixtures/, the goldens: the tree's rows, the grammar's corpus
-                    and Monaco's tokens of it, the basis editors' choices);
+                    outline.mjs and sheets.mjs, the fixtures from the service);
+                    test/ (Vitest; fixtures/, the goldens: the tree's rows, the
+                    grammar's corpus and Monaco's tokens of it, the basis
+                    editors' choices, every testdata flowsheet as the diagram
+                    gets it (sheets.json), each laid out, routed and named
+                    (drawings.txt), the symbols' sheet (symbols.svg) and every
+                    symbol as data (symbols.txt));
                     e2e/ (the application in Edge or Chrome against reflux serve,
                     and the real shell over WebView2; screens/, the golden
                     screenshots); stryker.config.mjs (planted mistakes in

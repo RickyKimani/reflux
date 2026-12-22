@@ -14,6 +14,8 @@ export interface Doc {
   /** The text as last read or saved: the document is unsaved when they differ. */
   saved: string;
   version: number;
+  /** The version the service last checked: its diagnostics' (0 before any). */
+  checked: number;
   /** The file's modification time when last read or written, ms. */
   modified: number | null;
   diagnostics: Diagnostic[];
@@ -39,6 +41,7 @@ export function newDoc(uri: string, path: string | null, name: string, text: str
     text,
     saved: path === null ? '' : text,
     version: 1,
+    checked: 0,
     modified,
     diagnostics: [],
     outline: [],

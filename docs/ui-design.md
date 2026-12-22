@@ -218,12 +218,27 @@ are open together.
     (the command's own `--csv`), and Show in text.
   - *Tools › Steam table:* water at two of T, P, h, s, x and ρ, each typed
     with its unit, by IAPWS-95 or IF97, as `reflux water` gives it. A document has its own
-  toolbar: the diagram's holds the grid, snap, align, distribute,
-  auto-layout and zoom.
+  toolbar: the diagram's holds the grid, snap, align (six), distribute
+  (two), flip (two), Lay out and zoom (out, the percentage, in, fit), each
+  button a command of the Flowsheet or View menu with its key in its
+  title; on a narrow document it wraps to a second row.
+  - *A flowsheet with a unit opens in its diagram* (the owner's word,
+    2026-12-22); one with none, or a file of reactions alone, in its text.
+    Ctrl+E switches; each tab keeps the view it was left in.
 - **The diagram's palette** on its left edge, 40 px: every unit type's
   symbol in groups (mixing and splitting; heat transfer; pressure change;
-  separation; reactors; columns; your own), named on hover; drag one in,
-  or Shift+A to add by name.
+  separation; reactors; columns; your own), named on hover. Drag one onto
+  a stream, or click it (it stays outlined) and then click the stream; Esc
+  or another button puts it back. While it's carried, its symbol follows
+  the pointer, faint off a stream, and the stream it would take is drawn
+  in the accent. It goes in on that stream, which becomes its inlet, so
+  the file still loads (D5); let go elsewhere, nothing is added and a note
+  says why. By pointer events, not the browser's drag and drop, which
+  Tauri's window keeps for file drops on Windows. Seven types go in so
+  (mixer, heater, valve, pump, compressor, expander, flash drum); the
+  other twelve need a specification of their own to load, so they're
+  drawn in a disabled button's colour, their hover and a click saying so
+  (added in the text for now).
 - **Right, the inspector** (288 px): the selection's specification
   (editable), connections, results (read-only, on a sunken ground), and
   "Open" for its full editor.
@@ -422,13 +437,38 @@ modal wizard. The diagram is next, empty, with its palette.
 - **Streams** are 1 px, orthogonal, with a filled arrowhead at the inlet;
   their names in 11 px `--text-2` beside a straight run. Energy streams
   are dashed.
-- **Names:** a unit's below it, a vessel's beside it, clear of its
-  streams.
+- **Names:** a unit's below it, a vessel's beside it, where its symbol
+  puts it; a stream's above its longest straight run across, else below
+  it, else beside a run down. Every name is kept off every line, block
+  and other name: a unit's tries below, above, beside its middle, top or
+  foot, then further out; a stream with no free place is unnamed on the
+  drawing, and named on hover over its line. A stream whose tag names it
+  isn't named again.
 - **The grid:** 8 px minor, 40 px major lines, shown or hidden; blocks and
-  bends snap to it (Alt places freely).
-- **Selection:** a dashed accent rectangle 6 px outside the symbol; a
-  unit's state as its tree mark and, when failed or warned, a small mark
-  at its corner, never a recoloured symbol.
+  bends snap to it. Places are whole cells in the file, so Alt holds off
+  the guides alone.
+- **Flip:** horizontal, vertical or both, each from the unit's own; its
+  ports and their sides mirrored, its name and letters never (they're
+  read). Ctrl+Shift+H, Ctrl+Shift+V.
+- **The view:** the first drawing fitted to the document, and kept fitted
+  as the window settles until it's panned or zoomed; the wheel zooms about
+  the pointer, Shift+wheel, the middle button or Space and drag pan.
+- **Keys** with the diagram focused: the arrows nudge the selection a
+  cell (Shift five) or pan with none; Delete removes (its streams joined,
+  so the file still loads); F2 renames in place; Ctrl+A, [ and ] select;
+  Esc clears. Each is one edit, undone with the text's (D5).
+- **An edit is built on the drawing,** so one made as the text changes
+  (just after an undo or a keystroke) waits for the drawing to be of the
+  text as it is, the service having checked it: moments, or as long as
+  the service is loading behind a long solve. The diagram is marked busy
+  meanwhile, and a note says so after 10 s.
+- **Ports:** a small circle on each port of the unit under the pointer or
+  selected; drag from one to another to connect them.
+- **Selection:** a dashed accent rectangle 6 px outside the symbol.
+- **State:** a unit's state as the tree marks it, a small mark at its
+  top right corner in the state's colour (a dot solved, a ring unsolved,
+  a triangle warned, a square failed), its reason on hover; never a
+  recoloured symbol.
 
 ## Plots
 

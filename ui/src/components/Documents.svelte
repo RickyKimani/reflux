@@ -7,6 +7,7 @@
   import { unsaved } from '../lib/documents';
   import Icon from './Icon.svelte';
   import TextDoc from './TextDoc.svelte';
+  import DiagramDoc from './DiagramDoc.svelte';
   import SimulationDoc from './SimulationDoc.svelte';
   import StartPage from './StartPage.svelte';
   import SettingsDoc from './SettingsDoc.svelte';
@@ -14,9 +15,18 @@
   import RunDoc from './RunDoc.svelte';
   import WaterDoc from './WaterDoc.svelte';
   import PlotDoc from './PlotDoc.svelte';
+  import SymbolsDoc from './SymbolsDoc.svelte';
   import { plotRef, plotTitle } from '../lib/plots';
   import { runTitle } from '../lib/runs';
   let { app }: { app: App } = $props();
+  /** Each group's flowsheets whose diagram has been shown: kept mounted from then on. */
+  const drawn = $state<Record<string, boolean>>({});
+  $effect(() => {
+    for (const g of app.area.groups) {
+      const t = g.tabs[g.active];
+      if (t?.kind === 'text' && t.uri && t.view === 'diagram') drawn[`${g.id}:${t.uri}`] = true;
+    }
+  });
 
   const titles: Record<string, string> = {
     start: 'Start',
@@ -24,6 +34,7 @@
     units: 'Units of measure',
     diagram: 'Diagram',
     water: 'Steam table',
+    symbols: 'Unit symbols',
   };
   const title = (t: Tab) => {
     const name = t.uri ? (app.doc(t.uri)?.name ?? t.uri) : '';
@@ -105,6 +116,33 @@
           </div>
         {/each}
         <span class="grow"></span>
+        {#if t?.kind === 'text' && t.uri}
+          <!-- One document, two views (note 5): the diagram, its main one, and the text. -->
+          <button
+            class="view"
+            class:on={t.view === 'diagram'}
+            title="Diagram (Ctrl+E switches)"
+            aria-pressed={t.view === 'diagram'}
+            onclick={() => {
+              app.area = activate(app.area, g.id, g.active);
+              app.showView('diagram');
+            }}
+          >
+            <Icon name="diagram" label="Diagram" />
+          </button>
+          <button
+            class="view"
+            class:on={t.view !== 'diagram'}
+            title="Text (Ctrl+E switches)"
+            aria-pressed={t.view !== 'diagram'}
+            onclick={() => {
+              app.area = activate(app.area, g.id, g.active);
+              app.showView('text');
+            }}
+          >
+            <Icon name="code" label="Text" />
+          </button>
+        {/if}
         {#if t}
           <button title="Split right (Ctrl+\)" onclick={() => (app.area = split(app.area, g.id))}>
             <Icon name="split" label="Split right" />
@@ -123,7 +161,13 @@
       <div class="body">
         {#if t?.kind === 'text' && t.uri}
           {@const d = app.doc(t.uri)}
-          {#if d}<TextDoc {app} doc={d} />{/if}
+          {#if d}
+            <!-- Both kept once shown: switching remakes nothing (note 5). -->
+            <div class="pane" class:hidden={t.view === 'diagram'}><TextDoc {app} doc={d} /></div>
+            {#if t.view === 'diagram' || drawn[`${g.id}:${d.uri}`]}
+              <div class="pane" class:hidden={t.view !== 'diagram'}><DiagramDoc {app} doc={d} /></div>
+            {/if}
+          {/if}
         {:else if t?.kind === 'simulation' && t.uri}
           {@const d = app.doc(t.uri)}
           {#if d}<SimulationDoc {app} doc={d} />{/if}
@@ -131,6 +175,7 @@
         {:else if t?.kind === 'settings'}<SettingsDoc {app} />
         {:else if t?.kind === 'units'}<UnitsDoc {app} />
         {:else if t?.kind === 'water'}<WaterDoc {app} />
+        {:else if t?.kind === 'symbols'}<SymbolsDoc />
         {:else if (t?.kind === 'study' || t?.kind === 'optimize' || t?.kind === 'fit') && t.uri && t.name !== undefined}
           {#key keyOf(t)}<RunDoc {app} kind={t.kind} uri={t.uri} name={t.name} />{/key}
         {:else if t?.kind === 'plot' && t.uri && t.name !== undefined}
@@ -225,6 +270,19 @@
   }
   .grow {
     flex: 1;
+  }
+  .pane {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .pane.hidden {
+    display: none;
+  }
+  .view.on {
+    color: var(--accent);
+    background: var(--bg);
   }
   .body {
     flex: 1;

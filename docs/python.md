@@ -687,7 +687,7 @@ too. A quantity is a string with its unit, as the file takes it; a key
 that's Python's own word takes a trailing `_` (`in_`, `from_`). `to_toml()`
 is the file's text, which the file's own reader checks when the flowsheet is
 first solved. The application's layout, format 9's `[diagram]`, is
-`diagram("unit", name, at=[x, y], flip=True)` and `diagram("stream", name,
+`diagram("unit", name, at=[x, y], flip="horizontal")` and `diagram("stream", name,
 bends=[[x, y], …])` on a flowsheet built with `format=9`, written last:
 
 ```python

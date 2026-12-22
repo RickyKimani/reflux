@@ -206,7 +206,7 @@
       "method": "reflux/edit",
       "operations": [
         { "op": "move", "unit": "cooler", "at": [4, 2] },
-        { "op": "flip", "unit": "cooler", "flip": true },
+        { "op": "flip", "unit": "cooler", "flip": "horizontal" },
         { "op": "move", "stream": "feed", "at": [0, 2] },
         {
           "op": "bends",
@@ -294,6 +294,10 @@
     {
       "method": "reflux/values",
       "why": "the file's values as its TOML reads, for the basis editors' fields: a change is an edit"
+    },
+    {
+      "method": "reflux/flowsheet",
+      "why": "the diagram's units, ports and layout: a change is an edit"
     }
   ],
   "protocol": [

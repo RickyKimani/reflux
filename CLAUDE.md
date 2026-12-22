@@ -103,7 +103,7 @@ Keep this section current: update it whenever a step is committed.
     10 on 2026-12-22). Step 7 changed no V, so no tcc check (D20, the
     owner's word: bundle C has none unless it touches V); steps 8 to 10
     changed V (the service), so bundle E's full check covers them, their
-    touched tests run here. Bundle D (steps 11–14, the diagram) is next.
+    touched tests run here.
     - Step 7: `ui/`, Svelte 5, TypeScript, Vite, Tauri 2 (`src-tauri/`, the
       template and the sidecar `reflux serve`), pinned (Node 24.22.1, pnpm
       10.11.1, Rust 1.100.0); `src/shell.ts` (Tauri's half and a browser's
@@ -191,6 +191,40 @@ Keep this section current: update it whenever a step is committed.
     - The owner's note (2026-12-22), for later (deferred.md): a button
       beside fields looks like a field; the green balance line is
       crammed. Fix by `docs/ui-design.md`'s own system.
+  - **Bundle D (steps 11–14, the diagram) is done and committed**
+    (2026-12-22), the four steps built together, with the owner's three
+    notes made while it was built (flips both ways, a flowsheet opening in
+    its diagram, the palette's drag). It changed V (the service), so
+    bundle E's full check covers it, its touched tests run here. D6, D9
+    and criterion 6 amended in steps 12 to 14, approved on 2026-12-22.
+    Bundle E (steps 15–18) is next.
+    - Step 11: `lib/symbols.ts`, the 19 unit types after ISO 10628, ports
+      on whole cells, grown by their ports, flipped either way; Tools ›
+      Unit symbols (`SymbolsDoc`); goldens `symbols.svg` and
+      `symbols.txt`.
+    - Step 12: `DiagramDoc.svelte`, `diagram.svelte.ts`, `lib/diagram.ts`:
+      pan, zoom, select, grid, snapping, guides, align, distribute, nudge,
+      keys, units coloured by state; no same-size (D9 as amended).
+    - Step 13: `lib/route.ts` (A* on the grid: a cell 1, a bend 6, along
+      another stream 8, a crossing 2), `lib/layout.ts` (elkjs 0.12.2's
+      layered layout, pinned, loaded lazily); names kept off every line,
+      block and name; golden `drawings.txt`, the 24 testdata flowsheets
+      laid out, routed and named.
+    - Step 14: edits on the diagram as `reflux/edit` (move, flip, delete,
+      rename, insert, connect, the inspector's values), one undo history
+      with the text; `reflux/flowsheet` (`service/diagram.v`); `flip` a
+      word (D6 as amended); a flowsheet opens in its diagram, Ctrl+E its
+      text; the palette by pointer events (Tauri's window keeps HTML5 drag
+      and drop for file drops on Windows), seven types insertable, twelve
+      shown disabled with why (deferred.md).
+    - Vitest 609, browser tests 28 (eighteen screens), Python 260. The
+      router's lines against a plain Dijkstra on 150 seeded cases: 638,
+      each the least cost. Found: the palette's drag, names over lines, a
+      fit before the panes settled, a flip refused after an undo (an edit
+      now waits for a drawing of the text as it is), the inspector showing
+      TOML's quotes. Planted mistakes: V 29, 28 caught, 1 whose code went;
+      Stryker three runs, 75%, 88%, then 98% of 2,074, each survivor
+      tested, its code gone, or explained (28).
 - **CI's Ubuntu tcc job is too slow** (2026-12-15): on PR #16's run it was
   cancelled at the 60-minute limit with no test failing (47 minutes on the
   push run). The owner merged without rerunning it and raised the limit to

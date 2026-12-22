@@ -294,9 +294,9 @@ fn test_values_are_written_as_toml_reads_them() {
 
 fn test_the_diagram_is_read_written_and_refused_with_why() {
 	text := file('reference.toml').replace('format = 1', 'format = 9') +
-		'\n[diagram.unit.cooler]\nat = [24, 10]\nflip = true\n\n[diagram.stream.feed]\nat = [2, 10]\nbends = [[5, 10], [5, 12]]\n\n[diagram.stream.cold]\nbends = []\n'
+		'\n[diagram.unit.cooler]\nat = [24, 10]\nflip = "both"\n\n[diagram.stream.feed]\nat = [2, 10]\nbends = [[5, 10], [5, 12]]\n\n[diagram.stream.cold]\nbends = []\n'
 	l := load(text)!
-	assert l.diagram.units['cooler'] == flowsheet.UnitDrawing{flowsheet.Cell{24, 10}, true}
+	assert l.diagram.units['cooler'] == flowsheet.UnitDrawing{flowsheet.Cell{24, 10}, flowsheet.Flip{true, true}}
 	assert l.diagram.streams['feed'].bends == [flowsheet.Cell{5, 10}, flowsheet.Cell{5, 12}]
 	at := l.diagram.streams['feed'].at or { panic('no at') }
 	assert at == flowsheet.Cell{2, 10}
@@ -304,20 +304,31 @@ fn test_the_diagram_is_read_written_and_refused_with_why() {
 	// Written again, it reads the same.
 	again := load(l.write())!
 	assert again.diagram == l.diagram
-	assert l.write().contains('[diagram.unit.cooler]\nat = [24, 10]\nflip = true\n')
+	assert l.write().contains('[diagram.unit.cooler]\nat = [24, 10]\nflip = "both"\n')
+	// Each flip, written in the file and read as it says.
+	for w in flowsheet.flips {
+		f := load(text.replace('flip = "both"', 'flip = "${w}"'))!.diagram.units['cooler'].flip
+		assert f == flowsheet.flip_of(w) && f.word() == w
+	}
+	assert flowsheet.Flip{}.word() == 'none' && flowsheet.flip_of('none') == flowsheet.Flip{}
+	assert flowsheet.flip_of('horizontal') == flowsheet.Flip{true, false}
+	assert flowsheet.flip_of('vertical') == flowsheet.Flip{false, true}
 	// Refused, with why.
 	for bad, why in {
-		'[diagram.unit.coller]\nat = [1, 2]\n':             'no unit coller (did you mean cooler?)'
-		'[diagram.unit.cooler]\nat = [1.5, 2]\n':           'it should be a cell'
-		'[diagram.unit.cooler]\nat = [1, 2, 3]\n':          'it should be a cell'
-		'[diagram.unit.cooler]\nat = [1, 1e9]\n':           'within 100000 of 0'
-		'[diagram.unit.cooler]\nat = [1, 200000]\n':        'within 100000 of 0'
-		'[diagram.unit.cooler]\nflip = true\n':             'at is missing'
-		'[diagram.unit.cooler]\nat = [1, 2]\nflp = true\n': 'no key flp here'
-		'[diagram.stream.cold]\nat = [1, 2]\n':             'runs between two units'
-		'[diagram.stream.cold]\nbends = [[1, 2], 3]\n':     'its cell 2 should be'
-		'[diagram.stream.colt]\nbends = []\n':              'no stream colt'
-		'[diagram.block.cooler]\nat = [1, 2]\n':            'no key block here'
+		'[diagram.unit.coller]\nat = [1, 2]\n':                    'no unit coller (did you mean cooler?)'
+		'[diagram.unit.cooler]\nat = [1.5, 2]\n':                  'it should be a cell'
+		'[diagram.unit.cooler]\nat = [1, 2, 3]\n':                 'it should be a cell'
+		'[diagram.unit.cooler]\nat = [1, 1e9]\n':                  'within 100000 of 0'
+		'[diagram.unit.cooler]\nat = [1, 200000]\n':               'within 100000 of 0'
+		'[diagram.unit.cooler]\nflip = "both"\n':                  'at is missing'
+		'[diagram.unit.cooler]\nat = [1, 2]\nflip = true\n':       'it should be a string'
+		'[diagram.unit.cooler]\nat = [1, 2]\nflip = "up"\n':       'a flip is "horizontal", "vertical" or "both"'
+		'[diagram.unit.cooler]\nat = [1, 2]\nflip = "verticle"\n': 'did you mean vertical'
+		'[diagram.unit.cooler]\nat = [1, 2]\nflp = true\n':        'no key flp here'
+		'[diagram.stream.cold]\nat = [1, 2]\n':                    'runs between two units'
+		'[diagram.stream.cold]\nbends = [[1, 2], 3]\n':            'its cell 2 should be'
+		'[diagram.stream.colt]\nbends = []\n':                     'no stream colt'
+		'[diagram.block.cooler]\nat = [1, 2]\n':                   'no key block here'
 	} {
 		bad_text := file('reference.toml').replace('format = 1', 'format = 9') + '\n' + bad
 		load(bad_text) or {
@@ -418,7 +429,7 @@ fn test_every_kind_of_edit_on_every_golden_flowsheet() {
 		feed := base.sheet.feeds[0].name
 		for request in [
 			'[{"op":"move","unit":${str_json(unit)},"at":[3,4]}]',
-			'[{"op":"flip","unit":${str_json(unit)},"flip":true}]',
+			'[{"op":"flip","unit":${str_json(unit)},"flip":"vertical"}]',
 			'[{"op":"bends","stream":${str_json(outlet)},"bends":[[5,4],[5,9]]}]',
 			'[{"op":"move","stream":${str_json(feed)},"at":[0,4]}]',
 		] {
@@ -432,14 +443,14 @@ fn test_every_kind_of_edit_on_every_golden_flowsheet() {
 			}
 		}
 		l := load(d.text)!
-		assert l.diagram.units[unit] == flowsheet.UnitDrawing{flowsheet.Cell{3, 4}, true}
+		assert l.diagram.units[unit] == flowsheet.UnitDrawing{flowsheet.Cell{3, 4}, flowsheet.Flip{false, true}}
 		assert l.diagram.streams[outlet].bends == [flowsheet.Cell{5, 4}, flowsheet.Cell{5, 9}]
 		assert l.diagram.streams[feed].at or { flowsheet.Cell{} } == flowsheet.Cell{0, 4}
 		kinds = 4
 		// Unflipped and unbent, the drawing has only what's asked.
-		step(mut s, mut d, '[{"op":"flip","unit":${str_json(unit)},"flip":false},{"op":"bends","stream":${str_json(outlet)},"bends":[]}]')!
+		step(mut s, mut d, '[{"op":"flip","unit":${str_json(unit)},"flip":"none"},{"op":"bends","stream":${str_json(outlet)},"bends":[]}]')!
 		l2 := load(d.text)!
-		assert !l2.diagram.units[unit].flip && outlet !in l2.diagram.streams
+		assert l2.diagram.units[unit].flip == flowsheet.Flip{} && outlet !in l2.diagram.streams
 		kinds++
 		// Set a value, in another unit: a unit's first quantity, a quarter more.
 		mut input := flowsheet.Input{}
@@ -703,7 +714,12 @@ fn test_a_rename_reaches_every_reference_quoted_as_each_needs() {
 		'[{"op":"rename","kind":"unit","from":"chiller","to":"a.b"}]':                                   'no quote, backslash, dot'
 		'[{"op":"rename","kind":"block","from":"chiller","to":"x"}]':                                    'kind is unit, stream'
 		'[{"op":"move","unit":"nothing","at":[1,1]}]':                                                   "there's no unit nothing"
-		'[{"op":"flip","unit":"drum","flip":true}]':                                                     'move it first'
+		'[{"op":"flip","unit":"drum","flip":"horizontal"}]':                                             'move it first'
+		'[{"op":"move","unit":"drum","at":[1,1]},{"op":"flip","unit":"drum","flip":true}]':              'a flip is none, horizontal, vertical or both'
+		'[{"op":"move","unit":"drum","at":[1,1]},{"op":"flip","unit":"drum","flip":"up"}]':              'a flip is none, horizontal, vertical or both'
+		'[{"op":"move","unit":"drum","at":[1,1]},{"op":"flip","unit":"drum"}]':                          'flip is missing: none, horizontal'
+		'[{"op":"flip","stream":"cold","flip":"vertical"}]':                                             'flip takes a unit'
+		'[{"op":"bends","unit":"drum","bends":[]}]':                                                     'bends takes a stream'
 		'[{"op":"add","table":["unit","drum"],"values":{"type":"pump"}}]':                               "there's already a [unit.drum]"
 		'[{"op":"add","table":["feed","drum"],"values":{"T":"1 K"}}]':                                   "there's already a unit drum"
 		'[{"op":"remove","key":["unit","nothing"]}]':                                                    'the file has no unit.nothing'
@@ -891,4 +907,76 @@ fn test_the_basis_editors_other_edits() {
 	}
 	kin := load(d.text)!.context.kinetics or { panic('the reformer has reactions') }
 	assert kin.reactions.len == 3
+}
+
+// reflux/flowsheet (step 12): every golden flowsheet's units, their ports
+// in order with the loaded streams, the feeds and products; each port's
+// key and index are where the file names it, so connecting the port to its
+// own stream there loads the same flowsheet; the layout is [diagram]'s.
+fn test_the_diagrams_flowsheet_names_each_port_where_the_file_does() {
+	mut lists := 0
+	for name in goldens() {
+		mut s, _ := session()
+		text := file(name)
+		mut d := open_doc(mut s, name, text)
+		l := load(text)!
+		got := json2.decode[json2.Any](s.flowsheet_request(json2.decode[json2.Any]('{"textDocument":{"uri":${str_json(d.uri)}}}')!)!)!.as_map()
+		assert got['stale']!.bool() == false
+		units := got['units']!.as_array()
+		assert units.len == l.sheet.units.len, name
+		mut made := []string{}
+		mut taken := []string{}
+		for i, u in units {
+			m := u.as_map()
+			p := l.sheet.units[i]
+			assert m['name']!.str() == p.unit.name
+			assert m['type']!.str() == l.types[i]
+			ports := m['ports']!.as_array().map(it.as_map())
+			assert ports.map(it['name']!.str()) == arrays_concat(p.unit.inlet_ports(), p.unit.outlet_ports()), name
+			assert ports.map(it['stream']!.str()) == arrays_concat(p.inlets, p.outlets), name
+			for port in ports {
+				stream := port['stream']!.str()
+				if port['dir']!.str() == 'in' {
+					taken << stream
+				} else {
+					made << stream
+				}
+				mut op := '{"op":"connect","unit":${str_json(p.unit.name)},"port":${str_json(port['key']!.str())},"stream":${str_json(stream)}'
+				if port['index']! !is json2.Null {
+					op += ',"index":${port['index']!.int()}'
+					lists++
+				}
+				step(mut s, mut d, '[${op}}]')!
+				again := load(d.text)!
+				assert again.sheet.units.map(it.inlets) == l.sheet.units.map(it.inlets), '${name}: ${op}'
+				assert again.sheet.units.map(it.outlets) == l.sheet.units.map(it.outlets), '${name}: ${op}'
+			}
+		}
+		assert got['feeds']!.as_array().map(it.str()) == l.sheet.feeds.map(it.name)
+		products := got['products']!.as_array().map(it.str())
+		for m in made {
+			assert (m in products) == (m !in taken), '${name}: ${m}'
+		}
+		assert got['layout']!.as_map()['units']!.as_array().len == l.diagram.units.len
+	}
+	// Every list's port was reached: a mixer's, a drum's two inlets.
+	assert lists > 0
+	// A layout, as [diagram] has it; a text that doesn't load, the last
+	// that did, stale.
+	mut s, _ := session()
+	text := file('reference.toml').replace('format = 1', 'format = 9') +
+		'\n[diagram.unit.cooler]\nat = [24, 10]\nflip = "horizontal"\n\n[diagram.stream.feed]\nat = [2, 10]\nbends = [[5, 10], [5, 12]]\n'
+	mut d := open_doc(mut s, 'reference.toml', text)
+	params := json2.decode[json2.Any]('{"textDocument":{"uri":${str_json(d.uri)}}}')!
+	assert s.flowsheet_request(params)!.contains('"layout":{"units":[{"name":"cooler","at":[24,10],"flip":"horizontal"}],"streams":[{"name":"feed","bends":[[5,10],[5,12]],"at":[2,10]}]},"stale":false}')
+	s.handle('{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":${str_json(d.uri)},"version":2},"contentChanges":[{"text":${str_json(text.replace('type = "heater"', 'type = "heaterx"'))}}]}}')
+	stale := json2.decode[json2.Any](s.flowsheet_request(params)!)!.as_map()
+	assert stale['stale']!.bool()
+	assert stale['units']!.as_array().len == 7
+}
+
+fn arrays_concat(a []string, b []string) []string {
+	mut out := a.clone()
+	out << b
+	return out
 }

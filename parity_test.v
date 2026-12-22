@@ -188,9 +188,12 @@ fn test_every_method_and_operation_has_its_row() {
 	for m in service.methods {
 		assert m in listed, '${m} has no row in ui/parity.json: an action with its twin, a read or the protocol'
 	}
-	// Every run method is an action, never a read.
+	// Every run method is an action, never a read. The reads change nothing
+	// and answer what the application shows: the basis's, the values' and
+	// the diagram's (M14 step 12: its units, ports and layout).
 	for m in service.methods.filter(it.starts_with('reflux/')) {
-		if m !in ['reflux/compounds', 'reflux/model', 'reflux/reaction', 'reflux/values'] {
+		if m !in ['reflux/compounds', 'reflux/model', 'reflux/reaction', 'reflux/values',
+			'reflux/flowsheet'] {
 			assert listed[m] == 'actions', '${m} runs or edits: it needs a twin'
 		}
 	}

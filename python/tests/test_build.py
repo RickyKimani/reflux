@@ -50,12 +50,12 @@ def test_a_layout_is_written_last_and_read():
     fs = reflux.Flowsheet(["methane", "ethane"], model="PR", format=9)
     fs.feed("feed", T="300 K", P="30 bar", flow="100 mol/s",
             mole_fractions={"methane": 0.9, "ethane": 0.1})
-    fs.diagram("unit", "letdown", at=[6, 4], flip=True)
+    fs.diagram("unit", "letdown", at=[6, 4], flip="vertical")
     fs.add("valve", "letdown", in_="feed", out="low", outlet_P="5 bar")
     fs.diagram("stream", "feed", at=[0, 4])
     fs.diagram("stream", "low", bends=[[12, 4], [12, 8]])
     text = fs.to_toml()
-    assert text.endswith('\n[diagram.unit.letdown]\nat = [6, 4]\nflip = true\n'
+    assert text.endswith('\n[diagram.unit.letdown]\nat = [6, 4]\nflip = "vertical"\n'
                          '\n[diagram.stream.feed]\nat = [0, 4]\n'
                          '\n[diagram.stream.low]\nbends = [[12, 4], [12, 8]]\n'), text
     assert tomllib.loads(text)["diagram"]["stream"]["low"]["bends"] == [[12, 4], [12, 8]]

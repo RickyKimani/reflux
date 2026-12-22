@@ -911,7 +911,7 @@ something.
 ```toml
 [diagram.unit.cooler]
 at = [24, 10]
-flip = true
+flip = "horizontal"
 
 [diagram.stream.cold]
 bends = [[30, 10], [30, 14]]
@@ -923,7 +923,7 @@ at = [2, 10]
 | Key | |
 |---|---|
 | `[diagram.unit.NAME]` `at` | Required: the block's top left cell, `[x, y]`. |
-| `[diagram.unit.NAME]` `flip` | `true` to mirror the block left to right, its inlets on the right. |
+| `[diagram.unit.NAME]` `flip` | How the block is mirrored: `"horizontal"`, left to right, its inlets on the right; `"vertical"`, top to bottom; `"both"`, turned half round. Its name is never mirrored. None by default. |
 | `[diagram.stream.NAME]` `bends` | The line's bends, in order from where it leaves to where it arrives: `[[x, y], …]`. With none, the application routes it. |
 | `[diagram.stream.NAME]` `at` | A feed's start, or a product's end: the one end that isn't a unit's port. |
 

@@ -38,7 +38,7 @@ interface Probe {
     unitSets: { name: string; units: Record<string, string> }[];
     panes: { tree: number; inspector: number; results: number; resultsVisible: boolean };
   };
-  area: { groups: { tabs: { kind: string; uri: string | null }[] }[] };
+  area: { groups: { tabs: { kind: string; uri: string | null; view?: 'text' | 'diagram' }[]; active: number }[] };
   selected: { id: string } | null;
   notes: { message: string }[];
 }
@@ -68,7 +68,12 @@ const until = async (page: Page, what: string, ok: (s: Probe) => boolean, ms = 2
     await page.waitForTimeout(50);
   }
 };
-async function open(path?: string, query = ''): Promise<Page> {
+/**
+ * The application with a file open, or with a query. A flowsheet with a unit
+ * opens in its diagram (the owner's note of 2026-12-22): held so, then
+ * switched to its text unless the diagram is asked for.
+ */
+async function open(path?: string, query = '', view: 'text' | 'diagram' = 'text'): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   const errors: string[] = [];
@@ -79,12 +84,35 @@ async function open(path?: string, query = ''): Promise<Page> {
   (page as unknown as { errors: string[] }).errors = errors;
   await page.goto(`${url}?${path ? `open=${encodeURIComponent(path)}` : query}`);
   await until(page, 'the service', (s) => s.serviceState === 'ready');
-  if (path) {
-    await page.locator('[data-id^="unit."]').first().waitFor();
-    await coloured(page);
-  }
+  if (path) await opened(page, path, view);
   return page;
 }
+/**
+ * A file just opened: a flowsheet with a unit in its diagram (the owner's
+ * note of 2026-12-22), held so, then switched to its text unless the
+ * diagram is asked for; the text coloured by the service's tokens.
+ */
+async function opened(page: Page, path: string, view: 'text' | 'diagram' = 'text') {
+  const units = /^[ \t]*\[[ \t]*unit[ \t]*\./m.test(readFileSync(path, 'utf8'));
+  // The outline in the tree: the units' rows where it has any.
+  await page
+    .locator(units ? '[data-id^="unit."]' : '[role=treeitem][data-id]')
+    .first()
+    .waitFor();
+  const s = await until(page, 'the file in a tab', (x) =>
+    x.area.groups.some((g) => g.tabs.some((t) => t.kind === 'text')),
+  );
+  const tab = s.area.groups.flatMap((g) => g.tabs).find((t) => t.kind === 'text');
+  assert.equal(tab?.view ?? 'text', units ? 'diagram' : 'text', 'a flowsheet with a unit opens in its diagram');
+  if (units) {
+    await diagram(page).waitFor();
+    await page.locator('.canvas [role=option]').first().waitFor();
+    if (view === 'text') await press(page, 'Control+E');
+  }
+  if (view === 'text') await coloured(page);
+}
+/** A document's diagram, the first when split. */
+const diagram = (page: Page) => page.getByRole('listbox', { name: /: the diagram$/ }).first();
 const noErrors = (page: Page) => assert.deepEqual((page as unknown as { errors: string[] }).errors, []);
 const press = (page: Page, key: string) => page.keyboard.press(key);
 const row = (page: Page, id: string) => page.locator(`[role=treeitem][data-id="${id}"]`);
@@ -259,7 +287,15 @@ describe('the window', () => {
     const inspector = await page.getByRole('complementary', { name: 'Inspector' }).innerText();
     assert.match(inspector, /drum\s+flash_drum/);
     assert.match(inspector, /reference\.toml › Flowsheet › Units › drum/);
-    assert.match(inspector, /vapour\s+"gas"\s+:34/);
+    assert.match(inspector, /vapour\s+:34/);
+    // A unit's values are fields, each a `set` edit (step 14).
+    assert.equal(
+      await page
+        .getByRole('complementary', { name: 'Inspector' })
+        .getByRole('textbox', { name: 'vapour' })
+        .inputValue(),
+      'gas',
+    );
     await shot(page, 'main_window');
     await page.getByRole('button', { name: 'Light' }).click();
     await until(page, 'the dark theme', (s) => s.settings.theme === 'dark');
@@ -373,7 +409,8 @@ describe('navigation', () => {
     await press(page, 'F10');
     assert.equal(await page.getByRole('menu').getAttribute('aria-label'), 'File');
     await press(page, 'ArrowLeft');
-    await press(page, 'ArrowDown');
+    // Up from the first item to the last: About, at Help's foot.
+    await press(page, 'ArrowUp');
     await press(page, 'Enter');
     assert.equal(await page.getByRole('menu').count(), 0, 'Help › About ran and the menu closed');
     assert.match((await state(page)).notes.at(-1)?.message ?? '', /^reflux 0\.10\.0/);
@@ -493,6 +530,7 @@ describe('files', () => {
     await page.evaluate((f) => ((window as unknown as { __refluxDialogs: string[] }).__refluxDialogs = [f]), file);
     await press(page, 'Control+O');
     await until(page, 'the file', (s) => s.docs.length === 1);
+    await opened(page, file);
     const area = editor(page);
     await clickText(page);
     await area.press('Control+End');
@@ -852,6 +890,157 @@ describe('the basis', () => {
   });
 });
 
+describe('the diagram', () => {
+  /** A unit's block on the diagram. */
+  const block = (page: Page, name: string) => page.getByRole('option', { name: `unit ${name}`, exact: true });
+  /** Its symbol's box, where a click or drag takes it: the block's group holds its name beside it too. */
+  const body = (page: Page, name: string) => block(page, name).locator('.hit');
+  /** The middle of an element, px in the page. */
+  const middle = async (page: Page, l: ReturnType<Page['locator']>) => {
+    const b = await l.boundingBox();
+    assert.ok(b);
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  };
+  /** A block clicked in its box's middle, as by hand (its symbol over the box takes the click). */
+  const clickBlock = async (page: Page, name: string) => {
+    const m = await middle(page, body(page, name));
+    await page.mouse.click(m.x, m.y);
+  };
+  const text = async (page: Page) => (await state(page)).docs[0]?.text ?? '';
+  /** Undone from the toolbar until the text is the file's again. */
+  async function undoAll(page: Page, original: string) {
+    for (let i = 0; i < 4 && (await text(page)) !== original; i++) {
+      await page.getByRole('button', { name: 'Undo', exact: true }).click();
+      await page.waitForTimeout(100);
+    }
+    await until(page, 'the undo', (x) => x.docs[0]?.text === original);
+    // The next edit is built on the drawing: once it's of this text again.
+    await page.locator('.canvas[aria-busy="false"]').first().waitFor();
+  }
+
+  it('opens a flowsheet in its diagram, solved and coloured by state, light and dark (criterion 6)', async () => {
+    const page = await open(reference, '', 'diagram');
+    assert.equal(await page.getByRole('textbox', { name: /the text/ }).count(), 0, 'the text not shown');
+    assert.equal(await page.locator('.canvas [role=option]').count(), 7 + 1 + 3, 'seven units, a feed, three products');
+    await press(page, 'F5');
+    await until(page, 'the solve', (x) => x.solved?.status === 'solved');
+    await clickBlock(page, 'drum');
+    await until(page, 'the drum selected', (x) => x.selected?.id === 'unit.drum');
+    assert.match(await page.getByRole('complementary', { name: 'Inspector' }).innerText(), /drum\s+flash_drum/);
+    await shot(page, 'diagram');
+    await page.getByRole('button', { name: 'Light' }).click();
+    await until(page, 'the dark theme', (x) => x.settings.theme === 'dark');
+    await shot(page, 'diagram_dark');
+    // The other view and back, by its key: one document, two views.
+    await press(page, 'Control+E');
+    await editor(page).waitFor({ state: 'attached' });
+    await press(page, 'Control+E');
+    await diagram(page).waitFor();
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('edits the file from the diagram, each change one undo with the text (criteria 3 and 13)', async () => {
+    const file = join(work, 'diagram.toml');
+    copyFileSync(reference, file);
+    const original = readFileSync(file, 'utf8');
+    const page = await open(file, '', 'diagram');
+
+    // A block dragged: every block's place written, the file's first layout.
+    const from = await middle(page, body(page, 'split'));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 24, from.y + 40, { steps: 6 });
+    await page.mouse.up();
+    let t = (await until(page, 'the move', (x) => /\[diagram\.unit\.split\]/.test(x.docs[0]?.text ?? ''))).docs[0]
+      ?.text;
+    for (const u of ['mixer', 'cooler', 'drum', 'split', 'pump', 'valve', 'second'])
+      assert.match(t ?? '', new RegExp(`\\[diagram\\.unit\\.${u}\\]\\nat = \\[\\d+, \\d+\\]`));
+    await undoAll(page, original);
+
+    // Flipped by its key, in the file as a word.
+    await clickBlock(page, 'split');
+    await press(page, 'Control+Shift+H');
+    t = (await until(page, 'the flip', (x) => /flip = "horizontal"/.test(x.docs[0]?.text ?? ''))).docs[0]?.text;
+    assert.match(t ?? '', /\[diagram\.unit\.split\]\nat = \[\d+, \d+\]\nflip = "horizontal"/);
+    await undoAll(page, original);
+
+    // Deleted: its streams joined, so the file still loads.
+    await clickBlock(page, 'cooler');
+    await press(page, 'Delete');
+    t = (await until(page, 'the delete', (x) => !/\[unit\.cooler\]/.test(x.docs[0]?.text ?? ''))).docs[0]?.text;
+    assert.match(t ?? '', /\[unit\.drum\]\ntype = "flash_drum"\nin = "mixed"\n/, 'its streams joined');
+    await until(page, 'the check', (x) => !x.notes.some((n) => /wasn't|refused/i.test(n.message)));
+    await undoAll(page, original);
+
+    // Renamed by F2: the unit and every name of it.
+    await clickBlock(page, 'second');
+    await press(page, 'F2');
+    const name = page.getByRole('textbox', { name: 'New name' });
+    await name.waitFor();
+    await name.fill('flash2');
+    await name.press('Enter');
+    t = (await until(page, 'the rename', (x) => /\[unit\.flash2\]/.test(x.docs[0]?.text ?? ''))).docs[0]?.text;
+    assert.doesNotMatch(t ?? '', /\[unit\.second\]/);
+    await undoAll(page, original);
+
+    // A heater from the palette onto the stream between cooler and drum, by
+    // pointer events as in Tauri's window (whose file drops take HTML5's
+    // drag and drop on Windows): dragged, then armed by a click and clicked.
+    const cooler = await middle(page, body(page, 'cooler'));
+    const drum = await middle(page, body(page, 'drum'));
+    const cold = { x: (cooler.x + drum.x) / 2, y: cooler.y };
+    const heater = await middle(
+      page,
+      page.getByRole('toolbar', { name: 'Units' }).getByRole('button', { name: 'Heater', exact: true }),
+    );
+    await page.mouse.move(heater.x, heater.y);
+    await page.mouse.down();
+    await page.mouse.move(cold.x, cold.y, { steps: 8 });
+    await page.locator('.canvas .ghost').waitFor();
+    assert.equal(await page.locator('.canvas .target').count(), 1, 'the stream it would take, marked');
+    await page.mouse.up();
+    t = (await until(page, 'the insert', (x) => /\[unit\.heater1\]/.test(x.docs[0]?.text ?? ''))).docs[0]?.text;
+    assert.match(t ?? '', /\[unit\.heater1\]\ntype = "heater"\nin = "cold"/);
+    assert.match(t ?? '', /\[diagram\.unit\.heater1\]/);
+    await undoAll(page, original);
+    await page.mouse.click(heater.x, heater.y);
+    await page.mouse.move(cold.x, cold.y, { steps: 4 });
+    await page.mouse.click(cold.x, cold.y);
+    await until(page, 'the click', (x) => /\[unit\.heater1\]/.test(x.docs[0]?.text ?? ''));
+    await undoAll(page, original);
+
+    // A value from the inspector: one `set` edit.
+    await clickBlock(page, 'cooler');
+    const outletT = page.getByRole('complementary', { name: 'Inspector' }).getByRole('textbox', { name: 'outlet_T' });
+    await outletT.fill('250 K');
+    await outletT.press('Enter');
+    await until(page, 'the set', (x) => /outlet_T = "250 K"/.test(x.docs[0]?.text ?? ''));
+    await undoAll(page, original);
+
+    assert.equal(readFileSync(file, 'utf8'), original, 'nothing saved');
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('shows every unit symbol on one sheet (criterion 6)', async () => {
+    const page = await open(undefined, '');
+    await page.getByRole('button', { name: 'Help' }).click();
+    await page.getByRole('menuitem', { name: /^Unit symbols/ }).click();
+    await page
+      .getByRole('heading', { name: /symbols/i })
+      .first()
+      .waitFor();
+    assert.equal((await page.locator('svg.pfd').count()) >= 19, true, 'the 19 types');
+    // The sheet the height of the window: no flowsheet, so no results to show.
+    await press(page, 'Control+J');
+    await until(page, 'the bottom pane hidden', (x) => x.settings.panes.resultsVisible === false);
+    await shot(page, 'symbols');
+    noErrors(page);
+    await page.context().close();
+  });
+});
+
 describe('documents', () => {
   it('splits a document beside itself and moves one to a window of its own, its unsaved text with it', async () => {
     const page = await open(reference);
@@ -931,6 +1120,7 @@ describe('results', () => {
     (page as unknown as { errors: string[] }).errors = errors;
     await page.goto(`${url}?open=${encodeURIComponent(path)}`);
     await until(page, 'the service', (s) => s.serviceState === 'ready');
+    await opened(page, path);
     // A run's row is under its group: open the group first.
     const group = { study: 'analysis.studies', optimize: 'analysis.optimisations', fit: 'analysis.fits' }[
       id.split('.')[0] ?? ''

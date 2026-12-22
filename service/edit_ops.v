@@ -1,6 +1,7 @@
 module service
 
 import json2
+import flowsheet
 
 // reflux/edit's operations (M14 step 4). Each reads the spans of the text as
 // the operations before it left it, and makes its change through
@@ -528,15 +529,20 @@ fn (mut s Server) op_draw(mut e Editing, op json2.Any, kind string) ! {
 			} else {
 				return refuse('${unit} has no place on the diagram yet: move it first')
 			}
-			f := field(op, 'flip') or { return refuse('flip is missing: true or false') }
+			ways := 'none, horizontal, vertical or both'
+			f := field(op, 'flip') or { return refuse('flip is missing: ${ways}') }
+			w := if f is string { f } else { '' }
+			if w != 'none' && w !in flowsheet.flips {
+				return refuse('a flip is ${ways}')
+			}
 			mut key := table.clone()
 			key << Part{
 				name: 'flip'
 			}
-			if f is bool && f {
-				e.set_text(key, 'true')!
-			} else {
+			if w == 'none' {
 				e.remove_key(path_text(key))!
+			} else {
+				e.set_text(key, toml_string(w))!
 			}
 		}
 		else {

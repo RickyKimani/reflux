@@ -38,6 +38,11 @@ describe('shortcutOf', () => {
     expect(shortcutOf(k(',', { ctrlKey: true, shiftKey: true }))).toBe('Ctrl+Shift+,');
     expect(shortcutOf(k('<', { shiftKey: true }))).toBe('<');
     expect(shortcutOf(k('<', { ctrlKey: true }))).toBe('Ctrl+<');
+    // The diagram's grid and snap: Ctrl+' and Ctrl+Shift+', the quote shifted.
+    expect(shortcutOf(k("'", { ctrlKey: true }))).toBe("Ctrl+'");
+    expect(shortcutOf(k('"', { ctrlKey: true, shiftKey: true }))).toBe("Ctrl+Shift+'");
+    expect(shortcutOf(k("'", { ctrlKey: true, shiftKey: true }))).toBe("Ctrl+Shift+'");
+    expect(shortcutOf(k('"', { shiftKey: true }))).toBe('"');
   });
 });
 

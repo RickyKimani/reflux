@@ -14,11 +14,14 @@ import {
   rename,
   split,
   uris,
+  viewed,
   type Area,
   type DocKind,
   type Section,
   type Tab,
 } from './lib/area';
+import { DiagramState } from './diagram.svelte';
+import { opensAsDiagram, type Align } from './lib/diagram';
 import { judge, modelName, newDoc, newFlowsheet, unsaved, windowTitle, type Doc, keepOutline } from './lib/documents';
 import type { Diagnostic, DocumentSymbol } from './lib/lsp';
 import { fromDiagnostics, fromReport, sorted, step, type Problem, type Severity } from './lib/problems';
@@ -511,6 +514,10 @@ export class App {
   }
 
   show(tab: Tab, beside = false): void {
+    // A flowsheet's tab opened afresh shows its diagram, if it has a unit to
+    // draw; a tab already open keeps the view it has.
+    const d = tab.kind === 'text' && tab.uri && !tab.view ? this.doc(tab.uri) : null;
+    if (d && tab.kind === 'text') tab = { ...tab, view: opensAsDiagram(d.text) ? 'diagram' : 'text' };
     this.area = openTab(this.area, tab, beside);
     this.title();
   }
@@ -702,6 +709,7 @@ export class App {
     const d = this.doc(p.uri);
     if (!d || (p.version !== undefined && p.version !== d.version)) return;
     d.diagnostics = p.diagnostics;
+    d.checked = p.version ?? d.version;
     this.host?.markers(d.uri, d.diagnostics);
     this.refresh(d.uri);
     this.autoSolve(d);
@@ -836,7 +844,7 @@ export class App {
       this.revealAt(d.uri, t.line, 0);
     } else if (t.doc === 'components' || t.doc === 'models' || t.doc === 'reactions' || t.doc === 'units')
       this.showSection(d.uri, t.doc);
-    else if (t.doc === 'diagram') this.show({ kind: 'text', uri: d.uri });
+    else if (t.doc === 'diagram') this.showView('diagram');
     else this.show({ kind: 'settings', uri: null });
   }
 
@@ -1158,8 +1166,78 @@ export class App {
       title: 'Text',
       menu: 'View',
       group: 0,
-      run: () => this.showCurrent('text'),
+      run: () => this.showView('text'),
       enabled: () => !!this.current,
+      checked: () => activeTab(this.area)?.kind === 'text' && !this.diagram,
+    },
+    {
+      id: 'view.diagram',
+      title: 'Diagram',
+      menu: 'View',
+      group: 0,
+      run: () => this.showView('diagram'),
+      enabled: () => !!this.current,
+      checked: () => !!this.diagram,
+    },
+    {
+      id: 'view.switch',
+      title: 'Switch between the text and the diagram',
+      menu: 'View',
+      group: 0,
+      key: 'Ctrl+E',
+      run: () => this.showView(this.diagram ? 'text' : 'diagram'),
+      enabled: () => !!this.current,
+    },
+    {
+      id: 'view.grid',
+      title: 'Grid',
+      menu: 'View',
+      group: 4,
+      key: "Ctrl+'",
+      run: () => {
+        this.settings.grid = !this.settings.grid;
+        this.save();
+      },
+      checked: () => this.settings.grid,
+    },
+    {
+      id: 'view.snap',
+      title: 'Snap to guides',
+      menu: 'View',
+      group: 4,
+      key: "Ctrl+Shift+'",
+      run: () => {
+        this.settings.snap = !this.settings.snap;
+        this.save();
+      },
+      checked: () => this.settings.snap,
+    },
+    {
+      id: 'view.zoomIn',
+      title: 'Zoom in',
+      menu: 'View',
+      group: 4,
+      key: 'Ctrl+=',
+      run: () => this.diagram?.zoom(1.25),
+      enabled: () => !!this.diagram,
+    },
+    {
+      id: 'view.zoomOut',
+      title: 'Zoom out',
+      menu: 'View',
+      group: 4,
+      key: 'Ctrl+-',
+      run: () => this.diagram?.zoom(0.8),
+      enabled: () => !!this.diagram,
+    },
+    {
+      id: 'view.fit',
+      title: 'Zoom to fit',
+      menu: 'View',
+      group: 4,
+      key: 'Ctrl+0',
+      run: () => this.diagram?.fit(),
+      enabled: () => !!this.diagram,
     },
     {
       id: 'view.split',
@@ -1226,6 +1304,66 @@ export class App {
       key: 'Ctrl+J',
       run: () => this.toggleResults(),
     },
+    this.diagramCommand('flowsheet.align.left', 'Align left', 1, 'Alt+Shift+Left', (d) => d.align('left' as Align), 2),
+    this.diagramCommand(
+      'flowsheet.align.centre',
+      'Align centres',
+      1,
+      'Alt+Shift+C',
+      (d) => d.align('centre' as Align),
+      2,
+    ),
+    this.diagramCommand(
+      'flowsheet.align.right',
+      'Align right',
+      1,
+      'Alt+Shift+Right',
+      (d) => d.align('right' as Align),
+      2,
+    ),
+    this.diagramCommand('flowsheet.align.top', 'Align top', 1, 'Alt+Shift+Up', (d) => d.align('top' as Align), 2),
+    this.diagramCommand(
+      'flowsheet.align.middle',
+      'Align middles',
+      1,
+      'Alt+Shift+M',
+      (d) => d.align('middle' as Align),
+      2,
+    ),
+    this.diagramCommand(
+      'flowsheet.align.bottom',
+      'Align bottom',
+      1,
+      'Alt+Shift+Down',
+      (d) => d.align('bottom' as Align),
+      2,
+    ),
+    this.diagramCommand(
+      'flowsheet.distribute.across',
+      'Distribute across',
+      1,
+      'Alt+Shift+H',
+      (d) => d.distribute('across'),
+      3,
+    ),
+    this.diagramCommand(
+      'flowsheet.distribute.down',
+      'Distribute down',
+      1,
+      'Alt+Shift+V',
+      (d) => d.distribute('down'),
+      3,
+    ),
+    this.diagramCommand(
+      'flowsheet.flip.horizontal',
+      'Flip horizontally',
+      2,
+      'Ctrl+Shift+H',
+      (d) => d.flip('horizontal'),
+      1,
+    ),
+    this.diagramCommand('flowsheet.flip.vertical', 'Flip vertically', 2, 'Ctrl+Shift+V', (d) => d.flip('vertical'), 1),
+    this.diagramCommand('flowsheet.layout', 'Lay out automatically', 1, undefined, (d) => d.layOut()),
     {
       id: 'flowsheet.next',
       title: 'Next problem',
@@ -1346,6 +1484,13 @@ export class App {
       run: () => this.openOverlay('commands'),
     },
     {
+      id: 'help.symbols',
+      title: 'Unit symbols',
+      menu: 'Help',
+      group: 0,
+      run: () => this.show({ kind: 'symbols', uri: null }),
+    },
+    {
       id: 'help.about',
       title: 'About reflux',
       menu: 'Help',
@@ -1383,7 +1528,7 @@ export class App {
       return false;
     }
     if (inText && belongsToText(s)) return false;
-    const c = this.commands.find((x) => x.key === s);
+    const c = this.commands.find((x) => x.key === s && (!x.enabled || x.enabled()));
     if (!c) return false;
     e.preventDefault();
     void this.runCommand(c);
@@ -1437,6 +1582,80 @@ export class App {
   private showCurrent(kind: DocKind): void {
     const d = this.current;
     if (d) this.show({ kind, uri: d.uri });
+  }
+
+  // --- the diagram -----------------------------------------------------------
+
+  // Made on first asking, inside a $derived: so a plain Map, never state
+  // (a state's write there throws), and nothing reads it reactively.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a cache, not state
+  private diagramStates = new Map<string, DiagramState>();
+
+  /** A document's diagram: its flowsheet, layout, selection and view, one for all its tabs. */
+  diagramOf(uri: string): DiagramState {
+    let d = this.diagramStates.get(uri);
+    if (!d) {
+      d = new DiagramState(this, uri);
+      this.diagramStates.set(uri, d);
+    }
+    return d;
+  }
+
+  /** The diagram in front: the focused group's flowsheet tab showing it. */
+  get diagram(): DiagramState | null {
+    const t = activeTab(this.area);
+    return t?.kind === 'text' && t.uri && t.view === 'diagram' ? this.diagramOf(t.uri) : null;
+  }
+
+  /**
+   * The current flowsheet shown as its text or its diagram (note 5): one
+   * tab, two views; the selection kept, so the text shows its place.
+   */
+  showView(view: 'text' | 'diagram'): void {
+    const d = this.current;
+    if (!d) return;
+    this.show({ kind: 'text', uri: d.uri });
+    this.area = viewed(this.area, view);
+    if (view === 'text' && this.selected?.uri === d.uri) {
+      const node = flatten(this.tree(d)).find((n) => n.id === this.selected?.id);
+      const t = node?.target;
+      if (t && 'line' in t) this.revealAt(d.uri, t.line, 0);
+    }
+  }
+
+  /** The diagram's selection, one with the tree's: a unit or a feed chosen there is the tree's row. */
+  diagramSelected(uri: string, ids: ReadonlySet<string>): void {
+    const [only] = ids;
+    if (ids.size !== 1 || !only) return;
+    const [kind, ...rest] = only.split(':');
+    const name = rest.join(':');
+    const id = kind === 'unit' ? `unit.${name}` : kind === 'feed' ? `feed.${name}` : null;
+    if (id && (this.selected?.uri !== uri || this.selected.id !== id)) this.selected = { uri, id };
+  }
+
+  private diagramCommand(
+    id: string,
+    title: string,
+    group: number,
+    key: string | undefined,
+    run: (d: DiagramState) => void | Promise<void>,
+    least = 0,
+  ): Command {
+    return {
+      id,
+      title,
+      menu: 'Flowsheet',
+      group,
+      ...(key ? { key } : {}),
+      run: () => {
+        const d = this.diagram;
+        if (d) return run(d);
+      },
+      enabled: () => {
+        const d = this.diagram;
+        return !!d && d.selection.size >= least;
+      },
+    };
   }
 
   chooseRow(id: string): void {

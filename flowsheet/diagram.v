@@ -9,7 +9,7 @@ import toml.ast
 //
 //   [diagram.unit.cooler]
 //   at = [24, 10]
-//   flip = true
+//   flip = "horizontal"
 //
 //   [diagram.stream.cold]
 //   bends = [[30, 10], [30, 14]]
@@ -27,12 +27,45 @@ pub:
 	y int
 }
 
-// UnitDrawing is where a unit's block sits, its top left cell, and whether
-// it's mirrored left to right (inlets on the right).
+// UnitDrawing is where a unit's block sits, its top left cell, and how
+// it's mirrored.
 pub struct UnitDrawing {
 pub:
 	at   Cell
-	flip bool
+	flip Flip
+}
+
+// Flip is how a unit's symbol is mirrored (M14's D6 as amended): left to
+// right, its inlets then on the right; top to bottom, what was at its top
+// then at its foot; or both, turned half round. Its name is never mirrored.
+pub struct Flip {
+pub:
+	horizontal bool
+	vertical   bool
+}
+
+// flips are the words a flip is written with; none is no key at all.
+pub const flips = ['horizontal', 'vertical', 'both']
+
+// flip_of is the flip a word names: none for any other.
+pub fn flip_of(word string) Flip {
+	return Flip{
+		horizontal: word in ['horizontal', 'both']
+		vertical:   word in ['vertical', 'both']
+	}
+}
+
+// word is the flip's word in the file, or none.
+pub fn (f Flip) word() string {
+	return if f.horizontal && f.vertical {
+		'both'
+	} else if f.horizontal {
+		'horizontal'
+	} else if f.vertical {
+		'vertical'
+	} else {
+		'none'
+	}
 }
 
 // StreamDrawing is a stream's line as the user set it: its bends, in order
@@ -80,7 +113,15 @@ fn read_diagram(mut d Section, sheet Flowsheet) !Diagram {
 			}
 			mut u := us.child(name)!
 			at := u.cell('at')!
-			flip := if u.has('flip') { u.boolean('flip')! } else { false }
+			mut flip := Flip{}
+			if u.has('flip') {
+				w := u.word('flip', flips)!
+				if w !in flips {
+					return u.fail('flip', 'a flip is "horizontal", "vertical" or "both"',
+						quantity.closest(w, flips))
+				}
+				flip = flip_of(w)
+			}
 			u.finish()!
 			units[name] = UnitDrawing{at, flip}
 		}

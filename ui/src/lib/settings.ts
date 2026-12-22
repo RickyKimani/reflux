@@ -22,6 +22,9 @@ export interface Settings {
   unitSets: OwnSet[];
   figures: number;
   autoSolve: boolean;
+  /** The diagram's grid shown, and blocks pulled into line as they're dragged (guides). */
+  grid: boolean;
+  snap: boolean;
   /** The stream table's groups shown (lib/runs.ts's streamGroups), the state first. */
   streamGroups: string[];
   panes: Panes;
@@ -41,6 +44,8 @@ export const defaults: Settings = {
   unitSets: [],
   figures: 5,
   autoSolve: true,
+  grid: true,
+  snap: true,
   streamGroups: ['streams'],
   panes: { tree: 232, inspector: 288, results: 280, resultsVisible: true },
   recent: [],
@@ -72,6 +77,8 @@ export function parse(raw: string | null): Settings {
     unitSets,
     figures: num(o.figures, figuresRange[0], figuresRange[1], defaults.figures),
     autoSolve: typeof o.autoSolve === 'boolean' ? o.autoSolve : defaults.autoSolve,
+    grid: typeof o.grid === 'boolean' ? o.grid : defaults.grid,
+    snap: typeof o.snap === 'boolean' ? o.snap : defaults.snap,
     streamGroups: Array.isArray(o.streamGroups)
       ? [...new Set(o.streamGroups.filter((x): x is string => typeof x === 'string'))]
       : [...defaults.streamGroups],

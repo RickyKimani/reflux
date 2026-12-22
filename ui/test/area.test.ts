@@ -14,6 +14,7 @@ import {
   rename,
   split,
   uris,
+  viewed,
   type Area,
   type Tab,
 } from '../src/lib/area';
@@ -285,5 +286,25 @@ describe("a run's tab", () => {
   it('is known by its kind, file and name', () => {
     expect(keyOf({ kind: 'study', uri: 'file:///a.toml', name: 't' })).toBe('study:file:///a.toml#t');
     expect(keyOf({ kind: 'study', uri: 'file:///a.toml' })).toBe('study:file:///a.toml');
+  });
+});
+
+describe("a flowsheet's two views (the owner's note 5)", () => {
+  it('are one tab: the text or the diagram, the same key, opened again as it was', () => {
+    let a = open(newArea(), text('a'));
+    a = viewed(a, 'diagram');
+    expect(activeTab(a)).toEqual({ kind: 'text', uri: 'a', view: 'diagram' });
+    expect(keyOf(activeTab(a) as Tab)).toBe(keyOf(text('a')));
+    // Opened again (the tree's row, Ctrl+P): the same tab, still the diagram.
+    a = open(open(a, text('b')), text('a'));
+    expect(shape(a)).toEqual(['text:a *text:b'.replace('text:a *text:b', '*text:a text:b')]);
+    expect(activeTab(a)?.view).toBe('diagram');
+    expect(viewed(a, 'text').groups[0]?.tabs[0]?.view).toBe('text');
+  });
+
+  it("are a flowsheet's alone: another tab, or none, is left as it is", () => {
+    const s = open(newArea(), start);
+    expect(viewed(s, 'diagram')).toEqual(s);
+    expect(viewed(newArea(), 'diagram')).toEqual(newArea());
   });
 });

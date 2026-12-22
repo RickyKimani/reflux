@@ -7,7 +7,18 @@
  * runs by name; the steam table is the application's.
  */
 export type DocKind =
-  'start' | 'text' | 'settings' | 'units' | 'diagram' | 'simulation' | 'study' | 'optimize' | 'fit' | 'water' | 'plot';
+  | 'start'
+  | 'text'
+  | 'settings'
+  | 'units'
+  | 'diagram'
+  | 'simulation'
+  | 'study'
+  | 'optimize'
+  | 'fit'
+  | 'water'
+  | 'plot'
+  | 'symbols';
 
 /**
  * The Simulation tab's sections (the owner's notes, approved on 2026-12-21):
@@ -25,6 +36,8 @@ export interface Tab {
   uri: string | null;
   /** A run's name in its file, `temperature` for `[study.temperature]`; a plot's, `profile:reactor`. */
   name?: string;
+  /** A flowsheet's tab shows its text or its diagram (the owner's note 5): one document, two views. */
+  view?: 'text' | 'diagram';
 }
 
 export interface Group {
@@ -57,6 +70,15 @@ function focused(a: Area): Group {
   const g = a.groups.find((x) => x.id === a.focus) ?? a.groups[0];
   if (!g) throw new Error('an area has a group');
   return g;
+}
+
+/** The focused group's active tab shown as its text or its diagram, if it's a flowsheet's. */
+export function viewed(area: Area, view: 'text' | 'diagram'): Area {
+  const a = copy(area);
+  const f = focused(a);
+  const t = f.tabs[f.active];
+  if (t?.kind === 'text') f.tabs[f.active] = { ...t, view };
+  return a;
 }
 
 /** The focused group's active tab, or null. */

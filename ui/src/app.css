@@ -104,3 +104,28 @@ select {
 ::-webkit-scrollbar-corner {
   background: transparent;
 }
+
+/* The diagram's drawing (step 11, ui-design.md's The diagram): symbols in one
+   stroke, closed shapes on the ground, a reactor's letter, a tag's name. */
+.pfd .outline {
+  fill: var(--bg);
+  stroke: var(--ink);
+  stroke-width: var(--stroke-symbol);
+}
+.pfd .line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: var(--stroke-symbol);
+}
+.pfd .dashed {
+  stroke-dasharray: 3 2;
+}
+.pfd .letter {
+  font: italic var(--text-md) var(--font-ui);
+  fill: var(--ink);
+  text-anchor: middle;
+}
+.pfd .tag {
+  font: var(--text-xs) var(--font-ui);
+  fill: var(--text);
+}

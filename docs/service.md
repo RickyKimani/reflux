@@ -259,6 +259,24 @@ and `nan`) `null`. The basis editors' fields show it. A text that doesn't
 parse answers its last that did, `stale` true; one that never has,
 `{"values": null, "stale": true, "why"}`.
 
+## The diagram
+
+### `reflux/flowsheet`
+
+`{"textDocument"}` → `{"units", "feeds", "products", "layout", "stale"}`:
+the flowsheet as the document's text last loaded, `stale` true when it no
+longer loads. Each unit is `{"name", "type", "ports"}` in the file's order,
+its ports `{"name", "dir", "stream", "key", "index"}` in the unit's order,
+inlets then outlets: the port's name (`in2`, `vapour`, a column's feed by
+its name), `"in"` or `"out"`, its stream, and where the file names it,
+the key and the place in a list that `connect` takes (`in2` is `in` at
+index 1 where `in` is a list; `index` null for a key of one stream).
+`feeds` are the feeds by name; `products` the streams a unit makes and
+none takes. `layout` is the file's `[diagram]` (file format 9),
+`{"units": [{"name", "at", "flip"}], "streams": [{"name", "bends", "at"}]}`,
+a flip `"none"`, `"horizontal"`, `"vertical"` or `"both"`, cells `[x, y]`, a stream's `at` null but for a feed's or product's end.
+A document that has never loaded answers `{"units": null, "why"}`.
+
 ## Edits
 
 ### `reflux/edit`
@@ -325,7 +343,9 @@ format 9).
 
 #### `flip`
 
-`{"op": "flip", "unit", "flip": true | false}`: a unit's symbol mirrored.
+`{"op": "flip", "unit", "flip": "none" | "horizontal" | "vertical" | "both"}`:
+a unit's symbol mirrored, the file's `flip` written or, for `"none"`, taken
+out. Refused for a unit with no place yet (move it first).
 
 #### `bends`
 

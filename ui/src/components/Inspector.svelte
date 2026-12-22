@@ -7,6 +7,7 @@
   import { activeTab } from '../lib/area';
   import Mark, { words } from './Mark.svelte';
   import { plotsFor, plotTitle } from '../lib/plots';
+  import { editableRow, fieldText, typedValue } from '../lib/inspected';
   let { app }: { app: App } = $props();
 
   const found = $derived.by(() => {
@@ -35,6 +36,14 @@
   });
   // The selection's own plots: a unit's profile, a feed's or stream's envelope, a study's.
   const plots = $derived(found ? plotsFor(found.node.id, found.node.detail) : []);
+  /** The last change refused, and why. */
+  let refused = $state('');
+  async function change(uri: string, key: [string, string, string], input: HTMLInputElement, was: string) {
+    if (input.value.trim() === was.trim()) return;
+    const r = await app.editText(uri, [{ op: 'set', key, value: typedValue(input.value) }]);
+    refused = r.ok ? '' : r.why;
+    if (!r.ok) input.value = was;
+  }
   const entries = $derived.by(() => {
     const f = found;
     if (!f || !f.node.target || !('line' in f.node.target)) return [];
@@ -89,12 +98,47 @@
     {#if entries.length}
       <div class="label">In the file</div>
       {#each entries as e (e.line)}
-        <button class="entry" onclick={() => app.revealAt(found.d.uri, e.line, 0)} title="{found.d.name}:{e.line + 1}">
-          <span class="key">{e.key}</span><span class="value mono">{e.value}</span><span class="line">
-            :{e.line + 1}
-          </span>
-        </button>
+        {@const key = editableRow(found.node.id, e.key)}
+        {#if key}
+          <!-- A unit's or feed's value, edited in place: one `set` edit (step 14, D5). -->
+          <div class="entry field">
+            <span class="key">{e.key}</span>
+            <input
+              class="value mono"
+              value={fieldText(e.value)}
+              aria-label={e.key}
+              title="Enter to change it; Esc to leave it"
+              onkeydown={(ev) => {
+                const t = ev.currentTarget;
+                if (ev.key === 'Enter') t.blur();
+                else if (ev.key === 'Escape') {
+                  t.value = fieldText(e.value);
+                  t.blur();
+                }
+              }}
+              onchange={(ev) => void change(found.d.uri, key, ev.currentTarget, fieldText(e.value))}
+            />
+            <button
+              class="line"
+              onclick={() => app.revealAt(found.d.uri, e.line, 0)}
+              title="{found.d.name}:{e.line + 1}"
+            >
+              :{e.line + 1}
+            </button>
+          </div>
+        {:else}
+          <button
+            class="entry"
+            onclick={() => app.revealAt(found.d.uri, e.line, 0)}
+            title="{found.d.name}:{e.line + 1}"
+          >
+            <span class="key">{e.key}</span><span class="value mono">{e.value}</span><span class="line">
+              :{e.line + 1}
+            </span>
+          </button>
+        {/if}
       {/each}
+      {#if refused}<p class="refused" role="alert">{refused}</p>{/if}
     {/if}
   {:else}
     <div class="head"><span class="secondary">Nothing selected</span></div>
@@ -161,6 +205,24 @@
     gap: var(--s2);
     padding: 0 var(--s2);
     border-radius: 0;
+  }
+  .field {
+    align-items: center;
+  }
+  .field .value {
+    flex: 1;
+    min-width: 0;
+    height: calc(var(--row) - var(--s1));
+  }
+  .field .line {
+    height: auto;
+    padding: 0;
+    color: var(--text-3);
+  }
+  .refused {
+    margin: var(--s1) var(--s2);
+    color: var(--error);
+    font-size: var(--text-xs);
   }
   .link {
     color: var(--accent);

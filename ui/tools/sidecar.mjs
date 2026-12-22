@@ -10,7 +10,10 @@ import { fileURLToPath } from 'node:url';
 const ui = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const root = resolve(ui, '..');
 const host = execFileSync('rustc', ['-vV'], { encoding: 'utf8' })
-  .split('\n').find((l) => l.startsWith('host:'))?.slice(5).trim();
+  .split('\n')
+  .find((l) => l.startsWith('host:'))
+  ?.slice(5)
+  .trim();
 if (!host) throw new Error('rustc -vV names no host triple');
 const exe = process.platform === 'win32' ? '.exe' : '';
 const out = join(ui, 'src-tauri', 'binaries', `reflux-${host}${exe}`);

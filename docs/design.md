@@ -4884,6 +4884,71 @@ those tables and nothing else; `lib/chart.ts` draws it:
   taken out; the PNG that SVG drawn on a canvas at twice its size; the CSV
   a row a point (a gap left out) and each mark, every digit.
 
+### The diagram
+
+A flowsheet's diagram (steps 11 to 14, D9 and D10) is drawn from
+`reflux/flowsheet` (each unit's type and ports with their streams, the
+feeds, the products a unit makes and none takes, `[diagram]`'s layout) on
+an 8 px grid: every place, size and bend is a whole cell.
+
+- **Symbols** (`lib/symbols.ts`): each type's shapes in cells and its
+  ports on its sides, n of them on a side between a and b at
+  round(a + i(b − a)/(n + 1)), i = 1…n, so a side long enough (b − a ≥
+  n + 1, which each symbol's size keeps) never puts two on one cell. A unit
+  with more ports than its type's usual grows its side. A flip mirrors the
+  ports across (x → W − x, left ↔ right) or down (y → H − y, top ↔
+  bottom) or both; the shapes by an SVG transform; the name and a letter
+  (a reactor's X, K, G) never, their places mirrored instead.
+- **The layout** (`lib/layout.ts`): elkjs's layered algorithm (EPL-2.0,
+  loaded only when a file has no layout), left to right, each block's
+  ports fixed where its symbol has them, feeds in the first layer and
+  products in the last; 10 cells between layers, 6 between blocks in one,
+  3 between a line and a block, 1 between lines; Brandes and Köpf's
+  placement, greedy cycle-breaking (over the 24 testdata flowsheets,
+  routed: 13 crossings and 93 bends, against depth-first's 21 and 95;
+  network simplex's placement 11 and 107; linear segments' 9 and 165), the
+  file's order kept where it can be, seed 1: the same file, the same
+  drawing. Places are rounded to cells. A file placing some blocks: the
+  whole laid out, the unplaced blocks' part of it set below what the file
+  places, its top left where its own was.
+- **Routing** (`lib/route.ts`): A* on the grid's points, a cost of 1 a
+  cell, 6 a bend, 8 a cell along another stream, 2 a crossing of one;
+  never over a block or along its edge; out of a port straight from its
+  side and in straight, never turning back on itself. The grid is the
+  blocks' and ends' bounds and a margin of 6 cells. Streams one after
+  another in the drawing's order, each seeing those before it; ties
+  between paths of one cost go as the binary heap has them, which is
+  deterministic, so the same drawing gives the same lines.
+  Bends set in the file are cells passed in order. A stream with no clear
+  path is drawn straight and marked, to be seen and moved. While blocks
+  are dragged only their own streams are redrawn, as straight elbows; the
+  whole is routed again on the drop.
+- **Names** (`namesOf`): a name's box 6 px a character by 11 px. A unit's
+  at the first free one of its symbol's place, below, above, beside its
+  middle, top or foot, further below or above; a stream's above its
+  longest run across of three cells or more, at 0.5, 0.3 or 0.7 of it,
+  else below it, else beside a run down. Free means off every line, block
+  and name placed before (sharing an edge is free); a stream with no free
+  place is named on hover over its line, a unit at its symbol's place
+  regardless. Units first, then streams in the
+  drawing's order.
+- **Edits** (`ui/src/diagram.svelte.ts`, `lib/diagram.ts`): every change
+  one `reflux/edit` request, so one undo with the text's (D5). A file
+  without every block's place gets them all in the edit that moves,
+  flips or adds the first, so the drawing it was shown as is kept (D6). A
+  unit removed with one inlet and one outlet that a unit takes goes with
+  the `connect` that bridges it; a unit added from the palette (the seven
+  types a value that changes nothing loads: no duty, no drop) takes the
+  stream it's dropped on as its inlet, the stream's taker its new outlet.
+  An edit is built on the drawing, so it's built only once the drawing is
+  of the text as it is: `reflux/flowsheet` asked at the document's
+  version after the service's diagnostics for that version (a document's
+  `checked`), since an answer asked before them is of the last text the
+  service loaded.
+- **The view:** an offset and a scale, 0.2 to 4; fitted with a 48 px margin
+  at no more than 2, and kept fitted while the element's size settles
+  until the user pans or zooms.
+
 ## Performance
 
 These notes respond to the slow solves and slow sensitivity runs in DWSIM.

@@ -183,7 +183,8 @@ screenshots the tests make.
    - Every one of the 19 unit types has its symbol, with its ports.
    - The grid is shown or hidden, blocks and bends snap to it, and
      alignment (left, centre, right, top, middle, bottom), distribution and
-     same-size act on a selection, each by toolbar and key.
+     same-size act on a selection, each by toolbar and key. *Amended in
+     step 12, approved on 2026-12-22:* no same-size (D9).
    - Streams are orthogonal, bend on the grid, and cross no block.
    - A layout saved and read back is the same, cell for cell; a file with
      none gets one automatically (D10), the same every time.
@@ -241,10 +242,10 @@ screenshots the tests make.
 | D3 | Process | reflux runs as a sidecar, `reflux serve`, one per window, never linked into the shell. Its work runs on a worker thread so it keeps reading (D14). A crash or exit is noticed, reported, and a new one started with the open text sent again. | V has no `recover`: a panic must not take a window down (agreed 2026-11-18). It keeps V's collector in its own process under any shell, vulpi's included. |
 | D4 | Protocol | JSON-RPC 2.0 over stdio. The editor's methods take LSP's names and shapes (`textDocument/didOpen`, `semanticTokens`, `hover`, `completion`, `publishDiagnostics`, …), so `reflux serve` is also a language server for VS Code or Neovim; reflux's own are `reflux/*` (solve, study, envelope, edits, layout). Framing: one JSON object a line by default, LSP's `Content-Length` with `--lsp`; step 0 confirms which the shell plugin's stdout suits. Not HTTP. | stdio needs no port, no firewall prompt and no authentication, and is what a sidecar has. LSP's shapes are a known, documented contract, and give editors other than ours the same features for free. |
 | D5 | The text is the model | The file is what's saved. The diagram and inspector ask the service for a change (`reflux/edit`: add, remove, connect, rename, set a value, move), and get back text edits on the document's own text, computed from spans (step 2), which keep every byte outside them. The editor applies them, so undo is Monaco's one history. An edit that wouldn't load is refused with why. *Amended in step 4, approved on 2026-12-15:* refused when the file loads and the edit would leave it not loading, with the first refusal's line and reason; a file that doesn't load yet (a keystroke half made) takes the edit, which can't make it worse by that measure. Several operations in one request are one edit: a unit between two goes with the `connect` that bridges it. | Comments, order and diffs survive; a script and the application edit the same file the same way; there's no second model to fall out of step. |
-| D6 | The layout's place | **Drafted:** in the flowsheet file, in a `[diagram]` table at its end, which the solver reads past (file format 9). Positions in grid cells, integers, so no units: `[diagram.unit.heater] at = [24, 10]`, `flip = true`; `[diagram.stream.hot] bends = [[30, 10], [30, 14]]`. A file without it is laid out automatically, and the table is written only when the user moves something. **The alternative:** a file beside it, `NAME.layout.toml`. | One file holds a flowsheet, as DWSIM's does; moving a block shows in the diff as a few lines in one table. The alternative keeps the model file free of drawing. The owner's to choose. |
+| D6 | The layout's place | **Drafted:** in the flowsheet file, in a `[diagram]` table at its end, which the solver reads past (file format 9). Positions in grid cells, integers, so no units: `[diagram.unit.heater] at = [24, 10]`, `flip = true`; `[diagram.stream.hot] bends = [[30, 10], [30, 14]]`. A file without it is laid out automatically, and the table is written only when the user moves something. **The alternative:** a file beside it, `NAME.layout.toml`. **Approved as drafted. Amended in step 14, approved on 2026-12-22:** `flip` is a word, `"horizontal"`, `"vertical"` or `"both"` (the owner's note of 2026-12-22 asked for both ways), not `true`; the `flip` edit takes those or `"none"`, which removes the key. Format 9 isn't released, so no file has `flip = true`. | One file holds a flowsheet, as DWSIM's does; moving a block shows in the diff as a few lines in one table. The alternative keeps the model file free of drawing. The owner's to choose. |
 | D7 | Frontend | TypeScript (strict), Svelte 5, Vite, pnpm with its lockfile; Monaco 0.58 or newer, pinned. No component kit (no MUI, shadcn, Bootstrap): reflux's own components on the design system's tokens. | Svelte compiles away and is in both Tauri's and vulpi's templates. A kit brings its own look, the "vibe-coded" one the owner wants avoided. |
 | D8 | Design system first | `docs/ui-design.md` and `ui/src/tokens.css`, approved by the owner before bundle C: a 4 px grid; type at 11, 12 and 13 px; IBM Plex Sans and Mono bundled (OFL), tabular figures for every number; neutral greys, one accent for selection, colour only for meaning (converged, warning, failed; vapour, liquid, liquid2, the same everywhere); light by default, dark as an option; no shadows, gradients or animation. Layout: menus, a toolbar, the model tree, the diagram and the editor, the inspector, the results' tabs (streams, messages, convergence, plots), a status bar; panes docked and resizable, kept between sessions. **Approved on 2026-12-15, with plots as documents. Amended in step 0, approved on 2026-12-15:** one window and no modes (the basis never hides the diagram); the tree in three sections, Basis (components, models, reactions, units of measure), Flowsheet and Analysis, each row with its state from the diagnostics and the last solve; the centre a document area (the diagram, the text, each basis editor, a unit's own editor, each plot, a study's results) in tabs that split side by side or move to a window of their own; the diagram's own toolbar (grid, snap, align, distribute, auto-layout, zoom) and its palette of the 19 unit types; Go to anything (Ctrl+P), the commands (Ctrl+Shift+P), F8 to the next problem; the toolbar's Auto-solve and the basis chip; every value's source on hover; equations typeset beside their text. **Amended in step 8:** the editor's five code colours, one a kind of semantic token (key, number, unit with `in`, name, comment), each at least 4.76:1; typeset maths at a fourth size, 16 px (`--text-math`), in Noto Sans Math (OFL, bundled), since Plex has no OpenType MATH table; the editor's scrollbars always shown. **Amended after step 8 by the owner's notes, approved on 2026-12-21:** the basis leaves the tree for one pinned Simulation tab (Components, Models, Reactions, Units of measure; Ctrl+Shift+,); the results pane hidden by Ctrl+J; the start page without the flowsheet's panes; a reaction's equation typeset with a table to edit it. | The owner's aim (2026-12-14): professional engineering software, in the line of HYSYS, gPROMS and JetBrains' IDEs. Written rules before screens are what keep twenty screens one design. The amendment is the owner's review (2026-12-15): `ui-design.md`'s "How it compares" against HYSYS, Aspen Plus, DWSIM, gPROMS and the IDEs. |
-| D9 | The diagram | reflux's own SVG renderer. Symbols in the style of ISO 10628, drawn once as one set with one stroke width. A grid shown or hidden, snapping on (Alt to place freely), guides while dragging, align, distribute and same-size, nudge by a cell. Streams routed orthogonally by A* on the grid with a cost per bend, around blocks; a stream's bends may be set by hand and are kept. | A node-editor library's look is the giveaway the owner named. A grid makes routing a search on cells. |
+| D9 | The diagram | reflux's own SVG renderer. Symbols in the style of ISO 10628, drawn once as one set with one stroke width. A grid shown or hidden, snapping on (Alt to place freely), guides while dragging, align, distribute and same-size, nudge by a cell. Streams routed orthogonally by A* on the grid with a cost per bend, around blocks; a stream's bends may be set by hand and are kept. **Amended in steps 12 to 14, approved on 2026-12-22:** no same-size (a symbol's size is its type's, grown by its ports: nothing to set); places are whole cells, so Alt holds off the guides alone; flips both ways (the owner's note, 2026-12-22); a flowsheet with a unit opens in its diagram (the same note), its text a key away (Ctrl+E); the palette adds, on a stream, the seven types that load with a value that changes nothing, by pointer events (Tauri's window keeps HTML5 drag and drop for file drops on Windows), the other twelve shown disabled, each saying why (deferred.md); names placed off every line, block and other name. | A node-editor library's look is the giveaway the owner named. A grid makes routing a search on cells. |
 | D10 | Automatic layout | Layered (Sugiyama): flow left to right, a recycle drawn back below. elkjs if its licence allows (EPL-2.0 chosen, never GPL), else dagre (MIT), else our own; step 0 compares them on the 24 flowsheets. Deterministic: the same file gives the same drawing. | Every existing file has no layout. Layered drawing is what process diagrams are. |
 | D11 | Highlighting | A Monarch grammar colours TOML at once; semantic tokens from the service colour what's inside: expressions by `expr`'s parser, keys by what the unit's maker reads. | The parser alone knows `(T in degC)` from `5 [in]`; the grammar keeps the file coloured before the service answers. |
 | D12 | Units | SI in the file's meaning, the service and the reports, as always. A session has a unit set (SI; SI with bar, °C and kmol/h; field units; or one of the user's: *built in step 8,* a name and a unit for each of nine quantities, sent whole at `initialize`), and the service converts by `quantity` for what it shows. The frontend never converts. Display rounds to a number of significant figures; copying and export give the report's numbers. | One conversion table, `quantity`'s, which M9 checked against SP 811. |
@@ -1821,25 +1822,274 @@ Built (2026-12-22). `docs/ui-design.md`'s Plots says what's built,
   is in the viewer's font, not the application's (deferred.md). A heat
   exchanger's T–Q curves are a sixth plot, not in the step's list.
 
-### 11. Symbols
+### 11. Symbols — done
 
 The 19 unit types' symbols and ports, one sheet, reviewed together.
 
-### 12. The diagram
+Built (2026-12-22), with steps 12 to 14. `docs/ui-design.md`'s The
+diagram says what's built, `docs/design.md`'s The diagram how.
+
+- `lib/symbols.ts`: the 19 unit types in ISO 10628's style, line art in
+  one stroke on the diagram's 8 px grid, each symbol's size and every port
+  a whole cell, so a stream is routed cell by cell. A symbol grows with its
+  ports: a mixer's inlets, a splitter's outlets, a drum's and a decanter's
+  inlets, a column's feeds and draws, spread along their side. A flip
+  mirrors the shapes and the ports, never a letter (the reactors' X, K and
+  G) or a name: a letter's centre goes where the mirror takes it. A type
+  it doesn't know is a plain box with its ports still placed; a feed's tag
+  has its port on the right, a product's on the left, each as wide as its
+  name.
+- The palette's seven groups (mixing and splitting, heat transfer,
+  pressure change, separation, reactors, columns, your own), each type
+  once. `Symbol.svelte` draws one; `SymbolsDoc.svelte` is Help › Unit
+  symbols, every symbol on one sheet by those groups, each port named
+  where its streams meet it, the feeds' and products' tags: the sheet to
+  review together.
+- Tests: `symbols.test.ts` (every port at a whole cell on its side, apart
+  and in order; flips, twice none; growth; every unit of every testdata
+  flowsheet drawn with its own ports; the sheet held to
+  `test/fixtures/symbols.svg`).
+
+### 12. The diagram — done
 
 Drawn from the model and its layout: pan, zoom, select, the grid shown or
 hidden and snapping, guides, align, distribute, same-size, nudge, all by
 keyboard too; state colours (unsolved, solved, warning, failed).
 
-### 13. Routing and automatic layout
+Built (2026-12-22), with steps 11, 13 and 14.
+
+- **The service:** `reflux/flowsheet` (`service/diagram.v`): the
+  flowsheet as the text last loaded, `stale` when it no longer loads;
+  its units, each with its type and its ports in the unit's order (the
+  port's name, inlet or outlet, its stream, and the key and list place
+  `connect` takes), its feeds and products, and the file's `[diagram]`
+  (cells, flips, bends). `docs/service.md` says it; `ui/parity.json`
+  has it as a read (a change is an edit). The `flip` key is a word
+  (`horizontal`, `vertical` or `both`, D6 as amended), the edit's
+  `none` taking it away.
+- **`lib/diagram.ts`:** the drawing from that answer, each block where
+  the file puts it or where the automatic layout does (D10), a tag by its
+  port's cell; the selection as a value (a click, Shift and a click, a
+  box); moves, nudges, align (six ways on the selection's bounds),
+  distribute (equal gaps, its ends kept) as places; a drag pulling a port
+  in line with the one it's wired to; each unit's state by its id; the
+  names (below).
+- **`diagram.svelte.ts`:** a document's diagram, one per document, so a
+  split's two diagrams share it: the service's last answer, the layout,
+  the selection (one with the tree's), the view.
+- **`DiagramDoc.svelte`:** the view (the wheel about the pointer,
+  Shift+wheel, the middle button or Space and drag pan; 20% to 400%;
+  fitted to the document until it's panned or zoomed); the grid shown or
+  hidden (Ctrl+'), snapping to guides (Ctrl+Shift+', Alt while dragging
+  leaves them); the selection's dashed accent box; the ports' circles on
+  the unit under the pointer or selected; a failed or warned unit's mark
+  at its corner, its state as the tree's, never a recoloured symbol; the
+  keys (the arrows nudge a cell, Shift five, or pan with nothing
+  selected; Ctrl+A, [ and ]; Esc). The toolbar's align, distribute, flip
+  and lay-out buttons, each a command with its key in the menus and
+  Ctrl+Shift+P. A flowsheet with a unit opens in its diagram (the owner's
+  note); Ctrl+E switches, each tab keeping its view.
+- **Same-size** isn't built (D9 as amended): a symbol's size is its
+  ports', a whole number of cells, so two of a type with the same ports
+  are already the same size.
+
+### 13. Routing and automatic layout — done
 
 The orthogonal router (D9) and the layered layout (D10), deterministic,
 on every flowsheet in `testdata/`.
 
-### 14. Editing on the diagram
+Built (2026-12-22), with steps 11, 12 and 14.
+
+- **`lib/route.ts`:** each stream an orthogonal path on the grid's points
+  by A*, around every block, leaving its port straight out of its side
+  and arriving straight in; a cell costs 1, a bend 6, a cell along
+  another stream 8, a crossing 2. Streams are routed one after another in
+  the drawing's order, so the same drawing gives the same lines; a
+  stream's bends set in the file are cells it passes through in order. A
+  stream with no way clear is drawn straight across and marked blocked,
+  never left out.
+- **`lib/layout.ts`:** elkjs 0.12.2's layered layout (EPL-2.0, loaded only
+  when a file lacks places), left to right, its ports fixed where the
+  symbols put them, places rounded to cells. Probed over the 24 testdata
+  flowsheets, routed (crossings, bends): depth-first cycle breaking 21 and
+  95, network simplex placement 11 and 107 (the main line stepping up at
+  the reference flowsheet's cooler), linear segments 9 and 165;
+  Brandes–Köpf with greedy cycle breaking 13 and 93, chosen. A file that
+  places some blocks keeps them; the rest go below.
+- **Names:** a unit's where its symbol puts it, else the first free of
+  thirteen places about it (below, above, beside its middle, its top and
+  its foot, then further out); a stream's above its longest run across,
+  else below, else beside a run down, at its middle, else three or seven
+  tenths along it. A box (6 px a character by 11 px) is free when it crosses no
+  line, block or other name; a stream with none is unnamed on the
+  drawing, named on hover.
+- **Every flowsheet in `testdata/`** (`tools/sheets.mjs` writes
+  `test/fixtures/sheets.json`, the service's answer for the 24): laid out
+  the same each time, no blocks touching, every stream routed clear and a
+  wire from its maker to its taker, every name off every line, block and
+  other name, every unit named; its layout written to the file and read
+  back the same, cell for cell.
+- **Speed** (a probe, not held): 100 units laid out in 1.9 s the first
+  time (elkjs loading), their 121 streams routed in 120 to 190 ms.
+
+### 14. Editing on the diagram — done
 
 The palette, connecting ports, deleting, renaming, the inspector's
 values, each through `reflux/edit` (D5), one undo history with the text.
+
+Built (2026-12-22), with steps 11 to 13. Each change below is one
+`reflux/edit`, applied to the text as one minimal replacement and undone
+with the text's own undo; one the service refuses is said with its why,
+the text untouched.
+
+- **Moves** (a drag, a nudge, align, distribute, Lay out): each block's
+  cell in `[diagram.unit.NAME]` and a tag's in `[diagram.stream.NAME]`;
+  a file with no layout given every block's place in the same edit, so it
+  keeps the drawing it was shown as (D6).
+- **Flip** (Ctrl+Shift+H and V, the toolbar): each selected unit one way
+  more from its own, `flip = "horizontal"`, `"vertical"` or `"both"`, the
+  key taken away when it's neither.
+- **The palette:** drag a symbol onto a stream, or click it and then the
+  stream: the unit takes that stream as its inlet, its outlet goes where
+  the stream went, named so nothing clashes (`heater1`, `heater1_out`), a
+  mixer's inlet a list, a drum's second outlet a new product; Esc puts it
+  back. A ghost follows the pointer and the stream it would take is drawn
+  in the accent. Seven types load so (mixer, heater, valve, pump,
+  compressor, expander, flash drum); the other twelve need a
+  specification of their own to load, so they're drawn in a disabled
+  button's colour, their hover and a click saying so, and are added in
+  the text for now (deferred.md). Pointer events, not HTML5 drag and
+  drop, which Tauri's window takes on Windows.
+- **Connecting:** a drag from a port to another joins an outlet to an
+  inlet, either way round: the inlet takes the outlet's stream.
+- **Deleting** (Delete): units with their tables and their `[diagram]`
+  entries; a unit between two removed with the connect that bridges it,
+  so the file still loads; a feed with its table.
+- **Renaming** (F2, in place): a unit or a feed or product, everywhere
+  it's used.
+- **The inspector's values:** the selected unit's or feed's own keys as
+  fields (`lib/inspected.ts`), a string shown as itself where typing it
+  back so gives the same string (`gas`, `230 K`), anything else as the
+  file writes it; on Enter one `set`, a quantity or an expression taken
+  unquoted. Esc leaves it.
+- **One history:** each of these is undone and redone with the text's
+  edits, in order, from the toolbar, Ctrl+Z and Ctrl+Y.
+- An edit is built on the drawing, so it waits until the drawing is of
+  the text as it is (the service has checked it and been asked since);
+  the diagram says so meanwhile (`aria-busy`), and a note after 10 s.
+
+**Bundle D's tests, findings and planted mistakes** (steps 11 to 14 together):
+
+- **Tests:** V: `service/edit_test.v` (the diagram's table read, written
+  and refused with why, each flip word and `none`; `reflux/flowsheet`
+  naming each port where the file does, list ports by index, feeds,
+  products, the layout, stale), `parity_test.v`; `tools/python.vsh test`
+  (260, `test_build.py`'s flip a word). Vitest 609
+  (`symbols.test.ts`, `diagram.test.ts`, `route.test.ts`,
+  `inspected.test.ts` new; `area.test.ts`, `keys.test.ts`,
+  `settings.test.ts` grown), with three goldens: `symbols.svg` (the
+  symbols' sheet), `symbols.txt` (every symbol grown and flipped, as
+  data) and `drawings.txt` (each testdata flowsheet laid out, routed and
+  named). The router's lines are checked against a plain Dijkstra over
+  cell × heading on 150 seeded cases of 1 to 8 streams: 638 lines,
+  360 meeting earlier ones, 22 with no way, each the least cost there
+  is. Browser tests
+  28, the diagram's three new: a flowsheet opened in its diagram, solved
+  and coloured by state, light and dark; every kind of edit made on the
+  diagram (a drag, a flip by its key, a delete, a rename, the palette by
+  drag and by click, the inspector's value), each one undo with the text,
+  the file unchanged after; the symbols' sheet. Screens: `diagram`,
+  `diagram_dark` and `symbols` new; the others written again for the
+  document bar's view buttons, the tree's Diagram row and the inspector's
+  fields. svelte-check, lint and Prettier clean.
+- **Found:**
+  - The palette didn't drag in the application (the owner): Tauri's
+    window takes HTML5 drag and drop on Windows for files dropped on it,
+    so the palette worked only in a browser. It's pointer events now.
+  - Names over lines: butanol's column's name crossed a stream. A unit's
+    name now tries thirteen places, and the layout's spacing grew (blocks
+    6 cells apart, layers 10).
+  - A flowsheet opened in its diagram was fitted while the panes were
+    still settling: it's kept fitted until the user pans or zooms.
+  - A flip just after an undo was built on the drawing before it (a file
+    with no layout, so no place to write with the flip) and refused: an
+    edit waits for a drawing of the text as it is.
+  - A tree row the diagram doesn't draw (Units) was put back to the
+    diagram's selection: the diagram now gives its choice on its own
+    change alone, and clears it for such a row.
+  - The inspector's fields showed TOML's quotes (`"gas"`): a string is
+    shown as itself where typing it back so gives the same string.
+- **Planted mistakes:**
+  - V 29: 28 caught, 1 whose code went (`reflux/flowsheet`'s check for a
+    port with no stream, which the sheet refuses before it). Six, in the
+    diagram table's and the flip's edits, were caught only once they ran
+    against `test_every_kind_of_edit_on_every_golden_flowsheet` and the
+    rename test; the last of them only after "flip takes a unit" and
+    "bends takes a stream" joined the rename test's refusals.
+  - Stryker on `symbols.ts`, `route.ts`, `diagram.ts`, `layout.ts`,
+    `inspected.ts` and the new lines of `keys.ts`, `settings.ts` and
+    `area.ts`, three runs:
+    - First: 2,286 mutants, 1,588 killed, 124 timed out, 496 survived,
+      66 not covered, 12 errors (75%). Then the goldens `symbols.txt` and
+      `drawings.txt`; tests of guides, aligning, distributing, touching,
+      a partly placed file, inserts, removes, connects, `lineNear`,
+      `previewLine`, stream names and the inspector's fields; and code
+      that went: every `units ?? []` (`LoadedSheet` and `isLoaded`, a
+      sheet of a file that loaded, the only kind drawn or edited), the
+      inserter's dead add, the remover's second set, a drawing's
+      `?? 'none'`, the inspector's trim (`typedValue` trims).
+    - Second: 2,260 mutants, 1,908 killed, 56 timed out, 240 survived,
+      28 not covered, 28 errors (88%). The golden tests killed mutants
+      under Stryker too (checked by hand); these were changes the 24
+      flowsheets never reach. Then `route.test.ts` (above; and the
+      grid's bounds where a block reaches past its ends, at negative
+      cells with a margin of 1, the fallback's exact corners, ends with
+      no block, bends set by hand with legs ending each way); guides with
+      ports off their blocks' middles, drags, ties and a wire to a block
+      that's gone; a unit's 14 name tries each taken in turn; overlapping
+      against touching; bounds; distributing by centres; `fillPlaces`
+      exactly, a stale layout among them; symbols to 18 ports a side; the
+      palette's groups. Code that went: the router heap's order of
+      arrival (no line of the 24 flowsheets moved without it), the grid's
+      guard for no bounds (no stream, no grid), the filter of bends inside
+      the grid (the grid's bounds take them in), two fallbacks never
+      reached, the guides' guard against −0 (a difference of equal whole
+      numbers is +0) and a redundant `isFinite`, the preview line's own
+      copy of `dedupe`, elkjs's port sides (FIXED_POS takes them from
+      each port's place: no block moved), the unused `portOf`, the
+      mirror's top and foot, the column's tray counter.
+    - Third, on the four diagram modules: 2,074 mutants, 1,947 killed,
+      57 timed out, 38 survived, 1 not covered, 31 errors (98%). Then
+      boxes with one busy side (many in and one out, one in and many out:
+      six); distributing with the blocks in either order in the file; a
+      bend set by hand that a leg reaches heading up, the next turning
+      right at once; a free end leaving straight; and up to 8 streams a
+      random case, so a cell is crossed by three lines. Code that went:
+      the router's mark of a line's first cell (its port, on its block's
+      edge, which no other line can enter) and `fillPlaces`' guard for
+      nothing loose.
+    - Explained, 28 (with the second run's `inspected.ts`): elkjs's
+      options at their defaults (seven, set so that a later elkjs can't
+      change them unseen), the edges' and root's ids (elkjs reads places
+      back by node), the empty drawing's guard (it saves loading elkjs),
+      `out.children ?? []` and the bounds' `wires: []` (`boundsOf` reads
+      blocks and lines alone); the remover's `kind !== 'unit'` (a name is
+      one block's, unit or stream) and the names' `taken` starting with a
+      string (it overlaps nothing); in the router, its heap starting with
+      a stray item (with no cost, it relaxes nothing), sifting up at the
+      root (no key is below 0), ties by `<=` (a least-cost line either
+      way: the Dijkstra check holds the cost, the goldens the 24
+      flowsheets' lines), the grid's three row checks (a row past the
+      grid's falls outside its typed arrays, where nothing is written, so
+      a state there has no cost), searches counted down (each still its
+      own stamp), the estimate with `y + to.y` (it overestimates by no
+      more than it does at the target, and the search reopens states, so
+      its lines keep the least cost), the walk back at `t > 0` (state 0
+      is the margin's corner, never a start) and `dedupe` comparing with
+      the next cell (it drops the other of a pair: the same cells); the
+      sheet's letters joined by anything (one letter a symbol); and the
+      inspector's three quote anchors (what's typed is one TOML value).
+      Errors are mutants that didn't build or run, which no test saw.
 
 ### 15. End to end and screenshots
 

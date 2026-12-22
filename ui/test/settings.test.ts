@@ -77,6 +77,8 @@ describe('recent files', () => {
       unitSets: [],
       figures: 5,
       autoSolve: true,
+      grid: true,
+      snap: true,
       streamGroups: ['streams'],
       panes: { tree: 232, inspector: 288, results: 280, resultsVisible: true },
       recent: [],
@@ -133,5 +135,13 @@ describe("recent files' times", () => {
     expect(openedAt({ a: 1, b: 2, gone: 3 }, ['b', 'a', 'c'], 'b', 10)).toStrictEqual({ a: 1, b: 10 });
     expect(openedAt({}, ['c'], 'c', 10)).toEqual({ c: 10 });
     expect(openedAt({ a: 1 }, [], 'a', 10)).toEqual({});
+  });
+});
+
+describe("the diagram's settings", () => {
+  it('show the grid and snap by default, and keep what was chosen', () => {
+    expect([defaults.grid, defaults.snap]).toEqual([true, true]);
+    expect(parse(JSON.stringify({ grid: false, snap: false }))).toMatchObject({ grid: false, snap: false });
+    expect(parse(JSON.stringify({ grid: 'no', snap: 0 }))).toMatchObject({ grid: true, snap: true });
   });
 });

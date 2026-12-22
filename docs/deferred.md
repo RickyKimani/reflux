@@ -164,6 +164,30 @@ Items marked "the owner's" wait for his decision.
   status lines that carry numbers.
 - Both by `docs/ui-design.md`'s own system, not a generic kit's look (the
   owner: "don't convert the app to slop").
+- **Adding a unit by name, Shift+A** (M14 step 14; `ui-design.md`'s
+  palette promised it): the palette's drag and click are built, the
+  name's field isn't.
+- **Twelve unit types aren't added from the palette** (M14 step 14): a
+  splitter's fractions, a decanter's or a component separator's, each
+  reactor's reactions, a column's specs, an exchanger's and a Python
+  unit's choices have no value that changes nothing, and a unit without
+  them doesn't load (D5). Seven are (mixer, heater, valve, pump,
+  compressor, expander, flash drum). Better: their own editors, then a
+  drop opening one.
+- **A unit dropped on empty ground** (M14 step 14): refused with a note,
+  since each port must name a stream for the file to load. A drop there
+  could make its streams too (a product for each outlet; an inlet needs a
+  feed, which needs a composition).
+- **An inserted unit doesn't make room** (M14 step 14): it goes where it's
+  let go, its neighbours unmoved, so between two close blocks it's
+  crammed. Better: the blocks downstream on its row moved on by its width,
+  in the same edit.
+- **A stream's bends dragged on the diagram** (M14 step 13, D9): bends set
+  in the file's `[diagram.stream.NAME]` are kept by the router and the
+  `bends` edit writes them, but a line's run can't be dragged yet.
+- **The router's jog at an inlet** (M14 step 13): a line sometimes steps
+  aside a cell just before its inlet where a straight run was free; the
+  bend's cost doesn't see it. Cosmetic.
 
 ## Data
 
