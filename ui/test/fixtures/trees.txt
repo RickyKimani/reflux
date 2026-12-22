@@ -186,9 +186,9 @@ flowsheet | Flowsheet |  | - | unsolved |  | null
   flowsheet.specs | Specifications |  | 0 | complete |  | null
 analysis | Analysis |  | - | complete |  | null
   analysis.studies | Studies |  | 0 | complete |  | null
-  analysis.optimisations | Optimisations |  | 2 | complete |  | {"line":44}
-    optimize.best | best |  | - | complete |  | {"line":44}
-    optimize.impossible | impossible |  | - | complete |  | {"line":53}
+  analysis.optimisations | Optimisations |  | 2 | complete |  | {"run":"optimize","name":"best","line":44}
+    optimize.best | best |  | - | complete |  | {"run":"optimize","name":"best","line":44}
+    optimize.impossible | impossible |  | - | complete |  | {"run":"optimize","name":"impossible","line":53}
   analysis.fits | Fits |  | 0 | complete |  | null
   analysis.plots | Plots |  | 0 | complete |  | null
 
@@ -209,8 +209,8 @@ flowsheet | Flowsheet |  | - | unsolved |  | null
   flowsheet.streams | Streams |  | 0 | complete |  | null
   flowsheet.specs | Specifications |  | 0 | complete |  | null
 analysis | Analysis |  | - | complete |  | null
-  analysis.studies | Studies |  | 1 | complete |  | {"line":29}
-    study.temperature | temperature |  | - | complete |  | {"line":29}
+  analysis.studies | Studies |  | 1 | complete |  | {"run":"study","name":"temperature","line":29}
+    study.temperature | temperature |  | - | complete |  | {"run":"study","name":"temperature","line":29}
   analysis.optimisations | Optimisations |  | 0 | complete |  | null
   analysis.fits | Fits |  | 0 | complete |  | null
   analysis.plots | Plots |  | 0 | complete |  | null
@@ -237,8 +237,8 @@ flowsheet | Flowsheet |  | - | error | format 9 is new / a header unclosed | nul
 analysis | Analysis |  | - | complete |  | null
   analysis.studies | Studies |  | 0 | complete |  | null
   analysis.optimisations | Optimisations |  | 0 | complete |  | null
-  analysis.fits | Fits |  | 1 | complete |  | {"line":18}
-    fit.k | k |  | - | complete |  | {"line":18}
+  analysis.fits | Fits |  | 1 | complete |  | {"run":"fit","name":"k","line":18}
+    fit.k | k |  | - | complete |  | {"run":"fit","name":"k","line":18}
   analysis.plots | Plots |  | 0 | complete |  | null
 
 # an empty text
@@ -281,6 +281,6 @@ flowsheet | Flowsheet |  | - | unsolved |  | null
 analysis | Analysis |  | - | complete |  | null
   analysis.studies | Studies |  | 0 | complete |  | null
   analysis.optimisations | Optimisations |  | 0 | complete |  | null
-  analysis.fits | Fits |  | 1 | complete |  | {"line":18}
-    fit.k | k |  | - | complete |  | {"line":18}
+  analysis.fits | Fits |  | 1 | complete |  | {"run":"fit","name":"k","line":18}
+    fit.k | k |  | - | complete |  | {"run":"fit","name":"k","line":18}
   analysis.plots | Plots |  | 0 | complete |  | null

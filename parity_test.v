@@ -81,6 +81,28 @@ fn command_json(args []string, out string) string {
 	}
 }
 
+// command_csv runs the command line in process with --csv, and returns
+// what it wrote there, or none where it wrote nothing (a failed solve).
+fn command_csv(args []string, out string) ?string {
+	os.rm(out) or {}
+	mut c := Console{}
+	mut all := args.clone()
+	all << ['--csv', out]
+	run(all, mut c)
+	return os.read_file(out) or { return none }
+}
+
+// csv_of is a run's answer's CSV, or none where it's null.
+fn csv_of(answer string) ?string {
+	doc := json2.decode[json2.Any](answer) or { panic(answer#[..200]) }
+	result := doc.as_map()['result'] or { panic(answer#[..200]) }
+	csv := result.as_map()['csv'] or { panic('no csv in ${answer#[..200]}') }
+	if csv is json2.Null {
+		return none
+	}
+	return csv.str()
+}
+
 fn filled(args []json2.Any, file string) []string {
 	return args.map(it.str().replace('{file}', file))
 }
@@ -209,8 +231,10 @@ fn test_every_method_is_documented() {
 fn test_each_run_is_its_command_byte_for_byte() {
 	os.mkdir_all(parity_scratch)!
 	out := os.join_path(parity_scratch, 'run.json')
+	out_csv := os.join_path(parity_scratch, 'run.csv')
 	mut p := new_parity()
 	mut runs := 0
+	mut csvs := 0
 	for row in (parity_rows()['actions'] or { panic('') }).as_array() {
 		r := row.as_map()
 		method := (r['method'] or { panic('') }).str()
@@ -239,8 +263,24 @@ fn test_each_run_is_its_command_byte_for_byte() {
 			head := '{"jsonrpc":"2.0","id":${id},"result":{"report":${service.compact(want)},"tables":['
 			assert got.starts_with(head), '${action} on ${f}: the service answered\n${got#[..400]}\nand the command wrote\n${service.compact(want)#[..400]}'
 			runs++
+			// Its CSV is the command's --csv, where the command takes one.
+			command := filled(args, file)
+			if command[0] in ['solve', 'study', 'optimize', 'fit'] {
+				want_csv := command_csv(command, out_csv)
+				if text := csv_of(got) {
+					wrote := want_csv or { '(none)' }
+					assert text == wrote, '${action} on ${f}: the CSV'
+					csvs++
+				} else if wrote := want_csv {
+					assert false, '${action} on ${f}: the command wrote a CSV, ${wrote#[..80]}'
+				}
+			} else if text := csv_of(got) {
+				assert false, '${action} on ${f}: a CSV with no twin, ${text#[..80]}'
+			}
 		}
 	}
+	// Every golden solved, the study, both optimisations and the three fits.
+	assert csvs == 19 + 1 + 2 + 3, 'csvs ${csvs}'
 	// The goldens' solves, and the study's, optimisations', fits', envelopes',
 	// diagrams', water's, kinetics' and rates' (the table's rows).
 	assert runs == 19 + 19

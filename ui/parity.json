@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "about": "M14's D19 and criterion 2: every action the application takes through reflux serve, and its twin on the command line or in Python. parity_test.v runs each pair: a run's service answer holds the command's --json with the whitespace outside its strings dropped, byte for byte; an edit's twin is its text, so the edited document solved by the service is the edited file solved by the command line. Every method docs/service.md lists, and every reflux/edit operation, is here: an action with its twin, a read, or the protocol's. A method or operation missing from this file fails the test. {file} is the flowsheet's path as the service names it, from its file:// URI.",
+  "about": "M14's D19 and criterion 2: every action the application takes through reflux serve, and its twin on the command line or in Python. parity_test.v runs each pair: a run's service answer holds the command's --json with the whitespace outside its strings dropped, byte for byte; a run with a --csv twin (solve, study, optimize, fit) holds the command's CSV byte for byte in its csv, and one without has none; an edit's twin is its text, so the edited document solved by the service is the edited file solved by the command line. Every method docs/service.md lists, and every reflux/edit operation, is here: an action with its twin, a read, or the protocol's. A method or operation missing from this file fails the test. {file} is the flowsheet's path as the service names it, from its file:// URI.",
   "actions": [
     {
       "action": "Solve, and Auto-solve",

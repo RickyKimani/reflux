@@ -2,7 +2,12 @@
 // document split beside itself or moved to another group, a group closed when
 // its last tab goes. Each function returns a new area; none changes its input.
 
-export type DocKind = 'start' | 'text' | 'settings' | 'units' | 'diagram' | 'simulation';
+/**
+ * A tab's kind. A study, an optimisation and a fit (step 9) are a file's
+ * runs by name; the steam table is the application's.
+ */
+export type DocKind =
+  'start' | 'text' | 'settings' | 'units' | 'diagram' | 'simulation' | 'study' | 'optimize' | 'fit' | 'water';
 
 /**
  * The Simulation tab's sections (the owner's notes, approved on 2026-12-21):
@@ -18,6 +23,8 @@ export interface Tab {
   kind: DocKind;
   /** The document's URI, for a document of a file; null for the start page and settings. */
   uri: string | null;
+  /** A run's name in its file: `temperature` for `[study.temperature]`. */
+  name?: string;
 }
 
 export interface Group {
@@ -37,7 +44,7 @@ export interface Area {
 /** At most this many groups side by side. */
 export const maxGroups = 4;
 
-export const keyOf = (t: Tab): string => `${t.kind}:${t.uri ?? ''}`;
+export const keyOf = (t: Tab): string => `${t.kind}:${t.uri ?? ''}${t.name === undefined ? '' : `#${t.name}`}`;
 const same = (a: Tab, b: Tab) => keyOf(a) === keyOf(b);
 
 export function newArea(): Area {

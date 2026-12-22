@@ -77,10 +77,19 @@ describe('recent files', () => {
       unitSets: [],
       figures: 5,
       autoSolve: true,
+      streamGroups: ['streams'],
       panes: { tree: 232, inspector: 288, results: 280, resultsVisible: true },
       recent: [],
       opened: {},
     });
+  });
+  it("keep the stream table's groups, each once, and nothing but names", () => {
+    expect(parse(JSON.stringify({ streamGroups: ['streams', 'vapour', 3, 'vapour'] })).streamGroups).toStrictEqual([
+      'streams',
+      'vapour',
+    ]);
+    expect(parse(JSON.stringify({ streamGroups: [] })).streamGroups).toStrictEqual([]);
+    expect(parse(JSON.stringify({ streamGroups: 'vapour' })).streamGroups).toStrictEqual(['streams']);
   });
   it('keep each unit set, and take a number only as a number', () => {
     for (const units of ['SI', 'engineering', 'field']) expect(parse(JSON.stringify({ units })).units).toBe(units);

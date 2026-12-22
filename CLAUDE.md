@@ -98,12 +98,12 @@ Keep this section current: update it whenever a step is committed.
     - CI on step 5's push (run 49669168396) failed both Ubuntu jobs:
       `run_test.v` built `file:////home/…` from a Linux path. The
       service was right; five tests' URIs fixed in step 6, checked in WSL.
-  - **Bundle C (steps 7–10, the application in `ui/`), steps 7 and 8
-    done and committed** (step 7 on 2026-12-16, step 8 on 2026-12-17).
-    Step 7 changed no V, so no tcc check (D20, the owner's word: bundle C
-    has none unless it touches V); step 8 changed V (the service's
-    reads), so bundle E's full check covers it, its touched tests run
-    here. Step 9 (results: Solve, the stream table, runs) is next.
+  - **Bundle C (steps 7–10, the application in `ui/`), steps 7 to 9
+    done and committed** (step 7 on 2026-12-16, step 8 on 2026-12-17,
+    step 9 on 2026-12-22). Step 7 changed no V, so no tcc check (D20, the
+    owner's word: bundle C has none unless it touches V); steps 8 and 9
+    changed V (the service), so bundle E's full check covers them, their
+    touched tests run here. Step 10 (plots) is next.
     - Step 7: `ui/`, Svelte 5, TypeScript, Vite, Tauri 2 (`src-tauri/`, the
       template and the sidecar `reflux serve`), pinned (Node 24.22.1, pnpm
       10.11.1, Rust 1.100.0); `src/shell.ts` (Tauri's half and a browser's
@@ -157,6 +157,17 @@ Keep this section current: update it whenever a step is committed.
       Vitest 299, browser tests 18 (nine screens); Stryker 1,002, 114
       survived first, 14 explained. Found: a conversion step built on
       values a step behind (Components and Models to check, deferred.md).
+    - Step 9: each run answers its command's `--csv` too, a solve's
+      phase tables, an optimisation's and a fit's tables (`service/`);
+      `lib/runs.ts`, the stream table by groups with Copy and Export
+      CSV…, Convergence by block, Auto-solve (120 ms after a clean edit,
+      a solve under a second), progress and Stop in the status bar,
+      studies', optimisations' and fits' documents (`RunDoc`), the
+      steam table (`WaterDoc`). Vitest 336, browser tests 22 (twelve
+      screens). Planted mistakes: V 32, all caught, 1 after a test was
+      added; Stryker 410, 44 survived first, 3 explained. Found: a wide
+      table widened the window. Models' "Fit…" not built (a fit needs its
+      own file and data: the owner's to decide, deferred.md).
 - **CI's Ubuntu tcc job is too slow** (2026-12-15): on PR #16's run it was
   cancelled at the 60-minute limit with no test failing (47 minutes on the
   push run). The owner merged without rerunning it and raised the limit to

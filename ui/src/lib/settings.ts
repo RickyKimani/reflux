@@ -1,5 +1,6 @@
 // What the application keeps between sessions: the theme, the unit set, the
-// figures shown, Auto-solve, the panes' sizes and the recent files, each
+// figures shown, Auto-solve, the panes' sizes, the stream table's groups
+// and the recent files, each
 // with when it was last opened. Stored as
 // JSON under one key, so every window of the application shares it.
 
@@ -21,6 +22,8 @@ export interface Settings {
   unitSets: OwnSet[];
   figures: number;
   autoSolve: boolean;
+  /** The stream table's groups shown (lib/runs.ts's streamGroups), the state first. */
+  streamGroups: string[];
   panes: Panes;
   recent: string[];
   /** When each recent file was last opened or saved, in ms since 1970. */
@@ -38,6 +41,7 @@ export const defaults: Settings = {
   unitSets: [],
   figures: 5,
   autoSolve: true,
+  streamGroups: ['streams'],
   panes: { tree: 232, inspector: 288, results: 280, resultsVisible: true },
   recent: [],
   opened: {},
@@ -68,6 +72,9 @@ export function parse(raw: string | null): Settings {
     unitSets,
     figures: num(o.figures, figuresRange[0], figuresRange[1], defaults.figures),
     autoSolve: typeof o.autoSolve === 'boolean' ? o.autoSolve : defaults.autoSolve,
+    streamGroups: Array.isArray(o.streamGroups)
+      ? [...new Set(o.streamGroups.filter((x): x is string => typeof x === 'string'))]
+      : [...defaults.streamGroups],
     panes: {
       tree: num(p.tree, 120, 800, defaults.panes.tree),
       inspector: num(p.inspector, 120, 800, defaults.panes.inspector),

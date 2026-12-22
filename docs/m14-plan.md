@@ -1587,7 +1587,7 @@ Units of measure and A new flowsheet say what's built.
   `at === undefined` that `!(at <= now)` already is, and a path compared
   in upper case on both sides.
 
-### 9. Solving and results
+### 9. Solving and results — done
 
 Solve, progress and cancel; the stream table (streams and properties
 chosen, phases, the unit set, copy, CSV); messages linked to unit and line;
@@ -1595,6 +1595,101 @@ the convergence history; studies', optimisations' and fits' reports;
 `water` and `kinetics check` panels. *Amended in step 0, approved on 2026-12-15:*
 Auto-solve, each valid edit solving again with the run before cancelled
 and the time in the status bar; a stale result greyed, never hidden.
+
+Built (2026-12-21 to 12-22). `docs/ui-design.md`'s Always solved,
+Layout and Motion and feedback say what's built.
+
+- **The service** (`service/run.v`, `tables.v`): each run answers
+  `{report, tables, csv}`, `csv` the command's `--csv` for the same run
+  as text (solve, study, optimize, fit), or null where it writes none (a
+  failed solve, and the runs whose command has no `--csv`); a cancelled
+  run's `data` carries it too. A solve's tables: `streams`, `component
+  flows`, `mass flows`, `mole fractions`, `mass fractions`, and for each
+  phase any stream has its share, H, S, V, viscosity, thermal
+  conductivity and surface tension and its `… mole fractions`, null in a
+  stream without it. An optimisation's: `inputs` (lower, upper, start,
+  optimum), `objective`, `constraints` (each one's two sides),
+  `iterations`. A fit's: `parameters` (start, value, standard error,
+  lower, upper) and `residuals`. `docs/service.md` and `ui/parity.json`'s
+  note follow.
+- **The application:**
+  - `lib/runs.ts`: a solve's blocks heard from `reflux/progress` (each
+    block's units, tears and specs by name, each pass's residuals), a
+    run's progress in words and how much is done, Auto-solve's rule, the
+    stream table's groups and rows, a CSV's cells (RFC 4180) and the
+    clipboard's tab-separated text, a run's words.
+  - `app.svelte.ts`: runs of every kind, one at a time; Auto-solve on an
+    edit's diagnostics (no error, the text's own version, changed since
+    its last solve, that solve under a second; 120 ms after, so a burst
+    of keys solves once; a solve of older text stopped for it and the new
+    one started when it ends; never a study, optimisation or fit
+    stopped); each study's, optimisation's and fit's last outcome; Copy
+    and Export CSV… (the shell's save dialog with a CSV filter); a unit
+    set changed drops the results in the old units and solves the shown
+    flowsheet again; Run › Run the study, optimisation or fit shown
+    (Ctrl+F5); Tools › Steam table; `busy`, for the screens.
+  - `Results.svelte`: the stream table as a quantity a row and the
+    streams across, groups by toggle (kept in the settings,
+    `streamGroups`), the streams chosen, a heading a group where there's
+    more than one, Copy and Export CSV…, stale greyed and said;
+    Convergence a table a block that iterated.
+  - `RunDoc.svelte` and `ResultGrid.svelte`: a study's, optimisation's or
+    fit's document (the tree's rows lead there; `Tab.name`), Run and
+    Stop, its outcome and time, its tables, a study's points with their
+    status and why, a fit's constants as the file writes them, Copy,
+    Export CSV…, Show in text, stale greyed and said.
+  - `WaterDoc.svelte`: the steam table. `ReactionsDoc.svelte`: the check
+    at the state explained (each reversible rate followed to where it
+    stops). `StatusBar.svelte`: the run's words, a bar for points, Stop.
+  - `App.svelte`: the window's one column no wider than the window: the
+    stream table of a wide flowsheet widened the whole window (found
+    when cat1's thirteen streams first showed).
+- **Criterion 7:** the browser test edits the reference flowsheet twice
+  at once, Auto-solve solving the second text; Copy of ten streams is
+  `reflux solve --csv`'s cells for them, Export its file byte for byte;
+  a study's Copy is `reflux study --csv`'s cells. `parity_test.v` holds
+  every run's `csv` to its command's `--csv` byte for byte (25: nineteen
+  goldens, the study, two optimisations, three fits).
+- **Tests:** V: `run_test.v` (a solve's tables its report's numbers to
+  the bit in SI, a phase absent as null; an optimisation's and a fit's
+  tables likewise; a cancelled study's CSV a row a point; a failed
+  solve no tables and no CSV), `parity_test.v`
+  (each run's CSV). Vitest 336 (`runs.test.ts` new; `area`, `settings`
+  and the tree's golden grown: a run's row leads to its document).
+  Browser tests 22 (twelve screens: `study`, `convergence` and
+  `steam_table` new; `main_window`, `components`, `reactions` and
+  `conversions` written again, the stream table's toggles and the
+  flowsheet solved by Auto-solve after the basis editors' edits).
+  svelte-check, lint and Prettier clean.
+- **Found:**
+  - The window's grid had one implicit column, as wide as its widest
+    content: a wide stream table widened the window.
+  - Svelte 5 trims the whitespace at the start of an element's children:
+    `<span> · stale</span>` lost its space (`&nbsp;` or a mustache).
+  - A tree group's rows come with the outline, after the row itself: a
+    test opening a group waits for its `aria-expanded`.
+  - The dark screen was sometimes shot before Monaco styled the service's
+    tokens again in the new theme (a unit in its string one colour with
+    it): the test waits for them, as `open` does. The killed-service test
+    found Auto-solve's solve ending as it was caught, so the kill came
+    late: it turns Auto-solve off and solves by F5.
+  - A failed solve's answer had no test: one holds it to no tables and a
+    null CSV (found by a planted mistake).
+- **Planted mistakes:** V 32 (the answer's CSV in each run, a cancelled
+  run's data, every table's columns and rows, a phase absent, an empty
+  fit), all caught, 1 after a test was added (a failed solve given a
+  CSV). Stryker on `runs.ts` and `area.ts`'s `keyOf`: 410 mutants, 44
+  survived first; tests were added for most, and code went (`runKinds`,
+  a list nothing read; a count's and a fraction's tests written as the
+  one check each needed). Then 4: 1 caught once a test was added (a
+  setting that isn't an array), 3 explained, each equivalent (Auto-solve's
+  `lastMs === null ||`, `null < 1000` being true; a group's missing
+  table, the groups listing only the tables there; a CSV row's first
+  cell `?? ''`, `csvCells` making no empty row).
+- **Not built:** Models' "Fit…" (`docs/deferred.md`: a fit needs a fit
+  file of its own and measured points; how the application makes one is
+  the owner's to decide). The steam table's Copy has no command twin
+  (`reflux water` has no `--csv`; deferred.md).
 
 ### 10. Plots
 

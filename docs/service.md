@@ -355,14 +355,17 @@ have a direction.
 ## Runs
 
 The runs go to one worker thread, in the order asked; each answers
-`{"report", "tables"}`. `report` is the command line's `--json` for the same
+`{"report", "tables", "csv"}`. `report` is the command line's `--json` for the same
 file, as one line (the whitespace outside its strings dropped), so the
 application and a script see the same bytes: [report-format.md](report-format.md)
 documents each. `tables` are what the application shows, each
 `{"name", "label", "columns": [{"name", "unit"}], "rows": [{"label",
 "values"}]}`: a table of streams, points or states, `label` naming what a
 row is, each column's values in its unit in the session's set (a quantity
-with no unit in the set stays SI).
+with no unit in the set stays SI). `csv` is the command's `--csv` for the
+same run, as text, byte for byte (the application's copy and export), or
+null where the command writes none: a failed solve, and the runs whose
+command has no `--csv`.
 
 A run on a document takes `{"textDocument": {"uri"}}` and uses the model its
 text last loaded to; one that doesn't load is refused (RequestFailed, with
@@ -372,7 +375,11 @@ optimisations or fits; a file with only one needs none.
 ### `reflux/solve`
 
 `{"textDocument"}` → `reflux solve FILE --json`'s report, solved or failed,
-and the stream table and component flows.
+and, solved, its tables: `streams` (T, P, vapour fraction, the flows, H, S,
+V), `component flows`, `mass flows`, `mole fractions` and `mass fractions`,
+and for each phase any stream has (`vapour`, `liquid`, `liquid2`) its share,
+H, S, V, viscosity, thermal conductivity and surface tension, and its
+`… mole fractions`, null in a stream without it.
 
 ### `reflux/study`
 
@@ -383,12 +390,17 @@ bytes; 1 by default).
 ### `reflux/optimize`
 
 `{"textDocument", "name", "workers"}` → `reflux optimize FILE NAME --json`'s
-report.
+report, and its tables: `inputs` (lower, upper, start and optimum, an input
+a column), `objective` at the optimum, `constraints` (each one's two sides)
+and `iterations`.
 
 ### `reflux/fit`
 
 `{"textDocument", "name"}`, a fit file → `reflux fit FILE [NAME] --json`'s
-report. Not cancellable once begun.
+report, and its tables: `parameters` (start, value, standard error, lower
+and upper, a parameter a column in its unit) and `residuals` (each
+measurement's measured and model values and weighted residual, as the
+report has them). Not cancellable once begun.
 
 ### `reflux/envelope`
 

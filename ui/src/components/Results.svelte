@@ -1,27 +1,63 @@
 <script lang="ts">
-  // The results' tabs: Streams, Messages, Convergence, Plots. Step 9 makes the
-  // stream table choosable, copyable and exportable; here it shows the
-  // service's table, streams across and properties down, stale when the text
-  // has changed since.
+  // The results' tabs: Streams, Messages, Convergence, Plots (step 9). The
+  // stream table shows the groups and streams chosen, in the session's units;
+  // Copy and Export give the solve's own --csv (criterion 7): Copy the
+  // streams shown, as tab-separated cells, Export the whole file. A result
+  // older than the text is greyed, never hidden.
   import type { App, ResultsTab } from '../app.svelte';
-  import { displayUnit, formatFraction, formatNumber, scientific } from '../lib/format';
+  import { displayUnit, formatFraction, formatNumber, noValue, scientific } from '../lib/format';
+  import { csvName, csvRows, iterated, largest, streamGroups, streamTable, tsv } from '../lib/runs';
   import Mark from './Mark.svelte';
   import Icon from './Icon.svelte';
   let { app }: { app: App } = $props();
 
   const problems = $derived(app.problems);
-  const solved = $derived(app.solved && app.solved.uri === app.current?.uri ? app.solved : null);
-  const stale = $derived(!!app.current?.solve?.stale);
-  const table = $derived(solved?.tables.find((t) => t.name === 'streams') ?? solved?.tables[0] ?? null);
+  const doc = $derived(app.current);
+  const solved = $derived(app.solved && app.solved.uri === doc?.uri ? app.solved : null);
+  const stale = $derived(!!solved && !!doc && solved.version !== doc.version);
+  const groups = $derived(solved ? streamGroups(solved.tables) : []);
+  const chosen = $derived(doc ? (app.shownStreams[doc.uri] ?? []) : []);
+  const view = $derived(
+    solved ? streamTable(solved.tables, app.settings.streamGroups, chosen.length ? chosen : null) : null,
+  );
+  // A group's heading only where there's more than one.
+  const headed = $derived(!!view && new Set(view.rows.map((r) => r.group)).size > 1);
+  const allStreams = $derived(solved?.tables.find((t) => t.name === 'streams')?.rows.map((r) => r.label) ?? []);
+  const blocks = $derived(solved ? iterated(solved.blocks) : []);
+  let choosing = $state(false);
+
   const tabs: { id: ResultsTab; label: string }[] = [
     { id: 'streams', label: 'Streams' },
     { id: 'messages', label: 'Messages' },
     { id: 'convergence', label: 'Convergence' },
     { id: 'plots', label: 'Plots' },
   ];
-  const cell = (v: number | string | null, column: string) =>
-    typeof v === 'string' ? v : /fraction/i.test(column) ? formatFraction(v) : formatNumber(v, app.settings.figures);
+  const cell = (v: number | string | null, fraction: boolean) =>
+    typeof v === 'string' ? v : fraction ? formatFraction(v) : formatNumber(v, app.settings.figures);
   const markOf = (s: string) => (s === 'error' ? 'error' : s === 'warning' ? 'warning' : 'complete');
+
+  function toggleGroup(id: string) {
+    const now = app.settings.streamGroups;
+    app.settings.streamGroups = now.includes(id) ? now.filter((g) => g !== id) : [...now, id];
+    app.save();
+  }
+  function toggleStream(name: string) {
+    if (!doc) return;
+    const was = chosen.length ? chosen : allStreams;
+    const now = was.includes(name) ? was.filter((s) => s !== name) : [...was, name];
+    // Every stream chosen is none chosen: the table follows the solve's streams.
+    app.shownStreams = {
+      ...app.shownStreams,
+      [doc.uri]: now.length === allStreams.length ? [] : allStreams.filter((s) => now.includes(s)),
+    };
+  }
+  const copy = () => {
+    if (solved?.csv) void app.copy(tsv(csvRows(solved.csv, chosen.length ? chosen : null)));
+  };
+  const exportCsv = () => {
+    if (solved?.csv && doc) void app.exportCsv(solved.csv, csvName(doc.path ?? doc.name, 'streams'));
+  };
+  const residual = (x: number | undefined) => (x === undefined || !Number.isFinite(x) ? noValue : scientific(x, 2));
 </script>
 
 <section class="results" aria-label="Results">
@@ -53,29 +89,75 @@
       <Icon name="chevrons-down" />
     </button>
   </div>
-  <div class="body" class:stale={stale && app.results === 'streams'}>
+  {#if app.results === 'streams' && view && view.streams.length}
+    <div class="bar" role="toolbar" aria-label="The stream table">
+      <span class="secondary">Show</span>
+      {#each groups as g (g.id)}
+        <button
+          class="toggle"
+          class:on={app.settings.streamGroups.includes(g.id)}
+          aria-pressed={app.settings.streamGroups.includes(g.id)}
+          onclick={() => toggleGroup(g.id)}
+        >
+          {g.label}
+        </button>
+      {/each}
+      <span class="sep"></span>
+      <button class="toggle" class:on={choosing} aria-expanded={choosing} onclick={() => (choosing = !choosing)}>
+        Streams: {chosen.length ? `${view.streams.length} of ${allStreams.length}` : 'all'}
+      </button>
+      <span class="grow"></span>
+      <button disabled={!solved?.csv} title="The streams shown, every value as the report has it" onclick={copy}>
+        Copy
+      </button>
+      <button disabled={!solved?.csv} title="The solve's CSV, as reflux solve --csv writes it" onclick={exportCsv}>
+        Export CSV…
+      </button>
+    </div>
+    {#if choosing}
+      <div class="choose" role="group" aria-label="Streams shown">
+        {#each allStreams as s (s)}
+          <label>
+            <input
+              type="checkbox"
+              checked={chosen.length === 0 || chosen.includes(s)}
+              onchange={() => toggleStream(s)}
+            />{s}
+          </label>
+        {/each}
+      </div>
+    {/if}
+  {/if}
+  <div class="body" class:stale={stale && app.results !== 'messages'}>
     {#if app.results === 'streams'}
-      {#if table}
-        <table>
+      {#if view && view.streams.length}
+        <table aria-label="Streams">
           <thead>
             <tr>
               <th class="name">
-                {table.label}{#if stale}<span class="secondary"> · stale</span>{/if}
+                stream{#if stale}<span class="secondary">&nbsp;· stale</span>{/if}
               </th><th class="unit"></th>
-              {#each table.rows as r (r.label)}<th class="num">{r.label}</th>{/each}
+              {#each view.streams as s (s)}<th class="num">{s}</th>{/each}
             </tr>
           </thead>
           <tbody>
-            {#each table.columns as c, j (c.name)}
+            {#each view.rows as r, i (r.group + r.name + i)}
+              {#if headed && (i === 0 || view.rows[i - 1]?.group !== r.group)}
+                <tr class="group"><th class="name" colspan={view.streams.length + 2}>{r.group}</th></tr>
+              {/if}
               <tr>
-                <td class="name">{c.name}</td><td class="unit secondary">
-                  {c.unit === '1' ? '' : displayUnit(c.unit)}
+                <td class="name">{r.name}</td><td class="unit secondary">
+                  {r.unit === '1' || r.unit === '' ? '' : displayUnit(r.unit)}
                 </td>
-                {#each table.rows as r (r.label)}<td class="num">{cell(r.values[j] ?? null, c.name)}</td>{/each}
+                {#each r.values as v, j (j)}<td class="num">{cell(v, r.fraction)}</td>{/each}
               </tr>
             {/each}
           </tbody>
         </table>
+      {:else if solved && solved.status !== 'solved'}
+        <p class="secondary">
+          {solved.status === 'cancelled' ? 'Stopped' : 'The solve failed'}{solved.message ? `: ${solved.message}` : '.'}
+        </p>
       {:else}
         <p class="secondary">Not solved yet: Run › Solve (F5).</p>
       {/if}
@@ -86,29 +168,42 @@
             {p.severity === 'error' ? 'Error' : p.severity === 'warning' ? 'Warning' : 'Note'}
           </span>
           <span class="text">{p.message}</span>
-          {#if p.unit}<span class="secondary">{p.unit}</span>{/if}
+          {#if p.unit}<span class="link">{p.unit}</span>{/if}
           {#if p.line !== null}<span class="link">{app.doc(p.uri)?.name}:{p.line + 1}</span>{/if}
         </button>
       {:else}
         <p class="secondary">No problems.</p>
       {/each}
     {:else if app.results === 'convergence'}
-      {#if solved?.history.length}
-        <table>
+      {#each blocks as b (b.block)}
+        <h4>
+          Block {b.block + 1}{#if b.units.length}<span class="secondary">
+              : {b.units.join(', ')}
+            </span>{/if}{#if !b.ended}<span class="secondary">&nbsp;· not converged</span>{/if}
+        </h4>
+        <table aria-label="Block {b.block + 1}'s passes">
           <thead>
-            <tr><th class="num">Block</th><th class="num">Pass</th><th class="num">Largest residual</th></tr>
+            <tr>
+              <th class="num">Pass</th>
+              {#each b.tears as t (t)}<th class="num">{t}</th>{/each}
+              {#each b.specs as t (t)}<th class="num">{t}</th>{/each}
+              <th class="num">Largest</th>
+            </tr>
           </thead>
           <tbody>
-            {#each solved.history as h, i (i)}<tr>
-                <td class="num">{h.block + 1}</td><td class="num">{h.number}</td><td class="num">
-                  {scientific(h.residual, 2)}
-                </td>
+            {#each b.passes as p, i (i)}<tr>
+                <td class="num">{p.number}</td>
+                {#each b.tears as _, k (k)}<td class="num">{residual(p.tears[k])}</td>{/each}
+                {#each b.specs as _, k (k)}<td class="num">{residual(p.specs[k])}</td>{/each}
+                <td class="num">{residual(largest(p))}</td>
               </tr>{/each}
           </tbody>
         </table>
       {:else}
-        <p class="secondary">No loops solved yet.</p>
-      {/if}
+        <p class="secondary">
+          {solved ? 'No recycle or spec to converge: every unit solved in order.' : 'No loops solved yet.'}
+        </p>
+      {/each}
     {:else}
       <p class="secondary">No plots yet.</p>
     {/if}
@@ -162,6 +257,41 @@
     border-radius: 0;
     flex: none;
   }
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: var(--s1);
+    flex: none;
+    height: var(--tab);
+    padding: 0 var(--s2);
+    border-bottom: var(--line) solid var(--rule);
+  }
+  .bar > .secondary {
+    padding-right: var(--s1);
+  }
+  .toggle.on {
+    background: var(--bg-sunken);
+    border-color: var(--rule-strong);
+  }
+  .sep {
+    width: var(--line);
+    align-self: stretch;
+    margin: var(--s1) var(--s1);
+    background: var(--rule);
+  }
+  .choose {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s1) var(--s3);
+    flex: none;
+    padding: var(--s1) var(--s2);
+    border-bottom: var(--line) solid var(--rule);
+  }
+  .choose label {
+    display: flex;
+    align-items: center;
+    gap: var(--s1);
+  }
   .body {
     flex: 1;
     overflow: auto;
@@ -179,11 +309,20 @@
     border-bottom: var(--line) solid var(--rule);
     white-space: nowrap;
   }
-  th {
+  thead th {
     position: sticky;
     top: 0;
     background: var(--bg-chrome);
     font-weight: 500;
+  }
+  tr.group th {
+    text-align: left;
+    font-size: var(--text-xs);
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-2);
+    background: var(--bg-sunken);
   }
   .name {
     text-align: left;
@@ -197,6 +336,12 @@
   .num {
     text-align: right;
     min-width: calc(var(--s6) * 4);
+  }
+  h4 {
+    margin: 0;
+    padding: var(--s2) var(--s2) var(--s1);
+    font-size: var(--text-sm);
+    font-weight: 600;
   }
   p {
     margin: 0;

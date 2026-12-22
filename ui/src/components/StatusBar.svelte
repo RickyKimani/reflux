@@ -1,9 +1,11 @@
 <script lang="ts">
-  // The status bar: the state and its time, the solver and its passes, the
+  // The status bar: a run under way (what, how far, a bar for points, Stop),
+  // or the state and its time, the solver and its passes, the
   // balance, the basis, the service's state when it isn't ready, Auto-solve,
   // the unit set and the theme.
   import type { App } from '../app.svelte';
   import { counted, formatDuration, scientific } from '../lib/format';
+  import { fractionDone, progressText } from '../lib/runs';
   import { componentCount } from '../lib/tree';
   import Mark from './Mark.svelte';
   import Icon from './Icon.svelte';
@@ -11,7 +13,8 @@
   let { app }: { app: App } = $props();
 
   const solved = $derived(app.solved && app.solved.uri === app.current?.uri ? app.solved : null);
-  const stale = $derived(!!app.current?.solve?.stale);
+  const stale = $derived(!!solved && !!app.current && solved.version !== app.current.version);
+  const done = $derived(app.run ? fractionDone(app.run) : null);
   const unitSet = $derived(setNamed(app.settings.units, app.settings.unitSets).label);
   const tree = $derived(app.tree());
   const units = $derived(
@@ -26,7 +29,16 @@
 
 <footer class="status">
   {#if app.run}
-    <span class="item">Solving{app.run.passes ? `, pass ${app.run.passes}` : ''}…</span>
+    <span class="item" role="status">{progressText(app.run)}</span>
+    {#if done !== null}<span
+        class="bar"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(done * 100)}
+      >
+        <span class="fill" style:width="{done * 100}%"></span>
+      </span>{/if}
     <button class="stop" onclick={() => app.stop()}>Stop</button>
   {:else if solved}
     <span class="item">
@@ -105,6 +117,17 @@
     height: calc(var(--status) - var(--s1));
     border-color: var(--rule-strong);
     font-size: var(--text-xs);
+  }
+  .bar {
+    width: calc(var(--s6) * 5);
+    height: var(--s1);
+    background: var(--rule);
+    overflow: hidden;
+  }
+  .fill {
+    display: block;
+    height: 100%;
+    background: var(--accent);
   }
   .warn {
     color: var(--warn);

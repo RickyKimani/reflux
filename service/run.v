@@ -355,10 +355,16 @@ fn numbers_json(a []f64) string {
 	return '[' + a.map(json_number(it)).join(',') + ']'
 }
 
-// answered is a run's answer: its report, the command's own JSON, and its
-// tables in the unit set.
-fn answered(id string, report string, tables []string) string {
-	return result(id, '{"report":${compact(report)},"tables":[${tables.join(',')}]}')
+// answered is a run's answer: its report, the command's own JSON; its
+// tables in the unit set; and its CSV, the command's --csv, or null where
+// the command writes none.
+fn answered(id string, report string, tables []string, csv ?string) string {
+	return result(id, answer_body(report, tables, csv))
+}
+
+fn answer_body(report string, tables []string, csv ?string) string {
+	c := if text := csv { str_json(text) } else { 'null' }
+	return '{"report":${compact(report)},"tables":[${tables.join(',')}],"csv":${c}}'
 }
 
 // compact is a JSON text without the whitespace outside its strings: a
@@ -388,12 +394,8 @@ pub fn compact(json string) string {
 
 // cancelled_answer is a cancelled run's answer: LSP's RequestCancelled,
 // with what the run had done as its data, where it has a report.
-fn cancelled_answer(id string, reason string, report string, tables []string) string {
-	data := if report == '' {
-		''
-	} else {
-		',"data":{"report":${compact(report)},"tables":[${tables.join(',')}]}'
-	}
+fn cancelled_answer(id string, reason string, report string, tables []string, csv ?string) string {
+	data := if report == '' { '' } else { ',"data":${answer_body(report, tables, csv)}' }
 	return '{"jsonrpc":"2.0","id":${id},"error":{"code":${request_cancelled},"message":${str_json(reason)}${data}}}'
 }
 
@@ -405,7 +407,7 @@ fn run_job(j &Job, mut out Sink, tools Tools) string {
 		flag: j.flag
 	}
 	if prog.stop() {
-		return cancelled_answer(j.id, 'cancelled before it began', '', [])
+		return cancelled_answer(j.id, 'cancelled before it began', '', [], none)
 	}
 	return match j.method {
 		'reflux/solve' { run_solve(j, mut prog) }
@@ -429,15 +431,16 @@ fn run_solve(j &Job, mut prog Progress) string {
 			file: j.file
 		}
 		if err is flowsheet.FlowsheetError && err.kind == .cancelled {
-			return cancelled_answer(j.id, err.reason, r.json(), [])
+			return cancelled_answer(j.id, err.reason, r.json(), [], none)
 		}
-		return answered(j.id, r.json(), [])
+		// A failed solve writes no CSV: the command takes away its file.
+		return answered(j.id, r.json(), [], none)
 	}
 	r := flowsheet.Report{
 		...l.report(sol)
 		file: j.file
 	}
-	return answered(j.id, r.json(), stream_tables(r, j.units))
+	return answered(j.id, r.json(), stream_tables(r, j.units), r.csv())
 }
 
 fn run_study(j &Job, mut prog Progress) string {
@@ -451,9 +454,9 @@ fn run_study(j &Job, mut prog Progress) string {
 	if res.cancelled {
 		n := res.points.filter(it.cancelled).len
 		return cancelled_answer(j.id, 'cancelled, ${n} of ${res.points.len} points not solved',
-			r.json(), tables)
+			r.json(), tables, r.csv())
 	}
-	return answered(j.id, r.json(), tables)
+	return answered(j.id, r.json(), tables, r.csv())
 }
 
 fn run_optimize(j &Job, mut prog Progress) string {
@@ -464,16 +467,17 @@ fn run_optimize(j &Job, mut prog Progress) string {
 	}
 	o := study.optimize(l, plan, workers: j.workers, watch: prog)
 	r := o.report(j.file, l.specs.map(it.name))
+	tables := optimize_tables(r, j.units)
 	if o.cancelled {
-		return cancelled_answer(j.id, 'cancelled', r.json(), [])
+		return cancelled_answer(j.id, 'cancelled', r.json(), tables, r.csv())
 	}
-	return answered(j.id, r.json(), [])
+	return answered(j.id, r.json(), tables, r.csv())
 }
 
 fn run_fit(j &Job, mut _ Progress) string {
 	fits := flowsheet.load_fits_text(j.text, db: j.db, dir: j.dir) or {
 		r := fit.load_failure(j.file, err)
-		return answered(j.id, r.json(), [])
+		return answered(j.id, r.json(), [], none)
 	}
 	fit_names := fits.fits.map(it.name)
 	name := pick_run('fit', fit_names, if j.name == '' {
@@ -484,43 +488,44 @@ fn run_fit(j &Job, mut _ Progress) string {
 		})
 	}) or { return error_response(j.id, invalid_params, err.msg()) }
 	fitted := fit.run(fits, fits.fits[fit_names.index(name)])
-	return answered(j.id, fitted.report(j.file, fits).json(), [])
+	r := fitted.report(j.file, fits)
+	return answered(j.id, r.json(), fit_tables(r, j.units), r.csv())
 }
 
 fn run_envelope(j &Job, tools Tools, mut prog Progress) string {
 	l := j.loaded or { return error_response(j.id, internal_error, 'no flowsheet') }
 	report := tools.envelope(l, j.file, j.args[0] or { '' }, prog) or {
 		if prog.stop() {
-			return cancelled_answer(j.id, 'cancelled', '', [])
+			return cancelled_answer(j.id, 'cancelled', '', [], none)
 		}
 		return error_response(j.id, request_failed, err.msg())
 	}
-	return answered(j.id, report, envelope_tables(report, j.units))
+	return answered(j.id, report, envelope_tables(report, j.units), none)
 }
 
 fn run_binary(j &Job, tools Tools, mut prog Progress) string {
 	l := j.loaded or { return error_response(j.id, internal_error, 'no flowsheet') }
 	report := tools.binary(l, j.file, j.args[0], j.args[1], j.args[2], prog) or {
 		if prog.stop() {
-			return cancelled_answer(j.id, 'cancelled', '', [])
+			return cancelled_answer(j.id, 'cancelled', '', [], none)
 		}
 		return error_response(j.id, request_failed, err.msg())
 	}
-	return answered(j.id, report, binary_tables(report, j.units))
+	return answered(j.id, report, binary_tables(report, j.units), none)
 }
 
 fn run_water(j &Job, tools Tools) string {
 	report := tools.water(j.args[0], j.args[1], j.args[2] == 'true') or {
 		return error_response(j.id, request_failed, err.msg())
 	}
-	return answered(j.id, report, water_tables(report, j.units))
+	return answered(j.id, report, water_tables(report, j.units), none)
 }
 
 fn run_kinetics(j &Job, tools Tools) string {
 	report := tools.kinetics(j.text, j.file, j.args) or {
 		return error_response(j.id, request_failed, err.msg())
 	}
-	return answered(j.id, report, [])
+	return answered(j.id, report, [], none)
 }
 
 // run_rates is each rate as reflux reads it, and at a state its factors:
@@ -529,7 +534,7 @@ fn run_rates(j &Job, tools Tools) string {
 	report := tools.rates(j.text, j.file, j.args) or {
 		return error_response(j.id, request_failed, err.msg())
 	}
-	return answered(j.id, report, [])
+	return answered(j.id, report, [], none)
 }
 
 // Tables (D12): each a run's numbers in the session's unit set, a row a

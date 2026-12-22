@@ -625,11 +625,15 @@ ui/                 the application (M14), Svelte 5 and TypeScript in Tauri 2:
                     unit sets, the grammar and code colours (code.ts), text edits
                     (edits.ts), the basis editors' edits and tables (basis.ts),
                     a reaction's equation, table, type and uses (reaction.ts),
-                    the start page's recent flowsheets (recent.ts);
+                    the start page's recent flowsheets (recent.ts), runs and
+                    their results: convergence, progress, Auto-solve's rule,
+                    the stream table, the clipboard's CSV cells (runs.ts);
                     editor/, Monaco and its features over the service;
                     components/, the documents among them: the text, the
                     Simulation tab (Components, Models, Reactions, Units of
-                    measure), the start page; tokens.css, the design
+                    measure), the start page, a study's, optimisation's or
+                    fit's run (RunDoc), the steam table (WaterDoc), and the
+                    results pane (Results); tokens.css, the design
                     system's tokens);
                     src-tauri/ (Tauri's template, the sidecar reflux serve);
                     tools/ (bridge.ts, the shell for a browser; sidecar.mjs;

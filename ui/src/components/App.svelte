@@ -101,6 +101,8 @@
 <style>
   .window {
     display: grid;
+    /* One column no wider than the window: a wide table scrolls in its pane. */
+    grid-template-columns: minmax(0, 1fr);
     height: 100vh;
     width: 100vw;
   }

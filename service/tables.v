@@ -1,5 +1,6 @@
 module service
 
+import fit
 import flowsheet
 import json2
 import math
@@ -36,23 +37,111 @@ fn col(name string, si string) Column {
 	}
 }
 
-// stream_tables are a solve's streams, and each one's component flows.
+// stream_tables are a solve's streams: their state, each compound's flows
+// and fractions, and each phase any stream has, its share, properties and
+// composition (null in a stream without it).
 fn stream_tables(r flowsheet.Report, set UnitSet) []string {
 	cols := [col('T', 'K'), col('P', 'Pa'), Column{
 		name: 'vapour fraction'
 	}, col('molar flow', 'mol/s'), col('mass flow', 'kg/s'), col('volume flow', 'm3/s'),
 		col('H', 'J/mol'), col('S', 'J/(mol K)'), col('V', 'm3/mol')]
 	mut rows := [][]f64{}
-	mut flows := [][]f64{}
 	for s in r.streams {
 		rows << [s.t, s.p, s.vapour_fraction, s.molar_flow, s.mass_flow, s.volume_flow, s.h, s.s,
 			s.v]
-		flows << s.molar_flows
 	}
 	labels := r.streams.map(it.name)
-	flow_cols := r.components.map(col(it.name, 'mol/s'))
-	return [table_json('streams', 'stream', cols, labels, rows, set),
-		table_json('component flows', 'stream', flow_cols, labels, flows, set)]
+	compounds := r.components.map(it.name)
+	mut out := [table_json('streams', 'stream', cols, labels, rows, set)]
+	out << table_json('component flows', 'stream', compounds.map(col(it, 'mol/s')), labels,
+		r.streams.map(it.molar_flows), set)
+	out << table_json('mass flows', 'stream', compounds.map(col(it, 'kg/s')), labels,
+		r.streams.map(it.mass_flows), set)
+	out << table_json('mole fractions', 'stream', compounds.map(col(it, '')), labels,
+		r.streams.map(it.mole_fractions), set)
+	out << table_json('mass fractions', 'stream', compounds.map(col(it, '')), labels,
+		r.streams.map(it.mass_fractions), set)
+	phase_cols := [col('fraction', ''), col('H', 'J/mol'), col('S', 'J/(mol K)'), col('V', 'm3/mol'),
+		col('viscosity', 'Pa s'), col('thermal conductivity', 'W/(m K)'),
+		col('surface tension', 'N/m')]
+	for phase in ['vapour', 'liquid', 'liquid2'] {
+		if !r.streams.any(phase in phases_of(it)) {
+			continue
+		}
+		mut props := [][]f64{}
+		mut fractions := [][]f64{}
+		for s in r.streams {
+			k := phases_of(s).index(phase)
+			if k < 0 {
+				props << []f64{len: phase_cols.len, init: math.nan()}
+				fractions << []f64{len: compounds.len, init: math.nan()}
+				continue
+			}
+			q := s.phases[k]
+			props << [q.fraction, q.h, q.s, q.v, q.viscosity or { math.nan() }, q.thermal_conductivity or {
+				math.nan()
+			}, q.surface_tension or { math.nan() }]
+			fractions << q.mole_fractions
+		}
+		out << table_json(phase, 'stream', phase_cols, labels, props, set)
+		out << table_json('${phase} mole fractions', 'stream', compounds.map(col(it, '')), labels,
+			fractions, set)
+	}
+	return out
+}
+
+fn phases_of(s flowsheet.StreamReport) []string {
+	return s.phases.map(it.phase)
+}
+
+// optimize_tables are an optimisation's inputs (their bounds, start and
+// value at the optimum), its objective there, each constraint's two sides,
+// and its iterates: each a column, in its unit.
+fn optimize_tables(r study.OptimizeReport, set UnitSet) []string {
+	inputs := r.inputs.map(col(it.key, it.unit))
+	bounds := [r.inputs.map(it.lower), r.inputs.map(it.upper), r.inputs.map(it.start),
+		r.inputs.map(it.value)]
+	objective := col(r.objective.expression, r.objective.unit)
+	value := r.objective.value or { math.nan() }
+	mut iterates := [][]f64{}
+	for step in r.iterations {
+		mut row := step.inputs.clone()
+		row << [step.objective, step.violation, step.stationarity, step.step]
+		iterates << row
+	}
+	mut iterate_cols := inputs.clone()
+	iterate_cols << [objective, col('violation', ''), col('stationarity', ''), col('step', '')]
+	return [
+		table_json('inputs', 'input', inputs, ['lower', 'upper', 'start', 'optimum'], bounds,
+			set),
+		table_json('objective', 'objective', [objective], ['optimum'], [[value]], set),
+		table_json('constraints', 'side', r.constraints.map(col(it.equation, it.unit)), ['lhs',
+			'rhs'], [r.constraints.map(it.lhs or { math.nan() }),
+			r.constraints.map(it.rhs or { math.nan() })], set),
+		table_json('iterations', 'iteration', iterate_cols, []string{len: iterates.len, init: index.str()},
+			iterates, set),
+	]
+}
+
+// fit_tables are a fit's parameters (start, value, standard error and 95%
+// interval, a parameter a column in its unit) and its residuals, measured
+// against the model as the report has them.
+fn fit_tables(r fit.Report, set UnitSet) []string {
+	if r.parameters.len == 0 {
+		return []
+	}
+	ps := r.parameters
+	cols := ps.map(col(it.name, it.unit))
+	rows := [ps.map(it.start), ps.map(it.value or { math.nan() }),
+		ps.map(it.standard_error or { math.nan() }), ps.map(it.lower or { math.nan() }),
+		ps.map(it.upper or { math.nan() })]
+	labels := ['start', 'value', 'standard error', 'lower', 'upper']
+	residuals := r.residuals.map([it.measured, it.model, it.weighted])
+	return [
+		table_json('parameters', '', cols, labels, rows, set),
+		table_json('residuals', 'measurement', [col('measured', ''), col('model', ''),
+			col('weighted', '')], r.residuals.map('${it.row} ${it.column}'), residuals, set),
+	]
 }
 
 // study_table is a study's points: each input's value, then each output's.
@@ -111,14 +200,19 @@ fn binary_tables(report string, set UnitSet) []string {
 	return out
 }
 
-// water_tables are a steam table's state: T and P, and per kg h and ρ.
+// water_tables are a steam table's state: T and P, then per kg each
+// property the report gives, null where it has none (μ and λ beyond IAPWS's
+// range).
 fn water_tables(report string, set UnitSet) []string {
 	doc := json2.decode[json2.Any](report) or { return [] }
 	per_kg := field(doc, 'per_kg') or { json2.Any(map[string]json2.Any{}) }
-	cols := [col('T', 'K'), col('P', 'Pa'), col('h', 'J/kg'), col('s', 'J/(kg K)'),
-		col('rho', 'kg/m3')]
-	row := [number_at(doc, 'T'), number_at(doc, 'P'), number_at(per_kg, 'h'), number_at(per_kg, 's'),
-		number_at(per_kg, 'rho')]
+	cols := [col('T', 'K'), col('P', 'Pa'), col('rho', 'kg/m3'), col('v', 'm3/kg'), col('h', 'J/kg'),
+		col('s', 'J/(kg K)'), col('u', 'J/kg'), col('cv', 'J/(kg K)'), col('cp', 'J/(kg K)'),
+		col('w', 'm/s'), col('mu', 'Pa s'), col('lambda', 'W/(m K)')]
+	mut row := [number_at(doc, 'T'), number_at(doc, 'P')]
+	for c in cols[2..] {
+		row << number_at(per_kg, c.name)
+	}
 	return [table_json('state', 'state', cols, ['water'], [row], set)]
 }
 

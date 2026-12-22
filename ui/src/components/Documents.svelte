@@ -3,7 +3,7 @@
   // is dragged to another group, a group's document split to the right or moved
   // to a window of its own; each group keeps its own active document.
   import type { App } from '../app.svelte';
-  import { activate, move, pinned, split, type Group, type Tab } from '../lib/area';
+  import { activate, keyOf, move, pinned, split, type Group, type Tab } from '../lib/area';
   import { unsaved } from '../lib/documents';
   import Icon from './Icon.svelte';
   import TextDoc from './TextDoc.svelte';
@@ -11,6 +11,9 @@
   import StartPage from './StartPage.svelte';
   import SettingsDoc from './SettingsDoc.svelte';
   import UnitsDoc from './UnitsDoc.svelte';
+  import RunDoc from './RunDoc.svelte';
+  import WaterDoc from './WaterDoc.svelte';
+  import { runTitle } from '../lib/runs';
   let { app }: { app: App } = $props();
 
   const titles: Record<string, string> = {
@@ -18,11 +21,14 @@
     settings: 'Settings',
     units: 'Units of measure',
     diagram: 'Diagram',
+    water: 'Steam table',
   };
   const title = (t: Tab) => {
     const name = t.uri ? (app.doc(t.uri)?.name ?? t.uri) : '';
     // One flowsheet open: its Simulation tab needs no name.
     if (t.kind === 'simulation') return app.docs.length > 1 ? `Simulation — ${name}` : 'Simulation';
+    if ((t.kind === 'study' || t.kind === 'optimize' || t.kind === 'fit') && t.name !== undefined)
+      return app.docs.length > 1 ? `${runTitle(t.kind, t.name)} — ${name}` : runTitle(t.kind, t.name);
     return t.uri ? name : (titles[t.kind] ?? t.kind);
   };
   const dirty = (t: Tab) => {
@@ -117,6 +123,9 @@
         {:else if t?.kind === 'start'}<StartPage {app} />
         {:else if t?.kind === 'settings'}<SettingsDoc {app} />
         {:else if t?.kind === 'units'}<UnitsDoc {app} />
+        {:else if t?.kind === 'water'}<WaterDoc {app} />
+        {:else if (t?.kind === 'study' || t?.kind === 'optimize' || t?.kind === 'fit') && t.uri && t.name !== undefined}
+          {#key keyOf(t)}<RunDoc {app} kind={t.kind} uri={t.uri} name={t.name} />{/key}
         {/if}
       </div>
     </section>

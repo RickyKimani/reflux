@@ -115,6 +115,19 @@ Items marked "the owner's" wait for his decision.
   list before the first. The Reactions section was found doing so and now
   waits for its values to reach the text's version (`valuesAt`). To check
   in step 9 or 15, and do the same if so.
+- **Models' "Fit…"** (M14's D17, promised to step 9 by step 8): not
+  built. A fit lives in a fit file of its own (M8: a flowsheet can't hold
+  `[fit.NAME]`) and needs measured points (a CSV of bubble points for a
+  kᵢⱼ). How the application makes one is the owner's to decide: a fit
+  file written beside the flowsheet from its compounds, model and the
+  pairs chosen, the data file asked for, run as step 9's fits are and its
+  values set back as `[[model.pairs]]`; or a flowsheet allowed to hold
+  its fits. Step 9 runs and shows any fit file's fits.
+- **The steam table's Copy has no command twin** (M14 step 9): `reflux
+  water` has no `--csv`, so it copies the state's values as shown (the
+  session's units, every digit), not a command's text as the stream
+  table's and a run's Copy do. A `--csv` for `reflux water` would give
+  it one.
 - **A hover on a unit's `type` says only "a choice"** (M14 step 8): the
   service's hover gives a key's choices from its `Read`'s words, and a
   unit's type has none, since the makers are `main`'s and the service only

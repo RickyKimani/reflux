@@ -68,6 +68,12 @@ is:
    flowsheet that solves under a second) every valid edit solves again,
    cancelling the run before it; the status bar says how long it took. A
    result that's out of date is shown greyed as stale, never hidden.
+   (Built in step 9: an edit solves once the service has checked it and
+   found no error, 120 ms after its diagnostics so a burst of keys solves
+   once; a solve of older text is stopped for it; a flowsheet whose last
+   solve took a second or more waits for F5. Opening a file doesn't
+   solve it, and a study, optimisation or fit under way is never stopped
+   for a solve.)
 3. **Every number explains itself.** Hover any value: its number, unit,
    and where it came from: a component file's line, a bank's pair and
    reference, a paper's table, IAPWS, a conversion from what you typed. A
@@ -200,7 +206,18 @@ are open together.
   of their own (a second monitor): first, pinned and never closed while
   its flowsheet is open, the flowsheet's **Simulation** (the basis,
   below); then the diagram, the text, a unit's own editor, each plot, a
-  study's results. Ctrl+W leaves Simulation open. A document has its own
+  study's results. Ctrl+W leaves Simulation open.
+  - *A study, optimisation or fit* (step 9) opens from its row in the
+    tree as a document of its own, "Study temperature": Run (Ctrl+F5) or
+    Stop, what its last run did and how long it took ("50 points: 48
+    solved, 2 with no value"), its tables in the session's units (a
+    study's points, each with its status and why on hover; an
+    optimisation's inputs, objective, constraints and iterations; a fit's
+    parameters with their errors and intervals, its residuals and the
+    constants as the file writes them, to copy), Copy and Export CSV…
+    (the command's own `--csv`), and Show in text.
+  - *Tools › Steam table:* water at two of T, P, h, s, x and ρ, each typed
+    with its unit, by IAPWS-95 or IF97, as `reflux water` gives it. A document has its own
   toolbar: the diagram's holds the grid, snap, align, distribute,
   auto-layout and zoom.
 - **The diagram's palette** on its left edge, 40 px: every unit type's
@@ -210,15 +227,25 @@ are open together.
 - **Right, the inspector** (288 px): the selection's specification
   (editable), connections, results (read-only, on a sunken ground), and
   "Open" for its full editor.
-- **Bottom, results** (tabs): Streams (choose streams and properties, pin
-  them), Messages (with F8 and Shift+F8), Convergence (each tear's
-  residual by pass), Plots (this flowsheet's plots, and a small preview
+- **Bottom, results** (tabs): Streams (a quantity a row, the streams
+  across; groups chosen by toggles and kept between sessions: State,
+  Molar flows, Mass flows, Mole fractions, Mass fractions, and each phase
+  any stream has, its share, H, S, V, transport and composition, a dash
+  in a stream without it; the streams chosen, all by default; Copy, the
+  streams shown as the solve's CSV cells, tab-separated for a
+  spreadsheet; Export CSV…, `reflux solve --csv`'s file byte for byte),
+  Messages (with F8 and Shift+F8), Convergence (each block that iterated,
+  its units named, a pass a row and a column for each tear and spec by
+  name, the largest last), Plots (this flowsheet's plots, and a small preview
   of the selection's own: a column's or a PFR's profile; open one to read
   it). Hidden and brought back by Ctrl+J (as in VS Code) or the double
   chevron at its tabs' right; hidden, the status bar has "Results" to
   bring it back. Its height and whether it shows are kept.
 - **Status bar:** the state and its time (Solved in 21 ms), the solver
-  and its passes, the balance, the unit set, the theme.
+  and its passes, the balance, the unit set, the theme; while a run is
+  under way, what runs and how far ("Running temperature, 12 of 50
+  points…", "Solving, pass 3…"), a bar where the points are counted, and
+  Stop.
 
 ## Navigation
 
@@ -417,8 +444,9 @@ the status line. Export as SVG, PNG and CSV.
 
 ## Motion and feedback
 
-- No animation. A long run shows a determinate progress bar (passes,
-  points) in the status bar, with Stop beside it.
+- No animation. A run shows how far it is in the status bar, with Stop
+  beside it: a determinate bar for a study's points; a solve's passes
+  counted (how many it will take isn't known).
 - A result that's out of date (the text changed since the solve) is shown
   greyed with "stale" in its header, never hidden.
 - Errors stay in Messages and at their line until fixed.

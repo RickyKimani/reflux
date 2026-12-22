@@ -34,6 +34,9 @@ import { summaryOf, type Summary } from './lib/recent';
 import { baseName, uriOf, untitledUri } from './lib/uri';
 import { shortcutOf, belongsToText, type KeyLike } from './lib/keys';
 import type { Shell } from './shell';
+import { autoSolveDue, heard, type Block, type Progress, type ResultTable, type RunKind } from './lib/runs';
+
+export type { ResultTable } from './lib/runs';
 
 export type ResultsTab = 'streams' | 'messages' | 'convergence' | 'plots';
 
@@ -49,14 +52,6 @@ export interface Command {
   checked?(): boolean;
 }
 
-/** A table the service gives with a run: streams, points, states. */
-export interface ResultTable {
-  name: string;
-  label: string;
-  columns: { name: string; unit: string }[];
-  rows: { label: string; values: (number | string | null)[] }[];
-}
-
 interface Report {
   status: string;
   error: { kind: string; unit: string; message: string; line: number } | null;
@@ -66,15 +61,19 @@ interface Report {
   balance?: { component: number; energy: number };
 }
 
-export interface Run {
+/** A run under way: one at a time, as the service's worker takes them. */
+export interface Run extends Progress {
   uri: string;
+  /** The document's version it runs on. */
+  version: number;
   started: number;
-  passes: number;
   cancel(): void;
 }
 
 export interface Solved {
   uri: string;
+  /** The document's version it solved: older than the text's, it's stale. */
+  version: number;
   ms: number;
   status: 'solved' | 'failed' | 'cancelled';
   message: string;
@@ -82,7 +81,47 @@ export interface Solved {
   passes: number;
   balance: number | null;
   tables: ResultTable[];
-  history: { block: number; number: number; residual: number }[];
+  /** The command's --csv, the clipboard's and export's text: null where it has none. */
+  csv: string | null;
+  blocks: Block[];
+}
+
+/** A study's, optimisation's or fit's last run: its report, tables and CSV, as the service answered. */
+export interface Outcome {
+  uri: string;
+  kind: Exclude<RunKind, 'solve'>;
+  name: string;
+  version: number;
+  ms: number;
+  status: 'done' | 'failed' | 'cancelled';
+  /** Why it failed or stopped, from the service. */
+  message: string;
+  report: Record<string, unknown> | null;
+  tables: ResultTable[];
+  csv: string | null;
+}
+
+/** An outcome's key: its kind, file and name. */
+export const outcomeKey = (kind: string, uri: string, name: string): string => `${kind}:${uri}#${name}`;
+
+interface Answer {
+  report: Report;
+  tables: ResultTable[];
+  csv: string | null;
+}
+
+/** How long after an edit's diagnostics Auto-solve starts: a burst of keystrokes solves once. */
+const autoSolveDelay = 120;
+
+/** A study's or optimisation's workers: the processors, up to eight (any number gives the same bytes). */
+const workers = (): number => Math.max(1, Math.min(8, globalThis.navigator?.hardwareConcurrency || 1));
+
+/** Why a run's report says it failed: its reason, or its error's message. */
+function reasonOf(report: Record<string, unknown> | null): string {
+  if (!report) return '';
+  if (typeof report.reason === 'string' && report.reason) return report.reason;
+  const e = report.error as { message?: unknown } | null | undefined;
+  return typeof e?.message === 'string' ? e.message : '';
 }
 
 /** A record without one of its keys. */
@@ -113,6 +152,10 @@ export class App {
   reveal = $state<{ uri: string; line: number; character: number; seq: number } | null>(null);
   run = $state<Run | null>(null);
   solved = $state<Solved | null>(null);
+  /** Each study's, optimisation's and fit's last run, by outcomeKey. */
+  outcomes = $state<Record<string, Outcome>>({});
+  /** The stream table's streams chosen, by document: none chosen shows them all. */
+  shownStreams = $state<Record<string, string[]>>({});
   version = $state('');
   private lastProblem: Problem | null = null;
   private untitled = 0;
@@ -265,8 +308,21 @@ export class App {
     if (this.serviceState !== 'ready') return;
     this.settings.units = setNamed(units, this.settings.unitSets).name;
     this.save();
+    await this.restartIn(serviceOption(this.settings.units, this.settings.unitSets));
+  }
+
+  /**
+   * The service started again in another unit set: the results shown were in
+   * the old one, so they go, and with Auto-solve on the solve shown is made
+   * again. A study's is run again by asking.
+   */
+  private async restartIn(option: ReturnType<typeof serviceOption>): Promise<void> {
+    const shown = this.solved ? this.doc(this.solved.uri) : undefined;
     this.solved = null;
-    await this.service.setUnits(serviceOption(this.settings.units, this.settings.unitSets));
+    this.outcomes = {};
+    this.lastSolve = {};
+    await this.service.setUnits(option);
+    if (shown && this.settings.autoSolve && this.serviceState === 'ready') await this.solve(shown, true);
   }
 
   /** A set of the user's, begun as a copy of `from`, and chosen. */
@@ -299,10 +355,7 @@ export class App {
       s.name === set ? { ...s, units: { ...s.units, [q]: unit } } : s,
     );
     this.save();
-    if (this.settings.units === set) {
-      this.solved = null;
-      await this.service.setUnits(serviceOption(set, this.settings.unitSets));
-    }
+    if (this.settings.units === set) await this.restartIn(serviceOption(set, this.settings.unitSets));
   }
 
   /** A set of the user's removed; the one shown, SI shown in its place. */
@@ -648,6 +701,7 @@ export class App {
     d.diagnostics = p.diagnostics;
     this.host?.markers(d.uri, d.diagnostics);
     this.refresh(d.uri);
+    this.autoSolve(d);
   }
 
   /** The outline and the model, asked for again once the text settles. */
@@ -772,7 +826,8 @@ export class App {
     this.selected = { uri: d.uri, id: node.id };
     const t = node.target;
     if (!t) return;
-    if ('line' in t) {
+    if ('run' in t) this.show({ kind: t.run, uri: d.uri, name: t.name });
+    else if ('line' in t) {
       this.show({ kind: 'text', uri: d.uri });
       this.revealAt(d.uri, t.line, 0);
     } else if (t.doc === 'components' || t.doc === 'models' || t.doc === 'reactions' || t.doc === 'units')
@@ -790,61 +845,69 @@ export class App {
 
   // --- runs ----------------------------------------------------------------
 
-  async solve(): Promise<void> {
-    const d = this.current;
+  /** Each document's last solve: the version it solved and how long it took, for Auto-solve. */
+  private lastSolve: Record<string, { version: number; ms: number }> = {};
+  private autoTimers: Record<string, ReturnType<typeof setTimeout>> = {};
+  /** A document to solve once the run under way ends: Auto-solve cancelled that run for it. */
+  private queued: string | null = null;
+
+  /** A run's answer, or what a cancelled or failed run had done (the error's data) and why. */
+  private async answer<T>(p: Promise<T>): Promise<{ answer: T | null; cancelled: boolean; message: string }> {
+    try {
+      return { answer: await p, cancelled: false, message: '' };
+    } catch (e) {
+      const data = e instanceof RpcError ? (e.data as T | undefined) : undefined;
+      return {
+        answer: data ?? null,
+        cancelled: e instanceof RpcError && e.code === requestCancelled,
+        message: e instanceof Error ? e.message : String(e),
+      };
+    }
+  }
+
+  /** Solves a document: one run at a time. `auto`: Auto-solve's, which doesn't turn to Messages when it fails. */
+  async solve(d: Doc | undefined = this.current, auto = false): Promise<void> {
     if (!d || this.run) return;
     const started = performance.now();
-    const history: Solved['history'] = [];
-    const req = this.service.request<{ report: Report; tables: ResultTable[] }>(
-      'reflux/solve',
-      { textDocument: { uri: d.uri } },
-      (p) => {
-        if (p.kind === 'pass' && this.run) {
-          this.run.passes++;
-          const tears = (p.tears as number[]) ?? [];
-          const specs = (p.specs as number[]) ?? [];
-          history.push({
-            block: p.block as number,
-            number: p.number as number,
-            residual: Math.max(0, ...tears.map(Math.abs), ...specs.map(Math.abs)),
-          });
-        }
-      },
-    );
-    this.run = { uri: d.uri, started, passes: 0, cancel: () => req.cancel() };
     const version = d.version;
-    let report: Report | null;
-    let tables: ResultTable[];
-    let status: Solved['status'] = 'failed';
-    let message: string;
-    try {
-      const r = await req.result;
-      report = r.report;
-      tables = r.tables;
-      status = report.status === 'solved' ? 'solved' : 'failed';
-      message = report.error?.message ?? '';
-    } catch (e) {
-      if (e instanceof RpcError && e.code === requestCancelled) status = 'cancelled';
-      message = e instanceof Error ? e.message : String(e);
-      const data =
-        e instanceof RpcError ? (e.data as { report?: Report; tables?: ResultTable[] } | undefined) : undefined;
-      report = data?.report ?? null;
-      tables = data?.tables ?? [];
-    }
+    const blocks: Block[] = [];
+    const req = this.service.request<Answer>('reflux/solve', { textDocument: { uri: d.uri } }, (p) => {
+      heard(blocks, p);
+      if (p.kind === 'pass' && this.run) this.run.passes++;
+    });
+    this.run = {
+      uri: d.uri,
+      version,
+      kind: 'solve',
+      name: '',
+      started,
+      passes: 0,
+      done: 0,
+      total: 0,
+      cancel: () => req.cancel(),
+    };
+    const a = await this.answer(req.result);
     const ms = performance.now() - started;
     const passes = this.run?.passes ?? 0;
     this.run = null;
+    // Cancelled for a newer text's solve: that one's result is the one to show.
+    if (a.cancelled && this.queued === d.uri) return this.next();
+    const report = a.answer?.report ?? null;
+    const status: Solved['status'] = a.cancelled ? 'cancelled' : report?.status === 'solved' ? 'solved' : 'failed';
     const now = this.doc(d.uri);
     this.lastReport = report;
+    this.lastSolve[d.uri] = { version, ms };
     this.solved = {
       uri: d.uri,
+      version,
       ms,
       status,
-      message,
+      message: a.message || (report?.error?.message ?? ''),
       method: report?.solver?.method ?? '',
       passes,
-      tables,
-      history,
+      tables: a.answer?.tables ?? [],
+      csv: a.answer?.csv ?? null,
+      blocks,
       balance: report?.balance ? Math.abs(report.balance.energy) : null,
     };
     if (now) {
@@ -858,11 +921,125 @@ export class App {
           }
         : null;
     }
-    if (status !== 'solved') this.results = 'messages';
+    if (status !== 'solved' && !auto) this.results = 'messages';
+    this.next();
+  }
+
+  /** The solve Auto-solve queued, once the run before it has ended. */
+  private next(): void {
+    const uri = this.queued;
+    this.queued = null;
+    const d = uri === null ? undefined : this.doc(uri);
+    if (d) void this.solve(d, true);
+  }
+
+  /**
+   * An edit's diagnostics heard: with Auto-solve on and the text loading, it
+   * solves again (lib/runs.ts's rule), a solve of older text cancelled first.
+   * A little later, so a burst of keystrokes solves once.
+   */
+  private autoSolve(d: Doc): void {
+    const last = this.lastSolve[d.uri];
+    const due = autoSolveDue({
+      on: this.settings.autoSolve,
+      errors: d.diagnostics.filter((x) => x.severity === 1).length,
+      current: this.doc(d.uri) === d,
+      changed: last ? last.version !== d.version : d.version > 1,
+      lastMs: last?.ms ?? null,
+      otherRun: !!this.run && this.run.kind !== 'solve',
+    });
+    if (!due) return;
+    clearTimeout(this.autoTimers[d.uri]);
+    const version = d.version;
+    this.autoTimers[d.uri] = setTimeout(() => {
+      this.autoTimers = without(this.autoTimers, d.uri);
+      if (d.version !== version || this.doc(d.uri) !== d) return;
+      if (!this.run) void this.solve(d, true);
+      else if (this.run.kind === 'solve' && this.run.version !== version) {
+        this.queued = d.uri;
+        this.run.cancel();
+      }
+    }, autoSolveDelay);
+  }
+
+  /** A run under way, or one Auto-solve has yet to start. */
+  get busy(): boolean {
+    return !!this.run || this.queued !== null || Object.keys(this.autoTimers).length > 0;
+  }
+
+  /** Runs a file's study, optimisation or fit by name, its result kept as its outcome. */
+  async runNamed(kind: Outcome['kind'], uri: string, name: string): Promise<void> {
+    const d = this.doc(uri);
+    if (!d || this.run) return;
+    const started = performance.now();
+    const version = d.version;
+    const params =
+      kind === 'fit' ? { textDocument: { uri }, name } : { textDocument: { uri }, name, workers: workers() };
+    const req = this.service.request<Answer>(`reflux/${kind}`, params, (p) => {
+      if (!this.run) return;
+      if (p.kind === 'point') {
+        this.run.done = typeof p.done === 'number' ? p.done : this.run.done;
+        this.run.total = typeof p.total === 'number' ? p.total : this.run.total;
+      } else if (p.kind === 'pass') this.run.passes++;
+    });
+    this.run = { uri, version, kind, name, started, passes: 0, done: 0, total: 0, cancel: () => req.cancel() };
+    const a = await this.answer(req.result);
+    const ms = performance.now() - started;
+    this.run = null;
+    const report = (a.answer?.report ?? null) as Record<string, unknown> | null;
+    const failed = !report || report.status === 'failed';
+    this.outcomes = {
+      ...this.outcomes,
+      [outcomeKey(kind, uri, name)]: {
+        uri,
+        kind,
+        name,
+        version,
+        ms,
+        status: a.cancelled ? 'cancelled' : failed ? 'failed' : 'done',
+        message: a.message || reasonOf(report),
+        report,
+        tables: a.answer?.tables ?? [],
+        csv: a.answer?.csv ?? null,
+      },
+    };
+    this.next();
+  }
+
+  /** A run's outcome, if it has run. */
+  outcome(kind: string, uri: string, name: string): Outcome | undefined {
+    return this.outcomes[outcomeKey(kind, uri, name)];
+  }
+
+  /** The study, optimisation or fit a tab shows, run. */
+  runShown(): void {
+    const t = activeTab(this.area);
+    if (t && t.uri && t.name !== undefined && (t.kind === 'study' || t.kind === 'optimize' || t.kind === 'fit'))
+      void this.runNamed(t.kind, t.uri, t.name);
   }
 
   stop(): void {
     this.run?.cancel();
+  }
+
+  /** Text to the clipboard: a run's CSV as tab-separated cells, as a spreadsheet pastes them. */
+  async copy(text: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (e) {
+      this.note('error', `Couldn't copy: ${String(e)}`);
+    }
+  }
+
+  /** A run's CSV saved where the user chooses, beside its flowsheet by default. */
+  async exportCsv(csv: string, suggested: string): Promise<void> {
+    const path = await this.shell.saveDialog(suggested, 'csv');
+    if (!path) return;
+    try {
+      await this.shell.writeText(path, csv);
+    } catch (e) {
+      this.note('error', `Couldn't write ${path}: ${String(e)}`);
+    }
   }
 
   // --- commands --------------------------------------------------------------
@@ -1096,7 +1273,26 @@ export class App {
       run: () => this.toggleAuto(),
       checked: () => this.settings.autoSolve,
     },
+    {
+      id: 'run.named',
+      title: 'Run the study, optimisation or fit shown',
+      menu: 'Run',
+      group: 0,
+      key: 'Ctrl+F5',
+      run: () => this.runShown(),
+      enabled: () => {
+        const t = activeTab(this.area);
+        return !this.run && !!t && (t.kind === 'study' || t.kind === 'optimize' || t.kind === 'fit');
+      },
+    },
     { id: 'run.restart', title: 'Restart the service', menu: 'Run', group: 1, run: () => this.service.restart() },
+    {
+      id: 'tools.water',
+      title: 'Steam table',
+      menu: 'Tools',
+      group: 0,
+      run: () => this.show({ kind: 'water', uri: null }),
+    },
     {
       id: 'tools.settings',
       title: 'Settings',

@@ -24,9 +24,12 @@ export function worst(states: readonly State[]): State {
   return w;
 }
 
-/** Where a row leads: a line of the text, or a document of its own. */
+/** Where a row leads: a line of the text, a document of its own, or a run's document (its table at `line`). */
 export type Target =
-  { line: number } | { doc: 'settings' | 'units' | 'diagram' | 'components' | 'models' | 'reactions' } | null;
+  | { line: number }
+  | { doc: 'settings' | 'units' | 'diagram' | 'components' | 'models' | 'reactions' }
+  | { run: 'study' | 'optimize' | 'fit'; name: string; line: number }
+  | null;
 
 export interface TreeNode {
   id: string;
@@ -119,7 +122,7 @@ export function buildTree(input: TreeInput): TreeNode[] {
     return out;
   };
 
-  const row = (t: Table, extra: { state?: State; why?: string } = {}): TreeNode => {
+  const row = (t: Table, extra: { state?: State; why?: string; target?: Target } = {}): TreeNode => {
     const ds = diagsIn(t);
     ds.forEach((d) => placed.add(d));
     const own: State = ds.length ? 'error' : (extra.state ?? 'complete');
@@ -130,10 +133,12 @@ export function buildTree(input: TreeInput): TreeNode[] {
       count: null,
       state: own,
       why: ds.length ? ds.map((d) => d.message).join('\n') : (extra.why ?? ''),
-      target: { line: t.line },
+      target: extra.target ?? { line: t.line },
       children: [],
     };
   };
+  const run = (kind: 'study' | 'optimize' | 'fit') =>
+    of(kind).map((t) => row(t, { target: { run: kind, name: t.name, line: t.line } }));
 
   const group = (id: string, label: string, rows: TreeNode[], more: Partial<TreeNode> = {}): TreeNode => ({
     id,
@@ -238,21 +243,9 @@ export function buildTree(input: TreeInput): TreeNode[] {
   };
 
   // Analysis
-  const studies = group(
-    'analysis.studies',
-    'Studies',
-    of('study').map((t) => row(t)),
-  );
-  const optimisations = group(
-    'analysis.optimisations',
-    'Optimisations',
-    of('optimize').map((t) => row(t)),
-  );
-  const fits = group(
-    'analysis.fits',
-    'Fits',
-    of('fit').map((t) => row(t)),
-  );
+  const studies = group('analysis.studies', 'Studies', run('study'));
+  const optimisations = group('analysis.optimisations', 'Optimisations', run('optimize'));
+  const fits = group('analysis.fits', 'Fits', run('fit'));
   const plots = group('analysis.plots', 'Plots', []);
 
   // A diagnostic outside every table (format, a syntax error between tables)

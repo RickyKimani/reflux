@@ -27,7 +27,7 @@ export interface Shell {
   /** A flowsheet to open, or null if none was chosen. */
   openDialog(): Promise<string | null>;
   /** Where to save, or null if no place was chosen. */
-  saveDialog(suggested: string): Promise<string | null>;
+  saveDialog(suggested: string, kind?: 'flowsheet' | 'csv'): Promise<string | null>;
   readText(path: string): Promise<string>;
   writeText(path: string, text: string): Promise<void>;
   /** The file's modification time in ms, or null if it isn't there. */
@@ -79,8 +79,9 @@ async function tauriShell(): Promise<Shell> {
       const p = await dialog.open({ multiple: false, directory: false, filters });
       return typeof p === 'string' ? p : null;
     },
-    async saveDialog(suggested) {
-      return (await dialog.save({ defaultPath: suggested, filters })) ?? null;
+    async saveDialog(suggested, kind = 'flowsheet') {
+      const f = kind === 'csv' ? [{ name: 'CSV', extensions: ['csv'] }] : filters;
+      return (await dialog.save({ defaultPath: suggested, filters: f })) ?? null;
     },
     readText: (path) => fs.readTextFile(path),
     writeText: (path, text) => fs.writeTextFile(path, text),

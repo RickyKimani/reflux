@@ -88,6 +88,8 @@
   let rates = $state<Rate[]>([]);
   /** `kinetics check`'s findings: each a note or warning, its reaction's index or −1 for the set. */
   let findings = $state<{ severity: string; reaction: number; site: string; message: string }[]>([]);
+  /** What the check adds at the state explained: where each reversible rate stops against equilibrium. */
+  let atState = $state<typeof findings>([]);
   let ratesWhy = $state('');
   let chosen = $state<string | null>(null);
   let refusal = $state<string | null>(null);
@@ -272,6 +274,16 @@
     } catch (e) {
       explained = null;
       explainWhy = e instanceof Error ? e.message : String(e);
+    }
+    // kinetics check at the state: each reversible rate followed to where it stops.
+    try {
+      const k = await app.service.request<{ report: { findings: typeof findings } }>('reflux/kinetics', {
+        textDocument: { uri: doc.uri },
+        state,
+      }).result;
+      atState = k.report.findings.filter((f) => !findings.some((g) => g.message === f.message));
+    } catch {
+      atState = [];
     }
   }
   $effect(() => {
@@ -518,6 +530,7 @@
         onclick={() => {
           chosen = x.name;
           explained = null;
+          atState = [];
         }}
       >
         <span>{x.name}</span><span class="secondary eq">{text(x.table.equation)}</span>
@@ -802,6 +815,9 @@
             r = {explained.rate === null ? '—' : formatNumber(explained.rate, 5)}
             {displayUnit(explained.unit)}: its factors are in the inspector.
           </p>{/if}
+        {#if atState.length}<ul class="findings" aria-label="The check at this state">
+            {#each atState as f, i (i)}<li class={f.severity}>{f.message}</li>{/each}
+          </ul>{/if}
       {/if}
     {/if}
 

@@ -280,3 +280,10 @@ describe("a flowsheet's pinned Simulation tab", () => {
     }
   });
 });
+
+describe("a run's tab", () => {
+  it('is known by its kind, file and name', () => {
+    expect(keyOf({ kind: 'study', uri: 'file:///a.toml', name: 't' })).toBe('study:file:///a.toml#t');
+    expect(keyOf({ kind: 'study', uri: 'file:///a.toml' })).toBe('study:file:///a.toml');
+  });
+});

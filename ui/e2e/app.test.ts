@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { PNG } from 'pngjs';
 import { createServer, type ViteDevServer } from 'vite';
+import { execFileSync } from 'node:child_process';
+import { serviceExe } from '../tools/bridge.ts';
 
 const ui = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repo = resolve(ui, '..');
@@ -140,11 +142,21 @@ async function replaceText(page: Page, text: string) {
 /** A screenshot, held to its golden on Windows, where the fonts are the bundled ones. */
 async function shot(page: Page, name: string) {
   await page.evaluate(() => document.fonts.ready);
-  // The one number that differs between runs: the solve's time, set to one
-  // value so the screen can be held to its golden.
+  // Never mid-run: Auto-solve starts a little after an edit's diagnostics, so
+  // the window is still for a while before it's taken.
+  const busy = () => page.evaluate(() => (window as unknown as { __reflux: { busy: boolean } }).__reflux.busy);
+  for (let still = 0; still < 3;) {
+    still = (await busy()) ? 0 : still + 1;
+    await page.waitForTimeout(100);
+  }
+  // The numbers that differ between runs: a solve's and a run's times, set
+  // to one value so the screen can be held to its golden.
   await page.evaluate(() => {
-    const s = (window as unknown as { __reflux: { solved: { ms: number } | null } }).__reflux.solved;
-    if (s) s.ms = 250;
+    const a = (
+      window as unknown as { __reflux: { solved: { ms: number } | null; outcomes: Record<string, { ms: number }> } }
+    ).__reflux;
+    if (a.solved) a.solved.ms = 250;
+    for (const o of Object.values(a.outcomes)) o.ms = 250;
   });
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   await page.mouse.move(0, 899);
@@ -251,6 +263,8 @@ describe('the window', () => {
     await shot(page, 'main_window');
     await page.getByRole('button', { name: 'Light' }).click();
     await until(page, 'the dark theme', (s) => s.settings.theme === 'dark');
+    // Monaco styles the service's tokens again in the new theme, after it.
+    await coloured(page);
     await shot(page, 'main_window_dark');
     noErrors(page);
     await page.context().close();
@@ -371,6 +385,9 @@ describe('navigation', () => {
 describe('the service', () => {
   it('a service killed mid-solve is said, restarted, and given the unsaved text (criterion 9)', async () => {
     const page = await open(reference);
+    // One solve, by F5: Auto-solve's own, ending as it's caught, would make the kill late.
+    await page.getByRole('button', { name: 'Auto-solve' }).first().click();
+    await until(page, 'Auto-solve off', (x) => !(x.settings as unknown as { autoSolve: boolean }).autoSolve);
     const text = (await state(page)).docs[0]?.text ?? '';
     await replaceText(page, text.replace('outlet_T = "230 K"', 'outlet_T = "240 K"'));
     await until(page, 'the text', (s) => /outlet_T = "240 K"/.test(s.docs[0]?.text ?? ''));
@@ -878,6 +895,216 @@ describe('documents', () => {
     const s = await state(page);
     assert.equal(s.settings.units, 'field');
     assert.equal((s.settings as unknown as { panes: { tree: number } }).panes.tree, 248);
+    noErrors(page);
+    await page.context().close();
+  });
+});
+
+describe('results', () => {
+  /** The command line's own answer: the sidecar is reflux itself. */
+  const command = (args: string[]) => execFileSync(serviceExe(), args, { encoding: 'utf8' });
+  /** A run's CSV as `reflux … --csv` writes it, for the text given. */
+  const commandCsv = (name: string, text: string, args: (file: string, csv: string) => string[]) => {
+    const file = join(work, name);
+    const csv = join(work, `${name}.csv`);
+    writeFileSync(file, text);
+    command(args(file, csv));
+    return readFileSync(csv, 'utf8');
+  };
+  /** Rows of cells from tab-separated text, as the clipboard holds them. */
+  const cellsOf = (text: string, sep: string) =>
+    text
+      .replace(/\r?\n$/, '')
+      .split(/\r?\n/)
+      .map((l) => l.split(sep));
+  const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
+  /** Opens a file whose tree has no units (a fit file) and waits for one of its rows. */
+  async function openFile(path: string, id: string): Promise<Page> {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: url });
+    const page = await ctx.newPage();
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+    (page as unknown as { errors: string[] }).errors = errors;
+    await page.goto(`${url}?open=${encodeURIComponent(path)}`);
+    await until(page, 'the service', (s) => s.serviceState === 'ready');
+    // A run's row is under its group: open the group first.
+    const group = { study: 'analysis.studies', optimize: 'analysis.optimisations', fit: 'analysis.fits' }[
+      id.split('.')[0] ?? ''
+    ];
+    if (group) {
+      // Once it has rows: before the outline it has none, and no state open or closed.
+      const g = page.locator(`[role=treeitem][data-id="${group}"][aria-expanded]`);
+      await g.waitFor();
+      if ((await g.getAttribute('aria-expanded')) === 'false') await g.getByRole('button').click();
+    }
+    await row(page, id).waitFor();
+    return page;
+  }
+  /** The solve shown is of the text as it is now. */
+  const solvedNow = (page: Page) =>
+    page.evaluate(() => {
+      const a = (
+        window as unknown as {
+          __reflux: { solved: { version: number; status: string } | null; docs: { version: number }[] };
+        }
+      ).__reflux;
+      return !!a.solved && a.solved.status === 'solved' && a.solved.version === a.docs[0]?.version;
+    });
+
+  it('solves at each edit, shows the groups and streams chosen, and copies what reflux solve --csv writes (criterion 7)', async () => {
+    const page = await openFile(reference, 'unit.mixer');
+    await coloured(page);
+    const text = (await state(page)).docs[0]?.text ?? '';
+    // Two edits at once: the first one's solve is stopped for the second's.
+    const edited = text.replace('outlet_T = "230 K"', 'outlet_T = "240 K"');
+    await replaceText(page, text.replace('outlet_T = "230 K"', 'outlet_T = "235 K"'));
+    await replaceText(page, edited);
+    const end = Date.now() + 30_000;
+    while (!(await solvedNow(page))) {
+      if (Date.now() > end) assert.fail('Auto-solve never solved the text as it is');
+      await page.waitForTimeout(50);
+    }
+    const table = page.locator('.results table');
+    // The feed as given, the cooler's outlet the second edit's.
+    const t = (await table.locator('tbody tr').nth(0).innerText()).split('\t');
+    assert.deepEqual([t[0], t[1], t[2], t[4]], ['T', 'K', '300.00', '240.00']);
+    // A group: its rows under its heading, a phase's absent in a stream with none.
+    await page.getByRole('button', { name: 'Vapour', exact: true }).click();
+    const rows = await table.locator('tbody tr').allInnerTexts();
+    assert.ok(rows.includes('VAPOUR'), 'its heading, in capitals');
+    const fraction = rows.find((r) => r.startsWith('fraction'))?.split('\t') ?? [];
+    assert.equal(fraction.length, 13, 'name, unit, eleven streams');
+    assert.ok(fraction.includes('—'), 'a stream with no vapour');
+    // The groups are kept between sessions.
+    assert.match(
+      (await page.evaluate(() => localStorage.getItem('reflux.settings'))) ?? '',
+      /"streamGroups":\["streams","vapour"\]/,
+    );
+    // Streams chosen: the feed left out.
+    await page.getByRole('button', { name: /^Streams: all/ }).click();
+    await page.getByRole('group', { name: 'Streams shown' }).getByLabel('feed', { exact: true }).uncheck();
+    assert.equal(await table.locator('thead th.num').count(), 10);
+    // Copy: the CSV's cells for the streams shown, each the report's own text.
+    const want = commandCsv('reference_240.toml', edited, (f, c) => ['solve', f, '--csv', c]);
+    await page.getByRole('button', { name: 'Copy', exact: true }).click();
+    const cells = cellsOf(await clipboard(page), '\t');
+    const csv = cellsOf(want, ',');
+    assert.deepEqual(cells, [csv[0], ...csv.slice(1).filter((r) => r[0] !== 'feed')]);
+    // Export: the command's file, byte for byte.
+    const exported = join(work, 'exported.csv');
+    await page.evaluate((p) => {
+      (window as unknown as { __refluxDialogs: string[] }).__refluxDialogs = [p];
+    }, exported);
+    await page.getByRole('button', { name: 'Export CSV…' }).click();
+    const deadline = Date.now() + 10_000;
+    const written = () => (existsSync(exported) ? readFileSync(exported, 'utf8') : '');
+    while (written().length < want.length && Date.now() < deadline) await page.waitForTimeout(50);
+    assert.equal(readFileSync(exported, 'utf8'), want);
+    // Convergence: the recycle's block, its tear by name, pass by pass.
+    await page.getByRole('tab', { name: 'Convergence' }).click();
+    const passes = page.locator('.results table').first();
+    const head = (await passes.locator('thead tr').innerText()).split('\t');
+    assert.equal(head[0], 'Pass');
+    assert.equal(head.at(-1), 'Largest');
+    assert.ok(head.length >= 3, 'a tear named');
+    assert.ok((await passes.locator('tbody tr').count()) >= 2);
+    await shot(page, 'convergence');
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('runs a study from its row, each point in the session’s units, its CSV the command’s', async () => {
+    const path = join(repo, 'testdata', 'flowsheets', 'methanol_study.toml');
+    const page = await openFile(path, 'study.temperature');
+    await row(page, 'study.temperature').click();
+    assert.equal(await page.getByRole('tab', { name: 'Study temperature' }).getAttribute('aria-selected'), 'true');
+    assert.match(await page.locator('.run [role=status]').innerText(), /Not run yet/);
+    await page.locator('.run').getByRole('button', { name: 'Run', exact: true }).click();
+    await page
+      .locator('.run [role=status]')
+      .filter({ hasText: /points:/ })
+      .waitFor({ timeout: 60_000 });
+    const status = await page.locator('.run [role=status]').innerText();
+    assert.match(status, /^\S*\s*\d+ points: \d+ solved/);
+    const points = page.getByRole('table', { name: 'points' });
+    assert.ok((await points.locator('tbody tr').count()) > 1);
+    await page.getByRole('button', { name: 'Copy', exact: true }).click();
+    const want =
+      command(['study', path, 'temperature', '--csv', join(work, 'study.csv')]) &&
+      readFileSync(join(work, 'study.csv'), 'utf8');
+    assert.deepEqual(cellsOf(await clipboard(page), '\t'), cellsOf(want, ','));
+    // An edit makes it stale: greyed and said, never hidden.
+    await page.getByRole('tab', { name: 'methanol_study.toml' }).click();
+    await clickText(page);
+    await press(page, 'Control+End');
+    await page.keyboard.insertText('\n# an edit\n');
+    await page.getByRole('tab', { name: 'Study temperature' }).click();
+    await page.locator('.run [role=status]').filter({ hasText: 'stale' }).waitFor();
+    assert.ok((await points.locator('tbody tr').count()) > 1, 'still shown');
+    await shot(page, 'study');
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('runs an optimisation and a fit, each with its tables', async () => {
+    const page = await openFile(join(repo, 'testdata', 'flowsheets', 'series.toml'), 'optimize.best');
+    await row(page, 'optimize.best').click();
+    await page.locator('.run').getByRole('button', { name: 'Run', exact: true }).click();
+    await page
+      .locator('.run [role=status]')
+      .filter({ hasText: /^\S*\s*Optimal after/ })
+      .waitFor({ timeout: 60_000 });
+    for (const t of ['inputs', 'objective', 'iterations'])
+      assert.equal(await page.getByRole('table', { name: t }).count(), 1, t);
+    await row(page, 'optimize.impossible').click();
+    await page.locator('.run').getByRole('button', { name: 'Run', exact: true }).click();
+    await page
+      .locator('.run [role=status]')
+      .filter({ hasText: /Failed/ })
+      .waitFor({ timeout: 60_000 });
+    noErrors(page);
+    await page.context().close();
+
+    const fit = await openFile(join(repo, 'testdata', 'm8_fit', 'ethane_propane.toml'), 'fit.kij');
+    await row(fit, 'fit.kij').click();
+    await fit.locator('.run').getByRole('button', { name: 'Run', exact: true }).click();
+    await fit
+      .locator('.run [role=status]')
+      .filter({ hasText: /Fitted on \d+ measurements/ })
+      .waitFor({ timeout: 60_000 });
+    const params = await fit.getByRole('table', { name: 'parameters' }).locator('tbody tr').allInnerTexts();
+    assert.deepEqual(
+      params.map((r) => r.split('\t')[0]),
+      ['start', 'value', 'standard error', 'lower', 'upper'],
+    );
+    assert.match(await fit.locator('.section pre').innerText(), /kij/);
+    noErrors(fit);
+    await fit.context().close();
+  });
+
+  it('gives water at a state from Tools › Steam table, IAPWS-95 or IF97', async () => {
+    const page = await open(reference);
+    await page.getByRole('button', { name: 'Tools', exact: true }).click();
+    await page.getByRole('menuitem', { name: /^Steam table/ }).click();
+    await page.getByRole('button', { name: 'Calculate' }).click();
+    const t = page.getByRole('table', { name: "Water's state" });
+    await t.waitFor();
+    const rows = await t.locator('tr').allInnerTexts();
+    assert.deepEqual(rows[0]?.split('\t'), ['Temperature', '723.15', 'K']);
+    assert.deepEqual(rows[1]?.split('\t'), ['Pressure', '4.0000×10⁶', 'Pa']);
+    await shot(page, 'steam_table');
+    // IF97 is another formulation: the same state, another few digits.
+    await page.getByLabel('IF97').check();
+    await page.getByRole('button', { name: 'Calculate' }).click();
+    await page.getByText('IF97', { exact: false }).last().waitFor();
+    // A refusal is said, from the command.
+    await page.getByRole('textbox', { name: 'Value 1' }).fill('450 bar');
+    await page.getByRole('button', { name: 'Calculate' }).click();
+    assert.match(await page.locator('.bad[role=alert]').innerText(), /T=450 bar/);
     noErrors(page);
     await page.context().close();
   });

@@ -156,7 +156,9 @@ fn test_tables_are_in_the_sessions_unit_set() {
 	res := answer_to(mut s, rec, 1)['result']!.as_map()
 	report := json2.decode[flowsheet.Report](res['report']!.json_str())!
 	tables := res['tables']!.as_array()
-	assert tables.len == 2
+	assert tables.map(it.as_map()['name']!.str()) == ['streams', 'component flows', 'mass flows',
+		'mole fractions', 'mass fractions', 'vapour', 'vapour mole fractions', 'liquid',
+		'liquid mole fractions']
 	t := tables[0].as_map()
 	cols := t['columns']!.as_array().map(it.as_map())
 	assert cols.map(it['unit']!.str())[..4] == ['degC', 'bar', '', 'kmol/h']
@@ -170,6 +172,68 @@ fn test_tables_are_in_the_sessions_unit_set() {
 		assert v[2] == st.vapour_fraction
 		assert math.abs(v[3] - st.molar_flow * 3.6) <= 1e-14 * v[3]
 	}
+}
+
+// In SI a solve's tables are its report's numbers to the bit: each
+// stream's mass flows and fractions, and each phase's share, properties and
+// composition, NaN (null) in a stream without that phase.
+fn test_a_solves_tables_are_its_reports_numbers() {
+	mut s, rec := session('SI')
+	path := os.join_path(sheets, 'reference.toml')
+	uri := opened(mut s, path, os.read_file(path)!)
+	ask(mut s, 1, 'reflux/solve', doc_params(uri, ''))
+	res := answer_to(mut s, rec, 1)['result']!.as_map()
+	report := json2.decode[flowsheet.Report](res['report']!.json_str())!
+	mut by := map[string][][]f64{}
+	for t in res['tables']!.as_array() {
+		m := t.as_map()
+		by[m['name']!.str()] = m['rows']!.as_array().map(it.as_map()['values']!.as_array().map(fn (x json2.Any) f64 {
+			return if x is json2.Null { math.nan() } else { x.f64() }
+		}))
+	}
+	mut absent := 0
+	for i, st in report.streams {
+		assert by['mass flows'][i] == st.mass_flows
+		assert by['mole fractions'][i] == st.mole_fractions
+		assert by['mass fractions'][i] == st.mass_fractions
+		for phase in ['vapour', 'liquid'] {
+			row := by[phase][i]
+			k := st.phases.map(it.phase).index(phase)
+			if k < 0 {
+				assert row.all(math.is_nan(it)), '${st.name} has no ${phase}'
+				assert by['${phase} mole fractions'][i].all(math.is_nan(it))
+				absent++
+				continue
+			}
+			q := st.phases[k]
+			assert row[..4] == [q.fraction, q.h, q.s, q.v]
+			assert by['${phase} mole fractions'][i] == q.mole_fractions
+			if mu := q.viscosity {
+				assert row[4] == mu
+			} else {
+				assert math.is_nan(row[4])
+			}
+		}
+	}
+	// The reference flowsheet has one-phase streams: the NaNs were reached.
+	assert absent > 0
+	// Its CSV is the command's: the parity test holds it byte for byte.
+	assert res['csv']!.str().starts_with('stream,')
+}
+
+// A solve that fails answers its failure: the report, with its passes, no
+// tables, and no CSV, as the command writes none.
+fn test_a_failed_solve_has_no_tables_and_no_csv() {
+	mut s, rec := session('SI')
+	path := os.join_path(sheets, 'reference.toml')
+	text := os.read_file(path)!.replace('method = "wegstein"', 'method = "direct"\nmax_iterations = 3')
+	uri := opened(mut s, path, text)
+	ask(mut s, 1, 'reflux/solve', doc_params(uri, ''))
+	res := answer_to(mut s, rec, 1)['result']!.as_map()
+	report := json2.decode[flowsheet.Report](res['report']!.json_str())!
+	assert report.status == 'failed' && report.blocks[0].residuals.len == 3
+	assert res['tables']!.as_array().len == 0
+	assert res['csv']! is json2.Null
 }
 
 // A set of one's own: the streams in R, psia and SI's mol/s, each the
@@ -230,6 +294,9 @@ fn test_a_cancelled_run_says_so_with_what_it_did() {
 	// what it heard by the cancel, and at most the point it was on
 	assert solved >= 2 && solved <= at + 1, '${solved} ${at}'
 	assert points.filter(it.as_map()['error']!.str() == 'cancelled').len == 400 - solved
+	// What it did, as the command's CSV would have it: a header and a row a point.
+	csv := e['data']!.as_map()['csv']!.str()
+	assert csv.trim_right('\n').split('\n').len == 401
 	b := answer_to(mut s, rec, 2)
 	assert b['error']!.as_map()['message']!.str() == 'cancelled before it began'
 	// A cancel for a request that's answered, or never asked, is ignored.
@@ -347,11 +414,64 @@ fn test_a_fit_is_its_report() {
 	fits := flowsheet.load_fits_text(text, db: run_db, dir: os.dir(path))!
 	want := fit.run(fits, fits.fits[0]).report(path, fits)
 	assert same_json(res['report']!, want.json())
+	// Its tables, in SI, are the report's numbers: each parameter a column.
+	ps := want.parameters
+	assert table_rows(res, 'parameters') == [ps.map(it.start), ps.map(it.value or { math.nan() }),
+		ps.map(it.standard_error or { math.nan() }), ps.map(it.lower or { math.nan() }),
+		ps.map(it.upper or { math.nan() })]
+	assert table_rows(res, 'residuals') == want.residuals.map([it.measured, it.model, it.weighted])
+	assert want.residuals.len > 0
 	// A name the file hasn't is refused with the ones it has (step 6).
 	ask(mut s, 2, 'reflux/fit', doc_params(uri, ',"name":"kij"'))
 	e := answer_to(mut s, rec, 2)['error']!.as_map()
 	assert e['code']!.int() == invalid_params
 	assert e['message']!.str() == 'name: the file has no fit kij: it has rates', e['message']!.str()
+}
+
+// An optimisation's tables, in SI, are its report's numbers: each input's
+// bounds, start and optimum, the objective there, and each iterate.
+fn test_an_optimisations_tables_are_its_reports_numbers() {
+	mut s, rec := session('SI')
+	path := os.join_path(sheets, 'series.toml')
+	uri := opened(mut s, path, os.read_file(path)!)
+	ask(mut s, 1, 'reflux/optimize', doc_params(uri, ',"name":"best"'))
+	res := answer_to(mut s, rec, 1)['result']!.as_map()
+	r := res['report']!.as_map()
+	inputs := r['inputs']!.as_array().map(it.as_map())
+	num := fn (m map[string]json2.Any, k string) f64 {
+		return m[k] or { json2.Any(json2.null) }.f64()
+	}
+	assert table_rows(res, 'inputs') == ['lower', 'upper', 'start', 'value'].map(fn [inputs, num] (k string) []f64 {
+		return inputs.map(num(it, k))
+	})
+	assert table_rows(res, 'objective') == [[num(r['objective']!.as_map(), 'value')]]
+	cs := r['constraints']!.as_array().map(it.as_map())
+	assert cs.len == 1
+	assert table_rows(res, 'constraints') == [cs.map(num(it, 'lhs')), cs.map(num(it, 'rhs'))]
+	its := r['iterations']!.as_array().map(it.as_map())
+	assert its.len > 1
+	got := table_rows(res, 'iterations')
+	assert got.len == its.len
+	for i, it in its {
+		mut want := it['inputs']!.as_array().map(it.f64())
+		want << [num(it, 'objective'), num(it, 'violation'), num(it, 'stationarity'), num(it, 'step')]
+		assert got[i] == want
+	}
+	// Its CSV is the command's: the parity test holds it byte for byte.
+	assert res['csv']!.str() != ''
+}
+
+// table_rows is a run's table's values by row, a null as NaN.
+fn table_rows(res map[string]json2.Any, name string) [][]f64 {
+	for t in res['tables']!.as_array() {
+		m := t.as_map()
+		if m['name']!.str() == name {
+			return m['rows']!.as_array().map(it.as_map()['values']!.as_array().map(fn (x json2.Any) f64 {
+				return if x is json2.Null { math.nan() } else { x.f64() }
+			}))
+		}
+	}
+	panic('no table ${name}')
 }
 
 // A report goes out as one line, for the lines framing: whitespace outside
