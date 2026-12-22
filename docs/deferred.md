@@ -128,11 +128,42 @@ Items marked "the owner's" wait for his decision.
   session's units, every digit), not a command's text as the stream
   table's and a run's Copy do. A `--csv` for `reflux water` would give
   it one.
+- **A plot of K(T)** (M14: step 8 promised it to step 10): each
+  reaction's equilibrium constant against T, from Reactions. Not built in
+  step 10: the service gives K at one state (`kinetics explain --json`),
+  and a curve would want a run over a range of T (`reflux/kinetics` with
+  a T range, its table K a row a T), its twin a `reflux kinetics`
+  command. For the owner to decide with the Reactions section's next
+  change.
+- **An exported plot's text is in the system's font** (M14 step 10): the
+  SVG names the application's font, which a viewer without it replaces,
+  and the PNG is drawn from that SVG as an image, which can't load the
+  page's web fonts, so its text is the system's sans-serif. The numbers
+  and curves are the screen's. Embedding the font (`@font-face` from a
+  data URL, the glyphs used) would make the file the screen to the pixel.
 - **A hover on a unit's `type` says only "a choice"** (M14 step 8): the
   service's hover gives a key's choices from its `Read`'s words, and a
   unit's type has none, since the makers are `main`'s and the service only
   knows them by the map it's given. The hover could list the makers' names
   (completion already offers them) with each one's line from the docs.
+- **Buttons don't read as buttons** (the owner's note, 2026-12-22, from
+  the Reactions tab; it holds everywhere). An action beside fields
+  (Explain after the state's fields, Edit after the equation, Apply and
+  Cancel under the coefficients) looks like one more field, or like plain
+  text: `app.css` makes every `button` the toolbar's (transparent, no
+  border), and a boxed one is the fields' box. An action needs its own
+  look: a filled or raised button for a form's action, apart from a
+  field's inset box, the toolbar's quiet buttons kept as they are, the
+  primary one marked (Apply, Explain). Then every document's screens again.
+- **The green balance line is crammed** (the same note): `Balanced: ΔH°₂₉₈
+  205.80 kJ/mol, ΔG°₂₉₈ 141.92 kJ/mol, K₂₉₈ 1.371×10⁻²⁵` is one line of
+  small green text, verdict and three quantities run together. Better: the
+  verdict alone (a mark and "Balanced", or what's off), then the
+  quantities as a small label–value grid, each name, value and unit
+  aligned, in the text's colour, not the status's. The same for the other
+  status lines that carry numbers.
+- Both by `docs/ui-design.md`'s own system, not a generic kit's look (the
+  owner: "don't convert the app to slop").
 
 ## Data
 

@@ -4849,6 +4849,41 @@ again in it (a set is fixed for a session), the user's sent whole. Units of
 measure edits the user's: a name refused if blank, reflux's or taken, each
 unit from the service's choices.
 
+**Plots** (step 10, D13; criterion 8: a plot is the points its command or
+report gives). The service gives them as tables in the session's units
+(`service/tables.v`): a solve's adds a table a unit along its length
+(`profile NAME`, `column NAME` with its `x` and `y`, `exchanger NAME`); an
+envelope's splits its points into the line's two sides, dew points first.
+A critical point the report lists lies between two of its points in both
+T and P, as `reflux envelope` places it; there one side's run ends and the
+other's begins, the crossing in both, a side's runs apart by a null row. A
+binary diagram's adds its azeotropes. `lib/plots.ts` builds a plot from
+those tables and nothing else; `lib/chart.ts` draws it:
+
+- Scales on d3-scale, rounded outwards to nice limits unless zoomed; a
+  single value widened by 5% (to ±1 at 0, a decade each way on a log axis).
+- Ticks: d3's on a linear axis, each with the step's decimals; ×10ⁿ for
+  every tick of an axis whose largest is 10⁵ or more or below 10⁻³ (a
+  tick's own figures by the step); the powers of ten on a log axis, every
+  ⌈(decades + 1)/count⌉th.
+- A curve's path on d3-shape, a gap at a NaN or a value a log axis can't
+  show. The crosshair takes the point nearest the pointer within 24 px.
+- Labels, each a box 6.2 px a character by 11 px. A mark's goes at the
+  first of six places about it (right or left, above or below, or centred
+  over or under) with the least cost: a point of a curve within 2 px of
+  its box 1, past the figure's edge 1000, an earlier mark's box overlapped
+  100. A series' goes beside the point of its own (every ⌈n/80⌉th and the
+  last) with the highest score, above it or below:
+  min(40, distance to the other curves) − 30 within 24 px of the frame's top
+  or bottom + 10 i/n − 25 per curve point in its box − 1000 past the edge
+  − 100 per box overlapped (the marks' labels and the series' before it),
+  each curve filled in to 4 px so a box can't fall between its points; a
+  tie to the earlier. Then, from the top, a label within 120 px across of
+  the one above it goes at least 12 px below it.
+- Export: the SVG with its computed styles written in and its classes
+  taken out; the PNG that SVG drawn on a canvas at twice its size; the CSV
+  a row a point (a gap left out) and each mark, every digit.
+
 ## Performance
 
 These notes respond to the slow solves and slow sensitivity runs in DWSIM.

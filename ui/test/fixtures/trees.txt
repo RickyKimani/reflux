@@ -23,7 +23,9 @@ analysis | Analysis |  | - | complete |  | null
   analysis.studies | Studies |  | 0 | complete |  | null
   analysis.optimisations | Optimisations |  | 0 | complete |  | null
   analysis.fits | Fits |  | 0 | complete |  | null
-  analysis.plots | Plots |  | 0 | complete |  | null
+  analysis.plots | Plots |  | 2 | complete |  | {"plot":"envelope","name":""}
+    plot.envelope: | Phase envelope |  | - | complete |  | {"plot":"envelope","name":""}
+    plot.binary: | Binary diagram |  | - | complete |  | {"plot":"binary","name":""}
 
 # reference, solved
 basis | Basis |  | - | complete |  | null
@@ -53,7 +55,9 @@ analysis | Analysis |  | - | complete |  | null
   analysis.studies | Studies |  | 0 | complete |  | null
   analysis.optimisations | Optimisations |  | 0 | complete |  | null
   analysis.fits | Fits |  | 0 | complete |  | null
-  analysis.plots | Plots |  | 0 | complete |  | null
+  analysis.plots | Plots |  | 2 | complete |  | {"plot":"envelope","name":""}
+    plot.envelope: | Phase envelope |  | - | complete |  | {"plot":"envelope","name":""}
+    plot.binary: | Binary diagram |  | - | complete |  | {"plot":"binary","name":""}
 
 # reference, failed at second, drum warned
 basis | Basis |  | - | complete |  | null
@@ -83,7 +87,9 @@ analysis | Analysis |  | - | complete |  | null
   analysis.studies | Studies |  | 0 | complete |  | null
   analysis.optimisations | Optimisations |  | 0 | complete |  | null
   analysis.fits | Fits |  | 0 | complete |  | null
-  analysis.plots | Plots |  | 0 | complete |  | null
+  analysis.plots | Plots |  | 2 | complete |  | {"plot":"envelope","name":""}
+    plot.envelope: | Phase envelope |  | - | complete |  | {"plot":"envelope","name":""}
+    plot.binary: | Binary diagram |  | - | complete |  | {"plot":"binary","name":""}
 
 # reference, solved then changed
 basis | Basis |  | - | complete |  | null
@@ -113,7 +119,9 @@ analysis | Analysis |  | - | complete |  | null
   analysis.studies | Studies |  | 0 | complete |  | null
   analysis.optimisations | Optimisations |  | 0 | complete |  | null
   analysis.fits | Fits |  | 0 | complete |  | null
-  analysis.plots | Plots |  | 0 | complete |  | null
+  analysis.plots | Plots |  | 2 | complete |  | {"plot":"envelope","name":""}
+    plot.envelope: | Phase envelope |  | - | complete |  | {"plot":"envelope","name":""}
+    plot.binary: | Binary diagram |  | - | complete |  | {"plot":"binary","name":""}
 
 # reference, a unit with no unit and a loose diagnostic
 basis | Basis |  | - | complete |  | null
@@ -140,7 +148,9 @@ analysis | Analysis |  | - | complete |  | null
   analysis.studies | Studies |  | 0 | complete |  | null
   analysis.optimisations | Optimisations |  | 0 | complete |  | null
   analysis.fits | Fits |  | 0 | complete |  | null
-  analysis.plots | Plots |  | 0 | complete |  | null
+  analysis.plots | Plots |  | 2 | complete |  | {"plot":"envelope","name":""}
+    plot.envelope: | Phase envelope |  | - | complete |  | {"plot":"envelope","name":""}
+    plot.binary: | Binary diagram |  | - | complete |  | {"plot":"binary","name":""}
 
 # reformer, engineering units
 basis | Basis |  | - | complete |  | null
@@ -165,7 +175,10 @@ analysis | Analysis |  | - | complete |  | null
   analysis.studies | Studies |  | 0 | complete |  | null
   analysis.optimisations | Optimisations |  | 0 | complete |  | null
   analysis.fits | Fits |  | 0 | complete |  | null
-  analysis.plots | Plots |  | 0 | complete |  | null
+  analysis.plots | Plots |  | 3 | complete |  | {"plot":"envelope","name":""}
+    plot.envelope: | Phase envelope |  | - | complete |  | {"plot":"envelope","name":""}
+    plot.binary: | Binary diagram |  | - | complete |  | {"plot":"binary","name":""}
+    plot.profile:reformer | reformer profile |  | - | complete |  | {"plot":"profile","name":"reformer"}
 
 # series, field units
 basis | Basis |  | - | complete |  | null
@@ -190,7 +203,10 @@ analysis | Analysis |  | - | complete |  | null
     optimize.best | best |  | - | complete |  | {"run":"optimize","name":"best","line":44}
     optimize.impossible | impossible |  | - | complete |  | {"run":"optimize","name":"impossible","line":53}
   analysis.fits | Fits |  | 0 | complete |  | null
-  analysis.plots | Plots |  | 0 | complete |  | null
+  analysis.plots | Plots |  | 3 | complete |  | {"plot":"envelope","name":""}
+    plot.envelope: | Phase envelope |  | - | complete |  | {"plot":"envelope","name":""}
+    plot.binary: | Binary diagram |  | - | complete |  | {"plot":"binary","name":""}
+    plot.profile:tube | tube profile |  | - | complete |  | {"plot":"profile","name":"tube"}
 
 # methanol study, an unknown unit set
 basis | Basis |  | - | complete |  | null
@@ -213,7 +229,10 @@ analysis | Analysis |  | - | complete |  | null
     study.temperature | temperature |  | - | complete |  | {"run":"study","name":"temperature","line":29}
   analysis.optimisations | Optimisations |  | 0 | complete |  | null
   analysis.fits | Fits |  | 0 | complete |  | null
-  analysis.plots | Plots |  | 0 | complete |  | null
+  analysis.plots | Plots |  | 3 | complete |  | {"plot":"envelope","name":""}
+    plot.envelope: | Phase envelope |  | - | complete |  | {"plot":"envelope","name":""}
+    plot.binary: | Binary diagram |  | - | complete |  | {"plot":"binary","name":""}
+    plot.study:temperature | Study temperature plot |  | - | complete |  | {"plot":"study","name":"temperature"}
 
 # every kind of table, failed with no unit named
 basis | Basis |  | - | error |  | null
@@ -239,7 +258,9 @@ analysis | Analysis |  | - | complete |  | null
   analysis.optimisations | Optimisations |  | 0 | complete |  | null
   analysis.fits | Fits |  | 1 | complete |  | {"run":"fit","name":"k","line":18}
     fit.k | k |  | - | complete |  | {"run":"fit","name":"k","line":18}
-  analysis.plots | Plots |  | 0 | complete |  | null
+  analysis.plots | Plots |  | 2 | complete |  | {"plot":"envelope","name":""}
+    plot.envelope: | Phase envelope |  | - | complete |  | {"plot":"envelope","name":""}
+    plot.binary: | Binary diagram |  | - | complete |  | {"plot":"binary","name":""}
 
 # an empty text
 basis | Basis |  | - | complete |  | null
@@ -257,7 +278,9 @@ analysis | Analysis |  | - | complete |  | null
   analysis.studies | Studies |  | 0 | complete |  | null
   analysis.optimisations | Optimisations |  | 0 | complete |  | null
   analysis.fits | Fits |  | 0 | complete |  | null
-  analysis.plots | Plots |  | 0 | complete |  | null
+  analysis.plots | Plots |  | 2 | complete |  | {"plot":"envelope","name":""}
+    plot.envelope: | Phase envelope |  | - | complete |  | {"plot":"envelope","name":""}
+    plot.binary: | Binary diagram |  | - | complete |  | {"plot":"binary","name":""}
 
 # every kind of table, failed with no error
 basis | Basis |  | - | complete |  | null
@@ -283,4 +306,6 @@ analysis | Analysis |  | - | complete |  | null
   analysis.optimisations | Optimisations |  | 0 | complete |  | null
   analysis.fits | Fits |  | 1 | complete |  | {"run":"fit","name":"k","line":18}
     fit.k | k |  | - | complete |  | {"run":"fit","name":"k","line":18}
-  analysis.plots | Plots |  | 0 | complete |  | null
+  analysis.plots | Plots |  | 2 | complete |  | {"plot":"envelope","name":""}
+    plot.envelope: | Phase envelope |  | - | complete |  | {"plot":"envelope","name":""}
+    plot.binary: | Binary diagram |  | - | complete |  | {"plot":"binary","name":""}

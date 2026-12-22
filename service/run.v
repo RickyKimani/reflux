@@ -440,7 +440,9 @@ fn run_solve(j &Job, mut prog Progress) string {
 		...l.report(sol)
 		file: j.file
 	}
-	return answered(j.id, r.json(), stream_tables(r, j.units), r.csv())
+	mut tables := stream_tables(r, j.units)
+	tables << unit_tables(r, j.units)
+	return answered(j.id, r.json(), tables, r.csv())
 }
 
 fn run_study(j &Job, mut prog Progress) string {

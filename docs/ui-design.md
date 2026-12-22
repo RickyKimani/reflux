@@ -442,6 +442,53 @@ colours or, for many series, in neutral greys with direct labels rather
 than a legend; points as small open marks. A crosshair reads values in
 the status line. Export as SVG, PNG and CSV.
 
+Built in step 10 (`lib/chart.ts`, `Chart.svelte`, `lib/plots.ts`,
+`PlotDoc.svelte`):
+
+- **What each plots,** every point the service's tables give, in the
+  session's units, nothing worked out in the frontend (criterion 8):
+  - a phase envelope: dew points in the vapour's colour, bubble points
+    in the liquid's, the two sides meeting at each critical point (a
+    filled mark); the cricondenbar and cricondentherm open marks; an
+    unstable critical point a cross; metastable points as open marks;
+  - a binary diagram: each branch's bubble line (x) in the liquid's
+    colour and dew line (y) in the vapour's, against T (a T–x–y at a
+    pressure) or P (a P–x–y at a temperature); each azeotrope a filled
+    mark;
+  - a PFR's profile along its length (its volume where it has no length):
+    T, P or every compound's molar flow;
+  - a column's profile, its stages down the vertical axis from the top:
+    T, P, the vapour and liquid flows, or the liquid's or vapour's mole
+    fractions;
+  - a heat exchanger's curves: each side's T against the duty;
+  - a study's output against an input, with two inputs a line for each
+    value of the other; a point with no value a gap.
+- **The chart:** nice limits, a log axis's ticks at the powers of ten, an
+  axis's ticks all ×10ⁿ where its largest is large or small, a true minus. Each label is
+  placed where no curve crosses it: a mark's at the clearest of six places
+  about it, a series' at the point of its own clearest of the curves, the
+  marks' labels and the labels before it, kept off the frame's edges. The
+  crosshair reads the nearest point within 24 px in the chart's own line
+  beneath it (its series, then each axis's name, value and unit); a drag
+  zooms, a double-click sees it whole. A stale plot is greyed and said.
+- **Its document:** its choices in the toolbar (the envelope's stream, the
+  binary's two compounds and where it's drawn, a profile's quantity, a
+  study's input and output), Trace or Run and Stop where it's a run of its
+  own, its outcome and time, Export SVG…, PNG… and CSV…. An envelope and
+  a binary diagram are traced when first shown (milliseconds); a profile
+  is the last solve's, and a study is run from its document or its own.
+- **Export:** the SVG standalone, each element's style written in and the
+  page's background behind it; the PNG that SVG drawn at twice its size;
+  the CSV a row a point, `series,x [unit],y [unit]`, every digit, then
+  the marks.
+- **The Plots tab** lists the flowsheet's plots (the tree's Plots rows:
+  the envelope and binary diagram always, each PFR, column and heat
+  exchanger, each study) and previews the selected unit's own, T along
+  its length, compact (no reading, its axes' titles at their ends). The
+  inspector lists the selection's plots as links.
+- **Tokens:** `--curve` (1.5 px), `--plot` (the least height of a plot
+  document's chart), `--preview` (the preview's height).
+
 ## Motion and feedback
 
 - No animation. A run shows how far it is in the status bar, with Stop

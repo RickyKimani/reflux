@@ -35,6 +35,9 @@ import { baseName, uriOf, untitledUri } from './lib/uri';
 import { shortcutOf, belongsToText, type KeyLike } from './lib/keys';
 import type { Shell } from './shell';
 import { autoSolveDue, heard, type Block, type Progress, type ResultTable, type RunKind } from './lib/runs';
+import { binaryParts, plotName, type PlotRef } from './lib/plots';
+import { plotCsv, type Plot } from './lib/chart';
+import { pngBytes, svgText } from './lib/exports';
 
 export type { ResultTable } from './lib/runs';
 
@@ -827,6 +830,7 @@ export class App {
     const t = node.target;
     if (!t) return;
     if ('run' in t) this.show({ kind: t.run, uri: d.uri, name: t.name });
+    else if ('plot' in t) this.showPlot(d.uri, { kind: t.plot, name: t.name });
     else if ('line' in t) {
       this.show({ kind: 'text', uri: d.uri });
       this.revealAt(d.uri, t.line, 0);
@@ -973,8 +977,15 @@ export class App {
     if (!d || this.run) return;
     const started = performance.now();
     const version = d.version;
+    const parts = binaryParts(name);
     const params =
-      kind === 'fit' ? { textDocument: { uri }, name } : { textDocument: { uri }, name, workers: workers() };
+      kind === 'fit'
+        ? { textDocument: { uri }, name }
+        : kind === 'envelope'
+          ? { textDocument: { uri }, stream: name }
+          : kind === 'binary'
+            ? { textDocument: { uri }, ...parts }
+            : { textDocument: { uri }, name, workers: workers() };
     const req = this.service.request<Answer>(`reflux/${kind}`, params, (p) => {
       if (!this.run) return;
       if (p.kind === 'point') {
@@ -1004,6 +1015,33 @@ export class App {
       },
     };
     this.next();
+  }
+
+  /** A plot of a flowsheet as a document: a tab of its own (D13). */
+  showPlot(uri: string, r: PlotRef, beside = false): void {
+    this.show({ kind: 'plot', uri, name: plotName(r) }, beside);
+  }
+
+  /**
+   * A plot exported where the user chooses: its SVG as drawn, with its
+   * styles written in; a PNG of it at twice its size; or its points as CSV.
+   */
+  async exportPlot(
+    svg: SVGSVGElement | null,
+    plot: Plot,
+    kind: 'svg' | 'png' | 'csv',
+    suggested: string,
+  ): Promise<void> {
+    if (!svg && kind !== 'csv') return;
+    const path = await this.shell.saveDialog(`${suggested}.${kind}`, kind);
+    if (!path) return;
+    try {
+      if (kind === 'csv') await this.shell.writeText(path, plotCsv(plot));
+      else if (svg && kind === 'svg') await this.shell.writeText(path, svgText(svg));
+      else if (svg) await this.shell.writeBytes(path, await pngBytes(svg));
+    } catch (e) {
+      this.note('error', `Couldn't write ${path}: ${String(e)}`);
+    }
   }
 
   /** A run's outcome, if it has run. */

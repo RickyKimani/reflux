@@ -9,6 +9,9 @@
   import { csvName, csvRows, iterated, largest, streamGroups, streamTable, tsv } from '../lib/runs';
   import Mark from './Mark.svelte';
   import Icon from './Icon.svelte';
+  import Chart from './Chart.svelte';
+  import { columnPlot, exchangerPlot, plotsFor, plotTitle, profilePlot } from '../lib/plots';
+  import { flatten } from '../lib/tree';
   let { app }: { app: App } = $props();
 
   const problems = $derived(app.problems);
@@ -25,6 +28,24 @@
   const allStreams = $derived(solved?.tables.find((t) => t.name === 'streams')?.rows.map((r) => r.label) ?? []);
   const blocks = $derived(solved ? iterated(solved.blocks) : []);
   let choosing = $state(false);
+  // The Plots tab: the flowsheet's plots, and a preview of the selected
+  // unit's own along its length, from the last solve.
+  const plotRows = $derived(doc ? (flatten(app.tree(doc)).find((n) => n.id === 'analysis.plots')?.children ?? []) : []);
+  const selectedNode = $derived(
+    doc && app.selected?.uri === doc.uri ? flatten(app.tree(doc)).find((n) => n.id === app.selected?.id) : undefined,
+  );
+  const own = $derived(
+    selectedNode
+      ? plotsFor(selectedNode.id, selectedNode.detail).find((r) => r.kind !== 'envelope' && r.kind !== 'study')
+      : undefined,
+  );
+  const preview = $derived.by(() => {
+    if (!own || !solved) return null;
+    if (own.kind === 'profile') return profilePlot(solved.tables, own.name, 'T');
+    if (own.kind === 'column') return columnPlot(solved.tables, own.name, 'T');
+    if (own.kind === 'exchanger') return exchangerPlot(solved.tables, own.name);
+    return null;
+  });
 
   const tabs: { id: ResultsTab; label: string }[] = [
     { id: 'streams', label: 'Streams' },
@@ -72,7 +93,7 @@
       >
         {t.label}
         {#if t.id === 'messages'}<span class="secondary">{problems.length}</span>{/if}
-        {#if t.id === 'plots'}<span class="secondary">0</span>{/if}
+        {#if t.id === 'plots'}<span class="secondary">{plotRows.length}</span>{/if}
       </button>
     {/each}
     <span class="grow"></span>
@@ -204,13 +225,72 @@
           {solved ? 'No recycle or spec to converge: every unit solved in order.' : 'No loops solved yet.'}
         </p>
       {/each}
+    {:else if !doc}
+      <p class="secondary">No flowsheet open.</p>
     {:else}
-      <p class="secondary">No plots yet.</p>
+      <div class="plots">
+        <ul class="plotlist" aria-label="Plots">
+          {#each plotRows as n (n.id)}
+            <li><button class="plotrow" onclick={() => app.choose(n)}>{n.label}</button></li>
+          {/each}
+        </ul>
+        <div class="preview">
+          {#if own && preview}
+            <div class="previewhead">
+              <span>{plotTitle(own)}</span><span class="secondary">{stale ? 'stale' : ''}</span>
+              <span class="grow"></span>
+              <button onclick={() => doc && app.showPlot(doc.uri, own)}>Open</button>
+            </div>
+            <div class="small"><Chart plot={preview} compact {stale} /></div>
+          {:else if own}
+            <p class="secondary">Solve the flowsheet to preview {own.name}'s profile.</p>
+          {:else}
+            <p class="secondary">Select a PFR, a column or a heat exchanger to preview its profile here.</p>
+          {/if}
+        </div>
+      </div>
     {/if}
   </div>
 </section>
 
 <style>
+  .plots {
+    display: flex;
+    gap: var(--s4);
+    padding: var(--s2);
+    min-height: 0;
+  }
+  .plotlist {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    min-width: calc(var(--s6) * 10);
+  }
+  .plotrow {
+    display: block;
+    width: 100%;
+    text-align: left;
+    border: none;
+    background: none;
+    height: var(--row);
+    padding: 0 var(--s2);
+  }
+  .plotrow:hover {
+    background: var(--bg-hover);
+  }
+  .preview {
+    flex: 1;
+    min-width: 0;
+  }
+  .previewhead {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    height: var(--row);
+  }
+  .small {
+    height: var(--preview);
+  }
   .results {
     display: flex;
     flex-direction: column;

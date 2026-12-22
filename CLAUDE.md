@@ -98,12 +98,12 @@ Keep this section current: update it whenever a step is committed.
     - CI on step 5's push (run 49669168396) failed both Ubuntu jobs:
       `run_test.v` built `file:////home/…` from a Linux path. The
       service was right; five tests' URIs fixed in step 6, checked in WSL.
-  - **Bundle C (steps 7–10, the application in `ui/`), steps 7 to 9
-    done and committed** (step 7 on 2026-12-16, step 8 on 2026-12-17,
-    step 9 on 2026-12-22). Step 7 changed no V, so no tcc check (D20, the
-    owner's word: bundle C has none unless it touches V); steps 8 and 9
+  - **Bundle C (steps 7–10, the application in `ui/`) is done and
+    committed** (step 7 on 2026-12-16, step 8 on 2026-12-17, steps 9 and
+    10 on 2026-12-22). Step 7 changed no V, so no tcc check (D20, the
+    owner's word: bundle C has none unless it touches V); steps 8 to 10
     changed V (the service), so bundle E's full check covers them, their
-    touched tests run here. Step 10 (plots) is next.
+    touched tests run here. Bundle D (steps 11–14, the diagram) is next.
     - Step 7: `ui/`, Svelte 5, TypeScript, Vite, Tauri 2 (`src-tauri/`, the
       template and the sidecar `reflux serve`), pinned (Node 24.22.1, pnpm
       10.11.1, Rust 1.100.0); `src/shell.ts` (Tauri's half and a browser's
@@ -168,6 +168,29 @@ Keep this section current: update it whenever a step is committed.
       added; Stryker 410, 44 survived first, 3 explained. Found: a wide
       table widened the window. Models' "Fit…" not built (a fit needs its
       own file and data: the owner's to decide, deferred.md).
+    - CI on step 9's push (run 50993003418) failed Windows' ui job alone,
+      at Prettier: the UI's sources checked out CRLF. `.gitattributes`
+      now keeps `ui/**` sources LF (committed with step 10).
+    - Step 10: plots. The service's tables for them (a solve's `profile`,
+      `column` and `exchanger` tables; an envelope's `dew points` and
+      `bubble points` split at its critical points, `marks`, `metastable
+      points`; a binary's `azeotropes`); `lib/chart.ts` (d3-scale and
+      d3-shape, pinned: scales, ticks, crosshair, zoom, labels placed by
+      what crosses them), `lib/plots.ts` (each plot from the tables
+      alone), `lib/exports.ts` (SVG, PNG), `Chart.svelte`,
+      `PlotDoc.svelte`; the tree's Plots rows, the Plots tab and its
+      preview, the inspector's links; an exchanger's T–Q a sixth plot.
+      Criterion 8: each plot's CSV its command's report to the bit.
+      Vitest 418, browser tests 25 (fifteen screens). Planted mistakes:
+      V 39, 12 survived first, all caught after tests and one change (a
+      critical point not said stable no longer marked unstable); Stryker
+      1,028 then 907 all caught, `exports.ts` left to the browser tests;
+      `runs.ts` 74 all caught. Found: an axis's ticks mixed forms;
+      labels over marks and curves; a binary run named `||1 atm`. K(T)'s
+      plot not built and an exported plot's font (deferred.md).
+    - The owner's note (2026-12-22), for later (deferred.md): a button
+      beside fields looks like a field; the green balance line is
+      crammed. Fix by `docs/ui-design.md`'s own system.
 - **CI's Ubuntu tcc job is too slow** (2026-12-15): on PR #16's run it was
   cancelled at the 60-minute limit with no test failing (47 minutes on the
   push run). The owner merged without rerunning it and raised the limit to

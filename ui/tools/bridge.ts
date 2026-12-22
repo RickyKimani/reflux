@@ -47,7 +47,7 @@ export function bridge(): Plugin {
     };
     ws.on('message', (raw) => {
       void (async () => {
-        const m = JSON.parse(String(raw)) as { id: number; op: string; text?: string; path?: string };
+        const m = JSON.parse(String(raw)) as { id: number; op: string; text?: string; path?: string; base64?: string };
         try {
           let ok: unknown = null;
           switch (m.op) {
@@ -84,6 +84,9 @@ export function bridge(): Plugin {
               break;
             case 'writeFile':
               await writeFile(inside(m.path ?? ''), m.text ?? '', 'utf8');
+              break;
+            case 'writeBytes':
+              await writeFile(inside(m.path ?? ''), Buffer.from(m.base64 ?? '', 'base64'));
               break;
             case 'modified':
               try {

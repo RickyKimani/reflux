@@ -7,7 +7,7 @@
  * runs by name; the steam table is the application's.
  */
 export type DocKind =
-  'start' | 'text' | 'settings' | 'units' | 'diagram' | 'simulation' | 'study' | 'optimize' | 'fit' | 'water';
+  'start' | 'text' | 'settings' | 'units' | 'diagram' | 'simulation' | 'study' | 'optimize' | 'fit' | 'water' | 'plot';
 
 /**
  * The Simulation tab's sections (the owner's notes, approved on 2026-12-21):
@@ -23,7 +23,7 @@ export interface Tab {
   kind: DocKind;
   /** The document's URI, for a document of a file; null for the start page and settings. */
   uri: string | null;
-  /** A run's name in its file: `temperature` for `[study.temperature]`. */
+  /** A run's name in its file, `temperature` for `[study.temperature]`; a plot's, `profile:reactor`. */
   name?: string;
 }
 

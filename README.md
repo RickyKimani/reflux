@@ -628,12 +628,16 @@ ui/                 the application (M14), Svelte 5 and TypeScript in Tauri 2:
                     the start page's recent flowsheets (recent.ts), runs and
                     their results: convergence, progress, Auto-solve's rule,
                     the stream table, the clipboard's CSV cells (runs.ts);
-                    editor/, Monaco and its features over the service;
+                    the chart: scales, ticks, gaps, the nearest point, zoom,
+                    labels' places, a plot's CSV (chart.ts); each plot from
+                    the service's tables (plots.ts); a chart as SVG and PNG
+                    (exports.ts); editor/, Monaco and its features over the service;
                     components/, the documents among them: the text, the
                     Simulation tab (Components, Models, Reactions, Units of
                     measure), the start page, a study's, optimisation's or
-                    fit's run (RunDoc), the steam table (WaterDoc), and the
-                    results pane (Results); tokens.css, the design
+                    fit's run (RunDoc), the steam table (WaterDoc), a plot
+                    (PlotDoc, over Chart), and the results pane (Results);
+                    tokens.css, the design
                     system's tokens);
                     src-tauri/ (Tauri's template, the sidecar reflux serve);
                     tools/ (bridge.ts, the shell for a browser; sidecar.mjs;

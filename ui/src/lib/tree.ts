@@ -4,6 +4,7 @@
 // shows the worst state of what it holds, so a problem shows from the top.
 
 import { contains, type Diagnostic, type DocumentSymbol } from './lsp';
+import { plotList, plotName, plotTitle, type PlotKind } from './plots';
 
 export type State = 'complete' | 'solved' | 'unsolved' | 'incomplete' | 'warning' | 'error' | 'failed';
 
@@ -29,6 +30,7 @@ export type Target =
   | { line: number }
   | { doc: 'settings' | 'units' | 'diagram' | 'components' | 'models' | 'reactions' }
   | { run: 'study' | 'optimize' | 'fit'; name: string; line: number }
+  | { plot: PlotKind; name: string }
   | null;
 
 export interface TreeNode {
@@ -246,7 +248,20 @@ export function buildTree(input: TreeInput): TreeNode[] {
   const studies = group('analysis.studies', 'Studies', run('study'));
   const optimisations = group('analysis.optimisations', 'Optimisations', run('optimize'));
   const fits = group('analysis.fits', 'Fits', run('fit'));
-  const plots = group('analysis.plots', 'Plots', []);
+  const plotRows = plotList(
+    of('unit').map((t) => ({ name: t.name, type: t.detail })),
+    of('study').map((t) => t.name),
+  ).map((r): TreeNode => ({
+    id: `plot.${plotName(r)}`,
+    label: plotTitle(r),
+    detail: '',
+    count: null,
+    state: 'complete',
+    why: '',
+    target: { plot: r.kind, name: r.name },
+    children: [],
+  }));
+  const plots = group('analysis.plots', 'Plots', plotRows);
 
   // A diagnostic outside every table (format, a syntax error between tables)
   // goes on the Flowsheet section itself.

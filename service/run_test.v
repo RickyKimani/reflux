@@ -550,3 +550,191 @@ mut:
 fn (mut c Counter) write(_ string) {
 	c.n++
 }
+
+// A table's row labels and numbers, a null as NaN.
+struct Shown {
+	name   string
+	heads  []string // each column's name and unit, `T [K]`
+	labels []string
+	rows   [][]f64
+}
+
+fn table_of(text string) Shown {
+	m := json2.decode[json2.Any](text) or { panic(err) }.as_map()
+	rows := m['rows']!.as_array().map(it.as_map())
+	return Shown{
+		name:   m['name']!.str()
+		heads:  m['columns']!.as_array().map(fn (c json2.Any) string {
+			h := c.as_map()
+			return '${h['name']!.str()} [${h['unit']!.str()}]'
+		})
+		labels: rows.map(it['label']!.str())
+		rows:   rows.map(it['values']!.as_array().map(fn (x json2.Any) f64 {
+			return if x is json2.Null { math.nan() } else { x.f64() }
+		}))
+	}
+}
+
+// Rows the same to the bit, a NaN equal to a NaN (a gap in a line).
+fn same_rows(a [][]f64, b [][]f64) bool {
+	if a.len != b.len {
+		return false
+	}
+	for i, r in a {
+		if r.len != b[i].len {
+			return false
+		}
+		for k, x in r {
+			if !(x == b[i][k] || (math.is_nan(x) && math.is_nan(b[i][k]))) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// A solve's units along their length, for the plots: a PFR's profile, a
+// column's stages and their fractions, an exchanger's curves, each the
+// report's numbers to the bit in SI, each column named with its unit, each
+// row a point from 0 or a stage from 1. The reformer made 2 m long, so its
+// length isn't its volume's number.
+fn test_a_solves_unit_tables_are_its_reports_numbers() {
+	exchanger := os.read_file(os.join_path(@VMODROOT, 'flowsheet', 'exchanger_test.v'))!.all_after("const exchanger_file = '").all_before("'\n")
+	reformer := os.read_file(os.join_path(sheets, 'reformer.toml'))!
+	longer := reformer.replace('length = "1 m"', 'length = "2 m"')
+	assert longer != reformer
+	mut seen := map[string]int{}
+	for k, name in ['reformer', 'depropanizer', 'exchanger'] {
+		mut s, rec := session('SI')
+		path := os.join_path(sheets, '${name}.toml')
+		text := match name {
+			'exchanger' { exchanger }
+			'reformer' { longer }
+			else { os.read_file(path)! }
+		}
+		uri := opened(mut s, path, text)
+		ask(mut s, k + 1, 'reflux/solve', doc_params(uri, ''))
+		answer := answer_to(mut s, rec, k + 1)
+		res := (answer['result'] or { panic('${name}: ${answer}') }).as_map()
+		report := json2.decode[flowsheet.Report](res['report']!.json_str())!
+		compounds := report.components.map(it.name)
+		shown := res['tables']!.as_array().map(table_of(it.json_str()))
+		table := fn [shown] (name string) Shown {
+			for t in shown {
+				if t.name == name {
+					return t
+				}
+			}
+			panic('no table ${name}')
+		}
+		for u in report.units {
+			if profile := u.profile {
+				t := table('profile ${u.name}')
+				assert t.rows.len == profile.len && t.rows.len > 1
+				mut heads := ['volume [m3]', 'length [m]', 'T [K]', 'P [Pa]']
+				heads << compounds.map('${it} [mol/s]')
+				assert t.heads == heads
+				assert t.labels == []string{len: profile.len, init: index.str()}
+				for i, q in profile {
+					mut want := [q.volume, q.length, q.t, q.p]
+					want << q.molar_flows
+					assert t.rows[i] == want
+				}
+				assert profile.any(it.length != it.volume)
+				seen['profile']++
+			}
+			if c := u.column {
+				stages := []string{len: c.stages.len, init: (index + 1).str()}
+				t := table('column ${u.name}')
+				assert t.heads == ['T [K]', 'P [Pa]', 'V [mol/s]', 'L [mol/s]', 'H liquid [J/mol]',
+					'H vapour [J/mol]']
+				assert t.labels == stages
+				assert t.rows == c.stages.map([it.t, it.p, it.v, it.l, it.h_liquid, it.h_vapour])
+				for side in ['x', 'y'] {
+					f := table('column ${u.name} ${side}')
+					assert f.heads == compounds.map('${it} []')
+					assert f.labels == stages
+					assert f.rows == if side == 'x' {
+						c.stages.map(it.x)
+					} else {
+						c.stages.map(it.y)
+					}
+				}
+				seen['column']++
+			}
+			if e := u.exchanger {
+				t := table('exchanger ${u.name}')
+				assert t.heads == ['duty [W]', 'T hot [K]', 'T cold [K]']
+				assert t.labels == []string{len: e.curves.len, init: index.str()}
+				assert t.rows == e.curves.map([it.duty, it.t_hot, it.t_cold])
+				assert e.curves.len > 1
+				seen['exchanger']++
+			}
+		}
+	}
+	assert seen == {
+		'profile':   1
+		'column':    1
+		'exchanger': 1
+	}
+}
+
+// An envelope's line in two sides, each crossing (a critical point) ending
+// one side's run and beginning the other's, a side's runs apart by a null;
+// its marks; its metastable points. A line through two critical points:
+// p0 p1 dew, c1, p2 p3 bubble, c2, p4 dew again.
+fn test_an_envelopes_sides_split_at_its_critical_points() {
+	report := '{"points":[{"t":200,"p":1e6},{"t":220,"p":2e6},{"t":240,"p":3e6},{"t":250,"p":3.2e6,"metastable":true},{"t":260,"p":3e6}],
+		"criticals":[{"t":230,"p":2.5e6},{"t":255,"p":3.1e6}],"cricondenbar":{"t":250,"p":3.2e6},"cricondentherm":null,
+		"critical_points":[{"t":230,"p":2.5e6,"stable":true},{"t":256,"p":3.05e6,"stable":false}]}'
+	tables := envelope_tables(report, si_set).map(table_of(it))
+	assert tables.map(it.name) == ['points', 'dew points', 'bubble points', 'marks', 'metastable points']
+	nan := math.nan()
+	assert tables[0].rows == [[200.0, 1e6], [220.0, 2e6], [240.0, 3e6], [250.0, 3.2e6], [260.0,
+		3e6]]
+	assert same_rows(tables[1].rows, [[200.0, 1e6], [220.0, 2e6], [230.0, 2.5e6], [nan, nan],
+		[255.0, 3.1e6], [260.0, 3e6]])
+	assert tables[2].rows == [[230.0, 2.5e6], [240.0, 3e6], [250.0, 3.2e6], [255.0, 3.1e6]]
+	assert tables[3].labels == ['critical point', 'critical point', 'cricondenbar',
+		'critical point, unstable']
+	assert tables[3].rows == [[230.0, 2.5e6], [255.0, 3.1e6], [250.0, 3.2e6], [256.0, 3.05e6]]
+	assert tables[4].rows == [[250.0, 3.2e6]]
+	// In bar and °C, as any table.
+	set := unit_set_of('engineering') or { panic('no set') }
+	assert envelope_tables(report, set).map(table_of(it))[2].rows[0] == [
+		230.0 - 273.15,
+		25.0,
+	]
+	// A crossing between the line's first two points; a cricondentherm.
+	// A point that isn't metastable, a critical point that doesn't say it's
+	// unstable: neither marked.
+	early := '{"points":[{"t":200,"p":1e6,"metastable":false},{"t":220,"p":2e6},{"t":240,"p":3e6}],"criticals":[{"t":210,"p":1.5e6}],
+		"cricondentherm":{"t":240,"p":3e6},"critical_points":[{"t":210,"p":1.5e6}]}'
+	sides := envelope_tables(early, si_set).map(table_of(it))
+	assert sides[1].rows == [[200.0, 1e6], [210.0, 1.5e6]]
+	assert sides[2].rows == [[210.0, 1.5e6], [220.0, 2e6], [240.0, 3e6]]
+	assert sides[3].labels == ['critical point', 'cricondentherm']
+	assert sides[3].rows == [[210.0, 1.5e6], [240.0, 3e6]]
+	assert sides[4].rows == [][]f64{}
+	// A crossing at a point's own T: between it and the point before.
+	at_t := '{"points":[{"t":200,"p":1e6},{"t":220,"p":2e6},{"t":240,"p":3e6}],"criticals":[{"t":220,"p":1.5e6}]}'
+	assert envelope_tables(at_t, si_set).map(table_of(it))[1].rows == [[200.0, 1e6], [220.0, 1.5e6]]
+	// The line turning back in T: a critical point between two points in T
+	// alone isn't between them; it's where it lies between two in both.
+	back := '{"points":[{"t":200,"p":1e6},{"t":240,"p":2e6},{"t":230,"p":3e6},{"t":220,"p":2.5e6}],
+		"criticals":[{"t":225,"p":2.8e6}]}'
+	turned := envelope_tables(back, si_set).map(table_of(it))
+	assert turned[1].rows == [[200.0, 1e6], [240.0, 2e6], [230.0, 3e6], [225.0, 2.8e6]]
+	assert turned[2].rows == [[225.0, 2.8e6], [220.0, 2.5e6]]
+}
+
+// A binary diagram's branches, each a table, and its azeotropes.
+fn test_a_binary_diagrams_tables_are_its_branches_and_azeotropes() {
+	report := '{"kind":"txy","branches":[{"from":"water","points":[{"x":0,"y":0,"t":373.1,"p":101325},{"x":0.1,"y":0.4,"t":360,"p":101325}]}],
+		"azeotropes":[{"x":0.89,"t":351.3,"p":101325,"minimum_boiling":true},{"x":0.3,"t":380,"p":101325,"minimum_boiling":false}]}'
+	tables := binary_tables(report, si_set).map(table_of(it))
+	assert tables.map(it.name) == ['from water', 'azeotropes']
+	assert tables[0].rows == [[0.0, 0, 373.1, 101325], [0.1, 0.4, 360, 101325]]
+	assert tables[1].labels == ['minimum-boiling azeotrope', 'maximum-boiling azeotrope']
+	assert tables[1].rows == [[0.89, 351.3, 101325], [0.3, 380, 101325]]
+}

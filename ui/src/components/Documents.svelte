@@ -13,6 +13,8 @@
   import UnitsDoc from './UnitsDoc.svelte';
   import RunDoc from './RunDoc.svelte';
   import WaterDoc from './WaterDoc.svelte';
+  import PlotDoc from './PlotDoc.svelte';
+  import { plotRef, plotTitle } from '../lib/plots';
   import { runTitle } from '../lib/runs';
   let { app }: { app: App } = $props();
 
@@ -29,6 +31,11 @@
     if (t.kind === 'simulation') return app.docs.length > 1 ? `Simulation — ${name}` : 'Simulation';
     if ((t.kind === 'study' || t.kind === 'optimize' || t.kind === 'fit') && t.name !== undefined)
       return app.docs.length > 1 ? `${runTitle(t.kind, t.name)} — ${name}` : runTitle(t.kind, t.name);
+    if (t.kind === 'plot' && t.name !== undefined) {
+      const r = plotRef(t.name);
+      const p = r ? plotTitle(r) : 'Plot';
+      return app.docs.length > 1 ? `${p} — ${name}` : p;
+    }
     return t.uri ? name : (titles[t.kind] ?? t.kind);
   };
   const dirty = (t: Tab) => {
@@ -126,6 +133,9 @@
         {:else if t?.kind === 'water'}<WaterDoc {app} />
         {:else if (t?.kind === 'study' || t?.kind === 'optimize' || t?.kind === 'fit') && t.uri && t.name !== undefined}
           {#key keyOf(t)}<RunDoc {app} kind={t.kind} uri={t.uri} name={t.name} />{/key}
+        {:else if t?.kind === 'plot' && t.uri && t.name !== undefined}
+          {@const r = plotRef(t.name)}
+          {#if r}{#key keyOf(t)}<PlotDoc {app} uri={t.uri} {r} />{/key}{/if}
         {/if}
       </div>
     </section>

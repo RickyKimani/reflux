@@ -21,15 +21,20 @@ export interface ServiceProcess {
 /** The answer to a question with three buttons. */
 export type Answer = 'yes' | 'no' | 'cancel';
 
+/** What a save dialog saves: its filter. */
+export type SaveKind = 'flowsheet' | 'csv' | 'svg' | 'png';
+
 export interface Shell {
   readonly kind: 'tauri' | 'browser';
   startService(handlers: ServiceHandlers): Promise<ServiceProcess>;
   /** A flowsheet to open, or null if none was chosen. */
   openDialog(): Promise<string | null>;
   /** Where to save, or null if no place was chosen. */
-  saveDialog(suggested: string, kind?: 'flowsheet' | 'csv'): Promise<string | null>;
+  saveDialog(suggested: string, kind?: SaveKind): Promise<string | null>;
   readText(path: string): Promise<string>;
   writeText(path: string, text: string): Promise<void>;
+  /** A file's bytes: a plot's PNG. */
+  writeBytes(path: string, bytes: Uint8Array): Promise<void>;
   /** The file's modification time in ms, or null if it isn't there. */
   modified(path: string): Promise<number | null>;
   ask(message: string, buttons: { yes: string; no: string; cancel: string }): Promise<Answer>;
@@ -80,11 +85,13 @@ async function tauriShell(): Promise<Shell> {
       return typeof p === 'string' ? p : null;
     },
     async saveDialog(suggested, kind = 'flowsheet') {
-      const f = kind === 'csv' ? [{ name: 'CSV', extensions: ['csv'] }] : filters;
+      const named: Record<SaveKind, string> = { flowsheet: '', csv: 'CSV', svg: 'SVG image', png: 'PNG image' };
+      const f = kind === 'flowsheet' ? filters : [{ name: named[kind], extensions: [kind] }];
       return (await dialog.save({ defaultPath: suggested, filters: f })) ?? null;
     },
     readText: (path) => fs.readTextFile(path),
     writeText: (path, text) => fs.writeTextFile(path, text),
+    writeBytes: (path, bytes) => fs.writeFile(path, bytes),
     async modified(path) {
       try {
         return (await fs.stat(path)).mtime?.getTime() ?? null;
@@ -179,6 +186,11 @@ function browserShell(): Shell {
     },
     readText: async (path) => String(await call('read', { path })),
     writeText: async (path, text) => void (await call('writeFile', { path, text })),
+    async writeBytes(path, bytes) {
+      let bin = '';
+      for (const b of bytes) bin += String.fromCharCode(b);
+      await call('writeBytes', { path, base64: btoa(bin) });
+    },
     modified: async (path) => (await call('modified', { path })) as number | null,
     async ask(message, b) {
       if (scripted.__refluxAnswers?.length) return scripted.__refluxAnswers.shift() ?? 'cancel';

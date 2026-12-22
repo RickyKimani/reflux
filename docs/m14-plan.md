@@ -1691,12 +1691,135 @@ Layout and Motion and feedback say what's built.
   the owner's to decide). The steam table's Copy has no command twin
   (`reflux water` has no `--csv`; deferred.md).
 
-### 10. Plots
+### 10. Plots — done
 
 The chart (D13); the phase envelope, the binary diagram, a study's
 outputs, a PFR's and a column's profiles; export. Each a document (D13 as
 amended and approved); the bottom tab's list and preview; the
 inspector's links to a unit's plots.
+
+Built (2026-12-22). `docs/ui-design.md`'s Plots says what's built,
+`docs/design.md`'s Plots how.
+
+- **The service** (`service/tables.v`, `run.v`): a solve's answer adds a
+  table a unit along its length: `profile NAME` (a PFR's volume, length,
+  T, P and each compound's molar flow, a row a step), `column NAME` (a
+  stage a row: T, P, V, L, each phase's H) with `column NAME x` and
+  `column NAME y`, and `exchanger NAME` (duty, the hot and cold T). An
+  envelope's answer adds `dew points` and `bubble points`, its points
+  split into the line's two sides at each critical point it crossed
+  (where `reflux envelope` places it: between two points in both T and
+  P), each crossing ending one side's run and beginning the other's, a
+  side's runs apart by a null row; `marks` (each critical point, the
+  cricondenbar and cricondentherm, an unstable critical point) and
+  `metastable points`. A binary diagram's adds `azeotropes` (x, T, P;
+  minimum- or maximum-boiling). `docs/service.md` follows. No new method,
+  so `ui/parity.json` is as it was: each plot's run (solve, envelope,
+  binary, study) has its twin there already.
+- **The application:**
+  - `lib/chart.ts`: scales on d3-scale (nice limits unless zoomed, a log
+    axis, a reversed one), ticks (an axis's all ×10ⁿ where its largest is
+    large or small, a true minus, powers of ten on a log axis), paths on
+    d3-shape with a gap at a NaN, the nearest point within 24 px, a drag's
+    zoom, labels' places (a mark's at the clearest of six places about it;
+    a series' beside its point whose box the curves, the marks' labels and
+    earlier labels cross least, above or below it, off the frame's top and
+    bottom), and a plot's CSV.
+  - `lib/plots.ts`: each plot from the service's tables and nothing else
+    (criterion 8), a plot's name in its tab (`profile:reactor`, a binary's
+    `A|B|at`), the flowsheet's plots for the tree and the Plots tab, a
+    row's own for the inspector.
+  - `lib/exports.ts`: the SVG standalone (computed styles written in,
+    classes taken out, the page's background behind), the PNG that SVG
+    drawn at twice its size.
+  - `Chart.svelte`: the chart, its crosshair's reading in its own line
+    beneath it, zoom by a drag (a double-click to see it whole), stale
+    greyed; compact for the preview. `PlotDoc.svelte`: a plot's
+    document: its choices, Trace or Run and Stop, its outcome, Export
+    SVG…, PNG…, CSV…; an envelope and a binary diagram traced when first
+    shown.
+  - The tree's Plots rows lead to the documents; the Plots tab lists them
+    and previews the selected unit's; the inspector lists the
+    selection's plots. The shell writes bytes (`writeBytes`, Tauri's
+    `fs:allow-write-file`), its save dialog with SVG and PNG filters.
+  - d3-scale 4.0.3 and d3-shape 3.2.1 (ISC), pinned with their types.
+- **Criterion 8:** the browser tests hold each plot's exported CSV to its
+  command's report, every number to the bit: lkp_gas's envelope (every one
+  of `reflux envelope --json`'s 158 points on its side, the critical point
+  on both, the cricondenbar), acetone–methanol's T–x–y at 1 atm on
+  mhv2_nrtl (each branch's bubble and dew points, the minimum-boiling
+  azeotrope), the reformer's molar flows along its length and the
+  depropanizer's liquid fractions by stage (`reflux solve --json`), and
+  methanol_study's output against its input (`reflux study --csv`); the
+  SVG and PNG written, the PNG twice the chart's size; the crosshair's
+  reading and a zoom and back.
+- **Tests:** V: `run_test.v` (a solve's unit tables its report's numbers
+  for a PFR, a column and an exchanger, each column with its unit and each
+  row its point or stage; an envelope's sides split at its critical
+  points, on reports made to cross twice, between the first two points,
+  at a point's own T and where the line turns back; its marks and
+  metastable points; a binary's branches and azeotropes),
+  `parity_test.v`. Vitest 418 (`chart.test.ts` and `plots.test.ts` new,
+  `runs.test.ts` grown, the tree's golden with the Plots rows). Browser tests 25 (fifteen screens: `envelope`, `binary`
+  and `pfr_profile` new; the other eleven but the start page written
+  again, the Plots tab's count and the tree's Plots group). svelte-check,
+  lint and Prettier clean.
+- **Found:**
+  - A binary diagram traced before the file's compounds had come, named
+    `||1 atm`: a run is named only once both compounds and where are
+    chosen.
+  - Labels at a curve's last point ran over marks' labels and other
+    curves (the envelope's dew points over the cricondenbar, the
+    azeotrope's label along both lines): labels are placed by what crosses
+    their box, each curve filled in to 4 px so a box can't fall between
+    two of its points.
+  - The SVG export kept Svelte's `class` attributes on the gradient's and
+    clip's elements (the browser test).
+  - An axis's ticks could mix forms, `90000` beside `1.0×10⁵`, each tick
+    choosing by its own size: the axis's largest chooses for all (a planted
+    mistake at the boundary).
+  - A critical point whose report didn't say it was stable was marked
+    unstable: a mark now only for `stable: false` (a planted mistake).
+  - CI's Windows ui job failed on Prettier (run 50993003418, step 9's
+    push): `.gitattributes` pinned LF for V, Markdown, TOML and JSON but
+    not the UI's sources, which Windows checks out CRLF. Now `ui/**`
+    TypeScript, JavaScript, Svelte, CSS and HTML too (their committed
+    bytes LF already; `spike/m14` keeps its own).
+- **Planted mistakes:** V 39 (the unit tables in a solve's answer, each
+  one's columns, units, labels and rows; the envelope's sides, its
+  crossings, marks and metastable points; a binary's branches and
+  azeotropes): 27 caught first, 12 survived. Tests were added for 11 (each
+  unit table's columns named with their units and its rows' labels, the
+  reformer made 2 m long so that its length isn't its volume's number; a
+  crossing between the line's first two points, at a point's own T, and
+  where the line turns back in T; a cricondentherm; a point not
+  metastable; the envelope's `points` table, first run against the parity
+  test alone), and 1's code changed: a critical point that didn't say
+  whether it was stable was marked unstable, and now only one the report
+  marks `stable: false` is. The two mutations of the new code and the 11
+  were then caught. Stryker on `chart.ts`, `plots.ts` and
+  `exports.ts`: 1,028 mutants, 737 caught first, 217 survived, 74 not
+  reached (57 of them `exports.ts`, which draws in the page: held by the
+  browser tests, and left out of Stryker as the components are). Tests
+  were added for most (each of a mark's six places and its box, the
+  boxes' edges, the label's score term by term, the subsampling, the
+  push apart, each plot whole), and code went: guards whose work a NaN
+  already does (the nearest point, a traced curve, a mark's and a
+  series' candidates), a lone tick's `|| 1`, defaults for parts that are
+  always there, a study's `inputs < 1` (another check implies it), a
+  column's stage fallback (each row has its label), the push apart's
+  two conditions (now a max), `!!zoom` and the position term's `+ 1`.
+  Then 907, all caught. `runs.ts`'s new lines: 71, 6 survived; a binary
+  run's name read through `plots.ts`'s `binaryParts` and tests added:
+  74, all caught.
+- **The owner's note on the application** (2026-12-22, during this step):
+  a button beside fields looks like a field, and the green balance line
+  is crammed. For later, in `docs/deferred.md`.
+- **Not built:** a plot of K(T), which step 8 promised to step 10
+  (`docs/deferred.md`: the service gives K at one state; a curve wants a
+  run over a range of T). For the owner to decide. An exported plot's text
+  is in the viewer's font, not the application's (deferred.md). A heat
+  exchanger's T–Q curves are a sixth plot, not in the step's list.
 
 ### 11. Symbols
 

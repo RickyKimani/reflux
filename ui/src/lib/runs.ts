@@ -4,6 +4,8 @@
 // text, which is the run's own --csv (criterion 7), never the screen's
 // rounding. Plain functions, so Vitest runs them alone.
 
+import { binaryParts } from './plots';
+
 /** A table the service gives with a run: streams, points, states (docs/service.md). */
 export interface ResultTable {
   name: string;
@@ -12,7 +14,7 @@ export interface ResultTable {
   rows: { label: string; values: (number | string | null)[] }[];
 }
 
-export type RunKind = 'solve' | 'study' | 'optimize' | 'fit';
+export type RunKind = 'solve' | 'study' | 'optimize' | 'fit' | 'envelope' | 'binary';
 
 // --- convergence ---------------------------------------------------------
 
@@ -75,11 +77,25 @@ export interface Progress {
   total: number;
 }
 
-const verb: Record<RunKind, string> = { solve: 'Solving', study: 'Running', optimize: 'Optimising', fit: 'Fitting' };
+/** A binary diagram's run, `a|b|at`, in words: `a–b at 1 atm`. */
+function binaryWords(name: string): string {
+  const p = binaryParts(name);
+  return p ? `${p.a}–${p.b} at ${p.at}` : name;
+}
+
+const verb: Record<RunKind, string> = {
+  solve: 'Solving',
+  study: 'Running',
+  optimize: 'Optimising',
+  fit: 'Fitting',
+  envelope: 'Tracing the envelope of',
+  binary: 'Tracing',
+};
 
 /** The status bar's words for a run: what, which, and how far. */
 export function progressText(p: Progress): string {
-  const what = p.kind === 'solve' ? verb.solve : `${verb[p.kind]} ${p.name}`;
+  const what =
+    p.kind === 'solve' ? verb.solve : `${verb[p.kind]} ${p.kind === 'binary' ? binaryWords(p.name) : p.name}`;
   if (p.total > 0) return `${what}, ${p.done} of ${p.total} points…`;
   if (p.passes > 0) return `${what}, pass ${p.passes}…`;
   return `${what}…`;
@@ -241,7 +257,14 @@ export function csvName(file: string, what: string): string {
 
 // --- a run's document ------------------------------------------------------
 
-const kindTitle: Record<RunKind, string> = { solve: 'Solve', study: 'Study', optimize: 'Optimisation', fit: 'Fit' };
+const kindTitle: Record<RunKind, string> = {
+  solve: 'Solve',
+  study: 'Study',
+  optimize: 'Optimisation',
+  fit: 'Fit',
+  envelope: 'Phase envelope',
+  binary: 'Binary diagram',
+};
 
 /** A run document's tab title: `Study temperature`. */
 export const runTitle = (kind: RunKind, name: string): string => `${kindTitle[kind]} ${name}`;
@@ -276,6 +299,17 @@ export function outcomeText(
     if (of('no_value')) parts.push(`${of('no_value')} with no value`);
     if (of('failed')) parts.push(`${of('failed')} failed`);
     return `${notes.length} points: ${parts.join(', ')}`;
+  }
+  if (kind === 'envelope') {
+    const n = list(report?.points).length;
+    const c = list(report?.criticals).length;
+    const ended = typeof report?.ended === 'string' ? `; ended: ${report.ended}` : '';
+    return `${n} points, ${c} ${c === 1 ? 'critical point' : 'critical points'}${ended}`;
+  }
+  if (kind === 'binary') {
+    const n = list(report?.branches).reduce((k, b) => k + list(b.points).length, 0);
+    const a = list(report?.azeotropes).length;
+    return `${n} points, ${a} ${a === 1 ? 'azeotrope' : 'azeotropes'}`;
   }
   if (kind === 'optimize') {
     const its = list(report?.iterations).length;

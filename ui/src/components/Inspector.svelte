@@ -6,6 +6,7 @@
   import type { TreeNode } from '../lib/tree';
   import { activeTab } from '../lib/area';
   import Mark, { words } from './Mark.svelte';
+  import { plotsFor, plotTitle } from '../lib/plots';
   let { app }: { app: App } = $props();
 
   const found = $derived.by(() => {
@@ -32,6 +33,8 @@
     const t = activeTab(app.area);
     return i && t?.kind === 'simulation' && t.uri === i.uri && app.sectionOf(t.uri) === i.kind ? i : null;
   });
+  // The selection's own plots: a unit's profile, a feed's or stream's envelope, a study's.
+  const plots = $derived(found ? plotsFor(found.node.id, found.node.detail) : []);
   const entries = $derived.by(() => {
     const f = found;
     if (!f || !f.node.target || !('line' in f.node.target)) return [];
@@ -76,6 +79,12 @@
           <b>{words[found.node.state]}</b>{found.node.why ? `: ${found.node.why}` : ''}
         </span>
       </div>
+    {/if}
+    {#if plots.length}
+      <div class="label">Plots</div>
+      {#each plots as r (r.kind + r.name)}
+        <button class="entry link" onclick={() => found && app.showPlot(found.d.uri, r)}>{plotTitle(r)}</button>
+      {/each}
     {/if}
     {#if entries.length}
       <div class="label">In the file</div>
@@ -152,6 +161,10 @@
     gap: var(--s2);
     padding: 0 var(--s2);
     border-radius: 0;
+  }
+  .link {
+    color: var(--accent);
+    align-items: center;
   }
   .key {
     width: calc(var(--inspector) / 3);

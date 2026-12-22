@@ -90,6 +90,47 @@ fn stream_tables(r flowsheet.Report, set UnitSet) []string {
 	return out
 }
 
+// unit_tables are a solve's units along their length (M14 step 10's
+// plots): each PFR's profile, from its inlet; each column's stages, from
+// the top, and its liquid's and vapour's mole fractions; each heat
+// exchanger's curves, from its hot inlet. A table is named by its unit.
+fn unit_tables(r flowsheet.Report, set UnitSet) []string {
+	compounds := r.components.map(it.name)
+	mut out := []string{}
+	for u in r.units {
+		if profile := u.profile {
+			mut cols := [col('volume', 'm3'), col('length', 'm'), col('T', 'K'), col('P', 'Pa')]
+			cols << compounds.map(col(it, 'mol/s'))
+			mut rows := [][]f64{}
+			for q in profile {
+				mut row := [q.volume, q.length, q.t, q.p]
+				row << q.molar_flows
+				rows << row
+			}
+			out << table_json('profile ${u.name}', 'point', cols, []string{len: rows.len, init: index.str()},
+				rows, set)
+		}
+		if c := u.column {
+			stages := []string{len: c.stages.len, init: (index + 1).str()}
+			out << table_json('column ${u.name}', 'stage', [col('T', 'K'), col('P', 'Pa'),
+				col('V', 'mol/s'), col('L', 'mol/s'), col('H liquid', 'J/mol'),
+				col('H vapour', 'J/mol')], stages, c.stages.map([it.t, it.p, it.v, it.l, it.h_liquid,
+				it.h_vapour]), set)
+			fractions := compounds.map(col(it, ''))
+			out << table_json('column ${u.name} x', 'stage', fractions, stages, c.stages.map(it.x),
+				set)
+			out << table_json('column ${u.name} y', 'stage', fractions, stages, c.stages.map(it.y),
+				set)
+		}
+		if e := u.exchanger {
+			out << table_json('exchanger ${u.name}', 'point', [col('duty', 'W'), col('T hot',
+				'K'), col('T cold', 'K')], []string{len: e.curves.len, init: index.str()},
+				e.curves.map([it.duty, it.t_hot, it.t_cold]), set)
+		}
+	}
+	return out
+}
+
 fn phases_of(s flowsheet.StreamReport) []string {
 	return s.phases.map(it.phase)
 }
@@ -166,10 +207,79 @@ fn envelope_tables(report string, set UnitSet) []string {
 	}
 	pts := points as []json2.Any
 	rows := pts.map([number_at(it, 't'), number_at(it, 'p')])
+	tp := [col('T', 'K'), col('P', 'Pa')]
+	mut crossings := [][]f64{}
+	if cs := field(doc, 'criticals') {
+		if cs is []json2.Any {
+			crossings = cs.map([number_at(it, 't'), number_at(it, 'p')])
+		}
+	}
+	// The line's two sides, dew points first: each crossing ends one side's
+	// run of points and begins the other's, a side's runs apart by a null.
+	mut sides := [][][]f64{len: 2}
+	mut side := 0
+	mut crossed := 0
+	for i, row in rows {
+		for crossed < crossings.len && i > 0 && between(rows[i - 1], row, crossings[crossed]) {
+			sides[side] << crossings[crossed]
+			side = 1 - side
+			if sides[side].len > 0 {
+				sides[side] << [math.nan(), math.nan()]
+			}
+			sides[side] << crossings[crossed]
+			crossed++
+		}
+		sides[side] << row
+	}
+	mut marks := [][]f64{}
+	mut labels := []string{}
+	for c in crossings {
+		marks << c
+		labels << 'critical point'
+	}
+	for key in ['cricondenbar', 'cricondentherm'] {
+		if v := field(doc, key) {
+			marks << [number_at(v, 't'), number_at(v, 'p')]
+			labels << key
+		}
+	}
+	if cps := field(doc, 'critical_points') {
+		if cps is []json2.Any {
+			for c in cps {
+				if v := field(c, 'stable') {
+					if v is bool && !v {
+						marks << [number_at(c, 't'), number_at(c, 'p')]
+						labels << 'critical point, unstable'
+					}
+				}
+			}
+		}
+	}
+	mut metastable := [][]f64{}
+	for i, pt in pts {
+		if v := field(pt, 'metastable') {
+			if v is bool && v {
+				metastable << rows[i]
+			}
+		}
+	}
 	return [
-		table_json('points', 'point', [col('T', 'K'), col('P', 'Pa')], []string{len: rows.len, init: index.str()},
-			rows, set),
+		table_json('points', 'point', tp, []string{len: rows.len, init: index.str()}, rows,
+			set),
+		table_json('dew points', 'point', tp, []string{len: sides[0].len, init: index.str()},
+			sides[0], set),
+		table_json('bubble points', 'point', tp, []string{len: sides[1].len, init: index.str()},
+			sides[1], set),
+		table_json('marks', 'mark', tp, labels, marks, set),
+		table_json('metastable points', 'point', tp, []string{len: metastable.len, init: index.str()},
+			metastable, set),
 	]
+}
+
+// between is whether a crossing lies between two of the line's points, in
+// both T and P, as `reflux envelope` places it in its table.
+fn between(a []f64, b []f64, c []f64) bool {
+	return (c[0] - a[0]) * (c[0] - b[0]) <= 0.0 && (c[1] - a[1]) * (c[1] - b[1]) <= 0.0
 }
 
 // binary_tables are a binary diagram's branches, each a table.
@@ -197,6 +307,25 @@ fn binary_tables(report string, set UnitSet) []string {
 		out << table_json('from ${from}', 'point', cols, []string{len: rows.len, init: index.str()},
 			rows, set)
 	}
+	// Each azeotrope, minimum or maximum boiling, x A's mole fraction.
+	mut rows := [][]f64{}
+	mut labels := []string{}
+	if azs := field(doc, 'azeotropes') {
+		if azs is []json2.Any {
+			for a in azs {
+				rows << [number_at(a, 'x'), number_at(a, 't'), number_at(a, 'p')]
+				minimum := if v := field(a, 'minimum_boiling') { v is bool && v } else { false }
+				labels << if minimum {
+					'minimum-boiling azeotrope'
+				} else {
+					'maximum-boiling azeotrope'
+				}
+			}
+		}
+	}
+	out << table_json('azeotropes', 'azeotrope', [Column{
+		name: 'x'
+	}, col('T', 'K'), col('P', 'Pa')], labels, rows, set)
 	return out
 }
 

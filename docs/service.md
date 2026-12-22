@@ -379,7 +379,13 @@ and, solved, its tables: `streams` (T, P, vapour fraction, the flows, H, S,
 V), `component flows`, `mass flows`, `mole fractions` and `mass fractions`,
 and for each phase any stream has (`vapour`, `liquid`, `liquid2`) its share,
 H, S, V, viscosity, thermal conductivity and surface tension, and its
-`… mole fractions`, null in a stream without it.
+`… mole fractions`, null in a stream without it. Then its units along
+their length, each table named by its unit: a PFR's `profile NAME`
+(volume, length, T, P and each compound's molar flow, from its inlet), a
+column's `column NAME` (each stage's T, P, V, L and its liquid's and
+vapour's H, from the top) with `column NAME x` and `column NAME y` (their
+mole fractions), and a heat exchanger's `exchanger NAME` (its curves: the
+duty from the hot inlet, T hot and T cold).
 
 ### `reflux/study`
 
@@ -405,14 +411,22 @@ report has them). Not cancellable once begun.
 ### `reflux/envelope`
 
 `{"textDocument", "stream"}` → `reflux envelope FILE [--stream NAME]
---json`'s report and its points: a stream's phase envelope on the file's
-model, the first feed's by default.
+--json`'s report and its tables: a stream's phase envelope on the file's
+model, the first feed's by default. `points` (T and P in the trace's
+order); `dew points` and `bubble points`, the line's two sides, each
+critical point ending one side's run and beginning the other's (as the
+command's table places it), a side's runs apart by a null row; `marks`,
+each labelled: the line's critical points, its cricondenbar and
+cricondentherm, and a critical point the report marks `stable: false`,
+inside the two-phase region (`critical point, unstable`); `metastable
+points`, those the report marks `metastable: true`.
 
 ### `reflux/binary`
 
 `{"textDocument", "a", "b", "at"}` → `reflux envelope FILE --binary A B --at
 X --json`'s report: T–x–y at a pressure, P–x–y at a temperature, each
-branch a table.
+branch a table (`from A`: x, y, T, P), then `azeotropes` (x, T, P, each
+labelled minimum- or maximum-boiling).
 
 ### `reflux/water`
 

@@ -1109,3 +1109,266 @@ describe('results', () => {
     await page.context().close();
   });
 });
+
+describe('plots', () => {
+  const command = (args: string[]) => execFileSync(serviceExe(), args, { encoding: 'utf8' });
+  /** A command's --json report, parsed. */
+  const report = (name: string, args: (json: string) => string[]) => {
+    const json = join(work, `${name}.json`);
+    command(args(json));
+    return JSON.parse(readFileSync(json, 'utf8')) as Record<string, unknown>;
+  };
+  /** CSV rows, a quoted cell's commas and quotes kept: plotCsv's own quoting. */
+  const csvOf = (text: string): string[][] =>
+    text
+      .replace(/\n$/, '')
+      .split('\n')
+      .map((line) => {
+        const cells: string[] = [];
+        let cell = '';
+        let quoted = false;
+        for (let i = 0; i < line.length; i++) {
+          const c = line[i];
+          if (quoted && c === '"' && line[i + 1] === '"') {
+            cell += '"';
+            i++;
+          } else if (c === '"') quoted = !quoted;
+          else if (c === ',' && !quoted) {
+            cells.push(cell);
+            cell = '';
+          } else cell += c;
+        }
+        cells.push(cell);
+        return cells;
+      });
+  /** A plot document's export, through the save dialog, once it's written whole. */
+  async function exported(page: Page, kind: 'SVG' | 'PNG' | 'CSV', name: string): Promise<Buffer> {
+    const file = join(work, name);
+    await page.evaluate((p) => {
+      (window as unknown as { __refluxDialogs: string[] }).__refluxDialogs = [p];
+    }, file);
+    await page
+      .locator('.plotdoc')
+      .getByRole('button', { name: `Export ${kind}…` })
+      .click();
+    const end = Date.now() + 10_000;
+    let last = -1;
+    for (;;) {
+      const size = existsSync(file) ? readFileSync(file).length : -1;
+      if (size > 0 && size === last) return readFileSync(file);
+      if (Date.now() > end) assert.fail(`${name} was never written`);
+      last = size;
+      await page.waitForTimeout(100);
+    }
+  }
+  /** The rows of one series, or a mark, from a plot's CSV, as numbers. */
+  const rowsOf = (csv: string[][], series: string) =>
+    csv.filter((r) => r[0] === series).map((r) => [Number(r[1]), Number(r[2])]);
+  const plotRow = (page: Page, name: string | RegExp) =>
+    page.getByRole('list', { name: 'Plots' }).getByRole('button', { name });
+  async function solve(page: Page) {
+    await press(page, 'F5');
+    await until(page, 'the solve', (s) => s.solved?.status === 'solved', 60_000);
+  }
+
+  it('plots an envelope and a binary diagram as reflux traces them, and exports them (criterion 8)', async () => {
+    const path = join(repo, 'testdata', 'flowsheets', 'lkp_gas.toml');
+    const page = await open(path);
+    await page.getByRole('tab', { name: /^Plots/ }).click();
+    await plotRow(page, 'Phase envelope').click();
+    // Traced when shown, on the first feed.
+    const status = page.locator('.plotdoc [role=status]');
+    await status.filter({ hasText: /critical point/ }).waitFor({ timeout: 60_000 });
+    assert.equal(await page.locator('.plotdoc select').first().inputValue(), 'gas');
+    const env = report('envelope', (j) => ['envelope', path, '--stream', 'gas', '--json', j]);
+    const csv = csvOf((await exported(page, 'CSV', 'envelope.csv')).toString('utf8'));
+    assert.deepEqual(csv[0], ['series', 'T [K]', 'P [Pa]']);
+    // Every point the command traced, each on one side but a critical point
+    // on both, every digit; nothing else.
+    const points = (env.points as { t: number; p: number }[]).map((q) => [q.t, q.p]);
+    const criticals = ((env.criticals ?? []) as { t: number; p: number }[]).map((q) => [q.t, q.p]);
+    const sides = [...rowsOf(csv, 'dew points'), ...rowsOf(csv, 'bubble points')];
+    assert.equal(sides.length, points.length + 2 * criticals.length);
+    const key = (p: number[]) => p.join(' ');
+    const want = new Set([...points, ...criticals].map(key));
+    assert.deepEqual(new Set(sides.map(key)), want);
+    assert.deepEqual(rowsOf(csv, 'critical point'), criticals);
+    assert.ok(criticals.length >= 1, 'a natural gas has its critical point');
+    const bar = env.cricondenbar as { t: number; p: number };
+    assert.deepEqual(rowsOf(csv, 'cricondenbar'), [[bar.t, bar.p]]);
+    // SVG and PNG: the picture, standalone, at twice its size in pixels.
+    const svg = (await exported(page, 'SVG', 'envelope.svg')).toString('utf8');
+    assert.match(svg, /^<\?xml/);
+    assert.match(svg, /<path [^>]*d="M/);
+    assert.ok(!svg.includes('class='), 'styles inlined');
+    const png = PNG.sync.read(await exported(page, 'PNG', 'envelope.png'));
+    const box = await page.locator('.plotdoc figure svg[role=img]').boundingBox();
+    assert.equal(png.width, Math.round((box?.width ?? 0) * 2));
+    // The crosshair reads a point; a drag zooms; a double-click sees it whole.
+    const read = page.locator('.plotdoc figcaption');
+    assert.equal(await read.innerText(), 'Drag to zoom');
+    const b = box ?? { x: 0, y: 0, width: 0, height: 0 };
+    // A point halfway along the first curve, where the page draws it.
+    const on = await page.evaluate(() => {
+      const path = document.querySelector('.plotdoc figure path.cv') as SVGPathElement;
+      const q = path.getPointAtLength(path.getTotalLength() / 2);
+      const m = path.getScreenCTM();
+      return m ? { x: q.x * m.a + m.e, y: q.y * m.d + m.f } : { x: 0, y: 0 };
+    });
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.move(on.x, on.y, { steps: 20 });
+    // Near a point: its series and both its values with their units.
+    await read.filter({ hasText: / · T [\d.]+ K · P / }).waitFor();
+    await shot(page, 'envelope');
+    // (The screen's mouse is parked: back onto the chart to drag.)
+    await page.mouse.move(b.x + b.width * 0.3, b.y + b.height * 0.6);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width * 0.6, b.y + b.height * 0.3, { steps: 5 });
+    await page.mouse.up();
+    await page.mouse.move(0, 0);
+    await read.filter({ hasText: /^Zoomed/ }).waitFor();
+    await page.mouse.dblclick(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.move(0, 0);
+    await read.filter({ hasText: /^Drag to zoom$/ }).waitFor();
+    noErrors(page);
+    await page.context().close();
+
+    // A binary diagram: acetone–methanol's T–x–y at 1 atm and its azeotrope.
+    const nrtl = join(repo, 'testdata', 'flowsheets', 'mhv2_nrtl.toml');
+    const bin = await open(nrtl);
+    await bin.getByRole('tab', { name: /^Plots/ }).click();
+    await plotRow(bin, 'Binary diagram').click();
+    await bin
+      .locator('.plotdoc [role=status]')
+      .filter({ hasText: /azeotrope/ })
+      .waitFor({ timeout: 60_000 });
+    const diagram = report('binary', (j) => [
+      'envelope',
+      nrtl,
+      '--binary',
+      'acetone',
+      'methanol',
+      '--at',
+      '1 atm',
+      '--json',
+      j,
+    ]);
+    const bcsv = csvOf((await exported(bin, 'CSV', 'binary.csv')).toString('utf8'));
+    assert.deepEqual(bcsv[0], ['series', 'x, y of acetone', 'T [K]']);
+    const branches = diagram.branches as { from: string; points: { x: number; y: number; t: number }[] }[];
+    const two = branches.length > 1;
+    for (const br of branches) {
+      const from = two ? ` from ${br.from}` : '';
+      assert.deepEqual(
+        rowsOf(bcsv, `bubble${from}`),
+        br.points.map((p) => [p.x, p.t]),
+      );
+      assert.deepEqual(
+        rowsOf(bcsv, `dew${from}`),
+        br.points.map((p) => [p.y, p.t]),
+      );
+    }
+    const az = diagram.azeotropes as { x: number; t: number }[];
+    assert.equal(az.length, 1);
+    assert.deepEqual(rowsOf(bcsv, 'minimum-boiling azeotrope'), [[az[0]?.x, az[0]?.t]]);
+    await shot(bin, 'binary');
+    noErrors(bin);
+    await bin.context().close();
+  });
+
+  it('plots a PFR’s and a column’s profiles from the solve: the preview, the inspector’s link, the document', async () => {
+    const path = join(repo, 'testdata', 'flowsheets', 'reformer.toml');
+    const page = await open(path);
+    await solve(page);
+    // The preview: the selected unit's own, in the Plots tab.
+    await row(page, 'unit.reformer').click();
+    await page.getByRole('tab', { name: /^Plots/ }).click();
+    await page.locator('.results figure[aria-label="reformer profile"] svg').waitFor();
+    // The inspector's link opens it as a document.
+    await page.locator('.inspector').getByRole('button', { name: 'reformer profile' }).click();
+    assert.equal(await page.getByRole('tab', { name: /^reformer profile/ }).getAttribute('aria-selected'), 'true');
+    await page.locator('.plotdoc select').selectOption('flows');
+    const solved = report('reformer', (j) => ['solve', path, '--json', j]);
+    const unit = (solved.units as { name: string; profile?: { length: number; molar_flows: number[] }[] }[]).find(
+      (u) => u.name === 'reformer',
+    );
+    const names = (solved.components as { name: string }[]).map((c) => c.name);
+    const csv = csvOf((await exported(page, 'CSV', 'reformer.csv')).toString('utf8'));
+    assert.deepEqual(csv[0], ['series', 'length [m]', 'molar flow [mol/s]']);
+    names.forEach((n, k) =>
+      assert.deepEqual(
+        rowsOf(csv, n),
+        (unit?.profile ?? []).map((q) => [q.length, q.molar_flows[k]]),
+        n,
+      ),
+    );
+    await shot(page, 'pfr_profile');
+    noErrors(page);
+    await page.context().close();
+
+    const column = join(repo, 'testdata', 'flowsheets', 'depropanizer.toml');
+    const col = await open(column);
+    await solve(col);
+    await col.getByRole('tab', { name: /^Plots/ }).click();
+    await plotRow(col, 'column profile').click();
+    await col.locator('.plotdoc select').selectOption('x');
+    const solvedCol = report('depropanizer', (j) => ['solve', column, '--json', j]);
+    const c = (solvedCol.units as { name: string; column?: { stages: { x: number[] }[] } }[]).find(
+      (u) => u.name === 'column',
+    );
+    const xcsv = csvOf((await exported(col, 'CSV', 'column.csv')).toString('utf8'));
+    assert.deepEqual(xcsv[0], ['series', 'liquid mole fraction', 'stage']);
+    (solvedCol.components as { name: string }[]).forEach((n, k) =>
+      assert.deepEqual(
+        rowsOf(xcsv, n.name),
+        (c?.column?.stages ?? []).map((s, i) => [s.x[k], i + 1]),
+        n.name,
+      ),
+    );
+    // An edit makes it stale: greyed and said, never hidden.
+    await col.getByRole('tab', { name: 'depropanizer.toml' }).click();
+    await clickText(col);
+    await press(col, 'Control+End');
+    await col.keyboard.insertText('\n# an edit\n');
+    await col.getByRole('tab', { name: /^column profile/ }).click();
+    await col.locator('.plotdoc [role=status]').filter({ hasText: 'stale' }).waitFor();
+    assert.equal(await col.locator('.plotdoc figure.stale').count(), 1);
+    noErrors(col);
+    await col.context().close();
+  });
+
+  it('plots a study’s output against its input, each point the study’s', async () => {
+    const path = join(repo, 'testdata', 'flowsheets', 'methanol_study.toml');
+    const page = await open(path);
+    await page.getByRole('tab', { name: /^Plots/ }).click();
+    await plotRow(page, 'Study temperature plot').click();
+    await page.locator('.plotdoc').getByRole('button', { name: 'Run', exact: true }).click();
+    await page
+      .locator('.plotdoc [role=status]')
+      .filter({ hasText: /points:/ })
+      .waitFor({ timeout: 60_000 });
+    command(['study', path, 'temperature', '--csv', join(work, 'study.csv')]);
+    const study = csvOf(readFileSync(join(work, 'study.csv'), 'utf8'));
+    const csv = csvOf((await exported(page, 'CSV', 'study_plot.csv')).toString('utf8'));
+    // The input against the output chosen, by name: the command's CSV has
+    // its point first, then the input; a point with no value left out.
+    const head = study[0] ?? [];
+    const bare = (h: string | undefined) => (h ?? '').split(' [')[0];
+    assert.equal(bare(csv[0]?.[1]), bare(head[1]));
+    const yk = head.findIndex((h) => bare(h) === bare(csv[0]?.[2]));
+    assert.ok(yk > 1, 'the output plotted is a column of the study');
+    const want = study
+      .slice(1)
+      .map((r) => [Number(r[1]), Number(r[yk])])
+      .filter((p) => p.every(Number.isFinite))
+      .sort((a, b) => (a[0] ?? 0) - (b[0] ?? 0));
+    const got = csv
+      .slice(1)
+      .map((r) => [Number(r[1]), Number(r[2])])
+      .sort((a, b) => (a[0] ?? 0) - (b[0] ?? 0));
+    assert.ok(got.length >= 2);
+    assert.deepEqual(got, want);
+    noErrors(page);
+    await page.context().close();
+  });
+});

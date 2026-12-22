@@ -26,6 +26,9 @@
   --tab: 26px; /* a tab strip */
   --status: 22px; /* the status bar */
   --line: 1px; /* every rule and border */
+  --curve: 1.5px; /* a plot's curve (D13) */
+  --plot: 360px; /* a plot document's least height */
+  --preview: 160px; /* the Plots tab's preview */
   --rule-2: 2px; /* an active tab's underline, a selected row's bar, focus */
   --radius: 2px; /* buttons' and inputs' corners; nothing else is rounded */
   --menu: 24px; /* the menu bar */

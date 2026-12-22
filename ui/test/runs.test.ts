@@ -282,6 +282,26 @@ describe("a run's document", () => {
     expect(outcomeText('fit', 'failed', null, 'no data')).toBe('Failed: no data');
     expect(outcomeText('fit', 'failed', null, '')).toBe('Failed');
     expect(outcomeText('study', 'cancelled', study, 'cancelled')).toBe('Stopped');
+    const envelope = { points: [{}, {}, {}], criticals: [{}], ended: 'the pressure limit' };
+    expect(outcomeText('envelope', 'done', envelope, '')).toBe('3 points, 1 critical point; ended: the pressure limit');
+    expect(outcomeText('envelope', 'done', { points: [{}], criticals: [{}, {}] }, '')).toBe(
+      '1 points, 2 critical points',
+    );
+    expect(outcomeText('envelope', 'done', null, '')).toBe('0 points, 0 critical points');
+    const binary = { branches: [{ points: [{}, {}] }, { points: [{}] }, {}], azeotropes: [{}] };
+    expect(outcomeText('binary', 'done', binary, '')).toBe('3 points, 1 azeotrope');
+    expect(outcomeText('binary', 'done', { azeotropes: [{}, {}] }, '')).toBe('0 points, 2 azeotropes');
+    expect(outcomeText('binary', 'failed', null, 'no split')).toBe('Failed: no split');
+    expect(runTitle('envelope', 'feed')).toBe('Phase envelope feed');
+    expect(runTitle('binary', 'a|b|1 atm')).toBe('Binary diagram a|b|1 atm');
+    const tracing = { kind: 'envelope' as const, name: 'feed', uri: '', passes: 0, done: 0, total: 0 };
+    expect(progressText(tracing)).toBe('Tracing the envelope of feed…');
+    expect(progressText({ ...tracing, kind: 'binary', name: 'a|b|1 atm' })).toBe('Tracing a–b at 1 atm…');
+    expect(progressText({ ...tracing, kind: 'binary', name: 'odd' })).toBe('Tracing odd…');
+    expect(progressText({ ...tracing, kind: 'binary', name: 'a||1 atm' })).toBe('Tracing a||1 atm…');
+    // A stream's name is its own, bars and all.
+    expect(progressText({ ...tracing, name: 'a|b|c' })).toBe('Tracing the envelope of a|b|c…');
+    expect(outcomeText('binary', 'done', null, '')).toBe('0 points, 0 azeotropes');
   });
 });
 
