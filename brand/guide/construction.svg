@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 320" width="500" height="320" role="img" aria-label="How the mark is built">
+  <title>How the mark is built</title>
+  <rect width="500" height="320" fill="#FFFFFF"/>
+  <path fill="#D5D8DC" d="M96 272V135.7A16 16 0 0 1 105.45 121.1A104 104 0 0 1 190.55 121.1A16 16 0 0 1 200 135.7V176H192V135.7A8 8 0 0 0 187.27 128.4A96 96 0 0 0 108.73 128.4A8 8 0 0 0 104 135.7V272ZM192 200L200 200L200 272L192 272ZM144 116L144 56L192 56L192 64L152 64L152 116ZM240 56L288 56L288 116L280 116L280 64L240 64ZM188 60A28 28 0 0 1 244 60A28 28 0 0 1 188 60ZM196 60A20 20 0 0 0 236 60A20 20 0 0 0 196 60ZM200.2 61.96L210.4 44.3L221.6 63.7L226.6 55.04L231.8 58.04L221.6 75.7L210.4 56.3L205.4 64.96ZM244.67 112H323.33A10 10 0 0 1 332.62 118.32A48 48 0 0 1 332.62 153.68A10 10 0 0 1 323.33 160H244.67A10 10 0 0 1 235.38 153.68A48 48 0 0 1 235.38 118.32A10 10 0 0 1 244.67 112ZM244.67 120A2 2 0 0 0 242.81 121.26A40 40 0 0 0 242.81 150.74A2 2 0 0 0 244.67 152H323.33A2 2 0 0 0 325.19 150.74A40 40 0 0 0 325.19 121.26A2 2 0 0 0 323.33 120ZM100 224L168 224L168 232L100 232ZM128 248L196 248L196 256L128 256Z"/>
+  <path fill="#A9D3D7" d="M236 136H332A44 44 0 0 1 328.9 152.21A6 6 0 0 1 323.33 156H244.67A6 6 0 0 1 239.1 152.21A44 44 0 0 1 236 136ZM280 156L288 156L288 192L160 192L160 208L125.36 188L160 168L160 184L280 184Z"/>
+  <path d="M96 24V280M88 32H344M104 24V280M88 40H344M112 24V280M88 48H344M120 24V280M88 56H344M128 24V280M88 64H344M136 24V280M88 72H344M144 24V280M88 80H344M152 24V280M88 88H344M160 24V280M88 96H344M168 24V280M88 104H344M176 24V280M88 112H344M184 24V280M88 120H344M192 24V280M88 128H344M200 24V280M88 136H344M208 24V280M88 144H344M216 24V280M88 152H344M224 24V280M88 160H344M232 24V280M88 168H344M240 24V280M88 176H344M248 24V280M88 184H344M256 24V280M88 192H344M264 24V280M88 200H344M272 24V280M88 208H344M280 24V280M88 216H344M288 24V280M88 224H344M296 24V280M88 232H344M304 24V280M88 240H344M312 24V280M88 248H344M320 24V280M88 256H344M328 24V280M88 264H344M336 24V280M88 272H344" stroke="#A8ADB4" stroke-width="0.35" fill="none"/>
+  <path d="M216 18V280M82 112H350M82 184H350" stroke="#0E6E78" stroke-dasharray="4 3" fill="none"/>
+  <text x="216" y="13" text-anchor="middle" font-family="IBM Plex Sans, Segoe UI, sans-serif" font-size="11" fill="#4B5159">the condenser on the centre line</text>
+  <text x="356" y="110" text-anchor="start" font-family="IBM Plex Sans, Segoe UI, sans-serif" font-size="11" fill="#4B5159">column and drum</text>
+  <text x="356" y="124" text-anchor="start" font-family="IBM Plex Sans, Segoe UI, sans-serif" font-size="11" fill="#4B5159">start level</text>
+  <text x="356" y="182" text-anchor="start" font-family="IBM Plex Sans, Segoe UI, sans-serif" font-size="11" fill="#4B5159">the word’s x-height</text>
+  <text x="356" y="196" text-anchor="start" font-family="IBM Plex Sans, Segoe UI, sans-serif" font-size="11" fill="#4B5159">in the lockup</text>
+  <text x="356" y="258" text-anchor="start" font-family="IBM Plex Sans, Segoe UI, sans-serif" font-size="11" fill="#4B5159">one square is 8,</text>
+  <text x="356" y="272" text-anchor="start" font-family="IBM Plex Sans, Segoe UI, sans-serif" font-size="11" fill="#4B5159">and so is every line</text>
+  <path d="M96 290H200M96 286v8M200 286v8" stroke="#0E6E78" fill="none"/>
+  <text x="148" y="306" text-anchor="middle" font-family="IBM Plex Sans, Segoe UI, sans-serif" font-size="11" fill="#4B5159">column 104</text>
+  <path d="M232 290H336M232 286v8M336 286v8" stroke="#0E6E78" fill="none"/>
+  <text x="284" y="306" text-anchor="middle" font-family="IBM Plex Sans, Segoe UI, sans-serif" font-size="11" fill="#4B5159">drum 104</text>
+  <text x="76" y="116" text-anchor="end" font-family="IBM Plex Sans, Segoe UI, sans-serif" font-size="11" fill="#4B5159">crown 104</text>
+  <text x="76" y="130" text-anchor="end" font-family="IBM Plex Sans, Segoe UI, sans-serif" font-size="11" fill="#4B5159">knuckle 16</text>
+</svg>
