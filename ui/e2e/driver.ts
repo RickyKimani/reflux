@@ -34,7 +34,7 @@ export interface Driver {
   /** A JavaScript expression's value in the page, a promise awaited. */
   evaluate<T>(expression: string): Promise<T>;
   /** A key pressed in the page. */
-  press(key: 'F5' | 'Control+E'): Promise<void>;
+  press(key: keyof typeof keys): Promise<void>;
   screenshot(path: string): Promise<void>;
   /** The page's own Playwright page, on Windows: for the pointer. */
   page?: import('playwright-core').Page;
@@ -92,7 +92,11 @@ export async function stopServing(): Promise<void> {
   }
 }
 
-const keys = { F5: { code: '\uE035' }, 'Control+E': { mod: '\uE009', code: 'e' } };
+const keys = {
+  F5: { code: '\uE035' },
+  'Control+E': { mod: '\uE009', code: 'e' },
+  'Control+S': { mod: '\uE009', code: 's' },
+};
 
 /**
  * Windows: Playwright over WebView2's debugging port. An elevated WebView2

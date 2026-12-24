@@ -4790,6 +4790,22 @@ a test hold every other module to it. `src-tauri/` is Tauri's template and
 its three plugins, nothing of reflux's own; its capabilities allow the
 sidecar with `serve` alone.
 
+**A save** (`ui/src/lib/save.ts`) never leaves the disk without a whole
+copy of the file, the old or the new. The bytes go to a new file beside it,
+`NAME.saving-KEY`, which is then renamed over it, one step on either
+system; a rename Windows refuses, since another program has the file open,
+is tried again after 10, 30, 100 and 300 ms. The new file isn't put in the old one's place where that would lose
+something of it: a link, a second name, or a mode or owner the new one
+hasn't. There, and where the rename is refused to the end, the file is
+written in place while the new one is kept beside it, so at every moment
+one of the two is whole. The exception is a folder that takes no new file:
+there the old one is written in place, with nothing beside it. A read-only
+file is refused first, and a disk too full for the new
+file leaves the old one alone. The module works over an interface of six
+file operations: Tauri's plugin's in `shell.ts`, Node's in
+`tools/files.ts` for the bridge, so the browser tests save by it too. It
+can't flush to the disk (`docs/deferred.md`).
+
 **Packaging** (D16, step 16). The sidecar is reflux built by gcc `-prod`
 (`ui/tools/sidecar.mjs`), named for Tauri by the host's target triple.
 The data root's three folders (`data/components`, `data/parameters`,

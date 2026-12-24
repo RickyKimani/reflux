@@ -82,6 +82,13 @@ keeps the view you left it in.
 
 ![The start page](../ui/e2e/screens/start_page.png)
 
+Saving writes the whole flowsheet to a new file beside the old one, which
+then takes its name, so if the application crashes in the middle of a save,
+the old text or the new is still whole on the disk. Such a crash can leave
+the new file behind, named like `flowsheet.toml.saving-3f9a1c07`: if your
+flowsheet opens as you left it, delete it. Exported tables and plots are
+written the same way.
+
 ## The diagram
 
 ![The diagram](../ui/e2e/screens/diagram.png)

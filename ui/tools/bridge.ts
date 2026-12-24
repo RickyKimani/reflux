@@ -6,13 +6,16 @@
 
 import { spawn, type ChildProcess } from 'node:child_process';
 import { execFileSync } from 'node:child_process';
-import { readFile, stat, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
 import { WebSocketServer, type WebSocket } from 'ws';
+import { save } from '../src/lib/save.ts';
+import { nodeFiles } from './files.ts';
 
 const ui = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -56,6 +59,10 @@ export function bridge(): Plugin {
     }
     return r;
   };
+
+  // As the application saves (src/lib/save.ts), on Node's files.
+  const write = (path: string | undefined, bytes: Uint8Array) =>
+    save(nodeFiles, inside(path ?? ''), bytes, randomUUID().slice(0, 8));
 
   wss.on('connection', (ws: WebSocket) => {
     let child: ChildProcess | undefined;
@@ -109,10 +116,10 @@ export function bridge(): Plugin {
               ok = await readFile(inside(m.path ?? ''), 'utf8');
               break;
             case 'writeFile':
-              await writeFile(inside(m.path ?? ''), m.text ?? '', 'utf8');
+              await write(m.path, Buffer.from(m.text ?? '', 'utf8'));
               break;
             case 'writeBytes':
-              await writeFile(inside(m.path ?? ''), Buffer.from(m.base64 ?? '', 'base64'));
+              await write(m.path, Buffer.from(m.base64 ?? '', 'base64'));
               break;
             case 'modified':
               try {

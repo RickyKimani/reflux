@@ -1,13 +1,14 @@
 // The real application: the built Tauri shell with its sidecar, driven end to
 // end (D15) by driver.ts, on Windows and Linux. It checks what the browser
 // tests can't: that shell.ts's Tauri half starts the service on the data root
-// it names, reads files, names the window, zooms it, and survives a killed
-// service.
+// it names, reads and saves files, names the window, zooms it, and survives a
+// killed service.
 // REFLUX_APP_EXE names the application (driver.ts); skipped when it isn't
 // built.
 
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, it } from 'node:test';
 import { launch, skip, stopServing, ui, wait, windows, type Driver } from './driver.ts';
@@ -17,7 +18,7 @@ const reference = join(ui, '..', 'testdata', 'flowsheets', 'reference.toml');
 interface Probe {
   shell: { kind: string };
   serviceState: string;
-  docs: { text: string; version: number; checked: number }[];
+  docs: { uri: string; path: string | null; text: string; saved: string; version: number; checked: number }[];
   solved: { status: string; message: string; version: number } | null;
   solve(): Promise<void>;
   settings: { autoSolve: boolean };
@@ -44,6 +45,9 @@ const until = async (what: string, ok: () => Promise<boolean>, ms = 30_000) => {
   }
 };
 
+/** Holds the flowsheet the test saves, apart from the repository's. */
+const work = skip ? '' : mkdtempSync(join(tmpdir(), 'reflux-shell-'));
+
 before(async () => {
   if (!skip) d = await launch();
 });
@@ -51,6 +55,7 @@ before(async () => {
 after(async () => {
   await d?.close();
   await stopServing();
+  if (work) rmSync(work, { recursive: true, force: true });
 });
 
 it(
@@ -111,5 +116,45 @@ it(
     await until('the solve again', async () => (await probe((a) => a.solved?.status)) === 'solved');
     assert.match(await probe((a) => a.docs[0]?.text ?? ''), /outlet_T = "250 K"/);
     await d.evaluate(`void (window.__reflux.settings.autoSolve = ${auto})`);
+  },
+);
+
+it(
+  'saves a file by another taking its name, whole, and refuses a read-only one',
+  { skip, timeout: 60_000 },
+  async () => {
+    const file = join(work, 'saved.toml');
+    copyFileSync(reference, file);
+    const ino = () => statSync(file, { bigint: true }).ino;
+    const before = ino();
+    await d.evaluate(`window.__reflux.openPath(${JSON.stringify(file)})`);
+    // The document's own row, by its name: the reference flowsheet is open too.
+    const doc = `window.__reflux.docs.find((x) => x.path.endsWith('saved.toml'))`;
+    await until('the file to save', async () => d.evaluate<boolean>(`${doc} !== undefined`));
+    const type = (line: string) =>
+      d.evaluate(`window.__reflux.edited(${doc}.uri, ${doc}.text + ${JSON.stringify(line)})`);
+    await type('# saved by the application\n');
+    await d.press('Control+S');
+    await until('the save', async () => d.evaluate<boolean>(`${doc}.text === ${doc}.saved`));
+    const text = await d.evaluate<string>(`${doc}.text`);
+    assert.match(text, /# saved by the application\n$/);
+    assert.equal(readFileSync(file, 'utf8'), text);
+    assert.notEqual(ino(), before, 'another file under its name, not the old one written over');
+    assert.deepEqual(readdirSync(work), ['saved.toml'], 'and nothing left beside it');
+
+    // A new file, and a picture's bytes, as an export writes them.
+    const picture = join(work, 'plot.png');
+    await d.evaluate(`window.__reflux.shell.writeBytes(${JSON.stringify(picture)}, new Uint8Array([137, 80, 0, 255]))`);
+    assert.deepEqual([...readFileSync(picture)], [137, 80, 0, 255]);
+
+    chmodSync(file, 0o444);
+    await type('# refused\n');
+    await d.press('Control+S');
+    await until('the refusal', async () =>
+      d.evaluate<boolean>(`window.__reflux.notes.some((n) => n.message.includes("can't be written"))`),
+    );
+    assert.equal(readFileSync(file, 'utf8'), text);
+    assert.deepEqual(readdirSync(work).sort(), ['plot.png', 'saved.toml']);
+    chmodSync(file, 0o644);
   },
 );

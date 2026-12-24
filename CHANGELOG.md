@@ -69,7 +69,8 @@ moved.
   Copy and Export CSV…, studies', optimisations' and fits' documents,
   plots exported as SVG, PNG and CSV, the steam table, Go to anything,
   the whole interface's zoom (Ctrl+Plus, Ctrl+Minus) and every command on a
-  key ([ui.md](docs/ui.md)).
+  key ([ui.md](docs/ui.md)). A save puts a whole new file in the old one's
+  place, so a crash during it loses neither.
 - **`reflux serve [--lsp]`** (`service/`): documents opened and changed
   with their versions, diagnostics at their bytes, semantic tokens, hover,
   completion, definitions, references and symbols; the basis's queries

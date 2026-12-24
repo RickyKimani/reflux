@@ -60,11 +60,15 @@ Items marked "the owner's" wait for his decision.
   escapes, V's parser panicking on them), so nothing reaches it; the edits'
   `toml_string` (M14 step 4) writes `\u00XX`. Share one writer when the
   loader takes `\u`.
-- **A save isn't atomic** (M14, PR #17's CI, 2026-12-24): the application
-  saves in place (Tauri's `writeTextFile`, `ui/src/shell.ts`), which
-  empties the file and then fills it, so a crash or a power cut between the
-  two loses what was on disk. Write a file beside it and rename it over the
-  old one, keeping a link's target and the file's permissions.
+- **A save isn't flushed to the disk** (M14, PR #17, 2026-12-24): the
+  application writes a new file and gives it the old one's name
+  (`ui/src/lib/save.ts`), so its own crash loses nothing, but Tauri's file
+  plugin can't make the disk take the bytes before the name changes. A power
+  cut in the seconds after a save can still leave the file short or empty.
+  On Windows a file's own permissions, if it was given any beside its
+  folder's, aren't carried to the new one either. Both want a few lines of
+  Rust (`File::sync_all`, `ReplaceFileW`), which D2 leaves to the owner, or
+  vulpi's V.
 
 ## Speed
 

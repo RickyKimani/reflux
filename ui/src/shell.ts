@@ -5,6 +5,8 @@
 // Tauri: it starts `reflux serve` and reads and writes files for the tests.
 // Moving to vulpi is this module and the packaging.
 
+import { save, type Files } from './lib/save.ts';
+
 /** What the service's process says: a line of stdout, stderr's text, its exit. */
 export interface ServiceHandlers {
   line(text: string): void;
@@ -32,6 +34,7 @@ export interface Shell {
   /** Where to save, or null if no place was chosen. */
   saveDialog(suggested: string, kind?: SaveKind): Promise<string | null>;
   readText(path: string): Promise<string>;
+  /** Saves the file so that a crash can't lose it (lib/save.ts), as writeBytes does. */
   writeText(path: string, text: string): Promise<void>;
   /** A file's bytes: a plot's PNG. */
   writeBytes(path: string, bytes: Uint8Array): Promise<void>;
@@ -48,6 +51,10 @@ export interface Shell {
   guardClose(unsaved: () => boolean, decide: () => Promise<boolean>): void;
   closeWindow(): Promise<void>;
 }
+
+/** A save's own key, no two alike: another window may be saving the same file. */
+const saveKey = (): string =>
+  Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('');
 
 const tauriPresent = (): boolean => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
@@ -69,6 +76,25 @@ async function tauriShell(): Promise<Shell> {
   const { resolveResource } = await import('@tauri-apps/api/path');
   const win = getCurrentWindow();
   const filters = [{ name: 'reflux flowsheet', extensions: ['toml'] }];
+  const files: Files = {
+    async look(path) {
+      // The plugin's refusal is text in the system's language, so whether
+      // there's no file, or one that can't be looked at, is asked apart.
+      try {
+        const s = await fs.lstat(path);
+        return { link: s.isSymlink, names: s.nlink, mode: s.mode, uid: s.uid, gid: s.gid };
+      } catch (e) {
+        if (await fs.exists(path)) throw e;
+        return null;
+      }
+    },
+    writable: async (path) => (await fs.open(path, { write: true })).close(),
+    create: (path, bytes) => fs.writeFile(path, bytes, { createNew: true }),
+    write: (path, bytes) => fs.writeFile(path, bytes),
+    rename: (from, to) => fs.rename(from, to),
+    remove: (path) => fs.remove(path),
+  };
+  const writeBytes = (path: string, bytes: Uint8Array) => save(files, path, bytes, saveKey());
   return {
     kind: 'tauri',
     async startService(h) {
@@ -102,8 +128,8 @@ async function tauriShell(): Promise<Shell> {
       return (await dialog.save({ defaultPath: suggested, filters: f })) ?? null;
     },
     readText: (path) => fs.readTextFile(path),
-    writeText: (path, text) => fs.writeTextFile(path, text),
-    writeBytes: (path, bytes) => fs.writeFile(path, bytes),
+    writeText: (path, text) => writeBytes(path, new TextEncoder().encode(text)),
+    writeBytes,
     async modified(path) {
       try {
         return (await fs.stat(path)).mtime?.getTime() ?? null;

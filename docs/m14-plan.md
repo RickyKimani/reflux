@@ -2950,6 +2950,25 @@ read the empty one. It waits for the save now. Made again here with a save
 slowed by 400 ms, where the old wait fails and the new one passes, as do
 the other tests that write files.
 
+**Saves made safe** (2026-12-24, the owner's "Make saves safe"). That empty
+file was the application's own way of saving: a crash between emptying and
+filling lost both texts. `ui/src/lib/save.ts` writes the new text beside the
+file and renames it over (`design.md`, "A save"), within D2: no Rust of
+ours, the plugin's six operations. Tests (`test/save.test.ts`, 20): a save
+cut short after each of its steps, on a disk whose steps are counted, leaves
+the old or the new text whole; read-only, a full disk, a closed folder,
+links, two names, modes and owners; and on the real disk, Windows and Linux
+(WSL), a reader during 30 saves never sees half a file. `shell.test.ts`
+saves in the built application: another file under the name, nothing beside
+it, a read-only one refused. Planted mistakes: the old way of saving fails
+11 of the tests; Stryker 52, all caught, 3 after two tests were added.
+
+- *Found:* Windows refuses a rename while anyone has the file open, if only
+  to read it, so a virus scanner or OneDrive would have sent a save back to
+  writing in place. It's tried again, for up to 440 ms.
+- *Not covered:* a power cut in the seconds after a save, and a file's own
+  Windows permissions (`docs/deferred.md`): both want Rust of ours.
+
 ## What the owner can give
 
 - **The design system's approval** (D8) at the end of bundle A, and his
