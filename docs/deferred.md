@@ -40,6 +40,46 @@ Items marked "the owner's" wait for his decision.
 
 ## Bugs and solver gaps
 
+- **A converged recycle with a reaction is sometimes refused** (the worked
+  examples, 2026-12-24): "the flowsheet closes to 2.10e-08 mol/s …, with
+  1.47e-08 mol/s … left open by its tears". The last check of the whole
+  (`flowsheet/solve.v`) allows `most_atoms` times `gap_flow`, and `add_gap`
+  counts only the worst component's gap at each tear; an element's row adds
+  several components' gaps (hydrogen's, H₂'s and NH₃'s), so it can pass
+  that. On an ammonia loop (100 kmol/h of N₂ + 3 H₂ at 200 bar, a quarter
+  converted at 450 °C, a drum at 0 °C, part of its gas let out and the rest
+  sent back) Wegstein's answers at 27, 29, 30 and 31% let out are refused,
+  by 1.4 to 1.5 times the allowance, and Broyden's at 5 and 10%. Allow each
+  row Σ|cᵢ|·|gapᵢ| over the components instead. The test: that loop at 30%
+  solves, and a planted leak larger than the gaps is still refused.
+- **A recycle that lets little out runs past Wegstein's 100 passes** (the
+  worked examples, 2026-12-24): the same loop at 3% let out stops at pass
+  100, a tear still moving by 6.5e-9 against 1e-9; Wegstein needs 115 and
+  Broyden 18. The refusal could say so ("try Broyden"), or a slow Wegstein
+  could hand over to Broyden.
+- **Joining a named outlet to an inlet is refused in the application** (the
+  worked examples, 2026-12-24): name `heater1`'s outlet `mid`, then choose
+  `mid` as `heater2`'s inlet, and the edit is refused with "At places a
+  feed's start or a product's end, and mid runs between two units", the
+  list still showing `mid`. The product's `[diagram.stream.mid]` `at` is
+  left behind: the edit that joins it should take it out. And a refused
+  choice should go back to what the file has.
+- **A line dragged from an open outlet to an open inlet makes a product**
+  (the worked examples, 2026-12-24), not a join: `portAt`
+  (`ui/src/components/DiagramDoc.svelte`) asks `elementFromPoint`, and the
+  drag's own `line.guide` lies over the ring. `pointer-events: none` on
+  `.guide`, and a browser test that drags ring to ring.
+- **F5 with the cursor still in a field solves the old number** (the worked
+  examples, 2026-12-24): what's typed goes to the file only when the field
+  is left, so the answer is marked solved and is the last number's. F5 and
+  Ctrl+S should first write the field they're pressed in.
+- **`quantity.ratio(1, min_i64)` gives −1/−9223372036854775808** (the V
+  trial, 2026-12-24): −min_i64 overflows back to itself, and passes the
+  range check. Refuse min_i64 before the sign is changed.
+- **To watch: the window's page crashed twice** (the worked examples,
+  2026-12-24): in headless Edge on the debug build, within 2.5 s of Lay out
+  on the loop above. Not made again in eight more layouts of it, its heap at
+  35 MB, so the cause isn't known and may be the machine's.
 - **`flash.uv` on cold liquids at or below 100 K** fails in its TV flash
   (M4; still carried after M12). No unit uses UV yet: fix it before one
   does.
@@ -157,6 +197,28 @@ Items marked "the owner's" wait for his decision.
 - **A stream's bends dragged on the diagram** (M14 step 13, D9): bends set
   in the file's `[diagram.stream.NAME]` are kept by the router and the
   `bends` edit writes them, but a line's run can't be dragged yet.
+- **Lay out turns the wrong stream back in a recycle** (the worked examples,
+  2026-12-24): in the ammonia loop above, elkjs's greedy cycle breaking
+  (`ui/src/lib/layout.ts`) sends the reactor's outlet backwards, so the drum
+  and splitter are drawn left of the mixer, where an engineer draws the
+  recycle going back. Greedy was chosen for fewer crossings over the 24
+  testdata flowsheets (M14 step 13); the feed's place could decide first, a
+  path from a feed always running left to right. Add this loop to
+  `drawings.txt`.
+- **Esc in a field drops what was typed there** (M14, as designed: it puts
+  back what the file has, and a second Esc closes the form). Someone who
+  types a number and presses Esc to close loses it and isn't told. Whether
+  Esc should keep it is the owner's (the worked examples, 2026-12-24, which
+  say to close a form by its ×).
+- **The compound search while the database loads** (the worked examples,
+  2026-12-24) says "No compound in the database matches", for about two
+  seconds on the debug build: it should say it's loading. And "butane"
+  lists 1,2-epoxybutane before n-butane.
+- **A column's flow specification cuts off its unit** (the worked examples,
+  2026-12-24): "kmol/h" shows as "kmol/l" in `SpecsPart.svelte`'s row, its
+  list too narrow beside the ×. Cosmetic, but it reads as another unit.
+- **A new flowsheet of water alone starts on Peng–Robinson** (the worked
+  examples, 2026-12-24): the application could suggest IAPWS-95 there.
 - **The router's jog at an inlet** (M14 step 13): a line sometimes steps
   aside a cell just before its inlet where a straight run was free; the
   bend's cost doesn't see it. Cosmetic.
