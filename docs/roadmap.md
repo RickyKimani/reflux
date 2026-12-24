@@ -543,9 +543,8 @@ third-party FMI host.
 Lee–Kesler–Plöcker reproduces Lee and Kesler's published tables of Z and
 the departure functions; phase envelopes trace through the critical point.
 
-**M12 is done,** on its branch `m12-thermo`, for the release 0.10.0 once
-it merges (its D18). Its plan, with its decisions and the
-criterion-by-criterion exit review, is in [m12-plan.md](m12-plan.md). Two
+**M12 is done,** merged in PR #16 and released as 0.10.0 (its D18). Its
+plan, with its decisions and the criterion-by-criterion exit review, is in [m12-plan.md](m12-plan.md). Two
 of the entry above changed in planning: Lee–Kesler–Plöcker is Lee and
 Kesler's (T, P) form, a phase model rather than an F(T, V, n) (its D5: the
 Helmholtz form teqp and TREND use is another model); and CPC and PRBS
@@ -576,9 +575,8 @@ golden flowsheet; a dynamic flash drum step test matches a reference.
 
 **Exit:** everything the UI can do can also be done from a script.
 
-**M14 is done,** on its branch `m14-ui`, for the release 0.11.0 once it
-merges (its D21). Its plan, with its decisions and the
-criterion-by-criterion exit review, is in [m14-plan.md](m14-plan.md). Some
+**M14 is done,** merged in PR #17 and released as 0.11.0 (its D21). Its
+plan, with its decisions and the criterion-by-criterion exit review, is in [m14-plan.md](m14-plan.md). Some
 of the entry above changed in planning: the service is `reflux serve`,
 JSON-RPC over stdio with the Language Server Protocol's editor methods,
 not HTTP (its D3 and D4); the window is Tauri 2's, with vulpi to follow

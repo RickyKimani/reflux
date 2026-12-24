@@ -37,7 +37,7 @@ From 0.2.0 on:
    the entry, and the full check passes. Then it prints the tag command.
 3. Tag on `main`, and push the tag.
 
-## [0.11.0]
+## [0.11.0] — 2026-12-24
 
 The application: the roadmap's M14. A window over reflux for Windows and
 Linux, with a flowsheet's diagram and its text side by side, editors for

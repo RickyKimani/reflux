@@ -20,12 +20,15 @@ before they're written. He works on Windows with nushell. His Go package
 
 Keep this section current: update it whenever a step is committed.
 
-- **M0 to M4, M10a, M9, M8, M6, M5a, M5b, M7, M10b and M12 are done**
+- **M0 to M4, M10a, M9, M8, M6, M5a, M5b, M7, M10b, M12 and M14 are done**
   and merged into `main` (PRs #1 to #8, #10, #11 with #12 for M5b, #14
-  for M7, #15 for M10b and #16 for M12), with one fix after M6 (PR #9,
-  below) and CI's 60-minute limit for every job (PR #13), raised to 90
-  after M12 (below). M14 (the UI), chosen on 2026-12-15, is built, steps
-  0–18, committed on `m14-ui`, its PR (#17) open and not merged yet (below).
+  for M7, #15 for M10b, #16 for M12 and #17 for M14), with one fix after M6
+  (PR #9, below) and CI's 60-minute limit for every job (PR #13), raised to
+  90 after M12 (below). By the roadmap, M11 or M13 is next, the owner's to
+  choose.
+- **M14 (the UI) is done,** merged in PR #17 (`3444f36`, 2026-12-24, every
+  job passing on its last commit, `a278aa4`), 0.11.0's entry dated the same
+  day. Below, its record as it was built.
 - **M14 (the UI) is planned and approved:** `docs/m14-plan.md`, drafted
   and approved as drafted on 2026-12-15, on branch `m14-ui` (from `main`
   at `ad86a9e`), committed with step 0 and steps 1–4 (2026-12-15). Criteria 1–14, decisions D1–D22,
@@ -1226,7 +1229,9 @@ Keep this section current: update it whenever a step is committed.
   v0.4.0 (M8), tagged on 2026-11-18 at `18eb317`, v0.5.0 (M6), tagged
   on 2026-11-25 at `862cd2c`, v0.6.0 (M5a), tagged on 2026-11-27, and
   v0.7.0 (M5b) and v0.8.0 (M7), both tagged on 2026-12-01, and v0.9.0
-  (M10b), tagged on 2026-12-08 at `42caf80`, all on `main`:
+  (M10b), tagged on 2026-12-08 at `42caf80`, v0.10.0 (M12), tagged on
+  2026-12-15 at `ad86a9e`, and v0.11.0 (M14), dated 2026-12-24, all on
+  `main`:
   source releases, annotated tags, pushed. v0.7.0 came after M7 had moved
   `main` to 0.8.0, so its entry was dated on a commit on top of `main`'s
   last 0.7.0 commit (`90b169d`), tagged there (`b3a1ba3`, the owner's

@@ -1184,8 +1184,7 @@ And from M14, the application ([docs/ui.md](docs/ui.md)):
       for Linux, each with reflux and its data.
 - [x] Timed on the release build, and beside DWSIM's application on the
       same laptop ([docs/benchmarks.md](docs/benchmarks.md)).
-- [x] An eleventh release, v0.11.0, to be tagged on `main` after M14's
-      merge ([CHANGELOG.md](CHANGELOG.md)).
+- [x] An eleventh release, v0.11.0 ([CHANGELOG.md](CHANGELOG.md)).
 
 By the roadmap, next is one of M11 (CAPE-OPEN and FMI) and M13
 (equation-oriented solving and dynamics).
