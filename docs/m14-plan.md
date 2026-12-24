@@ -2942,6 +2942,14 @@ application's:
   where the solve ends first, which had been a loop with no end. Both
   planted here: each fails with its reason in under 35 s.
 
+On the pull request (#17) the packaging job then passed on both OSes, the
+installed applications driven. Of its two runs on Windows one failed a
+browser test, the nineteen units put down and saved: the test waited for
+the file to change, and a save empties the file before filling it, so it
+read the empty one. It waits for the save now. Made again here with a save
+slowed by 400 ms, where the old wait fails and the new one passes, as do
+the other tests that write files.
+
 ## What the owner can give
 
 - **The design system's approval** (D8) at the end of bundle A, and his

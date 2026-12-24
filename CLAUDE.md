@@ -25,7 +25,7 @@ Keep this section current: update it whenever a step is committed.
   for M7, #15 for M10b and #16 for M12), with one fix after M6 (PR #9,
   below) and CI's 60-minute limit for every job (PR #13), raised to 90
   after M12 (below). M14 (the UI), chosen on 2026-12-15, is built, steps
-  0–18, committed on `m14-ui` and not merged yet (below).
+  0–18, committed on `m14-ui`, its PR (#17) open and not merged yet (below).
 - **M14 (the UI) is planned and approved:** `docs/m14-plan.md`, drafted
   and approved as drafted on 2026-12-15, on branch `m14-ui` (from `main`
   at `ad86a9e`), committed with step 0 and steps 1–4 (2026-12-15). Criteria 1–14, decisions D1–D22,
@@ -324,7 +324,9 @@ Keep this section current: update it whenever a step is committed.
       `Cargo.lock` checked out CRLF (`.gitattributes`); Ubuntu 26.04's
       `webkitgtk-webdriver`; WebView2 taking no `WEBVIEW2_…` variable in an
       elevated process, as GitHub's runner is (the job sets its HKLM policy
-      for `reflux-app.exe`); the shell test hanging once failed.
+      for `reflux-app.exe`); the shell test hanging once failed. PR #17
+      opened after it (`8323d99`), the package job passing on both OSes; a
+      browser test read a file half saved, fixed.
 - **CI's Ubuntu tcc job is too slow** (2026-12-15): on PR #16's run it was
   cancelled at the 60-minute limit with no test failing (47 minutes on the
   push run). The owner merged without rerunning it and raised the limit to

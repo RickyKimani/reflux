@@ -1875,7 +1875,8 @@ describe('the diagram', () => {
     assert.equal((await state(page)).solved, null);
     // Saved as they are, and open again so.
     await press(page, 'Control+S');
-    for (let i = 0; i < 100 && readFileSync(file, 'utf8') === head; i++) await page.waitForTimeout(50);
+    // Saved, not merely changed: a save empties the file before it fills it.
+    await until(page, 'the save', (x) => x.docs[0]?.text === x.docs[0]?.saved);
     assert.equal(readFileSync(file, 'utf8'), t);
     noErrors(page);
     await page.context().close();
