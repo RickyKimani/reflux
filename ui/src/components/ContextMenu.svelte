@@ -5,6 +5,7 @@
   import { tick } from 'svelte';
   import { nextItem, type ContextMenu, type MenuItem } from '../lib/menu';
   import { atPointer } from '../lib/place';
+  import { pointer } from '../lib/pointer';
   import Icon from './Icon.svelte';
   let { menu, onclose }: { menu: ContextMenu; onclose: () => void } = $props();
   const items = $derived(menu.groups.flat());
@@ -21,6 +22,9 @@
     at = nextItem(items, -1, 1);
     void tick().then(() => el?.focus());
   });
+  const point = (e: PointerEvent, i: MenuItem, n: number) => {
+    if (pointer.moved(e) && !i.disabled) at = n;
+  };
   function pick(i: MenuItem | undefined) {
     if (!i || i.disabled) return;
     onclose();
@@ -93,7 +97,8 @@
           aria-checked={i.checked}
           tabindex="-1"
           disabled={i.disabled}
-          onpointerenter={() => !i.disabled && (at = n)}
+          onpointerenter={(e) => point(e, i, n)}
+          onpointermove={(e) => point(e, i, n)}
           onclick={() => pick(i)}
         >
           <span class="check">

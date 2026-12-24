@@ -4,6 +4,7 @@
   // panes are resized by their grips and kept between sessions. With the
   // start page in front, the flowsheet's panes stand aside for it.
   import type { App } from '../app.svelte';
+  import { pointer } from '../lib/pointer';
   import MenuBar from './MenuBar.svelte';
   import Toolbar from './Toolbar.svelte';
   import Tree from './Tree.svelte';
@@ -65,7 +66,8 @@
   const clamp = (x: number, lo: number, hi: number) => Math.min(Math.max(x, lo), hi);
 </script>
 
-<svelte:window onkeydown={keys} oncontextmenu={menu} />
+<!-- As the move comes up to the window, after the row it was on has judged it. -->
+<svelte:window onkeydown={keys} oncontextmenu={menu} onpointermove={(e) => pointer.saw(e)} />
 
 <div
   class="window"

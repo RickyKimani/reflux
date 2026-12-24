@@ -328,7 +328,8 @@ Keep this section current: update it whenever a step is committed.
       opened after it (`8323d99`), the package job passing on both OSes; a
       browser test read a file half saved, fixed. Then the owner's "Make
       saves safe": `ui/src/lib/save.ts` (a new file renamed over the old,
-      within D2; no flush to the disk, deferred.md).
+      within D2; no flush to the disk, deferred.md). And a list that opened
+      under a still mouse took its row for the choice (`lib/pointer.ts`).
 - **CI's Ubuntu tcc job is too slow** (2026-12-15): on PR #16's run it was
   cancelled at the 60-minute limit with no test failing (47 minutes on the
   push run). The owner merged without rerunning it and raised the limit to

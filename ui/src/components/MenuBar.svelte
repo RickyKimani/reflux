@@ -3,6 +3,7 @@
   // anything on its right and the document's name at the end. A menu opens by
   // click, by Alt, or F10; arrows move, Enter runs, Esc closes.
   import { menus, type App, type Command } from '../app.svelte';
+  import { pointer } from '../lib/pointer';
   import Icon from './Icon.svelte';
   let { app }: { app: App } = $props();
   let at = $state(0);
@@ -11,6 +12,9 @@
   const toggle = (m: string) => {
     app.menu = app.menu === m ? null : m;
     at = 0;
+  };
+  const point = (e: PointerEvent, k: number) => {
+    if (pointer.moved(e)) at = k;
   };
   function keys(e: KeyboardEvent) {
     if (!app.menu) return;
@@ -62,7 +66,8 @@
               class="item"
               class:at={k === at}
               disabled={c.enabled ? !c.enabled() : false}
-              onmouseenter={() => (at = k)}
+              onpointerenter={(e) => point(e, k)}
+              onpointermove={(e) => point(e, k)}
               onclick={() => app.runCommand(c)}
             >
               <span class="check">{c.checked?.() ? '✓' : ''}</span>

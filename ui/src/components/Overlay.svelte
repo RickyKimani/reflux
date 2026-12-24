@@ -4,6 +4,7 @@
   // anything asks for the commands alone, as the IDEs have it.
   import type { App } from '../app.svelte';
   import { rank } from '../lib/fuzzy';
+  import { pointer } from '../lib/pointer';
   let { app }: { app: App } = $props();
   let at = $state(0);
   let input: HTMLInputElement | undefined = $state();
@@ -20,6 +21,9 @@
     void query;
     at = 0;
   });
+  const point = (e: PointerEvent, i: number) => {
+    if (pointer.moved(e)) at = i;
+  };
   function keys(e: KeyboardEvent) {
     if (e.key === 'ArrowDown') at = Math.min(at + 1, found.length - 1);
     else if (e.key === 'ArrowUp') at = Math.max(at - 1, 0);
@@ -59,7 +63,8 @@
           role="option"
           aria-selected={i === at}
           class:at={i === at}
-          onmouseenter={() => (at = i)}
+          onpointerenter={(e) => point(e, i)}
+          onpointermove={(e) => point(e, i)}
           onclick={() => {
             app.overlay = null;
             f.item.run();

@@ -2021,6 +2021,47 @@ describe('the diagram', () => {
     await pfr.context().close();
   });
 
+  it('a list opening under a still mouse keeps the choice the keyboard makes', async () => {
+    // A browser says the pointer entered a row that opened under it. On CI
+    // that came between End and Enter, and Enter ran the row under the mouse.
+    const page = await open(reference, '', 'diagram');
+    const still = async (keys: string, rows: ReturnType<Page['locator']>) => {
+      const chosen = () => rows.evaluateAll((l) => l.findIndex((e) => e.classList.contains('at')));
+      await press(page, keys);
+      await rows.nth(2).waitFor();
+      const b = await rows.nth(2).boundingBox();
+      assert.ok(b);
+      await press(page, 'Escape');
+      await rows.first().waitFor({ state: 'detached' });
+      await page.mouse.move(b.x + 30, b.y + b.height / 2);
+      await press(page, keys);
+      await rows.nth(2).waitFor();
+      await page.waitForTimeout(150);
+      assert.equal(await chosen(), 0, `${keys}: the first, not the one under the mouse`);
+      // Moved, if only within its row, the mouse is followed.
+      await page.mouse.move(b.x + 34, b.y + b.height / 2);
+      for (let i = 0; i < 40 && (await chosen()) !== 2; i++) await page.waitForTimeout(25);
+      assert.equal(await chosen(), 2, `${keys}: the row pointed at`);
+    };
+    await still('F10', page.getByRole('menu').getByRole('menuitem'));
+    await press(page, 'Escape');
+    await still('Control+P', page.locator('#overlay-list [role=option]'));
+    // The rows change under it as a name is typed.
+    await page.keyboard.type('drum');
+    await page.waitForTimeout(150);
+    assert.match(await page.locator('#overlay-list [role=option].at').innerText(), /^drum/);
+    assert.equal(await page.locator('#overlay-list [role=option]').first().getAttribute('aria-selected'), 'true');
+    await press(page, 'Escape');
+    const m = await middle(page, body(page, 'cooler'));
+    await page.mouse.click(m.x, m.y);
+    await form(page, 'cooler').waitFor();
+    await press(page, 'Escape');
+    await form(page, 'cooler').waitFor({ state: 'detached' });
+    await still('Shift+F10', page.getByRole('menu', { name: 'cooler' }).getByRole('menuitem'));
+    noErrors(page);
+    await page.context().close();
+  });
+
   it('has a menu of its own for a unit, a stream, a feed and the drawing', async () => {
     const file = join(work, 'menus.toml');
     copyFileSync(reference, file);

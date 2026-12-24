@@ -2969,6 +2969,18 @@ it, a read-only one refused. Planted mistakes: the old way of saving fails
 - *Not covered:* a power cut in the seconds after a save, and a file's own
   Windows permissions (`docs/deferred.md`): both want Rust of ours.
 
+**A list under a still mouse** (2026-12-24, CI on `e30b3f4`, run
+51547354149). Windows' package job failed at a unit's right-click menu:
+Shift+F10, End, Enter opened Settings and not Remove. A browser says the
+pointer entered a row that merely opened under it, and the menu, the menu
+bar and Go to anything each took that for pointing; on the runner it came
+between End and Enter. In Go to anything it could happen to anyone, the rows
+changing under the mouse as a name is typed and Enter opening the one there.
+`lib/pointer.ts` tells a move from that, by where the pointer was last seen,
+and the three lists ask it. A browser test opens each under a still mouse,
+types, and then moves it; it failed before the fix, and the fault put back in
+a list fails it.
+
 ## What the owner can give
 
 - **The design system's approval** (D8) at the end of bundle A, and his
