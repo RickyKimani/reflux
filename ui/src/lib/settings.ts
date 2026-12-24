@@ -1,5 +1,5 @@
-// What the application keeps between sessions: the theme, the unit set, the
-// figures shown, Auto-solve, the panes' sizes, the stream table's groups
+// What the application keeps between sessions: the theme, the interface's
+// zoom, the unit set, the figures shown, Auto-solve, the panes' sizes, the stream table's groups
 // and the recent files, each
 // with when it was last opened. Stored as
 // JSON under one key, so every window of the application shares it.
@@ -13,10 +13,35 @@ export interface Panes {
   inspector: number;
   results: number;
   resultsVisible: boolean;
+  /** The diagram's palette by name, or its symbols alone. */
+  paletteNames: boolean;
+}
+
+/**
+ * The themes, chosen in Settings: each is a block of tokens.css
+ * (:root[data-theme=…]), and the editor's colours follow it (editor/host.ts),
+ * so a new one, high contrast say, is an entry here, its tokens and its
+ * editor theme.
+ */
+export const themes = [
+  { id: 'light', label: 'Light' },
+  { id: 'dark', label: 'Dark' },
+] as const;
+export type Theme = (typeof themes)[number]['id'];
+
+/** The interface's sizes, Ctrl + and Ctrl −'s steps, as a browser's: 1 is its own size. */
+export const zoomLevels = [0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2] as const;
+
+/** The next size up (dir 1) or down (−1) from a size, the last there is at the end. */
+export function zoomStep(zoom: number, dir: 1 | -1): number {
+  const next = dir === 1 ? zoomLevels.find((z) => z > zoom) : zoomLevels.findLast((z) => z < zoom);
+  return next ?? zoom;
 }
 
 export interface Settings {
-  theme: 'light' | 'dark';
+  theme: Theme;
+  /** The whole interface's size, one of zoomLevels. */
+  zoom: number;
   units: UnitSet;
   /** The user's own unit sets (lib/units.ts). */
   unitSets: OwnSet[];
@@ -31,6 +56,8 @@ export interface Settings {
   recent: string[];
   /** When each recent file was last opened or saved, in ms since 1970. */
   opened: Record<string, number>;
+  /** Each recent file's plots by name, the ones its user chose. */
+  plots: Record<string, string[]>;
 }
 
 export const storageKey = 'reflux.settings';
@@ -40,6 +67,7 @@ export const figuresRange = [3, 8] as const;
 /** The design system's sizes at first (tokens.css). */
 export const defaults: Settings = {
   theme: 'light',
+  zoom: 1,
   units: 'SI',
   unitSets: [],
   figures: 5,
@@ -47,9 +75,10 @@ export const defaults: Settings = {
   grid: true,
   snap: true,
   streamGroups: ['streams'],
-  panes: { tree: 232, inspector: 288, results: 280, resultsVisible: true },
+  panes: { tree: 232, inspector: 288, results: 280, resultsVisible: true, paletteNames: true },
   recent: [],
   opened: {},
+  plots: {},
 };
 
 const num = (x: unknown, lo: number, hi: number, d: number): number =>
@@ -72,7 +101,8 @@ export function parse(raw: string | null): Settings {
     : [];
   const opened = (o.opened && typeof o.opened === 'object' ? o.opened : {}) as Record<string, unknown>;
   return {
-    theme: o.theme === 'dark' ? 'dark' : 'light',
+    theme: themes.find((t) => t.id === o.theme)?.id ?? defaults.theme,
+    zoom: zoomLevels.find((z) => z === o.zoom) ?? defaults.zoom,
     units: allSets(unitSets).some((s) => s.name === o.units) ? (o.units as UnitSet) : defaults.units,
     unitSets,
     figures: num(o.figures, figuresRange[0], figuresRange[1], defaults.figures),
@@ -87,6 +117,7 @@ export function parse(raw: string | null): Settings {
       inspector: num(p.inspector, 120, 800, defaults.panes.inspector),
       results: num(p.results, 80, 1200, defaults.panes.results),
       resultsVisible: typeof p.resultsVisible === 'boolean' ? p.resultsVisible : defaults.panes.resultsVisible,
+      paletteNames: typeof p.paletteNames === 'boolean' ? p.paletteNames : defaults.panes.paletteNames,
     },
     recent,
     opened: Object.fromEntries(
@@ -95,7 +126,20 @@ export function parse(raw: string | null): Settings {
         return finite(at) && at >= 0 ? [[r, at]] : [];
       }),
     ),
+    plots: keptFor(
+      recent,
+      Object.fromEntries(
+        Object.entries((o.plots ?? {}) as Record<string, unknown>).flatMap(([path, names]) =>
+          Array.isArray(names) ? [[path, names.filter((n): n is string => typeof n === 'string')]] : [],
+        ),
+      ),
+    ),
   };
+}
+
+/** What's kept for each file, for the recent ones that have any. */
+export function keptFor(recent: readonly string[], of: Readonly<Record<string, string[]>>): Record<string, string[]> {
+  return Object.fromEntries(recent.flatMap((r) => (of[r]?.length ? [[r, of[r]]] : [])));
 }
 
 /** Two paths name one file: on Windows, case and slashes aside. */

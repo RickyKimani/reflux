@@ -1,7 +1,18 @@
 // The application's state and what it does: one per window. The service and
 // the shell are behind it; the components read it and call its commands.
 
-import { addRecent, defaults, openedAt, parse, samePath, storageKey, type Settings } from './lib/settings';
+import {
+  addRecent,
+  defaults,
+  keptFor,
+  openedAt,
+  parse,
+  samePath,
+  storageKey,
+  zoomStep,
+  type Settings,
+  type Theme,
+} from './lib/settings';
 import {
   activeTab,
   close,
@@ -21,25 +32,27 @@ import {
   type Tab,
 } from './lib/area';
 import { DiagramState } from './diagram.svelte';
-import { opensAsDiagram, type Align } from './lib/diagram';
+import { blockOfRow, opensAsDiagram, rowsOf, type Align } from './lib/diagram';
 import { judge, modelName, newDoc, newFlowsheet, unsaved, windowTitle, type Doc, keepOutline } from './lib/documents';
-import type { Diagnostic, DocumentSymbol } from './lib/lsp';
+import { isUnfinished, type Diagnostic, type DocumentSymbol } from './lib/lsp';
 import { fromDiagnostics, fromReport, sorted, step, type Problem, type Severity } from './lib/problems';
 import { RpcError, requestCancelled } from './lib/rpc';
 import type { EditorHost, HostApp } from './lib/host';
-import { applyEdits, type TextEdit } from './lib/edits';
+import { applyEdits, contentChanges, type TextChange, type TextEdit } from './lib/edits';
 import type { Operation } from './lib/basis';
 import type { Inspected } from './lib/inspected';
 import { Service, type ServiceState, type UnitSet } from './lib/service';
 import { badName, freshName, serviceOption, setNamed, type Quantity } from './lib/units';
-import { buildTree, flatten, rowAt, type TreeNode } from './lib/tree';
+import { buildTree, flatten, rowAt, type TreeInput, type TreeNode } from './lib/tree';
 import { summaryOf, type Summary } from './lib/recent';
 import { baseName, uriOf, untitledUri } from './lib/uri';
-import { shortcutOf, belongsToText, type KeyLike } from './lib/keys';
+import { shortcutOf, belongsToText, webViewTakes, type KeyLike } from './lib/keys';
 import type { Shell } from './shell';
 import { autoSolveDue, heard, type Block, type Progress, type ResultTable, type RunKind } from './lib/runs';
-import { binaryParts, plotName, type PlotRef } from './lib/plots';
+import { binaryParts, plotName, plotRef, type PlotRef } from './lib/plots';
+import { toDo } from './lib/unitform';
 import { plotCsv, type Plot } from './lib/chart';
+import { warmLayout } from './lib/layout';
 import { pngBytes, svgText } from './lib/exports';
 
 export type { ResultTable } from './lib/runs';
@@ -61,7 +74,7 @@ export interface Command {
 interface Report {
   status: string;
   error: { kind: string; unit: string; message: string; line: number } | null;
-  units: { name: string; warnings: string[] }[];
+  units: { name: string; type: string; inlets: string[]; outlets: string[]; warnings: string[] }[];
   streams: { name: string }[];
   solver?: { method: string };
   balance?: { component: number; energy: number };
@@ -90,6 +103,8 @@ export interface Solved {
   /** The command's --csv, the clipboard's and export's text: null where it has none. */
   csv: string | null;
   blocks: Block[];
+  /** Each unit as it was solved: its streams, and what to read its results with. */
+  units: Report['units'];
 }
 
 /** A study's, optimisation's or fit's last run: its report, tables and CSV, as the service answered. */
@@ -131,6 +146,9 @@ function reasonOf(report: Record<string, unknown> | null): string {
 }
 
 /** A record without one of its keys. */
+/** No plots, the one array each time, so a tree built on it is kept. */
+const noPlots: string[] = [];
+
 const without = <T>(o: Record<string, T>, key: string): Record<string, T> =>
   Object.fromEntries(Object.entries(o).filter(([k]) => k !== key));
 
@@ -202,6 +220,12 @@ export class App {
         state: (s, why) => {
           this.serviceState = s;
           if (s === 'ready') {
+            // When it first answered, on the page's clock: criterion 13's start
+            // to ready (e2e/speed.test.ts).
+            if (performance.getEntriesByName('reflux service ready').length === 0) {
+              performance.mark('reflux service ready');
+              warmWhenDrawn();
+            }
             this.version = this.service.version;
             this.unitChoices = this.service.unitChoices;
             for (const d of this.docs) this.refresh(d.uri);
@@ -231,7 +255,8 @@ export class App {
   attach(host: EditorHost): void {
     this.host = host;
     for (const d of this.docs) {
-      host.opened(d.uri, d.text);
+      host.opened(d.uri, d.text, d.before);
+      d.before = [];
       host.markers(d.uri, d.diagnostics);
     }
   }
@@ -241,7 +266,7 @@ export class App {
     return {
       request: <T>(method: string, params: Record<string, unknown>) => this.service.request<T>(method, params).result,
       legend: () => this.service.legend,
-      edited: (uri, text) => this.edited(uri, text),
+      edited: (uri, text, changes) => this.edited(uri, text, changes),
       open: (uri, at) => {
         if (!this.doc(uri)) return;
         this.show({ kind: 'text', uri });
@@ -253,10 +278,14 @@ export class App {
   /**
    * The text made `text` by the App (a basis editor's edit, the file taken
    * from disk): through the editor's model where there is one, so it's one
-   * step to undo there; the service hears either way.
+   * step to undo there; the service hears either way. A step made before the
+   * editor has loaded is kept for its history.
    */
   change(uri: string, text: string): void {
-    if (!this.host?.replace(uri, text)) this.edited(uri, text);
+    if (this.host?.replace(uri, text)) return;
+    const d = this.doc(uri);
+    if (d && d.text !== text) d.before.push(d.text);
+    this.edited(uri, text);
   }
 
   /**
@@ -294,13 +323,31 @@ export class App {
     this.storage.setItem(storageKey, JSON.stringify(this.settings));
   }
 
-  setTheme(theme: 'light' | 'dark'): void {
+  setTheme(theme: Theme): void {
     this.settings.theme = theme;
     this.save();
   }
 
+  /** The whole interface's size (Ctrl+Plus, Ctrl+Minus, Ctrl+0, Settings): one of the levels, else its own size. */
+  setZoom(zoom: number): void {
+    this.settings = parse(JSON.stringify({ ...this.settings, zoom }));
+    this.save();
+  }
+
+  /** A tab of the bottom pane, the pane shown again if it was hidden. */
+  showResults(tab: ResultsTab): void {
+    this.results = tab;
+    if (!this.settings.panes.resultsVisible) this.toggleResults();
+  }
+
   toggleResults(): void {
     this.settings.panes.resultsVisible = !this.settings.panes.resultsVisible;
+    this.save();
+  }
+
+  /** The diagram's palette by its units' names, or its symbols alone. */
+  togglePalette(): void {
+    this.settings.panes.paletteNames = !this.settings.panes.paletteNames;
     this.save();
   }
 
@@ -522,17 +569,18 @@ export class App {
     this.title();
   }
 
-  /** The text changed in the editor: the service hears of it, and results go stale. */
-  edited(uri: string, text: string): void {
+  /**
+   * The text changed in the editor: the service hears of it, by the editor's
+   * changes where they make it (else the whole text), and results go stale.
+   */
+  edited(uri: string, text: string, changes: readonly TextChange[] = []): void {
     const d = this.doc(uri);
     if (!d || d.text === text) return;
+    const sent = contentChanges(d.text, text, changes);
     d.text = text;
     d.version++;
     if (d.solve) d.solve.stale = true;
-    this.service.notify('textDocument/didChange', {
-      textDocument: { uri, version: d.version },
-      contentChanges: [{ text }],
-    });
+    this.service.notify('textDocument/didChange', { textDocument: { uri, version: d.version }, contentChanges: sent });
     this.title();
   }
 
@@ -569,6 +617,9 @@ export class App {
       const section = this.sections[old];
       this.sections = without(this.sections, old);
       if (section) this.sections[uri] = section;
+      const plots = this.chosenPlots[old];
+      this.chosenPlots = without(this.chosenPlots, old);
+      if (plots?.length) this.keepPlots(uri, plots);
       this.host?.renamed(old, uri);
       if (this.selected?.uri === old) this.selected = { ...this.selected, uri };
     }
@@ -729,10 +780,10 @@ export class App {
     try {
       const [outline, model] = await Promise.all([
         this.service.request<DocumentSymbol[]>('textDocument/documentSymbol', { textDocument: { uri } }).result,
-        this.service.request<{ model: { equation?: string; liquid?: string; vapour?: string } | null }>(
-          'reflux/model',
-          { textDocument: { uri } },
-        ).result,
+        this.service.request<{
+          model: { equation?: string; liquid?: string; vapour?: string } | null;
+          streams?: string[];
+        }>('reflux/model', { textDocument: { uri } }).result,
       ]);
       const now = this.doc(uri);
       if (!now || now.version !== version) return;
@@ -743,6 +794,7 @@ export class App {
         now.outline = outline ?? [];
         now.outlineText = text;
         now.model = modelName(model?.model);
+        now.streams = model?.streams ?? [];
       }
     } catch {
       // A stopped service is said elsewhere; the next answer refreshes.
@@ -753,15 +805,34 @@ export class App {
 
   tree(d: Doc | undefined = this.current): TreeNode[] {
     if (!d) return [];
-    return buildTree({
+    const input: TreeInput = {
       text: d.outlineText,
       outline: d.outline,
       diagnostics: d.diagnostics,
       solve: d.solve,
+      streams: d.streams,
       units: this.settings.units,
       model: d.model,
-    });
+      plots: this.plotNames(d.uri),
+    };
+    // One tree for each change of what it's built from, however many views
+    // ask (a dozen at a keystroke: 100 ms on 1,050 units, step 17). A solve
+    // is marked stale in place, so its mark is part of what's compared.
+    const stale = d.solve?.stale ?? null;
+    const kept = this.trees.get(d);
+    if (
+      kept &&
+      kept.stale === stale &&
+      (Object.keys(input) as (keyof TreeInput)[]).every((k) => kept.input[k] === input[k])
+    )
+      return kept.tree;
+    const tree = buildTree(input);
+    this.trees.set(d, { input, stale, tree });
+    return tree;
   }
+
+  /** Each document's last tree, with what it was built from. */
+  private trees = new WeakMap<Doc, { input: TreeInput; stale: boolean | null; tree: TreeNode[] }>();
 
   /** Every problem, in the order F8 takes them. */
   get problems(): Problem[] {
@@ -772,7 +843,8 @@ export class App {
         const id = rowAt(tree, line);
         return id?.startsWith('unit.') ? id.slice(5) : '';
       };
-      out.push(...fromDiagnostics(d.uri, d.diagnostics, unitAt));
+      const typeOf = (name: string) => flatten(tree).find((n) => n.id === `unit.${name}`)?.detail ?? '';
+      out.push(...fromDiagnostics(d.uri, d.diagnostics, unitAt, (l, message) => toDo(l, typeOf(l.unit), message)));
       if (this.solved?.uri === d.uri && d.solve && !d.solve.stale && this.lastReport) {
         out.push(...fromReport(d.uri, this.lastReport, (name) => lineOfUnit(tree, name)));
       }
@@ -813,9 +885,21 @@ export class App {
     this.openProblem(p);
   }
 
+  /** What's still to do before a flowsheet solves. */
+  toDo(d: Doc | undefined = this.current): number {
+    return d?.diagnostics.filter(isUnfinished).length ?? 0;
+  }
+
+  /** A problem's place: a setting still to give, in its unit's form on the diagram; else its line of the text. */
   openProblem(p: Problem): void {
     if (p.uri === '') return;
     this.lastProblem = p;
+    if (p.key && p.unit) {
+      this.showView('diagram');
+      this.selected = { uri: p.uri, id: `unit.${p.unit}` };
+      this.asked = { uri: p.uri, unit: p.unit, key: p.key };
+      return;
+    }
     this.show({ kind: 'text', uri: p.uri });
     if (p.line !== null) {
       this.revealAt(p.uri, p.line, p.character);
@@ -823,6 +907,9 @@ export class App {
       if (id) this.selected = { uri: p.uri, id };
     }
   }
+
+  /** A unit's form asked for from outside the diagram (Messages), which opens it once it's drawn. */
+  asked = $state.raw<{ uri: string; unit: string; key: string } | null>(null);
 
   private seq = 0;
   revealAt(uri: string, line: number, character: number): void {
@@ -880,6 +967,12 @@ export class App {
   /** Solves a document: one run at a time. `auto`: Auto-solve's, which doesn't turn to Messages when it fails. */
   async solve(d: Doc | undefined = this.current, auto = false): Promise<void> {
     if (!d || this.run) return;
+    // Nothing to solve yet: Messages lists what's left to do, and no solve
+    // is run for the service to refuse.
+    if (d.checked === d.version && this.unfinished(d)) {
+      if (!auto) this.showResults('messages');
+      return;
+    }
     const started = performance.now();
     const version = d.version;
     const blocks: Block[] = [];
@@ -907,6 +1000,11 @@ export class App {
     const report = a.answer?.report ?? null;
     const status: Solved['status'] = a.cancelled ? 'cancelled' : report?.status === 'solved' ? 'solved' : 'failed';
     const now = this.doc(d.uri);
+    // Asked for before the text's check was heard, which then found it unfinished.
+    if (status === 'failed' && now?.version === version && this.unfinished(now)) {
+      if (!auto) this.showResults('messages');
+      return this.next();
+    }
     this.lastReport = report;
     this.lastSolve[d.uri] = { version, ms };
     this.solved = {
@@ -921,6 +1019,7 @@ export class App {
       csv: a.answer?.csv ?? null,
       blocks,
       balance: report?.balance ? Math.abs(report.balance.energy) : null,
+      units: report?.units ?? [],
     };
     if (now) {
       now.solve = report
@@ -935,6 +1034,11 @@ export class App {
     }
     if (status !== 'solved' && !auto) this.results = 'messages';
     this.next();
+  }
+
+  /** Whether a flowsheet has something still to do before it can solve. */
+  unfinished(d: Doc | undefined = this.current): boolean {
+    return !!d && d.diagnostics.some(isUnfinished);
   }
 
   /** The solve Auto-solve queued, once the run before it has ended. */
@@ -954,7 +1058,7 @@ export class App {
     const last = this.lastSolve[d.uri];
     const due = autoSolveDue({
       on: this.settings.autoSolve,
-      errors: d.diagnostics.filter((x) => x.severity === 1).length,
+      errors: d.diagnostics.filter((x) => x.severity === 1 || isUnfinished(x)).length,
       current: this.doc(d.uri) === d,
       changed: last ? last.version !== d.version : d.version > 1,
       lastMs: last?.ms ?? null,
@@ -1025,9 +1129,43 @@ export class App {
     this.next();
   }
 
-  /** A plot of a flowsheet as a document: a tab of its own (D13). */
+  /**
+   * A plot of a flowsheet as a document: a tab of its own (D13). One shown
+   * is one the user chose, so it joins the flowsheet's plots.
+   */
   showPlot(uri: string, r: PlotRef, beside = false): void {
+    const now = this.plotNames(uri);
+    if (r.name && !now.includes(plotName(r))) this.keepPlots(uri, [...now, plotName(r)]);
     this.show({ kind: 'plot', uri, name: plotName(r) }, beside);
+  }
+
+  /** The flowsheet the New plot dialog is open for. */
+  newPlot = $state.raw<{ uri: string } | null>(null);
+  /** Each open flowsheet's plots by name, the ones its user chose; kept with the settings for a file, never written in it. */
+  private chosenPlots = $state.raw<Record<string, string[]>>({});
+  private plotNames(uri: string): string[] {
+    const path = this.doc(uri)?.path;
+    return this.chosenPlots[uri] ?? (path ? this.settings.plots[path] : undefined) ?? noPlots;
+  }
+  private keepPlots(uri: string, names: string[]): void {
+    this.chosenPlots = { ...this.chosenPlots, [uri]: names };
+    const path = this.doc(uri)?.path;
+    if (!path) return;
+    this.settings.plots = keptFor(this.settings.recent, { ...this.settings.plots, [path]: names });
+    this.save();
+  }
+  /** The plots a flowsheet's user has chosen, in the order chosen. */
+  plots(uri: string): PlotRef[] {
+    return this.plotNames(uri).flatMap((n) => plotRef(n) ?? []);
+  }
+  /** A plot taken off the flowsheet's list, its tab closed. */
+  removePlot(uri: string, r: PlotRef): void {
+    const name = plotName(r);
+    this.keepPlots(
+      uri,
+      this.plotNames(uri).filter((n) => n !== name),
+    );
+    this.area = closeEvery(this.area, (t) => t.kind === 'plot' && t.uri === uri && t.name === name);
   }
 
   /**
@@ -1214,30 +1352,57 @@ export class App {
     },
     {
       id: 'view.zoomIn',
-      title: 'Zoom in',
+      title: 'Zoom in on the diagram',
       menu: 'View',
       group: 4,
-      key: 'Ctrl+=',
       run: () => this.diagram?.zoom(1.25),
       enabled: () => !!this.diagram,
     },
     {
       id: 'view.zoomOut',
-      title: 'Zoom out',
+      title: 'Zoom out on the diagram',
       menu: 'View',
       group: 4,
-      key: 'Ctrl+-',
       run: () => this.diagram?.zoom(0.8),
       enabled: () => !!this.diagram,
     },
     {
       id: 'view.fit',
-      title: 'Zoom to fit',
+      title: 'Fit the diagram',
       menu: 'View',
       group: 4,
-      key: 'Ctrl+0',
+      key: 'Home',
       run: () => this.diagram?.fit(),
       enabled: () => !!this.diagram,
+    },
+    // The whole interface, as every program with a page in it does (the
+    // owner's notes of 2026-12-23): the diagram has its wheel and buttons.
+    {
+      id: 'view.larger',
+      title: 'Zoom in',
+      menu: 'View',
+      group: 5,
+      key: 'Ctrl+Plus',
+      run: () => this.setZoom(zoomStep(this.settings.zoom, 1)),
+      enabled: () => zoomStep(this.settings.zoom, 1) !== this.settings.zoom,
+    },
+    {
+      id: 'view.smaller',
+      title: 'Zoom out',
+      menu: 'View',
+      group: 5,
+      key: 'Ctrl+Minus',
+      run: () => this.setZoom(zoomStep(this.settings.zoom, -1)),
+      enabled: () => zoomStep(this.settings.zoom, -1) !== this.settings.zoom,
+    },
+    {
+      id: 'view.actual',
+      title: 'Reset zoom',
+      menu: 'View',
+      group: 5,
+      key: 'Ctrl+0',
+      run: () => this.setZoom(1),
+      enabled: () => this.settings.zoom !== 1,
     },
     {
       id: 'view.split',
@@ -1278,23 +1443,15 @@ export class App {
       menu: 'View',
       group: 2,
       key: 'Ctrl+Shift+M',
-      run: () => void (this.results = 'messages'),
+      run: () => this.showResults('messages'),
     },
-    { id: 'view.streams', title: 'Streams', menu: 'View', group: 2, run: () => void (this.results = 'streams') },
+    { id: 'view.streams', title: 'Streams', menu: 'View', group: 2, run: () => this.showResults('streams') },
     {
       id: 'view.convergence',
       title: 'Convergence',
       menu: 'View',
       group: 2,
-      run: () => void (this.results = 'convergence'),
-    },
-    {
-      id: 'view.dark',
-      title: 'Dark theme',
-      menu: 'View',
-      group: 3,
-      run: () => this.setTheme(this.settings.theme === 'dark' ? 'light' : 'dark'),
-      checked: () => this.settings.theme === 'dark',
+      run: () => this.showResults('convergence'),
     },
     {
       id: 'view.toggleResults',
@@ -1363,7 +1520,7 @@ export class App {
       1,
     ),
     this.diagramCommand('flowsheet.flip.vertical', 'Flip vertically', 2, 'Ctrl+Shift+V', (d) => d.flip('vertical'), 1),
-    this.diagramCommand('flowsheet.layout', 'Lay out automatically', 1, undefined, (d) => d.layOut()),
+    this.diagramCommand('flowsheet.layout', 'Lay out automatically', 1, 'Ctrl+Shift+L', (d) => d.layOut()),
     {
       id: 'flowsheet.next',
       title: 'Next problem',
@@ -1529,7 +1686,11 @@ export class App {
     }
     if (inText && belongsToText(s)) return false;
     const c = this.commands.find((x) => x.key === s && (!x.enabled || x.enabled()));
-    if (!c) return false;
+    if (!c) {
+      // F5 while a solve runs, Ctrl+R at any time: never the web view's reload.
+      if (webViewTakes(s)) e.preventDefault();
+      return false;
+    }
     e.preventDefault();
     void this.runCommand(c);
     return true;
@@ -1557,7 +1718,13 @@ export class App {
       return;
     }
     const d = this.current;
-    if (!d || !this.host) return;
+    if (!d) return;
+    if (!this.host) {
+      // The editor and its history are still loading.
+      const text = redo ? undefined : d.before.pop();
+      if (text !== undefined) this.edited(d.uri, text);
+      return;
+    }
     if (redo) this.host.redo(d.uri);
     else this.host.undo(d.uri);
   }
@@ -1623,14 +1790,22 @@ export class App {
     }
   }
 
-  /** The diagram's selection, one with the tree's: a unit or a feed chosen there is the tree's row. */
+  /**
+   * The diagram's selection, one with the tree's: a block chosen there is the
+   * tree's row, a product its stream's; nothing chosen there clears a row the
+   * diagram draws, and leaves any other (Units, a study) alone.
+   */
   diagramSelected(uri: string, ids: ReadonlySet<string>): void {
+    const now = this.selected?.uri === uri ? this.selected.id : null;
     const [only] = ids;
-    if (ids.size !== 1 || !only) return;
-    const [kind, ...rest] = only.split(':');
-    const name = rest.join(':');
-    const id = kind === 'unit' ? `unit.${name}` : kind === 'feed' ? `feed.${name}` : null;
-    if (id && (this.selected?.uri !== uri || this.selected.id !== id)) this.selected = { uri, id };
+    if (!only) {
+      if (now && blockOfRow(this.diagramOf(uri).drawing.nodes, now)) this.selected = null;
+      return;
+    }
+    if (ids.size !== 1) return;
+    const rows = rowsOf(only);
+    const [id] = rows;
+    if (id && !(now && rows.includes(now))) this.selected = { uri, id };
   }
 
   private diagramCommand(
@@ -1724,3 +1899,40 @@ function lineOfUnit(tree: TreeNode[], name: string): number | null {
 }
 
 export { keyOf };
+
+/**
+ * `f` once the window has drawn its content (its first contentful paint),
+ * or after a second where that isn't reported (a window hidden as it
+ * opens). What the window doesn't need to show its start waits for it: run
+ * as it arrived, the editor's 3.7 MB held the first contentful paint back
+ * by 150 to 250 ms (step 17).
+ */
+export function whenDrawn(f: () => void): void {
+  let started = false;
+  const go = () => {
+    if (started) return;
+    started = true;
+    f();
+  };
+  if (performance.getEntriesByName('first-contentful-paint').length) return go();
+  new PerformanceObserver((list, o) => {
+    if (!list.getEntriesByName('first-contentful-paint').length) return;
+    o.disconnect();
+    go();
+  }).observe({ type: 'paint', buffered: true });
+  setTimeout(go, 1000);
+}
+
+/** The layout warmed once the window has drawn, in idle time, so a flowsheet's first open doesn't load elkjs (step 17). */
+function warmWhenDrawn(): void {
+  whenDrawn(() => {
+    const idle = window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 100));
+    // Its end marked for e2e/speed.test.ts, which opens a file once it's done.
+    idle(
+      () =>
+        void warmLayout()
+          .then(() => performance.mark('reflux layout warm'))
+          .catch(() => {}),
+    );
+  });
+}

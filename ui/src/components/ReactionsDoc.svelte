@@ -8,8 +8,7 @@
   // in a small editor, the rate typeset as reflux read it, its factors at a
   // state; which reactor runs which reaction, and each conversion's base
   // component and conversion. Every change is a reflux/edit (D5).
-  import temml from 'temml';
-  import 'temml/dist/Temml-Local.css';
+  import { typeset } from '../typeset';
   import type { App } from '../app.svelte';
   import type { Doc } from '../lib/documents';
   import {
@@ -35,6 +34,7 @@
     type Value,
   } from '../lib/basis';
   import { displayUnit, formatNumber } from '../lib/format';
+  import Mark from './Mark.svelte';
   import {
     compoundOf,
     equationLatex,
@@ -168,20 +168,6 @@
       .catch(() => {});
   });
   const keyOf = (name: string) => orderKey(name, compounds, orders, text(r?.table.equation));
-  // The rate typeset: Temml builds the MathML into the element itself, its
-  // text escaped as DOM text, so no HTML is ever taken as a string.
-  function typeset(el: HTMLElement, latex: string) {
-    const draw = (l: string) => {
-      try {
-        temml.render(l, el, { displayMode: true, throwOnError: false });
-      } catch {
-        el.textContent = l;
-      }
-    };
-    draw(latex);
-    return { update: draw };
-  }
-
   // The equation field follows the file's, unless it's being typed.
   let typing = false;
   $effect(() => {
@@ -471,6 +457,7 @@
           <td class="mono">{row.formula}</td>
           <td>
             <input
+              autocomplete="off"
               class="num"
               bind:value={row.coefficient}
               placeholder="—"
@@ -487,8 +474,8 @@
       Not one of the simulation's compounds, so left out: {left.map((t) => t.species).join(', ')}.
     </p>{/if}
   <div class="row">
-    <button disabled={busy || draft === null} onclick={onapply}>{apply}</button>
-    <button onclick={cancelTable}>Cancel</button>
+    <button class="push default" disabled={busy || draft === null} onclick={onapply}>{apply}</button>
+    <button class="push" onclick={cancelTable}>Cancel</button>
     {#if badCoefficient}<span class="bad">A coefficient is a number, a decimal or a fraction (1/2).</span>
     {:else if draft === null}<span class="bad">It needs a reactant and a product.</span>
     {:else}<span class="mono secondary">{draft}</span>{/if}
@@ -498,14 +485,22 @@
 {#snippet checkLine()}
   {#if check}
     {#if check.balanced}
-      <p class="ok">
-        Balanced{#if check.standard}: ΔH°₂₉₈ {formatNumber(check.standard.dH / 1000, 5)} kJ/mol, ΔG°₂₉₈ {formatNumber(
-            check.standard.dG / 1000,
-            5,
-          )} kJ/mol, K₂₉₈ {formatNumber(Math.exp(check.standard.ln_K), 4)}{/if}
-      </p>
+      <div class="verdict"><span aria-hidden="true"><Mark state="solved" word="Balanced" /></span>Balanced</div>
+      {#if check.standard}<dl class="quantities" aria-label="At 298.15 K">
+          <dt>ΔH°₂₉₈</dt>
+          <dd>{formatNumber(check.standard.dH / 1000, 5)}</dd>
+          <dd class="unit">kJ/mol</dd>
+          <dt>ΔG°₂₉₈</dt>
+          <dd>{formatNumber(check.standard.dG / 1000, 5)}</dd>
+          <dd class="unit">kJ/mol</dd>
+          <dt>K₂₉₈</dt>
+          <dd>{formatNumber(Math.exp(check.standard.ln_K), 4)}</dd>
+          <dd class="unit"></dd>
+        </dl>{/if}
     {:else}
-      <p class="bad">{check.why}</p>
+      <div class="verdict bad">
+        <span aria-hidden="true"><Mark state="error" word="Not balanced" /></span>{check.why}
+      </div>
       {#if check.suggestion}<button
           class="link"
           onmousedown={(e) => e.preventDefault()}
@@ -536,9 +531,9 @@
         <span>{x.name}</span><span class="secondary eq">{text(x.table.equation)}</span>
       </button>
     {/each}
+    <div class="label">New reaction</div>
     <div class="new">
-      <span class="secondary">New</span>
-      {#each kinds as k (k.value)}<button class="add" disabled={busy || !values} onclick={() => void addOf(k.value)}>
+      {#each kinds as k (k.value)}<button class="push" disabled={busy || !values} onclick={() => void addOf(k.value)}>
           {k.label}
         </button>{/each}
     </div>
@@ -556,7 +551,7 @@
 
   <div class="form" aria-busy={busy}>
     {#if refusal}<div class="refusal" role="alert">
-        <span>{refusal}</span><button onclick={() => (refusal = null)}>Dismiss</button>
+        <span>{refusal}</span><button class="push" onclick={() => (refusal = null)}>Dismiss</button>
       </div>{/if}
     {#if adding}
       <h2>New {adding} reaction</h2>
@@ -583,7 +578,7 @@
               {:else}
                 <span class="mono">{text(r.table.equation)}</span>
               {/if}
-              <button disabled={busy || !species.length} onclick={editEquation}>Edit</button>
+              <button class="push" disabled={busy || !species.length} onclick={editEquation}>Edit</button>
             </div>
           {:else}
             {@render stoichTable('Apply', applyTable)}
@@ -657,6 +652,7 @@
                   <label class="part">
                     {part}
                     <input
+                      autocomplete="off"
                       class="mono"
                       value={text(kTable[part])}
                       spellcheck="false"
@@ -667,6 +663,7 @@
                 {/each}
               {:else}
                 <input
+                  autocomplete="off"
                   class="mono wide"
                   value={text(r.table.k)}
                   spellcheck="false"
@@ -687,6 +684,7 @@
                   <label class="part">
                     {s}
                     <input
+                      autocomplete="off"
                       class="num"
                       value={orders[keyOf(s)] === undefined ? '' : String(orders[keyOf(s)])}
                       placeholder="0"
@@ -721,6 +719,7 @@
                 </option><option value="own">A correlation…</option>
               </select>
               {#if kOf !== 'gibbs' && kOf !== 'none'}<input
+                  autocomplete="off"
                   class="mono wide"
                   value={kOf}
                   spellcheck="false"
@@ -754,6 +753,7 @@
                 </select>
                 <label class="part">
                   power <input
+                    autocomplete="off"
                     class="num"
                     value={String(r.table.site_power ?? 1)}
                     disabled={busy}
@@ -805,16 +805,20 @@
 
         <h3>At a state</h3>
         <div class="row state">
-          <label class="part">T <input class="mono" bind:value={stateT} /></label>
-          <label class="part">P <input class="mono" bind:value={stateP} /></label>
-          {#each species as s (s)}<label class="part">y {s} <input class="num" bind:value={ys[s]} /></label>{/each}
-          <button disabled={!rate} onclick={() => void explain()}>Explain</button>
+          <label class="part">T <input autocomplete="off" class="mono" bind:value={stateT} /></label>
+          <label class="part">P <input autocomplete="off" class="mono" bind:value={stateP} /></label>
+          {#each species as s (s)}<label class="part">
+              y {s} <input autocomplete="off" class="num" bind:value={ys[s]} />
+            </label>{/each}
+          <button class="push default" disabled={!rate} onclick={() => void explain()}>Explain</button>
         </div>
         {#if explainWhy}<p class="bad">{explainWhy}</p>{/if}
-        {#if explained}<p class="note">
-            r = {explained.rate === null ? '—' : formatNumber(explained.rate, 5)}
-            {displayUnit(explained.unit)}: its factors are in the inspector.
-          </p>{/if}
+        {#if explained}<dl class="quantities" aria-label="The rate at this state">
+            <dt>r</dt>
+            <dd>{explained.rate === null ? '—' : formatNumber(explained.rate, 5)}</dd>
+            <dd class="unit">{displayUnit(explained.unit)}</dd>
+          </dl>
+          <p class="note">Its factors are in the inspector.</p>{/if}
         {#if atState.length}<ul class="findings" aria-label="The check at this state">
             {#each atState as f, i (i)}<li class={f.severity}>{f.message}</li>{/each}
           </ul>{/if}
@@ -903,6 +907,7 @@
                   </td>
                   <td>
                     <input
+                      autocomplete="off"
                       class="mono wide"
                       value={text(st.conversion)}
                       spellcheck="false"
@@ -947,7 +952,7 @@
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
-  nav button {
+  nav button:not(.push) {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -965,9 +970,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     max-width: 100%;
-  }
-  nav .add {
-    color: var(--accent);
   }
   nav .item {
     padding: 0 var(--s2);
@@ -1042,9 +1044,34 @@
     font-size: var(--text-xs);
     margin-top: var(--s1);
   }
-  .ok {
-    color: var(--ok);
+  /* A check's verdict, a mark and its words, then its numbers as a grid of
+     name, value and unit in the text's colours (the owner's note, 2026-12-22). */
+  .verdict {
+    display: flex;
+    align-items: baseline;
+    gap: var(--s2);
     margin-top: var(--s1);
+  }
+  .verdict > span {
+    flex: none;
+  }
+  .quantities {
+    display: grid;
+    grid-template-columns: max-content max-content max-content;
+    column-gap: var(--s2);
+    margin: var(--s1) 0 0 calc(var(--mark) + var(--s2));
+    user-select: text;
+  }
+  .quantities dt {
+    color: var(--text-2);
+  }
+  .quantities dd {
+    margin: 0;
+    text-align: right;
+  }
+  .quantities dd.unit {
+    text-align: left;
+    color: var(--text-2);
   }
   .bad {
     color: var(--error);
@@ -1130,16 +1157,15 @@
     flex-basis: 100%;
     color: var(--warn);
   }
+  /* The three kinds in one row across the list's width. */
   .new {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0 var(--s2);
-    padding: var(--s1) var(--s2);
+    gap: var(--s1);
+    padding: 0 var(--s2);
   }
-  .new button.add {
-    padding: 0;
-    height: auto;
+  .new button {
+    flex: 1 1 auto;
+    padding: 0 var(--s1);
   }
   .typeset {
     padding: var(--s2) var(--s3);
@@ -1149,10 +1175,6 @@
     font-size: var(--text-math);
     color: var(--text);
     user-select: text;
-  }
-  .state button {
-    border-color: var(--rule-strong);
-    padding: 0 var(--s3);
   }
   .refusal {
     display: flex;
@@ -1166,11 +1188,6 @@
   }
   .refusal span {
     flex: 1;
-  }
-  .refusal button {
-    border-color: var(--rule-strong);
-    background: var(--bg);
-    padding: 0 var(--s2);
   }
   .findings {
     list-style: none;

@@ -1,5 +1,6 @@
 module flowsheet
 
+import math
 import quantity
 
 // Maker builds a unit from its table in a file. Unit families of later
@@ -47,7 +48,7 @@ fn machine_spec(mut s Section) !MachineParams {
 }
 
 fn make_mixer(mut s Section) !Unit {
-	inlets := s.strings('in')!
+	inlets := s.inlets(2)!
 	p := if s.has('P') { s.quantity('P', .pressure)! } else { 0.0 }
 	return new_mixer(s.name, inlets.len, outlet_p: p)!
 }
@@ -55,7 +56,17 @@ fn make_mixer(mut s Section) !Unit {
 fn make_splitter(mut s Section) !Unit {
 	key := s.one_of(['fractions', 'flows'])!
 	if key == 'fractions' {
-		return new_splitter(s.name, s.fractions('fractions')!)!
+		given := s.fractions('fractions')!
+		if s.lacks_key('fractions') {
+			// Not given yet: as many outlets as it names, at least two.
+			n := math.max(s.outlets(2)!.len, 2)
+			return new_splitter(s.name, []f64{len: n, init: 1.0 / f64(n)})!
+		}
+		// With one still to be given, the rest can't add up to 1 yet.
+		if s.lacks_any() {
+			return new_splitter(s.name, []f64{len: given.len, init: 1.0 / f64(given.len)})!
+		}
+		return new_splitter(s.name, given)!
 	}
 	// An outlet by its flow (M7's D18), `flows = { recycle = "3 mol/s" }`:
 	// that outlet's stream, of two, takes it, and the other the rest.
@@ -63,13 +74,15 @@ fn make_splitter(mut s Section) !Unit {
 		return s.fail('flows', "a splitter by an outlet's flow needs format 6 (M7), and this file is format ${s.context.format}",
 			[])
 	}
-	outlets := if s.has('out') {
-		s.strings('out')!
+	outlets := if s.has('out') || !(s.has('out1') || s.has('out2')) {
+		s.outlets(2)!
 	} else {
 		mut named := []string{}
 		for port in ['out1', 'out2'] {
 			if s.has(port) {
-				named << s.text(port)!
+				named << s.stream(port)!
+			} else if !s.lacks.off {
+				named << ''
 			}
 		}
 		named
@@ -79,10 +92,18 @@ fn make_splitter(mut s Section) !Unit {
 	}
 	mut fs := s.child('flows')!
 	names := fs.table.keys()
+	if names.len == 0 && s.lack('flows', "give one outlet's flow, the other taking the rest") {
+		return new_splitter_by_flow(s.name, 0, 1.0)!
+	}
 	if names.len != 1 {
 		return s.fail('flows', 'give one outlet its flow, the other taking the rest', [])
 	}
 	which := outlets.index(names[0])
+	// The outlet it's of has no stream now: the flow waits for one.
+	if which < 0 && '' in outlets
+		&& s.lack('flows', "its flow is ${names[0]}'s, which isn't an outlet now: join it, or give another outlet's") {
+		return new_splitter_by_flow(s.name, 0, 1.0)!
+	}
 	if which < 0 {
 		return fs.fail(names[0], 'no outlet ${names[0]}: its outlets are ${outlets.join(' and ')}', quantity.closest(names[0], outlets))
 	}
@@ -123,7 +144,7 @@ fn make_expander(mut s Section) !Unit {
 }
 
 fn make_flash_drum(mut s Section) !Unit {
-	inlets := s.strings('in')!
+	inlets := s.inlets(1)!
 	key := s.one_of(['T', 'duty'])!
 	mode, value := if key == 'T' {
 		DrumMode.outlet_t, s.quantity(key, .temperature)!
@@ -141,7 +162,7 @@ fn make_decanter(mut s Section) !Unit {
 		return s.fail('type', 'a decanter needs format 4 (M6), and this file is format ${s.context.format}',
 			[])
 	}
-	inlets := s.strings('in')!
+	inlets := s.inlets(1)!
 	key := s.one_of(['T', 'duty'])!
 	mode, value := if key == 'T' {
 		DrumMode.outlet_t, s.quantity(key, .temperature)!

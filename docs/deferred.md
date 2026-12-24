@@ -11,11 +11,19 @@ Items marked "the owner's" wait for his decision.
 
 ## Toolchain and CI
 
-- **Update V when the owner's suggested changes land upstream.** V is
-  pinned to 0.5.2 (`eab77e7`, `.v-version`). One of his changes is still
-  to land (2026-12-15). Don't check its status: the owner says when. The
+- **Update V: the owner's suggested changes have landed upstream** (the
+  owner, 2026-12-23; the update itself later, his word the same day). V is pinned to 0.5.2 (`eab77e7`, `.v-version`). The
   update rebuilds CI's cached V from `vlang/vc`'s matching snapshot, as
   `bdc1d88` does now, and vulpi (M14's later shell) wants V 0.5.3 or newer.
+  V's TOML parser has moved since the pin, so M14's criterion 4 test (the
+  spans against V's parser on every file and the fuzz) runs again: it now
+  reads `0e2`, and refuses an exponent with no digits or letters before
+  one, an offset on a local time, and nesting past 1,024 (with an error,
+  not a crash). Its `\u` escape near a string's end (`343b1feba`) and a
+  key of digits and a dash (`1d070e411`) are fixed, so `check_text`'s two
+  guards for them can go once the pin has both. One comma before an
+  array's first element is still read, and `token.Pos.pos` is unchanged
+  (V's `master`, 2026-12-23).
 - **CI's Ubuntu tcc job is too slow** (2026-12-15, after M12): cancelled at
   60 minutes on PR #16's run, limit raised to 90 for now. `eos/flash_test.v`
   takes 20 minutes or more there, its UV flashes on associating mixtures
@@ -26,10 +34,6 @@ Items marked "the owner's" wait for his decision.
   Chrome on Linux draws the same fonts with other hinting. Goldens of
   Linux's own, or a looser comparison there, once CI runs the browser tests
   (step 16).
-- **The real shell on Linux** (M14 step 7): `ui/e2e/shell.test.ts` drives
-  the built application over WebView2's debugging port, which Windows alone
-  has; WebKitGTK needs `tauri-driver` and WebDriver. The browser tests run
-  on both.
 - **CI's compilers** (the owner set it aside): msvc passes 148 of 149 test
   files (`capi_test.v`'s `as` hits cl's C1026); CI's V is built
   unoptimised.
@@ -70,14 +74,6 @@ Items marked "the owner's" wait for his decision.
   fill at a new T from 17 µs to about 2): the owner's to decide; the
   recommendation was to wait until an adiabatic reactor needs it (M8
   step 1).
-- **A keystroke's diagnostics on 1,000 units** (M14 criterion 13, under
-  150 ms): step 2 measured 74–84 ms median and 103 worst through `reflux
-  serve`'s pipe, by a harness not kept; step 3's,
-  `spike/m14/latency/pipe_keys.mjs`, measured 107–142 median and 215–231
-  worst the same evening, with the reads recorded and with them off alike
-  (alternating builds), and opening the file 199–455 ms against 300 (step
-  2: 268). Settle it in step 17, on the kept harness: the machine or the
-  edits, and the worst case either way.
 
 ## Features put off
 
@@ -108,13 +104,6 @@ Items marked "the owner's" wait for his decision.
   want `fit`'s Levenberg–Marquardt to ask between iterations, as the
   solver asks between passes. An envelope's critical points, found after
   its trace, aren't stopped either.
-- **Components and Models may build an edit on values a step behind**
-  (M14, the owner's notes, 2026-12-21): each reads the file's compounds or
-  model 80 ms after an edit, and is busy only while the edit runs, so a
-  second change in that window (a second reorder) may be made from the
-  list before the first. The Reactions section was found doing so and now
-  waits for its values to reach the text's version (`valuesAt`). To check
-  in step 9 or 15, and do the same if so.
 - **Models' "Fit…"** (M14's D17, promised to step 9 by step 8): not
   built. A fit lives in a fit file of its own (M8: a flowsheet can't hold
   `[fit.NAME]`) and needs measured points (a CSV of bubble points for a
@@ -122,7 +111,8 @@ Items marked "the owner's" wait for his decision.
   file written beside the flowsheet from its compounds, model and the
   pairs chosen, the data file asked for, run as step 9's fits are and its
   values set back as `[[model.pairs]]`; or a flowsheet allowed to hold
-  its fits. Step 9 runs and shows any fit file's fits.
+  its fits. Step 9 runs and shows any fit file's fits. Deferred by the
+  owner (2026-12-23), the choice with it.
 - **The steam table's Copy has no command twin** (M14 step 9): `reflux
   water` has no `--csv`, so it copies the state's values as shown (the
   session's units, every digit), not a command's text as the stream
@@ -146,38 +136,15 @@ Items marked "the owner's" wait for his decision.
   unit's type has none, since the makers are `main`'s and the service only
   knows them by the map it's given. The hover could list the makers' names
   (completion already offers them) with each one's line from the docs.
-- **Buttons don't read as buttons** (the owner's note, 2026-12-22, from
-  the Reactions tab; it holds everywhere). An action beside fields
-  (Explain after the state's fields, Edit after the equation, Apply and
-  Cancel under the coefficients) looks like one more field, or like plain
-  text: `app.css` makes every `button` the toolbar's (transparent, no
-  border), and a boxed one is the fields' box. An action needs its own
-  look: a filled or raised button for a form's action, apart from a
-  field's inset box, the toolbar's quiet buttons kept as they are, the
-  primary one marked (Apply, Explain). Then every document's screens again.
-- **The green balance line is crammed** (the same note): `Balanced: ΔH°₂₉₈
-  205.80 kJ/mol, ΔG°₂₉₈ 141.92 kJ/mol, K₂₉₈ 1.371×10⁻²⁵` is one line of
-  small green text, verdict and three quantities run together. Better: the
-  verdict alone (a mark and "Balanced", or what's off), then the
-  quantities as a small label–value grid, each name, value and unit
-  aligned, in the text's colour, not the status's. The same for the other
-  status lines that carry numbers.
-- Both by `docs/ui-design.md`'s own system, not a generic kit's look (the
-  owner: "don't convert the app to slop").
-- **Adding a unit by name, Shift+A** (M14 step 14; `ui-design.md`'s
-  palette promised it): the palette's drag and click are built, the
-  name's field isn't.
-- **Twelve unit types aren't added from the palette** (M14 step 14): a
-  splitter's fractions, a decanter's or a component separator's, each
-  reactor's reactions, a column's specs, an exchanger's and a Python
-  unit's choices have no value that changes nothing, and a unit without
-  them doesn't load (D5). Seven are (mixer, heater, valve, pump,
-  compressor, expander, flash drum). Better: their own editors, then a
-  drop opening one.
-- **A unit dropped on empty ground** (M14 step 14): refused with a note,
-  since each port must name a stream for the file to load. A drop there
-  could make its streams too (a product for each outlet; an inlet needs a
-  feed, which needs a composition).
+- **What only the text has of a flowsheet** (the owner's review of
+  2026-12-23): `[estimate.NAME]`, a tear's first guess, `[solver]`,
+  `[spec.NAME]`, `[study.NAME]`, `[optimize.NAME]` and `[fit.NAME]`. Every
+  unit, feed and connection can be made on the diagram; a flowsheet's
+  specifications and studies can be run from the tree but not written from
+  a form yet.
+- **Energy streams** (the owner's review of 2026-12-23): each unit's heat
+  and work are shown, not joined, so a turbine can't drive a compressor or
+  a condenser heat a reboiler by a stream. A later milestone's.
 - **An inserted unit doesn't make room** (M14 step 14): it goes where it's
   let go, its neighbours unmoved, so between two close blocks it's
   crammed. Better: the blocks downstream on its row moved on by its width,
@@ -201,7 +168,7 @@ Items marked "the owner's" wait for his decision.
 ## Reports to make upstream
 
 - **V:** the TOML parser's panic on a `\u` escape, and its endless loop on
-  a key like `1-b` with no `=`; `os.get_raw_line` reading a byte a call
+  a key like `1-b` with no `=` (both fixed on V's `master`, above); `os.get_raw_line` reading a byte a call
   on Windows, `io.BufferedReader.read_line` holding a line back until the
   next, TOML's `token.Pos.pos` one past its value (M14 step 0); the TOML parser's
   digit-and-dash key swallowing what follows up to an `=`, its errors with no

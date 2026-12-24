@@ -2790,7 +2790,12 @@ step 2, on a 1,050-unit flowsheet): a unit in no loop is its own block at
 once, Johnson's search keeps to its net's nodes (a node outside can't lead
 back, so the cycles and their order are the same), and the stream and scope
 names are found by maps. Each had been a pass over the whole graph for
-every unit.
+every unit. Step 17 found the nets' own work still a pass over the whole
+graph for each net (150 recycles in 1,050 units: 15 ms of a 100 ms check):
+each net is now planned on a graph of its own, its units numbered in the
+flowsheet's order and the streams between them in theirs (`Graph.local`),
+with a unit fed from outside the net marked fed. Every step above keeps
+to that order, so its tears, cycles and units' order are the same; 3 ms.
 
 ## Converging the tears
 
@@ -4559,7 +4564,9 @@ builds the fluids reads differently (the format, the directory, any table
 but those that build none) and, after a load that succeeds, when no feed
 used them. A keystroke on the 1,050-unit file is answered in 74–84 ms
 through the pipe (gcc -O2), against step 0's target of 150 ms; opening it,
-the component data read once a session, in 268 ms.
+the component data read once a session, in 268 ms. The data is read when
+the client says it's `initialized`, while its window shows its start, so
+a first check doesn't wait 80 to 120 ms for it (M14 step 17).
 
 **What each key was read as.** Every `Section` reader records the key it
 reads and what it read it as (`flowsheet.Reads`): text, a choice from a
@@ -4596,7 +4603,8 @@ records that it was asked; each reader returns a stand-in of its kind
 the probe's pick. It searches breadth-first: from no key present, each key
 asked about gets a run with it added, each run tried with each pick of its
 choices, up to 400 runs, and gathers every key read, with its kind,
-dimension and the choice it's one of. What a probe can't build (a column's
+dimension, its words where it's a choice's, and the choice it's one of. What
+a probe can't build (a column's
 ports, named by its feeds and draws) the loaded unit itself gives.
 
 **Hover, completion, names.** Hover shows a quantity in SI and the
@@ -4652,7 +4660,42 @@ naming that reaction; a `pair` set by hand, `kij_overrides`' either way round, a
 `[[pairs]]` table's in the file's order. The result is checked as a
 keystroke is, and refused with the first diagnostic if it wouldn't load
 where the text did: so a unit between two others is removed with the
-`connect` that bridges its streams, in one request.
+`connect` that bridges its streams, in one request. An open port (file
+format 9, `""`) doesn't keep a file from loading, only from solving: the
+sheet's `open_ports` are skipped by its graph, so every other check is
+made, and `plan` and the solver refuse at the first. So a unit is placed
+first and joined after: `connect` to `""` opens a port, and each open
+port is a diagnostic at its `""` in a file that is still clean. A file
+with no unit and no feed loads the same way, with no plan, from format 9
+(`closed` refuses its solve, `a flowsheet needs a unit`), so a new
+flowsheet's diagram can be drawn on from its first component. A feed no
+unit takes loads so too (`Flowsheet.untaken_feeds`), from format 9: `plan`
+refuses it after the graph's checks (`fed`), so a stream both a feed and a
+unit make is still said first, and the solver before it starts; the
+service marks it at its name. So the palette's Feed (`lib/feed.ts`) can
+be put down before it's joined, and joined by a drag from its tag: its
+form checks what the reader will (numbers, fractions from 0 to 1 summing
+to 1 within 1e-6, a name no unit or stream has) and sends `add`, the tag
+end's `move` and, dropped on an open inlet, its `connect`, as one edit;
+the service judges the rest (a T with no state refused as the file not
+loading). A file that doesn't load is drawn as its first error, and a unit
+dropped on it is refused with that, not lost.
+
+**Unfinished units** (D5 as amended after the owner's review,
+`flowsheet/lacks.v`). From format 9 a setting a unit needs may be left out
+or `""`. Its maker isn't told: the `Section` reader it asks notes a `Lack`
+(the key's path, why, and the keys any of which would do) and answers a
+stand-in, the one a probe answers for a type's list of keys (`keys.v`), so
+the maker goes on, checks what it does have, and gives the unit its ports.
+What a maker can't build from stand-ins is an `Unfinished` unit, a name
+and ports: a reactor with no reaction. A few makers note a lack of their
+own, since no one key is missing: a column's specifications short of its
+degrees of freedom (counted once its condenser and reboiler are given,
+those it has laid out and checked, `Config.short`), Ergun's bed. The unit
+keeps its lacks (`Placed.lacks`); `closed` refuses `plan` and every solve
+at the first, so no stand-in is ever calculated with; and the service makes
+each a finding with its unit, key and choices as `data`. Before format 9
+the same readers refuse, as they did: `Lacks.off`.
 
 **The layout.** Format 9's `[diagram]` (D6) holds each placed unit's top
 left cell and whether it's mirrored, and each stream's bends and its free
@@ -4747,6 +4790,27 @@ a test hold every other module to it. `src-tauri/` is Tauri's template and
 its three plugins, nothing of reflux's own; its capabilities allow the
 sidecar with `serve` alone.
 
+**Packaging** (D16, step 16). The sidecar is reflux built by gcc `-prod`
+(`ui/tools/sidecar.mjs`), named for Tauri by the host's target triple.
+The data root's three folders (`data/components`, `data/parameters`,
+`data/vendor/chemsep`) are the bundle's resources, under `data/` in its
+resource folder, and the Tauri half of `shell.ts` names that folder to
+the service as `REFLUX_DATA` (Windows' `\\?\` prefix taken off, since
+the service joins paths with `/`): the service's own default is the tree
+it was built in, which an installed copy hasn't. The bundles are NSIS on
+Windows (per user, no administrator) and an AppImage and a `.deb` on
+Linux; unsigned, no updater. NSIS's WebView2 step is Tauri's default, the
+bootstrapper, which runs only where no runtime is registered.
+
+The built application is driven from Node by `e2e/driver.ts`: on Windows,
+Playwright over WebView2's debugging port, the window's profile a folder of
+the run's own (`WEBVIEW2_USER_DATA_FOLDER`); on Linux, W3C WebDriver over
+HTTP to `tauri-driver`, which drives WebKitGTK through
+`WebKitWebDriver`. A test asks of the page by expressions on
+`window.__reflux`, the application's state, and where a round trip from
+Node would race the application (a service killed at a solve's first pass,
+a frame's time), the waiting is done inside the page in one expression.
+
 **The service's life** (D3, `lib/service.ts`). One service a window, started
 with the window's unit set (fixed for a session, so another set starts it
 again), each open document sent at `didOpen`. A request asked while it
@@ -4760,15 +4824,24 @@ begins, and the unit set can't be changed again until the service is ready,
 so one restart runs at a time.
 
 **The text is the model.** A document is its text, the text last saved and
-its version. Every change goes to the service whole (`didChange` with the
-full text: a flowsheet is kilobytes), and 60 ms after the last, the window
-asks for its outline (`documentSymbol`) and its model (`reflux/model`).
+its version. A change goes to the service as the editor's changes,
+each a range in UTF-16 and its new text (`didChange`, LSP's incremental
+sync), where applied in order to the text before they give the text after
+(`edits.ts`'s `contentChanges`); else the whole text, as for a change
+made before the editor has loaded. A basis editor's edit is made through
+the editor's model, so it goes as ranges too. A whole text of
+the 1,050-unit file was 140 kB, 45 to 60 ms through Tauri's pipe each
+keystroke (M14 step 17). 60 ms after the last change, the window asks for
+its outline (`documentSymbol`) and its model (`reflux/model`).
 The model tree is built from those, the diagnostics and the last solve
 (`lib/tree.ts`): Basis, Flowsheet, Analysis, each row's state the worst of
 what it holds (complete, solved, unsolved, incomplete, warning, error,
 failed), a diagnostic marking the row of the table it's in, the units'
 states from the solve and greyed once the text has changed since. A row
-under the caret is the deepest whose line is at or above it.
+under the caret is the deepest whose line is at or above it. Each
+document's tree is kept until something it's built from changes, and an
+outline's tables with the text they were read from: every view that shows
+the tree asks for it, a dozen a keystroke (M14 step 17).
 
 **Problems** (`lib/problems.ts`) are the diagnostics and the last solve's
 failure and warnings, each at its line or its unit's, sorted by file, line
@@ -4805,6 +4878,9 @@ a prefix and a word's start, else the letters in order.
 **The editor** (step 8, `ui/src/editor/`, the one place Monaco is
 imported). Each open document is one Monaco model for as long as it's
 open, so one undo history holds the typing and every basis editor's edits.
+Monaco loads once the window is up: the texts replaced before then are kept
+(`Doc.before`), Undo takes them back itself, and what's left of them begins
+the model's history, each a step.
 A Monarch grammar (`lib/code.ts`) colours the TOML at once, `in`'s unit
 included, before the service answers. A key's value leaves its state at its
 last token (a string, array or inline table switching to its own state),
@@ -4841,7 +4917,22 @@ each with its source, a pair set by hand written into the file
 each reaction's equation and balance, its rate's law as forms whose every
 change is the expression it writes, the rate as reflux reads it typeset by
 Temml beside it, the factors and K(T) at a state, and the reactors ×
-reactions matrix, a tick a change to a reactor's `reactions`.
+reactions matrix, a tick a change to a reactor's `reactions`. Each reads
+its values 80 ms after the text moves and notes the version they were read
+at; it's busy, its controls disabled, until that version is the text's
+(step 15), so no change is built on values a step behind (a second move
+made from the list before the first had reached it moved the wrong
+compound).
+
+**Contrast** (criterion 11, `ui/test/contrast.test.ts`). WCAG 2's ratio
+(L₁ + 0.05)/(L₂ + 0.05), L₁ the lighter, each L sRGB's relative luminance
+0.2126R + 0.7152G + 0.0722B of the channels made linear (c/12.92 up to
+0.04045, else ((c + 0.055)/1.055)^2.4), held at 4.5 or more for every text
+token on every ground it's drawn on, read from `tokens.css`, both themes:
+the page, chrome, hover, sunken and selected grounds; the editor's code
+colours; the refusal and warning bars; a push button at rest, hovered and
+pressed (its disabled word at rest alone, since a disabled button is never
+hovered or pressed).
 
 **Unit sets** (`lib/units.ts`). reflux's three and the user's own, kept
 with the settings; a set is chosen by name, and the service is started
@@ -4887,9 +4978,12 @@ those tables and nothing else; `lib/chart.ts` draws it:
 ### The diagram
 
 A flowsheet's diagram (steps 11 to 14, D9 and D10) is drawn from
-`reflux/flowsheet` (each unit's type and ports with their streams, the
-feeds, the products a unit makes and none takes, `[diagram]`'s layout) on
-an 8 px grid: every place, size and bend is a whole cell.
+`reflux/flowsheet` (each unit's type and ports with their streams, `""`
+for an open port, the feeds, the products a unit makes and none takes,
+`[diagram]`'s layout) on an 8 px grid: every place, size and bend is a
+whole cell. An open port draws no wire; the drawing lists it (`open`), to
+be marked and dragged: to an open inlet, both take a new stream named for
+the outlet; to nothing, an outlet becomes a product.
 
 - **Symbols** (`lib/symbols.ts`): each type's shapes in cells and its
   ports on its sides, n of them on a side between a and b at
@@ -4900,7 +4994,9 @@ an 8 px grid: every place, size and bend is a whole cell.
   bottom) or both; the shapes by an SVG transform; the name and a letter
   (a reactor's X, K, G) never, their places mirrored instead.
 - **The layout** (`lib/layout.ts`): elkjs's layered algorithm (EPL-2.0,
-  loaded only when a file has no layout), left to right, each block's
+  loaded once the window has drawn its start, and run then on a
+  flowsheet's shape in idle time, so a first layout doesn't wait 340 to
+  470 ms for it to load and compile: M14 step 17), left to right, each block's
   ports fixed where its symbol has them, feeds in the first layer and
   products in the last; 10 cells between layers, 6 between blocks in one,
   3 between a line and a block, 1 between lines; Brandes and Köpf's
@@ -4937,17 +5033,50 @@ an 8 px grid: every place, size and bend is a whole cell.
   without every block's place gets them all in the edit that moves,
   flips or adds the first, so the drawing it was shown as is kept (D6). A
   unit removed with one inlet and one outlet that a unit takes goes with
-  the `connect` that bridges it; a unit added from the palette (the seven
-  types a value that changes nothing loads: no duty, no drop) takes the
-  stream it's dropped on as its inlet, the stream's taker its new outlet.
+  the `connect` that bridges it; a unit added from the palette, any type,
+  takes the stream it's dropped on as its inlet, the stream's taker its new
+  first outlet, its other ports open and its settings to give.
+  By keyboard (step 15, criterion 11) the palette is one stop of the tab
+  order, its arrows moving along it, and Enter puts the type on the stream
+  leaving the selected block (reaching it, for a product's tag), its
+  symbol centred on the middle of that line's longest run, the cell
+  rounded and the symbol's half rounded down, as a drop there would.
   An edit is built on the drawing, so it's built only once the drawing is
   of the text as it is: `reflux/flowsheet` asked at the document's
   version after the service's diagnostics for that version (a document's
   `checked`), since an answer asked before them is of the last text the
   service loaded.
+- **A block's form** (the owner's review, `lib/unitform.ts`,
+  `columnform.ts`, `UnitForm.svelte`): each type's rows as data, a row a
+  key, or a choice of keys with one label's list between them, or a part
+  of its own (a reactor's reactions, a conversion's steps, a column's
+  specifications, a splitter's shares). `service/unit_keys_test.v` holds
+  the list to every key the types' makers read, and each choice's words to
+  the ones its maker knows, so a key or a word added to a maker fails until
+  the form has it; `ui/test/fixtures/forms.txt` has every form's rows as
+  they read. What a row's empty field says is left out (`none`) it says only
+  of one that isn't wanted. A field's change is built on the values of
+  the text as it is (`unitedit.svelte.ts`, one after another, as a basis
+  editor's) and sent as one edit; a refusal stays at its field. A number
+  is written with the unit beside it, a fraction plain (`80%` is 0.8), an
+  emptied field its key taken out, or `""` where something in a list has to
+  keep its place. A name for a new unit is its type's one word and the
+  first free number (`drum1`).
+- **Where it opens** (`lib/place.ts`): 8 px off its block, right, left,
+  below or above, of the sides with room for it whole the one where it's
+  over the fewest other blocks, ties in that order; with room on none, the
+  view's right foot. A menu opens down and right of the pointer, or back
+  from the window's edges.
 - **The view:** an offset and a scale, 0.2 to 4; fitted with a 48 px margin
   at no more than 2, and kept fitted while the element's size settles
-  until the user pans or zooms.
+  until the user pans or zooms. A block put down by keyboard, or chosen
+  away from the drawing, is brought into view by the least move that shows
+  it with 40 px round it.
+- **The results pane** (`lib/unitresults.ts`): the selection's rows from
+  the solve's own tables (`streams`, `mole fractions`, `energy`,
+  `design NAME`). A rate of heat or work under 1e-12 of the largest F·|H|
+  a stream carries is the balance's rounding and shown as none: an
+  adiabatic drum's 9.3e-10 W beside 3.8 MW.
 
 ## Performance
 

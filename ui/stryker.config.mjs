@@ -15,6 +15,8 @@ export default {
   thresholds: { high: 90, low: 80, break: null },
   concurrency: 4,
   timeoutMS: 10000,
+  // What no unit test reads, gigabytes of it Rust's build, isn't copied.
+  ignorePatterns: ['/src-tauri/target', '/src-tauri/binaries', '/e2e/out', '/dist'],
   tempDirName: '.stryker-tmp',
   cleanTempDir: 'always',
 };

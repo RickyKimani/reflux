@@ -27,6 +27,23 @@ export function serviceExe(): string {
   return join(ui, 'src-tauri', 'binaries', `reflux-${host}${process.platform === 'win32' ? '.exe' : ''}`);
 }
 
+/**
+ * The browser tests' record of what the application sends the service (D19,
+ * the parity table through the application: e2e/app.test.ts): each message,
+ * when the test has put an array at globalThis.__refluxSent. The config is
+ * bundled apart from the test, so a module's own variable wouldn't be shared.
+ */
+function tap(text: string) {
+  const sent = (globalThis as { __refluxSent?: unknown[] }).__refluxSent;
+  const i = text.indexOf('{');
+  if (!Array.isArray(sent) || i < 0) return;
+  try {
+    sent.push(JSON.parse(text.slice(i)));
+  } catch {
+    // Not a whole message: nothing a test asks about.
+  }
+}
+
 export function bridge(): Plugin {
   const root = resolve(process.env.REFLUX_UI_ROOT ?? join(ui, '..'));
   let exe: string | undefined;
@@ -58,7 +75,13 @@ export function bridge(): Plugin {
               child = c;
               let buf = '';
               c.stdout?.setEncoding('utf8');
+              // A child's events only while it's the one served: an old one
+              // killed as a new one starts (a restart that gave up waiting
+              // for it) would otherwise end the new one's session, and each
+              // restart that followed killed the one before it.
+              const mine = () => child === c;
               c.stdout?.on('data', (d: string) => {
+                if (!mine()) return;
                 buf += d;
                 for (let i = buf.indexOf('\n'); i >= 0; i = buf.indexOf('\n')) {
                   send({ ev: 'line', text: buf.slice(0, i).replace(/\r$/, '') });
@@ -66,14 +89,17 @@ export function bridge(): Plugin {
                 }
               });
               c.stderr?.setEncoding('utf8');
-              c.stderr?.on('data', (d: string) => send({ ev: 'stderr', text: d }));
+              c.stderr?.on('data', (d: string) => mine() && send({ ev: 'stderr', text: d }));
               // A write to a service that has just died fails here, not in Vite.
               c.stdin?.on('error', (e) => send({ ev: 'stderr', text: String(e) }));
-              c.on('exit', (code) => send({ ev: 'exit', code }));
+              c.on('exit', (code) => {
+                if (mine()) send({ ev: 'exit', code });
+              });
               c.on('error', (e) => send({ ev: 'stderr', text: String(e) }));
               break;
             }
             case 'write':
+              tap(m.text ?? '');
               child?.stdin?.write(`${m.text ?? ''}\n`);
               break;
             case 'kill':

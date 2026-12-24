@@ -308,8 +308,8 @@ fn (mut s Server) catalogue_entry(cas string) ?Compound {
 }
 
 // model_request is a document's model as its last load built it: the
-// report's model section, each named model's, and which of its pairs have
-// parameters.
+// report's model section, each named model's, which of its pairs have
+// parameters, and the streams it's the model of, for the tree.
 fn (mut s Server) model_request(params json2.Any) !string {
 	uri := s.uri_of(params)!
 	st := s.state(uri) or { return 'null' }
@@ -333,7 +333,8 @@ fn (mut s Server) model_request(params json2.Any) !string {
 	}
 	models := l.models.map('{"name":${str_json(it.name)},"report":${json2.encode(it.report)}}')
 	stale := if st.checked.clean { 'false' } else { 'true' }
-	return '{"model":${json2.encode(l.model)},"models":[${models.join(',')}],"pairs":[${pairs.join(',')}],"stale":${stale}}'
+	streams := l.sheet.stream_names().map(str_json(it))
+	return '{"model":${json2.encode(l.model)},"models":[${models.join(',')}],"pairs":[${pairs.join(',')}],"streams":[${streams.join(',')}],"stale":${stale}}'
 }
 
 // reaction_request reads an equation over a document's components, or the

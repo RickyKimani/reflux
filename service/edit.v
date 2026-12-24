@@ -205,6 +205,19 @@ pub fn (mut s Server) edit(uri string, ops []json2.Any) !Edited {
 	s.prune(mut e, before.checked.clean)
 	after := s.state_of(mut e)
 	if before.checked.clean && !after.checked.clean {
+		// An older file's unit with a setting or a port still to be given
+		// loads in format 9 alone: the file moves there, as it does for a
+		// layout, if that's all that stops it.
+		mut newer := Editing{
+			...e
+			done:  e.done.clone()
+			notes: e.notes.clone()
+			state: none
+		}
+		newer.to_format_9('for what is still to do') or {}
+		if newer.text != e.text && s.state_of(mut newer).checked.clean {
+			return Edited{newer.done, newer.notes}
+		}
 		d := after.checked.diagnostics[0] or { Diagnostic{} }
 		line := e.text[..d.start].count('\n') + 1
 		return refuse('it would leave the file not loading: line ${line}: ${d.message}')

@@ -4,7 +4,8 @@
   // (the owner's notes, approved on 2026-12-21), its rows drawn there. A row opens its place; arrows move,
   // Right and Left open and close, Enter shows.
   import type { App } from '../app.svelte';
-  import type { TreeNode } from '../lib/tree';
+  import { tick, untrack } from 'svelte';
+  import { groupsOf, type TreeNode } from '../lib/tree';
   import Icon from './Icon.svelte';
   import Mark from './Mark.svelte';
   let { app }: { app: App } = $props();
@@ -57,8 +58,15 @@
     if (t && app.current) app.selected = { uri: app.current.uri, id: t.node.id };
   }
 
+  // A row chosen elsewhere is shown: a product on the diagram, in Streams,
+  // closed till then. A group closed by hand after stays closed.
   $effect(() => {
-    if (selected) list?.querySelector(`[data-id="${CSS.escape(selected)}"]`)?.scrollIntoView({ block: 'nearest' });
+    const id = selected;
+    if (!id) return;
+    untrack(() => {
+      for (const g of groupsOf(tree, id)) open[g] = true;
+    });
+    void tick().then(() => list?.querySelector(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' }));
   });
 </script>
 
@@ -99,7 +107,7 @@
             {:else}<span class="chev"></span>{/if}
             <Mark state={r.node.state} why={r.node.why} />
             <span class="text">{r.node.label}</span>
-            {#if r.node.detail}<span class="secondary detail">{r.node.detail}</span>{/if}
+            {#if r.node.detail}<span class="secondary detail">{r.node.detail.replace(/_/g, ' ')}</span>{/if}
             <span class="grow"></span>
             {#if r.node.count !== null}<span class="secondary count">{r.node.count}</span>{/if}
           </div>

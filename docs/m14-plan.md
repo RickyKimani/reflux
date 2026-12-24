@@ -241,11 +241,11 @@ screenshots the tests make.
 | D2 | Shell | Tauri 2, its Rust side the template's alone. The frontend touches the shell only through `ui/src/shell.ts`: start, write to and hear from the service, open and save dialogs, the window's title and menus. vulpi later, not in M14. | The owner's word (2026-12-14). Rust's shell has no collector beside V's; with no Rust of our own, moving to vulpi is that one module and the packaging. |
 | D3 | Process | reflux runs as a sidecar, `reflux serve`, one per window, never linked into the shell. Its work runs on a worker thread so it keeps reading (D14). A crash or exit is noticed, reported, and a new one started with the open text sent again. | V has no `recover`: a panic must not take a window down (agreed 2026-11-18). It keeps V's collector in its own process under any shell, vulpi's included. |
 | D4 | Protocol | JSON-RPC 2.0 over stdio. The editor's methods take LSP's names and shapes (`textDocument/didOpen`, `semanticTokens`, `hover`, `completion`, `publishDiagnostics`, …), so `reflux serve` is also a language server for VS Code or Neovim; reflux's own are `reflux/*` (solve, study, envelope, edits, layout). Framing: one JSON object a line by default, LSP's `Content-Length` with `--lsp`; step 0 confirms which the shell plugin's stdout suits. Not HTTP. | stdio needs no port, no firewall prompt and no authentication, and is what a sidecar has. LSP's shapes are a known, documented contract, and give editors other than ours the same features for free. |
-| D5 | The text is the model | The file is what's saved. The diagram and inspector ask the service for a change (`reflux/edit`: add, remove, connect, rename, set a value, move), and get back text edits on the document's own text, computed from spans (step 2), which keep every byte outside them. The editor applies them, so undo is Monaco's one history. An edit that wouldn't load is refused with why. *Amended in step 4, approved on 2026-12-15:* refused when the file loads and the edit would leave it not loading, with the first refusal's line and reason; a file that doesn't load yet (a keystroke half made) takes the edit, which can't make it worse by that measure. Several operations in one request are one edit: a unit between two goes with the `connect` that bridges it. | Comments, order and diffs survive; a script and the application edit the same file the same way; there's no second model to fall out of step. |
+| D5 | The text is the model | The file is what's saved. The diagram and inspector ask the service for a change (`reflux/edit`: add, remove, connect, rename, set a value, move), and get back text edits on the document's own text, computed from spans (step 2), which keep every byte outside them. The editor applies them, so undo is Monaco's one history. An edit that wouldn't load is refused with why. *Amended in step 4, approved on 2026-12-15:* refused when the file loads and the edit would leave it not loading, with the first refusal's line and reason; a file that doesn't load yet (a keystroke half made) takes the edit, which can't make it worse by that measure. Several operations in one request are one edit: a unit between two goes with the `connect` that bridges it. *Amended after step 17 by the owner's notes of 2026-12-23, approved on 2026-12-23 ("Build open ports", note 3's (a)):* in file format 9 a port may be open, `""`; a file whose ports are open loads, so its edits are taken and judged as any other's, and only its solve is refused, at the unit. *Amended after step 18 by the owner's note of 2026-12-23 (a new flowsheet took no unit), approved on 2026-12-23:* in format 9 a flowsheet with no `[feed]` and no `[unit]` loads the same way, its solve refused (`a flowsheet needs a unit`), so a new flowsheet's diagram takes units from its first component; and, by the owner's choice of the palette's Feed (2026-12-23), a feed no unit takes loads too, its solve refused (`feed spare goes to no inlet: join it to a unit to solve`), so a feed put down from the palette is joined after. *Amended after the owner's review, agreed and built on 2026-12-23:* in format 9 a unit whose settings aren't all given loads too, each it lacks a finding with its key, its solve refused at the first, so any unit can be dropped and set up on the diagram. | Comments, order and diffs survive; a script and the application edit the same file the same way; there's no second model to fall out of step. |
 | D6 | The layout's place | **Drafted:** in the flowsheet file, in a `[diagram]` table at its end, which the solver reads past (file format 9). Positions in grid cells, integers, so no units: `[diagram.unit.heater] at = [24, 10]`, `flip = true`; `[diagram.stream.hot] bends = [[30, 10], [30, 14]]`. A file without it is laid out automatically, and the table is written only when the user moves something. **The alternative:** a file beside it, `NAME.layout.toml`. **Approved as drafted. Amended in step 14, approved on 2026-12-22:** `flip` is a word, `"horizontal"`, `"vertical"` or `"both"` (the owner's note of 2026-12-22 asked for both ways), not `true`; the `flip` edit takes those or `"none"`, which removes the key. Format 9 isn't released, so no file has `flip = true`. | One file holds a flowsheet, as DWSIM's does; moving a block shows in the diff as a few lines in one table. The alternative keeps the model file free of drawing. The owner's to choose. |
 | D7 | Frontend | TypeScript (strict), Svelte 5, Vite, pnpm with its lockfile; Monaco 0.58 or newer, pinned. No component kit (no MUI, shadcn, Bootstrap): reflux's own components on the design system's tokens. | Svelte compiles away and is in both Tauri's and vulpi's templates. A kit brings its own look, the "vibe-coded" one the owner wants avoided. |
-| D8 | Design system first | `docs/ui-design.md` and `ui/src/tokens.css`, approved by the owner before bundle C: a 4 px grid; type at 11, 12 and 13 px; IBM Plex Sans and Mono bundled (OFL), tabular figures for every number; neutral greys, one accent for selection, colour only for meaning (converged, warning, failed; vapour, liquid, liquid2, the same everywhere); light by default, dark as an option; no shadows, gradients or animation. Layout: menus, a toolbar, the model tree, the diagram and the editor, the inspector, the results' tabs (streams, messages, convergence, plots), a status bar; panes docked and resizable, kept between sessions. **Approved on 2026-12-15, with plots as documents. Amended in step 0, approved on 2026-12-15:** one window and no modes (the basis never hides the diagram); the tree in three sections, Basis (components, models, reactions, units of measure), Flowsheet and Analysis, each row with its state from the diagnostics and the last solve; the centre a document area (the diagram, the text, each basis editor, a unit's own editor, each plot, a study's results) in tabs that split side by side or move to a window of their own; the diagram's own toolbar (grid, snap, align, distribute, auto-layout, zoom) and its palette of the 19 unit types; Go to anything (Ctrl+P), the commands (Ctrl+Shift+P), F8 to the next problem; the toolbar's Auto-solve and the basis chip; every value's source on hover; equations typeset beside their text. **Amended in step 8:** the editor's five code colours, one a kind of semantic token (key, number, unit with `in`, name, comment), each at least 4.76:1; typeset maths at a fourth size, 16 px (`--text-math`), in Noto Sans Math (OFL, bundled), since Plex has no OpenType MATH table; the editor's scrollbars always shown. **Amended after step 8 by the owner's notes, approved on 2026-12-21:** the basis leaves the tree for one pinned Simulation tab (Components, Models, Reactions, Units of measure; Ctrl+Shift+,); the results pane hidden by Ctrl+J; the start page without the flowsheet's panes; a reaction's equation typeset with a table to edit it. | The owner's aim (2026-12-14): professional engineering software, in the line of HYSYS, gPROMS and JetBrains' IDEs. Written rules before screens are what keep twenty screens one design. The amendment is the owner's review (2026-12-15): `ui-design.md`'s "How it compares" against HYSYS, Aspen Plus, DWSIM, gPROMS and the IDEs. |
-| D9 | The diagram | reflux's own SVG renderer. Symbols in the style of ISO 10628, drawn once as one set with one stroke width. A grid shown or hidden, snapping on (Alt to place freely), guides while dragging, align, distribute and same-size, nudge by a cell. Streams routed orthogonally by A* on the grid with a cost per bend, around blocks; a stream's bends may be set by hand and are kept. **Amended in steps 12 to 14, approved on 2026-12-22:** no same-size (a symbol's size is its type's, grown by its ports: nothing to set); places are whole cells, so Alt holds off the guides alone; flips both ways (the owner's note, 2026-12-22); a flowsheet with a unit opens in its diagram (the same note), its text a key away (Ctrl+E); the palette adds, on a stream, the seven types that load with a value that changes nothing, by pointer events (Tauri's window keeps HTML5 drag and drop for file drops on Windows), the other twelve shown disabled, each saying why (deferred.md); names placed off every line, block and other name. | A node-editor library's look is the giveaway the owner named. A grid makes routing a search on cells. |
+| D8 | Design system first | `docs/ui-design.md` and `ui/src/tokens.css`, approved by the owner before bundle C: a 4 px grid; type at 11, 12 and 13 px; IBM Plex Sans and Mono bundled (OFL), tabular figures for every number; neutral greys, one accent for selection, colour only for meaning (converged, warning, failed; vapour, liquid, liquid2, the same everywhere); light by default, dark as an option; no shadows, gradients or animation. Layout: menus, a toolbar, the model tree, the diagram and the editor, the inspector, the results' tabs (streams, messages, convergence, plots), a status bar; panes docked and resizable, kept between sessions. **Approved on 2026-12-15, with plots as documents. Amended in step 0, approved on 2026-12-15:** one window and no modes (the basis never hides the diagram); the tree in three sections, Basis (components, models, reactions, units of measure), Flowsheet and Analysis, each row with its state from the diagnostics and the last solve; the centre a document area (the diagram, the text, each basis editor, a unit's own editor, each plot, a study's results) in tabs that split side by side or move to a window of their own; the diagram's own toolbar (grid, snap, align, distribute, auto-layout, zoom) and its palette of the 19 unit types; Go to anything (Ctrl+P), the commands (Ctrl+Shift+P), F8 to the next problem; the toolbar's Auto-solve and the basis chip; every value's source on hover; equations typeset beside their text. **Amended in step 8, approved on 2026-12-23:** the editor's five code colours, one a kind of semantic token (key, number, unit with `in`, name, comment), each at least 4.76:1; typeset maths at a fourth size, 16 px (`--text-math`), in Noto Sans Math (OFL, bundled), since Plex has no OpenType MATH table; the editor's scrollbars always shown. **Amended after step 8 by the owner's notes, approved on 2026-12-21:** the basis leaves the tree for one pinned Simulation tab (Components, Models, Reactions, Units of measure; Ctrl+Shift+,); the results pane hidden by Ctrl+J; the start page without the flowsheet's panes; a reaction's equation typeset with a table to edit it. **Amended in step 15, approved on 2026-12-23** (the owner's note of 2026-12-22): a form's actions are push buttons, a grey ground over a darker lower edge with the word in 600 (four tokens, `--push`, `--push-hover`, `--push-active`, `--push-edge`), so none looks like a field; the form's default action has the accent's border and word, the accent's one use beyond selection and focus; a check's verdict is a mark and its word, its numbers a grid of name, value and unit in the text's colours. **Amended after step 17 by the owner's notes of 2026-12-23, approved on 2026-12-23:** each control in one place: the theme in Settings, from a list (`settings.ts`'s `themes`), so a high-contrast theme is an entry (View › Dark theme and the status bar's button gone); the unit set in the Simulation tab's Units of measure alone (the toolbar's list and *New unit set…*, the status bar's button and Settings' field gone); Auto-solve in the toolbar and the Run menu (the status bar's and Settings' gone); the status bar reports, its one button Results while the pane is hidden; the automatic layout a key, Ctrl+Shift+L. **Amended after the owner's review, agreed on 2026-12-23:** Ctrl+Plus, Ctrl+Minus and Ctrl+0 zoom the whole interface (67% to 200%), Home fits the diagram, whose own zoom is the wheel's and its buttons'; what's still to do is a hollow ring and "Not finished", never an error's colour. The rest by the review's mockups, approved and built the same day ("The owner's review of 2026-12-23", below): a block's form beside it at every click; the palette by name, with a field to find a unit, folded to its symbols; menus of reflux's own by the right button; the right pane the selection's results, its settings the form's; plots only those asked for. | The owner's aim (2026-12-14): professional engineering software, in the line of HYSYS, gPROMS and JetBrains' IDEs. Written rules before screens are what keep twenty screens one design. The amendment is the owner's review (2026-12-15): `ui-design.md`'s "How it compares" against HYSYS, Aspen Plus, DWSIM, gPROMS and the IDEs. |
+| D9 | The diagram | reflux's own SVG renderer. Symbols in the style of ISO 10628, drawn once as one set with one stroke width. A grid shown or hidden, snapping on (Alt to place freely), guides while dragging, align, distribute and same-size, nudge by a cell. Streams routed orthogonally by A* on the grid with a cost per bend, around blocks; a stream's bends may be set by hand and are kept. **Amended in steps 12 to 14, approved on 2026-12-22:** no same-size (a symbol's size is its type's, grown by its ports: nothing to set); places are whole cells, so Alt holds off the guides alone; flips both ways (the owner's note, 2026-12-22); a flowsheet with a unit opens in its diagram (the same note), its text a key away (Ctrl+E); the palette adds, on a stream, the seven types that load with a value that changes nothing, by pointer events (Tauri's window keeps HTML5 drag and drop for file drops on Windows), the other twelve shown disabled, each saying why (deferred.md); names placed off every line, block and other name. **Amended after the owner's review, agreed and built on 2026-12-23:** all nineteen types go in from the palette, anywhere, and are set up in a form on the diagram, in 0.11.0. | A node-editor library's look is the giveaway the owner named. A grid makes routing a search on cells. |
 | D10 | Automatic layout | Layered (Sugiyama): flow left to right, a recycle drawn back below. elkjs if its licence allows (EPL-2.0 chosen, never GPL), else dagre (MIT), else our own; step 0 compares them on the 24 flowsheets. Deterministic: the same file gives the same drawing. | Every existing file has no layout. Layered drawing is what process diagrams are. |
 | D11 | Highlighting | A Monarch grammar colours TOML at once; semantic tokens from the service colour what's inside: expressions by `expr`'s parser, keys by what the unit's maker reads. | The parser alone knows `(T in degC)` from `5 [in]`; the grammar keeps the file coloured before the service answers. |
 | D12 | Units | SI in the file's meaning, the service and the reports, as always. A session has a unit set (SI; SI with bar, °C and kmol/h; field units; or one of the user's: *built in step 8,* a name and a unit for each of nine quantities, sent whole at `initialize`), and the service converts by `quantity` for what it shows. The frontend never converts. Display rounds to a number of significant figures; copying and export give the report's numbers. | One conversion table, `quantity`'s, which M9 checked against SP 811. |
@@ -549,7 +549,8 @@ text changes, cheaply enough for step 0's latency.
   (a key given twice, a number like `01`, `[0.\\n, 0.4]`'s period),
   which the load reports as a diagnostic anyway. **For the owner:** this
   reads "agree" as "never refuse what V reads, and agree on all it
-  reads".
+  reads". Approved on 2026-12-23, for now: V's update (`docs/deferred.md`)
+  runs the test again.
 - **Speed** (criterion 13's targets from step 0): on the 1,050-unit
   flowsheet (`big.toml` ten times, its 150 feeds at their own
   temperatures), through `reflux serve`'s pipe, built by gcc -O2: a
@@ -2091,29 +2092,833 @@ the text untouched.
       inspector's three quote anchors (what's typed is one TOML value).
       Errors are mutants that didn't build or run, which no test saw.
 
-### 15. End to end and screenshots
+### 15. End to end and screenshots — done
 
 The installed application driven end to end (D15); every screen's
 screenshots, light and dark; the parity table through the application
 (D19); contrast and keyboard checks; the crash test (criterion 9); the
 shell lint (criterion 10).
 
-### 16. Packaging and CI
+Built (2026-12-23). The crash test (criterion 9: the service killed
+mid-solve in the browser and in the built shell) and the shell lint
+(criterion 10: an ESLint rule and a test) came with step 7; this step
+adds the rest, and the owner's note of 2026-12-22.
+
+- **The installed application end to end** (D15): `e2e/shell.test.ts`
+  (step 7's, over WebView2's debugging port) run against the release
+  build, whose page is its own `dist/`, not Vite's: it starts its
+  sidecar, opens and solves the reference flowsheet, and survives its
+  service killed (10 s). The installer's copy is driven so in CI's package
+  job, and by hand in Windows Sandbox (step 16).
+
+- **Every screen, light and dark** (criterion 11). A test's `shot` holds
+  its screen in the theme it's in, turns the window to the other theme
+  (`__reflux.setTheme`, the editor's unit colours waited for again), holds
+  that, and turns it back: twenty screens, forty images, on Windows to
+  0.1% of their pixels. New: the messages, units of measure, an
+  optimisation's and a fit's documents. Each dark image read by eye
+  (five sheets): every word on its ground, the plots' series apart, the
+  diagram's units by state.
+- **Contrast** (criterion 11, `ui/test/contrast.test.ts`): WCAG 2's ratio
+  from `tokens.css` itself, both themes, every text token on every ground
+  it's drawn on (156 pairs), and WCAG's own examples. Lowest: the vapour
+  colour on a hovered row, 4.59:1; on a push button, the accent pressed in
+  light, 4.65:1.
+- **By keyboard** (criterion 11). A test tabs through the window from the
+  menu bar with the diagram in front, each stop showing the 2 px focus
+  outline, through the menus, toolbar, tree, the diagram's toolbars, its
+  palette, the drawing, the inspector and the status bar; then on eight
+  screens (the diagram, a unit selected, the text, Components, Models,
+  Reactions, Units of measure, the File menu) every visible control is a
+  stop, a member of a composite that has one (a tree, a toolbar, a
+  listbox, roving), or one of four kept to their keys (a menu's backdrop
+  Esc, a tab's ✕ Ctrl+W, the tree's chevrons ← →, a block's ports the
+  inspector's In and Out). Found: the palette was the pointer's alone. It
+  is one stop now, its arrows moving along it, and Enter puts the type on
+  the stream leaving the selected block, centred on its line's longest
+  run (`keyPlace`, `lib/diagram.ts`), as a drop there would. Found too:
+  the diagram's focus outline 1 px, not the design's 2.
+- **The parity table through the application** (D19). The bridge records
+  every message the window sends the service (`tools/bridge.ts`'s `tap`),
+  and the last test reads the record: each of `ui/parity.json`'s runs
+  sent from the application's controls with the table's fields (the file
+  any test has open; a study's or optimisation's `workers` set aside,
+  whose points are the same bits on any number, M8's D7), so the service
+  answers it as `parity_test.v` holds byte for byte; each edit's
+  operations made with the table's fields. Excused, each with why in the
+  test: the two actions run on the command's default (every fit at once,
+  the first feed's envelope), which the application never asks for, it
+  naming each; and `bends`, a line dragged by hand (deferred.md). The
+  table's two entries that differed from what the application makes
+  (`compound` with `at`; the steam table without `if97`) now hold the
+  application's own; `parity_test.v` passed on them. New browser steps for
+  the actions no test took: Explain at a state, a stream renamed by its
+  tag, a used compound refused then removed with its uses, the model's
+  equation changed, an activity pair set by hand (MHV2's NRTL).
+- **The owner's note** (2026-12-22, `docs/deferred.md`, the memory): a
+  form's buttons are push buttons, `button.push`, raised by a darker foot
+  (`--push`, `--push-hover`, `--push-active`, `--push-edge`), its word in
+  600, a form's default action's word and edge in the accent; plain
+  toolbar buttons stay flat. Applied to Run, Stop, Solve, Calculate,
+  Explain, Apply, Add, Set by hand, Use the bank's, Cancel, Edit,
+  Dismiss, Open, the refusals' choices, New unit set and Reactions' New
+  kinds (now a labelled row). The balance line is a verdict, a mark and
+  its word (`Mark`'s `word`), and its numbers a grid of name, value and
+  unit; Explain's rate likewise. D8 amended in step 15, approved on
+  2026-12-23.
+- **Components and Models a step behind** (`docs/deferred.md`, step 8's
+  note): each read its values 80 ms after an edit but was busy only during
+  the edit, so a second change in that window was built on the list before
+  the first (a second move moved the wrong compound: confirmed in the
+  browser first). Each now notes the version its values were read at and
+  is busy until it's the text's, as Reactions was; a browser test clicks a
+  second move inside the window and finds it disabled.
+- **Screens held steadier:** an edit's Auto-solve could end before or
+  after the study's screen was taken, its time shown as the solve's or
+  the held 250 ms (the test waits for it now); and on CI's runners the
+  screens are kept with the job, not compared (their text renders a shade
+  apart from this machine's, where they were taken).
+
+Tests: Vitest 768 (26 files); browser tests 30 (forty screens); `pnpm
+check`, lint and Prettier clean; `parity_test.v` passed.
+
+Planted mistakes: Stryker on `keyPlace`, the step's one new piece of
+`src/lib`: 50 mutants, 45 killed; then a test with the longest run
+upright and off row 0 (a length taken as |Δx| − |Δy|, or with y₁ + y₂,
+picked another run), a test of lines with no run (no point or one), and
+two empty-array fallbacks gone (a line of fewer than two points is
+refused either way); again, 53, 52 killed or timed out, 1 explained:
+`most` starting at +1, not −1 (`run` starts at the first run, so any
+start at or below its length picks the same). The rest of the step is
+components and tests, the browser tests' to judge.
+
+### 16. Packaging and CI — done
 
 Installers in CI (D16), the service and data root inside; installed on a
 clean Windows Sandbox and an Ubuntu container, solving the reference
 flowsheet; CI's `ui` job.
 
-### 17. Speed
+- **Built** (2026-12-23): `tauri.conf.json`'s bundles, NSIS, AppImage and
+  `.deb`, the data root's three folders their resources (680 files under
+  `data/`); `shell.ts` names the installed `data` to the sidecar as
+  `REFLUX_DATA`, Windows' `\\?\` prefix taken off. The NSIS installer is
+  per user (`%LOCALAPPDATA%\reflux`, no administrator), 7.63 MiB, the
+  sidecar built by gcc `-prod`. The release build, 14 minutes of Rust.
+- **CI:** V's recipe moved out of the check job into
+  `.github/actions/setup-v`, the check job and the new `package` job
+  sharing it. `package`, on Ubuntu and Windows: the sidecar, the browser
+  tests (`pnpm e2e`, their screens kept with the job), `pnpm tauri
+  build`, the installers uploaded. On Windows the installer runs silently,
+  its files are checked, the installed service solves the reference
+  flowsheet on the installed data root, and the installed application is
+  driven end to end (`shell.test.ts`). On Linux the `.deb` is installed
+  on the runner and driven so, under Xvfb, through `tauri-driver`; then in
+  a bare `ubuntu:26.04` container the `.deb` is installed and the AppImage
+  unpacked, each one's service solving the reference flowsheet, the two
+  reports the same bytes. Not run yet: it runs at the push.
+- **The application on Linux** (`docs/deferred.md`, step 7):
+  `e2e/driver.ts` drives the built application on either OS, Playwright
+  over WebView2's port on Windows, W3C WebDriver to `tauri-driver` on
+  Linux, spoken over HTTP (no client library). In WSL (Ubuntu 26.04,
+  WebKitGTK 2.52, `tauri-driver` 2.2.0, WSLg's display) the Linux release
+  build passed it, 15 s: it started its sidecar, opened and solved the
+  reference flowsheet and survived its service killed. Built unbundled, a
+  Linux binary takes its resources from `/usr/lib/reflux`, the `.deb`'s
+  place, or `$APPDIR/usr/lib/reflux` in an AppImage, so the run stood in
+  the AppImage's layout by `APPDIR`; CI drives the installed `.deb`
+  itself.
+- **Windows Sandbox** (`tools/sandbox/check.ps1`, `run.ps1`): a clean,
+  offline Sandbox installs the installer silently (680 data files), the
+  installed service solves the reference flowsheet, and the installed
+  application starts its sidecar (`reflux.exe serve`, its child), opens
+  the reference flowsheet by its Open dialog and solves it with F5:
+  "Solved in 333 ms", no messages; a picture of the screen kept.
+- **Found:** Windows Sandbox registers WebView2 (159.0.4402.55) but has no
+  runtime it can load, so the application said "Could not find the
+  WebView2 Runtime", and the installer's bootstrapper, seeing it
+  registered, added none, the network on or off. Not the installer's
+  doing: a machine with WebView2 registered has it, and a machine without
+  gets the bootstrapper. The check lends the host's runtime, read-only, as
+  a fixed-version runtime (`WEBVIEW2_BROWSER_EXECUTABLE_FOLDER`).
+- **Found:** the shell test's kill could land after the 160 ms solve had
+  ended, or its failure be solved over by the new service's Auto-solve
+  before Node looked, on a loaded laptop (four failures in four, while WSL
+  built the Linux application). The kill at the solve's first pass and the
+  failure read are now done inside the page, in one expression, with
+  Auto-solve off for it: in WSL the first solve took over a second, and
+  Auto-solve rightly leaves a file whose last solve took that long, so the
+  edit waited for a solve that wasn't coming. Each run's window has a
+  profile of its own (WebView2's folder on Windows, the XDG folders on
+  Linux), so the tests leave the owner's settings and recent files alone.
+- **Found:** a Sandbox started while a stopped one's machine was still
+  going (`vmmemWindowsSandbox`, minutes after) ran nothing; `check.ps1`
+  refuses to start while one is.
+
+Tests: `shell.test.ts` on the release build passed (7 s), and in the
+Sandbox the installed application; `pnpm check`, lint and Prettier clean.
+No planted mistakes: nothing in `src/lib` changed, and the
+packaging is CI's and the Sandbox's to judge.
+
+### 17. Speed — done
 
 Criterion 13's numbers against step 0's targets; DWSIM's application
 timed beside it; `docs/benchmarks.md`.
 
-### 18. Release, docs and the review
+Built (2026-12-23). Measured on the release build (`pnpm tauri build`,
+its sidecar gcc -prod) by `ui/e2e/speed.test.ts` with
+`REFLUX_UI_BENCH=1` (`testdata/m14_bench.json`), three starts after one
+not counted, the laptop on mains power, Balanced; DWSIM's application by
+hand (`tools/gen_m14_dwsim.py`, `tools/watch_dwsim.ps1`,
+`testdata/m14_dwsim_app.json`); both in `docs/benchmarks.md`. Every
+target met:
+
+- Start to window 1.78 s, 1.78 to 1.79 (under 2 s; DWSIM's 4.07 s); to
+  its service answering 1.44 s.
+- Open the reference flowsheet to its diagram drawn and its diagnostics
+  heard 276 ms, 239 to 331 (under 300 ms; DWSIM 4.17 s to its
+  flowsheet's window); the 1,050-unit file 4.33 s (no target).
+- A keystroke's diagnostics at 1,050 units: 135 ms median, the first
+  after the open the longest, 248 ms (under 150 ms).
+- Solve to table, beyond the solve: 20 ms median, 38 at most (under
+  100 ms). The first solve 146 ms (DWSIM's 1.25 s), each after 75 ms
+  (124 ms).
+- The 105-unit diagram panned, zoomed and a unit moved: 56.7, 55.6 and
+  56.1 frames a second, the longest frame 18.3, 36.0 and 18.4 ms (60,
+  held at 55 or more). Earlier the same day, nothing in the drawing
+  changed since, 60.1, 59.5 and 60.1: the frames come at a steady 17.6 to
+  18 ms, none missed but one of the zoom's, so the window's cadence, not
+  its work.
+- `docs/deferred.md`'s keystroke on 1,000 units, from steps 2 and 3,
+  is settled by these numbers and comes out.
+
+- **Found:** a keystroke on the 1,050-unit file took 5.2 to 5.9 s to its
+  diagnostics. The model tree, built again at each keystroke, split the
+  whole text once a table to read each table's header: 2,100 splits of
+  122 kB, 5.9 s of the keystroke's 6.4 s in the profile. The text is split
+  once (`tree.ts`'s `tables`); a Vitest test holds 3,000 tables of 3 kB
+  each under 2 s (a few milliseconds now, 6.7 s quadratic).
+- **Found:** each edit routed every line and placed every name again,
+  though nothing on the diagram moved (a value, a comment): 100 to 200 ms
+  a keystroke at 1,050 units, the diagram shown or not. A
+  `reflux/flowsheet` answer drawn the same keeps the drawing it had
+  (`DiagramState.drawing`, compared by its JSON), so nothing downstream
+  runs again.
+- **Found:** the 105-unit diagram panned at 31 frames a second, zooming
+  at 57 and a unit dragged at 60. A trace put 22 ms a frame in Blink's
+  layout, every name laid out again three times a frame, for two reasons,
+  each found by a page of its own: a change of an SVG transform's scale
+  lays out every text below it (one `translate() scale()` made each pan a
+  change of it), and an `<svg>` sized by percentages in a flex row is
+  sized again at each layout, which lays out all its text. The translate
+  is now on a group of its own and the scale on another, and the `<svg>`
+  is placed absolutely, at its box's size, in a box of its own (`.view`):
+  55.6 frames a second, as the 7-unit reference pans (55.4), headless
+  Edge's ceiling here. Neither change alone was enough (32 and 31).
+- **Found** by that box: the rename field (F2) sat a palette's width,
+  40 px, left of its unit, placed from the drawing's origin but against
+  the whole canvas. It's in the drawing's box now, and the browser test
+  holds it on the unit's name (it failed before).
+- **Found:** the service's check of the 1,050-unit file, its load from
+  the text, took 100 to 117 ms (medians of 30, gcc -prod), 14 to 15 ms of
+  it planning: each of its 150 recycles was planned over the whole graph,
+  its masks, cycles and order 1,050 units long. Each net is now planned on
+  a graph of its own (`Graph.local`: its units in the flowsheet's order,
+  the streams between them in theirs, a unit fed from outside marked fed),
+  so its tears, cycles and order are the same. And each feed's takers, a
+  search of every unit, are found only where a unit has a model of its
+  own, the one case that reads them. Planning 3.1 to 3.5 ms, the check 77
+  to 81 ms, three rounds taken in turn against the code before; the
+  105-unit file unchanged (18 to 23 ms), the goldens the same.
+- **Found:** the speed test's later starts recorded no first paint. A
+  window opened behind another is hidden to Chromium, which records no
+  first paint for a page loaded hidden and slows its frames; the driver
+  now starts WebView2 with Chromium's occlusion off
+  (`--disable-features=CalculateNativeWinOcclusion`), so the window
+  paints wherever it is.
+- **Found:** still none on every start of the release build, for another
+  reason: the test read the first paint the moment the service first
+  answered, and the paint comes after it (60 to 290 ms, its text waiting
+  on the fonts). The test now waits for it.
+- **Found:** on the release build a keystroke at 1,050 units took 196 to
+  395 ms to its diagnostics. Stamped stage by stage in the page and
+  profiled (CDP's sampler), its time went in four places, each now cut:
+  - The model tree was built again for every view that asked, a dozen a
+    keystroke, each reading the 2,100 tables' headers twice (once more in
+    `componentCount`): about 100 ms between the diagnostics coming and
+    their frame. The App keeps each document's tree until what it's built
+    from changes (a solve's stale mark too, set in place), and an outline's
+    tables are kept with their text (`tree.ts`): 25 ms.
+  - The diagram behind the text asked for the flowsheet 60 ms after each
+    change and again once it was checked: two answers of 247 kB a
+    keystroke, which the service made before the next keystroke's check.
+    It now asks only while it's shown, once the text is checked.
+  - Each keystroke sent the whole text: 140 kB through Tauri's shell
+    plugin, 45 to 60 ms before the service had it. The service took ranges
+    from step 1 (`"change": 2`); the editor's changes are now sent where
+    they make the text from the last (`edits.ts`'s `contentChanges`,
+    each applied in order and the result compared), else the whole text.
+  - The service's check itself, 70 to 110 ms here (99 ms median through
+    its pipe alone): left as it is.
+- **Found:** opening the reference flowsheet took 684 to 799 ms to its
+  diagram drawn: its first check read the component data (98 to 141 ms
+  against 21 to 23 for the next), elkjs was loaded, compiled and run cold
+  for its layout (340 to 470 ms), its first drawing waited 60 ms as typing
+  does, and its hidden text pane made a Monaco editor (120 to 150 ms). The
+  service reads the data when the client says it's initialized (a first
+  check after it 16 ms); elkjs is warmed on a flowsheet's shape once the
+  window has drawn, in idle time (a warm-up of two blocks still left 131
+  ms of a 7-unit layout); the first drawing is asked at once; and the text
+  pane, like the diagram's, is made when it's first shown (the document's
+  model, which undo uses, is the App's from its open).
+- **Found:** the start's first paint came at 124 to 180 ms of the page's
+  time, its first contentful paint at 440 to 496: the fonts arrived by
+  about 290 ms, and the editor's chunk (3.7 MB, imported as the page
+  mounted, D7) ran in between, holding the text's paint back. The editor
+  is imported once the window has drawn its content (`whenDrawn`, a
+  second at most where no paint is reported, as in a window opened
+  hidden), as the layout's warm-up is.
+- **Found:** a full browser run (once, then not in a second full run
+  nor three of the test alone) ended a unit set's restart in the crash
+  limit: four "stopped" with no exit code, so children killed, not
+  crashed. The bridge sent every child's events to whichever service the
+  page had started last, so an old child killed as a new one started (a
+  restart that gave up waiting for it) ended the new one's session, and
+  each restart after killed the one before it. What kept the old child
+  alive wasn't caught (a trace of every spawn, kill and exit through a
+  second full run found none alive). The bridge now forwards a child's
+  events only while it's the one it serves; Tauri's half had each
+  command's own handlers already.
+- **Found:** the speed test opened the file the moment the window had
+  drawn, while the editor (now loaded after that) and the layout's
+  warm-up ran: 688 to 1,012 ms, against 333 to 342 in a probe of a window
+  started a few seconds before. It now opens in a window settled as one
+  is by the time a file is chosen in it: the editor loaded and the
+  layout's warm-up done (marked `reflux layout warm`, as the service's
+  ready is). Opening a file as the application starts, from its command
+  line, isn't timed: the window takes no file there yet (step 16).
+
+Tests: the speed test's three on the release build; `benchmarks/m14_test.v`
+(both files read, every number there); `flowsheet/graph_test.v`,
+`local_test.v`, `models_test.v` and `file_test.v`;
+`service/diagnostics_test.v` (the data read once initialized, diagnosing
+or not) and `server_test.v`; Vitest 778 (`contentChanges`, the kept
+tables, the layout the same after the warm-up); the browser tests 30;
+`pnpm check`, lint and Prettier clean.
+
+- Planted mistakes, V: 17. 14 caught; 3 after tests were added (a unit
+  fed from outside its net, the order of a net's streams, an estimate with
+  one named taker).
+- Planted mistakes, Stryker on the step's new functions
+  (`contentChanges`, the kept tables, `warmLayout`): 80, 60 caught.
+  Of the 20 left, 3 caught after tests were added (the kept tables' two,
+  the same text with no changes), 1 whose code went (`contentChanges`'
+  default, which nothing used), and 16 explained: the warm-up's graph and
+  its body, which only the time of a first layout can see (the open
+  above). Then 22 of 22 on the two functions.
+
+### The owner's notes of 2026-12-23
+
+Five notes on the application as built, with a screenshot boxing the
+toolbar's unit set, the palette, Lay out and the status bar's controls, for
+after step 17. Notes 1, 2, 4 and 5 are built, and note 3 by its proposal's
+(a), which the owner chose ("Build open ports"). D8 is amended (above), to
+be approved; D5 is amended (above), approved with (a).
+
+1. *The theme in the application's settings, with room for more, a high
+   contrast one.* The status bar's theme button and View › Dark theme are
+   gone. Settings' Theme lists `settings.ts`'s `themes`, from which the
+   `Theme` type comes and a stored theme is read, so a new theme is an
+   entry there, its tokens (`tokens.css`) and its editor theme.
+2. *The units of measure in one place, the simulation's settings.* The
+   toolbar's unit list with its *New unit set…*, the status bar's unit
+   button and Settings' Unit set are gone. A set is chosen, begun and
+   removed in the Simulation tab's Units of measure, which Basis › Units of
+   measure and the basis chip open.
+3. *The palette's units drag but don't appear on the canvas.* Below.
+4. *A key for the automatic layout:* Ctrl+Shift+L, Flowsheet › Lay out
+   automatically, and the diagram's Lay out button runs that command with
+   its key in its title. A layout that moves nothing says so in Messages:
+   a key with nothing to see would seem not to work.
+5. *Auto-solve stays on top:* the toolbar's toggle, and Run › Auto-solve,
+   are its home; the status bar's button and Settings' check are gone.
+   Settings' went past the note's words, by note 2's one place for each:
+   flagged.
+
+Tests: the browser tests choose the theme in Settings (`chooseTheme`),
+begin a unit set in the Simulation tab, hold that the status bar has no
+control and the start page's toolbar only Open and Save, and lay the
+diagram out by its key after a nudge, undo both, and read the note for a
+layout that moves nothing; a unit set is chosen by its column's button in
+Units of measure, and Go to anything's command test runs Grid (the theme
+command went). With note 3: Vitest 774, browser tests 30, all passing; the
+screens written again.
+
+- Found: the browser test of a service killed mid-solve waited from
+  outside the page for a pass, then killed. The sidecar sends each pass as
+  it goes (a probe of `reflux serve`: the reference's four passes 7 to 12 ms
+  apart, its solve 45 ms warm), so the test caught one by luck and failed
+  two runs in three here. The kill now goes in the same task as the
+  solve's request, so it's mid-solve for certain.
+
+**Note 3, a proposal.** A unit dropped on a stream is inserted on it.
+Dropped anywhere else nothing appears, and why is a note in the Messages
+tab, away from where the eye is. That's D5 as amended in step 4: an edit is
+refused if it would leave a loading file not loading, and a unit with a
+port named to no stream doesn't load (`port in is open`,
+`flowsheet/sheet.v`'s `streams_on`). Three ways:
+
+- **(a) Open ports allowed in the file (recommended).** A unit dropped
+  anywhere is written where it fell with its ports unnamed, the file
+  loads, and the diagram draws it with each open port marked. Dragging from
+  a port to another unit's port, or to empty canvas for a feed or a
+  product, is a `connect`. What can't run with an open port is the
+  solve: refused with why at the unit, an error in the tree and Problems
+  (F8). HYSYS, Aspen Plus and DWSIM build a flowsheet so: place, then
+  connect. It changes the file's rules (a file that loads may not solve),
+  D5 and the service's edits and diagnostics; format 9 isn't released, so
+  no number moves. It's V in `flowsheet` and `service` and the ports' drag
+  in the diagram; landing before bundle E's full check keeps that check
+  one.
+- **(b) The rule kept and the refusal shown where it happened:** the unit
+  drawn faint where it fell, with the note beside it, until the pointer
+  moves. Cheaper, but a unit still can't be placed first and connected
+  after.
+- **(c) A unit dropped alone with a feed and a product of its own.** It
+  would load, but the feed's T, P and flows would be numbers nobody typed,
+  which the file mustn't hold.
+
+**Note 3, built: open ports — done.** The owner chose (a) on 2026-12-23.
+
+- *The file* (`flowsheet`): a port given `""` in format 9 is open
+  (`Section.open_port` refuses it before, at its key, `port in2 is open,
+  which needs format 9 (M14): name its stream`), and `add_unit` takes a
+  port left out as open where it refused it. `Flowsheet.open_ports()` lists
+  them, units in order, inlets then outlets. The graph skips them, so every
+  other check stands (a stream from nowhere is still refused, at its line);
+  `load` stops before planning when a port is open, so the plan is empty;
+  `plan` and the solver's `run` refuse at the first open port (`port in2 is
+  open: join it to a stream to solve`, `bad_flowsheet` at its unit), so
+  `solve`, `solve_watched` and a study's points all do. An open port names no
+  stream anywhere: not in the stream table's layout, the variables'
+  scopes, nor `[diagram]`'s stream names. `write()` keeps it.
+- *The service*: such a file is clean, and each open port is an error at its
+  `""` (`open_ports` in `diagnostics.v`, placed by the same
+  `port_place` that the diagram's ports use: a list's element, or the key),
+  so the tree and Problems (F8) show it before a solve is tried.
+  `reflux/flowsheet` gives an open port's stream as `""` and no product for
+  it. `connect` takes `""` to open a port; `remove` takes no `""` as a gone
+  stream. The hover on `""` says it's open and what to do, and a unit's
+  header lists its ports with `(open)`; its range is the quotes.
+- *The diagram* (`lib/diagram.ts`, `diagram.svelte.ts`, `DiagramDoc`): a
+  unit dropped off every stream is `insertOps` with no stream, each port
+  `""` (a mixer's two inlets `["", ""]`), and its place. A mixer on a
+  stream now takes `[stream, ""]`: the old `[stream]` was one inlet, which
+  a mixer refuses, so dropping a mixer on a stream had been refused. A
+  drawing lists its open ports (`Drawing.open`), never a wire for them;
+  each is drawn always, its circle in the error's colour on its pale
+  ground, its hover saying which way to drag. Dragging an open outlet to an
+  open inlet is two connects of a new stream named for the outlet
+  (`heater1_out1`); an inlet dropped on a product's end takes the product;
+  an open outlet let go on nothing becomes a product of its own
+  (`productOps`). An open inlet let go on nothing is a note, not a feed:
+  (a) said "empty canvas for a feed", but a feed's T, P and flows would be
+  numbers nobody typed, (c)'s objection, so a feed is added in the text.
+- *Tests*: `graph_test` (add_unit takes open ports, `open_ports`, `plan`
+  refuses), `file_test` (`test_an_open_port_loads_and_only_solving_refuses_it`:
+  loads, no plan, both solves refused at the mixer, the layout's and
+  variables' names, `[diagram.stream.""]` refused, `write()` round trip, a
+  stream from nowhere, format 1 refused at both forms), the service's
+  `test_open_ports_are_added_drawn_joined_and_opened` (an `add` with open
+  ports and a `move` taking the file to format 9, `reflux/flowsheet`,
+  opening and joining by connects, a stream from nowhere refused, a remove
+  with its bridging `""`), `test_an_open_port_is_marked_at_its_empty_string`
+  (six open ports, each error at its `""`, two in one list), and
+  `test_hover_on_an_open_port`; Vitest's four (insert off a stream, the
+  drawing's open ports, joining and ending them); the browser test drops a
+  heater off every stream, sees both ports open, drags its outlet to
+  nothing and reads the inlet's error in Problems.
+- Found: dropping a mixer on a stream had always been refused (one inlet);
+  `service/language_test.v`'s helper `labels` shadowed `tables.v`'s locals,
+  a notice since step 3, renamed `item_labels`.
+- Found by the planted mistakes: a column's feeds written as `in = [...]`
+  were placed by the feed's own key, which that file hasn't (step 12's
+  `port_json` placed a port by its own key or a numbered name, `in2`), so
+  the diagram's `connect` would have written a new key beside the list, and
+  an open feed's mark fell back to the unit's header. `port_place` now
+  places a port as `Section.bind` reads it: by its side's key, `in` or
+  `out`, where the table has it, at its index among the unit's inlets or
+  outlets (`OpenPort` carries both), else by its own key; the fallback to
+  the header went with it, every open port being a `""` the file wrote.
+  `test_a_columns_feed_in_a_list_is_its_element` holds it.
+- Planted mistakes, V: 32. 27 caught; 3 after tests were added (a format-8
+  file, an open outlet while every inlet is joined, two outlets open in
+  one list); 2 whose code went (the diagnostic's fallback to the header,
+  and `remove`'s filter of `""`, which removes no `[diagram]` table either
+  way).
+- Planted mistakes, Stryker on `diagram.ts`, `tree.ts`, `format.ts` and
+  `settings.ts` (the notes' and note 3's changes, whole files): 1,623
+  mutants, 18 survived and 6 not covered. Then tests (a remove with its
+  outlet open beside another unit's open inlet, which mustn't bridge; a
+  feed named as a unit is; a unit named `hot side:2` given a product and
+  a join; an outlet dropped on a product's tag; a product off a feed's
+  end where a unit has the feed's name; `topKey` past the text's end;
+  `rowAt` by the text's order, a fit written above the units, with a
+  section of no tables) and code that went (the labels' empty start; the
+  tag's `dir === 'in'`, its `?.` and `?? ''`, since a tag pair is a
+  tuple; then the outlet-to-tag line, which the tag's branch now always
+  takes first; the node's kind and name read in one place). Again on
+  `diagram.ts` and `tree.ts`: 1,365 mutants, 7 survived and 3 not covered,
+  each explained: `keyPlace`'s `most` (step 17's), `headerKey`'s last
+  `?? ''` (group 1 always matches) and the two before a header is read
+  (a fallback that isn't a header reads as `''` too), and step 7's
+  five in `tree.ts` (`worst`'s tie, an unknown state's rank, joining
+  the names' lines with nothing, `rowAt`'s same-line leaves). In
+  `format.ts` and `settings.ts`, the first run's three were explained
+  already: `scientific`'s `m ?? ''` (toExponential's text always has an
+  e), a primitive's settings, folding case (step 7's). Vitest 774.
+
+### 18. Release, docs and the review — done
 
 v0.11.0 (D21): its CHANGELOG entry, file format 9 named; `docs/ui.md`
 with the tests' screenshots; the README, the roadmap (M14 done; K1–K3,
 I6); the exit review.
+
+**Built.** v.mod, the Python package, `ui/package.json`, Tauri's config,
+`Cargo.toml` and its lock at 0.11.0, and `ui/test/version.test.ts`
+holding the application's four to v.mod's (planted: v.mod moved alone, the
+test failed); `test_library.py` already holds the package's. The
+nineteen goldens written again by `tools/golden.vsh`: 19 lines added, 19
+removed, each `"reflux"` 0.10.0 to 0.11.0, nothing else; named in
+0.11.0's entry, which stays undated until the tag on `main` after the
+merge. `docs/ui.md` already had the tests' screens, now written again at
+0.11.0 (20, light and dark). The README's status (M7, M10b, M12 and M14
+done, what M14 brought) and critical path; the roadmap's M14 note, with
+what planning changed, and I6 and K1 to K3 done; `docs/service.md`
+(`initialized` now reads the data, the version) and `design.md` (the
+text sent as ranges, the tree kept, when the data and elkjs load: step
+17's). The exit review, below.
+
+**Tests.** Vitest 779 in 27 files; svelte-check, ESLint and Prettier
+clean; the browser tests 30, the About test reading v.mod's version now
+(it had 0.10.0 typed: it failed at the move, as it should, and is fixed
+not to need a release's edit); the release build's shell test; the
+sidecar built at 0.11.0 (`reflux --version`). The full tcc check
+(D20) ends the bundle. Its first run stopped at `v fmt -verify`: five test
+files from steps 16 and 17 and open ports (`benchmarks/m14_test.v`,
+`flowsheet/file_test.v`, `local_test.v`, `models_test.v`,
+`service/edit_test.v`) needed `v fmt -w`, line breaks and a string's
+quotes alone. Then it passed (2026-12-23): 216 test files in 65
+minutes, fmt, vet, the build and the smoke runs.
+
+### After step 18: a new flowsheet takes units — done
+
+The owner's note of 2026-12-23, on the built application: units dragged
+onto a new flowsheet's diagram didn't appear (the drag shown, nothing
+added), and where is a feed added?
+
+- **Found:** the new flowsheet's text (`lib/documents.ts`, from the notes
+  of 2026-12-21) never loaded: `load` required a `[feed]` table and a
+  unit (M4's rules), so its diagram was `the file has not loaded yet` and
+  `insert` returned without a word on a sheet that hadn't loaded. Open
+  ports had made "loads, but can't solve yet" a file's state; an empty
+  flowsheet wasn't given it.
+- **Built:** from format 9, `[feed]` and `[unit]` may be left out
+  (`flowsheet/file.v`); a file with no unit loads with no plan, as one with
+  an open port does, and `closed` refuses its solve (`a flowsheet needs a
+  unit`, M4's words, so `plan` and every solve say it as before). Format 8
+  and older still refuse each (`feed is missing`, `unit is missing`). A
+  component is still needed: the model is built at load. D5 amended (its
+  row), approved on 2026-12-23. `reflux/flowsheet`'s `why` for a file that hasn't loaded is its
+  first error (`the file has not loaded yet: a flowsheet needs at least one
+  component`), drawn on the diagram as a sentence (`sentence`,
+  `lib/diagram.ts`); a unit dropped on such a file is a note with it (`…
+  A unit can be added once it loads.`), and an empty drawing says to drag
+  a unit from the palette.
+- **A feed** was still added in the text: the palette had none, by open
+  ports' write-up ((c)'s objection, numbers nobody typed). The owner chose
+  a Feed in the palette, its numbers typed in a form (next).
+- **Tests:** `file_test`'s
+  `test_an_empty_flowsheet_loads_and_only_solving_refuses_it` (loads, no
+  plan, both solves refused, written back; a heater with open ports and no
+  feed; a feed and no unit; format 8 refused at each; no component
+  refused); the service's `test_a_new_flowsheet_is_drawn_and_takes_a_unit`
+  (the application's new text, a component added: clean, drawn empty, a
+  heater added with its ports open; with none, the drawing's `why`);
+  Vitest's empty sheet drawn and inserted on, and `sentence`; the browser
+  test `a new flowsheet says what it lacks, then takes a unit dropped off
+  every stream` (Ctrl+N, the drawing's reason, a drop's note, a component
+  typed, the heater dropped and drawn with two open ports). `graph_test`,
+  `solve_test`, `file_test`, `edit_test` and `diagnostics_test` pass;
+  Vitest 781; the browser tests 31 (a first run beside a Vitest run on
+  every core timed out two basis tests' 30 s waits, and the parity test
+  with them; alone, and the whole run again on an idle machine, all pass);
+  svelte-check, lint and Prettier clean.
+- **Planted mistakes:** V 9, all caught (either format gate moved to 8 or
+  dropped, for the feed and the unit; the early return gone; `closed`'s
+  unit check gone; the `why`'s first error by count, severity and field).
+  Stryker on `sentence`: 8, 7 killed, the survivor (its end's `$`
+  dropped, which took a key's dots too) killed by a test of a message with
+  dots inside; then 8 of 8.
+
+### After step 18: a feed from the palette — done
+
+The owner's choice of 2026-12-23, of the two put to him: a Feed in the
+palette whose state, flow and composition are typed in a form where it's
+dropped, rather than feeds kept in the text. Every number is the user's,
+so open ports' objection to a feed from the diagram ((c): numbers nobody
+typed) doesn't stand.
+
+- **Found:** a feed typed into a file that loaded, beside a unit with open
+  ports, was refused at load (`feed feed goes to no inlet`, M4's rule in
+  `graph`), so a feed couldn't be put down first and joined after, as a
+  unit is.
+- **Built, in V:** `Flowsheet.untaken_feeds` (a feed no unit's inlet
+  names); from format 9 a file with one loads with no plan, as one with
+  an open port does (`flowsheet/file.v`). `graph` no longer refuses it;
+  `fed` does, after `graph` in `plan` (so a stream both a feed and a
+  unit make is still said first, `graph_test`'s case) and before the
+  solver starts in `run`: `feed spare goes to no inlet: join it to a unit
+  to solve`. Before format 9 it's refused at load as before. The service
+  marks it at its name in `[feed.NAME]` (`service/diagnostics.v`), the
+  file clean. D5 amended (its row), approved on 2026-12-23 with the rest
+  of it.
+- **Built, in the application:** `lib/feed.ts`: the form's entry checked
+  as the reader will (T, P and flow numbers as the file reads one;
+  fractions from 0 to 1, at least one, summing to 1 within 1e-6; a name
+  no unit or stream has), written as `[feed.NAME]`'s values (each
+  quantity as typed with its unit, fractions as numbers), the tag's end
+  three cells out from an open inlet on its side (`feedEnd`), a place from
+  the keyboard (`feedKeyPlace`: the selected unit's first open inlet, else
+  left of everything), and the edit (`feedOps`: `add`, every block's
+  place where the layout doesn't hold them all, the end's `move`, the
+  inlet's `connect`), one step of undo. `FeedForm.svelte`: name,
+  temperature, pressure, flow (molar or mass), mole or mass fractions,
+  each unit from the session's choices with the set's own first, one
+  compound filled in as 1 and nothing else; problems said at their fields
+  once Add feed is pressed, the sum shown; a refusal from the service kept
+  in the form. The palette's first group, Streams, holds the feed's tag;
+  carried, it follows the pointer, and an open inlet within a cell is
+  ringed in the accent and joined. A feed no unit takes is drawn with its
+  end open (`Drawing.open`), its hover saying to drag it to a unit's
+  inlet, which `connectOps` already joined. `diagram.svelte.ts` gained
+  `feedName` and `addFeed`; `connectOp` is exported.
+- **Not in the form:** a feed by (P, h), (T, β) or (P, β), and flows by
+  compound: the text has them (`docs/ui.md` says so).
+- **Tests:** `file_test`'s
+  `test_a_feed_no_unit_takes_loads_and_only_solving_refuses_it` (format 9
+  loads with no plan, both solves refused, written back; joined, it
+  solves; beside open ports, the port said first; format 1 refused at
+  load); `graph_test` (the feed lost, and a stream a feed and a unit both
+  make, each refused as before); the service's
+  `test_a_feed_from_the_palette_is_placed_then_joined` (the palette's
+  `add` and `move` as one edit, its exact text, the mark at its name,
+  `reflux/flowsheet`'s feeds, then the `connect` clearing it); Vitest's
+  `feed.test.ts` (eleven: numbers as the file reads them, the values
+  written, each problem, the sum at 1e-6 either side, open inlets, the
+  end's four sides, the keyboard's place, names, the edit with and without
+  an inlet and with every block placed, a feed's end drawn open); the
+  browser test `a feed from the palette: its state given where it's
+  dropped, joined to an open inlet or not, then solved` (dropped on a
+  heater's open inlet, the ring, the form's `to heater1's in`, empty
+  fields said, −5 K refused by the service in the form, 300 K written and
+  joined; by keyboard, Esc, then a second feed joined to nothing, its end
+  open and its error, deleted; the outlet a product; solved), its form held
+  as a screen light and dark (`feed.png`, the twenty-first; `docs/ui.md`
+  shows it). The diagram's two screens taken again: the palette begins
+  with the feed's tag, its groups a row lower, nothing else moved.
+  `graph_test`, `file_test`, `edit_test` and `diagnostics_test` pass;
+  Vitest 794; the browser tests 32; svelte-check, lint and Prettier clean.
+- **The form's place:** first beside the tag's end it covered the heater it
+  joined; then under the tag, clamped into a short view, still over it. It
+  is now measured and put beside the tag and the unit together (below,
+  else above, left, right), the joined inlet ringed while it's open.
+- **Planted mistakes:** V 13: 12 caught, 1 after a test was added (a
+  format-8 file's feed going nowhere loading: `file_test` now refuses it at
+  format 8 too). Stryker on `lib/feed.ts` and the drawing's open feeds:
+  212 mutants, 17 survived first. Code went for two (the drawing's inlet
+  filter, since no outlet has a feed's name in a file that loads; the key
+  place's `unit:` guard, which the lookup makes); tests for the rest
+  (numbers `.55`, `12.5`, `1e10`; `0x1`, which JavaScript reads and the
+  file doesn't; blank fractions with spaces; a fraction of 1 in range; P
+  and flow trimmed; `hasProblems` true; a compound left out of the values;
+  a unit whose inlet is taken never joins its open outlet, which a mutant
+  showed the keyboard's place didn't test); `given` a boolean, its count's
+  `--` equivalent. Then the drawing's 7 all killed, and `feed.ts`'s 213
+  with 1 survived, the sum's `<=` 1e-6 as `<`,
+  equivalent (no decimal fractions sum to 1 ± 1e-6 exactly, and the
+  reader's own test is the same `> 1e-6`).
+- **Found besides:** an earlier edit of this plan (after step 18's
+  write-up) had pasted the plan's first 177,740 characters into a sentence,
+  a replacement's `` $` `` taken by JavaScript as "the text before"; the
+  plan is whole again, and the scripts that edit it replace by function.
+
+### The owner's review of 2026-12-23
+
+The owner tried to build a flowsheet in the application and listed what got
+in the way. The rule behind the list: someone who never opens the text can
+finish a flowsheet on the diagram. Four things were put to the owner, who
+agreed to all four the same day:
+
+1. **Unfinished units** (D5): a unit with settings missing is saved in the
+   file; only a solve is refused.
+2. **Scope** (D9): all nineteen types dropped and set up from the diagram,
+   in 0.11.0.
+3. **Zoom** (D8): Ctrl+Plus and Ctrl+Minus resize the interface, Ctrl+0 sets
+   it back; the diagram keeps the wheel and its buttons.
+4. **Energy:** each unit's heat and work shown in the application now;
+   energy streams joined between units are a later milestone's.
+
+**The plain fixes, built:**
+
+- *The web view's own behaviour.* Its keys (reload, print, find, back) do
+  nothing unless reflux has a command on them (`webViewTakes`,
+  `lib/keys.ts`); its right-click menu opens in a field alone, for cut, copy
+  and paste; no field offers what was typed in another flowsheet
+  (`autocomplete="off"` on each, the web view's autofill off in both the
+  first window and any opened after).
+- *The interface's zoom:* ten steps from 67% to 200%, kept between
+  sessions, in the View menu and Settings too (`Shell.setZoom`, the web
+  view's own zoom under Tauri).
+- *The grid* covered 800 × 600 of the canvas until there was a unit: the
+  canvas's size wasn't state, so nothing drew it again.
+- *Selection:* a product chosen on the diagram left the last unit chosen in
+  the tree and the inspector. A block is its row both ways now (`rowsOf`,
+  `blockOfRow`, `lib/diagram.ts`), a row chosen elsewhere opens the closed
+  group it's in (`groupsOf`, `lib/tree.ts`), and the empty canvas clicked
+  clears it.
+- *The tree's streams* were the last solve's, none before one. They're the
+  flowsheet's (`reflux/model` gives them), each solved or not.
+- *Unfinished, not wrong:* no unit, no component, an open port and a feed no
+  unit takes are findings of the code `unfinished`, information and not
+  errors ([service.md](service.md)): a hollow ring in the tree and on the
+  drawing, "Not finished" in Messages and the status bar, and Solve shows
+  that list and runs nothing, where it had said "Failed".
+- *Found besides:* a file of fits was checked as a flowsheet and marked
+  "feed is missing"; it's checked as a file of fits. The problem F8 opens in
+  the text was headed by its whole encoded address, now by the file's name.
+
+- *Tests:* Vitest 808, browser tests 35 with the changed screens looked at
+  and held, the parity table, and the built Windows application, its window
+  zoomed for real. V: the service's touched tests, `main_test` and
+  `parity_test`. The full tcc check waits for the designs' end (D20), since
+  they change V again.
+- *Planted mistakes:* V 10, 9 caught, 1 after a test was added (a spare
+  feed's finding as a warning). TypeScript 142: 131 caught by Stryker; 7,
+  constants made when a module loads, caught by hand in a copy; 4 explained
+  (`stateOf` of none as any word `worst` doesn't rank; a stream named
+  "Stryker was here"; `nameOf` by either system's slashes, or by a colon
+  anywhere: a URI has one).
+- *The checks themselves:* the browser tests run in parts side by side, each
+  with its own folder and dependency cache (`REFLUX_UI_PART`), the parity
+  test last over their logs (`REFLUX_UI_SENT`); sharing one cache, two parts
+  reloaded each other's pages. Stryker copied Rust's 7.9 GB build before each
+  run; it leaves it out now (a minute, from over five).
+
+**The designs, approved on 2026-12-23** (`spike/m14/design/first_*.html`, by
+`make_diagram_first.mjs`) with one change by the owner: the diagram's toolbar
+keeps its alignment buttons, which the mockups left out (so it stays whole:
+grid, snapping, align, distribute, flips, Lay out):
+
+- *A unit's form* beside it at every click, new or not: its connections,
+  then one row for each number reflux needs, the choice of which (an outlet
+  T or a duty) being the row's own label. What's missing has a ring. Each
+  field is one edit, so there's nothing to save.
+- *The palette* by name under its groups, with a field to find a unit by
+  what it's called elsewhere (cooler, turbine); folded to today's strip.
+- *Right-click:* a unit's, a stream's and the canvas's own menus.
+- *The right pane* is results: closed until there's a solve, then the
+  chosen unit's heat or work, its streams in and out, and the flowsheet's
+  energy.
+- *Plots:* none listed until asked for, by New plot.
+- *An inlet dragged to an empty place* opens New feed, joined to it.
+
+
+**The designs, built — done** (2026-12-24).
+
+- *Unfinished units, in V* (D5 as amended; `flowsheet/lacks.v`,
+  design.md's "Unfinished units"): the readers note what's missing and
+  answer the stand-ins `keys.v`'s probe did, so no maker was taught a
+  second way to read its table but four: a splitter's shares and flows, a
+  column's stages and specifications, the reactors with nothing to run and
+  Ergun's bed. An edit that leaves an older file's unit unfinished moves the
+  file to format 9, as a layout does, if that's all that stops it.
+- *The service:* each lack a finding with LSP's `data` (its unit, key and
+  the keys any of which would do), and a solve's `energy`, `design NAME`
+  tables ([service.md](service.md)). A splitter's `flows` follows its
+  outlet's stream when `connect` renames it, which had left the flow on a
+  stream that wasn't there.
+- *A block's form* (`lib/unitform.ts`, `columnform.ts`, `UnitForm.svelte`,
+  `components/form/`, `FeedForm.svelte`): every key of all nineteen types,
+  held to the makers' own by `service/unit_keys_test.v` and its fixture. A
+  feed's form also takes (P, h), (T, β), (P, β) and each component's flow,
+  and opens again on a feed that's there.
+- *The palette* (`Palette.svelte`), *the menus* (`lib/menu.ts`,
+  `ContextMenu.svelte`), *the results pane* (`lib/unitresults.ts`,
+  `Inspector.svelte`) and *New plot* (`NewPlot.svelte`), as designed; the
+  diagram's toolbar as it was, whole, as the owner asked.
+- *Found while building and testing, each fixed:*
+  - Delete removed the wrong unit after a feed was put down: an edit made
+    on the diagram carried the hidden text's caret along, the caret chose
+    its row in the tree, and Delete took that. The caret chooses only when
+    the user moved it.
+  - An edit made in the application's first moments couldn't be undone: the
+    history is the text editor's, which loads once the window is up, and a
+    unit put down before it came was in none. The steps made before it are
+    kept, undone from there until it comes, and then begin its history. A
+    browser test failing now and then under load found it.
+  - A unit chosen right after its number was typed put the number back:
+    the field kept the file's until the edit was read again.
+  - A form, New plot and a plot's lists waited over a second, the first
+    time, for the whole component database to be read for the components'
+    names; they take the names from the file's own values, in 2 ms.
+  - An adiabatic drum was said to have "Heat removed 9.3×10⁻¹⁰ W", the
+    balance's rounding; a rate under 1e-12 of what the streams carry is
+    none.
+  - A column written `in = "gas"` couldn't be given another feed: the form
+    set the second place of a list that wasn't one. It's made a list.
+  - A wanted number's empty field still said "none", what it is when it may
+    be left out (a catalyst's loading, once the bed is described).
+  - A right-click menu was as wide as its items end to end; a click on the
+    canvas after a menu drew the keyboard's focus outline round it; a unit
+    put down by keyboard could land out of view (it's brought in); a feed
+    joined to nothing had no mark; three streams' results were cut off by
+    the pane's edge (their names are symbols then); `°C` was listed twice.
+- *Speed:* a unit's form is up 0.22 s after its key on an unoptimised
+  service, the edit, the check and the drawing among it.
+- *Tests:* V, `unfinished_test` (every setting of all nineteen types left out,
+  then left `""`, and twelve tests more), `unit_keys_test`, and the touched
+  files' own; Vitest 919, the
+  forms row by row among its goldens (`forms.txt`), and what each word finds
+  in the palette (`palette_words.txt`); browser tests 40 and
+  the parity table through the window, eight of them new or rewritten for
+  this: all nineteen types put down by keyboard,
+  no number of reflux's in the file, saved and opened again unfinished, F5
+  refused with only things to do; an expander from its drop to its solve in
+  its form alone, undone to the byte; a column's specification swapped; a
+  PFR's reactions; the four menus and Shift+F10; the palette's field and
+  fold; the plot list; an edit made before the text editor has loaded, undone.
+  Five new screens (twenty-six in all), light and dark, and every changed
+  one looked at. A screen no longer depends on the service's speed (one held
+  a solve a slow service hadn't made again). The built Windows application's
+  own test passes on the new service. The full tcc check (D20) passed
+  (2026-12-24): 218 test files in 82 minutes, fmt, vet, the build and the
+  smoke runs; and the Python tests (260).
+- *Planted mistakes.* V 44: 26 caught, 17 after tests were added (a list or
+  a table's own lacks, a conversion's steps, a column's ends and shortest
+  size, Ergun's bed, the energy table's columns), 1 whose code went (a probe
+  noting nothing). Stryker on the forms' six files, 2,707 at first with 338
+  not caught, two hundred of them the words of the forms' table: the golden
+  holds those, thirty-odd guards that could never matter went, and the rest
+  have tests. Again after that, those six files, 2,539:
+  2,476 caught, 51 timed out (50 in the forms' table, each planted alone and
+  seen by the golden, and an endless loop), 2 that don't run, 10 survived, 4
+  of them then caught or their code gone. The other files' changed lines,
+  628: 621 caught, 1 after a test (a word found across two names run
+  together). The 11 left in all are explained: eight defaults and
+  fallbacks for what never comes, the fractions' tolerance at its own edge,
+  a list known by any of its items or by every one, and a search that starts
+  below any count. The steps kept for Undo, 5: 4
+  caught, 1 after the test undid twice.
 
 ## What the owner can give
 
@@ -2155,5 +2960,151 @@ I6); the exit review.
 
 ## Exit review
 
-To be written at step 18, each criterion against what was built and
-measured.
+Each criterion against what was built and measured, with the steps that
+hold it. Steps 0 to 17 are done; step 18 is this review, the docs,
+v0.11.0's entry and the full check. Amended on the way and approved:
+criteria 3, 7 and 11 and D8, D13 and D17 in step 0, and D5 in step 4
+(2026-12-15); D8 by the owner's notes after step 8 (2026-12-21); D6, D9
+and criterion 6 in steps 12 to 14 (2026-12-22); D5 by the owner's notes
+after step 17, open ports (2026-12-23); D5 as amended after step 18 (an
+empty flowsheet loads, and a feed no unit takes) and D8 as amended in
+step 8 (the code colours, the maths font, the scrollbars), in step 15
+(push buttons, the balance line as a verdict) and after step 17 (each
+control in one place), each written in its row, and criterion 4's
+reading of "agree" (step 2), all on 2026-12-23; and D5, D8 and D9 by the
+owner's review of the application, its four decisions and its designs, the
+same day (above).
+
+1. **The service is a documented protocol: met** (steps 1, 5 and 6).
+   `docs/service.md` has every method, notification, error and operation,
+   and `service.methods` gates dispatch, so nothing is served that it
+   doesn't list. `service/fuzz_test.v` sends seeded frames, methods and
+   parameters in both framings, solves, studies and steam tables among
+   them (3,000 by default, 50,000 a framing under gcc -O2): every
+   well-formed request answered once, every message written well formed,
+   no panic. The heap stays within 256 KiB live over 10,000 requests, and
+   over 4,000 runs after 1,000. A solve, study, optimisation, envelope or
+   binary diagram cancelled stops at its next pass or point and says so
+   (−32800, with what was done): 26 to 33 ms for a study, 5 to 12 for an
+   envelope. A fit, the steam table and the kinetics check can't be
+   stopped once begun (`docs/deferred.md`); none of the three is long.
+2. **Everything from a script: met** (steps 6 and 15). `ui/parity.json`
+   lists the window's 29 actions, each run's twin its command's `--json`
+   (and `--csv`), each edit's the text it makes, and `parity_test.v`
+   holds each pair byte for byte. Through the window itself, the bridge
+   records what it sends and a browser test finds each action sent with
+   the table's fields. Excused, with why in the test: the two runs on a
+   command's default, which the window never asks for, and a line's bends
+   dragged by hand, which isn't built (`docs/deferred.md`).
+3. **Edits keep the file: met** (steps 4, 8 and 14). Every kind of
+   `reflux/edit` on every golden flowsheet leaves every byte outside it
+   as it was and reloads to the model it meant; the basis editors' edits
+   (a compound added, moved or removed with its uses, a model's family or
+   option, a pair by hand, a reaction, a reactor's reactions) are held the
+   same way. Each edit from the diagram, a unit's form or a basis editor
+   is one step of the text's own undo, and undone gives the file back byte
+   for byte. An edit is refused, with why, where the file loads and the
+   edited one wouldn't (D5 as amended in step 4); an open port loads, and
+   only the solve refuses it (D5 as amended after step 17), as does a new
+   flowsheet with no feed or unit yet, a feed the palette put down
+   before it's joined (after step 18) and a unit with settings still to
+   give (the owner's review).
+4. **The spans are the parser's: met, as read** (step 2). Every scalar of
+   the repository's TOML files starts and ends where V's parser has it
+   (144,854 in 717 files at step 2, every file each run), and on the
+   fuzz's files the scanner refuses nothing V reads; V alone refuses some
+   for their content (a key given twice, `01`), which the load reports
+   anyway. That reading of "agree", put to the owner in step 2, was
+   approved on 2026-12-23 for now, until V's update runs the test again.
+5. **The editor is reflux's own: met** (steps 3 and 8). Semantic tokens
+   for keys, numbers, units, `in` and the unit after it, bracketed units
+   (`[in]` inches), dotted names' scopes, species, constants,
+   definitions, functions and choices, in Monaco with reflux's five code
+   colours; every refusal of `load`, `check_text` and `expr` at its
+   range; hover with a quantity in SI and the session's units, a reading's
+   scale, a unit's dimension; completion of a unit type's keys (from its
+   maker's readings), names, and after `in` only units of the variable's
+   dimension. The grammar is held by Monaco's own lexer over a corpus
+   (`test/fixtures/tokens.txt`).
+6. **The diagram is drawn, not dragged: met, as amended** (steps 4 and 11
+   to 14). The 19 unit types' symbols after ISO 10628 with their ports
+   (`symbols.svg`, `symbols.txt`); the grid shown or hidden, blocks
+   and bends snapping to it, align (six ways), distribute and nudge, each
+   by toolbar and key, and no same-size (D9 as amended). Lines are routed
+   by A* on the grid, orthogonal and through no block, each the least cost
+   there is (a plain Dijkstra on 150 seeded cases, 638 lines). A layout
+   written to `[diagram]` and read back is the same cell for cell; a
+   file with none is laid out by elkjs, the same every time
+   (`drawings.txt`: the 24 testdata flowsheets laid out, routed and
+   named). A flowsheet is built on it from nothing without the text: any of
+   the nineteen types put down, joined, and set up in its form (D9 as
+   amended after the owner's review).
+7. **Results are reflux's numbers: met** (steps 3, 8 and 9). The stream
+   table is the report's, converted by `quantity` in the service (D12);
+   Copy gives `reflux solve --csv`'s cells, and Export CSV… its file
+   byte for byte. Each message names its unit and line and opens both, F8
+   walking them. A compound's, a pair's, a parameter's and a reaction's
+   values say where they came from on hover; the basis editors' coverage
+   is the service's `reflux/model`, from the same load as the
+   refusals.
+8. **Plots are reflux's points: met** (step 10). Each plot's exported
+   CSV is its command's report to the bit, by the browser tests: an
+   envelope (lkp_gas's 158 points, its critical point and cricondenbar),
+   a binary's T–x–y and its azeotrope (mhv2_nrtl), a PFR's profile (the
+   reformer), a column's (the depropanizer), a study's output
+   (methanol_study); SVG and PNG written. K(T)'s plot, promised by step 8,
+   isn't built, and an exported plot's text is in the system's font
+   (`docs/deferred.md`).
+9. **A crash is a message: met** (steps 7, 15, 16 and 17). The service
+   killed mid-solve in the browser and in the built application on
+   Windows and on Linux (WSL): the window says so, keeps the unsaved text
+   and starts a new service, and after four crashes in 30 s stops trying
+   and says how to start it. Step 17 found the browser's bridge giving a
+   killed old service's exit to the new one, fixed.
+10. **One shell module: met** (step 7). An ESLint rule refuses
+    `@tauri-apps/*` outside `src/shell.ts`, a test holds the rule, and
+    every browser test runs the rest of the window in Edge against
+    `reflux serve`.
+11. **It looks professional: met** (steps 0, 7, 8 and 15). The design system was approved before
+    any screen was built (D8, 2026-12-15, as amended in step 0); the
+    tokens test refuses a colour, size or font outside `tokens.css`;
+    every screen, twenty-six, is held light and dark on the bundled fonts;
+    every text colour on every ground it's drawn on meets 4.5:1 (156
+    pairs, the lowest 4.59:1); a test reaches every control by keyboard;
+    tests open every row of the tree, Go to anything's kinds and every
+    menu's commands, and walk F8 through a file's problems. D8's later
+    amendments, which the screens show, were approved on 2026-12-23.
+12. **It installs: met on this machine; CI's at the push** (step 16). The
+    NSIS installer (per user, 7.63 MiB, the service and 680 data files
+    inside) installed silently on a clean, offline Windows Sandbox, its
+    service solving the reference flowsheet, and the installed window
+    opening and solving it ("Solved in 333 ms"). The Linux release build,
+    driven in WSL as installed, solved it and survived its service killed.
+    CI's `package` job builds the installers on both OSes, installs each
+    on its runner and drives it, and installs the `.deb` and the
+    AppImage in a bare `ubuntu:26.04` container: written in step 16, it
+    first runs at this branch's push.
+13. **It's quick: met** (step 17). On the release build, against step 0's
+    targets: start to window 1.78 s (2 s), open to the diagram drawn and
+    its diagnostics 276 ms (300), a keystroke's diagnostics at 1,050 units
+    135 ms median (150), the table 20 ms beyond the solve (100), the
+    105-unit diagram at 55.6 to 56.7 frames a second (60, held at 55 or
+    more). Beside DWSIM's application on the same laptop, timed by hand:
+    its window 4.07 s, its open 4.17 s, its first solve 1.25 s against
+    reflux's 146 ms (`docs/benchmarks.md`).
+14. **Released as v0.11.0** (step 18): v.mod, the Python package and the
+    application at 0.11.0, held together by a test; the CHANGELOG's entry,
+    undated until the tag on `main` after the merge; the nineteen
+    goldens written again, only the version moved; `docs/ui.md` with the
+    tests' screens, the README, the roadmap (M14, I6 and K1 to K3 done) and
+    this review.
+
+Carried forward (`docs/deferred.md`): vulpi and its probe (early 2027,
+with V's update); cancelling a fit, the steam table and the kinetics
+check; Models' "Fit…" (deferred by the owner, 2026-12-23); K(T)'s plot and an
+exported plot's font; a hover on a unit's `type`; energy streams joined
+between units (the owner's review), what only the text has (estimates, the
+solver, specs, studies), an inserted unit making room,
+a line's bends dragged and the router's jog at an inlet; the application's
+screens on Linux; the steam table's Copy with no command twin; and CI's
+Ubuntu tcc job, too slow, to triage.

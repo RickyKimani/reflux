@@ -8,7 +8,8 @@
   import Toolbar from './Toolbar.svelte';
   import Tree from './Tree.svelte';
   import Documents from './Documents.svelte';
-  import Inspector from './Inspector.svelte';
+  import Inspector, { hasResults } from './Inspector.svelte';
+  import NewPlot from './NewPlot.svelte';
   import Results from './Results.svelte';
   import StatusBar from './StatusBar.svelte';
   import Overlay from './Overlay.svelte';
@@ -17,6 +18,9 @@
 
   $effect(() => {
     document.documentElement.dataset.theme = app.settings.theme;
+  });
+  $effect(() => {
+    void app.shell.setZoom(app.settings.zoom);
   });
   // A file changed outside is looked for when the window comes back, and every
   // two seconds while it's in front.
@@ -35,7 +39,10 @@
   function keys(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
     const inText =
-      !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && (el as HTMLInputElement).type !== 'checkbox'));
+      !!el &&
+      (el.tagName === 'TEXTAREA' ||
+        el.tagName === 'SELECT' ||
+        (el.tagName === 'INPUT' && (el as HTMLInputElement).type !== 'checkbox'));
     if (e.key === 'F10' && !e.shiftKey && !e.ctrlKey) {
       e.preventDefault();
       app.menu = app.menu ? null : 'File';
@@ -43,12 +50,22 @@
     }
     app.key(e, inText);
   }
+  /**
+   * The web view's own menu (Back, Refresh, Print) never opens: a field keeps
+   * it, there cut, copy and paste; the text editor opens its own.
+   */
+  function menu(e: MouseEvent) {
+    const el = e.target as Element | null;
+    const field = el?.closest('input:not([type="checkbox"], [type="radio"]), textarea');
+    if (!field || field.closest('.monaco-editor')) e.preventDefault();
+  }
   const p = $derived(app.settings.panes);
   const results = $derived(p.resultsVisible && !app.starting);
+  const right = $derived(!app.starting && hasResults(app));
   const clamp = (x: number, lo: number, hi: number) => Math.min(Math.max(x, lo), hi);
 </script>
 
-<svelte:window onkeydown={keys} />
+<svelte:window onkeydown={keys} oncontextmenu={menu} />
 
 <div
   class="window"
@@ -59,7 +76,7 @@
   <main
     style:grid-template-columns={app.starting
       ? 'minmax(0, 1fr)'
-      : `${p.tree}px auto minmax(0, 1fr) auto ${p.inspector}px`}
+      : `minmax(0, ${p.tree}px) auto minmax(var(--document-min), 1fr)${right ? ` auto minmax(0, ${p.inspector}px)` : ''}`}
   >
     {#if !app.starting}<Tree {app} />
       <Splitter
@@ -69,9 +86,9 @@
         ondone={() => app.save()}
       />{/if}
     <Documents {app} />
-    {#if !app.starting}
+    {#if right}
       <Splitter
-        label="The inspector's width"
+        label="The results' width"
         value={p.inspector}
         onmove={(d) => (app.settings.panes.inspector = clamp(p.inspector - d, 120, 800))}
         ondone={() => app.save()}
@@ -96,6 +113,7 @@
   {/if}
   <StatusBar {app} />
   <Overlay {app} />
+  {#if app.newPlot && app.doc(app.newPlot.uri)}<NewPlot {app} uri={app.newPlot.uri} />{/if}
 </div>
 
 <style>

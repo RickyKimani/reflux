@@ -87,6 +87,16 @@ export const text = (v: Value | undefined): string => (v === undefined || typeof
 
 // --- Components ---------------------------------------------------------------
 
+/**
+ * The components as the file names them, from its values alone. What
+ * `reflux/compounds` tells of each needs the whole database read, over a
+ * second the first time, so nothing that needs only the names waits for it.
+ */
+export function componentNames(values: Table | null): string[] {
+  const l = tableAt(values ?? undefined, 'components')?.names;
+  return Array.isArray(l) ? l.filter((n): n is string => typeof n === 'string' && n !== '') : [];
+}
+
 /** The constants the table shows, in this order: its columns. */
 export const constantColumns = ['molar mass', 'Tc', 'Pc', 'omega'] as const;
 

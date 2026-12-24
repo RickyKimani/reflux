@@ -20,7 +20,8 @@ pub:
 }
 
 // UnitKey is a key a unit type reads, with what it's read as, its
-// dimension where it has one, and the keys it's one of, if any.
+// dimension where it has one, the keys it's one of, if any, and a choice's
+// words.
 pub struct UnitKey {
 pub:
 	key    string
@@ -28,6 +29,7 @@ pub:
 	dim    ?quantity.Dim
 	named  ?quantity.Dimension
 	one_of []string
+	words  []string
 }
 
 // probe_runs bounds a probe's runs: a maker with every optional key a
@@ -68,6 +70,7 @@ pub fn unit_keys(kind string, makers map[string]Maker, context Context) []UnitKe
 				components: names
 				context:    ctx
 				reads:      reads
+				lacks:      &Lacks{}
 				probe:      Probe{
 					on:      true
 					pick:    pick
@@ -139,6 +142,7 @@ pub fn unit_keys(kind string, makers map[string]Maker, context Context) []UnitKe
 			dim:    if top == key { r.dim } else { none }
 			named:  if top == key { r.named } else { none }
 			one_of: groups[r.key] or { []string{} }
+			words:  if top == key { r.words } else { []string{} }
 		}
 	}
 	for key in ['in', 'out'] {

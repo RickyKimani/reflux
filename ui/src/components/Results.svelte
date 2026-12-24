@@ -8,6 +8,7 @@
   import { displayUnit, formatFraction, formatNumber, noValue, scientific } from '../lib/format';
   import { csvName, csvRows, iterated, largest, streamGroups, streamTable, tsv } from '../lib/runs';
   import Mark from './Mark.svelte';
+  import type { Severity } from '../lib/problems';
   import Icon from './Icon.svelte';
   import Chart from './Chart.svelte';
   import { columnPlot, exchangerPlot, plotsFor, plotTitle, profilePlot } from '../lib/plots';
@@ -55,7 +56,14 @@
   ];
   const cell = (v: number | string | null, fraction: boolean) =>
     typeof v === 'string' ? v : fraction ? formatFraction(v) : formatNumber(v, app.settings.figures);
-  const markOf = (s: string) => (s === 'error' ? 'error' : s === 'warning' ? 'warning' : 'complete');
+  const markOf = (s: Severity) =>
+    s === 'error' ? 'error' : s === 'warning' ? 'warning' : s === 'unfinished' ? 'incomplete' : 'complete';
+  const said: Record<Severity, string> = {
+    error: 'Error',
+    warning: 'Warning',
+    unfinished: 'To do',
+    info: 'Note',
+  };
 
   function toggleGroup(id: string) {
     const now = app.settings.streamGroups;
@@ -180,13 +188,17 @@
           {solved.status === 'cancelled' ? 'Stopped' : 'The solve failed'}{solved.message ? `: ${solved.message}` : '.'}
         </p>
       {:else}
-        <p class="secondary">Not solved yet: Run › Solve (F5).</p>
+        <p class="secondary">
+          {app.unfinished()
+            ? "Not finished yet: Messages lists what's left to do."
+            : 'Not solved yet: Run › Solve (F5).'}
+        </p>
       {/if}
     {:else if app.results === 'messages'}
       {#each problems as p, i (i)}
         <button class="msg" onclick={() => app.openProblem(p)} disabled={p.uri === ''}>
           <Mark state={markOf(p.severity)} /><span class="sev">
-            {p.severity === 'error' ? 'Error' : p.severity === 'warning' ? 'Warning' : 'Note'}
+            {said[p.severity]}
           </span>
           <span class="text">{p.message}</span>
           {#if p.unit}<span class="link">{p.unit}</span>{/if}
@@ -229,23 +241,38 @@
       <p class="secondary">No flowsheet open.</p>
     {:else}
       <div class="plots">
-        <ul class="plotlist" aria-label="Plots">
-          {#each plotRows as n (n.id)}
-            <li><button class="plotrow" onclick={() => app.choose(n)}>{n.label}</button></li>
-          {/each}
-        </ul>
+        <div class="plotlist">
+          <ul aria-label="Plots">
+            {#each plotRows as n (n.id)}
+              <li>
+                <button class="plotrow" onclick={() => app.choose(n)}>{n.label}</button>
+                <button
+                  class="icon"
+                  title="Take it off the list"
+                  onclick={() =>
+                    n.target &&
+                    'plot' in n.target &&
+                    app.removePlot(doc.uri, { kind: n.target.plot, name: n.target.name })}
+                >
+                  <Icon name="close" label="Remove {n.label}" />
+                </button>
+              </li>
+            {:else}
+              <li class="secondary none">No plots yet.</li>
+            {/each}
+          </ul>
+          <button class="push" onclick={() => (app.newPlot = { uri: doc.uri })}>New plot…</button>
+        </div>
         <div class="preview">
           {#if own && preview}
             <div class="previewhead">
               <span>{plotTitle(own)}</span><span class="secondary">{stale ? 'stale' : ''}</span>
               <span class="grow"></span>
-              <button onclick={() => doc && app.showPlot(doc.uri, own)}>Open</button>
+              <button class="push" onclick={() => doc && app.showPlot(doc.uri, own)}>Open</button>
             </div>
             <div class="small"><Chart plot={preview} compact {stale} /></div>
           {:else if own}
             <p class="secondary">Solve the flowsheet to preview {own.name}'s profile.</p>
-          {:else}
-            <p class="secondary">Select a PFR, a column or a heat exchanger to preview its profile here.</p>
           {/if}
         </div>
       </div>
@@ -261,15 +288,23 @@
     min-height: 0;
   }
   .plotlist {
-    list-style: none;
-    margin: 0;
-    padding: 0;
     min-width: calc(var(--s6) * 10);
   }
+  .plotlist ul {
+    list-style: none;
+    margin: 0 0 var(--s2);
+    padding: 0;
+  }
+  .plotlist li {
+    display: flex;
+    align-items: center;
+  }
+  .none {
+    height: var(--row);
+  }
   .plotrow {
-    display: block;
-    width: 100%;
-    text-align: left;
+    flex: 1;
+    justify-content: flex-start;
     border: none;
     background: none;
     height: var(--row);
@@ -441,7 +476,7 @@
     color: var(--text);
   }
   .sev {
-    width: calc(var(--s6) * 2.5);
+    width: calc(var(--s6) * 3);
     text-align: left;
     flex: none;
   }

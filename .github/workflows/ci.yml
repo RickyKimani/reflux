@@ -8,8 +8,9 @@ on:
   pull_request:
 
 # The V commit is pinned in .v-version, so an upstream change can't break
-# the build overnight. Upgrade on purpose: `v up`, put the new commit in
-# .v-version, run the checks, and fix what breaks, all in one commit.
+# the build overnight; .github/actions/setup-v builds it. Upgrade on purpose:
+# `v up`, put the new commit in .v-version, run the checks, and fix what
+# breaks, all in one commit.
 jobs:
   check:
     name: ${{ matrix.os }} / ${{ matrix.cc }}
@@ -31,75 +32,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Read pinned V commit
-        shell: bash
-        run: echo "V_REF=$(tr -d '[:space:]' < .v-version)" >> "$GITHUB_ENV"
-
-      # The key names how V is built as well as which V, so that a change to
-      # the steps below builds V again rather than reusing a cache they
-      # didn't make: "-vc" since V is built from its own commit's bootstrap C.
-      - name: Restore V
-        id: cache-v
-        uses: actions/cache@v6
-        with:
-          path: ${{ runner.temp }}/vlang
-          key: v-${{ runner.os }}-${{ env.V_REF }}-vc
-
-      - name: Fetch V ${{ env.V_REF }}
-        if: steps.cache-v.outputs.cache-hit != 'true'
-        shell: bash
-        run: |
-          git init -q "$RUNNER_TEMP/vlang"
-          cd "$RUNNER_TEMP/vlang"
-          git remote add origin https://github.com/vlang/v
-          git fetch -q --depth 1 origin "$V_REF"
-          git checkout -q --detach FETCH_HEAD
-
-      # V builds itself from bootstrap C, vlang/vc, which its make and
-      # makev.bat pull at their newest. The newest stops building an older V
-      # once V moves on: on 2026-12-03 its first stage wrote calls to a
-      # `string__split_next` that eab77e7's vlib doesn't have, and the build
-      # failed. CI only built V because its cache held one from before. So vc
-      # is the snapshot made from the pinned commit, whose message names it
-      # ("[v:master] <commit> - ..."), and the builds are told not to pull
-      # (make local=1, makev.bat --local), fetching tcc apart, since that
-      # skips tcc too. Upgrading V needs nothing more than .v-version.
-      - name: Fetch V's bootstrap C for ${{ env.V_REF }}
-        if: steps.cache-v.outputs.cache-hit != 'true'
-        shell: bash
-        working-directory: ${{ runner.temp }}/vlang
-        run: |
-          git clone --filter=blob:none --quiet https://github.com/vlang/vc vc
-          vc_ref=$(git -C vc log --format=%H -n 1 --fixed-strings --grep="[v:master] $V_REF")
-          if [ -z "$vc_ref" ]; then
-            echo "no vlang/vc snapshot names V $V_REF"
-            exit 1
-          fi
-          git -C vc checkout --quiet --detach "$vc_ref"
-          git -C vc log -1 --format='vc %h: %s'
-
-      - name: Build V (Linux)
-        if: steps.cache-v.outputs.cache-hit != 'true' && runner.os == 'Linux'
-        working-directory: ${{ runner.temp }}/vlang
-        run: |
-          make fresh_tcc
-          make local=1
-
-      # V renamed make.bat to makev.bat in April 2026 (vlang/v#21497). This is
-      # how V's own Windows CI builds it: the compiler itself with tcc, which
-      # still lets the gcc job compile reflux with gcc. A .bat run from cmd
-      # without `call` never returns, so each is called.
-      - name: Build V (Windows)
-        if: steps.cache-v.outputs.cache-hit != 'true' && runner.os == 'Windows'
-        working-directory: ${{ runner.temp }}/vlang
-        shell: cmd
-        run: |
-          call .\makev.bat latest_tcc || exit /b 1
-          call .\makev.bat -tcc --local || exit /b 1
-
-      - name: Put V on PATH
-        shell: bash
-        run: echo "$RUNNER_TEMP/vlang" >> "$GITHUB_PATH"
+      # The pinned V, built from its own bootstrap C and cached: one recipe
+      # for every job (.github/actions/setup-v).
+      - uses: ./.github/actions/setup-v
 
       # Same toolchain as the development machine: MSYS2 UCRT64 gcc.
       - name: Install gcc (Windows)
@@ -140,8 +75,8 @@ jobs:
   # M14: the application's frontend (ui/), its checks at every step (D20):
   # svelte-check (types, with warnings as errors), ESLint (Tauri only in
   # src/shell.ts, criterion 10) and Vitest (the logic, and the styles held to
-  # the tokens, criterion 11). Its browser tests (e2e/) need reflux built and
-  # join it with step 16's packaging.
+  # the tokens, criterion 11). Its browser tests need reflux built, so they
+  # run in the package job, against the service it packages.
   ui:
     name: ${{ matrix.os }} / ui
     runs-on: ${{ matrix.os }}
@@ -180,3 +115,151 @@ jobs:
 
       - name: Tests
         run: pnpm test
+
+  # M14 step 16 (D16, criterion 12): the application's installers, Tauri's
+  # NSIS on Windows and its AppImage and .deb on Linux, with the service (the
+  # sidecar, built by gcc -prod) and the data root inside. Before them, the
+  # browser tests (e2e/app.test.ts) against that same service, both OSes
+  # (criterion 10); their screens are held on the owner's Windows machine,
+  # whose fonts' rendering they were taken on, so here they're only kept
+  # with the job. After them, each installer on a machine that has never had
+  # reflux, solving the reference flowsheet: Windows' installed silently on
+  # the runner, the installed service solving it and the installed
+  # application driven end to end (e2e/shell.test.ts: it opens and solves
+  # the file and survives its service killed); Linux's .deb installed on the
+  # runner and driven so too, then installed, and its AppImage unpacked, in
+  # a bare Ubuntu container, each one's service solving it, the two reports
+  # the same bytes.
+  package:
+    name: ${{ matrix.os }} / package
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-v
+
+      - name: Install gcc (Windows)
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          release: false
+          install: mingw-w64-ucrt-x86_64-gcc
+
+      - name: Put gcc on PATH (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: echo 'C:\msys64\ucrt64\bin' >> "$GITHUB_PATH"
+
+      # Tauri's prerequisites on Linux: WebKitGTK 4.1 and what its bundler
+      # needs to make an AppImage and a .deb.
+      - name: Tauri's libraries (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf file
+
+      # src-tauri/rust-toolchain.toml pins Rust (D18); rustup installs it.
+      - name: Rust
+        working-directory: ui/src-tauri
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ui/src-tauri -> target
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.11.1
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24.22.1
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: The service
+        run: node tools/sidecar.mjs -cc gcc -prod
+
+      - name: Browser tests
+        run: pnpm e2e
+
+      - name: Keep the browser tests' screens
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: screens-${{ runner.os }}
+          path: ui/e2e/out/
+          if-no-files-found: ignore
+
+      - name: Installers
+        run: pnpm tauri build
+
+      - name: Keep the installers
+        uses: actions/upload-artifact@v5
+        with:
+          name: installers-${{ runner.os }}
+          path: |
+            ui/src-tauri/target/release/bundle/nsis/*.exe
+            ui/src-tauri/target/release/bundle/appimage/*.AppImage
+            ui/src-tauri/target/release/bundle/deb/*.deb
+          if-no-files-found: error
+
+      - name: Install and run (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList '/S' -Wait
+          $dir = Join-Path $env:LOCALAPPDATA 'reflux'
+          foreach ($f in 'reflux-app.exe', 'reflux.exe', 'data\components', 'data\parameters', 'data\vendor\chemsep') {
+            if (-not (Test-Path (Join-Path $dir $f))) { Write-Error "not installed: $f"; exit 1 }
+          }
+          $env:REFLUX_DATA = Join-Path $dir 'data'
+          & (Join-Path $dir 'reflux.exe') solve ../testdata/flowsheets/reference.toml --json reference.json
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Remove-Item Env:REFLUX_DATA
+          $env:REFLUX_APP_EXE = Join-Path $dir 'reflux-app.exe'
+          node --test e2e/shell.test.ts
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      # The .deb installed on the runner and driven end to end, as Windows'
+      # is: tauri-driver over WebKitGTK's WebDriver, under a virtual display.
+      - name: Drive the installed application (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y -qq webkit2gtk-driver xvfb
+          cargo install tauri-driver --version 2.2.0 --locked
+          sudo apt-get install -y -qq ./src-tauri/target/release/bundle/deb/*.deb
+          REFLUX_APP_EXE=$(dpkg -L reflux | grep -m1 '/bin/reflux-app$') xvfb-run -a node --test e2e/shell.test.ts
+
+      - name: Install and run (Linux)
+        if: runner.os == 'Linux'
+        working-directory: .
+        run: |
+          docker run --rm -v "$PWD:/w:ro" -w /w ubuntu:26.04 bash -euo pipefail -c '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq
+            apt-get install -y -qq ./ui/src-tauri/target/release/bundle/deb/*.deb > /dev/null
+            bin=$(dpkg -L reflux | grep -m1 "/bin/reflux$")
+            data=$(dpkg -L reflux | grep -m1 "/data/components$")
+            REFLUX_DATA=${data%/components} "$bin" solve testdata/flowsheets/reference.toml --json /tmp/deb.json
+            cd /tmp
+            cp /w/ui/src-tauri/target/release/bundle/appimage/*.AppImage reflux.AppImage
+            ./reflux.AppImage --appimage-extract > /dev/null
+            data=$(find /tmp/squashfs-root -type d -path "*/data/components" | head -1)
+            cd /w
+            REFLUX_DATA=${data%/components} /tmp/squashfs-root/usr/bin/reflux solve testdata/flowsheets/reference.toml --json /tmp/appimage.json
+            cmp /tmp/deb.json /tmp/appimage.json
+            echo "the .deb and the AppImage solved the reference flowsheet alike"'

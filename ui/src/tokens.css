@@ -41,11 +41,16 @@
   --sections: 160px; /* the Simulation tab's list of its sections */
   --inspector: 288px; /* the inspector's width, at first */
   --results: 280px; /* the results' height, at first */
-  --palette: 40px; /* the diagram's palette */
+  --palette: 40px; /* the diagram's palette, its symbols alone */
+  --palette-wide: 168px; /* and by name */
   --field: 120px; /* an input's width */
+  --form: 368px; /* a form beside a unit on the diagram */
+  --form-wide: 400px; /* a column's */
+  --form-label: 160px; /* its fields' names */
   --overlay: 560px; /* Go to anything's and the commands' width */
   --page: 720px; /* the start page's and settings' measure */
   --pane-min: 120px; /* the least a pane is dragged to */
+  --document-min: 320px; /* the least the panes beside a document leave it, at any zoom */
   --splitter: 4px; /* the grip between panes */
 
   /* neutrals */
@@ -55,11 +60,15 @@
   --bg-sunken: #f9fafb; /* read-only fields */
   --rule: #d4d7dc; /* borders, separators */
   --rule-strong: #a8adb4; /* inputs' borders */
+  --push: #ebedf0; /* a form's action: raised from the fields, never their white box (step 15) */
+  --push-hover: #e3e6ea;
+  --push-active: #dcdfe4;
+  --push-edge: #7c838c; /* its lower edge, so it stands up off the page */
   --text: #16181b;
   --text-2: #4b5159; /* labels, units */
   --text-3: #5f656e; /* placeholders, disabled (with text, ≥ 4.5:1 on --bg) */
 
-  /* one accent: selection and focus, nothing else */
+  /* one accent: selection, focus and a form's default action, nothing else */
   --accent: #0b57d9;
   --accent-bg: #e5eeff; /* a selected row */
 
@@ -100,6 +109,10 @@
   --bg-sunken: #202328;
   --rule: #383c43;
   --rule-strong: #575d66;
+  --push: #2e3237;
+  --push-hover: #33373e;
+  --push-active: #26292e;
+  --push-edge: #0d0f12;
   --text: #e6e8eb;
   --text-2: #aeb4bc;
   --text-3: #9aa0a8;

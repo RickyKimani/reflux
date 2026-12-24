@@ -79,14 +79,19 @@
       <select aria-label="Property {i + 1}" bind:value={g.q}>
         {#each given as o (o.id)}<option value={o.id}>{o.label}</option>{/each}
       </select>
-      <input aria-label="Value {i + 1}" bind:value={g.value} onkeydown={(e) => e.key === 'Enter' && void calculate()} />
+      <input
+        autocomplete="off"
+        aria-label="Value {i + 1}"
+        bind:value={g.value}
+        onkeydown={(e) => e.key === 'Enter' && void calculate()}
+      />
     </div>
   {/each}
   <div class="field">
     <label><input type="radio" name="formulation" checked={!if97} onchange={() => (if97 = false)} /> IAPWS-95</label>
     <label><input type="radio" name="formulation" checked={if97} onchange={() => (if97 = true)} /> IF97</label>
     <span class="grow"></span>
-    <button class="primary" disabled={busy || app.serviceState !== 'ready'} onclick={() => void calculate()}>
+    <button class="push default" disabled={busy || app.serviceState !== 'ready'} onclick={() => void calculate()}>
       Calculate
     </button>
   </div>
@@ -138,11 +143,6 @@
   }
   .grow {
     flex: 1;
-  }
-  .primary {
-    padding: 0 var(--s3);
-    border-color: var(--rule-strong);
-    background: var(--bg);
   }
   .bad {
     color: var(--error);

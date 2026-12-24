@@ -46,12 +46,17 @@
   /** A change refused, with the ways on to offer (never taken unasked). */
   let refusal = $state<string | null>(null);
   let offers = $state<{ label: string; ops: Operation[] }[]>([]);
-  let busy = $state(false);
+  let running = $state(false);
+  // The text's version the values were read from: an edit is built from
+  // values that are the text's as it is, so the form waits for them after
+  // each change, as Reactions does.
+  let readAt = $state(-1);
+  const busy = $derived(running || readAt < doc.version);
   let cell = $state<{ i: number; j: number } | null>(null);
   let draft = $state<Record<string, string>>({});
 
   $effect(() => {
-    void doc.version;
+    const version = doc.version;
     const uri = doc.uri;
     if (app.serviceState !== 'ready') return;
     const t = setTimeout(() => {
@@ -61,7 +66,8 @@
           values = r.values;
           stale = r.stale;
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => (readAt = Math.max(readAt, version)));
       app.service
         .request<typeof report>('reflux/model', { textDocument: { uri } })
         .result.then((r) => {
@@ -91,11 +97,11 @@
   const matrix = $derived(pairMatrix(names, pairs));
 
   async function run(ops: Operation[], ways: { label: string; ops: Operation[] }[] = []) {
-    busy = true;
+    running = true;
     refusal = null;
     offers = [];
     const r = await app.editText(doc.uri, ops);
-    busy = false;
+    running = false;
     if (!r.ok) {
       refusal = r.why;
       offers = missingPairs(r.why) ? ways : [];
@@ -209,13 +215,20 @@
         {n} <span class="secondary">[model.{n}]</span>
       </button>
     {/each}
-    <button class="add" disabled={busy || !values} onclick={() => void addModel()}>Add a model for some units…</button>
+    <button class="push add" disabled={busy || !values} onclick={() => void addModel()}>
+      Add a model for some units…
+    </button>
   </nav>
   <div class="form" aria-busy={busy}>
     {#if refusal}<div class="refusal" role="alert">
-        <span>{refusal}</span>{#each offers as o (o.label)}<button disabled={busy} onclick={() => void run(o.ops)}>
+        <span>{refusal}</span>{#each offers as o (o.label)}<button
+            class="push"
+            disabled={busy}
+            onclick={() => void run(o.ops)}
+          >
             {o.label}
           </button>{/each}<button
+          class="push"
           onclick={() => {
             refusal = null;
             offers = [];
@@ -433,6 +446,7 @@
               <label>
                 {k}
                 <input
+                  autocomplete="off"
                   class="mono"
                   bind:value={draft[k]}
                   spellcheck="false"
@@ -440,11 +454,11 @@
                 />
               </label>
             {/each}
-            <button class="primary" disabled={busy} onclick={() => void savePair(false)}>Set by hand</button>
-            <button disabled={busy || !matrix[cell.i]?.[cell.j]?.own} onclick={() => void savePair(true)}>
+            <button class="push default" disabled={busy} onclick={() => void savePair(false)}>Set by hand</button>
+            <button class="push" disabled={busy || !matrix[cell.i]?.[cell.j]?.own} onclick={() => void savePair(true)}>
               Use the bank’s
             </button>
-            <button onclick={() => (cell = null)}>Cancel</button>
+            <button class="push" onclick={() => (cell = null)}>Cancel</button>
           </div>
         {/if}
       {/if}
@@ -474,7 +488,7 @@
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
-  .models button {
+  .models button:not(.push) {
     justify-content: flex-start;
     height: var(--row);
     padding: 0 var(--s2);
@@ -485,8 +499,7 @@
     background: var(--accent-bg);
   }
   .models .add {
-    color: var(--accent);
-    margin-top: var(--s1);
+    margin: var(--s2);
   }
   .form {
     flex: 1;
@@ -632,15 +645,6 @@
     width: calc(1.5 * var(--field));
     height: var(--row);
   }
-  .pair button {
-    border-color: var(--rule-strong);
-    background: var(--bg);
-    padding: 0 var(--s2);
-  }
-  .pair button.primary {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
   .refusal {
     display: flex;
     align-items: center;
@@ -653,11 +657,6 @@
   }
   .refusal span {
     flex: 1;
-  }
-  .refusal button {
-    border-color: var(--rule-strong);
-    background: var(--bg);
-    padding: 0 var(--s2);
   }
   .stale {
     color: var(--warn);

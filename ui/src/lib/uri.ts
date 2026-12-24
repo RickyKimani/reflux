@@ -24,6 +24,11 @@ export function baseName(path: string): string {
   return path.split(/[\\/]/).pop() ?? path;
 }
 
+/** The name a document's URI goes by: its file's, or an unsaved one's. */
+export function nameOf(uri: string): string {
+  return baseName(pathOf(uri, false) ?? uri.replace(/^\w+:/, ''));
+}
+
 /** A URI for a document with no file yet. */
 export function untitledUri(n: number): string {
   return `untitled:flowsheet-${n}.toml`;

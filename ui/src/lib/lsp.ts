@@ -17,7 +17,15 @@ export interface Diagnostic {
   code?: string;
   source?: string;
   message: string;
+  /** What a finding still to do is of: the unit, its setting, and the ones any of which would do. */
+  data?: { unit: string; key: string; one_of: string[] };
 }
+
+/**
+ * A finding that's still to do, not wrong: a port with no stream yet, a feed
+ * no unit takes, no unit or component yet (docs/service.md's "unfinished").
+ */
+export const isUnfinished = (d: Diagnostic): boolean => d.code === 'unfinished';
 
 export interface DocumentSymbol {
   name: string;

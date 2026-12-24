@@ -36,10 +36,10 @@
 <div class="run">
   <div class="head" role="toolbar" aria-label={runTitle(kind, name)}>
     {#if running}
-      <button class="primary" onclick={() => app.stop()}>Stop</button>
+      <button class="push default" onclick={() => app.stop()}>Stop</button>
     {:else}
       <button
-        class="primary"
+        class="push default"
         title="Run (Ctrl+F5)"
         disabled={!!app.run || app.serviceState !== 'ready' || !row || row.state === 'error'}
         onclick={() => void app.runNamed(kind, uri, name)}
@@ -112,11 +112,6 @@
     padding: 0 var(--s2);
     border-bottom: var(--line) solid var(--rule);
     background: var(--bg-chrome);
-  }
-  .primary {
-    padding: 0 var(--s3);
-    border-color: var(--rule-strong);
-    background: var(--bg);
   }
   .status {
     display: flex;

@@ -333,3 +333,31 @@ teqp has no flash: its call is `get_fugacity_coefficients` at reflux's vapour vo
 Each program solved the same problems: FeOS's vapour fractions differ from reflux's by at most PR 2.7e-05, PC-SAFT 2.9e-10 (its PR's Ωa and Ωb are its own), DWSIM's by PR 3.5e-05, LKP 0.0034, PC-SAFT 0.0062 (its own constants and kᵢⱼ, M3 and M12 step 16). The envelopes aren't the same work: FeOS's two lines stop short of the critical point (its cricondentherm, a sample, within 0.001 K of reflux's on PC-SAFT; its cricondenbar 1 MPa low), and DWSIM's steps T and P by flashes from 1 atm, its PR dew line running away past the cricondentherm (23.3 K high), its LKP lines ending at points off the envelope, and its PC-SAFT package refusing (it can't give P from T and V).
 
 Criterion 12's target holds: each of reflux's PT flashes is faster than DWSIM's same package's. FeOS's PC-SAFT flash is faster than reflux's, 6.9 times: reflux's PC-SAFT flash takes 17 times its PR flash on the same states, where F itself costs 12 times PR's.
+
+## M14 the application: opening and solving, beside DWSIM
+
+M14 step 17, exit criterion 13: reflux's application (`ui/src-tauri/target/release/reflux-app.exe`, WebView2 159.0.0.0) and DWSIM 9.0.5's Classic UI on the reference flowsheet, on AMD Ryzen 5 PRO 3500U w/ Radeon Vega Mobile Gfx, Windows 11 Pro 10.0.26300; reflux's timed by `ui/e2e/speed.test.ts` on 2026-12-23, DWSIM's by hand on 2026-12-23 (`tools/watch_dwsim.ps1`, its windows' titles every 10 ms). Each is the median of three starts after one not counted (each the first since a build or a boot). DWSIM was started with the file on its command line; reflux takes no file there, so its start is to its start page and its open is apart.
+
+| | reflux | DWSIM | DWSIM over reflux |
+|---|---|---|---|
+| Start to its window | 1.78 s | 4.07 s | 2.3× |
+| Start to ready: its service answering, DWSIM settled with the file | 1.44 s | 11.7 s | 8.1× |
+| Open the file to its flowsheet drawn and checked | 276 ms | 4.17 s | 15× |
+| Open the file to settled | — | 5.61 s | — |
+| The first solve | 146 ms | 1.25 s | 8.6× |
+| A solve again | 75.1 ms | 124 ms | 1.6× |
+
+reflux's solve is its round trip from the application to the service and back, a new outlet temperature each time; DWSIM's is the time in its Messages panel, its flowsheet solved again from its last answer.
+
+Criterion 13's numbers against step 0's targets, each to the end of the main thread's work on the frame that draws it:
+
+| | target | reflux |
+|---|---|---|
+| Start to window | under 2 s | 1.78 s |
+| Open to colours and errors: the reference flowsheet to its diagram drawn and its diagnostics heard | under 300 ms | 276 ms |
+| The same, 1050 units (122 kB) | — | 4.33 s |
+| A keystroke to its diagnostics, 1050 units | under 150 ms | 135 ms, at most 248 ms |
+| Solve to table, beyond the solve | under 100 ms | 19.8 ms, at most 38.0 ms |
+| The diagram of 105 units panned, frames a second | 60 | 56.7, the longest frame 18.3 ms |
+| The diagram of 105 units zoomed, frames a second | 60 | 55.6, the longest frame 36.0 ms |
+| The diagram of 105 units a unit moved, frames a second | 60 | 56.1, the longest frame 18.4 ms |

@@ -1,10 +1,10 @@
 <script lang="ts">
-  // Settings: the theme, the unit set and the figures shown. Each is kept
-  // between sessions and shared by every window.
+  // Settings: the application's own, the theme, its size and the figures shown, each
+  // kept between sessions and shared by every window. Each control has one
+  // home (the owner's notes of 2026-12-23): the unit set is the simulation's,
+  // in its Units of measure, and Auto-solve the toolbar's, beside Solve.
   import type { App } from '../app.svelte';
-  import { figuresRange } from '../lib/settings';
-  import type { UnitSet } from '../lib/service';
-  import { allSets } from '../lib/units';
+  import { figuresRange, themes, zoomLevels, type Theme } from '../lib/settings';
   import { formatNumber } from '../lib/format';
   let { app }: { app: App } = $props();
   const sample = [101325, 0.0123456, -87666.0985, 3.41e-12];
@@ -17,26 +17,27 @@
     <select
       id="s-theme"
       value={app.settings.theme}
-      onchange={(e) => app.setTheme((e.currentTarget as HTMLSelectElement).value as 'light' | 'dark')}
+      onchange={(e) => app.setTheme((e.currentTarget as HTMLSelectElement).value as Theme)}
     >
-      <option value="light">Light</option><option value="dark">Dark</option>
+      {#each themes as t (t.id)}<option value={t.id}>{t.label}</option>{/each}
+    </select>
+  </div>
+  <div class="field">
+    <label for="s-zoom">Zoom</label>
+    <select
+      id="s-zoom"
+      value={app.settings.zoom}
+      title="Ctrl+Plus and Ctrl+Minus change it, Ctrl+0 resets it"
+      onchange={(e) => app.setZoom(Number((e.currentTarget as HTMLSelectElement).value))}
+    >
+      {#each zoomLevels as z (z)}<option value={z}>{Math.round(z * 100)}%</option>{/each}
     </select>
   </div>
   <div class="label">Numbers</div>
   <div class="field">
-    <label for="s-units">Unit set</label>
-    <select
-      id="s-units"
-      value={app.settings.units}
-      disabled={app.serviceState !== 'ready'}
-      onchange={(e) => void app.setUnits((e.currentTarget as HTMLSelectElement).value as UnitSet)}
-    >
-      {#each allSets(app.settings.unitSets) as s (s.name)}<option value={s.name}>{s.label}</option>{/each}
-    </select>
-  </div>
-  <div class="field">
     <label for="s-figures">Significant figures</label>
     <input
+      autocomplete="off"
       id="s-figures"
       type="number"
       min={figuresRange[0]}
@@ -50,19 +51,6 @@
     <span class="samples">
       {#each sample as x (x)}<span>{formatNumber(x, app.settings.figures)}</span>{/each}
     </span>
-  </div>
-  <div class="label">Solving</div>
-  <div class="field">
-    <label for="s-auto">Auto-solve after each edit</label>
-    <input
-      id="s-auto"
-      type="checkbox"
-      checked={app.settings.autoSolve}
-      onchange={(e) => {
-        app.settings.autoSolve = (e.currentTarget as HTMLInputElement).checked;
-        app.save();
-      }}
-    />
   </div>
 </div>
 

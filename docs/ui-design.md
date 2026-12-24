@@ -122,7 +122,8 @@ is:
 - **No thousands separators** inside a value: they're read as decimal
   commas in half the world. Large values go to a×10ⁿ.
 - **Units by the session's unit set** (D12), converted by the service. The
-  unit set is always on screen (toolbar and status bar).
+  set is chosen in one place, the Simulation tab's Units of measure (the
+  owner's notes, 2026-12-23); every column and field says its unit.
 - **A number with no value** is an em dash (—), with why on hover, never
   0 or NaN.
 
@@ -145,7 +146,10 @@ is:
 ## Colour
 
 Neutral greys on white, one accent, and colours that mean something. Both
-themes are the same tokens with other values; light is the default.
+themes are the same tokens with other values; light is the default. The
+theme is the application's, chosen in Settings from a list (`settings.ts`'s
+`themes`), so another, a high-contrast one, is an entry there with its
+tokens and its editor theme (the owner's notes, 2026-12-23).
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
@@ -153,13 +157,14 @@ themes are the same tokens with other values; light is the default.
 | `--bg-chrome` | #f4f5f7 | #24272c | panel frames, toolbars, headers |
 | `--text` | #16181b | #e6e8eb | text |
 | `--text-2` | #4b5159 | #aeb4bc | labels, units, secondary text |
-| `--accent` | #0b57d9 | #78a9ff | selection and focus, nothing else |
+| `--accent` | #0b57d9 | #78a9ff | selection, focus and a form's default action's edge and word (step 15), nothing else |
 | `--ok` | #17722f | #57c27a | solved, converged, complete |
 | `--warn` | #8a6100 | #e3b341 | a warning, a missing parameter |
 | `--error` | #c62828 | #ff7b72 | failed, an error |
 | `--vapour` | #b54708 | #f08c4a | the vapour phase |
 | `--liquid` | #0e6e78 | #4cc3cf | the liquid phase |
 | `--liquid2` | #6d3fc4 | #b49af0 | the second liquid |
+| `--push` | #ebedf0 | #2e3237 | a form's action, its ground (step 15); `--push-hover` #e3e6ea / #33373e, `--push-active` #dcdfe4 / #26292e, its lower edge `--push-edge` #7c838c / #0d0f12 |
 
 - **The editor's colours** (step 8): five more tokens, each a kind of
   token the service names (semantic tokens, `service/language.v`), never a
@@ -174,8 +179,9 @@ themes are the same tokens with other values; light is the default.
   italic, an input underlined. The editor's scrollbars are always shown,
   not faded in, so the screen is the same at every moment.
 - **Every text colour is at least 4.5:1** against every background it's
-  drawn on, both themes (step 0's `contrast.mjs`; a test in step 15). The
-  lowest is the vapour colour on a hovered row, 4.59:1.
+  drawn on, both themes (step 0's `contrast.mjs`; `ui/test/contrast.test.ts`
+  since step 15, 156 pairs). The lowest is the vapour colour on a hovered
+  row, 4.59:1; on a push button, the accent pressed in light, 4.65:1.
 - **Phases are the same colour everywhere:** the stream table's swatches,
   plots' curves, the diagram's stream tags. A two-phase stream is shown
   half and half.
@@ -192,9 +198,9 @@ are open together.
   reactions, keys, plots and commands by name.
 - **The toolbar, what applies everywhere:** open, save; undo, redo;
   Solve, Stop, and **Auto-solve**; the **basis chip** (Peng–Robinson ·
-  5 components, which opens the Simulation tab); the unit set, its list
-  ending in *New unit set…*, which begins one from the set shown and
-  opens it (the owner's notes, 2026-12-21).
+  5 components, which opens the Simulation tab, the unit set among it).
+  The unit set's list here (the owner's notes, 2026-12-21) went with the
+  notes of 2026-12-23: one home for each control.
 - **Left, the model tree** (232 px), in two sections, each row with its
   state (below):
   - *Flowsheet:* Diagram, Feeds, Units, Streams, Specifications;
@@ -219,29 +225,51 @@ are open together.
   - *Tools › Steam table:* water at two of T, P, h, s, x and ρ, each typed
     with its unit, by IAPWS-95 or IF97, as `reflux water` gives it. A document has its own
   toolbar: the diagram's holds the grid, snap, align (six), distribute
-  (two), flip (two), Lay out and zoom (out, the percentage, in, fit), each
+  (two), flip (two), Lay out (Ctrl+Shift+L) and zoom (out, the
+  percentage, in, fit), each
   button a command of the Flowsheet or View menu with its key in its
   title; on a narrow document it wraps to a second row.
   - *A flowsheet with a unit opens in its diagram* (the owner's word,
     2026-12-22); one with none, or a file of reactions alone, in its text.
     Ctrl+E switches; each tab keeps the view it was left in.
-- **The diagram's palette** on its left edge, 40 px: every unit type's
-  symbol in groups (mixing and splitting; heat transfer; pressure change;
-  separation; reactors; columns; your own), named on hover. Drag one onto
-  a stream, or click it (it stays outlined) and then click the stream; Esc
-  or another button puts it back. While it's carried, its symbol follows
-  the pointer, faint off a stream, and the stream it would take is drawn
-  in the accent. It goes in on that stream, which becomes its inlet, so
-  the file still loads (D5); let go elsewhere, nothing is added and a note
-  says why. By pointer events, not the browser's drag and drop, which
-  Tauri's window keeps for file drops on Windows. Seven types go in so
-  (mixer, heater, valve, pump, compressor, expander, flash drum); the
-  other twelve need a specification of their own to load, so they're
-  drawn in a disabled button's colour, their hover and a click saying so
-  (added in the text for now).
-- **Right, the inspector** (288 px): the selection's specification
-  (editable), connections, results (read-only, on a sunken ground), and
-  "Open" for its full editor.
+- **The diagram's palette** on its left edge, 168 px (the owner's review,
+  2026-12-23: symbols alone were hard for someone new): a field to find a
+  unit by its name or what it's called elsewhere (cooler, turbine,
+  throttle), then the feed's tag and all nineteen types, each its symbol
+  and its name, under their groups (mixing and splitting; heat transfer;
+  pressure change; separation; reactors; columns; your own). « folds it to
+  the 40 px strip of symbols, named on hover, and is kept. Drag one onto a
+  stream, or click it (it stays outlined) and then click where it goes;
+  Esc or another button puts it back. While it's carried, its symbol
+  follows the pointer, and the stream it would take is drawn in the
+  accent: it goes in on that stream, which becomes its inlet. Anywhere
+  else it goes in with its ports open (D5). By pointer events, not the
+  browser's drag and drop, which Tauri's window keeps for file drops on
+  Windows.
+- **A block's form** beside it (the owner's review, 2026-12-23), 368 px, a
+  column's 400: at every click on it, new or not, on the diagram, not in a
+  pane, so what's being set is beside what it sets. Its heading is the
+  unit's name and type; it's dragged by it. *Connections*, then *Settings*,
+  a row each: the label left, the field, its unit's list, and at the end a
+  hollow ring where it's still needed (the foot says what the ring
+  means). Where any one of several keys will do, the row's label is the
+  list of them, so one row asks one thing. Optional parts are folded, open
+  if the file has any. Every field is written as it's left, one edit and
+  one undo: no Apply, since nothing is held back. A feed's alone has one
+  (Add feed, Apply): its numbers mean nothing apart. A refusal is said
+  under its field, the file as it was. Never a number of reflux's own in a
+  field: a default is said in the empty field, greyed ("lowest inlet"). It
+  goes where it covers neither its block nor, if it can, the streams, and
+  is never wider than the canvas.
+- **Right, the results** (288 px), there once there's a solve: the
+  selection's heat or work in words that carry its direction ("Heat
+  removed 696330 W", "Power produced"), its streams in and out side by
+  side, a stream's composition, an exchanger's or a shortcut column's own
+  numbers, then *Energy of the flowsheet*, every heat and work, a click
+  selecting its unit. Three streams or more take the symbols (T, P, F, H)
+  for the names, so a drum's fit without scrolling. In the Simulation tab
+  it's the details of the compound or model selected. Nothing is edited
+  here: one place for each setting.
 - **Bottom, results** (tabs): Streams (a quantity a row, the streams
   across; groups chosen by toggles and kept between sessions: State,
   Molar flows, Mass flows, Mole fractions, Mass fractions, and each phase
@@ -251,29 +279,40 @@ are open together.
   spreadsheet; Export CSV…, `reflux solve --csv`'s file byte for byte),
   Messages (with F8 and Shift+F8), Convergence (each block that iterated,
   its units named, a pass a row and a column for each tear and spec by
-  name, the largest last), Plots (this flowsheet's plots, and a small preview
-  of the selection's own: a column's or a PFR's profile; open one to read
-  it). Hidden and brought back by Ctrl+J (as in VS Code) or the double
+  name, the largest last), Plots (the plots asked for by *New plot…*, none
+  until then, each with a cross to take it off, and a small preview of one
+  chosen). *New plot* lists every kind with what it's of, or what it needs
+  before it can be made ("needs a heat exchanger"). Hidden and brought back by Ctrl+J (as in VS Code) or the double
   chevron at its tabs' right; hidden, the status bar has "Results" to
   bring it back. Its height and whether it shows are kept.
 - **Status bar:** the state and its time (Solved in 21 ms), the solver
-  and its passes, the balance, the unit set, the theme; while a run is
-  under way, what runs and how far ("Running temperature, 12 of 50
-  points…", "Solving, pass 3…"), a bar where the points are counted, and
-  Stop.
+  and its passes, the balance, the basis; while a run is under way, what
+  runs and how far ("Running temperature, 12 of 50 points…", "Solving,
+  pass 3…"), a bar where the points are counted, and Stop. It reports and
+  sets nothing (the owner's notes, 2026-12-23): the theme is Settings', the
+  unit set the Simulation tab's, Auto-solve the toolbar's. Its buttons only
+  show something: Results, there while the results pane is hidden, and Not
+  finished, there while something is still to do, which opens Messages.
 
 ## Navigation
 
 - **States in the tree,** from the service's diagnostics and the last
-  solve: complete (no mark), incomplete (a hollow mark and the word on
-  hover: what's missing), warning, error, unsolved, failed. A section
+  solve: complete (no mark), not finished (a hollow mark, what's still to
+  do on hover: no unit or component yet, a setting not given, an open port,
+  a feed no unit takes; never an error's colour), warning, error, unsolved,
+  failed. A section
   shows the worst state of what it holds, so a problem is visible from
   the top.
 - **F8 goes to the next problem,** Shift+F8 the previous, whatever has the
   focus: the diagram selects the unit, a form its field, the text its
-  line.
+  line. A thing still to do, clicked in Messages ("Give expander1 its
+  efficiency."), opens the unit's form at that field.
 - **Selection is one:** select a unit in the tree, the diagram, the text
-  or a message, and the others follow.
+  or a message, and the others follow; a product or a feed's tag is its
+  stream's row, and the empty canvas clicked clears it.
+- **Zoom is the interface's:** Ctrl+Plus, Ctrl+Minus and Ctrl+0, from 67%
+  to 200%, kept between sessions; the diagram's own is the wheel's and its
+  buttons', and Home fits it.
 - **Go to anything** (Ctrl+P) and **Commands** (Ctrl+Shift+P), each
   command with its shortcut, so nothing is reachable only by mouse.
 - **Breadcrumbs** above a form: `reference.toml › Units › drum ›
@@ -376,15 +415,15 @@ reaction can be a PFR's kinetics and an equilibrium reactor's at once.
 ### Units of measure
 
 The unit sets (SI; SI with bar, °C and kmol/h; field units; your own) as a
-table of quantity and unit, the current one in the toolbar. A unit set
+table of quantity and unit, the one shown pressed in its column's header,
+the one place a set is chosen (the owner's notes, 2026-12-23). A unit set
 changes what's shown, never the file. *Step 8:* a set of your own is a
 column of its own, begun as a copy of the set shown ("New unit set from the
 one shown"), its name typed in its header (a name of reflux's, or one
 taken, refused with why), each quantity's unit chosen from the service's
 list for it (quantity's common units that show a difference too, so no
 gauge pressure), and removed with Remove, SI shown in its place. Your sets
-are kept with the settings, in every window. The toolbar's unit list ends
-in *New unit set…*, the same, found where a set is chosen.
+are kept with the settings, in every window.
 
 ### A new flowsheet
 
@@ -404,6 +443,25 @@ modal wizard. The diagram is next, empty, with its palette.
 - **Buttons:** 24 px high; a 16 px icon, or icon and word for the main
   actions (Solve). A toggle shows its state by a sunken ground and a rule.
   No filled colour buttons but Solve's green icon.
+- **A form's actions** (step 15, the owner's note of 2026-12-22: Explain
+  looked like one more field): a push button, `--push`'s grey ground over
+  a darker lower edge (`--push-edge`), a `--rule-strong` border, its word
+  centred in 600, so it stands up where a field is a white inset box with
+  its value at the right. Pressed, its ground darkens and the edge goes.
+  The form's default action (Apply, Explain, Calculate, Run) has the
+  accent's border and word; no ground is ever the accent. The toolbars'
+  and lists' buttons stay bare.
+- **A check's verdict with numbers:** a mark and its word ("Balanced"),
+  then the numbers as a grid of name, value and unit, the name and unit in
+  `--text-2`, the value in `--text`, never a status colour run into one
+  line.
+- **Menus by the right button** (the owner's review, 2026-12-23): on a
+  unit, a feed, a product, a stream and the empty drawing, each its own
+  commands and no other's, headed by the name and type of what it's of, so
+  a click that missed is seen. 22 px rows, the key at the right, a rule
+  between kinds, the one that removes last. By keyboard, Shift+F10 or the
+  menu key; the arrows, Enter, Esc. No menu of the web view's but cut, copy
+  and paste in a field.
 - **Inputs:** 22 px, a 1 px `--rule-strong` border, the value
   right-aligned, the unit after the field in `--text-2`. Read-only values
   have no border and a `--bg-sunken` ground.
@@ -417,7 +475,7 @@ modal wizard. The diagram is next, empty, with its palette.
   `--accent-bg` with a 2 px accent bar on its left; section headings in
   11 px upper case.
 - **State marks:** 8 px: a filled dot (solved, complete), a hollow ring
-  (incomplete, unsolved), a triangle (warning), a square (error or
+  (not finished, unsolved), a triangle (warning), a square (error or
   failed), a dash (a note), each in its colour and with its word beside
   it or on hover.
 - **Section labels** in forms: 11 px, 600, upper case, spaced.
@@ -463,7 +521,10 @@ modal wizard. The diagram is next, empty, with its palette.
   the service is loading behind a long solve. The diagram is marked busy
   meanwhile, and a note says so after 10 s.
 - **Ports:** a small circle on each port of the unit under the pointer or
-  selected; drag from one to another to connect them.
+  selected; drag from one to another to connect them. An open port (no
+  stream yet, file format 9) is always shown, a ring in the drawing's ink:
+  it's still to do, not wrong (the owner's review of 2026-12-23). Its hover
+  says which way to drag it.
 - **Selection:** a dashed accent rectangle 6 px outside the symbol.
 - **State:** a unit's state as the tree marks it, a small mark at its
   top right corner in the state's colour (a dot solved, a ring unsolved,

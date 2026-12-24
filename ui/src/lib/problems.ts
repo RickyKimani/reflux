@@ -2,9 +2,9 @@
 // documents, from their diagnostics and their last solves, in the files'
 // order, and the next or previous one from where one is.
 
-import type { Diagnostic } from './lsp';
+import { isUnfinished, type Diagnostic } from './lsp';
 
-export type Severity = 'error' | 'warning' | 'info';
+export type Severity = 'error' | 'warning' | 'unfinished' | 'info';
 
 export interface Problem {
   uri: string;
@@ -15,20 +15,35 @@ export interface Problem {
   character: number;
   /** The unit it's about, or ''. */
   unit: string;
+  /** The unit's setting still to give, for its form to go to. */
+  key?: string;
   source: 'file' | 'solve' | 'service';
 }
 
 const severityOf = (d: Diagnostic): Severity =>
-  d.severity === 2 ? 'warning' : d.severity === 3 || d.severity === 4 ? 'info' : 'error';
+  isUnfinished(d)
+    ? 'unfinished'
+    : d.severity === 2
+      ? 'warning'
+      : d.severity === 3 || d.severity === 4
+        ? 'info'
+        : 'error';
 
-export function fromDiagnostics(uri: string, ds: readonly Diagnostic[], unitAt: (line: number) => string): Problem[] {
+/** A document's findings; one still to do in a unit says what to do, by `toDo`, in place of the file's words. */
+export function fromDiagnostics(
+  uri: string,
+  ds: readonly Diagnostic[],
+  unitAt: (line: number) => string,
+  toDo: (lack: NonNullable<Diagnostic['data']>, message: string) => string = (_, m) => m,
+): Problem[] {
   return ds.map((d) => ({
     uri,
     severity: severityOf(d),
-    message: d.message,
+    message: d.data ? toDo(d.data, d.message) : d.message,
     line: d.range.start.line,
     character: d.range.start.character,
-    unit: unitAt(d.range.start.line),
+    unit: d.data?.unit || unitAt(d.range.start.line),
+    ...(d.data ? { key: d.data.key } : {}),
     source: 'file',
   }));
 }

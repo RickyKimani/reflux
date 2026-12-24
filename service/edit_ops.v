@@ -458,12 +458,13 @@ fn (mut s Server) op_set(mut e Editing, op json2.Any) ! {
 }
 
 // connect: unit, port, stream, and index for a port written as a list (in
-// = ["a", "b"]), its place there.
+// = ["a", "b"]), its place there. A stream of "" opens the port (format 9:
+// M14, the owner's notes of 2026-12-23).
 fn (mut s Server) op_connect(mut e Editing, op json2.Any) ! {
 	unit := need_string(op, '', 'unit') or { return refuse(err.msg()) }
 	port := need_string(op, '', 'port') or { return refuse(err.msg()) }
 	stream := need_string(op, '', 'stream') or { return refuse(err.msg()) }
-	why := name_problem(stream)
+	why := if stream == '' { '' } else { name_problem(stream) }
 	if why != '' {
 		return refuse(why)
 	}
@@ -477,6 +478,18 @@ fn (mut s Server) op_connect(mut e Editing, op json2.Any) ! {
 		n := as_int(x) or { return refuse('index is a whole number') }
 		parts << Part{
 			index: n
+		}
+	}
+	// A splitter's outlet with a flow of its own (M7's D18) is named by its
+	// stream there: the flow stays the outlet's, whatever stream it makes.
+	if was := value_span(spans, path_text(parts)) {
+		old := e.text[was.start..was.end].trim('"\'')
+		for sp in spans {
+			if sp.kind == .entry && sp.path == 'unit.${unit}.flows.${old}' {
+				k := sp.keys.last()
+				e.change([TextEdit{k.start, k.end, toml_key(stream)}])
+				break
+			}
 		}
 	}
 	e.set_text(parts, toml_string(stream))!
@@ -507,7 +520,7 @@ fn (mut s Server) op_draw(mut e Editing, op json2.Any, kind string) ! {
 			return refuse("there's no stream ${stream}")
 		}
 	}
-	e.to_format_9()!
+	e.to_format_9('for [diagram]')!
 	table := if unit != '' {
 		names_parts('diagram', 'unit', unit)
 	} else {
@@ -568,14 +581,14 @@ fn (mut s Server) op_draw(mut e Editing, op json2.Any, kind string) ! {
 }
 
 // to_format_9 moves an older file's format to 9, which reads every older
-// format's tables as it did (D6).
-fn (mut e Editing) to_format_9() ! {
+// format's tables as it did (D6). what is what it's moved for, for the note.
+fn (mut e Editing) to_format_9(what string) ! {
 	spans := scan(e.text) or { return refuse("the file doesn't scan") }
 	sp := value_span(spans, 'format') or { return refuse('the file has no format') }
 	old := e.text[sp.start..sp.end]
 	if sp.value == .number && old.int() < 9 {
 		e.change([TextEdit{sp.start, sp.end, '9'}])
-		e.notes << 'format ${old} moved to 9, for [diagram]'
+		e.notes << 'format ${old} moved to 9, ${what}'
 	}
 }
 

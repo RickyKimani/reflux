@@ -20,11 +20,14 @@ describe('problems', () => {
     };
     const w = { ...d, severity: 2, message: 'w' };
     const i = { ...d, severity: 3, message: 'i' };
-    const ps = fromDiagnostics('a', [d, w, i], (line) => (line === 28 ? 'cooler' : ''));
+    // Still to do, not a note of the same severity (docs/service.md).
+    const u = { ...i, code: 'unfinished', message: 'port in is open' };
+    const ps = fromDiagnostics('a', [d, w, i, u], (line) => (line === 28 ? 'cooler' : ''));
     expect(ps.map((x) => [x.severity, x.unit, x.line, x.character])).toEqual([
       ['error', 'cooler', 28, 11],
       ['warning', 'cooler', 28, 11],
       ['info', 'cooler', 28, 11],
+      ['unfinished', 'cooler', 28, 11],
     ]);
   });
   it("come from a report: its error at its line or its unit's, and each warning", () => {
@@ -104,6 +107,25 @@ describe('F8', () => {
       () => 3,
     );
     expect(s.map((x) => `${x.severity} ${x.source}`)).toEqual(['error solve', 'warning solve']);
+  });
+  it('still to do in a unit says what to do, whose it is and where its form goes', () => {
+    const range = { start: { line: 8, character: 2 }, end: { line: 8, character: 9 } };
+    const data = { unit: 'x1', key: 'efficiency', one_of: [] };
+    const [todo, plain] = fromDiagnostics(
+      'u',
+      [
+        { range, severity: 3, message: 'needs efficiency', data },
+        { range, severity: 1, message: 'wrong' },
+      ],
+      () => 'of the line',
+      (l, m) => `${l.unit} ${l.key}: ${m}`,
+    );
+    expect(todo).toMatchObject({ message: 'x1 efficiency: needs efficiency', unit: 'x1', key: 'efficiency', line: 8 });
+    expect(plain).toMatchObject({ message: 'wrong', unit: 'of the line', severity: 'error' });
+    expect(plain).not.toHaveProperty('key');
+    // Without words for it, the file's; without a unit's name, the line's.
+    const [bare] = fromDiagnostics('u', [{ range, severity: 3, message: 'm', data: { ...data, unit: '' } }], () => 'l');
+    expect(bare).toMatchObject({ message: 'm', unit: 'l' });
   });
   it('sort on a line by character, and keep the order of equals', () => {
     const at = (c: number, m: string): Problem => ({ ...p('a', 1, m), character: c });

@@ -3,8 +3,9 @@
 // and each row's state from its diagnostics and the last solve. A section
 // shows the worst state of what it holds, so a problem shows from the top.
 
-import { contains, type Diagnostic, type DocumentSymbol } from './lsp';
-import { plotList, plotName, plotTitle, type PlotKind } from './plots';
+import { contains, isUnfinished, type Diagnostic, type DocumentSymbol } from './lsp';
+import { plotRef, plotTitle, type PlotKind } from './plots';
+import { toDo } from './unitform';
 
 export type State = 'complete' | 'solved' | 'unsolved' | 'incomplete' | 'warning' | 'error' | 'failed';
 
@@ -24,6 +25,9 @@ export function worst(states: readonly State[]): State {
   for (const s of states) if (rank[s] > rank[w]) w = s;
   return w;
 }
+
+/** Findings' state: an error, or all of them still to do; complete for none. */
+const stateOf = (ds: readonly Diagnostic[]): State => worst(ds.map((d) => (isUnfinished(d) ? 'incomplete' : 'error')));
 
 /** Where a row leads: a line of the text, a document of its own, or a run's document (its table at `line`). */
 export type Target =
@@ -65,18 +69,40 @@ interface Table {
   sym: DocumentSymbol;
 }
 
-/** The top key of the table header at a symbol's first line: [unit.cooler] is unit. */
-export function topKey(text: string, line: number): string {
-  const l = text.split('\n')[line] ?? '';
+/** The top key of a table header's line: [unit.cooler] is unit. */
+function headerKey(l: string): string {
   const m = /^\s*\[\[?\s*("([^"]*)"|'([^']*)'|[A-Za-z0-9_-]+)/.exec(l);
   return m ? (m[2] ?? m[3] ?? m[1] ?? '') : '';
 }
 
-function tables(text: string, outline: readonly DocumentSymbol[]): Table[] {
+/** The top key of the table header at a symbol's first line: [unit.cooler] is unit. */
+export function topKey(text: string, line: number): string {
+  return headerKey(text.split('\n')[line] ?? '');
+}
+
+/**
+ * Each outline's tables, kept with the text they were read from: the tree is
+ * built again at each change of the diagnostics or a solve, while the outline
+ * and its text change only when the text is read again (step 17).
+ */
+const read = new WeakMap<readonly DocumentSymbol[], { text: string; tables: Table[] }>();
+
+export function tables(text: string, outline: readonly DocumentSymbol[]): Table[] {
+  const kept = read.get(outline);
+  if (kept?.text === text) return kept.tables;
+  const t = readTables(text, outline);
+  read.set(outline, { text, tables: t });
+  return t;
+}
+
+function readTables(text: string, outline: readonly DocumentSymbol[]): Table[] {
+  // The text split once: a table a split was quadratic, 6 s a keystroke on
+  // 1,050 units (step 17).
+  const lines = text.split('\n');
   return outline.flatMap((section) =>
     (section.children ?? []).map((sym) => {
       const line = sym.range.start.line;
-      return { top: topKey(text, line), name: sym.name, detail: sym.detail ?? '', line, sym };
+      return { top: headerKey(lines[line] ?? ''), name: sym.name, detail: sym.detail ?? '', line, sym };
     }),
   );
 }
@@ -102,9 +128,23 @@ export interface TreeInput {
   outline: readonly DocumentSymbol[];
   diagnostics: readonly Diagnostic[];
   solve: SolveSummary | null;
+  /** The streams by name as the text last loaded, the feeds first (`reflux/model`). */
+  streams: readonly string[];
   units: string;
   /** The model's name for the Models row, if known. */
   model: string;
+  /** The plots its user has chosen, by name (lib/plots.ts's plotName). */
+  plots?: readonly string[];
+}
+
+/** The rows a row is under, the outermost first; none for a row not there. */
+export function groupsOf(tree: readonly TreeNode[], id: string): string[] {
+  for (const n of tree) {
+    if (n.children.some((c) => c.id === id)) return [n.id];
+    const below = groupsOf(n.children, id);
+    if (below.length) return [n.id, ...below];
+  }
+  return [];
 }
 
 export function buildTree(input: TreeInput): TreeNode[] {
@@ -127,14 +167,17 @@ export function buildTree(input: TreeInput): TreeNode[] {
   const row = (t: Table, extra: { state?: State; why?: string; target?: Target } = {}): TreeNode => {
     const ds = diagsIn(t);
     ds.forEach((d) => placed.add(d));
-    const own: State = ds.length ? 'error' : (extra.state ?? 'complete');
+    const own = ds.length ? stateOf(ds) : (extra.state ?? 'complete');
     return {
       id: idOf(t),
       label: t.name,
       detail: t.detail,
       count: null,
       state: own,
-      why: ds.length ? ds.map((d) => d.message).join('\n') : (extra.why ?? ''),
+      // What a unit still needs, in Messages' words.
+      why: ds.length
+        ? ds.map((d) => (d.data ? toDo(d.data, t.detail, d.message) : d.message)).join('\n')
+        : (extra.why ?? ''),
       target: extra.target ?? { line: t.line },
       children: [],
     };
@@ -211,17 +254,20 @@ export function buildTree(input: TreeInput): TreeNode[] {
     'Units',
     of('unit').map((t) => row(t, unitState(t.name))),
   );
+  // The flowsheet's as it is, solved or not: a product drawn since the last
+  // solve is a stream too (the owner's notes of 2026-12-23).
+  const known = new Set(live ? solve.streams : []);
   const streams = group(
     'flowsheet.streams',
     'Streams',
-    (solve?.streams ?? []).map(
+    input.streams.map(
       (s) =>
         ({
           id: `stream.${s}`,
           label: s,
           detail: '',
           count: null,
-          state: live ? 'solved' : 'unsolved',
+          state: known.has(s) ? 'solved' : 'unsolved',
           why: '',
           target: null,
           children: [],
@@ -248,19 +294,21 @@ export function buildTree(input: TreeInput): TreeNode[] {
   const studies = group('analysis.studies', 'Studies', run('study'));
   const optimisations = group('analysis.optimisations', 'Optimisations', run('optimize'));
   const fits = group('analysis.fits', 'Fits', run('fit'));
-  const plotRows = plotList(
-    of('unit').map((t) => ({ name: t.name, type: t.detail })),
-    of('study').map((t) => t.name),
-  ).map((r): TreeNode => ({
-    id: `plot.${plotName(r)}`,
-    label: plotTitle(r),
-    detail: '',
-    count: null,
-    state: 'complete',
-    why: '',
-    target: { plot: r.kind, name: r.name },
-    children: [],
-  }));
+  const plotRows = (input.plots ?? [])
+    .flatMap((n) => {
+      const r = plotRef(n);
+      return r ? [{ n, r }] : [];
+    })
+    .map(({ n, r }): TreeNode => ({
+      id: `plot.${n}`,
+      label: plotTitle(r),
+      detail: '',
+      count: null,
+      state: 'complete',
+      why: '',
+      target: { plot: r.kind, name: r.name },
+      children: [],
+    }));
   const plots = group('analysis.plots', 'Plots', plotRows);
 
   // A diagnostic outside every table (format, a syntax error between tables)
@@ -271,7 +319,7 @@ export function buildTree(input: TreeInput): TreeNode[] {
     label,
     detail: '',
     count: null,
-    state: worst([...rows.map((r) => r.state), ...(extra.length ? ['error' as State] : [])]),
+    state: worst([...rows.map((r) => r.state), stateOf(extra)]),
     why: extra.map((d) => d.message).join('\n'),
     target: null,
     children: rows,

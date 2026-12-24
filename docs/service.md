@@ -88,7 +88,7 @@ dropped).
   and the session isn't begun.
 - **Result:** `{"capabilities": {...}, "reflux": {"units": {...},
   "unitChoices": {...}}, "serverInfo": {"name": "reflux", "version":
-  "0.10.0"}}`, the capabilities being the position encoding chosen,
+  "0.11.0"}}`, the capabilities being the position encoding chosen,
   `textDocumentSync` (open and close, changes by range: 2), semantic tokens
   in full with their legend, hover, completion (triggered by `"`, space,
   `.` and `[`), definition, references and document symbols; `reflux.units`
@@ -105,7 +105,9 @@ dropped).
 
 ### `initialized`
 
-A notification after `initialize`'s answer. Nothing is done with it.
+A notification after `initialize`'s answer. The service reads the data
+root's component data then, once a session, so that a document's first
+check doesn't wait for it.
 
 ### `shutdown`
 
@@ -146,14 +148,32 @@ diagnostics published for it.
 ### `textDocument/publishDiagnostics`
 
 Sent by reflux after each open and change: `{"uri", "version",
-"diagnostics": [...]}`, each `{"range", "severity": 1, "source": "reflux",
-"code", "message"}`. The range is the bytes the problem is about: the value,
+"diagnostics": [...]}`, each `{"range", "severity", "source": "reflux",
+"code", "message"}`, its severity 1 for an error. The range is the bytes the problem is about: the value,
 the key, the place inside an expression. `code` is `"syntax"` for text
 that isn't TOML, else the failure's kind as a report names it
 (`"bad_file"`, `"bad_specification"`, `"bad_flowsheet"`, …). Loading stops
 at a file's first error, so a document has one diagnostic, or none when it
 loads; a document that read clean keeps its last clean model for the
 requests below while it doesn't.
+
+What a flowsheet still lacks is not an error: its `code` is `"unfinished"`
+and its severity 3 (information), and a solve is refused until it's done.
+From file format 9 a file loads with ports open, each one marked at its
+`""`, `port in2 is open: join it to a stream to solve`; with a feed no unit
+takes, at its name in `[feed.NAME]`, `feed spare goes to no inlet: join it
+to a unit to solve`; with a setting a unit needs left out or `""`, at its
+`""` or at the unit's name in its header, `efficiency is missing`; and with
+no unit, at its first line, `there is no unit yet: add one to solve` (but
+for a file of fits, which has none). Such a file is clean: its edits are
+taken and its model kept. An empty `[components] names` is unfinished too,
+though it stops the load.
+
+What a unit lacks also has LSP's `data`, `{"unit", "key", "one_of"}`, for a
+client to say it in its own words and open the right field: `key` the port
+or the setting's path in the unit's table (`"efficiency"`, `"fractions[1]"`,
+`"conversions[0].reaction"`), `one_of` the settings any one of which would
+do (`["outlet_P", "delta_P"]`, the first being `key`), or empty.
 
 ### `window/logMessage`
 
@@ -232,10 +252,11 @@ looked up in the data root, a name that isn't one answered
 
 ### `reflux/model`
 
-`{"textDocument"}` → `{"model", "models", "pairs", "stale"}`: the report's
-`model` section for the file's default model, each named model's
-(`{"name", "report"}`), and each pair of the file's compounds with whether
-it has binary parameters and their source. `stale` is true when the text no
+`{"textDocument"}` → `{"model", "models", "pairs", "streams", "stale"}`:
+the report's `model` section for the file's default model, each named
+model's (`{"name", "report"}`), each pair of the file's compounds with
+whether it has binary parameters and their source, and the streams by name,
+the feeds and then each unit's outlets, as a report lists them. `stale` is true when the text no
 longer loads and this is its last clean load's. A document that has never
 loaded answers `{"model": null, "why"}`.
 
@@ -268,14 +289,20 @@ the flowsheet as the document's text last loaded, `stale` true when it no
 longer loads. Each unit is `{"name", "type", "ports"}` in the file's order,
 its ports `{"name", "dir", "stream", "key", "index"}` in the unit's order,
 inlets then outlets: the port's name (`in2`, `vapour`, a column's feed by
-its name), `"in"` or `"out"`, its stream, and where the file names it,
-the key and the place in a list that `connect` takes (`in2` is `in` at
-index 1 where `in` is a list; `index` null for a key of one stream).
+its name), `"in"` or `"out"`, its stream (`""` for an open port, file
+format 9), and where the file names it,
+the key and the place in a list that `connect` takes, as the file reads
+them: the side's key, `in` or `out`, where the unit's table has it (`in2`
+is `in` at index 1 where `in` is a list, a column's feed its place among
+the feeds), else the port's own key (`vapour`, a column's feed by its
+name); `index` null for a key of one stream.
 `feeds` are the feeds by name; `products` the streams a unit makes and
-none takes. `layout` is the file's `[diagram]` (file format 9),
+none takes (an open outlet makes none). `layout` is the file's `[diagram]` (file format 9),
 `{"units": [{"name", "at", "flip"}], "streams": [{"name", "bends", "at"}]}`,
 a flip `"none"`, `"horizontal"`, `"vertical"` or `"both"`, cells `[x, y]`, a stream's `at` null but for a feed's or product's end.
-A document that has never loaded answers `{"units": null, "why"}`.
+A document that has never loaded answers `{"units": null, "why"}`, `why`
+its first error's message (`the file has not loaded yet: a flowsheet
+needs at least one component`).
 
 ## Edits
 
@@ -333,7 +360,12 @@ quoted where it needs to be. A unit and a stream can't share a name.
 
 `{"op": "connect", "unit", "port", "stream", "index"}`: a unit's port
 named to a stream; `index` places it in a port written as a list
-(`in = ["a", "b"]`).
+(`in = ["a", "b"]`). A stream of `""` opens the port (file format 9): the
+diagram's delete sends it for a unit's inlet whose stream went with the
+unit, and two connects of one new name join an open outlet to an open
+inlet. As with every edit, one that would leave a stream from nowhere is
+refused. A splitter's outlet with a flow of its own (`flows = { recycle =
+"3 mol/s" }`) keeps it: the flow is named by the new stream in the same edit.
 
 #### `move`
 
@@ -399,13 +431,20 @@ and, solved, its tables: `streams` (T, P, vapour fraction, the flows, H, S,
 V), `component flows`, `mass flows`, `mole fractions` and `mass fractions`,
 and for each phase any stream has (`vapour`, `liquid`, `liquid2`) its share,
 H, S, V, viscosity, thermal conductivity and surface tension, and its
-`… mole fractions`, null in a stream without it. Then its units along
-their length, each table named by its unit: a PFR's `profile NAME`
+`… mole fractions`, null in a stream without it. Then `energy`, each unit's
+heat and work, positive into its material: a column for each name the units
+give theirs (`duty`, `work`, a column's `condenser`, `reboiler` and side
+heaters) and `exchanged` for what a heat exchanger's hot side gives its cold,
+null where a unit has none by that name (no table where no unit has any).
+Then its units along their length, each table named by its unit: a PFR's `profile NAME`
 (volume, length, T, P and each compound's molar flow, from its inlet), a
 column's `column NAME` (each stage's T, P, V, L and its liquid's and
 vapour's H, from the top) with `column NAME x` and `column NAME y` (their
 mole fractions), and a heat exchanger's `exchanger NAME` (its curves: the
-duty from the hot inlet, T hot and T cold).
+duty from the hot inlet, T hot and T cold). An exchanger and a shortcut
+column have a `design NAME` of one row too: its UA and least approach (a
+difference, in K in every set), or its stages, feed stage and reflux ratio,
+the least of each, and its end temperatures.
 
 ### `reflux/study`
 

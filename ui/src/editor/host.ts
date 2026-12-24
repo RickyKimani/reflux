@@ -25,6 +25,7 @@ import {
 import { hexColour, minimalEdit } from '../lib/edits';
 import type { Diagnostic, Position, Range } from '../lib/lsp';
 import type { EditorHost, EditorView, HostApp } from '../lib/host';
+import { nameOf } from '../lib/uri';
 
 (self as unknown as { MonacoEnvironment: monaco.Environment }).MonacoEnvironment = {
   getWorker: () => new EditorWorker(),
@@ -170,21 +171,62 @@ export function createHost(app: HostApp): EditorHost {
     return m && !m.isDisposed() ? m : undefined;
   };
 
+  /** A model's text made `text`, by the least that differs, one step to undo. */
+  const step = (m: monaco.editor.ITextModel, text: string, cursor?: Position) => {
+    const r = minimalEdit(m.getValue(), text);
+    if (!r) return;
+    const a = m.getPositionAt(r.start);
+    const b = m.getPositionAt(r.end);
+    m.pushStackElement();
+    m.pushEditOperations(
+      [],
+      [
+        {
+          range: new monaco.Range(a.lineNumber, a.column, b.lineNumber, b.column),
+          text: r.text,
+          forceMoveMarkers: true,
+        },
+      ],
+      () => {
+        if (!cursor) return null;
+        return [new monaco.Selection(cursor.line + 1, cursor.character + 1, cursor.line + 1, cursor.character + 1)];
+      },
+    );
+    m.pushStackElement();
+  };
+
   const host: EditorHost = {
-    opened(uri, text) {
+    opened(uri, text, before = []) {
       if (model(uri)) return;
       // Monaco's URI rewrites a file URI (its drive letter, its colon), so
-      // the model's is its own, and the map knows ours.
+      // the model's is its own, and the map knows ours. It ends in the file's
+      // name: Monaco heads the problem F8 opens with it.
       const m = monaco.editor.createModel(
-        text,
+        before[0] ?? text,
         languageId,
-        monaco.Uri.from({ scheme: 'reflux', path: `/${models.size}/${encodeURIComponent(uri)}` }),
+        monaco.Uri.from({ scheme: 'reflux', path: `/${models.size}/${encodeURIComponent(uri)}/${nameOf(uri)}` }),
       );
       m.updateOptions({ tabSize: 4, insertSpaces: true, trimAutoWhitespace: true });
       models.set(uri, m);
       uriOf.set(m, uri);
+      // The service has heard of these already.
+      for (const t of [...before.slice(1), text]) step(m, t);
       // Typing, undo and the basis editors' edits alike: the service hears.
-      m.onDidChangeContent(() => app.edited(uri, m.getValue()));
+      m.onDidChangeContent((e) =>
+        app.edited(
+          uri,
+          m.getValue(),
+          e.changes.map((c) => ({
+            range: {
+              start: { line: c.range.startLineNumber - 1, character: c.range.startColumn - 1 },
+              end: { line: c.range.endLineNumber - 1, character: c.range.endColumn - 1 },
+            },
+            offset: c.rangeOffset,
+            length: c.rangeLength,
+            text: c.text,
+          })),
+        ),
+      );
     },
     closed(uri) {
       model(uri)?.dispose();
@@ -203,27 +245,7 @@ export function createHost(app: HostApp): EditorHost {
     replace(uri, text, cursor) {
       const m = model(uri);
       if (!m) return false;
-      const old = m.getValue();
-      const r = minimalEdit(old, text);
-      if (!r) return true;
-      const a = m.getPositionAt(r.start);
-      const b = m.getPositionAt(r.end);
-      m.pushStackElement();
-      m.pushEditOperations(
-        [],
-        [
-          {
-            range: new monaco.Range(a.lineNumber, a.column, b.lineNumber, b.column),
-            text: r.text,
-            forceMoveMarkers: true,
-          },
-        ],
-        () => {
-          if (!cursor) return null;
-          return [new monaco.Selection(cursor.line + 1, cursor.character + 1, cursor.line + 1, cursor.character + 1)];
-        },
-      );
-      m.pushStackElement();
+      step(m, text, cursor);
       return true;
     },
     undo(uri) {
@@ -339,7 +361,9 @@ export function createHost(app: HostApp): EditorHost {
       // (a group's row would give way to its first child's).
       let revealing = false;
       ed.onDidChangeCursorPosition((e) => {
-        if (!revealing) events.moved(e.position.lineNumber - 1);
+        // An edit made elsewhere (the diagram, a form) carries the caret along
+        // with the text: nobody moved it, and it chooses nothing.
+        if (!revealing && (ed.hasWidgetFocus() || e.source === 'mouse')) events.moved(e.position.lineNumber - 1);
       });
       const view: EditorView = {
         reveal(p: Position) {

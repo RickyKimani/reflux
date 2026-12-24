@@ -158,7 +158,7 @@ fn test_tables_are_in_the_sessions_unit_set() {
 	tables := res['tables']!.as_array()
 	assert tables.map(it.as_map()['name']!.str()) == ['streams', 'component flows', 'mass flows',
 		'mole fractions', 'mass fractions', 'vapour', 'vapour mole fractions', 'liquid',
-		'liquid mole fractions']
+		'liquid mole fractions', 'energy']
 	t := tables[0].as_map()
 	cols := t['columns']!.as_array().map(it.as_map())
 	assert cols.map(it['unit']!.str())[..4] == ['degC', 'bar', '', 'kmol/h']
@@ -627,7 +627,41 @@ fn test_a_solves_unit_tables_are_its_reports_numbers() {
 			}
 			panic('no table ${name}')
 		}
+		// Each unit's heat and work under its own name, an exchanger's duty
+		// as what it exchanged, and nothing where a unit has none.
+		energy := table('energy')
+		assert energy.labels == report.units.filter(it.energy.len > 0 || it.exchanger != none).map(it.name)
+		for i, unit in energy.labels {
+			u := report.units[report.units.map(it.name).index(unit)]
+			mut want := map[string]f64{}
+			for e in u.energy {
+				want['${e.name} [W]'] = e.rate
+			}
+			if x := u.exchanger {
+				want['exchanged [W]'] = x.duty
+			}
+			mut got := map[string]f64{}
+			for j, head in energy.heads {
+				if !math.is_nan(energy.rows[i][j]) {
+					got[head] = energy.rows[i][j]
+				}
+			}
+			assert got == want
+			seen['energy'] += want.len
+		}
 		for u in report.units {
+			if c := u.shortcut {
+				t := table('design ${u.name}')
+				assert t.heads == ['stages []', 'least stages []', 'feed stage []', 'reflux ratio []',
+					'least reflux ratio []', 'top temperature [K]', 'bottom temperature [K]']
+				assert t.rows == [[c.n, c.n_min, f64(c.feed_stage), c.r, c.r_min, c.t_top, c.t_bottom]]
+				seen['shortcut']++
+			}
+			if x := u.exchanger {
+				t := table('design ${u.name}')
+				assert t.heads == ['UA [W/K]', 'least approach [K]']
+				assert t.rows == [[x.ua, x.min_approach]]
+			}
 			if profile := u.profile {
 				t := table('profile ${u.name}')
 				assert t.rows.len == profile.len && t.rows.len > 1
@@ -673,10 +707,46 @@ fn test_a_solves_unit_tables_are_its_reports_numbers() {
 		}
 	}
 	assert seen == {
+		'energy':    6 // the reformer's duty, two columns' condensers and reboilers, the exchanger's
 		'profile':   1
 		'column':    1
+		'shortcut':  1
 		'exchanger': 1
 	}
+}
+
+// Units of every kind of heat and work together: a column for each name they
+// give, in the order they come, null where a unit has none by it, and no row
+// for a unit with none at all.
+fn test_an_energy_table_has_a_row_for_each_unit_with_any() {
+	report := flowsheet.Report{
+		units: [
+			flowsheet.UnitReport{
+				name:   'heater'
+				energy: [flowsheet.EnergyStream{'duty', 5.0}]
+			},
+			flowsheet.UnitReport{
+				name: 'valve'
+			},
+			flowsheet.UnitReport{
+				name:      'exchanger'
+				exchanger: flowsheet.ExchangerReport{
+					duty: 7.0
+				}
+			},
+			flowsheet.UnitReport{
+				name:   'pump'
+				energy: [flowsheet.EnergyStream{'work', 3.0}]
+			},
+		]
+	}
+	t := energy_tables(report, si_set).map(table_of(it))
+	nan := math.nan()
+	assert t.len == 1
+	assert t[0].heads == ['duty [W]', 'exchanged [W]', 'work [W]']
+	assert t[0].labels == ['heater', 'exchanger', 'pump']
+	assert same_rows(t[0].rows, [[5.0, nan, nan], [nan, 7.0, nan], [nan, nan, 3.0]])
+	assert energy_tables(flowsheet.Report{ units: report.units[1..2] }, si_set) == []
 }
 
 // An envelope's line in two sides, each crossing (a critical point) ending

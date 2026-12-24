@@ -13,6 +13,7 @@ import { cell, flipped, symbolOf, tagOf, type Drawn, type Flip, type PortPlace, 
 export interface SheetPort {
   name: string;
   dir: 'in' | 'out';
+  /** '' for an open port (file format 9: the owner's notes of 2026-12-23). */
   stream: string;
   key: string;
   index: number | null;
@@ -43,6 +44,9 @@ export interface Sheet {
 export type LoadedSheet = Sheet & { units: SheetUnit[] };
 export const isLoaded = (s: Sheet | null | undefined): s is LoadedSheet => !!s?.units;
 
+/** A message as a sentence: its first letter a capital, one full stop at its end. */
+export const sentence = (s: string): string => `${s.charAt(0).toUpperCase()}${s.slice(1).replace(/\.+$/, '')}.`;
+
 export type NodeKind = 'unit' | 'feed' | 'product';
 
 /** A block on the diagram: a unit, or a feed's or product's tag. */
@@ -65,12 +69,42 @@ export interface Wire {
   bends: Cell[];
 }
 
+/** A unit's port with no stream yet: drawn always, and joined by a drag. */
+export interface OpenEnd {
+  node: string;
+  port: string;
+}
+
 export interface Drawing {
   nodes: Node[];
   wires: Wire[];
+  /** Each open port, in the units' and ports' order; none where every port has its stream. */
+  open?: OpenEnd[];
 }
 
 export const nodeId = (kind: NodeKind, name: string): string => `${kind}:${name}`;
+
+/**
+ * The tree's rows a block is: a unit's or a feed's own, and a feed's or a
+ * product's stream. The first is the one chosen when the block is.
+ */
+export function rowsOf(id: string): string[] {
+  const [kind, ...rest] = id.split(':');
+  const name = rest.join(':');
+  if (kind === 'unit') return [`unit.${name}`];
+  return kind === 'feed' ? [`feed.${name}`, `stream.${name}`] : [`stream.${name}`];
+}
+
+/**
+ * The block a tree row is, by id, or null for a row the diagram doesn't draw:
+ * a group, a study, a stream between two units. A unit's or feed's is known
+ * by its name, drawn yet or not; a stream's is the tag it's drawn with.
+ */
+export function blockOfRow(nodes: readonly Node[], row: string): string | null {
+  const [kind, ...rest] = row.split('.');
+  if (kind === 'unit' || kind === 'feed') return `${kind}:${rest.join('.')}`;
+  return nodes.find((n) => rowsOf(n.id).includes(row))?.id ?? null;
+}
 
 /** Each block's place, by id: its top-left cell. */
 export type Places = ReadonlyMap<string, Cell>;
@@ -136,11 +170,17 @@ export function drawingOf(sheet: LoadedSheet, auto: Places = noPlaces): Drawing 
   const source = new Map<string, Wire['from']>();
   for (const f of sheet.feeds) source.set(f, { node: nodeId('feed', f), port: f });
   for (const u of units)
-    for (const p of u.ports) if (p.dir === 'out') source.set(p.stream, { node: nodeId('unit', u.name), port: p.name });
+    for (const p of u.ports)
+      if (p.dir === 'out' && p.stream) source.set(p.stream, { node: nodeId('unit', u.name), port: p.name });
   const wires: Wire[] = [];
+  const open: OpenEnd[] = [];
   const bendsOf = (s: string) => (ends.get(s)?.bends ?? []).map(([x, y]) => ({ x, y }));
   for (const u of units)
     for (const p of u.ports) {
+      if (!p.stream) {
+        open.push({ node: nodeId('unit', u.name), port: p.name });
+        continue;
+      }
       const from = p.dir === 'in' ? source.get(p.stream) : undefined;
       if (from)
         wires.push({
@@ -154,7 +194,12 @@ export function drawingOf(sheet: LoadedSheet, auto: Places = noPlaces): Drawing 
     const from = source.get(p);
     if (from) wires.push({ stream: p, from, to: { node: nodeId('product', p), port: p }, bends: bendsOf(p) });
   }
-  return { nodes, wires };
+  // A feed no unit takes yet (format 9, after step 18): its tag's end open.
+  // No outlet has a feed's name in a file that loads (two sources), so any
+  // port naming it is an inlet taking it.
+  const taken = new Set(units.flatMap((u) => u.ports.map((p) => p.stream)));
+  for (const f of sheet.feeds) if (!taken.has(f)) open.push({ node: nodeId('feed', f), port: f });
+  return open.length ? { nodes, wires, open } : { nodes, wires };
 }
 
 /** The blocks the file's layout places, by id. */
@@ -393,8 +438,7 @@ export function namesOf(
   lines: Routed[],
   untold: ReadonlySet<string> = new Set(),
 ): { units: Map<string, Label>; streams: Map<string, Label> } {
-  const taken: Box[] = [];
-  for (const n of dr.nodes) taken.push({ x: n.x * cell, y: n.y * cell, w: n.d.w * cell, h: n.d.h * cell });
+  const taken: Box[] = dr.nodes.map((n) => ({ x: n.x * cell, y: n.y * cell, w: n.d.w * cell, h: n.d.h * cell }));
   for (const l of lines)
     for (let i = 1; i < l.points.length; i++) {
       const a = l.points[i - 1] as Cell;
@@ -498,7 +542,7 @@ export function previewLine(from: End, to: End): Cell[] {
 
 /** Every stream's name in the flowsheet: its feeds and its units' ports'. */
 export function streamNames(sheet: LoadedSheet): Set<string> {
-  return new Set([...sheet.feeds, ...sheet.units.flatMap((u) => u.ports.map((p) => p.stream))]);
+  return new Set([...sheet.feeds, ...sheet.units.flatMap((u) => u.ports.map((p) => p.stream).filter((x) => x))]);
 }
 
 /** A name like `base`, numbered, that no unit or stream has: heater1, heater2, … */
@@ -507,31 +551,30 @@ export function freshName(sheet: LoadedSheet, base: string, taken: Set<string> =
   for (let i = 1; ; i++) if (!used.has(`${base}${i}`)) return `${base}${i}`;
 }
 
-/**
- * What a unit type is added with on a stream so the file still loads (D5):
- * its other outlets, and a specification that changes nothing (no duty, no
- * drop). A type that needs a choice of its own to load (a reactor's
- * reactions, a column's specs, a split's fractions) has none: it's added in
- * its own editor or the text.
- */
-export const insertable: Record<string, { outs: string[]; values: Record<string, unknown> }> = {
-  mixer: { outs: ['out'], values: {} },
-  heater: { outs: ['out'], values: { duty: '0 W' } },
-  valve: { outs: ['out'], values: { delta_P: '0 Pa' } },
-  pump: { outs: ['out'], values: { delta_P: '0 Pa' } },
-  compressor: { outs: ['out'], values: { delta_P: '0 Pa' } },
-  expander: { outs: ['out'], values: { delta_P: '0 Pa' } },
-  flash_drum: { outs: ['vapour', 'liquid'], values: { duty: '0 W' } },
-};
+/** Where a stream is taken: the unit's port as the file names it, or none (a product, or no stream). */
+export function takerOf(sheet: LoadedSheet, stream: string): Joined | null {
+  return endWith(sheet, stream, 'in');
+}
 
-/** Where a stream is taken: the unit's port as the file names it, or none (a product). */
-function takerOf(sheet: LoadedSheet, stream: string): { unit: string; port: SheetPort } | null {
+/** Which outlet makes a stream, or none (a feed, or no stream). */
+export function makerOf(sheet: LoadedSheet, stream: string): Joined | null {
+  return endWith(sheet, stream, 'out');
+}
+
+/** A unit's port, at one end of a stream. */
+export interface Joined {
+  unit: string;
+  port: SheetPort;
+}
+
+function endWith(sheet: LoadedSheet, stream: string, dir: 'in' | 'out'): Joined | null {
+  if (!stream) return null;
   for (const u of sheet.units)
-    for (const p of u.ports) if (p.dir === 'in' && p.stream === stream) return { unit: u.name, port: p };
+    for (const p of u.ports) if (p.dir === dir && p.stream === stream) return { unit: u.name, port: p };
   return null;
 }
 
-const connectOp = (unit: string, port: SheetPort, stream: string): Operation => ({
+export const connectOp = (unit: string, port: SheetPort, stream: string): Operation => ({
   op: 'connect',
   unit,
   port: port.key,
@@ -539,36 +582,11 @@ const connectOp = (unit: string, port: SheetPort, stream: string): Operation => 
   ...(port.index === null ? {} : { index: port.index }),
 });
 
-/**
- * A unit of an insertable type put on a stream at a cell: it takes the
- * stream, its first outlet goes where the stream went, any other outlet is a
- * new product. With `whole`, every block's place is written too (D6).
- */
-export function insertOps(
-  sheet: LoadedSheet,
-  dr: Drawing,
-  type: string,
-  stream: string,
-  at: Cell,
-  whole: boolean,
-): { name: string; ops: Operation[] } | null {
-  const kind = insertable[type];
-  if (!kind) return null;
-  const name = freshName(sheet, type.replace(/_/g, ''));
-  const outs: string[] = [];
-  const used = new Set([...streamNames(sheet), name]);
-  for (const o of kind.outs) {
-    const base = `${name}_${o}`;
-    outs.push(used.has(base) ? freshName(sheet, `${base}_`, used) : base);
-  }
-  const values: Record<string, unknown> = { type, in: type === 'mixer' ? [stream] : stream };
-  kind.outs.forEach((o, i) => (values[o] = outs[i]));
-  Object.assign(values, kind.values);
-  const ops: Operation[] = [{ op: 'add', table: ['unit', name], values }];
-  const taker = takerOf(sheet, stream);
-  if (taker) ops.push(connectOp(taker.unit, taker.port, outs[0] as string));
-  ops.push(...moveOps(dr, new Map(), whole), { op: 'move', unit: name, at: [at.x, at.y] });
-  return { name, ops };
+/** A node's kind and name: the name is the whole of the id after the kind, colons and all. */
+function nodeOf(id: string): { kind: string; name: string } {
+  // A split always has a first part.
+  const [kind, ...rest] = id.split(':');
+  return { kind: kind as string, name: rest.join(':') };
 }
 
 /**
@@ -580,8 +598,7 @@ export function removeOps(sheet: LoadedSheet, ids: Iterable<string>): Operation[
   const ops: Operation[] = [];
   const all = new Set(ids);
   for (const id of all) {
-    const [kind, ...rest] = id.split(':');
-    const name = rest.join(':');
+    const { kind, name } = nodeOf(id);
     if (kind === 'feed') ops.push({ op: 'remove', key: ['feed', name] });
     if (kind !== 'unit') continue;
     const u = sheet.units.find((x) => x.name === name);
@@ -598,8 +615,9 @@ export function removeOps(sheet: LoadedSheet, ids: Iterable<string>): Operation[
 
 /**
  * Two ports joined: the inlet takes the outlet's stream; a product's tag
- * names the unit's outlet. Null where the two can't be joined (both in, both
- * out, a tag to a tag).
+ * names the unit's outlet. An open outlet gives the two a new stream, named
+ * for it; an inlet dropped on a product's tag takes that product. Null where
+ * the two can't be joined (both out, an inlet to an inlet, a tag to a tag).
  */
 export function connectOps(
   sheet: LoadedSheet,
@@ -607,8 +625,7 @@ export function connectOps(
   b: { node: string; port: string },
 ): Operation[] | null {
   const portOf = (e: { node: string; port: string }) => {
-    const [kind, ...rest] = e.node.split(':');
-    const name = rest.join(':');
+    const { kind, name } = nodeOf(e.node);
     if (kind === 'feed') return { kind, name, port: null, dir: 'out' as const, stream: name };
     if (kind === 'product') return { kind, name, port: null, dir: 'in' as const, stream: name };
     const p = sheet.units.find((u) => u.name === name)?.ports.find((q) => q.name === e.port);
@@ -616,11 +633,31 @@ export function connectOps(
   };
   const x = portOf(a);
   const y = portOf(b);
-  if (!x || !y || x.dir === y.dir) return null;
+  if (!x || !y) return null;
+  // A unit's port and a product's tag: the port takes the product's stream
+  // (an inlet what went nowhere; an outlet that name).
+  const tagged = x.kind === 'product' ? ([y, x] as const) : y.kind === 'product' ? ([x, y] as const) : null;
+  if (tagged?.[0].port) return [connectOp(tagged[0].name, tagged[0].port, tagged[1].stream)];
+  if (x.dir === y.dir) return null;
   const [out, inn] = x.dir === 'out' ? [x, y] : [y, x];
+  if (out.port && !out.stream && inn.port) {
+    const s = freshName(sheet, `${out.name}_${out.port.name}`.replace(/[^A-Za-z0-9_]/g, '_'));
+    return [connectOp(out.name, out.port, s), connectOp(inn.name, inn.port, s)];
+  }
   if (inn.port) return [connectOp(inn.name, inn.port, out.stream)];
-  if (out.port) return [connectOp(out.name, out.port, inn.stream)];
   return null;
+}
+
+/**
+ * An open outlet given a stream of its own, a new product, named for it:
+ * the drag from it let go on nothing. Null for a port that isn't an open
+ * outlet: an inlet has to take a stream something makes.
+ */
+export function productOps(sheet: LoadedSheet, end: { node: string; port: string }): Operation[] | null {
+  const { kind, name } = nodeOf(end.node);
+  const p = kind === 'unit' ? sheet.units.find((u) => u.name === name)?.ports.find((q) => q.name === end.port) : null;
+  if (!p || p.dir !== 'out' || p.stream) return null;
+  return [connectOp(name, p, freshName(sheet, `${name}_${p.name}`.replace(/[^A-Za-z0-9_]/g, '_')))];
 }
 
 /** The stream whose line passes nearest a cell, within `reach` cells: where a dropped unit goes. */
@@ -638,9 +675,39 @@ export function lineNear(lines: Routed[], c: Cell, reach = 2): string | null {
   return best?.id ?? null;
 }
 
-/** Each unit's state as the tree has it, by the diagram's id (`unit.X` is `unit:X`). */
-export function unitStates<T extends { id: string }>(rows: T[]): ReadonlyMap<string, T> {
-  return new Map(rows.filter((n) => n.id.startsWith('unit.')).map((n) => [`unit:${n.id.slice(5)}`, n]));
+/**
+ * Where a unit put from the keyboard goes (criterion 11: the palette by
+ * Enter): on the stream leaving the selected block, or reaching it if none
+ * leaves (a product's tag), its symbol `d` centred on the middle of that
+ * line's longest run, as if dropped there. None for a block with no stream.
+ */
+export function keyPlace(
+  dr: Drawing,
+  lines: Routed[],
+  id: string,
+  d: { w: number; h: number },
+): { stream: string; at: Cell } | null {
+  const w = dr.wires.find((x) => x.from.node === id) ?? dr.wires.find((x) => x.to.node === id);
+  const pts = w && lines.find((l) => l.id === w.stream)?.points;
+  if (!w || !pts || pts.length < 2) return null;
+  // The first run to start with: any `most` at or below its length picks the same.
+  let run = 1;
+  let most = -1;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1] as Cell;
+    const b = pts[i] as Cell;
+    const n = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
+    if (n > most) [run, most] = [i, n];
+  }
+  const a = pts[run - 1] as Cell;
+  const b = pts[run] as Cell;
+  const c = { x: Math.round((a.x + b.x) / 2), y: Math.round((a.y + b.y) / 2) };
+  return { stream: w.stream, at: { x: c.x - Math.floor(d.w / 2), y: c.y - Math.floor(d.h / 2) } };
+}
+
+/** Each unit's and feed's state as the tree has it, by the diagram's id (`unit.X` is `unit:X`). */
+export function blockStates<T extends { id: string }>(rows: T[]): ReadonlyMap<string, T> {
+  return new Map(rows.filter((n) => /^(unit|feed)\./.test(n.id)).map((n) => [n.id.replace('.', ':'), n]));
 }
 
 /**

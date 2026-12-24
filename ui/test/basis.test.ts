@@ -39,6 +39,7 @@ import {
   reactorSets,
   setPair,
   shownConstant,
+  componentNames,
   tableAt,
   text,
   toggleReaction,
@@ -96,6 +97,19 @@ describe('the values', () => {
 });
 
 describe('the Components editor', () => {
+  it("names the file's components from its values alone", () => {
+    expect(componentNames({ components: { names: ['methane', 'mystery', 'n-butane'] } })).toEqual([
+      'methane',
+      'mystery',
+      'n-butane',
+    ]);
+    expect(componentNames({ components: { names: ['methane', '', 3] } })).toEqual(['methane']);
+    expect(componentNames({ components: { names: 'methane' } })).toEqual([]);
+    expect(componentNames({ components: {} })).toEqual([]);
+    expect(componentNames({})).toEqual([]);
+    expect(componentNames(null)).toEqual([]);
+  });
+
   // The service sends each constant in SI and as the session's set shows it.
   const k = (name: string, value: number | null, unit: string, shown: number | null, shownUnit: string) => ({
     name,

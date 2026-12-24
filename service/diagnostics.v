@@ -17,14 +17,25 @@ pub enum Severity {
 	hint        = 4
 }
 
+// unfinished is the code of a finding that is still to do, not wrong: a port
+// with no stream yet, a setting a unit still needs, a feed no unit takes, a
+// flowsheet with no unit or no component yet. Each is information, never an error, and a solve is refused
+// until it's done (M14, the owner's notes of 2026-12-23).
+pub const unfinished = 'unfinished'
+
 // Diagnostic is one finding, by byte offsets into the text it was made on.
 pub struct Diagnostic {
 pub:
 	start    int
 	end      int
 	severity Severity = .error
-	code     string // the failure's kind, as flowsheet.Failure names it
+	code     string // the failure's kind, as flowsheet.Failure names it, or unfinished
 	message  string
+	// unit, key and one_of are what's still to do of a unit: the unit, the
+	// port or setting in its table, and the settings any of which would do.
+	unit   string
+	key    string
+	one_of []string
 }
 
 // Checker is what diagnose needs beyond the text: the component data, opened
@@ -84,12 +95,14 @@ pub fn (c &Checker) check(text string, dir string, kept Kept) Checked {
 		flashes: kept.flashes
 		reads:   reads
 	}
-	if is_reactions_file(spans) {
-		flowsheet.load_kinetics_text(text, params) or {
-			return Checked{
-				diagnostics: [place(text, spans, err)]
-				spans:       spans
-				reads:       reads
+	// A file of fits or of reactions alone is no flowsheet: read as what it is.
+	fits := is_fits_file(spans)
+	if fits || is_reactions_file(spans) {
+		if fits {
+			flowsheet.load_fits_text(text, params) or { return refusal_of(text, spans, reads, err) }
+		} else {
+			flowsheet.load_kinetics_text(text, params) or {
+				return refusal_of(text, spans, reads, err)
 			}
 		}
 		return Checked{
@@ -100,18 +113,136 @@ pub fn (c &Checker) check(text string, dir string, kept Kept) Checked {
 	}
 	if l := flowsheet.load_text(text, params) {
 		return Checked{
-			spans:  spans
-			reads:  reads
-			loaded: l
-			clean:  true
+			diagnostics: still_to_do(l, text, spans)
+			spans:       spans
+			reads:       reads
+			loaded:      l
+			clean:       true
 		}
 	} else {
+		d := place(text, spans, err)
 		return Checked{
-			diagnostics: [place(text, spans, err)]
+			diagnostics: [
+				if no_components(spans, err) {
+					Diagnostic{
+						...d
+						severity: .information
+						code:     unfinished
+					}
+				} else {
+					d
+				},
+			]
 			spans:       spans
 			reads:       reads
 		}
 	}
+}
+
+// refusal_of is a check whose file its reader wouldn't take, marked where.
+fn refusal_of(text string, spans []Span, reads &flowsheet.Reads, err IError) Checked {
+	return Checked{
+		diagnostics: [place(text, spans, err)]
+		spans:       spans
+		reads:       reads
+	}
+}
+
+// no_components says a load stopped because the file's list of components is
+// there and empty: a new flowsheet's start, not a mistake in it.
+fn no_components(spans []Span, err IError) bool {
+	if err is flowsheet.FlowsheetError {
+		if err.key != 'components.names' {
+			return false
+		}
+		list := value_span(spans, err.key) or { return false }
+		if _ := value_span(spans, '${err.key}[0]') {
+			return false
+		}
+		return list.value == .array
+	}
+	return false
+}
+
+// still_to_do is what a loaded flowsheet lacks before it can solve: its first
+// unit, at the file's first line; its open ports, then the settings its units
+// still need, each at its "", or at its unit's name if it's left out; and its
+// feeds no unit takes, each at its name. The file loads, so it can be edited.
+fn still_to_do(l flowsheet.Loaded, text string, spans []Span) []Diagnostic {
+	mut out := []Diagnostic{}
+	if l.sheet.units.len == 0 {
+		a, b := line_bytes(text, 0)
+		out << Diagnostic{
+			start:    a
+			end:      b
+			severity: .information
+			code:     unfinished
+			message:  'there is no unit yet: add one to solve'
+		}
+	}
+	for o in l.sheet.open_ports() {
+		key, index := port_place(unit_table(l, o.unit), o.port, if o.inlet { 'in' } else { 'out' },
+			o.index, o.of)
+		mut path := 'unit.${o.unit}.${key}'
+		if index >= 0 {
+			path += '[${index}]'
+		}
+		a, b := blank_bytes(spans, path, o.unit)
+		out << Diagnostic{
+			start:    a
+			end:      b
+			severity: .information
+			code:     unfinished
+			message:  'port ${o.port} is open: join it to a stream to solve'
+			unit:     o.unit
+			key:      o.port
+		}
+	}
+	for p in l.sheet.units {
+		for x in p.lacks {
+			a, b := blank_bytes(spans, x.key, p.unit.name)
+			out << Diagnostic{
+				start:    a
+				end:      b
+				severity: .information
+				code:     unfinished
+				message:  x.reason
+				unit:     p.unit.name
+				key:      x.key.all_after('unit.${p.unit.name}.')
+				one_of:   x.one_of
+			}
+		}
+	}
+	// A feed no unit takes yet (format 9: after M14 step 18), at its name.
+	for name in l.sheet.untaken_feeds() {
+		a, b := if sp := header_span(spans, 'feed.${name}') {
+			k := sp.keys[1] or { sp.keys[0] }
+			k.start, k.end
+		} else {
+			0, 0
+		}
+		out << Diagnostic{
+			start:    a
+			end:      b
+			severity: .information
+			code:     unfinished
+			message:  'feed ${name} goes to no inlet: join it to a unit to solve'
+		}
+	}
+	return out
+}
+
+// blank_bytes is where something a unit still needs is marked: at its "", or
+// at the unit's name in its header where the file leaves it out.
+fn blank_bytes(spans []Span, path string, unit string) (int, int) {
+	if sp := value_span(spans, path) {
+		return sp.start, sp.end
+	}
+	if sp := header_span(spans, 'unit.${unit}') {
+		k := sp.keys.last()
+		return k.start, k.end
+	}
+	return 0, 0
 }
 
 // is_reactions_file says the file holds reactions and nothing of a
@@ -131,6 +262,13 @@ fn is_reactions_file(spans []Span) bool {
 		}
 	}
 	return reactions
+}
+
+// is_fits_file is whether a file holds fits and no flowsheet: a [fit.NAME]
+// table, and no unit or feed.
+fn is_fits_file(spans []Span) bool {
+	tables := spans.filter(it.kind in [.table, .array_table]).map(it.keys[0].name)
+	return 'fit' in tables && 'unit' !in tables && 'feed' !in tables
 }
 
 // place points an error at its bytes: an expression's at its place in the

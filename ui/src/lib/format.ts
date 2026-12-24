@@ -49,8 +49,9 @@ export function formatNumber(x: number | null | undefined, figures = 5): string 
   return scientific(x, f);
 }
 
-/** a×10ⁿ, `figures` significant figures in a. */
+/** a×10ⁿ, `figures` significant figures in a; an exact zero is 0 (a balance met exactly, step 17). */
 export function scientific(x: number, figures: number): string {
+  if (x === 0) return '0';
   const [m, e] = x.toExponential(Math.max(figures - 1, 0)).split('e');
   return `${signed(m ?? '')}×10${superscripted(Number(e))}`;
 }

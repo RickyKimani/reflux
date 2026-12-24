@@ -39,6 +39,8 @@ export interface Shell {
   modified(path: string): Promise<number | null>;
   ask(message: string, buttons: { yes: string; no: string; cancel: string }): Promise<Answer>;
   setTitle(title: string): Promise<void>;
+  /** The whole page drawn at `factor` of its size, as a browser's zoom does. */
+  setZoom(factor: number): Promise<void>;
   /** A new window of the application, its page's query string `query`. */
   openWindow(query: string): Promise<void>;
   /** Before the window closes: `decide` says whether it may (unsaved work).
@@ -62,13 +64,23 @@ async function tauriShell(): Promise<Shell> {
   const dialog = await import('@tauri-apps/plugin-dialog');
   const fs = await import('@tauri-apps/plugin-fs');
   const { getCurrentWindow } = await import('@tauri-apps/api/window');
+  const { getCurrentWebview } = await import('@tauri-apps/api/webview');
   const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow');
+  const { resolveResource } = await import('@tauri-apps/api/path');
   const win = getCurrentWindow();
   const filters = [{ name: 'reflux flowsheet', extensions: ['toml'] }];
   return {
     kind: 'tauri',
     async startService(h) {
-      const cmd = Command.sidecar('binaries/reflux', ['serve']);
+      // The data root installed beside the application (D16, step 16), named
+      // to the service by REFLUX_DATA: the service's own default is the tree
+      // it was built in. Windows' long-path prefix taken off, since the
+      // service joins paths with /, which such a path can't hold.
+      const data = await resolveResource('data').then(
+        (p) => p.replace(/^\\\\\?\\/, ''),
+        () => null,
+      );
+      const cmd = Command.sidecar('binaries/reflux', ['serve'], data ? { env: { REFLUX_DATA: data } } : {});
       // The plugin gives stdout a line an event, never a broken one (step 0).
       cmd.stdout.on('data', (line: string) => h.line(line.replace(/\r?\n$/, '')));
       cmd.stderr.on('data', (text: string) => h.stderr(text));
@@ -104,9 +116,17 @@ async function tauriShell(): Promise<Shell> {
       return r === b.yes ? 'yes' : r === b.no ? 'no' : 'cancel';
     },
     setTitle: (title) => win.setTitle(title),
+    setZoom: (factor) => getCurrentWebview().setZoom(factor),
     async openWindow(query) {
       const label = `w${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
-      new WebviewWindow(label, { url: `index.html?${query}`, title: 'reflux', width: 1440, height: 900 });
+      // No browser's autofill, as tauri.conf.json says for the first window.
+      new WebviewWindow(label, {
+        url: `index.html?${query}`,
+        title: 'reflux',
+        width: 1440,
+        height: 900,
+        generalAutofillEnabled: false,
+      });
     },
     guardClose(_unsaved, decide) {
       void win.onCloseRequested(async (event) => {
@@ -123,10 +143,11 @@ interface Waiting {
   reject(e: Error): void;
 }
 
-/** The test harness's answers to dialogs, set by the browser tests. */
+/** The test harness's answers to dialogs, set by the browser tests, and the zoom last asked for, read by them. */
 interface Scripted {
   __refluxDialogs?: (string | null)[];
   __refluxAnswers?: Answer[];
+  __refluxZoom?: number;
 }
 
 function browserShell(): Shell {
@@ -198,6 +219,9 @@ function browserShell(): Shell {
       return 'cancel';
     },
     setTitle: async (title) => void (document.title = title),
+    // A page can't zoom its browser: the tests read what was asked for, and
+    // the built application's test (shell.test.ts) sees it done.
+    setZoom: async (factor) => void (scripted.__refluxZoom = factor),
     openWindow: async (query) => void window.open(`/?${query}`, '_blank'),
     guardClose(unsaved) {
       window.addEventListener('beforeunload', (e) => {

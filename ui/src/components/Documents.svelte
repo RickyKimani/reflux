@@ -19,12 +19,18 @@
   import { plotRef, plotTitle } from '../lib/plots';
   import { runTitle } from '../lib/runs';
   let { app }: { app: App } = $props();
-  /** Each group's flowsheets whose diagram has been shown: kept mounted from then on. */
+  /**
+   * Each group's flowsheets whose diagram, or text, has been shown: kept
+   * mounted from then on. Neither is made before it's shown: a flowsheet
+   * opens in its diagram, and its editor took 120 to 150 ms of the open
+   * (step 17; its model, which undo uses, is the App's from the start).
+   */
   const drawn = $state<Record<string, boolean>>({});
+  const typed = $state<Record<string, boolean>>({});
   $effect(() => {
     for (const g of app.area.groups) {
       const t = g.tabs[g.active];
-      if (t?.kind === 'text' && t.uri && t.view === 'diagram') drawn[`${g.id}:${t.uri}`] = true;
+      if (t?.kind === 'text' && t.uri) (t.view === 'diagram' ? drawn : typed)[`${g.id}:${t.uri}`] = true;
     }
   });
 
@@ -163,9 +169,13 @@
           {@const d = app.doc(t.uri)}
           {#if d}
             <!-- Both kept once shown: switching remakes nothing (note 5). -->
-            <div class="pane" class:hidden={t.view === 'diagram'}><TextDoc {app} doc={d} /></div>
+            {#if t.view !== 'diagram' || typed[`${g.id}:${d.uri}`]}
+              <div class="pane" class:hidden={t.view === 'diagram'}><TextDoc {app} doc={d} /></div>
+            {/if}
             {#if t.view === 'diagram' || drawn[`${g.id}:${d.uri}`]}
-              <div class="pane" class:hidden={t.view !== 'diagram'}><DiagramDoc {app} doc={d} /></div>
+              <div class="pane" class:hidden={t.view !== 'diagram'}>
+                <DiagramDoc {app} doc={d} inView={t.view === 'diagram'} />
+              </div>
             {/if}
           {/if}
         {:else if t?.kind === 'simulation' && t.uri}

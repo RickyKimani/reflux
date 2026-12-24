@@ -7,7 +7,7 @@
   import { untrack } from 'svelte';
   import type { App } from '../app.svelte';
   import type { Plot } from '../lib/chart';
-  import type { Compound, Unknown } from '../lib/basis';
+  import { componentNames, type Table } from '../lib/basis';
   import { formatDuration } from '../lib/format';
   import {
     binaryName,
@@ -56,9 +56,10 @@
     if (r.kind !== 'binary' || app.serviceState !== 'ready') return;
     void doc?.version;
     app.service
-      .request<{ compounds: (Compound | Unknown)[] }>('reflux/compounds', { textDocument: { uri } })
+      .request<{ values: Table | null }>('reflux/values', { textDocument: { uri } })
       .result.then((res) => {
-        compounds = res.compounds.map((c) => ('cas' in c ? (c.as ?? c.name) : c.as));
+        if (!res.values) return;
+        compounds = componentNames(res.values);
         if (!a) a = compounds[0] ?? '';
         if (!b) b = compounds[1] ?? '';
       })
@@ -141,7 +142,7 @@
         </select>
       </label>
       <label title="T–x–y at a pressure, P–x–y at a temperature">
-        at <input class="at" bind:value={at} spellcheck="false" />
+        at <input autocomplete="off" class="at" bind:value={at} spellcheck="false" />
       </label>
     {:else if r.kind === 'study' && studyTable}
       <label>
@@ -163,10 +164,10 @@
     {/if}
     {#if run}
       {#if running}
-        <button class="primary" onclick={() => app.stop()}>Stop</button>
+        <button class="push default" onclick={() => app.stop()}>Stop</button>
       {:else}
         <button
-          class="primary"
+          class="push default"
           disabled={!ready || !run.name || (r.kind === 'binary' && (a === b || !at.trim()))}
           onclick={go}
         >
@@ -210,7 +211,7 @@
     {:else if !solved || solved.status !== 'solved'}
       <p class="secondary">
         Solve the flowsheet to see {r.name}'s profile.
-        <button disabled={!ready || !doc} onclick={() => void app.solve(doc)}>Solve</button>
+        <button class="push" disabled={!ready || !doc} onclick={() => void app.solve(doc)}>Solve</button>
       </p>
     {:else}
       <p class="secondary">The last solve has no profile for {r.name}.</p>
@@ -245,11 +246,6 @@
   }
   .at {
     width: calc(var(--s6) * 4);
-  }
-  .primary {
-    padding: 0 var(--s3);
-    border-color: var(--rule-strong);
-    background: var(--bg);
   }
   .head > :global(button),
   .head > label {

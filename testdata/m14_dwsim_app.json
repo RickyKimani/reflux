@@ -1,0 +1,16 @@
+{
+ "source": {
+  "measured": "2026-12-23",
+  "dwsim": "9.0.5 (Classic UI, 64-bit), its update offer declined",
+  "how": "tools/gen_m14_dwsim.py saved the reference flowsheet as DWSIM builds it (tools/gen_m4_dwsim.py: PR, DWSIM's default recycle tolerances, unsolved) as reference.dwxmz. tools/watch_dwsim.ps1 started DWSIM, or watched a running one, logging each change in its windows' titles every 10 ms by InternalGetWindowText (which sends no message, so DWSIM's busy UI thread can't hold the poll back; the worst gap between polls was 142 ms) and whether its main window answered a message within 50 ms. Solves were started by its Solve button and timed by DWSIM itself, in its Messages panel ('The flowsheet was calculated successfully. [1.253s]'). The laptop on mains power, Balanced, nothing else running."
+ },
+ "machine": {"cpu": "AMD Ryzen 5 PRO 3500U w/ Radeon Vega Mobile Gfx", "logical_cpus": 8, "os": "Windows 11 Pro 10.0.26300"},
+ "note": "DWSIM's application on the reference flowsheet, for M14's criterion 13. Times in seconds; three runs each, after one run the first since the laptop started, which isn't counted (its main window about 20 s, its first solve 16.31 s). start_to_window: DWSIM started with the file on its command line, to its main window shown. start_to_flowsheet: to the flowsheet's window shown in it; start_to_settled: to the last change of its windows before its update offer, the main window answering. open_to_flowsheet and open_to_settled: in a running DWSIM, from its Open dialog closing on the file. first_solve: the first in a process; solve_again: each solve after, from its last answer.",
+ "start_to_window_s": [4.118, 3.850, 4.072],
+ "start_to_flowsheet_s": [10.098, 9.781, 10.040],
+ "start_to_settled_s": [11.709, 11.498, 11.713],
+ "open_to_flowsheet_s": [4.172, 4.154, 4.215],
+ "open_to_settled_s": [5.659, 5.537, 5.610],
+ "first_solve_s": [1.240, 1.253, 1.256],
+ "solve_again_s": [0.1220, 0.1250, 0.1284, 0.1222, 0.1202, 0.1270]
+}

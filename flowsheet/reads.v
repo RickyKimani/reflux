@@ -142,6 +142,9 @@ pub fn (mut s Section) word(key string, words []string) !string {
 		s.used << key
 		return words[s.probe.pick % words.len]
 	}
+	if s.blank(key) {
+		return words[0] or { '' }
+	}
 	v := s.require(key)!
 	if v is ast.Quoted {
 		return v.text

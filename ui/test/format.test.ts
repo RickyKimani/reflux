@@ -52,6 +52,11 @@ describe('formatNumber', () => {
     expect(formatNumber(-0.5)).not.toContain('-');
     expect(scientific(-2e-7, 2)).toBe(`${minus}2.0\u00d710\u207b\u2077`);
   });
+  it('writes an exact zero as 0, not 0.0×10⁰ (a balance met exactly)', () => {
+    expect(scientific(0, 2)).toBe('0');
+    expect(scientific(-0, 2)).toBe('0');
+    expect(scientific(5e-324, 2)).toBe('4.9\u00d710\u207b\u00b3\u00b2\u2074');
+  });
 });
 
 describe('units on screen', () => {

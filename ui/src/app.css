@@ -44,6 +44,44 @@ button:hover:not(:disabled) {
 button:disabled {
   color: var(--text-3);
 }
+/* A form's action (the owner's note, 2026-12-22): Explain beside the state's
+   fields, Apply and Cancel under a table. It stands up off the page, a grey
+   ground over a darker lower edge, its word centred in 600, where a field is
+   a white inset box with its value at the right, and the toolbar's buttons
+   stay bare. The form's default action has the accent's edge and word. */
+button.push {
+  background: var(--push);
+  border-color: var(--rule-strong);
+  border-bottom-color: var(--push-edge);
+  font-weight: 600;
+  padding: 0 var(--s3);
+}
+button.push:hover:not(:disabled) {
+  background: var(--push-hover);
+}
+button.push:active:not(:disabled) {
+  background: var(--push-active);
+  border-bottom-color: var(--rule-strong);
+}
+button.push:disabled {
+  border-bottom-color: var(--rule-strong);
+}
+button.push.default:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+/* A row more of what's above it (Add another feed): words underlined, where a
+   push button would weigh as much as the form's own action. */
+button.more {
+  height: var(--row);
+  padding: 0;
+  color: var(--text-2);
+  text-decoration: underline;
+}
+button.more:hover:not(:disabled) {
+  background: none;
+  color: var(--text);
+}
 input,
 select,
 textarea {

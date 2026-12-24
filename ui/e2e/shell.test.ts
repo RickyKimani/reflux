@@ -1,111 +1,105 @@
-// The real application: the built Tauri shell (`pnpm tauri build --debug
-// --no-bundle`) with its sidecar, driven by Playwright over WebView2's
-// debugging port (step 0's way; Windows only until WebdriverIO's Tauri service
-// is set up for Linux). It checks what the browser tests can't: that shell.ts's
-// Tauri half starts the service, reads files, names the window, and survives a
-// killed service. Skipped when the application isn't built. A debug build loads
-// its page from tauri.conf.json's devUrl, Vite on port 1420: started here if
-// nothing listens there already (`pnpm dev`).
+// The real application: the built Tauri shell with its sidecar, driven end to
+// end (D15) by driver.ts, on Windows and Linux. It checks what the browser
+// tests can't: that shell.ts's Tauri half starts the service on the data root
+// it names, reads files, names the window, zooms it, and survives a killed
+// service.
+// REFLUX_APP_EXE names the application (driver.ts); skipped when it isn't
+// built.
 
 import assert from 'node:assert/strict';
-import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { after, before, it } from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { chromium, type Browser, type Page } from 'playwright-core';
-import { createServer, type ViteDevServer } from 'vite';
+import { launch, skip, stopServing, ui, wait, windows, type Driver } from './driver.ts';
 
-const ui = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const exe = process.env.REFLUX_APP_EXE ?? join(ui, 'src-tauri', 'target', 'debug', 'reflux-app.exe');
 const reference = join(ui, '..', 'testdata', 'flowsheets', 'reference.toml');
-const port = 9333;
-const skip = process.platform !== 'win32' ? 'WebView2 is Windows only' : !existsSync(exe) ? `not built: ${exe}` : false;
-
-let app: ChildProcess | undefined;
-let vite: ViteDevServer | undefined;
-let browser: Browser | undefined;
-let page: Page;
 
 interface Probe {
   shell: { kind: string };
   serviceState: string;
-  docs: { text: string }[];
-  solved: { status: string; message: string } | null;
-  run: { passes: number } | null;
-  notes: { message: string }[];
-  openPath(p: string): Promise<void>;
-  edited(uri: string, text: string): void;
+  docs: { text: string; version: number; checked: number }[];
+  solved: { status: string; message: string; version: number } | null;
   solve(): Promise<void>;
+  settings: { autoSolve: boolean };
+  run: { passes: number } | null;
   service: { kill(): Promise<void> };
+  setZoom(zoom: number): void;
 }
-const probe = <T>(fn: (a: Probe) => T | Promise<T>) =>
-  page.evaluate(`(${fn.toString()})(window.__reflux)`) as Promise<T>;
+let d: Driver;
+const probe = <T>(fn: (a: Probe) => T | Promise<T>) => d.evaluate<T>(`(${fn.toString()})(window.__reflux)`);
 const until = async (what: string, ok: () => Promise<boolean>, ms = 30_000) => {
   const end = Date.now() + ms;
   while (!(await ok())) {
-    if (Date.now() > end) assert.fail(`timed out waiting for ${what}`);
-    await new Promise((r) => setTimeout(r, 50));
+    if (Date.now() > end) {
+      const state = await probe((a) => ({
+        service: a.serviceState,
+        run: a.run,
+        solved: a.solved && { status: a.solved.status, message: a.solved.message, version: a.solved.version },
+        doc: a.docs[0] && { version: a.docs[0].version, checked: a.docs[0].checked },
+        autoSolve: a.settings.autoSolve,
+      }));
+      assert.fail(`timed out waiting for ${what}: ${JSON.stringify(state)}`);
+    }
+    await wait(50);
   }
 };
 
 before(async () => {
-  if (skip) return;
-  const up = await fetch('http://127.0.0.1:1420/').then(
-    () => true,
-    () => false,
-  );
-  if (!up) {
-    vite = await createServer({ configFile: join(ui, 'vite.config.ts'), root: ui, logLevel: 'error' });
-    await vite.listen();
-  }
-  app = spawn(exe, [], {
-    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` },
-    stdio: 'ignore',
-  });
-  for (let i = 0; i < 200 && !browser; i++) {
-    try {
-      browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
-    } catch {
-      await new Promise((r) => setTimeout(r, 100));
-    }
-  }
-  assert.ok(browser, 'the application opened its debugging port');
-  await until('the window', async () => (browser?.contexts()[0]?.pages().length ?? 0) > 0);
-  page = browser.contexts()[0]?.pages()[0] as Page;
-  await until('the application', async () => (await page.evaluate('!!window.__reflux').catch(() => false)) === true);
+  if (!skip) d = await launch();
 });
 
 after(async () => {
-  await browser?.close().catch(() => {});
-  app?.kill();
-  await vite?.close();
+  await d?.close();
+  await stopServing();
 });
 
 it('starts its sidecar, opens and solves a file, and survives a killed service', { skip }, async () => {
   await until('the service', async () => (await probe((a) => a.serviceState)) === 'ready');
   assert.equal(await probe((a) => a.shell.kind), 'tauri');
-  await page.evaluate(`window.__reflux.openPath(${JSON.stringify(reference)})`);
+  await d.evaluate(`window.__reflux.openPath(${JSON.stringify(reference)})`);
   await until('the file', async () => (await probe((a) => a.docs.length)) === 1);
   assert.match(await probe((a) => a.docs[0]?.text ?? ''), /^# M4's reference flowsheet/);
-  await page.keyboard.press('F5');
+  await d.press('F5');
   await until('the solve', async () => (await probe((a) => a.solved?.status)) === 'solved');
-  await page.screenshot({ path: join(ui, 'e2e', 'out', 'shell.png') });
+  mkdirSync(join(ui, 'e2e', 'out'), { recursive: true });
+  await d.screenshot(join(ui, 'e2e', 'out', windows ? 'shell.png' : 'shell_linux.png'));
 
-  // Criterion 9 in the real shell: the sidecar killed mid-solve.
-  await page.evaluate(
+  // The interface's zoom is the web view's own, which only a real window
+  // has: 1.25 times larger leaves the page 1.25 times fewer pixels.
+  const width = () => d.evaluate<number>('window.innerWidth');
+  const own = await width();
+  await probe((a) => a.setZoom(1.25));
+  await until('the zoom', async () => Math.abs((await width()) - own / 1.25) <= 2, 5_000);
+  await probe((a) => a.setZoom(1));
+  await until('its own size again', async () => (await width()) === own, 5_000);
+
+  // Criterion 9 in the real shell: the sidecar killed mid-solve. Auto-solve
+  // off (it skips a file whose last solve took over a second, as a cold
+  // first solve can), so the solve started here is the only one and its
+  // failure stays to be read; that solve started, the service killed at its
+  // first pass and the failure read inside the page, since a round trip from
+  // here can land after the 160 ms solve has ended.
+  const auto = await probe((a) => a.settings.autoSolve);
+  await probe((a) => void (a.settings.autoSolve = false));
+  await d.evaluate(
     `window.__reflux.edited(window.__reflux.docs[0].uri, window.__reflux.docs[0].text.replace('outlet_T = "230 K"', 'outlet_T = "250 K"'))`,
   );
-  await page.keyboard.press('F5');
-  await until('a pass', async () => ((await probe((a) => a.run?.passes ?? 0)) ?? 0) >= 1);
-  await probe((a) => a.service.kill());
   await until(
-    'the failure',
-    async () => (await probe((a) => a.run === null && a.solved?.status !== 'solved')) === true,
+    'the edit checked',
+    async () => (await probe((a) => a.run === null && a.docs[0]?.checked === a.docs[0]?.version)) === true,
   );
-  assert.match(await probe((a) => a.solved?.message ?? ''), /^The service stopped/);
+  const failure = await probe(async (a) => {
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    void a.solve();
+    while ((a.run?.passes ?? 0) < 1) await tick();
+    await a.service.kill();
+    while (a.run !== null || a.solved?.status === 'solved') await tick();
+    return a.solved?.message ?? '';
+  });
+  assert.match(failure, /^The service stopped/);
   await until('a new service', async () => (await probe((a) => a.serviceState)) === 'ready');
-  await page.keyboard.press('F5');
+  await d.press('F5');
   await until('the solve again', async () => (await probe((a) => a.solved?.status)) === 'solved');
   assert.match(await probe((a) => a.docs[0]?.text ?? ''), /outlet_T = "250 K"/);
+  await d.evaluate(`void (window.__reflux.settings.autoSolve = ${auto})`);
 });

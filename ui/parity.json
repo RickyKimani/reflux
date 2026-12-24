@@ -79,7 +79,7 @@
     {
       "action": "Water at a state, by IAPWS-95",
       "method": "reflux/water",
-      "params": { "a": "T=450degC", "b": "P=40bar" },
+      "params": { "a": "T=450degC", "b": "P=40bar", "if97": false },
       "command": ["water", "T=450degC", "P=40bar"],
       "on": "none"
     },
@@ -224,7 +224,7 @@
     {
       "action": "Add a compound in Components",
       "method": "reflux/edit",
-      "operations": [{ "op": "compound", "add": "n-hexane", "at": 5 }],
+      "operations": [{ "op": "compound", "add": "n-hexane" }],
       "twin": "text",
       "command": ["solve", "{file}"],
       "on": ["testdata/flowsheets/reference.toml"]

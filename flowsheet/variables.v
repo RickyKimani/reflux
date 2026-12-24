@@ -128,7 +128,7 @@ pub fn (f Flowsheet) variables(members []string, keys map[string]int) Variables 
 
 // stream_names is every stream once: the feeds, then each unit's outlets,
 // unit by unit, as a report lists them.
-fn (f Flowsheet) stream_names() []string {
+pub fn (f Flowsheet) stream_names() []string {
 	mut out := []string{}
 	mut seen := map[string]bool{}
 	for feed in f.feeds {
@@ -137,7 +137,7 @@ fn (f Flowsheet) stream_names() []string {
 	}
 	for p in f.units {
 		for name in p.outlets {
-			if name !in seen {
+			if name != '' && name !in seen {
 				out << name
 				seen[name] = true
 			}

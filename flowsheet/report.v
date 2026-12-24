@@ -620,11 +620,12 @@ fn (l Loaded) solver_report() SolverReport {
 }
 
 // stream_order is every stream once: the feeds, then each unit's outlets, unit
-// by unit, which is the order a reader follows the process in.
+// by unit, which is the order a reader follows the process in. An open
+// outlet has no stream.
 fn (f Flowsheet) stream_order() []string {
 	mut out := f.feeds.map(it.name)
 	for p in f.units {
-		out << p.outlets
+		out << p.outlets.filter(it != '')
 	}
 	return out
 }

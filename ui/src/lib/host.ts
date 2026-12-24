@@ -2,6 +2,7 @@
 // after the window is up, and the App holds it through these, so that the
 // App and its tests never load Monaco.
 
+import type { TextChange } from './edits';
 import type { Diagnostic, Position } from './lsp';
 
 /** What the editor asks of the App. */
@@ -10,8 +11,8 @@ export interface HostApp {
   request<T>(method: string, params: Record<string, unknown>): Promise<T>;
   /** The service's semantic-token legend. */
   legend(): { tokenTypes: string[]; tokenModifiers: string[] };
-  /** The text changed in the editor (typing, undo, an edit made through it). */
-  edited(uri: string, text: string): void;
+  /** The text changed in the editor (typing, undo, an edit made through it), by these changes. */
+  edited(uri: string, text: string, changes: readonly TextChange[]): void;
   /** Show a document at a position: a definition in another file. */
   open(uri: string, at: Position): void;
 }
@@ -26,8 +27,12 @@ export interface EditorView {
 
 /** The documents' models, and editors on them. */
 export interface EditorHost {
-  /** A document opened: its model, holding its undo history while it's open. */
-  opened(uri: string, text: string): void;
+  /**
+   * A document opened: its model, holding its undo history while it's open.
+   * `before` are the texts it had before this one, oldest first, each a step
+   * to undo.
+   */
+  opened(uri: string, text: string, before?: readonly string[]): void;
   closed(uri: string): void;
   /** Saved under another name: the same model, history and all. */
   renamed(from: string, to: string): void;

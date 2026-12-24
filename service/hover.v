@@ -140,6 +140,10 @@ pub fn (mut s Server) hover(uri string, offset int) ?Hovered {
 			return s.hover_expression(text, sp, r, st, offset)
 		}
 		.stream {
+			// An open port's "" has no content to cover: its quotes, then.
+			if a == b {
+				return Hovered{stream_text('', st), sp.start, sp.end}
+			}
 			return Hovered{stream_text(c.str(), st), a, b}
 		}
 		.species {
@@ -166,6 +170,9 @@ fn (s &Server) quantity_text(value string, r flowsheet.Read) ?string {
 
 // stream_text is a stream's ends, as the last flowsheet loaded has them.
 fn stream_text(name string, st &State) string {
+	if name == '' {
+		return '**an open port**\n\nno stream yet: name one here, or join it on the diagram, to solve'
+	}
 	mut lines := ['**stream ${name}**']
 	l := st.loaded or { return lines[0] }
 	if l.sheet.feeds.any(it.name == name) {
@@ -187,6 +194,11 @@ fn stream_text(name string, st &State) string {
 		lines << 'named by no unit'
 	}
 	return lines.join('\n\n')
+}
+
+// port_word is a port's stream, or "open" for an open port.
+fn port_word(stream string) string {
+	return if stream == '' { '(open)' } else { stream }
 }
 
 // species_text is a compound's record: its name, CAS number and source.
@@ -211,7 +223,7 @@ fn (s &Server) hover_header(st &State, h Span, k int) ?Hovered {
 		if l := st.loaded {
 			for u in l.sheet.units {
 				if u.unit.name == key.name {
-					what += '\n\nin: ${u.inlets.join(', ')}\n\nout: ${u.outlets.join(', ')}'
+					what += '\n\nin: ${u.inlets.map(port_word).join(', ')}\n\nout: ${u.outlets.map(port_word).join(', ')}'
 				}
 			}
 		}

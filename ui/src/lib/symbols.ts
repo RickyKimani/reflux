@@ -78,7 +78,7 @@ export function letterAt(f: Flip, W: number, H: number, x: number, y: number): {
 export const typeNames: Record<string, string> = {
   mixer: 'Mixer',
   splitter: 'Splitter',
-  heater: 'Heater',
+  heater: 'Heater or cooler',
   heat_exchanger: 'Heat exchanger',
   valve: 'Valve',
   pump: 'Pump',
@@ -96,6 +96,48 @@ export const typeNames: Record<string, string> = {
   shortcut_column: 'Shortcut column',
   python: 'Python unit',
 };
+
+/** A type as the palette says it, where one name isn't what everyone looks for. */
+export const paletteName = (type: string): string =>
+  type === 'feed' ? 'Feed' : type === 'expander' ? 'Expander, turbine' : (typeNames[type] ?? type);
+
+/** What else each type is looked for by, in Find a unit. */
+const alsoCalled: Record<string, string> = {
+  feed: 'source inlet stream',
+  mixer: 'mix tee join combine',
+  splitter: 'split tee purge recycle divide',
+  heater: 'heat cool boiler condenser furnace',
+  heat_exchanger: 'heat exchange shell tube recuperator',
+  valve: 'throttle letdown let down pressure',
+  pump: 'pressure liquid',
+  compressor: 'compress blower fan pressure gas',
+  expander: 'expand turboexpander power pressure gas',
+  flash_drum: 'separator vessel knockout knock-out vapour liquid',
+  decanter: 'three phase liquid liquid settler separator',
+  component_separator: 'splitter membrane separation',
+  conversion_reactor: 'reaction',
+  equilibrium_reactor: 'reaction',
+  gibbs_reactor: 'reaction reformer minimisation',
+  cstr: 'stirred tank reactor reaction kinetic',
+  pfr: 'plug flow tubular packed bed reactor reaction kinetic catalyst',
+  column: 'distillation tower absorber stripper rectifier',
+  shortcut_column: 'distillation fenske underwood gilliland',
+  python: 'custom script own class membrane',
+};
+
+/** The palette's rows for what's typed in Find a unit: each word in a name, its group's, or what it's also called. */
+export function found(query: string): { group: string; types: string[] }[] {
+  const words = query.toLowerCase().split(' ');
+  return [{ group: 'Streams', types: ['feed'] }, ...palette]
+    .map((g) => ({
+      group: g.group,
+      types: g.types.filter((t) => {
+        const s = [paletteName(t), typeNames[t], g.group, alsoCalled[t]].join(' ').toLowerCase();
+        return words.every((w) => s.includes(w));
+      }),
+    }))
+    .filter((g) => g.types.length > 0);
+}
 
 /** The palette's groups (ui-design.md's Layout), every one of the 19 types once. */
 export const palette: { group: string; types: string[] }[] = [

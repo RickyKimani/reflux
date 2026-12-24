@@ -28,9 +28,16 @@ export interface Doc {
   outlineText: string;
   /** The model's name, for the basis chip and the tree. */
   model: string;
+  /** Its streams by name, as its text last loaded. */
+  streams: string[];
   solve: SolveSummary | null;
   /** Its file changed or went on disk while it had unsaved changes. */
   outside: 'changed' | 'deleted' | null;
+  /**
+   * The texts edits replaced before the editor had loaded, oldest first: the
+   * steps its undo history begins with, and Undo's own until then.
+   */
+  before: string[];
 }
 
 export function newDoc(uri: string, path: string | null, name: string, text: string, modified: number | null): Doc {
@@ -47,8 +54,10 @@ export function newDoc(uri: string, path: string | null, name: string, text: str
     outline: [],
     outlineText: '',
     model: '',
+    streams: [],
     solve: null,
     outside: null,
+    before: [],
   };
 }
 

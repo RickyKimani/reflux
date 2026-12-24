@@ -158,6 +158,11 @@ pub fn (l Loaded) solve_from_watched(start Start, mut w Watcher) !Solution {
 // run solves a flowsheet on a plan, with a file's specs if there are any,
 // from a start if there is one.
 fn (f Flowsheet) run(fl thermo.Fluid, params SolveParams, plan Plan, file ?Loaded, start ?Start, watch Watcher) !Solution {
+	// A file with an open port loads with no plan (M14, the owner's notes of
+	// 2026-12-23), and one with a feed no unit takes (after step 18), so its
+	// own solves come here to be refused.
+	f.closed()!
+	f.fed()!
 	mut s := Solver{
 		sheet:  f
 		fl:     fl

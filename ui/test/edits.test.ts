@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyEdits, hexColour, minimalEdit, type TextEdit } from '../src/lib/edits';
+import { applyEdits, contentChanges, hexColour, minimalEdit, type TextChange, type TextEdit } from '../src/lib/edits';
 
 const at = (l1: number, c1: number, l2: number, c2: number, newText: string): TextEdit => ({
   range: { start: { line: l1, character: c1 }, end: { line: l2, character: c2 } },
@@ -105,6 +105,39 @@ describe("the editor's one replacement", () => {
       }
       expect(r, JSON.stringify([a, b])).toEqual(byCodePoints(a, b));
     }
+  });
+});
+
+describe("didChange's changes (step 17)", () => {
+  const at = (line: number, character: number) => ({ line, character });
+  const change = (offset: number, length: number, text: string, start = at(0, 0), end = start): TextChange => ({
+    range: { start, end },
+    offset,
+    length,
+    text,
+  });
+  it("sends the editor's changes where they make the text", () => {
+    // A keystroke; a line deleted; a letter after a surrogate pair (two units).
+    const key = change(3, 0, 'x', at(0, 3));
+    expect(contentChanges('abc\ndef', 'abcx\ndef', [key])).toEqual([{ range: key.range, text: 'x' }]);
+    const gone = change(4, 4, '', at(1, 0), at(2, 0));
+    expect(contentChanges('abc\ndef\nghi', 'abc\nghi', [gone])).toEqual([{ range: gone.range, text: '' }]);
+    const emoji = change(3, 1, 'B', at(0, 3), at(0, 4));
+    expect(contentChanges('a\u{1F600}b', 'a\u{1F600}B', [emoji])).toEqual([{ range: emoji.range, text: 'B' }]);
+    // Two cursors, the later place first (Monaco's order): each in the text
+    // the one before it left.
+    const two = [change(2, 1, 'B', at(0, 2), at(0, 3)), change(0, 1, 'A', at(0, 0), at(0, 1))];
+    expect(contentChanges('a b', 'A B', two)).toEqual(two.map((c) => ({ range: c.range, text: c.text })));
+  });
+  it("sends the whole text where they don't, or there are none", () => {
+    // The earlier place first: applied in order, the second lands a place off.
+    const ahead = [change(0, 0, 'xx'), change(1, 1, 'Y', at(0, 1), at(0, 2))];
+    expect(contentChanges('ab', 'xxaY', ahead)).toEqual([{ text: 'xxaY' }]);
+    expect(contentChanges('ab', 'abc', [])).toEqual([{ text: 'abc' }]);
+    // None and nothing changed (the App's own text again): still what it is.
+    expect(contentChanges('ab', 'ab', [])).toEqual([{ text: 'ab' }]);
+    // A change the text didn't see: the whole.
+    expect(contentChanges('ab', 'abc', [change(2, 0, 'd', at(0, 2))])).toEqual([{ text: 'abc' }]);
   });
 });
 

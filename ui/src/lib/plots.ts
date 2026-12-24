@@ -48,19 +48,45 @@ export function plotTitle(r: PlotRef): string {
   }
 }
 
-/** The plots a flowsheet has: an envelope and a binary diagram of its own choosing, each unit's along its length, each study's. */
-export function plotList(units: readonly { name: string; type: string }[], studies: readonly string[]): PlotRef[] {
-  const along: Record<string, PlotKind> = { pfr: 'profile', column: 'column', heat_exchanger: 'exchanger' };
-  const out: PlotRef[] = [
-    { kind: 'envelope', name: '' },
-    { kind: 'binary', name: '' },
+const along: Record<string, PlotKind> = { pfr: 'profile', column: 'column', heat_exchanger: 'exchanger' };
+
+/** A kind of plot New plot offers: of which streams, units or studies, or why there's none yet. */
+export interface PlotChoice {
+  kind: PlotKind;
+  label: string;
+  /** What it's of, in words: "of a stream". */
+  of: string;
+  /** What it can be of, by name; a binary diagram's are the components. */
+  names: string[];
+  /** What the flowsheet lacks for it, '' when it can be made. */
+  needs: string;
+}
+
+/** The plots a flowsheet could have (the owner's review of 2026-12-23): none is made until one is chosen. */
+export function plotChoices(
+  units: readonly { name: string; type: string }[],
+  streams: readonly string[],
+  components: readonly string[],
+  studies: readonly string[],
+): PlotChoice[] {
+  const ofType = (type: string) => units.filter((u) => u.type === type).map((u) => u.name);
+  const all: Omit<PlotChoice, 'needs'>[] = [
+    { kind: 'envelope', label: 'Phase envelope', of: 'of a stream', names: [...streams] },
+    { kind: 'binary', label: 'Binary diagram', of: 'of two components', names: [...components] },
+    { kind: 'exchanger', label: 'Heat curves', of: 'of a heat exchanger', names: ofType('heat_exchanger') },
+    { kind: 'profile', label: 'Reactor profile', of: 'of a PFR', names: ofType('pfr') },
+    { kind: 'column', label: 'Column profile', of: 'of a column', names: ofType('column') },
+    { kind: 'study', label: 'Study', of: 'of its points', names: [...studies] },
   ];
-  for (const u of units) {
-    const kind = along[u.type];
-    if (kind) out.push({ kind, name: u.name });
-  }
-  for (const s of studies) out.push({ kind: 'study', name: s });
-  return out;
+  const needs: Record<PlotKind, string> = {
+    envelope: 'needs a stream',
+    binary: 'needs two components',
+    exchanger: 'needs a heat exchanger',
+    profile: 'needs a PFR',
+    column: 'needs a column',
+    study: 'needs a study',
+  };
+  return all.map((c) => ({ ...c, needs: c.names.length < (c.kind === 'binary' ? 2 : 1) ? needs[c.kind] : '' }));
 }
 
 /** A tree row's own plots, for the inspector: a unit's along its length, a feed's or stream's envelope, a study's. */
@@ -68,7 +94,10 @@ export function plotsFor(id: string, detail: string): PlotRef[] {
   const [top, ...rest] = id.split('.');
   const name = rest.join('.');
   if (!name) return [];
-  if (top === 'unit') return plotList([{ name, type: detail }], []).slice(2);
+  if (top === 'unit') {
+    const kind = along[detail];
+    return kind ? [{ kind, name }] : [];
+  }
   if (top === 'feed' || top === 'stream') return [{ kind: 'envelope', name }];
   if (top === 'study') return [{ kind: 'study', name }];
   return [];

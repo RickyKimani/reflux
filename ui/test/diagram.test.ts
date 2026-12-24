@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   aligned,
+  blockOfRow,
+  rowsOf,
   boxOf,
   changedPlaces,
   mergedPlaces,
@@ -8,12 +10,13 @@ import {
   noSelection,
   selectionOf,
   toggled,
-  unitStates,
+  blockStates,
   connectOps,
   flipOps,
   opensAsDiagram,
   freshName,
-  insertOps,
+  productOps,
+  keyPlace,
   lineNear,
   previewLine,
   removeOps,
@@ -31,6 +34,7 @@ import {
   touching,
   boundsOf,
   isLoaded,
+  sentence,
   overlapping,
   pathOfLine,
   unitTries,
@@ -42,7 +46,8 @@ import {
   type SheetUnit,
   streamNames,
 } from '../src/lib/diagram';
-import { autoLayout, fillPlaces, spacing } from '../src/lib/layout';
+import { insertOps } from '../src/lib/unitform';
+import { autoLayout, fillPlaces, spacing, warmLayout } from '../src/lib/layout';
 import { cell, type Flip } from '../src/lib/symbols';
 import type { Box, Cell, Routed } from '../src/lib/route';
 import sheets from './fixtures/sheets.json';
@@ -825,6 +830,13 @@ describe('the rest', () => {
     expect(namesOf(walled, []).units.get('unit:cooler')).toEqual(own);
   });
 
+  it('lays out the same after the warm-up as before it (step 17)', async () => {
+    const dr = drawingOf(reference);
+    const before = await autoLayout(dr);
+    await warmLayout();
+    expect(await autoLayout(dr)).toEqual(before);
+  });
+
   it('places the blocks a file leaves out below the ones it places', async () => {
     const dr = drawingOf(reference);
     const auto = await autoLayout(dr);
@@ -881,12 +893,13 @@ describe('editing on the diagram: the edits it sends', () => {
 
   it('puts a heater on a stream: it takes the stream, its outlet goes where the stream went', () => {
     const made = insertOps(reference, dr, 'heater', 'cold', { x: 30, y: 4 }, false);
-    expect(made?.name).toBe('heater1');
+    expect(made.name).toBe('heater1');
     expect(made?.ops).toEqual([
       {
         op: 'add',
         table: ['unit', 'heater1'],
-        values: { type: 'heater', in: 'cold', out: 'heater1_out', duty: '0 W' },
+        // No setting made up: its form asks for them (the owner's review of 2026-12-23).
+        values: { type: 'heater', in: 'cold', out: 'heater1_out' },
       },
       { op: 'connect', unit: 'drum', port: 'in', stream: 'heater1_out' },
       { op: 'move', unit: 'heater1', at: [30, 4] },
@@ -897,17 +910,19 @@ describe('editing on the diagram: the edits it sends', () => {
     expect(whole?.ops.at(-1)).toEqual({ op: 'move', unit: 'heater1', at: [30, 4] });
   });
 
-  it('a mixer takes its stream as a list; a drum its two outlets, the second a new product', () => {
+  it('a mixer takes its stream as a list, its second inlet open; a drum its two outlets, the second a new product', () => {
+    // Two inlets: a mixer of one doesn't load, and the second is open
+    // (format 9: the owner's notes of 2026-12-23).
     expect(insertOps(reference, dr, 'mixer', 'mixed', { x: 0, y: 0 }, false)?.ops[0]).toEqual({
       op: 'add',
       table: ['unit', 'mixer1'],
-      values: { type: 'mixer', in: ['mixed'], out: 'mixer1_out' },
+      values: { type: 'mixer', in: ['mixed', ''], out: 'mixer1_out' },
     });
     const drum = insertOps(reference, dr, 'flash_drum', 'gas', { x: 0, y: 0 }, false);
     // `gas` is a product: nothing takes it, so nothing is connected.
     expect(drum?.ops.map((o) => o.op)).toEqual(['add', 'move']);
     expect(drum?.ops[0]).toMatchObject({
-      values: { type: 'flash_drum', in: 'gas', vapour: 'flashdrum1_vapour', liquid: 'flashdrum1_liquid', duty: '0 W' },
+      values: { type: 'flash_drum', in: 'gas', vapour: 'drum1_vapour', liquid: 'drum1_liquid' },
     });
     // A list port's place is kept: the mixer's second inlet is `in` at 1.
     expect(insertOps(reference, dr, 'valve', 'recycle', { x: 0, y: 0 }, false)?.ops[1]).toEqual({
@@ -917,16 +932,12 @@ describe('editing on the diagram: the edits it sends', () => {
       index: 1,
       stream: 'valve1_out',
     });
-    // Each type's specification that changes nothing.
-    for (const t of ['valve', 'pump', 'compressor', 'expander'])
+    for (const t of ['valve', 'pump', 'compressor', 'expander', 'cstr', 'python'])
       expect(insertOps(reference, dr, t, 'cold', { x: 0, y: 0 }, false)?.ops[0]).toEqual({
         op: 'add',
         table: ['unit', `${t}1`],
-        values: { type: t, in: 'cold', out: `${t}1_out`, delta_P: '0 Pa' },
+        values: { type: t, in: 'cold', out: `${t}1_out` },
       });
-    // A type that needs its own choices to load isn't put on a stream.
-    for (const t of ['cstr', 'column', 'splitter', 'decanter', 'heat_exchanger', 'python'])
-      expect(insertOps(reference, dr, t, 'cold', { x: 0, y: 0 }, false)).toBe(null);
   });
 
   it('names what it adds so nothing clashes', () => {
@@ -994,6 +1005,16 @@ describe('editing on the diagram: the edits it sends', () => {
       { op: 'remove', key: ['unit', 'h:1'] },
       { op: 'connect', unit: 'next', port: 'in', stream: 'f' },
     ]);
+    // An open outlet bridges nothing, though another unit's inlet is open too.
+    const open = { name: 'o', type: 'heater', ports: [port('in', 'in', 'f'), port('out', 'out', '')] };
+    const waiting = { name: 'next', type: 'heater', ports: [port('in', 'in', ''), port('out', 'out', 'w')] };
+    expect(removeOps({ ...sheet(open), units: [open, waiting] }, ['unit:o'])).toEqual([
+      { op: 'remove', key: ['unit', 'o'] },
+    ]);
+    // A feed named as a unit is removes the feed alone.
+    expect(removeOps({ ...sheet(heater), units: [{ ...heater, name: 'f' }] }, ['feed:f'])).toEqual([
+      { op: 'remove', key: ['feed', 'f'] },
+    ]);
     expect(connectOps(sheet(heater), { node: 'unit:h:1', port: 'out' }, { node: 'product:l', port: 'l' })).toEqual([
       { op: 'connect', unit: 'h:1', port: 'out', stream: 'l' },
     ]);
@@ -1025,6 +1046,142 @@ describe('editing on the diagram: the edits it sends', () => {
     );
   });
 
+  // Open ports (format 9: the owner's notes of 2026-12-23).
+  const port = (name: string, dir: 'in' | 'out', stream: string, key = name, index: number | null = null) => ({
+    name,
+    dir,
+    stream,
+    key,
+    index,
+  });
+  const opened: LoadedSheet = {
+    ...reference,
+    units: [
+      ...reference.units,
+      { name: 'h', type: 'heater', ports: [port('in', 'in', ''), port('out', 'out', '')] },
+      {
+        name: 'm',
+        type: 'mixer',
+        ports: [port('in1', 'in', 'gas', 'in', 0), port('in2', 'in', '', 'in', 1), port('out', 'out', '')],
+      },
+    ],
+    products: reference.products.filter((p) => p !== 'gas'),
+  };
+
+  it('puts a unit dropped off every stream with each of its ports open', () => {
+    const made = insertOps(reference, dr, 'heater', null, { x: 30, y: 4 }, false);
+    expect(made?.ops).toEqual([
+      { op: 'add', table: ['unit', 'heater1'], values: { type: 'heater', in: '', out: '' } },
+      { op: 'move', unit: 'heater1', at: [30, 4] },
+    ]);
+    expect(insertOps(reference, dr, 'mixer', null, { x: 0, y: 0 }, false)?.ops[0]).toMatchObject({
+      values: { in: ['', ''], out: '' },
+    });
+    expect(insertOps(reference, dr, 'flash_drum', null, { x: 0, y: 0 }, false)?.ops[0]).toMatchObject({
+      values: { in: '', vapour: '', liquid: '' },
+    });
+  });
+
+  it('draws a new flowsheet, with nothing in it, and puts a unit on it', () => {
+    // A new flowsheet's start loads from format 9 with no feed and no unit:
+    // drawn empty, it takes a unit dropped anywhere, its ports open.
+    const empty: LoadedSheet = { units: [], feeds: [], products: [], layout: { units: [], streams: [] }, stale: false };
+    expect(isLoaded(empty)).toBe(true);
+    const none = drawingOf(empty);
+    expect(none.nodes).toEqual([]);
+    expect(none.wires).toEqual([]);
+    expect(insertOps(empty, none, 'heater', null, { x: 4, y: 4 }, placedWhole(empty))?.ops).toEqual([
+      { op: 'add', table: ['unit', 'heater1'], values: { type: 'heater', in: '', out: '' } },
+      { op: 'move', unit: 'heater1', at: [4, 4] },
+    ]);
+  });
+
+  it('says a message as a sentence', () => {
+    expect(sentence('the file has not loaded yet: x needs a unit')).toBe(
+      'The file has not loaded yet: x needs a unit.',
+    );
+    expect(sentence('Done.')).toBe('Done.');
+    expect(sentence('a..')).toBe('A.');
+    // Only the stops at its end: a key's or a number's inside are kept.
+    expect(sentence('components.names: 1.5 is no list')).toBe('Components.names: 1.5 is no list.');
+  });
+
+  it('draws an open port as open, never as a line, and names no stream for it', () => {
+    const d = drawingOf(opened);
+    expect(d.open).toEqual([
+      { node: 'unit:h', port: 'in' },
+      { node: 'unit:h', port: 'out' },
+      { node: 'unit:m', port: 'in2' },
+      { node: 'unit:m', port: 'out' },
+    ]);
+    expect(d.wires.filter((w) => w.stream === '')).toEqual([]);
+    // gas, the drum's vapour, now goes to m's first inlet.
+    expect(d.wires.find((w) => w.stream === 'gas')?.to).toEqual({ node: 'unit:m', port: 'in1' });
+    expect(streamNames(opened).has('')).toBe(false);
+    // A drawing with every port joined says nothing of open ones.
+    expect('open' in drawingOf(reference)).toBe(false);
+  });
+
+  it('joins an open outlet to an inlet by a new stream, and makes one a product', () => {
+    expect(connectOps(opened, { node: 'unit:h', port: 'out' }, { node: 'unit:m', port: 'in2' })).toEqual([
+      { op: 'connect', unit: 'h', port: 'out', stream: 'h_out1' },
+      { op: 'connect', unit: 'm', port: 'in', index: 1, stream: 'h_out1' },
+    ]);
+    // Either way round.
+    expect(connectOps(opened, { node: 'unit:m', port: 'in2' }, { node: 'unit:h', port: 'out' })?.length).toBe(2);
+    // An open inlet takes a stream something makes; an inlet dropped on a
+    // product's end takes the product.
+    expect(connectOps(opened, { node: 'unit:drum', port: 'liquid' }, { node: 'unit:h', port: 'in' })).toEqual([
+      { op: 'connect', unit: 'h', port: 'in', stream: 'liquid' },
+    ]);
+    expect(connectOps(opened, { node: 'unit:h', port: 'in' }, { node: 'product:product', port: 'product' })).toEqual([
+      { op: 'connect', unit: 'h', port: 'in', stream: 'product' },
+    ]);
+    expect(
+      connectOps(opened, { node: 'product:product', port: 'product' }, { node: 'unit:h', port: 'in' })?.length,
+    ).toBe(1);
+    // A drag from an open outlet to nothing: a product of its own.
+    expect(productOps(opened, { node: 'unit:m', port: 'out' })).toEqual([
+      { op: 'connect', unit: 'm', port: 'out', stream: 'm_out1' },
+    ]);
+    // A unit's name with a colon is whole; a name's other characters make a bare name's.
+    const odd: LoadedSheet = {
+      ...opened,
+      units: [
+        ...opened.units,
+        { name: 'hot side:2', type: 'heater', ports: [port('in', 'in', 'liquid'), port('out', 'out', '')] },
+      ],
+    };
+    expect(productOps(odd, { node: 'unit:hot side:2', port: 'out' })).toEqual([
+      { op: 'connect', unit: 'hot side:2', port: 'out', stream: 'hot_side_2_out1' },
+    ]);
+    expect(connectOps(odd, { node: 'unit:hot side:2', port: 'out' }, { node: 'unit:m', port: 'in2' })?.[0]).toEqual({
+      op: 'connect',
+      unit: 'hot side:2',
+      port: 'out',
+      stream: 'hot_side_2_out1',
+    });
+    // An outlet dropped on a product's tag takes its name, as an inlet does.
+    expect(connectOps(opened, { node: 'unit:m', port: 'out' }, { node: 'product:product', port: 'product' })).toEqual([
+      { op: 'connect', unit: 'm', port: 'out', stream: 'product' },
+    ]);
+    // Not from an inlet, nor from an outlet with its stream, nor a tag,
+    // even one named as a unit is (a feed's port is its stream's name).
+    const twin: LoadedSheet = {
+      ...opened,
+      units: [
+        ...opened.units,
+        { name: 'feed', type: 'heater', ports: [port('in', 'in', ''), port('feed', 'out', '')] },
+      ],
+    };
+    expect(productOps(twin, { node: 'feed:feed', port: 'feed' })).toBe(null);
+    expect(productOps(twin, { node: 'unit:feed', port: 'feed' })?.length).toBe(1);
+    expect(productOps(opened, { node: 'unit:h', port: 'in' })).toBe(null);
+    expect(productOps(opened, { node: 'unit:drum', port: 'liquid' })).toBe(null);
+    expect(productOps(opened, { node: 'feed:feed', port: 'feed' })).toBe(null);
+    expect(productOps(opened, { node: 'unit:gone', port: 'out' })).toBe(null);
+  });
+
   it('finds the line a unit is dropped on, within two cells', () => {
     const lines: Routed[] = [
       {
@@ -1054,6 +1211,80 @@ describe('editing on the diagram: the edits it sends', () => {
     // As near to two: the first.
     const twin = { ...(lines[0] as Routed), id: 'twin' };
     expect(lineNear([lines[0] as Routed, twin], { x: 5, y: 1 })).toBe('a');
+  });
+
+  it("puts a unit from the keyboard on the stream leaving the selected block, at its longest run's middle", () => {
+    const wire = (stream: string, from: string, to: string) => ({
+      stream,
+      from: { node: from, port: 'out' },
+      to: { node: to, port: 'in' },
+      bends: [],
+    });
+    const dr = {
+      nodes: [],
+      wires: [wire('s1', 'feed:f', 'unit:a'), wire('s2', 'unit:a', 'product:p')],
+    } as unknown as Drawing;
+    const lines: Routed[] = [
+      {
+        id: 's1',
+        points: [
+          { x: 0, y: 0 },
+          { x: 4, y: 0 },
+        ],
+        blocked: false,
+      },
+      // Its runs 2, 3, 1 and 10 long: the last is the longest, its middle (14, 3).
+      {
+        id: 's2',
+        points: [
+          { x: 6, y: 0 },
+          { x: 6, y: 2 },
+          { x: 9, y: 2 },
+          { x: 9, y: 3 },
+          { x: 19, y: 3 },
+        ],
+        blocked: false,
+      },
+    ];
+    // A 4 × 2 symbol's corner, its centre on the cell: (14 − 2, 3 − 1).
+    expect(keyPlace(dr, lines, 'unit:a', { w: 4, h: 2 })).toEqual({ stream: 's2', at: { x: 12, y: 2 } });
+    // A feed's tag: the stream leaving it; a 3 × 3 symbol rounds its half down.
+    expect(keyPlace(dr, lines, 'feed:f', { w: 3, h: 3 })).toEqual({ stream: 's1', at: { x: 1, y: -1 } });
+    // A product's tag has none leaving: the stream reaching it.
+    expect(keyPlace(dr, lines, 'product:p', { w: 4, h: 2 })?.stream).toBe('s2');
+    // A block with no stream, and a stream with no route drawn yet: nowhere.
+    expect(keyPlace(dr, lines, 'unit:lone', { w: 4, h: 2 })).toBe(null);
+    expect(keyPlace(dr, lines.slice(0, 1), 'unit:a', { w: 4, h: 2 })).toBe(null);
+    // A line of no run, none placed or one cell: nowhere either.
+    for (const points of [[], [{ x: 6, y: 0 }]])
+      expect(keyPlace(dr, [{ id: 's2', points, blocked: false }], 'unit:a', { w: 4, h: 2 })).toBe(null);
+    // Two runs as long: the first.
+    const even: Routed[] = [
+      {
+        id: 's2',
+        points: [
+          { x: 0, y: 0 },
+          { x: 4, y: 0 },
+          { x: 4, y: 4 },
+        ],
+        blocked: false,
+      },
+    ];
+    expect(keyPlace(dr, even, 'unit:a', { w: 2, h: 2 })).toEqual({ stream: 's2', at: { x: 1, y: -1 } });
+    // The longest run upright, away from row 0: its middle (2, 5.5) rounds to (2, 6).
+    const upright: Routed[] = [
+      {
+        id: 's2',
+        points: [
+          { x: 0, y: 1 },
+          { x: 2, y: 1 },
+          { x: 2, y: 10 },
+          { x: 5, y: 10 },
+        ],
+        blocked: false,
+      },
+    ];
+    expect(keyPlace(dr, upright, 'unit:a', { w: 2, h: 2 })).toEqual({ stream: 's2', at: { x: 1, y: 5 } });
   });
 
   it('draws a dragged line plainly: out of each port, across, down, in', () => {
@@ -1119,14 +1350,20 @@ describe("the diagram's selection and places, as values", () => {
     expect(noPlaces.size).toBe(0);
   });
 
-  it("take each unit's state by the diagram's id", () => {
+  it("take each unit's and feed's state by the diagram's id", () => {
     const rows = [
       { id: 'unit.cooler', state: 'solved' },
       { id: 'feed.feed', state: 'solved' },
       { id: 'unit.let down', state: 'failed' },
+      // Rows with no block of their own on the drawing.
+      { id: 'stream.gas', state: 'solved' },
+      { id: 'flowsheet.units', state: 'solved' },
+      { id: 'unit', state: 'solved' },
+      { id: 'plot.envelope:unit.cooler', state: 'complete' },
     ];
-    expect([...unitStates(rows)]).toEqual([
+    expect([...blockStates(rows)]).toEqual([
       ['unit:cooler', rows[0]],
+      ['feed:feed', rows[1]],
       ['unit:let down', rows[2]],
     ]);
   });
@@ -1173,5 +1410,28 @@ describe('the view a flowsheet opens in', () => {
       expect(opensAsDiagram(readFileSync(join(root, 'testdata', 'flowsheets', name), 'utf8')), name).toBe(
         (s.units ?? []).length > 0,
       );
+  });
+});
+
+describe('the one selection, the diagram and the tree', () => {
+  const node = (id: string) => ({ id }) as Node;
+  const nodes = ['unit:cooler', 'unit:a.b', 'feed:fresh', 'product:heater1_out1'].map(node);
+  it("a block is its row: a unit's, a feed's, a product's stream", () => {
+    expect(rowsOf('unit:cooler')).toEqual(['unit.cooler']);
+    expect(rowsOf('feed:fresh')).toEqual(['feed.fresh', 'stream.fresh']);
+    expect(rowsOf('product:heater1_out1')).toEqual(['stream.heater1_out1']);
+    expect(rowsOf('unit:a:b')).toEqual(['unit.a:b']);
+  });
+  it('a row is its block, and a row the diagram does not draw is none', () => {
+    expect(blockOfRow(nodes, 'unit.cooler')).toBe('unit:cooler');
+    expect(blockOfRow(nodes, 'unit.a.b')).toBe('unit:a.b');
+    expect(blockOfRow(nodes, 'feed.fresh')).toBe('feed:fresh');
+    expect(blockOfRow(nodes, 'stream.fresh')).toBe('feed:fresh');
+    expect(blockOfRow(nodes, 'stream.heater1_out1')).toBe('product:heater1_out1');
+    // Known by name before the drawing is made.
+    expect(blockOfRow([], 'unit.cooler')).toBe('unit:cooler');
+    expect(blockOfRow([], 'feed.fresh')).toBe('feed:fresh');
+    for (const row of ['stream.mixed', 'flowsheet.units', 'study.unit', 'plot.x', 'basis.components'])
+      expect(blockOfRow(nodes, row), row).toBeNull();
   });
 });

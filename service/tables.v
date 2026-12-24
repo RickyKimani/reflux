@@ -90,10 +90,51 @@ fn stream_tables(r flowsheet.Report, set UnitSet) []string {
 	return out
 }
 
+// energy_tables are each unit's heat and work, positive into its material:
+// a row for each unit with any, a column for each name the units give theirs
+// (`duty`, `work`, a column's `condenser`, `reboiler` and side heaters) in the
+// order they come, null where a unit has none by that name, and `exchanged`,
+// what a heat exchanger's hot side gives its cold. None where no unit has any.
+fn energy_tables(r flowsheet.Report, set UnitSet) []string {
+	mut kinds := []string{}
+	for u in r.units {
+		for e in u.energy {
+			if e.name !in kinds {
+				kinds << e.name
+			}
+		}
+		if u.exchanger != none && 'exchanged' !in kinds {
+			kinds << 'exchanged'
+		}
+	}
+	mut labels := []string{}
+	mut rows := [][]f64{}
+	for u in r.units {
+		mut row := []f64{len: kinds.len, init: math.nan()}
+		for e in u.energy {
+			row[kinds.index(e.name)] = e.rate
+		}
+		if x := u.exchanger {
+			row[kinds.index('exchanged')] = x.duty
+		}
+		if row.any(!math.is_nan(it)) {
+			labels << u.name
+			rows << row
+		}
+	}
+	if rows.len == 0 {
+		return []
+	}
+	return [table_json('energy', 'unit', kinds.map(col(it, 'W')), labels, rows, set)]
+}
+
 // unit_tables are a solve's units along their length (M14 step 10's
 // plots): each PFR's profile, from its inlet; each column's stages, from
 // the top, and its liquid's and vapour's mole fractions; each heat
-// exchanger's curves, from its hot inlet. A table is named by its unit.
+// exchanger's curves, from its hot inlet. A table is named by its unit. Then
+// what else the unit answers, for the application's right pane: an
+// exchanger's UA and least approach (a difference, so in kelvins in every
+// set), a shortcut column's design.
 fn unit_tables(r flowsheet.Report, set UnitSet) []string {
 	compounds := r.components.map(it.name)
 	mut out := []string{}
@@ -126,6 +167,17 @@ fn unit_tables(r flowsheet.Report, set UnitSet) []string {
 			out << table_json('exchanger ${u.name}', 'point', [col('duty', 'W'), col('T hot',
 				'K'), col('T cold', 'K')], []string{len: e.curves.len, init: index.str()},
 				e.curves.map([it.duty, it.t_hot, it.t_cold]), set)
+			out << table_json('design ${u.name}', 'unit', [col('UA', 'W/K'), Column{
+				name: 'least approach'
+				si:   'K'
+			}], [u.name], [[e.ua, e.min_approach]], set)
+		}
+		if c := u.shortcut {
+			out << table_json('design ${u.name}', 'unit', [col('stages', ''), col('least stages', ''),
+				col('feed stage', ''), col('reflux ratio', ''), col('least reflux ratio', ''),
+				col('top temperature', 'K'), col('bottom temperature', 'K')], [
+				u.name,
+			], [[c.n, c.n_min, f64(c.feed_stage), c.r, c.r_min, c.t_top, c.t_bottom]], set)
 		}
 	}
 	return out

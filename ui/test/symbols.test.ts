@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   cell,
   flipped,
+  found,
   letterAt,
   mirrorOf,
   palette,
+  paletteName,
   symbolOf,
   symbolSvg,
   tagOf,
@@ -66,6 +68,45 @@ describe('the symbols', () => {
     ]);
     // Unflipped unless asked.
     expect(symbolOf('heater', ['in'], ['out']).flip).toBe('none');
+  });
+
+  it('are found in the palette by name, by group and by what else they are called', async () => {
+    const of = (q: string) => found(q).flatMap((g) => g.types);
+    expect(found('')).toEqual([{ group: 'Streams', types: ['feed'] }, ...palette]);
+    expect(found('  ')).toEqual(found(''));
+    expect(found(' pump  liquid ')).toEqual(found('pump liquid'));
+    expect(of('turbine')).toEqual(['expander']);
+    expect(of('COOLER')).toEqual(['heater']);
+    expect(of('heat shell')).toEqual(['heat_exchanger']);
+    // A group's name gives the whole of it, and only it.
+    expect(found('reactors')).toEqual([palette.find((g) => g.group === 'Reactors')]);
+    expect(of('feed')).toContain('feed');
+    expect(of('purge')).toEqual(['splitter']);
+    expect(of('knock-out')).toEqual(['flash_drum']);
+    // Every word a type is looked for by, and what each finds.
+    const looked =
+      'source inlet stream mix tee join combine split purge recycle divide heat cool boiler condenser furnace ' +
+      'exchange shell tube recuperator throttle letdown let down pressure liquid compress blower fan gas expand ' +
+      'turboexpander power turbine separator vessel knockout vapour three phase settler splitter membrane separation ' +
+      'reaction reformer minimisation stirred tank reactor kinetic plug flow tubular packed bed catalyst distillation ' +
+      'tower absorber stripper rectifier fenske underwood gilliland custom script own class';
+    await expect(
+      looked
+        .split(' ')
+        .map((w) => `${w}: ${of(w).join(', ')}\n`)
+        .join(''),
+    ).toMatchFileSnapshot('fixtures/palette_words.txt');
+    // Every word is looked for: nothing is both.
+    expect(found('pump reactors')).toEqual([]);
+    expect(found('zzz')).toEqual([]);
+    // A word is in one of them, not across two run together.
+    expect(found('pumppump')).toEqual([]);
+    expect([paletteName('feed'), paletteName('expander'), paletteName('valve'), paletteName('new')]).toEqual([
+      'Feed',
+      'Expander, turbine',
+      'Valve',
+      'new',
+    ]);
   });
 
   it.each(types)('%s: every port at a whole cell on its side, apart, in order', (t) => {

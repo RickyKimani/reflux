@@ -32,14 +32,19 @@
   let query = $state('');
   let matches = $state<Compound[]>([]);
   let selected = $state<string | null>(null);
-  let busy = $state(false);
+  let running = $state(false);
+  // The text's version the list was read from: a change is built from a list
+  // that is the text's as it is (a second move made from the list before the
+  // first moved the wrong compound), so the form waits for it after each.
+  let readAt = $state(-1);
+  const busy = $derived(running || readAt < doc.version);
   /** A change refused, and for a removal, the removal with its uses to offer. */
   let refusal = $state<{ why: string; retry: Operation[] | null } | null>(null);
   let search: HTMLInputElement | undefined = $state();
 
   // The file's compounds, again whenever its text moves on.
   $effect(() => {
-    void doc.version;
+    const version = doc.version;
     const uri = doc.uri;
     if (app.serviceState !== 'ready') return;
     const t = setTimeout(() => {
@@ -48,7 +53,9 @@
         .result.then((r) => {
           own = r.compounds;
         })
-        .catch(() => {});
+        .catch(() => {})
+        // A text that doesn't load keeps the last list, and frees the form.
+        .finally(() => (readAt = Math.max(readAt, version)));
     }, 80);
     return () => clearTimeout(t);
   });
@@ -75,10 +82,10 @@
   const keyOf = (c: Compound | Unknown) => (isUnknown(c) ? `?${c.as}` : c.cas);
 
   async function run(ops: Operation[], retry: Operation[] | null = null, said = '') {
-    busy = true;
+    running = true;
     refusal = null;
     const r = await app.editText(doc.uri, ops);
-    busy = false;
+    running = false;
     if (!r.ok) refusal = { why: said ? `${said}: ${r.why}` : r.why, retry };
   }
   const add = (c: Compound) => {
@@ -169,6 +176,7 @@
   <label class="find">
     <Icon name="search" />
     <input
+      autocomplete="off"
       bind:this={search}
       bind:value={query}
       onkeydown={keys}
@@ -183,9 +191,9 @@
   <div class="refusal" role="alert">
     <span>{refusal.why}</span>
     {#if refusal.retry}
-      <button onclick={() => refusal?.retry && void run(refusal.retry)}>Remove it with its uses</button>
+      <button class="push" onclick={() => refusal?.retry && void run(refusal.retry)}>Remove it with its uses</button>
     {/if}
-    <button onclick={() => (refusal = null)}>Dismiss</button>
+    <button class="push" onclick={() => (refusal = null)}>Dismiss</button>
   </div>
 {/if}
 <div class="table" aria-busy={busy}>
@@ -363,11 +371,6 @@
   }
   .refusal span {
     flex: 1;
-  }
-  .refusal button {
-    border-color: var(--rule-strong);
-    background: var(--bg);
-    padding: 0 var(--s2);
   }
   .table {
     flex: 1;

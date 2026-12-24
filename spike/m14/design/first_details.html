@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en" data-theme="light"><meta charset="utf-8"><title>The parts</title>
+<link rel="stylesheet" href="node_modules/@fontsource/ibm-plex-sans/400.css"><link rel="stylesheet" href="node_modules/@fontsource/ibm-plex-sans/500.css"><link rel="stylesheet" href="node_modules/@fontsource/ibm-plex-sans/600.css"><link rel="stylesheet" href="node_modules/@fontsource/ibm-plex-mono/400.css">
+<style>/* reflux's design tokens: docs/ui-design.md's rules as CSS (M14's D8), approved
+   with step 0's draft and the layout's sizes added in step 7. Every colour, size
+   and font the application uses is one of these (criterion 11, held by
+   test/tokens.test.ts); nothing outside this file names a colour or a size. */
+
+:root {
+  color-scheme: light;
+  /* type */
+  --font-ui: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', Consolas, monospace;
+  --font-math: 'Noto Sans Math', 'Cambria Math', math; /* typeset maths: Plex has no MATH table (step 8) */
+  --text-xs: 11px; /* secondary labels, units in headers, the status bar */
+  --text-sm: 12px; /* the UI's text, tables, the inspector */
+  --text-md: 13px; /* the editor, panel titles */
+  --text-math: 16px; /* typeset equations: a rate as reflux read it (step 8) */
+  --leading: 16px;
+
+  /* the 4 px grid */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s6: 24px;
+  --row: 22px; /* a table row, a tree row, an input */
+  --bar: 32px; /* the toolbar */
+  --tab: 26px; /* a tab strip */
+  --status: 22px; /* the status bar */
+  --line: 1px; /* every rule and border */
+  --curve: 1.5px; /* a plot's curve (D13) */
+  --plot: 360px; /* a plot document's least height */
+  --preview: 160px; /* the Plots tab's preview */
+  --rule-2: 2px; /* an active tab's underline, a selected row's bar, focus */
+  --radius: 2px; /* buttons' and inputs' corners; nothing else is rounded */
+  --menu: 24px; /* the menu bar */
+  --button: 24px; /* a button, square for an icon alone */
+  --icon: 16px; /* an icon's box */
+  --mark: 8px; /* a state mark */
+  --doc-bar: 28px; /* a document's own toolbar */
+  --indent: 16px; /* a tree level */
+  --tree: 232px; /* the model tree's width, at first */
+  --sections: 160px; /* the Simulation tab's list of its sections */
+  --inspector: 288px; /* the inspector's width, at first */
+  --results: 280px; /* the results' height, at first */
+  --palette: 40px; /* the diagram's palette */
+  --field: 120px; /* an input's width */
+  --overlay: 560px; /* Go to anything's and the commands' width */
+  --page: 720px; /* the start page's and settings' measure */
+  --pane-min: 120px; /* the least a pane is dragged to */
+  --document-min: 320px; /* the least the panes beside a document leave it, at any zoom */
+  --splitter: 4px; /* the grip between panes */
+
+  /* neutrals */
+  --bg: #ffffff; /* content: tables, the diagram, the editor */
+  --bg-chrome: #f4f5f7; /* panels' frames, toolbars, headers */
+  --bg-hover: #eaecef;
+  --bg-sunken: #f9fafb; /* read-only fields */
+  --rule: #d4d7dc; /* borders, separators */
+  --rule-strong: #a8adb4; /* inputs' borders */
+  --push: #ebedf0; /* a form's action: raised from the fields, never their white box (step 15) */
+  --push-hover: #e3e6ea;
+  --push-active: #dcdfe4;
+  --push-edge: #7c838c; /* its lower edge, so it stands up off the page */
+  --text: #16181b;
+  --text-2: #4b5159; /* labels, units */
+  --text-3: #5f656e; /* placeholders, disabled (with text, ≥ 4.5:1 on --bg) */
+
+  /* one accent: selection, focus and a form's default action, nothing else */
+  --accent: #0b57d9;
+  --accent-bg: #e5eeff; /* a selected row */
+
+  /* status: meaning only */
+  --ok: #17722f;
+  --warn: #8a6100;
+  --warn-bg: #fff6db;
+  --error: #c62828;
+  --error-bg: #fdecec;
+  --unsolved: #5f656e;
+
+  /* phases: the same everywhere (tables, plots, the diagram's stream tags) */
+  --vapour: #b54708;
+  --liquid: #0e6e78;
+  --liquid2: #6d3fc4;
+
+  /* the diagram */
+  --grid-minor: #f0f1f3;
+  --grid-major: #e1e3e7;
+  --ink: #16181b; /* symbols and streams */
+  --stroke-symbol: 1.25px;
+  --stroke-stream: 1px;
+
+  /* the editor's text (step 8): structure in greys and weight, colour for
+     what reflux reads in a value. Each at least 4.5:1 on --bg and --bg-hover. */
+  --code-comment: #5f656e; /* italic */
+  --code-key: #4b5159; /* a key; a table's header is --text, bold */
+  --code-number: #1c4f8c;
+  --code-unit: #8b2c7e; /* units of measure, and `in` */
+  --code-name: #7a4614; /* species, streams, variables, definitions, constants */
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #1b1d21;
+  --bg-chrome: #24272c;
+  --bg-hover: #2e3238;
+  --bg-sunken: #202328;
+  --rule: #383c43;
+  --rule-strong: #575d66;
+  --push: #2e3237;
+  --push-hover: #33373e;
+  --push-active: #26292e;
+  --push-edge: #0d0f12;
+  --text: #e6e8eb;
+  --text-2: #aeb4bc;
+  --text-3: #9aa0a8;
+  --accent: #78a9ff;
+  --accent-bg: #1f3358;
+  --ok: #57c27a;
+  --warn: #e3b341;
+  --warn-bg: #3a3015;
+  --error: #ff7b72;
+  --error-bg: #3d1f1f;
+  --unsolved: #9aa0a8;
+  --vapour: #f08c4a;
+  --liquid: #4cc3cf;
+  --liquid2: #b49af0;
+  --grid-minor: #23262b;
+  --grid-major: #2d3036;
+  --ink: #d9dce0;
+  --code-comment: #9aa0a8;
+  --code-key: #aeb4bc;
+  --code-number: #8db7ee;
+  --code-unit: #e295d6;
+  --code-name: #e0ad7a;
+}
+</style><link rel="stylesheet" href="first.css">
+<body><div class="sheet">
+    <section class="block wide"><h2>Right-click</h2><p>A menu for what is under the pointer, which is chosen as it opens.</p><div class="menus"><div class="ctx"><div class="chead"><b>cooler</b><span class="t">heater</span></div><div class="mi"><span class="tick"></span><span>Settings…</span><kbd>Enter</kbd></div><div class="mi"><span class="tick"></span><span>Rename</span><kbd>F2</kbd></div><hr><div class="mi"><span class="tick"></span><span>Flip left to right</span><kbd>Ctrl+Shift+H</kbd></div><div class="mi"><span class="tick"></span><span>Flip top to bottom</span><kbd>Ctrl+Shift+V</kbd></div><hr><div class="mi"><span class="tick"></span><span>Show in the text</span><kbd>Ctrl+E</kbd></div><hr><div class="mi"><span class="tick"></span><span>Remove</span><kbd>Delete</kbd></div></div>
+      <div class="ctx"><div class="chead"><b>cold</b><span class="t">stream, cooler to drum</span></div><div class="mi"><span class="tick"></span><span>Rename</span><kbd>F2</kbd></div><div class="mi"><span class="tick"></span><span>Insert a unit…</span></div><div class="mi"><span class="tick"></span><span>Plot its phase envelope</span></div><hr><div class="mi"><span class="tick"></span><span>Disconnect</span></div><div class="mi"><span class="tick"></span><span>Show in the text</span><kbd>Ctrl+E</kbd></div></div>
+      <div class="ctx"><div class="chead"><b>Diagram</b><span class="t"></span></div><div class="mi"><span class="tick"></span><span>Add a unit…</span></div><div class="mi"><span class="tick"></span><span>Add a feed…</span></div><hr><div class="mi"><span class="tick"></span><span>Select all</span><kbd>Ctrl+A</kbd></div><div class="mi"><span class="tick"></span><span>Lay out</span><kbd>Ctrl+Shift+L</kbd></div><div class="mi"><span class="tick"></span><span>Fit</span><kbd>Home</kbd></div><hr><div class="mi"><span class="tick"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></span><span>Grid</span></div><div class="mi"><span class="tick"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></span><span>Snap</span></div></div></div></section>
+    <section class="block "><h2>An inlet dragged to an empty place</h2><p>The new feed opens already joined to it, as an outlet dragged out makes a product.</p><div class="canvasbox framed"><svg class="pfd canvas" style="height:300px"><defs><pattern id="mi" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M8 0H0V8" fill="none" stroke="var(--grid-minor)"/></pattern><pattern id="ma" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="url(#mi)"/><path d="M40 0H0V40" fill="none" stroke="var(--grid-major)"/></pattern><marker id="ar" viewBox="0 0 8 6" refX="8" refY="3" markerWidth="8" markerHeight="6" orient="auto"><path d="M0 0L8 3L0 6z" fill="var(--ink)"/></marker></defs><rect width="100%" height="100%" fill="url(#ma)"/>
+    <path d="M400 88H312" class="stream new"/><g transform="translate(400,72)"><circle cx="16" cy="16" r="16" class="outline"/><path d="M4,28 L28,4 M28,4 l-7,1 M28,4 l-1,7" class="line"/></g><circle cx="400" cy="88" r="3" class="oport"/><circle cx="432" cy="88" r="3" class="oport"/><text x="416" y="122" class="uname" text-anchor="middle">heater1</text>
+    <g class="ghost"><g transform="translate(264,80)"><path d="M0,0 H40 L48,8 L40,16 H0 Z" class="outline"/></g></g></svg>
+<div class="form" style="left:24px;top:24px;width:252px">
+  <div class="fhead"><span class="fname">New feed</span><span class="ftype">to heater1’s inlet</span><button title="Close (Esc)"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8 M12 4l-8 8"/></svg></button></div>
+  <div class="fbody"><div class="g"><span class="lab">Name</span><span class="ctl"><span class="in ">feed1</span></span><span class="lab">Temperature</span><span class="ctl"><span class="in num"><i></i></span><span class="sel u">K<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span></span><span class="lab">Pressure</span><span class="ctl"><span class="in num"><i></i></span><span class="sel u">bar<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span></span><span class="lab">Flow</span><span class="ctl"><span class="in num"><i></i></span><span class="sel u">mol/s<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span></span><span class="lab">Composition</span><span class="ctl"><span class="sel ">Mole fractions<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span></span><span class="lab"><span class="mono dim">methane</span></span><span class="ctl"><span class="in num">1</span></span></div></div>
+  <div class="ffoot"><span class="push">Cancel</span><span class="push default">Add feed</span></div>
+</div></div></section>
+    <section class="block "><h2>Plots</h2><p>The list starts empty. A plot that can’t be made yet says what it needs.</p><div class="plotdemo"><div class="empty"><p>No plots yet.</p><span class="push default">New plot…</span></div>
+    
+<div class="form" style="position:static">
+  <div class="fhead"><span class="fname">New plot</span><span class="ftype"></span><button title="Close (Esc)"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8 M12 4l-8 8"/></svg></button></div>
+  <div class="fbody"><div class="kinds"><div class="kind sel"><span>Phase envelope</span><span class="t">of a stream</span></div><div class="kind"><span>Binary diagram</span><span class="t">of two components</span></div><div class="kind dim"><span>Heat curves</span><span class="t">needs a heat exchanger</span></div><div class="kind dim"><span>Reactor profile</span><span class="t">needs a PFR</span></div><div class="kind dim"><span>Column profile</span><span class="t">needs a column</span></div><div class="kind dim"><span>Study</span><span class="t">needs a study</span></div></div><div class="g"><span class="lab">Stream</span><span class="ctl"><span class="sel ">feed<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span></span></div></div>
+  <div class="ffoot"><span class="push">Cancel</span><span class="push default">Add plot</span></div>
+</div></div></section>
+    <section class="block tall"><h2>A column</h2><p>Each specification is chosen by name. The rest is folded away.</p>
+<div class="form" style="position:static;width:376px">
+  <div class="fhead"><span class="fname">column</span><span class="ftype">Column</span><button title="Close (Esc)"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8 M12 4l-8 8"/></svg></button></div>
+  <div class="fbody"><div class="part">Connections</div><div class="g">
+      <span class="lab">Feed</span><span class="ctl"><span class="sel ">column feed<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span><span class="at">stage</span><span class="in num tiny">8</span></span><span class="lab"></span><span class="ctl"><a>Add another feed</a></span>
+      <span class="lab">Distillate</span><span class="ctl"><span class="in ">methanol</span></span><span class="lab">Bottoms</span><span class="ctl"><span class="in ">bottoms</span></span></div>
+    <div class="part">The column</div><div class="g"><span class="lab">Stages</span><span class="ctl"><span class="in num">15</span><span class="u"></span></span><span class="note">condenser and reboiler counted</span><span class="lab">Condenser</span><span class="ctl"><span class="sel ">Total<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span></span><span class="lab">Reboiler</span><span class="ctl"><span class="sel ">Partial<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span></span><span class="lab">Top pressure</span><span class="ctl"><span class="in num">1</span><span class="sel u">atm<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span></span></div>
+    <div class="part">Specifications <span class="t">2 of 2</span></div><div class="g"><span class="lab"><span class="sel choice">Reflux ratio<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span></span><span class="ctl"><span class="in num">1.5</span><span class="u"></span></span><span class="lab"><span class="sel choice">Bottoms’ fraction of<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span></span><span class="ctl"><span class="sel ">methanol<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span><span class="in num small">0.001</span></span></div>
+    <div class="more"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>Pressure drop, side draws, side heaters, estimates, method</div></div>
+  
+</div></section>
+    <section class="block "><h2>A reactor</h2><p>Reactions are picked from the flowsheet’s own, or written here.</p>
+<div class="form" style="position:static">
+  <div class="fhead"><span class="fname">reactor</span><span class="ftype">Conversion reactor</span><button title="Close (Esc)"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8 M12 4l-8 8"/></svg></button></div>
+  <div class="fbody"><div class="part">Connections</div><div class="g"><span class="lab">Inlet</span><span class="ctl"><span class="sel ">syngas<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span></span><span class="lab">Outlet</span><span class="ctl"><span class="in ">product</span></span></div>
+    <div class="part">Reactions</div><div class="rx"><div class="eq">CO + 2 H<sub>2</sub> → CH<sub>3</sub>OH</div><div class="g"><span class="lab">Converts</span><span class="ctl"><span class="sel ">carbon monoxide<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span></span><span class="lab">Conversion</span><span class="ctl"><span class="in mono">0.85 − 0.0018·(T in °C)</span></span></div></div>
+    <a class="add">Add a reaction</a>
+    <div class="part">Settings</div><div class="g"><span class="lab"><span class="sel choice">Outlet temperature<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span></span><span class="ctl"><span class="in num"><i></i></span><span class="sel u">°C<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span><svg class="mk" viewBox="0 0 8 8"><circle cx="4" cy="4" r="3" fill="var(--bg)" stroke="var(--unsolved)" stroke-width="1.25"/></svg></span><span class="lab">Pressure drop</span><span class="ctl"><span class="in num"><i>none</i></span><span class="sel u">bar<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span></span></div></div>
+  
+</div></section>
+    <section class="block "><h2>A Python unit</h2><p>It can be placed and joined here, but only Python can solve it, and the form says so.</p>
+<div class="form" style="position:static">
+  <div class="fhead"><span class="fname">membrane</span><span class="ftype">Python unit</span><button title="Close (Esc)"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8 M12 4l-8 8"/></svg></button></div>
+  <div class="fbody"><div class="part">Connections</div><div class="g"><span class="lab">Inlets</span><span class="ctl"><span class="sel ">gas<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span></span><span class="lab"></span><span class="ctl"><a>Add another inlet</a></span><span class="lab">Outlet</span><span class="ctl"><span class="in ">cleaned</span></span></div>
+    <div class="part">The class</div><div class="g"><span class="lab">Name</span><span class="ctl"><span class="in mono">Membrane</span></span><span class="lab">Changes the components</span><span class="ctl"><span class="box"></span></span></div>
+    <div class="part">Parameters</div><div class="g"><span class="lab"><span class="in mono">area</span></span><span class="ctl"><span class="in num">12</span><span class="sel u">m²<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span></span><span class="lab"></span><span class="ctl"><a>Add a parameter</a></span></div></div>
+  <div class="ffoot"><span class="say"><svg class="mk" viewBox="0 0 8 8"><circle cx="4" cy="4" r="3" fill="var(--bg)" stroke="var(--unsolved)" stroke-width="1.25"/></svg>Solve this flowsheet from Python: the application can’t run a Python class.</span></div>
+</div></section>
+  </div></body></html>

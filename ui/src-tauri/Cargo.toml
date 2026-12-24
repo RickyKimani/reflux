@@ -1,6 +1,6 @@
 [package]
 name = "reflux-app"
-version = "0.10.0"
+version = "0.11.0"
 description = "reflux's application: a Tauri 2 shell around `reflux serve` (M14's D2, D3)"
 license = "MIT"
 edition = "2024"

@@ -40,6 +40,7 @@
           <th class:on={app.settings.units === s.name}>
             {#if s.own}
               <input
+                autocomplete="off"
                 class="name"
                 value={s.name}
                 aria-label="The name of {s.name}"
@@ -100,7 +101,7 @@
   </table>
   {#if why}<p class="why" role="alert">{why}</p>{/if}
   <p>
-    <button disabled={busy} onclick={() => then(() => app.addUnitSet(app.settings.units))}>
+    <button class="push" disabled={busy} onclick={() => then(() => app.addUnitSet(app.settings.units))}>
       New unit set from the one shown
     </button>
   </p>

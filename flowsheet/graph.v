@@ -20,19 +20,73 @@ struct Graph {
 	n     int
 	edges []Edge
 	out   [][]int // the edges leaving each node
+	into  [][]int // the edges entering each node
 	fed   []bool  // whether each node takes a feed
 }
 
 fn new_graph(n int, edges []Edge, fed []bool) Graph {
 	mut out := [][]int{len: n}
+	mut into := [][]int{len: n}
 	for i, e in edges {
 		out[e.from] << i
+		into[e.to] << i
 	}
 	return Graph{
 		n:     n
 		edges: edges
 		out:   out
+		into:  into
 		fed:   fed
+	}
+}
+
+// Local is a block's own graph (M14 step 17): its nodes, numbered in their
+// order, and the edges between them, in theirs, so that a search over the
+// block costs the block's size, not the flowsheet's. A 1,050-unit file's
+// 150 recycles each allocated and walked the whole graph, at every check.
+// A node that takes anything from outside the block, a feed or a stream, is
+// fed in it, which is all entries and has_input ask of the outside; and in
+// the same order, every search over it finds what it finds over the whole
+// graph, in the same order.
+struct Local {
+	g     Graph
+	edges []int // each edge's index in the whole graph
+}
+
+// local is a group's own graph. inside marks the group's nodes, and at is
+// given each one's number in it.
+fn (g Graph) local(group []int, inside []bool, mut at []int) Local {
+	for i, u in group {
+		at[u] = i
+	}
+	mut picked := []int{}
+	mut fed := []bool{len: group.len}
+	for i, u in group {
+		fed[i] = g.fed[u]
+		for e in g.out[u] {
+			if inside[g.edges[e].to] {
+				picked << e
+			}
+		}
+		for e in g.into[u] {
+			if g.edges[e].link < 0 && !inside[g.edges[e].from] {
+				fed[i] = true
+			}
+		}
+	}
+	picked.sort()
+	mut edges := []Edge{cap: picked.len}
+	for e in picked {
+		edges << Edge{
+			from: at[g.edges[e].from]
+			to:   at[g.edges[e].to]
+			name: g.edges[e].name
+			link: g.edges[e].link
+		}
+	}
+	return Local{
+		g:     new_graph(group.len, edges, fed)
+		edges: picked
 	}
 }
 

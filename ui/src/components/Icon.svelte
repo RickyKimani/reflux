@@ -17,6 +17,9 @@
     file: 'M3.5 1.5h6l3 3v10h-9z M9.5 1.5v3h3',
     new: 'M3.5 1.5h6l3 3v10h-9z M9.5 1.5v3h3 M8 7v5 M5.5 9.5h5',
     up: 'M4 10l4-4 4 4',
+    // The palette by its symbols alone, and by name again.
+    'chevrons-left': 'M12.5 4l-4 4 4 4 M7.5 4l-4 4 4 4',
+    'chevrons-right': 'M3.5 4l4 4-4 4 M8.5 4l4 4-4 4',
     // A pane hidden below, and brought back: two chevrons.
     'chevrons-down': 'M4 3.5l4 4 4-4 M4 8.5l4 4 4-4',
     'chevrons-up': 'M4 12.5l4-4 4 4 M4 7.5l4-4 4 4',

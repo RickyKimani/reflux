@@ -1,21 +1,21 @@
 <script lang="ts">
   // The status bar: a run under way (what, how far, a bar for points, Stop),
-  // or the state and its time, the solver and its passes, the
-  // balance, the basis, the service's state when it isn't ready, Auto-solve,
-  // the unit set and the theme.
+  // or the state and its time, the solver and its passes, the balance, the
+  // basis and the service's state when it isn't ready. It reports; the
+  // controls are where they're set (the owner's notes of 2026-12-23): the
+  // theme in Settings, the unit set in the simulation's Units of measure,
+  // Auto-solve in the toolbar. Results shows the bottom pane once hidden.
   import type { App } from '../app.svelte';
   import { counted, formatDuration, scientific } from '../lib/format';
   import { fractionDone, progressText } from '../lib/runs';
   import { componentCount } from '../lib/tree';
   import Mark from './Mark.svelte';
   import Icon from './Icon.svelte';
-  import { setNamed } from '../lib/units';
   let { app }: { app: App } = $props();
 
   const solved = $derived(app.solved && app.solved.uri === app.current?.uri ? app.solved : null);
   const stale = $derived(!!solved && !!app.current && solved.version !== app.current.version);
   const done = $derived(app.run ? fractionDone(app.run) : null);
-  const unitSet = $derived(setNamed(app.settings.units, app.settings.unitSets).label);
   const tree = $derived(app.tree());
   const units = $derived(
     tree.find((s) => s.id === 'flowsheet')?.children.find((c) => c.id === 'flowsheet.units')?.count ?? 0,
@@ -40,6 +40,10 @@
         <span class="fill" style:width="{done * 100}%"></span>
       </span>{/if}
     <button class="stop" onclick={() => app.stop()}>Stop</button>
+  {:else if app.unfinished()}
+    <button class="item" title="Show what's left to do" onclick={() => app.showResults('messages')}>
+      <Mark state="incomplete" />{counted(app.toDo(), 'thing', 'things')} to do before it solves
+    </button>
   {:else if solved}
     <span class="item">
       <Mark state={stale ? 'unsolved' : solved.status === 'solved' ? 'solved' : 'failed'} />
@@ -75,19 +79,6 @@
       Results
     </button>
   {/if}
-  <button
-    class="item"
-    onclick={() => {
-      app.settings.autoSolve = !app.settings.autoSolve;
-      app.save();
-    }}
-  >
-    Auto-solve {app.settings.autoSolve ? 'on' : 'off'}
-  </button>
-  <button class="item" onclick={() => app.showUnits()}>{unitSet}</button>
-  <button class="item" onclick={() => app.setTheme(app.settings.theme === 'dark' ? 'light' : 'dark')}>
-    {app.settings.theme === 'dark' ? 'Dark' : 'Light'}
-  </button>
 </footer>
 
 <style>

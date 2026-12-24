@@ -260,6 +260,12 @@ fn test_the_model_method_gives_the_report_and_each_pairs_source() {
 			&& (it.as_map()['has'] or { json2.Any(false) }).bool())
 	}
 	assert !(r['stale'] or { panic('') }).bool()
+	// Its streams, as a report of it lists them, an open port none of them.
+	solved := l.report(l.solve()!)
+	assert (r['streams'] or { panic('') }).as_array().map(it.str()) == solved.streams.map(it.name)
+	open := opened(mut s, 'open.toml', '# Open.\nformat = 9\n\n[components]\nnames = ["methane"]\n\n[model]\nequation = "PR"\n\n[unit.heater1]\ntype = "heater"\nin = ""\nout = "hot"\nduty = "0 W"\n\n[unit.valve1]\ntype = "valve"\nin = "hot"\nout = ""\ndelta_P = "0 Pa"\n')
+	o := rpc_result(mut s, rec, 'reflux/model', '{"textDocument":{"uri":${str_json(open)}}}')
+	assert (o['streams'] or { panic('') }).as_array().map(it.str()) == ['hot']
 }
 
 fn test_a_reaction_is_balanced_with_its_standard_values() {

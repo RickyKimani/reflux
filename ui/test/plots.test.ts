@@ -7,7 +7,7 @@ import {
   columnPlot,
   envelopePlot,
   exchangerPlot,
-  plotList,
+  plotChoices,
   plotName,
   plotRef,
   plotsFor,
@@ -61,7 +61,7 @@ describe('names and titles', () => {
     expect(plotTitle({ kind: 'study', name: 's' })).toBe('Study s plot');
   });
 
-  it('lists the envelope and binary diagram, each unit along its length, each study', () => {
+  it('offers each kind with what it can be of, and what the flowsheet lacks for it', () => {
     const units = [
       { name: 'r', type: 'pfr' },
       { name: 'h', type: 'heater' },
@@ -69,18 +69,29 @@ describe('names and titles', () => {
       { name: 'x', type: 'heat_exchanger' },
       { name: 'cstr', type: 'cstr' },
     ];
-    expect(plotList(units, ['sweep'])).toEqual([
-      { kind: 'envelope', name: '' },
-      { kind: 'binary', name: '' },
-      { kind: 'profile', name: 'r' },
-      { kind: 'column', name: 'c' },
-      { kind: 'exchanger', name: 'x' },
-      { kind: 'study', name: 'sweep' },
+    expect(plotChoices(units, ['feed', 'gas'], ['a', 'b'], ['sweep'])).toEqual([
+      { kind: 'envelope', label: 'Phase envelope', of: 'of a stream', names: ['feed', 'gas'], needs: '' },
+      { kind: 'binary', label: 'Binary diagram', of: 'of two components', names: ['a', 'b'], needs: '' },
+      { kind: 'exchanger', label: 'Heat curves', of: 'of a heat exchanger', names: ['x'], needs: '' },
+      { kind: 'profile', label: 'Reactor profile', of: 'of a PFR', names: ['r'], needs: '' },
+      { kind: 'column', label: 'Column profile', of: 'of a column', names: ['c'], needs: '' },
+      { kind: 'study', label: 'Study', of: 'of its points', names: ['sweep'], needs: '' },
+    ]);
+    // A binary diagram takes two components: one isn't enough.
+    expect(plotChoices([], [], ['a'], []).map((c) => [c.kind, c.needs])).toEqual([
+      ['envelope', 'needs a stream'],
+      ['binary', 'needs two components'],
+      ['exchanger', 'needs a heat exchanger'],
+      ['profile', 'needs a PFR'],
+      ['column', 'needs a column'],
+      ['study', 'needs a study'],
     ]);
   });
 
   it('gives a tree row its own plots', () => {
     expect(plotsFor('unit.r', 'pfr')).toEqual([{ kind: 'profile', name: 'r' }]);
+    expect(plotsFor('unit.c', 'column')).toEqual([{ kind: 'column', name: 'c' }]);
+    expect(plotsFor('unit.x', 'heat_exchanger')).toEqual([{ kind: 'exchanger', name: 'x' }]);
     expect(plotsFor('unit.h', 'heater')).toEqual([]);
     expect(plotsFor('feed.feed', '')).toEqual([{ kind: 'envelope', name: 'feed' }]);
     expect(plotsFor('stream.gas', '')).toEqual([{ kind: 'envelope', name: 'gas' }]);

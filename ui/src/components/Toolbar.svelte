@@ -1,12 +1,10 @@
 <script lang="ts">
   // The toolbar, what applies everywhere (docs/ui-design.md): open, save; undo,
-  // redo; Solve, Stop and Auto-solve; the basis chip; the unit set. Each is a
-  // menu's command too, so the toolbar is a shortcut, never the only way.
-  // With the start page in front, only what isn't a flowsheet's: open, save
-  // and the unit set.
+  // redo; Solve, Stop and Auto-solve; the basis chip, which opens the
+  // simulation, its unit set among it. Each is a menu's command too, so the
+  // toolbar is a shortcut, never the only way. With the start page in front,
+  // only what isn't a flowsheet's: open and save.
   import type { App } from '../app.svelte';
-  import type { UnitSet } from '../lib/service';
-  import { allSets } from '../lib/units';
   import { counted } from '../lib/format';
   import { componentCount } from '../lib/tree';
   import Icon from './Icon.svelte';
@@ -23,9 +21,6 @@
     const n = componentCount(d.outlineText, d.outline);
     return [d.model || 'No model', counted(n, 'component')].join(' · ');
   });
-  const sets = $derived(allSets(app.settings.unitSets));
-  // No set's name: a NUL can't be typed into one.
-  const newSet = '\u0000new';
 </script>
 
 <div class="toolbar" role="toolbar" aria-label="Toolbar">
@@ -62,24 +57,6 @@
         {chip}<Icon name="down" />
       </button>
     {/if}{/if}
-  <span class="grow"></span>
-  {#if !app.starting}<label class="secondary" for="unit-set">Units</label>
-    <select
-      id="unit-set"
-      value={app.settings.units}
-      disabled={app.serviceState !== 'ready'}
-      onchange={(e) => {
-        const sel = e.currentTarget as HTMLSelectElement;
-        // The last, a set of one's own begun from the one chosen, shown to edit.
-        if (sel.value === newSet) {
-          sel.value = app.settings.units;
-          void app.addUnitSet(app.settings.units).then(() => app.showUnits());
-        } else void app.setUnits(sel.value as UnitSet);
-      }}
-    >
-      {#each sets as s (s.name)}<option value={s.name}>{s.label}</option>{/each}
-      <option value={newSet}>New unit set…</option>
-    </select>{/if}
 </div>
 
 <style>
@@ -122,11 +99,5 @@
     height: var(--icon);
     background: var(--rule);
     margin: 0 var(--s1);
-  }
-  .grow {
-    flex: 1;
-  }
-  label {
-    margin-right: var(--s1);
   }
 </style>

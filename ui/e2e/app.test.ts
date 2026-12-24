@@ -17,12 +17,17 @@ import { serviceExe } from '../tools/bridge.ts';
 
 const ui = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repo = resolve(ui, '..');
-const out = join(ui, 'e2e', 'out');
+// REFLUX_UI_PART: a folder of its own under out/ and a cache of its own, so two
+// parts of these tests (--test-name-pattern) can run side by side.
+const out = join(ui, 'e2e', 'out', process.env.REFLUX_UI_PART ?? '');
 const work = join(out, 'work');
 const screens = join(ui, 'e2e', 'screens');
 const reference = join(repo, 'testdata', 'flowsheets', 'reference.toml');
 
 let server: ViteDevServer;
+/** What the application sent the service, every page's: the bridge's tap (D19). */
+const sentLog: unknown[] = [];
+(globalThis as { __refluxSent?: unknown[] }).__refluxSent = sentLog;
 let browser: Browser;
 let url = '';
 
@@ -34,9 +39,10 @@ interface Probe {
   settings: {
     theme: string;
     units: string;
+    grid: boolean;
     recent: string[];
     unitSets: { name: string; units: Record<string, string> }[];
-    panes: { tree: number; inspector: number; results: number; resultsVisible: boolean };
+    panes: { tree: number; inspector: number; results: number; resultsVisible: boolean; paletteNames: boolean };
   };
   area: { groups: { tabs: { kind: string; uri: string | null; view?: 'text' | 'diagram' }[]; active: number }[] };
   selected: { id: string } | null;
@@ -71,9 +77,15 @@ const until = async (page: Page, what: string, ok: (s: Probe) => boolean, ms = 2
 /**
  * The application with a file open, or with a query. A flowsheet with a unit
  * opens in its diagram (the owner's note of 2026-12-22): held so, then
- * switched to its text unless the diagram is asked for.
+ * switched to its text unless the diagram is asked for. `first` has the page
+ * before it loads.
  */
-async function open(path?: string, query = '', view: 'text' | 'diagram' = 'text'): Promise<Page> {
+async function open(
+  path?: string,
+  query = '',
+  view: 'text' | 'diagram' = 'text',
+  first?: (page: Page) => Promise<unknown>,
+): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   const errors: string[] = [];
@@ -82,6 +94,7 @@ async function open(path?: string, query = '', view: 'text' | 'diagram' = 'text'
     if (m.type() === 'error') errors.push(m.text());
   });
   (page as unknown as { errors: string[] }).errors = errors;
+  await first?.(page);
   await page.goto(`${url}?${path ? `open=${encodeURIComponent(path)}` : query}`);
   await until(page, 'the service', (s) => s.serviceState === 'ready');
   if (path) await opened(page, path, view);
@@ -115,33 +128,44 @@ async function opened(page: Page, path: string, view: 'text' | 'diagram' = 'text
 const diagram = (page: Page) => page.getByRole('listbox', { name: /: the diagram$/ }).first();
 const noErrors = (page: Page) => assert.deepEqual((page as unknown as { errors: string[] }).errors, []);
 const press = (page: Page, key: string) => page.keyboard.press(key);
+/** The right pane: the last solve's results of what's chosen, or a basis editor's details. */
+const pane = (page: Page) => page.locator('aside.inspector');
 const row = (page: Page, id: string) => page.locator(`[role=treeitem][data-id="${id}"]`);
 // A section of the pinned Simulation tab: its tab, then the section's button.
 const section = async (page: Page, name: 'components' | 'models' | 'reactions' | 'units') => {
   await page.getByRole('tab', { name: /^Simulation/ }).click();
   await page.locator(`[data-section="${name}"]`).click();
 };
+/**
+ * A theme chosen where it's set, Settings (Ctrl+,), then the tab that was in
+ * front shown again (the owner's notes of 2026-12-23: not the status bar's).
+ */
+async function chooseTheme(page: Page, theme: 'light' | 'dark') {
+  const front = page.locator('.strip [role=tab][aria-selected=true]').first();
+  const name = (await front.innerText()).trim();
+  await press(page, 'Control+,');
+  await page.getByLabel('Theme', { exact: true }).selectOption(theme);
+  await until(page, `the ${theme} theme`, (x) => x.settings.theme === theme);
+  await page.locator('.strip [role=tab]', { hasText: name }).first().click();
+}
 const unitRows = (page: Page) => page.locator('[role=treeitem][data-id^="unit."]');
 /**
  * Until the service's tokens colour the text: a quantity's unit inside its
  * string is theirs alone (the grammar leaves a string one colour), so a
  * screen isn't taken half coloured.
  */
-async function coloured(page: Page) {
-  await page.waitForFunction(
-    () => {
-      const p = document.createElement('span');
-      p.style.color = 'var(--code-unit)';
-      document.body.append(p);
-      const unit = getComputedStyle(p).color;
-      p.remove();
-      return [...document.querySelectorAll('.monaco-editor .view-line span span')].some(
-        (s) => getComputedStyle(s).color === unit,
-      );
-    },
-    undefined,
-    { timeout: 20_000 },
+const unitColoured = () => {
+  const p = document.createElement('span');
+  p.style.color = 'var(--code-unit)';
+  document.body.append(p);
+  const unit = getComputedStyle(p).color;
+  p.remove();
+  return [...document.querySelectorAll('.monaco-editor .view-line span span')].some(
+    (s) => getComputedStyle(s).color === unit,
   );
+};
+async function coloured(page: Page) {
+  await page.waitForFunction(unitColoured, undefined, { timeout: 20_000 });
 }
 /** Until the editor's caret is on a line, counted from 1. */
 async function untilCaret(page: Page, line: number) {
@@ -167,8 +191,28 @@ async function replaceText(page: Page, text: string) {
   await page.keyboard.insertText(text);
 }
 
-/** A screenshot, held to its golden on Windows, where the fonts are the bundled ones. */
+/**
+ * A screen in both themes (criterion 11), each held to its golden on Windows,
+ * where the fonts are the bundled ones: as it is, then in the other theme as
+ * NAME_dark (or NAME), and back, so the test goes on as it was.
+ */
 async function shot(page: Page, name: string) {
+  type Themed = { settings: { theme: string }; setTheme(t: string): void };
+  const theme = () => page.evaluate(() => (window as unknown as { __reflux: Themed }).__reflux.settings.theme);
+  const set = async (t: string, code: boolean) => {
+    await page.evaluate((x) => (window as unknown as { __reflux: Themed }).__reflux.setTheme(x), t);
+    await until(page, `the ${t} theme`, (x) => x.settings.theme === t);
+    // Monaco styles the service's tokens again in the new theme, after it.
+    if (code) await coloured(page);
+  };
+  const first = await theme();
+  const code = await page.evaluate(unitColoured);
+  await hold(page, first === 'dark' ? `${name}_dark` : name);
+  await set(first === 'dark' ? 'light' : 'dark', code);
+  await hold(page, first === 'dark' ? name : `${name}_dark`);
+  await set(first, code);
+}
+async function hold(page: Page, name: string) {
   await page.evaluate(() => document.fonts.ready);
   // Never mid-run: Auto-solve starts a little after an edit's diagnostics, so
   // the window is still for a while before it's taken.
@@ -177,13 +221,18 @@ async function shot(page: Page, name: string) {
     still = (await busy()) ? 0 : still + 1;
     await page.waitForTimeout(100);
   }
-  // The numbers that differ between runs: a solve's and a run's times, set
-  // to one value so the screen can be held to its golden.
+  // The numbers that differ between runs: a solve's and a run's times, and
+  // the balance, whose rounding is the service's build's (0 from one,
+  // 6.3×10⁻¹⁶ W from another: step 17), set to one value so the screen can
+  // be held to its golden.
   await page.evaluate(() => {
     const a = (
-      window as unknown as { __reflux: { solved: { ms: number } | null; outcomes: Record<string, { ms: number }> } }
+      window as unknown as {
+        __reflux: { solved: { ms: number; balance: number | null } | null; outcomes: Record<string, { ms: number }> };
+      }
     ).__reflux;
     if (a.solved) a.solved.ms = 250;
+    if (a.solved && a.solved.balance !== null) a.solved.balance = 1e-12;
     for (const o of Object.values(a.outcomes)) o.ms = 250;
   });
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -195,7 +244,9 @@ async function shot(page: Page, name: string) {
     copyFileSync(file, golden);
     return;
   }
-  if (process.platform !== 'win32' || !existsSync(golden)) return;
+  // Held on Windows, where they were taken (bundled fonts, one renderer);
+  // on CI's runners, whose text renders a shade apart, kept with the job only.
+  if (process.platform !== 'win32' || process.env.CI === 'true' || !existsSync(golden)) return;
   const a = PNG.sync.read(readFileSync(file));
   const b = PNG.sync.read(readFileSync(golden));
   assert.equal(`${a.width}x${a.height}`, `${b.width}x${b.height}`, `${name}: its size`);
@@ -218,6 +269,9 @@ before(async () => {
     configFile: join(ui, 'vite.config.ts'),
     root: ui,
     logLevel: 'error',
+    // Its own: a server that shares the dev server's, or another part's,
+    // builds the dependencies again under it, and its pages load again.
+    cacheDir: join(ui, 'node_modules', `.vite-e2e${process.env.REFLUX_UI_PART ?? ''}`),
     server: { port: 0, strictPort: false },
   });
   await server.listen();
@@ -228,6 +282,7 @@ before(async () => {
 });
 
 after(async () => {
+  writeFileSync(join(out, 'sent.json'), JSON.stringify(sentLog, null, 1));
   await browser?.close();
   await server?.close();
 });
@@ -268,8 +323,10 @@ describe('the window', () => {
       ['drum', 'flash_drum'],
       ['second', 'flash_drum'],
     ]) {
-      assert.match(await row(page, `unit.${name}`).innerText(), new RegExp(`${name}\\s+${type}`));
+      assert.match(await row(page, `unit.${name}`).innerText(), new RegExp(`${name}\\s+${type?.replace('_', ' ')}`));
     }
+    // Nothing solved, so nothing to say: the right pane takes no room.
+    assert.equal(await pane(page).count(), 0, 'no results before a solve');
     await press(page, 'F5');
     await until(page, 'the solve', (s) => s.solved?.status === 'solved');
     assert.match(await page.locator('footer').innerText(), /Solved in [\d.]+ m?s[\s\S]*wegstein, 4 passes/);
@@ -283,25 +340,28 @@ describe('the window', () => {
     assert.equal(await table.locator('thead th.num').count(), 11, 'eleven streams across');
     const firstRow = (await table.locator('tbody tr').first().innerText()).split('\t');
     assert.deepEqual(firstRow.slice(0, 4), ['T', 'K', '300.00', '278.11']);
-    await row(page, 'unit.drum').click();
-    const inspector = await page.getByRole('complementary', { name: 'Inspector' }).innerText();
-    assert.match(inspector, /drum\s+flash_drum/);
-    assert.match(inspector, /reference\.toml › Flowsheet › Units › drum/);
-    assert.match(inspector, /vapour\s+:34/);
-    // A unit's values are fields, each a `set` edit (step 14).
-    assert.equal(
-      await page
-        .getByRole('complementary', { name: 'Inspector' })
-        .getByRole('textbox', { name: 'vapour' })
-        .inputValue(),
-      'gas',
-    );
+    // The unit chosen: its heat in words, its streams side by side as the
+    // stream table has them, then every heat and work of the flowsheet.
+    await row(page, 'unit.cooler').click();
+    const results = (await pane(page).innerText()).replace(/\s+/g, ' ');
+    assert.match(results, /cooler Heater or cooler Heat removed 696330 W mixed cold/);
+    assert.match(results, /Temperature, K 278\.11 230\.00/);
+    assert.match(results, /Energy of the flowsheet cooler heat, W −696330 pump work, W 320\.89/i);
+    assert.doesNotMatch(results, /drum heat/, 'an adiabatic drum has none');
+    // A unit chosen there is chosen everywhere.
+    await pane(page).getByRole('button', { name: 'pump', exact: true }).click();
+    await row(page, 'unit.pump').and(page.locator('[aria-selected=true]')).waitFor();
+    assert.match((await pane(page).innerText()).replace(/\s+/g, ' '), /pump Pump Power used 320\.89 W/);
+    await row(page, 'unit.cooler').click();
     await shot(page, 'main_window');
-    await page.getByRole('button', { name: 'Light' }).click();
-    await until(page, 'the dark theme', (s) => s.settings.theme === 'dark');
-    // Monaco styles the service's tokens again in the new theme, after it.
+    // The status bar reports, with no control of its own: the theme is
+    // Settings', the unit set the simulation's, Auto-solve the toolbar's.
+    assert.equal(await page.locator('footer.status button').count(), 0, "the status bar's controls");
+    assert.equal(await page.getByRole('toolbar', { name: 'Toolbar' }).getByRole('combobox').count(), 0, 'no unit set');
+    // Settings' theme switches it, and the editor follows.
+    await chooseTheme(page, 'dark');
     await coloured(page);
-    await shot(page, 'main_window_dark');
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
     noErrors(page);
     await page.context().close();
   });
@@ -351,11 +411,13 @@ describe('navigation', () => {
       true,
       'the error marked in the text',
     );
+    assert.equal(await page.locator('.peekview-title .filename').innerText(), 'reference.toml', 'headed by its file');
     await page.getByRole('tab', { name: /Messages/ }).click();
     assert.match(
       await page.locator('.results').innerText(),
       /Error\s+no unit Q \(did you mean K, R\?\)\s+cooler\s+reference\.toml:29/,
     );
+    await shot(page, 'messages');
     await press(page, 'Shift+F8');
     s = await state(page);
     assert.equal(s.selected?.id, 'unit.cooler', 'one problem: Shift+F8 comes back to it');
@@ -373,15 +435,14 @@ describe('navigation', () => {
     const s = await state(page);
     assert.equal(s.selected?.id, 'unit.second');
     await press(page, 'Control+Shift+P');
-    await box.fill('dark');
+    await box.fill('grid');
     const options = await page.getByRole('dialog').getByRole('option').allInnerTexts();
     assert.ok(
       options.every((o) => /command$/.test(o.trim())),
       `only commands: ${options}`,
     );
     await press(page, 'Enter');
-    await until(page, 'the dark theme', (x) => x.settings.theme === 'dark');
-    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
+    await until(page, 'the grid hidden', (x) => x.settings.grid === false);
     await press(page, 'Control+P');
     await box.fill('>save as');
     assert.match(
@@ -413,7 +474,9 @@ describe('navigation', () => {
     await press(page, 'ArrowUp');
     await press(page, 'Enter');
     assert.equal(await page.getByRole('menu').count(), 0, 'Help › About ran and the menu closed');
-    assert.match((await state(page)).notes.at(-1)?.message ?? '', /^reflux 0\.10\.0/);
+    // The service's version, v.mod's.
+    const version = /^\s*version:\s*'([^']+)'/m.exec(readFileSync(join(repo, 'v.mod'), 'utf8'))?.[1];
+    assert.ok((await state(page)).notes.at(-1)?.message.startsWith(`reflux ${version}:`));
     noErrors(page);
     await page.context().close();
   });
@@ -428,16 +491,16 @@ describe('the service', () => {
     const text = (await state(page)).docs[0]?.text ?? '';
     await replaceText(page, text.replace('outlet_T = "230 K"', 'outlet_T = "240 K"'));
     await until(page, 'the text', (s) => /outlet_T = "240 K"/.test(s.docs[0]?.text ?? ''));
-    await press(page, 'F5');
-    await until(
-      page,
-      'a pass of the solve',
-      (s) => s.run !== null && (s.run as { passes: number }).passes >= 1,
-      20_000,
-    );
-    await page.evaluate(() =>
-      (window as unknown as { __reflux: { service: { kill(): Promise<void> } } }).__reflux.service.kill(),
-    );
+    // The kill in the same task as the solve's request, so it's mid-solve
+    // for certain: the reference solves in about 50 ms, its passes 10 ms
+    // apart, too quick to catch one from outside the page and then kill
+    // (step 17's probe of the sidecar; polling for a pass passed by luck).
+    await page.evaluate(() => {
+      const a = (window as unknown as { __reflux: { solve(): Promise<void>; service: { kill(): Promise<void> } } })
+        .__reflux;
+      void a.solve();
+      return a.service.kill();
+    });
     let s = await until(page, 'the solve to fail', (x) => x.run === null && x.solved !== null);
     if (s.solved?.status === 'solved') assert.fail('the solve finished before the kill: not mid-solve');
     assert.match(s.solved?.message ?? '', /^The service stopped/);
@@ -463,14 +526,19 @@ describe('the service', () => {
 
   it('another unit set starts the service again and shows its units', async () => {
     const page = await open(reference);
-    await page.getByRole('combobox', { name: 'Units' }).selectOption('engineering');
-    // One restart at a time: the select is disabled, and a set asked meanwhile is refused.
-    assert.equal(await page.getByRole('combobox', { name: 'Units' }).isDisabled(), true);
+    // Chosen in its one place, the Simulation tab's Units of measure (the
+    // owner's notes of 2026-12-23).
+    await section(page, 'units');
+    const engineering = page.getByRole('button', { name: 'SI, °C, bar', exact: true });
+    await engineering.click();
+    // One restart at a time: the sets' buttons are disabled, and a set asked meanwhile is refused.
+    assert.equal(await engineering.isDisabled(), true);
     await page.evaluate(() =>
       (window as unknown as { __reflux: { setUnits(u: string): Promise<void> } }).__reflux.setUnits('field'),
     );
     await until(page, 'the service', (s) => s.settings.units === 'engineering' && s.serviceState === 'ready');
-    assert.equal(await page.getByRole('combobox', { name: 'Units' }).isDisabled(), false);
+    assert.equal(await engineering.isDisabled(), false);
+    assert.equal(await engineering.getAttribute('aria-pressed'), 'true');
     await press(page, 'F5');
     await until(page, 'the solve', (s) => s.solved?.status === 'solved');
     const t = (await page.locator('.results table tbody tr').first().innerText()).split('\t');
@@ -481,7 +549,7 @@ describe('the service', () => {
 
   it("takes a set of one's own, kept between sessions, and removes it", async () => {
     const page = await open(reference);
-    await page.getByRole('button', { name: 'SI', exact: true }).last().click();
+    await section(page, 'units');
     await page.getByRole('button', { name: 'New unit set from the one shown' }).click();
     await until(page, 'the new set', (s) => s.settings.units === 'My units' && s.serviceState === 'ready');
     await page.getByRole('combobox', { name: 'My units: Temperature' }).selectOption('R');
@@ -496,7 +564,8 @@ describe('the service', () => {
     const rows = await page.locator('.results table tbody tr').allInnerTexts();
     assert.deepEqual(rows[0]?.split('\t').slice(0, 3), ['T', 'R', '540.00'], '300 K is 540 R');
     assert.deepEqual(rows[1]?.split('\t').slice(0, 2), ['P', 'psia']);
-    assert.equal(await page.locator('.status').getByRole('button', { name: 'My units' }).count(), 1);
+    await shot(page, 'units_of_measure');
+    assert.equal(await page.getByRole('button', { name: 'Show My units' }).getAttribute('aria-pressed'), 'true');
     // A name of reflux's is refused, with why, and the set keeps its own.
     const name = page.getByRole('textbox', { name: 'The name of My units' });
     await name.fill('field');
@@ -542,7 +611,8 @@ describe('files', () => {
     await press(page, 'Control+S');
     s = await until(page, 'the save', (x) => x.docs[0]?.text === x.docs[0]?.saved);
     assert.equal(readFileSync(file, 'utf8'), s.docs[0]?.text);
-    assert.equal(await page.title(), 'flowsheet.toml — reflux');
+    // The title follows the state a moment after.
+    await page.waitForFunction(() => document.title === 'flowsheet.toml — reflux');
     assert.equal(s.settings.recent[0]?.toLowerCase(), file.toLowerCase());
 
     // The start page: the flowsheet's panes aside, the file summarised.
@@ -557,7 +627,14 @@ describe('files', () => {
     assert.equal(await page.getByRole('tree').count(), 0, 'no tree');
     assert.equal(await page.getByRole('button', { name: /^Solve/ }).count(), 0, 'no Solve');
     assert.equal(await page.locator('.results').count(), 0, 'no results');
-    assert.equal(await page.locator('#unit-set').count(), 0, 'no unit set');
+    assert.deepEqual(
+      await page
+        .getByRole('toolbar', { name: 'Toolbar' })
+        .getByRole('button')
+        .evaluateAll((b) => b.map((x) => x.getAttribute('title'))),
+      ['Open (Ctrl+O)', 'Save (Ctrl+S)'],
+      'only open and save',
+    );
     await page.getByRole('tab', { name: /^flowsheet\.toml/ }).click();
     await page.getByRole('tree').waitFor();
 
@@ -742,6 +819,12 @@ describe('the basis', () => {
     const original = readFileSync(file, 'utf8');
     const page = await open(file);
     const text = async () => (await state(page)).docs[0]?.text ?? '';
+    // Solved once, by F5, then no more: a solve over a second isn't made again
+    // at an edit, so whether a screen had one was the service's speed.
+    await press(page, 'F5');
+    await until(page, 'the first solve', (s) => s.solved?.status === 'solved');
+    await page.getByRole('button', { name: 'Auto-solve' }).first().click();
+    await until(page, 'Auto-solve off', (x) => !(x.settings as unknown as { autoSolve: boolean }).autoSolve);
 
     // Components: found by name and added with Enter, in the file's own case.
     await section(page, 'components');
@@ -755,6 +838,44 @@ describe('the basis', () => {
     await page.getByRole('checkbox', { name: 'Remove water' }).waitFor();
     await shot(page, 'components');
     // The search keeps the focus, so its Ctrl+Z is its own: the toolbar's undoes the edit.
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await until(page, 'the undo', (s) => s.docs[0]?.text === original);
+
+    // A move made from the list before it caught up with the last would be
+    // built on the list before it (its second row ethane, though the file's
+    // is methane by then): the form waits for its list after each change.
+    await page.locator('.table[aria-busy="false"]').waitFor();
+    const waited = await page.evaluate(async () => {
+      const d = (window as unknown as { __reflux: { docs: { version: number }[] } }).__reflux.docs[0];
+      const v = d?.version;
+      const downs = () => [...document.querySelectorAll<HTMLButtonElement>('.table button[title="Move down"]')];
+      downs()[0]?.click();
+      while (d?.version === v) await new Promise((r) => requestAnimationFrame(r));
+      const second = downs()[1];
+      const disabled = !!second?.disabled;
+      second?.click();
+      return disabled;
+    });
+    assert.equal(waited, true, "the second row's move waits for the list");
+    await until(page, 'the move', (s) =>
+      /names = \["ethane", "methane", "propane", "n-butane", "n-pentane"\]/.test(s.docs[0]?.text ?? ''),
+    );
+    await page.locator('.table[aria-busy="false"]').waitFor();
+    assert.match(await text(), /names = \["ethane", "methane", "propane"/, 'moved once, not twice');
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await until(page, 'the undo', (s) => s.docs[0]?.text === original);
+
+    // A compound the file uses: refused with why, then removed with its uses
+    // when that's asked for, never unasked.
+    await page.locator('.table[aria-busy="false"]').waitFor();
+    await page.getByRole('checkbox', { name: 'Remove n-pentane' }).click();
+    await page
+      .getByRole('alert')
+      .getByText(/^n-pentane is used in the file/)
+      .waitFor();
+    assert.equal(await text(), original, 'nothing removed unasked');
+    await page.getByRole('button', { name: 'Remove it with its uses' }).click();
+    await until(page, 'the removal', (s) => !/n-pentane/.test(s.docs[0]?.text ?? ''));
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
     await until(page, 'the undo', (s) => s.docs[0]?.text === original);
 
@@ -777,8 +898,34 @@ describe('the basis', () => {
     await press(page, 'Control+Z');
     await until(page, 'the undo', (s) => s.docs[0]?.text === original);
     assert.equal(await text(), original);
+
+    // Its equation: SRK for PR, one edit.
+    await page.locator('.form[aria-busy="false"]').waitFor();
+    await page.getByLabel('Equation', { exact: true }).selectOption('SRK');
+    await until(page, 'the equation', (s) => /\[model\]\nequation = "SRK"/.test(s.docs[0]?.text ?? ''));
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await until(page, 'the undo', (s) => s.docs[0]?.text === original);
     noErrors(page);
     await page.context().close();
+
+    // An activity model's pair by hand: MHV2's NRTL, its bank's values set as the file's own.
+    const mhv2 = join(work, 'mhv2_nrtl.toml');
+    copyFileSync(join(repo, 'testdata', 'flowsheets', 'mhv2_nrtl.toml'), mhv2);
+    const first = readFileSync(mhv2, 'utf8');
+    const nrtl = await open(mhv2);
+    await section(nrtl, 'models');
+    await nrtl
+      .getByRole('button', { name: /^acetone with methanol:/ })
+      .first()
+      .click();
+    await nrtl.getByRole('button', { name: 'Set by hand' }).click();
+    await until(nrtl, 'the pair', (s) =>
+      /\[\[model\.pairs\]\]\na = "acetone"\nb = "methanol"/.test(s.docs[0]?.text ?? ''),
+    );
+    await nrtl.getByRole('button', { name: 'Undo', exact: true }).click();
+    await until(nrtl, 'the undo', (s) => s.docs[0]?.text === first);
+    noErrors(nrtl);
+    await nrtl.context().close();
   });
 
   it("reactions: the rate typeset, a reactor's set ticked, another law written out whole", async () => {
@@ -790,7 +937,19 @@ describe('the basis', () => {
     await page.locator('.typeset math').first().waitFor();
     // The equation typeset, both ways: its rate has K.
     await page.getByRole('img', { name: 'CH₄ + H₂O ⇌ CO + 3 H₂' }).waitFor();
-    await page.locator('p.ok', { hasText: /^Balanced: ΔH°₂₉₈ 205\.80 kJ\/mol, ΔG°₂₉₈ 141\.92 kJ\/mol/ }).waitFor();
+    // The verdict, a mark and its word, then its numbers by name, value and unit.
+    await page.locator('.verdict', { hasText: /Balanced$/ }).waitFor();
+    assert.equal(await page.locator('.verdict').first().innerText(), 'Balanced');
+    assert.deepEqual((await page.locator('dl.quantities').first().innerText()).split(/\s*\n\s*/), [
+      'ΔH°₂₉₈',
+      '205.80',
+      'kJ/mol',
+      'ΔG°₂₉₈',
+      '141.92',
+      'kJ/mol',
+      'K₂₉₈',
+      '1.371×10⁻²⁵',
+    ]);
     const overall = page.getByRole('checkbox', { name: / runs overall$/ });
     const counts = new Set<string>();
     const count = () =>
@@ -816,6 +975,12 @@ describe('the basis', () => {
     await press(page, 'Control+Z');
     await until(page, 'the undo', (s) => s.docs[0]?.text === original);
 
+    // Explain at the state the form holds: the rate and the check there.
+    await page.locator('.form[aria-busy="false"]').waitFor();
+    await page.getByRole('button', { name: 'Explain', exact: true }).click();
+    await page.getByLabel('The rate at this state').waitFor();
+    assert.equal(await page.getByLabel('The rate at this state').locator('dt').innerText(), 'r');
+
     // The equation edited in its table: CO for CO₂, more water and hydrogen.
     await page.locator('.form').evaluate((el) => (el.scrollTop = 0));
     await page.locator('.form').getByRole('button', { name: 'Edit', exact: true }).click();
@@ -825,7 +990,7 @@ describe('the basis', () => {
     await coefficient('hydrogen').fill('4');
     await coefficient('carbon monoxide').fill('');
     await coefficient('carbon dioxide').fill('1');
-    await page.locator('p.ok', { hasText: /^Balanced: ΔH°₂₉₈ 164\.64 kJ\/mol/ }).waitFor();
+    await page.locator('dl.quantities dd', { hasText: /^164\.64$/ }).waitFor();
     await page.getByRole('button', { name: 'Apply' }).click();
     await until(page, 'the equation', (s) => /equation = "CH4 \+ 2 H2O = 4 H2 \+ CO2"/.test(s.docs[0]?.text ?? ''));
     await page.getByRole('img', { name: 'CH₄ + 2 H₂O ⇌ 4 H₂ + CO₂' }).waitFor();
@@ -839,7 +1004,7 @@ describe('the basis', () => {
     await coefficient('water').fill('-1');
     await coefficient('carbon monoxide').fill('1');
     await coefficient('hydrogen').fill('3');
-    await page.locator('p.ok', { hasText: /^Balanced/ }).waitFor();
+    await page.locator('.verdict', { hasText: /Balanced$/ }).waitFor();
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await until(page, 'the new reaction', (s) =>
       /\[reaction\.r4\]\nequation = "CH4 \+ H2O = 3 H2 \+ CO"\nlaw = "power_law"\nk = "1 mol\/\(kg\*s\*Pa\^2\)"\nK = "gibbs"\norders = \{ CH4 = 1, H2O = 1 \}\n/.test(
@@ -890,11 +1055,120 @@ describe('the basis', () => {
   });
 });
 
+describe("the web view's own keys and menu (the owner's notes of 2026-12-23)", () => {
+  it('reloads nothing, shows no menu of its own, and offers nothing typed before', async () => {
+    const page = await open(reference);
+    await clickText(page);
+    await press(page, 'Control+End');
+    await page.keyboard.insertText('# kept\n');
+    await page.evaluate(() => ((window as unknown as { kept: boolean }).kept = true));
+    // Each prevented wherever the focus is: a reload would lose the edit.
+    for (const at of ['text', 'tree']) {
+      if (at === 'tree') await row(page, 'unit.cooler').click();
+      for (const key of [
+        'Control+R',
+        'Control+Shift+R',
+        'Control+F5',
+        'Shift+F5',
+        'Control+P',
+        'F3',
+        'F7',
+        'Alt+ArrowLeft',
+      ]) {
+        await press(page, key);
+        if (key === 'Control+P') await press(page, 'Escape');
+      }
+    }
+    await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => (window as unknown as { kept?: boolean }).kept), true, 'the same page');
+    assert.match((await state(page)).docs[0]?.text ?? '', /# kept/);
+    const prevented = (selector: string) =>
+      page
+        .locator(selector)
+        .first()
+        .evaluate((e) => !e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+    for (const s of ['[data-id="unit.cooler"]', '.toolbar', '.status', '.monaco-editor .view-lines'])
+      assert.equal(await prevented(s), true, `${s}: no menu of the web view's`);
+    // A unit's form open on the diagram, its fields among the window's.
+    await press(page, 'Control+E');
+    await page.locator('.canvas [role=option]').first().waitFor();
+    await page.locator('.canvas').first().focus();
+    await press(page, 'Enter');
+    await page.getByRole('dialog', { name: "cooler's settings" }).waitFor();
+    assert.equal(await prevented('[role=dialog] input'), false, 'a field keeps cut, copy and paste');
+    const fields = page.locator('input:not([type=checkbox]):not([type=radio])');
+    assert.ok((await fields.count()) > 1);
+    for (const f of await fields.all()) assert.equal(await f.getAttribute('autocomplete'), 'off');
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('zooms the whole interface by Ctrl+Plus, Ctrl+Minus and Ctrl+0, kept between sessions', async () => {
+    const page = await open(reference, '', 'diagram');
+    const zoom = () => page.evaluate(() => (window as unknown as { __refluxZoom?: number }).__refluxZoom);
+    const to = (z: number) =>
+      page.waitForFunction((x) => (window as unknown as { __refluxZoom?: number }).__refluxZoom === x, z);
+    await to(1);
+    await press(page, 'Control+Equal');
+    await to(1.1);
+    await press(page, 'Control+Shift+Equal');
+    await to(1.25);
+    await press(page, 'Control+NumpadAdd');
+    await to(1.5);
+    await press(page, 'Control+Minus');
+    await to(1.25);
+    await press(page, 'Control+NumpadSubtract');
+    await to(1.1);
+    // From inside a field and the text's editor too.
+    await press(page, 'Control+E');
+    await clickText(page);
+    await press(page, 'Control+Equal');
+    await to(1.25);
+    await page.reload();
+    await until(page, 'the service', (s) => s.serviceState === 'ready');
+    await to(1.25);
+    await press(page, 'Control+0');
+    await to(1);
+    // And from Settings, by name.
+    await press(page, 'Control+,');
+    await page.getByLabel('Zoom', { exact: true }).selectOption('2');
+    await to(2);
+    assert.equal(await zoom(), 2);
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('fits at twice its size: no pane over another, nothing wider than the window', async () => {
+    const page = await open(reference, '', 'diagram');
+    await press(page, 'F5');
+    await until(page, 'the solve', (x) => x.solved?.status === 'solved');
+    // Twice the size in a 1440 × 900 window is a page of 720 × 450.
+    await page.setViewportSize({ width: 720, height: 450 });
+    await page.waitForTimeout(200);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    assert.ok(wide <= 0, `${wide} px wider than the window`);
+    const boxes = await Promise.all(
+      ['aside.tree', '.canvas', '.inspector'].map((s) => page.locator(s).first().boundingBox()),
+    );
+    const [tree, canvas, inspector] = boxes;
+    assert.ok(tree && canvas && inspector);
+    assert.ok(tree.x + tree.width <= canvas.x + 1 && canvas.x + canvas.width <= inspector.x + 1, JSON.stringify(boxes));
+    assert.ok(canvas.width >= 200, `the diagram keeps ${canvas.width} px`);
+    noErrors(page);
+    await page.context().close();
+  });
+});
+
 describe('the diagram', () => {
   /** A unit's block on the diagram. */
   const block = (page: Page, name: string) => page.getByRole('option', { name: `unit ${name}`, exact: true });
   /** Its symbol's box, where a click or drag takes it: the block's group holds its name beside it too. */
   const body = (page: Page, name: string) => block(page, name).locator('.hit');
+  /** The form of the unit or feed chosen, beside it. */
+  const settings = (page: Page) => page.getByRole('dialog', { name: /'s settings$/ });
+  const form = (page: Page, name: string) => page.getByRole('dialog', { name: `${name}'s settings`, exact: true });
+  const palette = (page: Page) => page.getByRole('toolbar', { name: 'Units' });
+  const unitOf = (page: Page, name: string) => palette(page).getByRole('button', { name, exact: true });
   /** The middle of an element, px in the page. */
   const middle = async (page: Page, l: ReturnType<Page['locator']>) => {
     const b = await l.boundingBox();
@@ -903,6 +1177,8 @@ describe('the diagram', () => {
   };
   /** A block clicked in its box's middle, as by hand (its symbol over the box takes the click). */
   const clickBlock = async (page: Page, name: string) => {
+    // Another unit's form may be over it: closed, as by hand.
+    if (await settings(page).count()) await settings(page).getByRole('button', { name: 'Close', exact: true }).click();
     const m = await middle(page, body(page, name));
     await page.mouse.click(m.x, m.y);
   };
@@ -918,24 +1194,238 @@ describe('the diagram', () => {
     await page.locator('.canvas[aria-busy="false"]').first().waitFor();
   }
 
+  it('reaches every control by keyboard (criterion 11)', async () => {
+    const page = await open(reference, '', 'diagram');
+    // Tab from the top reaches every region of the window, each control
+    // showing the keyboard's 2 px accent outline. The results shown, and a
+    // unit's form, whose fields are among them.
+    await press(page, 'F5');
+    await until(page, 'the solve', (x) => x.solved?.status === 'solved');
+    await clickBlock(page, 'cooler');
+    await form(page, 'cooler').waitFor();
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    const regions = new Set<string>();
+    for (let i = 0; i < 120; i++) {
+      await press(page, 'Tab');
+      const at = await page.evaluate(() => {
+        const a = document.activeElement;
+        if (!a || a === document.body) return null;
+        const r = a.closest(
+          'nav,[role=dialog],[role=toolbar],[role=tree],[role=tablist],[role=listbox],aside,footer,.monaco-editor',
+        );
+        const o = getComputedStyle(a);
+        return {
+          region: r
+            ? `${r.getAttribute('role') ?? r.tagName.toLowerCase()} ${r.getAttribute('aria-label') ?? ''}`.trim()
+            : '',
+          outline: a.closest('.monaco-editor') ? 'monaco' : `${o.outlineStyle} ${o.outlineWidth}`,
+        };
+      });
+      if (!at) continue;
+      regions.add(at.region);
+      assert.ok(at.outline === 'monaco' || at.outline === 'solid 2px', `${at.region}: outline ${at.outline}`);
+    }
+    for (const r of [
+      'nav Menus',
+      'toolbar Toolbar',
+      'tree Model tree',
+      'toolbar Diagram',
+      'toolbar Units',
+      'listbox',
+      "dialog cooler's settings",
+      'aside Results of the selection',
+    ])
+      assert.ok(
+        [...regions].some((x) => x.startsWith(r)),
+        `Tab reaches ${r}: ${[...regions].join(', ')}`,
+      );
+    // Each control a pointer can use is in the tab order, or a member of a
+    // composite that is (a tree, tabs, a toolbar, a listbox: the arrows move
+    // inside it), or one of four with a key of its own, named here with it.
+    const audit = () =>
+      page.evaluate(() => {
+        const composite =
+          '[role=tree],[role=tablist],[role=toolbar],[role=listbox],[role=radiogroup],[role=menu],[role=menubar],[role=grid]';
+        const keyed = [
+          '.away', // a menu's or a dialog's backdrop: Esc closes what it covers
+          'button.x', // a tab's close: Ctrl+W
+          'button.chev', // a tree row's open and close: the tree's arrows
+          'circle.port', // a unit's port: its form's Connections join and name its streams
+          'path.reach', // a stream's line: its row in the tree chooses it
+        ];
+        const seen = (e: Element) => {
+          const r = e.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden';
+        };
+        const tabbable = (e: Element) => (e as HTMLElement).tabIndex >= 0 && seen(e);
+        const controls = [
+          ...document.querySelectorAll(
+            'button,input,select,textarea,a[href],[role=button],[role=tab],[role=treeitem],[role=option],[role=radio],[role=menuitem],[role=checkbox]',
+          ),
+        ].filter(
+          (e) => seen(e) && !(e as HTMLButtonElement).disabled && !e.closest('.monaco-editor'), // Monaco keeps its own
+        );
+        const bad: string[] = [];
+        for (const e of controls) {
+          if (tabbable(e) || keyed.some((k) => e.matches(k))) continue;
+          const c = e.parentElement?.closest(composite);
+          // A menu opened holds the focus itself, its items by aria-activedescendant.
+          if (c && (c === document.activeElement || tabbable(c) || [...c.querySelectorAll('*')].some(tabbable)))
+            continue;
+          bad.push(
+            `${e.tagName.toLowerCase()} "${e.getAttribute('aria-label') ?? e.textContent?.trim().slice(0, 30)}"`,
+          );
+        }
+        return { controls: controls.length, bad };
+      });
+    const screens: [string, () => Promise<unknown>][] = [
+      ['the diagram', async () => {}],
+      ["a unit's form", () => clickBlock(page, 'drum')],
+      [
+        "a unit's menu",
+        async () => {
+          await press(page, 'Escape');
+          await page.locator('.canvas').first().focus();
+          await press(page, 'Shift+F10');
+          await page.getByRole('menu', { name: 'drum' }).waitFor();
+        },
+      ],
+      [
+        'New plot',
+        async () => {
+          await press(page, 'Escape');
+          await page.getByRole('tab', { name: /^Plots/ }).click();
+          await page.getByRole('button', { name: 'New plot…' }).click();
+          await page.getByRole('dialog', { name: 'New plot' }).waitFor();
+        },
+      ],
+      [
+        'the text',
+        async () => {
+          await press(page, 'Escape');
+          await press(page, 'Control+E');
+        },
+      ],
+      ['Components', () => section(page, 'components')],
+      ['Models', () => section(page, 'models')],
+      ['Reactions', () => section(page, 'reactions')],
+      ['Units of measure', () => section(page, 'units')],
+      ['the File menu', () => page.getByRole('button', { name: 'File', exact: true }).click()],
+    ];
+    for (const [name, go] of screens) {
+      await go();
+      await page.waitForTimeout(150);
+      const a = await audit();
+      assert.ok(a.controls > 10, `${name}: ${a.controls} controls read`);
+      assert.deepEqual(a.bad, [], `${name}: out of the keyboard's reach`);
+    }
+    await press(page, 'Escape');
+
+    noErrors(page);
+    await page.context().close();
+  });
+
   it('opens a flowsheet in its diagram, solved and coloured by state, light and dark (criterion 6)', async () => {
     const page = await open(reference, '', 'diagram');
     assert.equal(await page.getByRole('textbox', { name: /the text/ }).count(), 0, 'the text not shown');
     assert.equal(await page.locator('.canvas [role=option]').count(), 7 + 1 + 3, 'seven units, a feed, three products');
     await press(page, 'F5');
     await until(page, 'the solve', (x) => x.solved?.status === 'solved');
+    // A click opens the unit's form beside it, its results at the right.
     await clickBlock(page, 'drum');
     await until(page, 'the drum selected', (x) => x.selected?.id === 'unit.drum');
-    assert.match(await page.getByRole('complementary', { name: 'Inspector' }).innerText(), /drum\s+flash_drum/);
+    assert.match(await pane(page).innerText(), /drum\s+Flash drum/);
+    const drum = form(page, 'drum');
+    await drum.waitFor();
+    // The keyboard's outline is the keyboard's: none round the canvas for a click.
+    const outline = () =>
+      page.evaluate(() => getComputedStyle(document.querySelector('.canvas') as Element, '::after').outlineStyle);
+    assert.equal(await outline(), 'none');
+    const [of, over] = [await body(page, 'drum').boundingBox(), await drum.boundingBox()];
+    assert.ok(of && over);
+    assert.ok(
+      over.x >= of.x + of.width ||
+        over.x + over.width <= of.x ||
+        over.y >= of.y + of.height ||
+        over.y + over.height <= of.y,
+      'beside the drum, never over it',
+    );
     await shot(page, 'diagram');
-    await page.getByRole('button', { name: 'Light' }).click();
-    await until(page, 'the dark theme', (x) => x.settings.theme === 'dark');
-    await shot(page, 'diagram_dark');
+    await press(page, 'Escape');
+    await drum.waitFor({ state: 'detached' });
+    assert.equal(await outline(), 'solid', 'round it once the keyboard works it');
+    assert.equal((await state(page)).selected?.id, 'unit.drum', 'still chosen');
+    // Laid out by its key (the owner's notes of 2026-12-23): the drum moved
+    // a cell, then the whole laid out again, one edit, undone; laid out so
+    // already, said so.
+    const before = (await state(page)).docs[0]?.text ?? '';
+    await press(page, 'ArrowRight');
+    await until(page, 'the nudge', (x) => /^\[diagram\.unit\.drum\]/m.test(x.docs[0]?.text ?? ''));
+    const nudged = (await state(page)).docs[0]?.text ?? '';
+    await press(page, 'Control+Shift+L');
+    await until(page, 'the layout', (x) => (x.docs[0]?.text ?? nudged) !== nudged);
+    await press(page, 'Control+Z');
+    await until(page, 'the layout undone', (x) => x.docs[0]?.text === nudged);
+    await press(page, 'Control+Z');
+    await until(page, 'the nudge undone', (x) => x.docs[0]?.text === before);
+    await press(page, 'Control+Shift+L');
+    await until(page, 'the note', (x) => x.notes.some((n) => /laid out so already/.test(n.message)));
+    await chooseTheme(page, 'dark');
     // The other view and back, by its key: one document, two views.
     await press(page, 'Control+E');
     await editor(page).waitFor({ state: 'attached' });
     await press(page, 'Control+E');
     await diagram(page).waitFor();
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it("undoes an edit made before the text's editor has loaded, before it has and after", async () => {
+    // Monaco comes after the window is up, and holds the history: a unit put
+    // down before it came could never be undone.
+    const file = join(work, 'early.toml');
+    copyFileSync(reference, file);
+    const original = readFileSync(file, 'utf8');
+    let letIn = () => {};
+    const held = new Promise<void>((r) => (letIn = r));
+    const page = await open(file, '', 'diagram', (p) =>
+      p.route('**/src/editor/host.ts*', async (r) => {
+        await held;
+        await r.continue();
+      }),
+    );
+    const loaded = () => page.evaluate(() => !!(window as unknown as { __reflux: { host: unknown } }).__reflux.host);
+    const undo = page.getByRole('button', { name: 'Undo', exact: true });
+    const redo = page.getByRole('button', { name: 'Redo', exact: true });
+    const put = async (type: string, name: string) => {
+      await page.locator('.canvas[aria-busy="false"]').first().waitFor();
+      await unitOf(page, type).focus();
+      await press(page, 'Enter');
+      await form(page, name).waitFor();
+      return text(page);
+    };
+    const one = await put('Pump', 'pump1');
+    const two = await put('Valve', 'valve1');
+    assert.ok(original !== one && one !== two);
+    for (const want of [one, original]) {
+      await undo.click();
+      assert.equal(await text(page), want);
+    }
+    assert.equal(await put('Pump', 'pump1'), one);
+    assert.equal(await put('Valve', 'valve1'), two);
+    assert.equal(await loaded(), false, 'all of it before the editor');
+
+    letIn();
+    while (!(await loaded())) await page.waitForTimeout(25);
+    assert.equal(await text(page), two, 'nothing changed by its coming');
+    for (const want of [one, original]) {
+      await undo.click();
+      assert.equal(await text(page), want);
+    }
+    for (const want of [one, two]) {
+      await redo.click();
+      assert.equal(await text(page), want);
+    }
     noErrors(page);
     await page.context().close();
   });
@@ -978,10 +1468,32 @@ describe('the diagram', () => {
     await press(page, 'F2');
     const name = page.getByRole('textbox', { name: 'New name' });
     await name.waitFor();
+    // Over the unit's name, not a palette's width (40 px) to its left: the
+    // field starts where the drum's name does (step 17).
+    const field = await name.boundingBox();
+    const label = await page
+      .getByRole('option', { name: 'unit second', exact: true })
+      .locator('text.uname')
+      .boundingBox();
+    assert.ok(field && label);
+    assert.ok(
+      Math.abs(field.x - label.x) < 8 && Math.abs(field.y - label.y) < 20,
+      `the field at ${JSON.stringify(field)}, the name at ${JSON.stringify(label)}`,
+    );
     await name.fill('flash2');
     await name.press('Enter');
     t = (await until(page, 'the rename', (x) => /\[unit\.flash2\]/.test(x.docs[0]?.text ?? ''))).docs[0]?.text;
     assert.doesNotMatch(t ?? '', /\[unit\.second\]/);
+    await undoAll(page, original);
+    // A stream by its tag: the feed's table and every port that names it.
+    const tag = await middle(page, page.getByRole('option', { name: 'feed feed', exact: true }).locator('.hit'));
+    await page.mouse.click(tag.x, tag.y);
+    await press(page, 'F2');
+    await name.waitFor();
+    await name.fill('inflow');
+    await name.press('Enter');
+    t = (await until(page, 'the stream renamed', (x) => /\[feed\.inflow\]/.test(x.docs[0]?.text ?? ''))).docs[0]?.text;
+    assert.match(t ?? '', /in = \["inflow", "recycle"\]/);
     await undoAll(page, original);
 
     // A heater from the palette onto the stream between cooler and drum, by
@@ -990,10 +1502,7 @@ describe('the diagram', () => {
     const cooler = await middle(page, body(page, 'cooler'));
     const drum = await middle(page, body(page, 'drum'));
     const cold = { x: (cooler.x + drum.x) / 2, y: cooler.y };
-    const heater = await middle(
-      page,
-      page.getByRole('toolbar', { name: 'Units' }).getByRole('button', { name: 'Heater', exact: true }),
-    );
+    const heater = await middle(page, unitOf(page, 'Heater or cooler'));
     await page.mouse.move(heater.x, heater.y);
     await page.mouse.down();
     await page.mouse.move(cold.x, cold.y, { steps: 8 });
@@ -1009,16 +1518,647 @@ describe('the diagram', () => {
     await page.mouse.click(cold.x, cold.y);
     await until(page, 'the click', (x) => /\[unit\.heater1\]/.test(x.docs[0]?.text ?? ''));
     await undoAll(page, original);
-
-    // A value from the inspector: one `set` edit.
+    // And by keyboard (criterion 11): the cooler selected, the palette's
+    // Heater by its arrows, Enter; it goes on the stream leaving the cooler.
     await clickBlock(page, 'cooler');
-    const outletT = page.getByRole('complementary', { name: 'Inspector' }).getByRole('textbox', { name: 'outlet_T' });
-    await outletT.fill('250 K');
+    await palette(page).locator('[tabindex="0"]').focus();
+    for (
+      let i = 0;
+      i < 20 && (await page.evaluate(() => document.activeElement?.ariaLabel)) !== 'Heater or cooler';
+      i++
+    )
+      await press(page, 'ArrowDown');
+    await press(page, 'Enter');
+    t = (await until(page, 'the key', (x) => /\[unit\.heater1\]/.test(x.docs[0]?.text ?? ''))).docs[0]?.text;
+    assert.match(t ?? '', /\[unit\.heater1\]\ntype = "heater"\nin = "cold"/);
+    await undoAll(page, original);
+
+    // Off every stream (the owner's notes of 2026-12-23): the heater put
+    // with its ports open, each drawn so; its outlet dragged to nothing, a
+    // product; its inlet still open, said at its "".
+    const canvas = await page.locator('.canvas .view').boundingBox();
+    assert.ok(canvas);
+    let empty: { x: number; y: number } | null = null;
+    await page.mouse.move(heater.x, heater.y);
+    await page.mouse.down();
+    for (const [fx, fy] of [
+      [0.1, 0.9],
+      [0.9, 0.9],
+      [0.1, 0.15],
+      [0.9, 0.15],
+      [0.5, 0.9],
+    ] as const) {
+      const p = { x: canvas.x + fx * canvas.width, y: canvas.y + fy * canvas.height };
+      await page.mouse.move(p.x, p.y, { steps: 4 });
+      const bare = await page.evaluate(
+        ({ x, y }) => !document.elementFromPoint(x, y)?.closest('.node, .reach, .stream, [role=dialog]'),
+        p,
+      );
+      if (bare && (await page.locator('.canvas .target').count()) === 0) {
+        empty = p;
+        break;
+      }
+    }
+    assert.ok(empty, 'a place on the canvas off every stream and block');
+    await page.mouse.up();
+    t = (await until(page, 'the open insert', (x) => /\[unit\.heater1\]/.test(x.docs[0]?.text ?? ''))).docs[0]?.text;
+    assert.match(t ?? '', /\[unit\.heater1\]\ntype = "heater"\nin = ""\nout = ""\n/);
+    assert.match(t ?? '', /format = 9/);
+    await page.locator('.canvas[aria-busy="false"]').first().waitFor();
+    const outlet = page.getByRole('button', { name: "heater1's out, open", exact: true });
+    await outlet.waitFor();
+    assert.equal(await page.locator('.port.open').count(), 2, 'both its ports open');
+    const o = await middle(page, outlet);
+    await page.mouse.move(o.x, o.y);
+    await page.mouse.down();
+    await page.mouse.move(o.x + 3 * 16, o.y, { steps: 6 });
+    await page.mouse.up();
+    t = (await until(page, 'the product', (x) => /out = "heater1_out1"/.test(x.docs[0]?.text ?? ''))).docs[0]?.text;
+    assert.match(t ?? '', /\[unit\.heater1\]\ntype = "heater"\nin = ""\nout = "heater1_out1"\n/);
+    // What its inlet lacks, on its mark (an SVG title, never "visible"): not
+    // finished, not wrong.
+    await page
+      .locator('.canvas title', { hasText: "Not finished: Join heater1's inlet to a stream." })
+      .first()
+      .waitFor({ state: 'attached' });
+    // Once the diagram is drawn from the new text: its inlet still open.
+    await page.waitForFunction(() => document.querySelectorAll('.port.open').length === 1);
+    await undoAll(page, original);
+
+    // A value from its form: one `set` edit, in the unit beside it.
+    await clickBlock(page, 'cooler');
+    const outletT = form(page, 'cooler').getByRole('textbox', { name: 'Outlet temperature' });
+    assert.equal(await outletT.inputValue(), '230');
+    await outletT.fill('250');
     await outletT.press('Enter');
     await until(page, 'the set', (x) => /outlet_T = "250 K"/.test(x.docs[0]?.text ?? ''));
     await undoAll(page, original);
 
     assert.equal(readFileSync(file, 'utf8'), original, 'nothing saved');
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('a new flowsheet says what it lacks, then takes a unit dropped off every stream', async () => {
+    const page = await open(undefined, '');
+    await press(page, 'Control+N');
+    await until(page, 'the new flowsheet', (x) => x.docs.length === 1);
+    await page.getByRole('tab', { name: /^flowsheet-1\.toml/ }).click();
+    // A file with no unit opens in its text: its diagram by Ctrl+E.
+    await press(page, 'Control+E');
+    await until(
+      page,
+      'its diagram',
+      (x) => x.area.groups[0]?.tabs.some((t) => t.kind === 'text' && t.view === 'diagram') ?? false,
+    );
+    // No component yet: the drawing says so, and a unit dropped says why
+    // it isn't added (it had vanished without a word).
+    await page.locator('.canvas text.empty', { hasText: /needs at least one component\.$/ }).waitFor();
+    // Not finished, not wrong (the owner's notes of 2026-12-23): no error in
+    // the tree or Messages, the status bar saying so, and F5 no failure but
+    // the list of what's left to do.
+    const lacks = async (what: RegExp) => {
+      await page
+        .locator('footer.status')
+        .getByRole('button', { name: /things? to do before it solves$/ })
+        .waitFor();
+      assert.equal(await page.locator('[role=tree] .mk.error, [role=tree] .mk.failed').count(), 0, 'no error marked');
+      await press(page, 'F5');
+      await page.locator('.results').getByText(what).waitFor();
+      assert.equal(await page.locator('.results').getByText('Error', { exact: true }).count(), 0);
+      const s = await state(page);
+      assert.equal(s.solved, null, 'nothing solved, so nothing failed');
+      assert.doesNotMatch(await page.locator('footer.status').innerText(), /Failed/);
+    };
+    await lacks(/needs at least one component/);
+    // The grid under the whole canvas before there's a unit, not 800 × 600 of it.
+    const covers = await page.evaluate(() => {
+      const c = document.querySelector('.canvas .view')?.getBoundingClientRect();
+      const g = document.querySelector('.canvas rect[fill$="-major)"]')?.getBoundingClientRect();
+      return !!c && !!g && g.left <= c.left && g.top <= c.top && g.right >= c.right && g.bottom >= c.bottom;
+    });
+    assert.equal(covers, true, 'the grid covers the canvas');
+    const heater = await middle(page, unitOf(page, 'Heater or cooler'));
+    const canvas = await page.locator('.canvas').first().boundingBox();
+    assert.ok(canvas);
+    const spot = { x: canvas.x + canvas.width / 2, y: canvas.y + canvas.height / 2 };
+    const drop = async () => {
+      await page.mouse.move(heater.x, heater.y);
+      await page.mouse.down();
+      await page.mouse.move(spot.x, spot.y, { steps: 8 });
+      await page.mouse.up();
+    };
+    await drop();
+    await until(page, 'the note', (x) => x.notes.some((n) => /A unit can be added once it loads\.$/.test(n.message)));
+    assert.doesNotMatch((await state(page)).docs[0]?.text ?? '', /\[unit\./);
+    // A component, and it loads with nothing in it (no feed, no unit): the
+    // drawing says what to do, and the heater dropped is added, its ports
+    // open, with no feed yet.
+    await press(page, 'Control+E');
+    const t0 = (await state(page)).docs[0]?.text ?? '';
+    await replaceText(page, t0.replace('names = []', 'names = ["methane"]'));
+    await press(page, 'Control+E');
+    await page.locator('.canvas text.empty', { hasText: 'drag a unit or a feed from the list' }).waitFor();
+    await drop();
+    const t = (await until(page, 'the heater', (x) => /\[unit\.heater1\]/.test(x.docs[0]?.text ?? ''))).docs[0]?.text;
+    assert.match(t ?? '', /\[unit\.heater1\]\ntype = "heater"\nin = ""\nout = ""\n/);
+    await page.locator('.canvas[aria-busy="false"]').first().waitFor();
+    await page.waitForFunction(() => document.querySelectorAll('.port.open').length === 2);
+    await row(page, 'unit.heater1').getByLabel('Not finished').waitFor();
+    await lacks(/Join heater1's inlet to a stream\./);
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it("a feed from the palette: its state given where it's dropped, joined to an open inlet or not, then solved", async () => {
+    // The owner's choice of 2026-12-23: a Feed in the palette, its T, P,
+    // flow and composition typed in a form where it's let go, every number
+    // the user's; on a unit's open inlet the two are joined.
+    const page = await open(undefined, '');
+    await press(page, 'Control+N');
+    await until(page, 'the new flowsheet', (x) => x.docs.length === 1);
+    await page.getByRole('tab', { name: /^flowsheet-1\.toml/ }).click();
+    const t0 = (await state(page)).docs[0]?.text ?? '';
+    await replaceText(page, t0.replace('names = []', 'names = ["methane"]'));
+    await press(page, 'Control+E');
+    await page.locator('.canvas text.empty', { hasText: 'drag a unit or a feed from the list' }).waitFor();
+    const heater = await middle(page, unitOf(page, 'Heater or cooler'));
+    const canvas = await page.locator('.canvas').first().boundingBox();
+    assert.ok(canvas);
+    await page.mouse.move(heater.x, heater.y);
+    await page.mouse.down();
+    await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await until(page, 'the heater', (x) => /\[unit\.heater1\]/.test(x.docs[0]?.text ?? ''));
+    await page.locator('.canvas[aria-busy="false"]').first().waitFor();
+    const inlet = page.getByRole('button', { name: "heater1's in, open", exact: true });
+    await inlet.waitFor();
+
+    // The Feed let go on the heater's open inlet: the form says it joins it.
+    const feed = await middle(page, unitOf(page, 'Feed'));
+    const at = await middle(page, inlet);
+    await page.mouse.move(feed.x, feed.y);
+    await page.mouse.down();
+    await page.mouse.move(at.x, at.y, { steps: 10 });
+    await page.locator('.canvas circle.aim').waitFor();
+    await page.mouse.up();
+    const form = page.getByRole('dialog', { name: 'New feed' });
+    await form.waitFor();
+    // The heater's own form gave way to it.
+    assert.equal(await settings(page).count(), 0);
+    await form.getByText("to heater1's in").waitFor();
+    assert.equal(await form.getByLabel('Name').inputValue(), 'feed1');
+    // One compound is the whole feed; nothing else is filled in for the user.
+    await form.getByLabel('methane').waitFor();
+    assert.equal(await form.getByLabel('methane').inputValue(), '1');
+    assert.equal(await form.getByLabel('Temperature', { exact: true }).inputValue(), '');
+    // Sent empty: each number it lacks said at its field, nothing written.
+    await form.getByRole('button', { name: 'Add feed' }).click();
+    assert.equal(await form.getByText('Needed.').count(), 3);
+    assert.doesNotMatch((await state(page)).docs[0]?.text ?? '', /\[feed\./);
+    await form.getByLabel('Temperature', { exact: true }).fill('300');
+    await form.getByLabel("Temperature's unit").selectOption('K');
+    await form.getByLabel('Pressure', { exact: true }).fill('1');
+    await form.getByLabel("Pressure's unit").selectOption('bar');
+    await form.getByLabel('Flow', { exact: true }).fill('10');
+    await form.getByLabel("Flow's unit").selectOption('mol/s');
+    await shot(page, 'feed');
+    // The service refuses a feed the file can't load, and the form says why.
+    await form.getByLabel('Temperature', { exact: true }).fill('-5');
+    await form.getByRole('button', { name: 'Add feed' }).click();
+    await form.getByRole('alert').waitFor();
+    assert.match((await form.getByRole('alert').textContent()) ?? '', /not above absolute zero/);
+    assert.doesNotMatch((await state(page)).docs[0]?.text ?? '', /\[feed\./);
+    await form.getByLabel('Temperature', { exact: true }).fill('300');
+    await form.getByRole('button', { name: 'Add feed' }).click();
+    await form.waitFor({ state: 'detached' });
+    let t = (await until(page, 'the feed', (x) => /in = "feed1"/.test(x.docs[0]?.text ?? ''))).docs[0]?.text ?? '';
+    assert.match(
+      t,
+      /\[feed\.feed1\]\nT = "300 K"\nP = "1 bar"\nflow = "10 mol\/s"\nmole_fractions = \{ methane = 1 \}\n/,
+    );
+    assert.match(t, /\[unit\.heater1\]\ntype = "heater"\nin = "feed1"\nout = ""\n/);
+    assert.match(t, /\[diagram\.stream\.feed1\]\nat = \[/);
+    await page.locator('.canvas[aria-busy="false"]').first().waitFor();
+    await page.waitForFunction(() => document.querySelectorAll('.port.open').length === 1);
+
+    // By keyboard, with a feed selected: the form opens left of everything,
+    // and Esc puts it back with nothing written.
+    await unitOf(page, 'Feed').focus();
+    await press(page, 'Enter');
+    await form.waitFor();
+    assert.equal(await form.getByLabel('Name').inputValue(), 'feed2');
+    await form.getByText("to heater1's in").waitFor({ state: 'detached' });
+    await press(page, 'Escape');
+    await form.waitFor({ state: 'detached' });
+    assert.doesNotMatch((await state(page)).docs[0]?.text ?? '', /feed2/);
+    // Given its state, it's added though no unit takes it (format 9): its
+    // end drawn open, what it lacks at its name; Delete takes it out.
+    await unitOf(page, 'Feed').focus();
+    await press(page, 'Enter');
+    await form.getByLabel('Temperature', { exact: true }).fill('320');
+    await form.getByLabel("Temperature's unit").selectOption('K');
+    await form.getByLabel('Pressure', { exact: true }).fill('2');
+    await form.getByLabel("Pressure's unit").selectOption('bar');
+    await form.getByLabel('Flow', { exact: true }).fill('1');
+    await form.getByLabel("Flow's unit").selectOption('mol/s');
+    await press(page, 'Enter');
+    await form.waitFor({ state: 'detached' });
+    t =
+      (await until(page, 'the second feed', (x) => /\[feed\.feed2\]/.test(x.docs[0]?.text ?? ''))).docs[0]?.text ?? '';
+    assert.doesNotMatch(t, /in = "feed2"/);
+    await page.locator('.canvas[aria-busy="false"]').first().waitFor();
+    await page.getByRole('button', { name: "feed2's feed2, open", exact: true }).waitFor();
+    await page
+      .locator('.canvas title', { hasText: 'Not finished: feed feed2 goes to no inlet: join it to a unit to solve' })
+      .first()
+      .waitFor({ state: 'attached' });
+    // It's the one chosen, whatever line the text behind has its caret on:
+    // Delete had taken the heater out (the text's caret, carried along by the
+    // edit, chose the unit it landed in).
+    assert.equal((await state(page)).selected?.id, 'feed.feed2');
+    await page.locator('.canvas').first().focus();
+    await press(page, 'Delete');
+    t = (await until(page, 'the second feed gone', (x) => !/feed2/.test(x.docs[0]?.text ?? ''))).docs[0]?.text ?? '';
+    assert.match(t, /\[unit\.heater1\]/, 'the feed alone');
+
+    // The heater's heat, which nothing made up for it, given in its form;
+    // its outlet a product, and it solves.
+    await page.locator('.canvas[aria-busy="false"]').first().waitFor();
+    await clickBlock(page, 'heater1');
+    const own = settings(page);
+    await own.getByRole('combobox', { name: 'Given by' }).selectOption('Heat added');
+    const duty = own.getByRole('textbox', { name: 'Heat added' });
+    // On to its unit at once, before the file has the number: both kept.
+    await duty.fill('5');
+    await duty.press('Tab');
+    await own.getByRole('combobox', { name: "Heat added's unit" }).selectOption('kW');
+    await until(page, 'the heat', (x) => /\nduty = "5 kW"\n/.test(x.docs[0]?.text ?? ''));
+    await press(page, 'Escape');
+    await page.locator('.canvas[aria-busy="false"]').first().waitFor();
+    const outlet = page.getByRole('button', { name: "heater1's out, open", exact: true });
+    const o = await middle(page, outlet);
+    await page.mouse.move(o.x, o.y);
+    await page.mouse.down();
+    await page.mouse.move(o.x + 3 * 16, o.y, { steps: 6 });
+    await page.mouse.up();
+    await until(page, 'the product', (x) => /out = "heater1_out1"/.test(x.docs[0]?.text ?? ''));
+    await page.waitForFunction(() => document.querySelectorAll('.port.open').length === 0);
+    // The tree has the flowsheet's streams before any solve, and a product
+    // chosen on the drawing is chosen in the tree, its closed group opened,
+    // and in the inspector; the canvas clicked clears it (the owner's notes
+    // of 2026-12-23).
+    assert.equal(await row(page, 'stream.heater1_out1').count(), 0, 'Streams closed');
+    assert.match(await row(page, 'flowsheet.streams').innerText(), /Streams\s+2/);
+    await clickBlock(page, 'heater1');
+    assert.equal((await until(page, 'the heater chosen', (x) => !!x.selected)).selected?.id, 'unit.heater1');
+    const product = page.getByRole('option', { name: 'product heater1_out1', exact: true });
+    const p = await middle(page, product.locator('.hit'));
+    await page.mouse.click(p.x, p.y);
+    await until(page, 'the product chosen', (x) => x.selected?.id === 'stream.heater1_out1');
+    await row(page, 'stream.heater1_out1').waitFor();
+    const now = await page.locator('.canvas .view').boundingBox(); // the results beside it since it solved
+    assert.ok(now);
+    await page.mouse.click(now.x + now.width - 12, now.y + now.height - 12);
+    await until(page, 'nothing chosen', (x) => x.selected === null);
+    await row(page, 'stream.heater1_out1').click();
+    await page.locator('.canvas [role=option][aria-selected=true]', { hasText: 'heater1_out1' }).waitFor();
+    await press(page, 'F5');
+    await until(page, 'the solve', (x) => x.solved?.status === 'solved');
+    // Solved, the product chosen has its results.
+    assert.match((await pane(page).innerText()).replace(/\s+/g, ' '), /heater1_out1 Stream Temperature, /);
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('puts down any of the nineteen units, each short of what it needs, and saves them so', async () => {
+    // The owner's review of 2026-12-23: any type may be dropped, its form
+    // opening for what it needs, no number made up for it; the file holds
+    // them unfinished and only a solve is refused.
+    const file = join(work, 'any.toml');
+    const head =
+      'format = 9\n[components]\nnames = ["methane", "ethane"]\n[model]\nequation = "PR"\n' +
+      '[feed.gas]\nT = "300 K"\nP = "20 bar"\nflow = "1 mol/s"\nmole_fractions = { methane = 0.9, ethane = 0.1 }\n';
+    writeFileSync(file, head);
+    const page = await open(file, '');
+    await press(page, 'Control+E');
+    await page.locator('.canvas [role=option]').waitFor();
+    const types = await palette(page)
+      .locator('.item')
+      .evaluateAll((l) => l.map((e) => e.getAttribute('aria-label') ?? ''));
+    assert.equal(types.length, 20, 'a feed and nineteen units');
+    for (const type of types.filter((x) => x !== 'Feed')) {
+      await unitOf(page, type).focus();
+      await press(page, 'Enter');
+      await settings(page).waitFor();
+      const s = await state(page);
+      const name = s.selected?.id.replace('unit.', '') ?? '';
+      await form(page, name).waitFor();
+      // In view, its form beside it, the first thing it needs taking the keys.
+      const [b, v] = [await body(page, name).boundingBox(), await page.locator('.canvas .view').boundingBox()];
+      assert.ok(b && v && b.y >= v.y && b.y + b.height <= v.y + v.height, `${name} in view`);
+      assert.ok((await settings(page).getByLabel('Needed before it solves').count()) >= 2, `${name}: what it needs`);
+      assert.match(await page.evaluate(() => document.activeElement?.tagName ?? ''), /^(SELECT|INPUT)$/);
+      await press(page, 'Escape');
+      await settings(page).waitFor({ state: 'detached' });
+      await press(page, 'Escape');
+      await until(page, 'nothing chosen', (x) => x.selected === null);
+    }
+    const t = (await state(page)).docs[0]?.text ?? '';
+    assert.equal((t.match(/^\[unit\./gm) ?? []).length, 19);
+    const tables = t.slice(t.indexOf('[unit.'), t.indexOf('[diagram.'));
+    assert.doesNotMatch(tables, /=\s*"?[\d.-]/, 'no number of ours');
+    assert.equal(await page.locator('[role=tree] .mk.error').count(), 0, 'unfinished, not wrong');
+    await press(page, 'F5');
+    const messages = page.locator('.results');
+    await messages.getByText('Give expander1 its efficiency.').waitFor();
+    assert.equal((await state(page)).solved, null);
+    // Saved as they are, and open again so.
+    await press(page, 'Control+S');
+    for (let i = 0; i < 100 && readFileSync(file, 'utf8') === head; i++) await page.waitForTimeout(50);
+    assert.equal(readFileSync(file, 'utf8'), t);
+    noErrors(page);
+    await page.context().close();
+    const again = await open(file, '', 'diagram');
+    await again
+      .locator('footer.status')
+      .getByRole('button', { name: /things to do before it solves$/ })
+      .waitFor();
+    assert.equal(await again.locator('.canvas [role=option]').count(), 20);
+    assert.equal(await again.locator('[role=tree] .mk.error').count(), 0);
+    noErrors(again);
+    await again.context().close();
+  });
+
+  it("sets a dropped unit up in its form alone, from what's left to do to a solve", async () => {
+    // The owner's expander: it could not be dragged in for its efficiency.
+    const file = join(work, 'expander.toml');
+    copyFileSync(reference, file);
+    const original = readFileSync(file, 'utf8');
+    const page = await open(file, '', 'diagram');
+    // Dropped on the stream to the drum by hand.
+    const from = await middle(page, unitOf(page, 'Expander, turbine'));
+    const [a, b] = [await middle(page, body(page, 'cooler')), await middle(page, body(page, 'drum'))];
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move((a.x + b.x) / 2, a.y, { steps: 8 });
+    await page.mouse.up();
+    const own = form(page, 'expander1');
+    await own.waitFor();
+    let t = (await state(page)).docs[0]?.text ?? '';
+    assert.match(t, /\[unit\.expander1\]\ntype = "expander"\nin = "cold"\nout = "expander1_out"\n/);
+    assert.equal(await own.getByRole('combobox', { name: 'Inlet' }).inputValue(), 's:cold', 'on the stream');
+    assert.equal(await own.getByLabel('Needed before it solves').count(), 2, 'its pressure and its efficiency');
+    await shot(page, 'unit_form');
+    // What's left to do, from Messages: a click goes to its field.
+    await press(page, 'Escape');
+    await page.locator('footer.status').getByRole('button', { name: '2 things to do before it solves' }).click();
+    await page.locator('.results').getByText('Give expander1 its efficiency.').click();
+    const efficiency = own.getByRole('textbox', { name: 'Efficiency' });
+    await efficiency.waitFor();
+    await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Efficiency');
+    await page.keyboard.type('high');
+    await press(page, 'Enter');
+    // What the file can't take is said at the field, with the file as it was.
+    await own.getByRole('alert').waitFor();
+    t = (await state(page)).docs[0]?.text ?? '';
+    assert.doesNotMatch(t.slice(t.indexOf('[unit.expander1]')), /efficiency/);
+    await efficiency.fill('80%');
+    await press(page, 'Enter');
+    await until(page, 'the efficiency', (x) => /\nefficiency = 0\.8\n/.test(x.docs[0]?.text ?? ''));
+    await own.getByRole('alert').waitFor({ state: 'detached' });
+    await own.getByRole('combobox', { name: 'Given by' }).selectOption('Pressure drop');
+    const drop = own.getByRole('textbox', { name: 'Pressure drop' });
+    await drop.fill('5');
+    await drop.press('Tab');
+    await own.getByRole('combobox', { name: "Pressure drop's unit" }).selectOption('bar');
+    await until(page, 'the drop', (x) => /\ndelta_P = "5 bar"\n/.test(x.docs[0]?.text ?? ''));
+    // Nothing left to do: it solves by itself, and its work is shown.
+    await until(page, 'the solve', (x) => x.solved?.status === 'solved');
+    await pane(page).getByText('Power produced').waitFor();
+    assert.equal(await own.getByLabel('Needed before it solves').count(), 0);
+    // Emptied, it's to do again; undone step by step, the file is as it was.
+    await efficiency.fill('');
+    await press(page, 'Enter');
+    await until(page, 'it emptied', (x) => !/\nefficiency = 0\.8\n/.test(x.docs[0]?.text ?? ''));
+    await own.getByLabel('Needed before it solves').first().waitFor();
+    for (let i = 0; i < 8 && (await text(page)) !== original; i++) {
+      await page.getByRole('button', { name: 'Undo', exact: true }).click();
+      await page.waitForTimeout(150);
+    }
+    assert.equal(await text(page), original);
+    await own.waitFor({ state: 'detached' });
+
+    // Its connections: an outlet's stream named, an inlet taken off and
+    // joined again, each in the form.
+    await page.locator('.canvas[aria-busy="false"]').first().waitFor();
+    await clickBlock(page, 'valve');
+    const valve = form(page, 'valve');
+    await valve.waitFor();
+    const inlet = valve.getByRole('combobox', { name: 'Inlet' });
+    const was = await inlet.inputValue();
+    await inlet.selectOption('');
+    await until(page, 'the inlet off', (x) => /\[unit\.valve\]\ntype = "valve"\nin = ""\n/.test(x.docs[0]?.text ?? ''));
+    await inlet.selectOption(was);
+    await until(page, 'the inlet back', (x) =>
+      new RegExp(`\\[unit\\.valve\\]\\ntype = "valve"\\nin = "${was.slice(2)}"\\n`).test(x.docs[0]?.text ?? ''),
+    );
+    const outlet = valve.getByRole('textbox', { name: /^Outlet to second/ });
+    await outlet.fill('letdown');
+    await press(page, 'Enter');
+    await until(
+      page,
+      'the outlet named',
+      (x) => /out = "letdown"/.test(x.docs[0]?.text ?? '') && /in = "letdown"/.test(x.docs[0]?.text ?? ''),
+    );
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it("sets a column's specifications in its form, and shows a reactor's reactions", async () => {
+    const sheets = join(repo, 'testdata', 'flowsheets');
+    const file = join(work, 'depropanizer.toml');
+    copyFileSync(join(sheets, 'depropanizer.toml'), file);
+    const col = await open(file, '', 'diagram');
+    await clickBlock(col, 'column');
+    const c = form(col, 'column');
+    await c.waitFor();
+    assert.equal(await c.getByRole('textbox', { name: 'Stages' }).inputValue(), '20');
+    assert.match(await c.innerText(), /SPECIFICATIONS\s*2 of 2/i);
+    await shot(col, 'column_form');
+    // One taken out: one to give, said in the form and in Messages; another
+    // kind in its place, and it solves to it.
+    await c.getByRole('button', { name: 'Take this specification out' }).last().click();
+    await until(col, 'it out', (x) => /specs = \["reflux_ratio = 2\.5"\]/.test(x.docs[0]?.text ?? ''));
+    await c.getByText('1 of 2').waitFor();
+    await col.locator('footer.status').getByRole('button', { name: '1 thing to do before it solves' }).waitFor();
+    await c.getByRole('combobox', { name: 'Specification 2' }).selectOption({ label: 'Distillate flow' });
+    const value = c.getByRole('textbox', { name: 'Its value' }).last();
+    await value.fill('40');
+    await value.press('Enter');
+    await until(col, 'the other', (x) => /"distillate\.F = 40 mol\/s"/.test(x.docs[0]?.text ?? ''));
+    await press(col, 'F5');
+    await until(col, 'the solve', (x) => x.solved?.status === 'solved', 60_000);
+    assert.match(
+      (await pane(col).innerText()).replace(/\s+/g, ' '),
+      /column Column Condenser heat removed .* W Reboiler heat added/,
+    );
+    noErrors(col);
+    await col.context().close();
+
+    // A PFR: each reaction by its equation typeset, chosen by its check box.
+    const pfr = await open(join(sheets, 'reformer.toml'), '', 'diagram');
+    await clickBlock(pfr, 'reformer');
+    const r = form(pfr, 'reformer');
+    await r.waitFor();
+    assert.equal(await r.getByRole('checkbox', { checked: true }).count(), 3);
+    assert.equal(await r.locator('.equation math').count(), 3);
+    // What it holds is open, not folded away.
+    assert.equal(await r.getByRole('button', { name: 'Catalyst' }).getAttribute('aria-expanded'), 'true');
+    await shot(pfr, 'reactor_form');
+    noErrors(pfr);
+    await pfr.context().close();
+  });
+
+  it('has a menu of its own for a unit, a stream, a feed and the drawing', async () => {
+    const file = join(work, 'menus.toml');
+    copyFileSync(reference, file);
+    const original = readFileSync(file, 'utf8');
+    const page = await open(file, '', 'diagram');
+    const items = (name: string) => page.getByRole('menu', { name, exact: true }).getByRole('menuitem').allInnerTexts();
+    const pick = (name: string) => page.getByRole('menuitem', { name }).click();
+    const rightClick = async (l: ReturnType<Page['locator']>) => {
+      const m = await middle(page, l);
+      await page.mouse.click(m.x, m.y, { button: 'right' });
+    };
+    const said = (l: string[]) => l.map((x) => x.trim().split(/\s{2,}|\n/)[0]);
+    await rightClick(body(page, 'cooler'));
+    assert.deepEqual(said(await items('cooler')), [
+      'Settings…',
+      'Rename',
+      'Flip left to right',
+      'Flip top to bottom',
+      'Show in the text',
+      'Remove',
+    ]);
+    await shot(page, 'unit_menu');
+    await pick('Flip left to right');
+    await until(page, 'the flip', (x) => /flip = "horizontal"/.test(x.docs[0]?.text ?? ''));
+    await undoAll(page, original);
+    await rightClick(body(page, 'cooler'));
+    await pick('Settings…');
+    await form(page, 'cooler').waitFor();
+    await press(page, 'Escape');
+    // By keyboard: Shift+F10 beside the unit chosen, the arrows, Enter; Esc
+    // puts it away with nothing done.
+    await press(page, 'Shift+F10');
+    const menu = page.getByRole('menu', { name: 'cooler' });
+    await menu.waitFor();
+    await press(page, 'Escape');
+    await menu.waitFor({ state: 'detached' });
+    await press(page, 'Shift+F10');
+    await press(page, 'End');
+    await press(page, 'Enter');
+    let t = (await until(page, 'the unit removed', (x) => !/\[unit\.cooler\]/.test(x.docs[0]?.text ?? ''))).docs[0]
+      ?.text;
+    assert.match(t ?? '', /\[unit\.drum\]\ntype = "flash_drum"\nin = "mixed"\n/);
+    await undoAll(page, original);
+
+    // A stream: a unit inserted in it from the list, where it was clicked.
+    const [a, b] = [await middle(page, body(page, 'cooler')), await middle(page, body(page, 'drum'))];
+    const cold = { x: (a.x + b.x) / 2, y: a.y };
+    await page.mouse.click(cold.x, cold.y, { button: 'right' });
+    assert.deepEqual(said(await items('cold')), [
+      'Rename',
+      'Insert a unit…',
+      'Plot its phase envelope',
+      'Disconnect',
+      'Show in the text',
+    ]);
+    await pick('Insert a unit…');
+    await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Find a unit');
+    await page.keyboard.type('throttle');
+    await press(page, 'Enter');
+    t = (await until(page, 'the valve', (x) => /\[unit\.valve1\]/.test(x.docs[0]?.text ?? ''))).docs[0]?.text;
+    assert.match(t ?? '', /\[unit\.valve1\]\ntype = "valve"\nin = "cold"/);
+    await undoAll(page, original);
+    await page.mouse.click(cold.x, cold.y, { button: 'right' });
+    await pick('Disconnect');
+    t = (
+      await until(page, 'the stream let go', (x) =>
+        /\[unit\.drum\]\ntype = "flash_drum"\nin = ""\n/.test(x.docs[0]?.text ?? ''),
+      )
+    ).docs[0]?.text;
+    assert.match(t ?? '', /\[unit\.cooler\]\ntype = "heater"\nin = "mixed"\nout = ""\n/);
+    await undoAll(page, original);
+
+    // A feed: no flip, an envelope; its form has the file's numbers.
+    await rightClick(page.getByRole('option', { name: 'feed feed', exact: true }).locator('.hit'));
+    assert.deepEqual(said(await items('feed')), [
+      'Settings…',
+      'Rename',
+      'Plot its phase envelope',
+      'Show in the text',
+      'Remove',
+    ]);
+    await pick('Settings…');
+    const feed = form(page, 'feed');
+    await feed.waitFor();
+    assert.equal(await feed.getByLabel('Temperature', { exact: true }).inputValue(), '300');
+    await feed.getByLabel('Temperature', { exact: true }).fill('310');
+    await feed.getByRole('button', { name: 'Apply' }).click();
+    t = (await until(page, 'the feed changed', (x) => /T = "310 K"/.test(x.docs[0]?.text ?? ''))).docs[0]?.text;
+    assert.equal(t, original.replace('T = "300 K"', 'T = "310 K"'), 'that alone changed');
+    await undoAll(page, original);
+
+    // The drawing: a unit added where it was clicked.
+    const v = await page.locator('.canvas .view').boundingBox();
+    assert.ok(v);
+    const spot = { x: v.x + 30, y: v.y + v.height - 30 };
+    await page.mouse.click(spot.x, spot.y, { button: 'right' });
+    assert.deepEqual(said(await items('Diagram')).slice(0, 5), [
+      'Add a unit…',
+      'Add a feed…',
+      'Select all',
+      'Lay out',
+      'Fit',
+    ]);
+    await pick('Add a unit…');
+    await page.keyboard.type('pump');
+    await press(page, 'Enter');
+    t = (await until(page, 'the pump', (x) => /\[unit\.pump1\]/.test(x.docs[0]?.text ?? ''))).docs[0]?.text;
+    assert.match(t ?? '', /\[unit\.pump1\]\ntype = "pump"\nin = ""\nout = ""\n/);
+    await until(page, 'the pump chosen', (x) => x.selected?.id === 'unit.pump1');
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('finds a unit by typing, and folds the palette to its symbols, kept so', async () => {
+    const page = await open(reference, '', 'diagram');
+    const find = palette(page).getByRole('textbox', { name: 'Find a unit' });
+    const shown = () =>
+      palette(page)
+        .locator('.item')
+        .evaluateAll((l) => l.map((e) => e.getAttribute('aria-label')));
+    assert.equal((await shown()).length, 20);
+    // By what it's for, not its name alone.
+    await find.fill('distill');
+    assert.deepEqual(await shown(), ['Column', 'Shortcut column']);
+    await find.fill('zzz');
+    await palette(page)
+      .getByText(/^No unit is called that/)
+      .waitFor();
+    await press(page, 'Escape');
+    assert.equal((await shown()).length, 20, 'Esc clears it');
+    const wide = (await palette(page).boundingBox())?.width ?? 0;
+    await palette(page).getByRole('button', { name: 'Symbols alone' }).click();
+    await until(page, 'the symbols alone', (x) => x.settings.panes.paletteNames === false);
+    assert.equal(await find.count(), 0);
+    assert.ok(((await palette(page).boundingBox())?.width ?? 999) < wide / 2, 'narrow');
+    assert.equal((await shown()).length, 20, 'each still named to a screen reader');
+    await page.reload();
+    await until(page, 'the service', (x) => x.serviceState === 'ready');
+    assert.equal((await state(page)).settings.panes.paletteNames, false);
     noErrors(page);
     await page.context().close();
   });
@@ -1074,7 +2214,9 @@ describe('documents', () => {
 
   it('keeps the settings and panes between sessions, shared by windows', async () => {
     const page = await open(reference);
-    await page.getByRole('combobox', { name: 'Units' }).selectOption('field');
+    await section(page, 'units');
+    await page.getByRole('button', { name: 'Field', exact: true }).click();
+    await until(page, 'the set', (x) => x.settings.units === 'field' && x.serviceState === 'ready');
     const grip = page.getByRole('separator', { name: "The tree's width" });
     await grip.focus();
     await press(page, 'ArrowRight');
@@ -1235,6 +2377,8 @@ describe('results', () => {
     await page.getByRole('tab', { name: 'Study temperature' }).click();
     await page.locator('.run [role=status]').filter({ hasText: 'stale' }).waitFor();
     assert.ok((await points.locator('tbody tr').count()) > 1, 'still shown');
+    // The edit's Auto-solve, done before the screen, so it's one screen.
+    await until(page, 'the auto-solve', (s) => s.solved !== null && s.run === null);
     await shot(page, 'study');
     noErrors(page);
     await page.context().close();
@@ -1250,6 +2394,7 @@ describe('results', () => {
       .waitFor({ timeout: 60_000 });
     for (const t of ['inputs', 'objective', 'iterations'])
       assert.equal(await page.getByRole('table', { name: t }).count(), 1, t);
+    await shot(page, 'optimisation');
     await row(page, 'optimize.impossible').click();
     await page.locator('.run').getByRole('button', { name: 'Run', exact: true }).click();
     await page
@@ -1272,6 +2417,7 @@ describe('results', () => {
       ['start', 'value', 'standard error', 'lower', 'upper'],
     );
     assert.match(await fit.locator('.section pre').innerText(), /kij/);
+    await shot(fit, 'fit');
     noErrors(fit);
     await fit.context().close();
   });
@@ -1355,7 +2501,17 @@ describe('plots', () => {
   const rowsOf = (csv: string[][], series: string) =>
     csv.filter((r) => r[0] === series).map((r) => [Number(r[1]), Number(r[2])]);
   const plotRow = (page: Page, name: string | RegExp) =>
-    page.getByRole('list', { name: 'Plots' }).getByRole('button', { name });
+    page.getByRole('list', { name: 'Plots' }).getByRole('button', { name, exact: true });
+  /** A plot added from New plot…, of the thing named; the list has none until then. */
+  async function addPlot(page: Page, kind: string, of: string) {
+    await page.getByRole('tab', { name: /^Plots/ }).click();
+    await page.getByRole('button', { name: 'New plot…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'New plot' });
+    await dialog.getByRole('radio', { name: new RegExp(`^${kind}`) }).click();
+    await dialog.getByRole('combobox').first().selectOption(of);
+    await dialog.getByRole('button', { name: 'Add plot' }).click();
+    await dialog.waitFor({ state: 'detached' });
+  }
   async function solve(page: Page) {
     await press(page, 'F5');
     await until(page, 'the solve', (s) => s.solved?.status === 'solved', 60_000);
@@ -1365,8 +2521,9 @@ describe('plots', () => {
     const path = join(repo, 'testdata', 'flowsheets', 'lkp_gas.toml');
     const page = await open(path);
     await page.getByRole('tab', { name: /^Plots/ }).click();
-    await plotRow(page, 'Phase envelope').click();
-    // Traced when shown, on the first feed.
+    await page.locator('.results').getByText('No plots yet.').waitFor();
+    await addPlot(page, 'Phase envelope', 'gas');
+    // Traced when shown, on the stream chosen.
     const status = page.locator('.plotdoc [role=status]');
     await status.filter({ hasText: /critical point/ }).waitFor({ timeout: 60_000 });
     assert.equal(await page.locator('.plotdoc select').first().inputValue(), 'gas');
@@ -1426,8 +2583,7 @@ describe('plots', () => {
     // A binary diagram: acetone–methanol's T–x–y at 1 atm and its azeotrope.
     const nrtl = join(repo, 'testdata', 'flowsheets', 'mhv2_nrtl.toml');
     const bin = await open(nrtl);
-    await bin.getByRole('tab', { name: /^Plots/ }).click();
-    await plotRow(bin, 'Binary diagram').click();
+    await addPlot(bin, 'Binary diagram', 'acetone');
     await bin
       .locator('.plotdoc [role=status]')
       .filter({ hasText: /azeotrope/ })
@@ -1475,7 +2631,7 @@ describe('plots', () => {
     await page.getByRole('tab', { name: /^Plots/ }).click();
     await page.locator('.results figure[aria-label="reformer profile"] svg').waitFor();
     // The inspector's link opens it as a document.
-    await page.locator('.inspector').getByRole('button', { name: 'reformer profile' }).click();
+    await pane(page).getByRole('button', { name: 'Plot: reformer profile' }).click();
     assert.equal(await page.getByRole('tab', { name: /^reformer profile/ }).getAttribute('aria-selected'), 'true');
     await page.locator('.plotdoc select').selectOption('flows');
     const solved = report('reformer', (j) => ['solve', path, '--json', j]);
@@ -1499,8 +2655,7 @@ describe('plots', () => {
     const column = join(repo, 'testdata', 'flowsheets', 'depropanizer.toml');
     const col = await open(column);
     await solve(col);
-    await col.getByRole('tab', { name: /^Plots/ }).click();
-    await plotRow(col, 'column profile').click();
+    await addPlot(col, 'Column profile', 'column');
     await col.locator('.plotdoc select').selectOption('x');
     const solvedCol = report('depropanizer', (j) => ['solve', column, '--json', j]);
     const c = (solvedCol.units as { name: string; column?: { stages: { x: number[] }[] } }[]).find(
@@ -1530,7 +2685,24 @@ describe('plots', () => {
   it('plots a study’s output against its input, each point the study’s', async () => {
     const path = join(repo, 'testdata', 'flowsheets', 'methanol_study.toml');
     const page = await open(path);
+    await addPlot(page, 'Study', 'temperature');
+    // In the list from then on, and in the tree, till it's taken off it.
+    await plotRow(page, 'Study temperature plot').waitFor();
+    assert.match(await row(page, 'analysis.plots').innerText(), /Plots\s+1/);
+    await page.getByRole('button', { name: 'New plot…' }).click();
+    await page
+      .getByRole('dialog', { name: 'New plot' })
+      .getByRole('radio', { name: /^Phase envelope/ })
+      .click();
+    await shot(page, 'new_plot');
+    await page.getByRole('dialog', { name: 'New plot' }).getByRole('button', { name: 'Add plot' }).click();
+    await plotRow(page, 'Phase envelope of syngas').waitFor();
+    await page.reload();
+    await until(page, 'the service', (x) => x.serviceState === 'ready');
     await page.getByRole('tab', { name: /^Plots/ }).click();
+    await plotRow(page, 'Phase envelope of syngas').waitFor();
+    await page.getByRole('button', { name: 'Remove Phase envelope of syngas' }).click();
+    await plotRow(page, 'Phase envelope of syngas').waitFor({ state: 'detached' });
     await plotRow(page, 'Study temperature plot').click();
     await page.locator('.plotdoc').getByRole('button', { name: 'Run', exact: true }).click();
     await page
@@ -1560,5 +2732,93 @@ describe('plots', () => {
     assert.deepEqual(got, want);
     noErrors(page);
     await page.context().close();
+  });
+});
+
+// D19 through the application (step 15): ui/parity.json pairs each action
+// with its twin on the command line, and service/parity_test.v holds the
+// service's answer to the command's, byte for byte, on its files. Here the
+// application takes each action from its own controls, on whatever file a
+// test has open, and the bridge records what it sends: a run is the table's
+// request, the same fields, so the service answers it as parity_test.v holds;
+// an edit is the table's operations, the same fields, applied by the service
+// as the table's are.
+describe('the parity table through the application (D19)', () => {
+  type Sent = { method?: string; params?: Record<string, unknown> };
+  type Op = Record<string, unknown> & { op: string };
+  type Action = { action: string; method: string; params?: Record<string, unknown>; operations?: Op[]; on: unknown };
+  /** A field the application adds that leaves the answer's bits as they are. */
+  const neutral: Record<string, string> = {
+    textDocument: 'the file, named in the table by its on',
+    workers: "a study's or optimisation's points on any number of workers are the same bits (M8's D7)",
+  };
+  /** The table's actions the application doesn't take, each with why. */
+  const notTaken: Record<string, string> = {
+    'Run a fit':
+      "every fit of a file at once, the command's default: the application runs each by its name, from its row",
+    "Plot a stream's phase envelope":
+      "the first feed's, the command's default: the application names the stream it plots",
+  };
+  /** Operations the service takes that the application doesn't make yet. */
+  const notMade: Record<string, string> = {
+    bends: "a line's run dragged by hand: docs/deferred.md, M14 step 13",
+  };
+  /** An operation's kind: its op, its fields, and the table or list its first field names. */
+  const kind = (o: Op) => {
+    const head = { set: o.key, add: o.table, remove: o.key, rename: o.kind, pair: o.list }[o.op];
+    const fields = Object.keys(o)
+      .filter((k) => k !== 'op' && k !== 'model')
+      .sort()
+      .join(',');
+    return `${o.op}(${fields})${Array.isArray(head) ? head[0] : (head ?? '')}`;
+  };
+  const fields = (p: Record<string, unknown> | undefined) =>
+    Object.keys(p ?? {})
+      .filter((k) => !(k in neutral))
+      .sort()
+      .join(',');
+
+  it("takes each of ui/parity.json's actions from its controls, as the table sends them", () => {
+    const table = JSON.parse(readFileSync(join(ui, 'parity.json'), 'utf8')) as { actions: Action[] };
+    // Run in parts, this one last: REFLUX_UI_SENT names the parts whose logs it reads too.
+    const parts = (process.env.REFLUX_UI_SENT ?? '').split(',').filter(Boolean);
+    const sent = [
+      ...parts.flatMap((p) => JSON.parse(readFileSync(join(ui, 'e2e', 'out', p, 'sent.json'), 'utf8')) as Sent[]),
+      ...(sentLog as Sent[]),
+    ];
+    writeFileSync(join(out, 'sent.json'), JSON.stringify(sent, null, 1));
+    const made = new Set(
+      sent.filter((m) => m.method === 'reflux/edit').flatMap((m) => ((m.params?.operations ?? []) as Op[]).map(kind)),
+    );
+    const missing = table.actions
+      .filter((a) => !(a.action in notTaken))
+      .filter((a) =>
+        a.method === 'reflux/edit'
+          ? !(a.operations ?? []).every((o) => o.op in notMade || made.has(kind(o)))
+          : !sent.some(
+              (m) =>
+                m.method === a.method &&
+                fields(m.params) === fields(a.params) &&
+                // A file's action on a file, the steam table's on none.
+                (a.on === 'none') === !m.params?.textDocument,
+            ),
+      );
+    assert.ok(sent.length > 100, `${sent.length} messages recorded`);
+    assert.deepEqual(
+      missing.map((a) => a.action),
+      [],
+      'actions the application never took as the table does (out/sent.json has what it sent)',
+    );
+    // Each excused action and operation is still the table's.
+    for (const a of Object.keys(notTaken))
+      assert.ok(
+        table.actions.some((x) => x.action === a),
+        a,
+      );
+    for (const o of Object.keys(notMade))
+      assert.ok(
+        table.actions.some((x) => x.operations?.some((y) => y.op === o)),
+        o,
+      );
   });
 });

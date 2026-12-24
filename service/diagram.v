@@ -6,9 +6,10 @@ import toml.ast
 
 // The diagram's flowsheet (M14 step 12, D9): what the application draws,
 // from the document's last load. Each unit's type and its ports in their
-// order, each port's stream and where the file names it (the key and the
-// place in a list that `connect` takes); the feeds and the products (a
-// stream a unit makes and none takes); and [diagram]'s layout (D6).
+// order, each port's stream ("" for an open port) and where the file names
+// it (the key and the place in a list that `connect` takes); the feeds and
+// the products (a stream a unit makes and none takes); and [diagram]'s
+// layout (D6).
 
 // flowsheet_request is a document's flowsheet as its last load made it,
 // `stale` when its text no longer loads.
@@ -16,7 +17,15 @@ fn (mut s Server) flowsheet_request(params json2.Any) !string {
 	uri := s.uri_of(params)!
 	st := s.state(uri) or { return 'null' }
 	l := st.loaded or {
-		return '{"units":null,"why":"the file has not loaded yet: its diagnostics say why"}'
+		// Said on the drawing: the one finding, which is what stops it loading
+		// (an error, or a component still to be chosen).
+		first := st.checked.diagnostics
+		why := if first.len > 0 {
+			'the file has not loaded yet: ' + first[0].message
+		} else {
+			'the file has not loaded yet: its diagnostics say why'
+		}
+		return '{"units":null,"why":${str_json(why)}}'
 	}
 	stale := if _ := st.checked.loaded { false } else { true }
 	j := flowsheet_json(l)
@@ -36,14 +45,15 @@ fn flowsheet_json(l flowsheet.Loaded) string {
 	for i, p in l.sheet.units {
 		table := unit_table(l, p.unit.name)
 		mut ports := []string{}
-		for k, name in p.unit.inlet_ports() {
-			ports << port_json(table, name, 'in', p.inlets[k] or { '' })
+		ins, outs := p.unit.inlet_ports(), p.unit.outlet_ports()
+		for k, name in ins {
+			ports << port_json(table, name, 'in', k, ins.len, p.inlets[k] or { '' })
 		}
-		for k, name in p.unit.outlet_ports() {
+		for k, name in outs {
 			stream := p.outlets[k] or { '' }
-			ports << port_json(table, name, 'out', stream)
-			// Every port has its stream: the sheet refuses an open one.
-			if stream !in taken && stream !in products {
+			ports << port_json(table, name, 'out', k, outs.len, stream)
+			// An open port, "", makes no product.
+			if stream != '' && stream !in taken && stream !in products {
 				products << stream
 			}
 		}
@@ -68,23 +78,32 @@ fn cell_json(c flowsheet.Cell) string {
 	return '[${c.x},${c.y}]'
 }
 
-// port_json is a port, its stream, and where the file names it: its own key
-// (`vapour`, a column's feed by its name), or a list's place (in2 is `in`'s
-// second), or a list's key's one string (in1 as `in = "a"`).
-fn port_json(table map[string]ast.Value, name string, dir string, stream string) string {
-	mut key := name
-	mut index := 'null'
-	if name !in table {
-		base := name.trim_right('0123456789')
-		n := name[base.len..].int()
-		if base != name && n > 0 && base in table {
-			key = base
-			if table[base] or { ast.Null{} } is []ast.Value {
-				index = '${n - 1}'
-			}
+// port_json is a port, the k-th of its unit's `of` inlets (dir "in") or
+// outlets, its stream, and where the file names it (port_place).
+fn port_json(table map[string]ast.Value, name string, dir string, k int, of int, stream string) string {
+	key, n := port_place(table, name, dir, k, of)
+	index := if n >= 0 { n.str() } else { 'null' }
+	return '{"name":${str_json(name)},"dir":"${dir}","stream":${str_json(stream)},"key":${str_json(key)},"index":${index}}'
+}
+
+// port_place is where a unit's table names a port, the k-th of its inlets
+// (dir "in") or outlets: its own key (`vapour`, a column's feed by its
+// name), else its side's key, `in` or `out`, with its place in that key's
+// list (in2 is `in`'s second, a column's feed in `in = [...]` its place
+// among the feeds), or -1 where that key is one string (in1 as `in = "a"`).
+// Section.bind reads the file so: by the side's key where it's given, and
+// not left "" for a side of several ports, `of` them.
+fn port_place(table map[string]ast.Value, name string, dir string, k int, of int) (string, int) {
+	side := if dir == 'in' { 'in' } else { 'out' }
+	if v := table[side] {
+		if v is []ast.Value {
+			return side, k
+		}
+		if of == 1 {
+			return side, -1
 		}
 	}
-	return '{"name":${str_json(name)},"dir":"${dir}","stream":${str_json(stream)},"key":${str_json(key)},"index":${index}}'
+	return name, -1
 }
 
 // unit_table is a unit's table in the loaded file.

@@ -38,6 +38,7 @@
   <button class="away" aria-label="Close" tabindex="-1" onclick={() => (app.overlay = null)}></button>
   <div class="overlay" role="dialog" aria-label={commandsOnly ? 'Commands' : 'Go to anything'}>
     <input
+      autocomplete="off"
       type="text"
       bind:this={input}
       placeholder={commandsOnly ? 'A command' : 'A unit, stream, component, table, file or command (> for commands)'}
@@ -67,7 +68,7 @@
           <span class="name">
             {#each parts(f.item.label, f.match.at) as p, k (k)}{#if p.hit}<b>{p.c}</b>{:else}{p.c}{/if}{/each}
           </span>
-          <span class="secondary detail">{f.item.detail}</span>
+          <span class="secondary detail">{f.item.detail.replace(/_/g, ' ')}</span>
           <span class="secondary kind">{f.item.kind}</span>
         </button>
       {:else}

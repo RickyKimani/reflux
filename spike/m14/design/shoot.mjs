@@ -7,7 +7,7 @@ for (const name of process.argv.slice(2).length ? process.argv.slice(2) : ["main
   await page.goto(`http://localhost:5175/${name}.html`);
   await page.evaluate(() => document.fonts.ready);
   const fonts = await page.evaluate(() => [...document.fonts].filter((f) => f.status === "loaded").map((f) => `${f.family} ${f.weight}`));
-  await page.screenshot({ path: `${name}.png` });
+  await page.screenshot({ path: `${name}.png`, fullPage: true });
   console.log(name, "fonts loaded:", [...new Set(fonts)].join(", "));
 }
 await browser.close();

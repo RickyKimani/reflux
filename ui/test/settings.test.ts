@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { addRecent, defaults, maxRecent, openedAt, parse, samePath, storageKey } from '../src/lib/settings';
+import {
+  addRecent,
+  defaults,
+  keptFor,
+  maxRecent,
+  openedAt,
+  parse,
+  samePath,
+  storageKey,
+  zoomLevels,
+  zoomStep,
+} from '../src/lib/settings';
 
 describe('settings', () => {
   it('are the defaults for nothing, or for what is not JSON', () => {
@@ -42,7 +53,21 @@ describe('settings', () => {
       inspector: 800,
       results: 300,
       resultsVisible: true,
+      paletteNames: true,
     });
+  });
+  it("keep the palette's names or symbols, named unless it was put to symbols", () => {
+    expect(parse('{"panes": {"paletteNames": false}}').panes.paletteNames).toBe(false);
+    expect(parse('{"panes": {"paletteNames": 0}}').panes.paletteNames).toBe(true);
+  });
+  it('keep each recent file’s plots, and nothing but names', () => {
+    const plots = { a: ['envelope:feed', 3, 'study:s'], b: [], c: 'x', gone: ['envelope:x'] };
+    expect(parse(JSON.stringify({ recent: ['a', 'b', 'c'], plots })).plots).toStrictEqual({
+      a: ['envelope:feed', 'study:s'],
+    });
+    for (const no of [null, 'x', 3])
+      expect(parse(JSON.stringify({ recent: ['a'], plots: no })).plots).toStrictEqual({});
+    expect(keptFor(['a', 'b', 'd'], { a: ['1'], b: [], c: ['2'] })).toStrictEqual({ a: ['1'] });
   });
   it('keep bottom pane visibility on save and default old settings to visible', () => {
     expect(parse('{"panes": {"resultsVisible": false}}').panes.resultsVisible).toBe(false);
@@ -73,6 +98,7 @@ describe('recent files', () => {
     expect(storageKey).toBe('reflux.settings');
     expect(parse(null)).toEqual({
       theme: 'light',
+      zoom: 1,
       units: 'SI',
       unitSets: [],
       figures: 5,
@@ -80,9 +106,10 @@ describe('recent files', () => {
       grid: true,
       snap: true,
       streamGroups: ['streams'],
-      panes: { tree: 232, inspector: 288, results: 280, resultsVisible: true },
+      panes: { tree: 232, inspector: 288, results: 280, resultsVisible: true, paletteNames: true },
       recent: [],
       opened: {},
+      plots: {},
     });
   });
   it("keep the stream table's groups, each once, and nothing but names", () => {
@@ -121,6 +148,24 @@ describe('recent files', () => {
   });
   it('are the defaults when what is stored is null, a number or a list', () => {
     for (const raw of ['null', '5', '["dark"]', '"dark"']) expect(parse(raw), raw).toEqual(defaults);
+  });
+});
+
+describe("the interface's zoom", () => {
+  it('steps through the levels and stops at each end', () => {
+    const up: number[] = [];
+    for (let z = 0.67; up.length < 12; z = zoomStep(z, 1)) up.push(z);
+    expect(up).toEqual([...zoomLevels, 2, 2]);
+    const down: number[] = [];
+    for (let z = 2; down.length < 12; z = zoomStep(z, -1)) down.push(z);
+    expect(down).toEqual([...zoomLevels.toReversed(), 0.67, 0.67]);
+    // It reaches twice its size (WCAG 1.4.4).
+    expect(zoomLevels.at(-1)).toBe(2);
+  });
+  it('is one of the levels, else its own size', () => {
+    for (const z of zoomLevels) expect(parse(JSON.stringify({ zoom: z })).zoom).toBe(z);
+    for (const z of ['1.25', '1.3', '0', '-1', '50', 'null', '"1.5"', 'true'])
+      expect(parse(`{"zoom": ${z}}`).zoom, z).toBe(z === '1.25' ? 1.25 : 1);
   });
 });
 

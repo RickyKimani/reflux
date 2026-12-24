@@ -5,7 +5,7 @@
 // before it's used, once its tears are cut, and the tears are as few as the
 // exact answer, with as few second breaks. Then a malformed flowsheet is
 // refused, each for its own reason.
-import flowsheet { Flowsheet, FlowsheetError, Outcome, Stream, Unit }
+import flowsheet { Flowsheet, FlowsheetError, Link, Outcome, Stream, Unit }
 import json2
 import os
 import thermo
@@ -303,18 +303,32 @@ fn stub(name string, ins []string, outs []string) Stub {
 }
 
 fn test_a_malformed_flowsheet_is_refused_for_its_reason() {
-	// A port left open, in or out.
+	// A port left open, in or out: held, listed, and refused at its unit by
+	// plan (M14, the owner's notes of 2026-12-23: a unit placed, then
+	// joined), the streams' own checks made past it.
 	u := stub('u', ['in'], ['out'])
-	add_refused(u, {
-		'out': 's'
-	}, 'port in is open')
-	add_refused(u, {
-		'in': 's'
-	}, 'port out is open')
-	add_refused(u, {
+	for want, ports in {
+		'port in is open':  {
+			'out': 's'
+		}
+		'port out is open': {
+			'in': 's'
+		}
+	} {
+		mut f := Flowsheet{}
+		f.add_unit(u, ports)!
+		refused(f, 'u', want, [])
+	}
+	mut open := Flowsheet{}
+	open.add_unit(u, {
 		'in':  ''
 		'out': 's'
-	}, 'port in is open')
+	})!
+	open.add_unit(stub('v', ['in'], ['out1', 'out2']), {
+		'in': 's'
+	})!
+	assert open.open_ports().map('${it.unit}.${it.port}') == ['u.in', 'v.out1', 'v.out2']
+	refused(open, 'u', 'port in is open: join it to a stream to solve', [])
 	// A port the unit doesn't have: the wrong number of ports for a mixer.
 	mixer := flowsheet.new_mixer('M', 2)!
 	add_refused(mixer, {
@@ -433,6 +447,37 @@ fn test_a_malformed_flowsheet_is_refused_for_its_reason() {
 		'out': 'x'
 	})!
 	refused(h, '', 'nothing feeds the loop of p', [])
+	// Nor does a spec's link from outside feed one: a spec reading what a
+	// fed unit makes, and varying a unit of the loop, carries no material
+	// into it (M14 step 17: each net planned on a graph of its own).
+	mut linked := Flowsheet{}
+	linked.add_unit(stub('a', [], ['out']), {
+		'out': 'z'
+	})!
+	linked.add_unit(stub('b', ['in'], ['out']), {
+		'in':  'y'
+		'out': 'x'
+	})!
+	linked.add_unit(stub('c', ['in'], ['out']), {
+		'in':  'x'
+		'out': 'y'
+	})!
+	links := [Link{
+		from: 0
+		to:   1
+		spec: 0
+		name: 'level'
+	}, Link{
+		from: 2
+		to:   1
+		spec: 0
+		name: 'level'
+	}]
+	linked.plan(links: links) or {
+		assert err.msg().contains('nothing feeds the loop of b, c'), err.msg()
+		return
+	}
+	assert false, 'a loop fed by a link alone was planned'
 
 	// A tear that isn't a stream between units, or isn't in a loop.
 	mut k := sheet(3, [[1, 2], [2, 3], [3, 2]])!

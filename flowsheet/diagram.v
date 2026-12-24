@@ -93,7 +93,7 @@ fn read_diagram(mut d Section, sheet Flowsheet) !Diagram {
 	mut made := []string{}
 	mut taken := []string{}
 	for u in sheet.units {
-		made << u.outlets
+		made << u.outlets.filter(it != '')
 		taken << u.inlets
 	}
 	mut stream_names := feeds.clone()

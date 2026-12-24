@@ -66,6 +66,7 @@ describe('names', () => {
     expect(d.saved).toBe('');
     expect([d.diagnostics, d.outline, d.model, d.solve, d.outside, d.version]).toEqual([[], [], '', null, null, 1]);
     expect(newDoc('file:///a', '/a', 'a', 'text', 5).saved).toBe('text');
+    expect(newDoc('file:///a', '/a', 'a', 'text', 5).before).toEqual([]);
   });
   it('names every model family by its own name', () => {
     const names = ['PR', 'PR78', 'SRK', 'RK', 'VDW', 'LKP', 'CPA', 'PC-SAFT', 'IAPWS-95', 'IF97', 'ideal'].map(

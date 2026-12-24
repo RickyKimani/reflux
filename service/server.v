@@ -64,7 +64,8 @@ pub:
 	// makers are the unit types main has beyond flowsheet's (M4's D1).
 	makers map[string]flowsheet.Maker
 	// db is the component data, if the caller has it open; else it's opened
-	// at the first check, once a session.
+	// once a session, when the client says it's initialized (or at the first
+	// check, if it says nothing).
 	db ?components.Database
 	// tools are main's runs: envelopes, binary diagrams, steam tables and
 	// kinetics checks (step 5).
@@ -272,7 +273,14 @@ fn (mut s Server) notified(m Message) ! {
 		return
 	}
 	match m.method {
-		'initialized' {}
+		'initialized' {
+			// The component data read now, while the client shows its
+			// start, not at the first check: a flowsheet's first open
+			// waited 80 to 120 ms for it (step 17).
+			if s.diagnosing {
+				s.open_db()
+			}
+		}
 		'textDocument/didOpen' {
 			s.did_open(m.params)!
 		}
@@ -466,9 +474,18 @@ fn (mut s Server) publish(uri string) {
 	for d in st.checked.diagnostics {
 		a := doc.position_in(d.start, s.encoding)
 		b := doc.position_in(d.end, s.encoding)
-		items << '{"range":{"start":{"line":${a.line},"character":${a.character}},"end":{"line":${b.line},"character":${b.character}}},"severity":${int(d.severity)},"source":"reflux","code":${str_json(d.code)},"message":${str_json(d.message)}}'
+		items << '{"range":{"start":{"line":${a.line},"character":${a.character}},"end":{"line":${b.line},"character":${b.character}}},"severity":${int(d.severity)},"source":"reflux","code":${str_json(d.code)},"message":${str_json(d.message)}${about(d)}}'
 	}
 	s.out.send(notification('textDocument/publishDiagnostics', '{"uri":${str_json(uri)},"version":${doc.version},"diagnostics":[${items.join(',')}]}'))
+}
+
+// about is a finding's `data`, for one of a unit's settings or ports still to
+// do: which, so that a client can say it in its own words, and go there.
+fn about(d Diagnostic) string {
+	if d.unit == '' {
+		return ''
+	}
+	return ',"data":{"unit":${str_json(d.unit)},"key":${str_json(d.key)},"one_of":[${d.one_of.map(str_json(it)).join(',')}]}'
 }
 
 // document is an open document, for the tests and the methods that read one.

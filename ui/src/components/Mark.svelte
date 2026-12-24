@@ -5,7 +5,7 @@
     complete: 'Complete',
     solved: 'Solved',
     unsolved: 'Not solved',
-    incomplete: 'Incomplete',
+    incomplete: 'Not finished',
     warning: 'Warning',
     error: 'Error',
     failed: 'Failed',
@@ -15,13 +15,15 @@
 <script lang="ts">
   // A state mark (docs/ui-design.md's Components): a filled dot, a hollow ring,
   // a triangle, a square; each in its colour and named for a screen reader and
-  // on hover, so a state is never colour alone. Complete has none.
-  let { state, why = '' }: { state: State; why?: string } = $props();
+  // on hover, so a state is never colour alone. Complete has none. A verdict
+  // of its own (Balanced) names itself in `word`, not as a state's.
+  let { state, why = '', word = '' }: { state: State; why?: string; word?: string } = $props();
+  const said = $derived(word || words[state]);
 </script>
 
 {#if state !== 'complete'}
-  <svg class="mk {state}" viewBox="0 0 8 8" role="img" aria-label={words[state]}>
-    <title>{why ? `${words[state]}: ${why}` : words[state]}</title>
+  <svg class="mk {state}" viewBox="0 0 8 8" role="img" aria-label={said}>
+    <title>{why ? `${said}: ${why}` : said}</title>
     {#if state === 'solved'}<circle cx="4" cy="4" r="3.5" />
     {:else if state === 'unsolved' || state === 'incomplete'}<circle cx="4" cy="4" r="3" class="ring" />
     {:else if state === 'warning'}<path d="M4 0.5l3.5 7h-7z" />

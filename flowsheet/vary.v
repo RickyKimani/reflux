@@ -123,10 +123,11 @@ pub fn (l Loaded) with(inputs []Input, values []f64) !Loaded {
 			}
 			sheet.feeds[input.index] = Feed{input.name, stream}
 		} else {
-			u, _, _, _ := make_unit(mut s, input.name, l.makers)!
+			made := make_unit(mut s, input.name, l.makers)!
 			sheet.units[input.index] = Placed{
 				...sheet.units[input.index]
-				unit: u
+				unit:  made.unit
+				lacks: made.lacks
 			}
 		}
 		for j in i .. inputs.len {

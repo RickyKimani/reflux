@@ -1,0 +1,168 @@
+mixer "Mixer"
+  Settings
+    P "Pressure" pressure (none: lowest inlet)
+splitter "Splitter"
+  The split
+    [split] fractions, flows
+heater "Heater or cooler"
+  Settings
+    "Given by" one of
+      outlet_T "Outlet temperature" temperature
+      delta_T "Temperature rise" temperature_difference
+      duty "Heat added" power
+      outlet_vapour_fraction "Outlet vapour fraction" fraction (hint: 0 to 1)
+    pressure_drop "Pressure drop" pressure_difference (none: none)
+heat_exchanger "Heat exchanger"
+  Settings
+    "Given by" one of
+      hot_outlet_T "Hot outlet temperature" temperature
+      cold_outlet_T "Cold outlet temperature" temperature
+      duty "Heat exchanged" power
+      min_approach "Least approach" temperature_difference
+      UA "UA" conductance
+    flow "Flow" counter "Countercurrent" | co "Cocurrent" (left out: counter)
+    hot_pressure_drop "Hot side pressure drop" pressure_difference (none: none)
+    cold_pressure_drop "Cold side pressure drop" pressure_difference (none: none)
+valve "Valve"
+  Settings
+    "Given by" one of
+      outlet_P "Outlet pressure" pressure
+      delta_P "Pressure drop" pressure_difference
+pump "Pump"
+  Settings
+    "Given by" one of
+      outlet_P "Outlet pressure" pressure
+      delta_P "Pressure rise" pressure_difference
+    efficiency "Efficiency" fraction (hint: 0 to 1)
+compressor "Compressor"
+  Settings
+    "Given by" one of
+      outlet_P "Outlet pressure" pressure
+      delta_P "Pressure rise" pressure_difference
+    efficiency "Efficiency" fraction (hint: 0 to 1)
+expander "Expander"
+  Settings
+    "Given by" one of
+      outlet_P "Outlet pressure" pressure
+      delta_P "Pressure drop" pressure_difference
+    efficiency "Efficiency" fraction (hint: 0 to 1)
+flash_drum "Flash drum"
+  Settings
+    "Given by" one of
+      T "Temperature" temperature
+      duty "Heat added" power
+    P "Pressure" pressure (none: lowest inlet)
+decanter "Decanter"
+  Settings
+    "Given by" one of
+      T "Temperature" temperature
+      duty "Heat added" power
+    P "Pressure" pressure (none: lowest inlet)
+component_separator "Component separator"
+  The split
+    [shares] fractions
+  Settings
+    T "Outlet temperature" temperature
+    P "Outlet pressure" pressure
+conversion_reactor "Conversion reactor"
+  Reactions
+    [steps] conversions
+  Settings
+    "Heat" one of (none: Inlet's temperature)
+      T "Outlet temperature" temperature
+      duty "Heat added" power
+      adiabatic "Adiabatic" = true
+    pressure_drop "Pressure drop" pressure_difference (none: none)
+equilibrium_reactor "Equilibrium reactor"
+  Reactions
+    [reactions] reactions
+  Settings
+    "Heat" one of (none: Inlet's temperature)
+      T "Outlet temperature" temperature
+      duty "Heat added" power
+      adiabatic "Adiabatic" = true
+    pressure_drop "Pressure drop" pressure_difference (none: none)
+gibbs_reactor "Gibbs reactor"
+  Settings
+    "Heat" one of (none: Inlet's temperature)
+      T "Outlet temperature" temperature
+      duty "Heat added" power
+      adiabatic "Adiabatic" = true
+    pressure_drop "Pressure drop" pressure_difference (none: none)
+  Inert components (folded)
+    inert "Pass through" components
+cstr "CSTR"
+  Reactions
+    [reactions] reactions
+  Settings
+    volume "Volume" volume
+    "Heat" one of (none: Inlet's temperature)
+      T "Outlet temperature" temperature
+      duty "Heat added" power
+      adiabatic "Adiabatic" = true
+    pressure_drop "Pressure drop" pressure_difference (none: none)
+    catalyst_loading "Catalyst per volume" density (none: none)
+pfr "PFR"
+  Reactions
+    [reactions] reactions
+  Settings
+    volume "Volume" volume
+    length "Length" length (none: not given)
+    "Heat" one of (none: Inlet's temperature)
+      T "Outlet temperature" temperature
+      duty "Heat added" power
+      adiabatic "Adiabatic" = true
+    "Pressure drop" one of (none: No pressure drop)
+      pressure_drop "Pressure drop" pressure_difference
+      pressure_drop "By Ergun’s equation" = "ergun"
+  Catalyst (folded)
+    catalyst.loading "Catalyst per volume" density (none: none)
+    catalyst.void_fraction "Void fraction" fraction (none: 0 to 1)
+    catalyst.particle_diameter "Particle diameter" length (none: not given)
+  Integration (folded)
+    integrator "Method" rodas4 "RODAS4, stiff" | dopri5 "Dormand–Prince" (left out: rodas4)
+    rtol "Relative tolerance" number (none: 1e-8)
+column "Column"
+  The column
+    stages "Stages" number (hint: condenser and reboiler counted)
+    [ends] condenser, reboiler
+    pressure "Top pressure" pressure
+  Specifications
+    [specs] specs
+  Pressures and reflux (folded)
+    "Down the column" one of (none: No pressure drop)
+      pressure_drop "Pressure drop a stage" pressure_difference
+      bottom_pressure "Bottom pressure" pressure
+    condenser_pressure "Condenser pressure" pressure (none: the top’s)
+    "Reflux" one of (none: Reflux at its bubble point)
+      reflux_T "Reflux temperature" temperature
+      subcooling "Reflux subcooled by" temperature_difference
+  Side draws (folded)
+    [draws] draws
+  Side heaters (folded)
+    [heaters] heaters
+  Estimates and method (folded)
+    estimates.T_top "Top temperature" temperature (none: estimated)
+    estimates.T_bottom "Bottom temperature" temperature (none: estimated)
+    estimates.distillate "Distillate flow" molar_flow (none: estimated)
+    estimates.bottoms "Bottoms flow" molar_flow (none: estimated)
+    estimates.reflux_ratio "Reflux ratio" number (none: estimated)
+    method "Method" auto "Automatic" | inside-out "Inside-out" | newton "Naphtali–Sandholm" (left out: auto)
+shortcut_column "Shortcut column"
+  The split
+    light_key "Light key" component
+    recoveries[0] "Of it, to the distillate" fraction (hint: 0 to 1)
+    heavy_key "Heavy key" component
+    recoveries[1] "Of it, to the distillate" fraction (hint: 0 to 1)
+  The column
+    "Given by" one of
+      reflux_factor "Reflux over the least" number
+      reflux_ratio "Reflux ratio" number
+    condenser "Condenser" total "Total" | partial "Partial"
+    pressure "Pressure" pressure
+python "Python unit"
+  The class
+    class "Name" text (hint: as Python registers it)
+    reacts "Changes the components" check
+  Parameters
+    [parameters] parameters

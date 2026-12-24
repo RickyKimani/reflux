@@ -5,10 +5,12 @@ import {
   componentCount,
   flatten,
   rowAt,
+  tables,
   topKey,
   worst,
   type SolveSummary,
   type TreeNode,
+  groupsOf,
 } from '../src/lib/tree';
 import reference from './fixtures/reference.json';
 import bad from './fixtures/reference_bad.json';
@@ -21,15 +23,18 @@ interface Fixture {
   text: string;
   outline: DocumentSymbol[];
   diagnostics: Diagnostic[];
+  plots?: string[];
 }
-const tree = (f: Fixture, solve: SolveSummary | null = null) =>
+const tree = (f: Fixture, solve: SolveSummary | null = null, streams: string[] = solve?.streams ?? []) =>
   buildTree({
     text: f.text,
     outline: f.outline,
     diagnostics: f.diagnostics,
     solve,
+    streams,
     units: 'SI',
     model: 'Peng–Robinson',
+    ...(f.plots ? { plots: f.plots } : {}),
   });
 const find = (nodes: TreeNode[], id: string) => {
   const n = flatten(nodes).find((x) => x.id === id);
@@ -112,6 +117,23 @@ describe('the model tree', () => {
     expect(t[1]?.children.map((c) => c.label)).toEqual(['Diagram', 'Feeds', 'Units', 'Streams', 'Specifications']);
     expect(t[2]?.children.map((c) => c.label)).toEqual(['Studies', 'Optimisations', 'Fits', 'Plots']);
   });
+  it('has the plots its user chose, and none before', () => {
+    expect(find(tree(reference), 'analysis.plots')).toMatchObject({ count: 0, children: [] });
+    const t = tree({ ...reference, plots: ['envelope:cold', 'nonsense', 'study:sweep'] });
+    expect(find(t, 'analysis.plots').children).toEqual([
+      {
+        id: 'plot.envelope:cold',
+        label: 'Phase envelope of cold',
+        detail: '',
+        count: null,
+        state: 'complete',
+        why: '',
+        target: { plot: 'envelope', name: 'cold' },
+        children: [],
+      },
+      expect.objectContaining({ id: 'plot.study:sweep', label: 'Study sweep plot' }),
+    ]);
+  });
   it("counts the reference flowsheet's tables", () => {
     const t = tree(reference);
     expect(find(t, 'basis.components').count).toBe(5);
@@ -190,13 +212,60 @@ describe('the model tree', () => {
     expect(find(tree(study), 'analysis.studies').children.map((c) => c.label)).toEqual(['temperature']);
     expect(find(tree(series), 'analysis.optimisations').children.length).toBeGreaterThan(0);
   });
-  it('lists the solved streams', () => {
-    expect(find(tree(reference, solved), 'flowsheet.streams').children.map((c) => c.label)).toEqual([
-      'feed',
-      'mixed',
-      'cold',
+  it("lists the flowsheet's streams, solved or not", () => {
+    const rows = (t: TreeNode[]) => find(t, 'flowsheet.streams').children.map((c) => [c.label, c.state]);
+    expect(rows(tree(reference, solved))).toEqual([
+      ['feed', 'solved'],
+      ['mixed', 'solved'],
+      ['cold', 'solved'],
     ]);
+    // Before any solve, and a stream drawn since the last one.
+    expect(find(tree(reference, null, ['feed', 'mixed']), 'flowsheet.streams').count).toBe(2);
+    expect(rows(tree(reference, null, ['feed', 'mixed']))).toEqual([
+      ['feed', 'unsolved'],
+      ['mixed', 'unsolved'],
+    ]);
+    expect(rows(tree(reference, solved, ['feed', 'heater1_out1']))).toEqual([
+      ['feed', 'solved'],
+      ['heater1_out1', 'unsolved'],
+    ]);
+    expect(rows(tree(reference, { ...solved, stale: true }))[0]).toEqual(['feed', 'unsolved']);
     expect(find(tree(reference), 'flowsheet.streams').count).toBe(0);
+  });
+  it('knows the groups a row is under, to open them when it is chosen elsewhere', () => {
+    const t = tree(reference, null, ['feed', 'cold']);
+    expect(groupsOf(t, 'stream.cold')).toEqual(['flowsheet', 'flowsheet.streams']);
+    expect(groupsOf(t, 'unit.cooler')).toEqual(['flowsheet', 'flowsheet.units']);
+    expect(groupsOf(t, 'flowsheet.units')).toEqual(['flowsheet']);
+    expect(groupsOf(t, 'flowsheet')).toEqual([]);
+    expect(groupsOf(t, 'stream.gone')).toEqual([]);
+  });
+  it("marks what's still to do as not finished, and what's wrong as an error, a row with both among them", () => {
+    const at = (line: number, code: string, message: string): Diagnostic => ({
+      range: { start: { line, character: 5 }, end: { line, character: 7 } },
+      severity: code === 'unfinished' ? 3 : 1,
+      code,
+      message,
+    });
+    const line = (id: string) => (find(tree(reference), id).target as { line: number }).line;
+    const open = at(line('unit.cooler') + 1, 'unfinished', 'port in is open');
+    const t = tree({ ...reference, diagnostics: [open] });
+    expect([find(t, 'unit.cooler').state, find(t, 'unit.cooler').why]).toEqual(['incomplete', 'port in is open']);
+    expect(find(t, 'flowsheet.units').state).toBe('incomplete');
+    expect(find(t, 'flowsheet').state).toBe('incomplete');
+    // What a unit still needs, in the words Messages has for it.
+    const data = { unit: 'cooler', key: 'outlet_T', one_of: ['outlet_T', 'duty'] };
+    const needs = tree({ ...reference, diagnostics: [{ ...open, data }] });
+    expect(find(needs, 'unit.cooler').why).toBe('Give cooler its outlet temperature or heat added.');
+    const both = tree({ ...reference, diagnostics: [open, at(line('unit.cooler') + 1, 'bad_file', 'no unit Q')] });
+    expect(find(both, 'unit.cooler').state).toBe('error');
+    // Outside every table: the Flowsheet section's own.
+    const loose = tree({ ...reference, diagnostics: [at(0, 'unfinished', 'there is no unit yet')] });
+    expect([find(loose, 'flowsheet').state, find(loose, 'flowsheet').why]).toEqual([
+      'incomplete',
+      'there is no unit yet',
+    ]);
+    expect(find(loose, 'basis').state).toBe('complete');
   });
 });
 
@@ -216,6 +285,7 @@ describe('the pieces', () => {
     expect(topKey('["unit"."a b"]', 0)).toBe('unit');
     expect(topKey("['site'.Ni]", 0)).toBe('site');
     expect(topKey('names = []', 0)).toBe('');
+    expect(topKey('[unit.cooler]', 5)).toBe('');
   });
   it('counts the components on one line or over several', () => {
     expect(componentCount(reference.text, reference.outline)).toBe(5);
@@ -248,6 +318,75 @@ describe('the pieces', () => {
     expect(rowAt(t, at('[unit.split]') - 1)).toBe('unit.drum');
     expect(rowAt(t, 0)).toBeNull();
   });
+  it("gives a line's row by the text's order, not the tree's", () => {
+    // A fit written above the units: Fits come after Units in the tree, so
+    // the last row at or above the unit's line isn't the unit's. A section
+    // with no tables adds no rows.
+    const sym = (name: string, a: number, b: number, children?: DocumentSymbol[]): DocumentSymbol =>
+      ({ name, kind: 19, range: r(a, b), selectionRange: r(a, a), children }) as DocumentSymbol;
+    const t = tree({
+      text: '[fit.k]\ndata = "k.csv"\n[unit.mix]\ntype = "mixer"\n',
+      outline: [sym('Flowsheet', 0, 3, [sym('k', 0, 1), sym('mix', 2, 3)]), sym('Analysis', 4, 4)],
+      diagnostics: [],
+    });
+    expect(rowAt(t, 3)).toBe('unit.mix');
+    expect(rowAt(t, 1)).toBe('fit.k');
+  });
+  it('reads one outline again for another text', () => {
+    // An outline's tables are kept with their text; the same outline with
+    // another text (a table's kind changed, its lines not) is read again.
+    const sym = (name: string, a: number, b: number, children?: DocumentSymbol[]): DocumentSymbol =>
+      ({ name, kind: 19, range: r(a, b), selectionRange: r(a, a), children }) as DocumentSymbol;
+    const outline = [sym('Flowsheet', 0, 1, [sym('a', 0, 1)])];
+    const ids = (text: string) =>
+      flatten(tree({ text, outline, diagnostics: [] }))
+        .map((n) => n.id)
+        .filter((id) => id.endsWith('.a'));
+    expect(ids('[unit.a]\ntype = "mixer"\n')).toEqual(['unit.a']);
+    expect(ids('[unit.a]\ntype = "mixer"\n')).toEqual(['unit.a']);
+    expect(ids('[fit.a]\ndata = "k.csv"\n')).toEqual(['fit.a']);
+    // Kept: the same tables for the same text, read again for another.
+    const kept = tables('[unit.a]\ntype = "mixer"\n', outline);
+    expect(tables('[unit.a]\ntype = "mixer"\n', outline)).toBe(kept);
+    const other = tables('[fit.a]\ndata = "k.csv"\n', outline);
+    expect(other).not.toBe(kept);
+    expect(tables('[fit.a]\ndata = "k.csv"\n', outline)).toBe(other);
+  });
+  // The tree is built again at every keystroke. Splitting the text once a
+  // table made that quadratic: 6 s a keystroke on 1,050 units (step 17).
+  // 3,000 tables of 3,000-odd characters each now take a few milliseconds;
+  // the quadratic build took 3,000 splits of 9 MB, over a minute.
+  it('builds a big flowsheet in one pass over its text', () => {
+    const n = 3000;
+    const pad = '#'.repeat(3000);
+    const text = Array.from({ length: n }, (_, k) => `[unit.u${k}]\ntype = "heater" ${pad}\n`).join('');
+    const t0 = performance.now();
+    const t = buildTree({
+      text,
+      outline: [
+        {
+          name: 'Flowsheet',
+          kind: 3,
+          range: r(0, 2 * n),
+          selectionRange: r(0, 0),
+          children: Array.from({ length: n }, (_, k) => ({
+            name: `u${k}`,
+            kind: 19,
+            range: r(2 * k, 2 * k + 1),
+            selectionRange: r(2 * k, 2 * k),
+          })),
+        },
+      ],
+      diagnostics: [],
+      solve: null,
+      streams: [],
+      units: 'SI',
+      model: '',
+    });
+    const ms = performance.now() - t0;
+    expect(find(t, 'unit.u2999').label).toBe('u2999');
+    expect(ms).toBeLessThan(2000);
+  });
   it('gives the rows of an array table their own ids', () => {
     const text = '[[transport.pairs]]\na = 1\n[[transport.pairs]]\na = 2\n';
     const sym = (line: number): DocumentSymbol => ({
@@ -261,6 +400,7 @@ describe('the pieces', () => {
       outline: [{ name: 'Basis', kind: 3, range: r(0, 3), selectionRange: r(0, 0), children: [sym(0), sym(2)] }],
       diagnostics: [],
       solve: null,
+      streams: [],
       units: 'SI',
       model: '',
     });
@@ -305,6 +445,7 @@ describe('the pieces', () => {
           outline: reformer.outline,
           diagnostics: [],
           solve: null,
+          streams: [],
           units: 'engineering',
           model: 'Peng–Robinson',
         }),
@@ -316,6 +457,7 @@ describe('the pieces', () => {
           outline: series.outline,
           diagnostics: [],
           solve: null,
+          streams: [],
           units: 'field',
           model: '',
         }),
@@ -327,6 +469,7 @@ describe('the pieces', () => {
           outline: study.outline,
           diagnostics: [],
           solve: null,
+          streams: [],
           units: 'imperial',
           model: '',
         }),
@@ -336,17 +479,22 @@ describe('the pieces', () => {
         buildTree({
           ...synthetic,
           solve: { status: 'failed', stale: false, units: [], streams: [], error: { unit: '', message: 'no tears' } },
+          streams: [],
           units: 'SI',
           model: 'NRTL',
         }),
       ],
-      ['an empty text', buildTree({ text: '', outline: [], diagnostics: [], solve: null, units: 'SI', model: '' })],
+      [
+        'an empty text',
+        buildTree({ text: '', outline: [], diagnostics: [], solve: null, streams: [], units: 'SI', model: '' }),
+      ],
       [
         'every kind of table, failed with no error',
         buildTree({
           ...synthetic,
           diagnostics: [],
           solve: { status: 'failed', stale: false, units: [], streams: [], error: null },
+          streams: [],
           units: 'SI',
           model: 'NRTL',
         }),

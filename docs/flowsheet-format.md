@@ -8,7 +8,7 @@ format 5 (M5b) adds water by IF97 and `[transport]`, a liquid pair's
 viscosity parameter, and format 6 (M7) adds columns, the heat exchanger,
 models per unit and the splitter by an outlet's flow, format 7 (M10b) the
 `python` unit, format 8 (M12) the equations of state, and format 9 (M14)
-`[diagram]`, the layout. A file of reactions alone may be format
+`[diagram]`, the layout, and open ports. A file of reactions alone may be format
 2 or 3. Each reads every earlier format's sections as that format does.
 [testdata/flowsheets/reference.toml](../testdata/flowsheets/reference.toml) is
 a complete example:
@@ -323,6 +323,46 @@ the inlet that takes it, and a stream that no inlet takes is a product.
 `in` and `out` are a stream or a list, in port order. Two-outlet drums name their
 outlets instead.
 
+In format 9 a port may be open, `""`, named to no stream yet: a unit put on
+the application's diagram away from every stream has each of its ports so,
+until a drag joins them. The file loads, and every check but the solve's
+is made (a stream from nowhere is still refused); a solve is refused at the
+unit, `port in2 is open: join it to a stream to solve`, and the
+application marks each `""` so. A mixer's two inlets `["feed", ""]` are
+two ports, the second open. A port, or a whole `in` or `out`, may be left
+out, and is open; `in = ""` for a unit with several inlets is all of them
+open. Before format 9 an open port is refused where it's written.
+
+In format 9 a unit may be unfinished: any setting its type needs may be
+left out, or given as `""`, in its table, in a list or a table within it
+(`fractions = [0.4, ""]`), or a whole one (a reactor with no reaction, a
+column short of a specification). The file loads, with everything that is
+given checked as it always is, and a solve is refused at the unit with the
+first thing it lacks, `efficiency is missing` or `a specification is
+missing: give one of outlet_P, delta_P`. A value that's there and wrong is
+refused at load, as in any format, and so is a missing one before format 9.
+
+In format 9 a flowsheet may also have no `[feed]` and no `[unit]` yet, as
+a new one has: its components and model are read and checked, and a solve
+is refused, `a flowsheet needs a unit`. It still needs a component, which
+the model is built from. Before format 9 each is refused (`feed is
+missing`, `unit is missing`).
+
+In format 9 a feed may go to no inlet yet, as one the application's palette
+puts on the diagram before it's joined: the file loads, and a solve is
+refused, `feed spare goes to no inlet: join it to a unit to solve`. Before
+format 9 it's refused at load (`feed spare goes to no inlet`).
+
+```toml
+format = 9
+
+[unit.heater1]
+type = "heater"
+in = ""
+out = ""
+duty = "0 W"
+```
+
 ### `mixer`
 
 Any number of inlets, at least 2.
@@ -616,7 +656,7 @@ reacts. The command line refuses the file: it has no Python to run.
 | `class` | Required. The registered class's name. |
 | `in`, `out` | Required. An inlet or a list, and an outlet or a list: ports `in` and `out` for one, `in1`, `in2`, … for more. |
 | `reacts` | `true` if it changes the components, so that it's checked on their elements (as a reactor is, M9). By default `false`, each component's balance closing. |
-| `parameters` | A table of numbers given to `calculate`, each a number or a quantity with its unit, of any dimension, in SI there: `parameters = { k = "0.2 1/s", order = 1 }`. Each can be varied: `unit.NAME.parameters.k`. |
+| `parameters` | A table of numbers given to `calculate`, each a number or a quantity with its unit, of any dimension, in SI there: `parameters = { k = "0.2 s^-1", order = 1 }`. Each can be varied: `unit.NAME.parameters.k`. |
 
 A failure of its class, an exception's traceback or an outlet it can't
 use (a flow below 0 or not finite, a state not finite), is the unit's,

@@ -203,7 +203,7 @@ fn test_hover_explains_a_number_with_its_unit_and_a_constant() {
 	assert r.text.starts_with('**R**: the molar gas constant'), r.text
 }
 
-fn labels(items []Item) []string {
+fn item_labels(items []Item) []string {
 	return items.map(it.label)
 }
 
@@ -213,7 +213,7 @@ fn test_completion_offers_a_units_keys_and_values() {
 	// A new heater: after its type, the keys a heater reads.
 	text := base + '\n[unit.warm]\ntype = "heater"\nin = "product"\nout = "hot"\n\n'
 	uri := opened(mut s, 'methanol.toml', text)
-	keys := labels(s.complete(uri, text.len - 1))
+	keys := item_labels(s.complete(uri, text.len - 1))
 	for k in ['outlet_T', 'delta_T', 'duty', 'outlet_vapour_fraction', 'pressure_drop', 'model'] {
 		assert k in keys, '${k} not in ${keys}'
 	}
@@ -221,17 +221,17 @@ fn test_completion_offers_a_units_keys_and_values() {
 	// One of a choice given, the others go.
 	given := text + 'duty = "1 kW"\n'
 	uri2 := opened(mut s, 'methanol2.toml', given)
-	left := labels(s.complete(uri2, given.len))
+	left := item_labels(s.complete(uri2, given.len))
 	assert 'outlet_T' !in left && 'pressure_drop' in left, '${left}'
 	// A type's value: the unit types.
 	at := text.index('"heater"') or { 0 }
-	types := labels(s.complete(uri, at + 1))
+	types := item_labels(s.complete(uri, at + 1))
 	assert 'heater' in types && 'pfr' in types && 'column' in types
 	// A port's value: the streams.
-	streams := labels(s.complete(uri, (text.index('in = "product"') or { 0 }) + 6))
+	streams := item_labels(s.complete(uri, (text.index('in = "product"') or { 0 }) + 6))
 	assert streams == ['syngas', 'product', 'hot'], '${streams}'
 	// A key that names a component.
-	comps := labels(s.complete(uri, (text.index('key = "carbon') or { 0 }) + 7))
+	comps := item_labels(s.complete(uri, (text.index('key = "carbon') or { 0 }) + 7))
 	assert comps == ['carbon monoxide', 'hydrogen', 'methanol']
 }
 
@@ -244,15 +244,15 @@ fn test_completion_after_in_offers_units_of_the_dimension() {
 	typed := base.replace('"0.85 - 0.0018*(T in degC)"', '"0.85 - 0.0018*(T in )"')
 	uri := opened(mut s, 'methanol.toml', typed)
 	at := (typed.index('(T in )') or { 0 }) + 6
-	units := labels(s.complete(uri, at))
+	units := item_labels(s.complete(uri, at))
 	assert 'degC' in units && 'K' in units && 'degF' in units, '${units}'
 	assert 'bar' !in units && 'kg/h' !in units
 	// A quantity's unit, after its number: units of its dimension.
 	p := base.index('"30 bar"') or { 0 }
-	pressures := labels(s.complete(uri, p + 4))
+	pressures := item_labels(s.complete(uri, p + 4))
 	assert 'bar' in pressures && 'psi' in pressures && 'degC' !in pressures
 	// Names in an expression: constants, functions, T.
-	names := labels(s.complete(uri, (typed.index('0.85 -') or { 0 }) + 1))
+	names := item_labels(s.complete(uri, (typed.index('0.85 -') or { 0 }) + 1))
 	for n in ['R', 'exp', 'T', 'in'] {
 		assert n in names
 	}
@@ -499,7 +499,7 @@ fn test_completion_after_in_knows_a_variables_dimension() {
 		typed := base.replace('"0.85 - 0.0018*(T in degC)"', '"0.85 - 0*${c[0]}"')
 		s.handle('{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":${str_json(uri)},"version":${k + 2}},"contentChanges":[{"text":${str_json(typed)}}]}}')
 		at := (typed.index(c[0]) or { panic(c[0]) }) + c[0].len - 1
-		units := labels(s.complete(uri, at))
+		units := item_labels(s.complete(uri, at))
 		assert c[1] in units && c[2] !in units, '${c[0]}: ${units}'
 	}
 }
@@ -583,7 +583,7 @@ fn test_a_new_feed_is_offered() {
 	mut s, _ := session()
 	text := file('methanol.toml') + '\n[feed.spare]\nT = "300 K"\n'
 	uri := opened(mut s, 'methanol.toml', text)
-	streams := labels(s.complete(uri, (text.index('in = "syngas"') or { 0 }) + 6))
+	streams := item_labels(s.complete(uri, (text.index('in = "syngas"') or { 0 }) + 6))
 	assert 'spare' in streams, '${streams}'
 }
 
@@ -594,9 +594,9 @@ fn test_completion_inside_and_after_a_members_brackets() {
 	uri := opened(mut s, 'methanol_study.toml', text)
 	st := s.state(uri) or { panic('no state') }
 	assert st.checked.clean
-	inside := labels(s.complete(uri, (text.index('syngas.n[CO]') or { 0 }) + 9))
+	inside := item_labels(s.complete(uri, (text.index('syngas.n[CO]') or { 0 }) + 9))
 	assert 'carbon monoxide' in inside, '${inside}'
-	after := labels(s.complete(uri, (text.index('syngas.n[CO] -') or { 0 }) + 13))
+	after := item_labels(s.complete(uri, (text.index('syngas.n[CO] -') or { 0 }) + 13))
 	assert 'exp' in after && 'carbon monoxide' !in after, '${after}'
 }
 
@@ -647,4 +647,22 @@ fn test_a_check_is_made_once_a_version() {
 	first := voidptr((s.state(uri) or { panic('no state') }).checked.reads)
 	again := voidptr((s.state(uri) or { panic('no state') }).checked.reads)
 	assert first == again
+}
+
+// An open port (format 9, the owner's notes of 2026-12-23): its "" says
+// what it is and what to do, and its unit's header shows it open.
+fn test_hover_on_an_open_port() {
+	mut s, _ := session()
+	text := file('reference.toml').replace('format = 1', 'format = 9').replace('in = ["feed", "recycle"]',
+		'in = ["feed", ""]').replace('out = "recycle"', 'out = ""')
+	uri := opened(mut s, 'reference.toml', text)
+	at := (text.index('"feed", ""') or { panic('no list') }) + 8
+	h := s.hover(uri, at) or { panic('no hover') }
+	assert h.text.starts_with('**an open port**'), h.text
+	assert text[h.start..h.end] == '""', text[h.start..h.end]
+	u := s.hover(uri, (text.index('[unit.mixer]') or { 0 }) + 6) or { panic('no hover') }
+	assert u.text == '**unit mixer**\n\nin: feed, (open)\n\nout: mixed', u.text
+	// A port with its stream is the stream's.
+	p := s.hover(uri, (text.index('"feed", ""') or { 0 }) + 1) or { panic('no hover') }
+	assert p.text.starts_with('**stream feed**'), p.text
 }

@@ -31,6 +31,33 @@ export function applyEdits(text: string, edits: TextEdit[]): string {
   return out + text.slice(at);
 }
 
+/** One of the editor's changes: its place in the text before it (UTF-16 units), and what replaced it. */
+export interface TextChange {
+  range: Range;
+  offset: number;
+  length: number;
+  text: string;
+}
+
+/** One of didChange's contentChanges: a range and its text, or the whole text. */
+export type ContentChange = { range: Range; text: string } | { text: string };
+
+/**
+ * What didChange sends for `before` made `after`: the editor's changes, in
+ * order, where they make `after` of `before` (each applied to the text the
+ * one before it left, as LSP applies them); else the whole text, so the
+ * service's copy can't come apart from the editor's. Step 17: a keystroke
+ * on a 120 kB file, sent whole, took 45 to 60 ms through Tauri's pipe.
+ */
+export function contentChanges(before: string, after: string, changes: readonly TextChange[]): ContentChange[] {
+  if (changes.length) {
+    let t = before;
+    for (const c of changes) t = t.slice(0, c.offset) + c.text + t.slice(c.offset + c.length);
+    if (t === after) return changes.map((c) => ({ range: c.range, text: c.text }));
+  }
+  return [{ text: after }];
+}
+
 /** One replacement turning `a` into `b`: [start, end) of `a`, and what goes there. */
 export interface Replacement {
   start: number;

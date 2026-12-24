@@ -24,7 +24,8 @@ Keep this section current: update it whenever a step is committed.
   and merged into `main` (PRs #1 to #8, #10, #11 with #12 for M5b, #14
   for M7, #15 for M10b and #16 for M12), with one fix after M6 (PR #9,
   below) and CI's 60-minute limit for every job (PR #13), raised to 90
-  after M12 (below). M14 (the UI) is next, chosen on 2026-12-15 (below).
+  after M12 (below). M14 (the UI), chosen on 2026-12-15, is built, steps
+  0–18, committed on `m14-ui` and not merged yet (below).
 - **M14 (the UI) is planned and approved:** `docs/m14-plan.md`, drafted
   and approved as drafted on 2026-12-15, on branch `m14-ui` (from `main`
   at `ad86a9e`), committed with step 0 and steps 1–4 (2026-12-15). Criteria 1–14, decisions D1–D22,
@@ -133,7 +134,7 @@ Keep this section current: update it whenever a step is committed.
       replacement (`lib/edits.ts`); unit sets of one's own (D12);
       `reflux/values`, `reflux/rates`, compounds' constants in the
       session's set, `kinetics explain --json`. D8 amended (five code
-      colours, Noto Sans Math at 16 px, scrollbars shown): flagged.
+      colours, Noto Sans Math at 16 px, scrollbars shown), approved on 2026-12-23.
       Vitest 253, browser tests 16 (eight screens), 21 V test files pass.
     - Found in step 8: the grammar never left a key's value (Monarch
       tries no rule at a line's end), hidden by the service's tokens;
@@ -197,7 +198,7 @@ Keep this section current: update it whenever a step is committed.
     its diagram, the palette's drag). It changed V (the service), so
     bundle E's full check covers it, its touched tests run here. D6, D9
     and criterion 6 amended in steps 12 to 14, approved on 2026-12-22.
-    Bundle E (steps 15–18) is next.
+    Bundle E (steps 15–18) followed (below).
     - Step 11: `lib/symbols.ts`, the 19 unit types after ISO 10628, ports
       on whole cells, grown by their ports, flipped either way; Tools ›
       Unit symbols (`SymbolsDoc`); goldens `symbols.svg` and
@@ -225,6 +226,99 @@ Keep this section current: update it whenever a step is committed.
       TOML's quotes. Planted mistakes: V 29, 28 caught, 1 whose code went;
       Stryker three runs, 75%, 88%, then 98% of 2,074, each survivor
       tested, its code gone, or explained (28).
+  - **Bundle E (steps 15–18) is done and committed** (2026-12-24): M14 is
+    built, its exit review at the end of its plan. The full tcc check
+    (D20) passed: 216 test files in 65 minutes, fmt, vet, build and smoke
+    (five test files first needed `v fmt -w`, line breaks alone). It
+    covers every V change since step 8 (the service, open ports in
+    `flowsheet`).
+    - Step 15: `e2e/shell.test.ts`, the built application end to end
+      (`e2e/driver.ts`: WebView2's port on Windows, tauri-driver on
+      Linux); twenty screens light and dark; contrast (156 pairs, lowest
+      4.59:1); every control by keyboard; the parity table through the
+      window (the bridge's tap). D8 amended (push buttons, the balance line
+      as a verdict), approved on 2026-12-23.
+    - Step 16: CI's `package` job (NSIS, AppImage, `.deb`, each
+      installed and driven; the Linux two in a bare `ubuntu:26.04`
+      container), `.github/actions/setup-v`; `tools/sandbox/` (the
+      installer, 7.63 MiB, installed offline in Windows Sandbox, solving
+      in 333 ms); the Linux build driven in WSL. The package job runs first
+      at the push.
+    - The owner's five notes of 2026-12-23, built: the theme in Settings,
+      units of measure in the Simulation tab alone, the layout on
+      Ctrl+Shift+L, Auto-solve in the toolbar, and open ports (a unit
+      dropped off a stream drawn with `""` ports, the solve refusing
+      them: D5 amended, approved on 2026-12-23). D8 amended by the notes
+      (each control in one place), approved on 2026-12-23. `brand/`, the
+      open column logo, and the application's icons from it (the owner's
+      choice, 2026-12-23), committed on their own at `a4f8880`.
+    - Step 17: on the release build, window 1.78 s (target 2), open 276 ms
+      (300), keystroke at 1,050 units 135 ms (150), table 20 ms (100),
+      frames 55.6–56.7 a second (60, held at 55); DWSIM's application
+      4.07 s, 4.17 s, first solve 1.25 s against 146 ms
+      (`testdata/m14_bench.json`, `m14_dwsim_app.json`,
+      benchmarks.md). Found and fixed: a 140 kB didChange a keystroke (now
+      ranges), the tree built a dozen times a keystroke, the data read at
+      the first check (now at `initialized`), elkjs's first layout and
+      Monaco's chunk delaying the first paint (both after it), the bridge
+      giving an old service's exit to the new. Planted mistakes: V 17, all
+      caught (3 after tests); Stryker 80, all caught or explained.
+    - Step 18: 0.11.0 in v.mod, the package and the application
+      (`ui/test/version.test.ts` holds them), the nineteen goldens (only
+      the version moved, named in the entry), README, roadmap, service.md,
+      design.md, the exit review. Vitest 779, browser tests 30, the shell
+      test, svelte-check, lint and Prettier all pass.
+    - After step 18, the owner's note of 2026-12-23: a new flowsheet
+      took no unit (its text never loaded: `load` wanted `[feed]` and a
+      unit). From format 9 both may be left out, the solve refusing (D5
+      amended, approved on 2026-12-23); the drawing says a file's first error, a
+      drop on it a note. Touched tests pass; planted V 9, all caught.
+    - Then the owner's choice of the two put to him: a Feed in the
+      palette (`lib/feed.ts`, `FeedForm.svelte`), its name, T, P, flow
+      and fractions typed in a form where it's dropped; on an open inlet,
+      joined. A feed no unit takes now loads from format 9 (`fed` refuses
+      its solve, after `graph`), marked at its name (D5 amended again,
+      approved on 2026-12-23). Touched V tests pass; Vitest 794, browser tests 32
+      (a twenty-first screen, the form). Planted V 13, 1 after a test;
+      Stryker 220, 1 explained. Found: the plan had been pasted into
+      itself by a replacement's `` $` ``, now whole.
+    - D8 as amended in step 8, step 15 and after step 17 approved on
+      2026-12-23; Models' "Fit…" deferred by the owner the same day
+      (deferred.md). Criterion 4's reading of "agree" (never refuse what
+      V reads, the same places in all it reads) approved the same day, for
+      now; V's update, with the owner's merged fixes, is for later.
+    - The owner's review of the application (2026-12-23; the plan's section
+      of that name): someone who never opens the text can finish a
+      flowsheet on the diagram. Four decisions agreed: a unit with settings
+      missing saved in the file, only a solve refused (D5); all 19 types
+      dropped and set up on the diagram in 0.11.0 (D9); Ctrl+Plus and
+      Ctrl+Minus zoom the whole interface (D8); heat and work shown now,
+      energy streams later. The plain fixes are built: the
+      web view's keys, menu and autofill, the zoom, the grid, the
+      selection, the tree's streams, "Not finished" for what's still to do
+      (the service's `unfinished` findings), a file of fits checked as
+      one. The designs (a unit's form at every click, the palette by name,
+      right-click menus, the right pane as results, plots on request),
+      mockups in `spike/m14/design/first_*.html`, were approved the same
+      day, the diagram's toolbar keeping its alignment buttons (the
+      mockups left them out).
+    - The designs are built (2026-12-24; "The designs,
+      built" in the plan). V: `flowsheet/lacks.v` (a unit's missing
+      settings noted by the readers, format 9, the solve refused at the
+      first), the service's findings with `data`, a solve's `energy` and
+      `design` tables. UI: `lib/unitform.ts`, `columnform.ts`,
+      `UnitForm` over `components/form/` (every key of all 19 types, held
+      to the makers' by `service/unit_keys_test.v`), `Palette`,
+      `ContextMenu`, `Inspector` as the results pane, `NewPlot`. Found:
+      Delete removing the wrong unit (the hidden editor's caret chose
+      another row); an edit made before Monaco had loaded couldn't be
+      undone (`Doc.before` keeps those steps, and begins its history).
+      Touched V tests pass; Vitest 919, browser tests 40 and the parity
+      table (twenty-six screens), the shell test on the built Windows
+      application. Planted: V 44, 1 whose code went; Stryker 11 explained of
+      some 3,200. The full tcc check (D20) passed on 2026-12-24: 218 test
+      files in 82 minutes, fmt, vet, build and smoke; `tools/python.vsh test`
+      passed (260).
 - **CI's Ubuntu tcc job is too slow** (2026-12-15): on PR #16's run it was
   cancelled at the 60-minute limit with no test failing (47 minutes on the
   push run). The owner merged without rerunning it and raised the limit to

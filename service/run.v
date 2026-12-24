@@ -441,6 +441,7 @@ fn run_solve(j &Job, mut prog Progress) string {
 		file: j.file
 	}
 	mut tables := stream_tables(r, j.units)
+	tables << energy_tables(r, j.units)
 	tables << unit_tables(r, j.units)
 	return answered(j.id, r.json(), tables, r.csv())
 }

@@ -81,6 +81,46 @@ function elkOf(): Promise<ELK> {
   return elk;
 }
 
+/**
+ * elkjs loaded, compiled and run once, at a time no one waits on, on a
+ * flowsheet's shape: blocks with their ports fixed, a split and a recycle,
+ * so its cycle breaking, crossing minimisation, placement and routing have
+ * all run. A flowsheet's first layout waited 340 to 470 ms for it, and 131
+ * ms after a warm-up of two blocks and a line (step 17).
+ */
+export async function warmLayout(): Promise<void> {
+  const block = (id: string): ElkNode => ({
+    id,
+    width: cell * 4,
+    height: cell * 4,
+    layoutOptions: { 'org.eclipse.elk.portConstraints': 'FIXED_POS' },
+    ports: [
+      { id: `${id}#in`, x: 0, y: cell * 2, width: 0, height: 0 },
+      { id: `${id}#out`, x: cell * 4, y: cell, width: 0, height: 0 },
+      { id: `${id}#out2`, x: cell * 4, y: cell * 3, width: 0, height: 0 },
+    ],
+  });
+  const line = (id: string, from: string, to: string): ElkExtendedEdge => ({
+    id,
+    sources: [`${from}#out`],
+    targets: [`${to}#in`],
+  });
+  await (
+    await elkOf()
+  ).layout({
+    ...graphOf({ nodes: [], wires: [] }),
+    children: ['a', 'b', 'c', 'd', 'e', 'f'].map(block),
+    edges: [
+      line('1', 'a', 'b'),
+      line('2', 'b', 'c'),
+      line('3', 'c', 'd'),
+      { id: '4', sources: ['c#out2'], targets: ['e#in'] },
+      line('5', 'e', 'b'),
+      line('6', 'd', 'f'),
+    ],
+  });
+}
+
 /** Every block's place by the layered layout, in cells. */
 export async function autoLayout(dr: Drawing): Promise<Places> {
   if (!dr.nodes.length) return new Map();

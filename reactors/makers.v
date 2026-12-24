@@ -35,9 +35,16 @@ fn format_2(s flowsheet.Section) ! {
 	}
 }
 
-// reactions_of is the file's reactions, which a reactor needs.
-fn reactions_of(s flowsheet.Section) !kinetics.Kinetics {
+// reactions_of is the file's reactions, which a reactor needs: none yet in
+// a file that has none, for a reactor that may be unfinished, its key for
+// them noted.
+fn reactions_of(s flowsheet.Section, key string) !kinetics.Kinetics {
 	return s.context.kinetics or {
+		if s.lack(key, 'the file has no reactions yet: add one for it to run') {
+			return kinetics.Kinetics{
+				species: s.context.species
+			}
+		}
 		return s.fail('type', "a reactor of this type needs the file's reactions, and it has none",
 			[])
 	}
@@ -50,7 +57,8 @@ fn named_reactions(mut s flowsheet.Section, k kinetics.Kinetics, keep ?[]int) ![
 	if !s.has('reactions') {
 		all := []int{len: names.len, init: index}
 		out := if allowed := keep { all.filter(it in allowed) } else { all }
-		if out.len == 0 {
+		if out.len == 0
+			&& !s.lack('reactions', "none of the file's reactions can run here: it needs one with a rate") {
 			return s.fail('', "none of the file's reactions can run here: name them with reactions",
 				[])
 		}
@@ -67,10 +75,21 @@ fn named_reactions(mut s flowsheet.Section, k kinetics.Kinetics, keep ?[]int) ![
 		}
 		out << i
 	}
-	if out.len == 0 {
+	if out.len == 0 && !s.lack('reactions', 'it runs no reaction yet: choose one') {
 		return s.fail('reactions', 'no reactions', [])
 	}
 	return out
+}
+
+// unfinished is a reactor with nothing to run yet: its name, its ports and
+// its duty's name, once the rest of its table has been read.
+fn unfinished(s flowsheet.Section, h Heat) flowsheet.Unit {
+	return flowsheet.Unfinished{
+		name:    s.name
+		inlets:  ['in']
+		outlets: ['out']
+		energy:  energy_names(h.thermal)
+	}
 }
 
 // Heat is a reactor's thermal mode, as its table gives it.
@@ -101,7 +120,7 @@ fn heat(mut s flowsheet.Section) !Heat {
 		}
 	}
 	if s.has('adiabatic') {
-		if !s.boolean('adiabatic')! {
+		if !s.boolean('adiabatic')! && !s.lacks_key('adiabatic') {
 			return s.fail('adiabatic', "leave adiabatic out for a reactor at its inlet's T", [])
 		}
 		return Heat{
@@ -149,28 +168,34 @@ fn make_gibbs(mut s flowsheet.Section) !flowsheet.Unit {
 
 fn make_equilibrium(mut s flowsheet.Section) !flowsheet.Unit {
 	format_2(s)!
-	k := reactions_of(s)!
+	k := reactions_of(s, 'reactions')!
 	which := named_reactions(mut s, k, none)!
 	h := heat(mut s)!
+	dp := drop(mut s)!
+	if which.len == 0 {
+		return unfinished(s, h)
+	}
 	return new_equilibrium_reactor(s.name,
 		species:   k.species
 		reactions: which.map(k.reactions[it])
 		thermal:   h.thermal
 		t:         h.t
 		duty:      h.duty
-		drop:      drop(mut s)!
+		drop:      dp
 	)!
 }
 
 fn make_conversion(mut s flowsheet.Section) !flowsheet.Unit {
 	format_2(s)!
-	k := reactions_of(s)!
+	k := reactions_of(s, 'conversions')!
 	names := k.reactions.map(it.name)
 	mut steps := []Conversion{}
+	mut listed := 0
 	for mut t in s.tables('conversions')! {
+		listed++
 		name := t.word('reaction', names)!
 		i := names.index(name)
-		if i < 0 {
+		if i < 0 && !t.lacks_key('reaction') {
 			return t.fail('reaction', 'no reaction ${name}', quantity.closest(name, names))
 		}
 		// A number, a fraction such as "27.4 %", or an expression in T such
@@ -181,22 +206,35 @@ fn make_conversion(mut s flowsheet.Section) !flowsheet.Unit {
 				[])
 		}
 		fixed := e.nodes.all(it.kind !in [.var, .member, .def])
+		species := t.species('key')!
+		// A step still short of something isn't run: the rest are.
+		if t.lacks_any() {
+			t.finish()!
+			continue
+		}
 		steps << Conversion{
 			reaction:   k.reactions[i]
-			key:        species_index(k.species, t, 'key', t.species('key')!)!
+			key:        species_index(k.species, t, 'key', species)!
 			conversion: if fixed { e.eval(&k.defs, []f64{len: k.ctx.slots()}) } else { 0 }
 			expression: if fixed { none } else { e }
 		}
 		t.finish()!
 	}
 	h := heat(mut s)!
+	dp := drop(mut s)!
+	if listed == 0 {
+		s.lack('conversions', 'it runs no reaction yet: choose one')
+	}
+	if steps.len == 0 && s.lacks_any() {
+		return unfinished(s, h)
+	}
 	return new_conversion_reactor(s.name,
 		species: k.species
 		steps:   steps
 		thermal: h.thermal
 		t:       h.t
 		duty:    h.duty
-		drop:    drop(mut s)!
+		drop:    dp
 		ctx:     k.ctx
 		defs:    k.defs
 	)!
@@ -204,33 +242,55 @@ fn make_conversion(mut s flowsheet.Section) !flowsheet.Unit {
 
 fn make_cstr(mut s flowsheet.Section) !flowsheet.Unit {
 	format_2(s)!
-	k := reactions_of(s)!
+	k := reactions_of(s, 'reactions')!
 	which := named_reactions(mut s, k, k.rated)!
 	h := heat(mut s)!
+	size := s.measure('volume', volume, "a reactor's volume")!
+	loading := if s.has('catalyst_loading') {
+		s.measure('catalyst_loading', density, "a catalyst's loading")!
+	} else {
+		0.0
+	}
+	dp := drop(mut s)!
+	if which.len == 0 {
+		return unfinished(s, h)
+	}
 	return new_cstr(s.name,
 		k:         k
 		reactions: which
-		volume:    s.measure('volume', volume, "a reactor's volume")!
-		loading:   if s.has('catalyst_loading') {
-			s.measure('catalyst_loading', density, "a catalyst's loading")!
-		} else {
-			0.0
-		}
+		volume:    size
+		loading:   loading
 		thermal:   h.thermal
 		t:         h.t
 		duty:      h.duty
-		drop:      drop(mut s)!
+		drop:      dp
 	)!
+}
+
+// packed is whether a bed has what Ergun's equation needs of it, of the
+// keys its table gives, noting each it lacks where the reactor may be
+// unfinished. Where it may not, new_pfr refuses it.
+fn packed(s flowsheet.Section, given []string) bool {
+	mut whole := true
+	for key in ['void_fraction', 'particle_diameter'] {
+		if key !in given
+			&& s.lack('catalyst.${key}', "${key} is missing, which Ergun's pressure drop needs") {
+			whole = false
+		}
+	}
+	return whole
 }
 
 fn make_pfr(mut s flowsheet.Section) !flowsheet.Unit {
 	format_2(s)!
-	k := reactions_of(s)!
+	k := reactions_of(s, 'reactions')!
 	which := named_reactions(mut s, k, k.rated)!
 	h := heat(mut s)!
 	mut cat := Catalyst{}
+	mut of_bed := []string{}
 	if s.has('catalyst') {
 		mut c := s.child('catalyst')!
+		of_bed = ['void_fraction', 'particle_diameter'].filter(c.has(it))
 		cat = Catalyst{
 			loading:  c.measure('loading', density, "a catalyst's loading")!
 			void:     if c.has('void_fraction') { c.fraction('void_fraction')! } else { 0.0 }
@@ -247,11 +307,14 @@ fn make_pfr(mut s flowsheet.Section) !flowsheet.Unit {
 	mut visc := ?Viscosity(none)
 	if s.has('pressure_drop') {
 		if s.text('pressure_drop')! == 'ergun' {
-			if !s.has('length') {
+			long := s.has('length')
+			if !long && !s.lack('length', "length is missing, which Ergun's pressure drop needs") {
 				return s.fail('pressure_drop', "Ergun's pressure drop needs the reactor's length",
 					[])
 			}
-			mode = .ergun
+			// The bed's packing, which only Ergun's equation needs.
+			bed := packed(s, of_bed)
+			mode = if long && bed { PressureDrop.ergun } else { .no_drop }
 			visc = components.wilke(s.context.records) or { return s.fail('pressure_drop', err.msg(), []) }
 		} else {
 			mode = .given
@@ -272,15 +335,17 @@ fn make_pfr(mut s flowsheet.Section) !flowsheet.Unit {
 	} else {
 		Integrator.rodas4
 	}
+	size := s.measure('volume', volume, "a reactor's volume")!
+	long := if s.has('length') { s.measure('length', length, "a reactor's length")! } else { 0.0 }
+	rtol := if s.has('rtol') { s.number('rtol')! } else { 1e-8 }
+	if which.len == 0 || s.lacks_key('rtol') {
+		return unfinished(s, h)
+	}
 	return new_pfr(s.name,
 		k:             k
 		reactions:     which
-		volume:        s.measure('volume', volume, "a reactor's volume")!
-		length:        if s.has('length') {
-			s.measure('length', length, "a reactor's length")!
-		} else {
-			0.0
-		}
+		volume:        size
+		length:        long
 		catalyst:      cat
 		thermal:       h.thermal
 		t:             h.t
@@ -289,6 +354,6 @@ fn make_pfr(mut s flowsheet.Section) !flowsheet.Unit {
 		pressure_drop: given
 		viscosity:     visc
 		integrator:    integrator
-		rtol:          if s.has('rtol') { s.number('rtol')! } else { 1e-8 }
+		rtol:          rtol
 	)!
 }

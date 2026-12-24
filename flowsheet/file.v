@@ -275,7 +275,16 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 	settings := read_solver(mut solver)!
 
 	mut sheet := Flowsheet{}
-	mut feeds := top.child('feed')!
+	// From format 9 (M14) a flowsheet may have no feed and no unit yet, as a
+	// new one has: it loads with no plan, and only a solve refuses it.
+	mut feeds := if given >= 9 && !top.has('feed') {
+		Section{
+			path: 'feed'
+			text: text
+		}
+	} else {
+		top.child('feed')!
+	}
 	for name in feeds.table.keys() {
 		mut s := feeds.child(name)!
 		s.components = component_names
@@ -297,7 +306,14 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 	for kind, maker in params.makers {
 		makers[kind] = maker
 	}
-	mut units := top.child('unit')!
+	mut units := if given >= 9 && !top.has('unit') {
+		Section{
+			path: 'unit'
+			text: text
+		}
+	} else {
+		top.child('unit')!
+	}
 	mut types := []string{}
 	for name in units.table.keys() {
 		mut s := units.child(name)!
@@ -307,16 +323,19 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 	}
 	// A feed is read in the model of the unit that takes it, and a tear's
 	// estimate in that of the unit that makes it (D16): read again where
-	// that's a model of its own.
-	for k, f in sheet.feeds {
-		if fl2 := sheet.taker_fluid(f.name) {
-			mut s := feeds.child(f.name)!
-			s.components = component_names
-			sheet.feeds[k] = Feed{f.name, read_stream(mut s, fl2, sheet.taker_model(f.name),
-				cache) or { return s.located(err) }}
+	// that's a model of its own, of which there are none without [model.NAME]
+	// (each feed's taker was a search of every unit: M14 step 17).
+	if named.len > 0 {
+		for k, f in sheet.feeds {
+			if fl2 := sheet.taker_fluid(f.name) {
+				mut s := feeds.child(f.name)!
+				s.components = component_names
+				sheet.feeds[k] = Feed{f.name, read_stream(mut s, fl2, sheet.taker_model(f.name),
+					cache) or { return s.located(err) }}
+			}
 		}
 	}
-	if top.has('estimate') {
+	if top.has('estimate') && named.len > 0 {
 		mut es := top.child('estimate')!
 		for name, _ in estimates {
 			if fl2 := sheet.maker_fluid(name) {
@@ -394,22 +413,42 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 	}
 	top.finish()!
 
+	// A flowsheet with an open port loads, its streams checked, with no plan:
+	// its solves are refused at the port (M14, the owner's notes of
+	// 2026-12-23), and the service says so at each. One with no unit yet
+	// loads with no plan too, a new flowsheet's start.
+	if sheet.units.len == 0 {
+		return loaded
+	}
+	// So does one with a feed no unit takes yet (after step 18), from format 9.
+	// And one with a unit that lacks a setting (the owner's review).
+	if sheet.open_ports().len > 0 || sheet.unfinished()
+		|| (given >= 9 && sheet.untaken_feeds().len > 0) {
+		sheet.graph() or { return located_plan(err, mut units, mut top) }
+		return loaded
+	}
 	mut torn := solve_params.tears.clone()
 	torn << estimates.keys()
 	plan := sheet.plan(tears: torn, links: loaded.links()!) or {
-		if err is FlowsheetError && err.unit != '' {
-			mut s := units.child(err.unit)!
-			return s.located(err)
-		}
-		if err is FlowsheetError && err.key.starts_with('spec.') {
-			return err
-		}
-		return top.located(err)
+		return located_plan(err, mut units, mut top)
 	}
 	return Loaded{
 		...loaded
 		plan: plan
 	}
+}
+
+// located_plan places a failure of the plan, or of the streams' checks: at
+// its unit's table, a spec's own, or the file's.
+fn located_plan(err IError, mut units Section, mut top Section) IError {
+	if err is FlowsheetError && err.unit != '' {
+		mut s := units.child(err.unit) or { return err }
+		return s.located(err)
+	}
+	if err is FlowsheetError && err.key.starts_with('spec.') {
+		return err
+	}
+	return top.located(err)
 }
 
 // check_text refuses what would bring V's parser down, which nothing can catch:
@@ -1297,7 +1336,8 @@ fn read_flows(mut s Section, fl thermo.Fluid) ![]f64 {
 // read_unit builds one unit and adds it to the flowsheet, on its model,
 // and returns its type.
 fn read_unit(mut s Section, name string, makers map[string]Maker, models []NamedModel, mut sheet Flowsheet) !string {
-	u, kind, ports, model := make_unit(mut s, name, makers)!
+	made := make_unit(mut s, name, makers)!
+	model := made.model
 	mut fluid := ?thermo.Fluid(none)
 	if model != '' {
 		found := models.filter(it.name == model)
@@ -1312,19 +1352,30 @@ fn read_unit(mut s Section, name string, makers map[string]Maker, models []Named
 		}
 		fluid = found[0].fluid
 	}
-	sheet.add_unit(u, ports) or { return s.located(err) }
+	sheet.add_unit(made.unit, made.ports) or { return s.located(err) }
 	last := sheet.units.len - 1
 	sheet.units[last] = Placed{
 		...sheet.units[last]
 		model: model
 		fluid: fluid
+		lacks: made.lacks
 	}
-	return kind
+	return made.kind
 }
 
-// make_unit builds a unit from its table by its type's maker: the unit, its
-// type, the stream on each port, and its model's name, '' for [model]'s.
-fn make_unit(mut s Section, name string, makers map[string]Maker) !(Unit, string, map[string]string, string) {
+// Made is a unit as its table gives it: its type, the stream on each port,
+// its model's name, '' for [model]'s, and what it still lacks (lacks.v).
+struct Made {
+	unit  Unit
+	kind  string
+	ports map[string]string
+	model string
+	lacks []Lack
+}
+
+// make_unit builds a unit from its table by its type's maker. From format 9
+// it may lack settings.
+fn make_unit(mut s Section, name string, makers map[string]Maker) !Made {
 	kind := s.text('type')!
 	s.mark('type', .choice)
 	maker := makers[kind] or {
@@ -1340,10 +1391,13 @@ fn make_unit(mut s Section, name string, makers map[string]Maker) !(Unit, string
 	} else {
 		''
 	}
+	s.lacks = &Lacks{
+		off: s.context.format < 9
+	}
 	u := maker(mut s) or { return s.located(err) }
 	ports := s.ports(u)!
 	s.finish()!
-	return u, kind, ports, model
+	return Made{u, kind, ports, model, s.lacks.list}
 }
 
 // starts_at is whether text has pat at i, compared in place: a V string

@@ -533,7 +533,7 @@ fn test_every_kind_of_edit_on_every_golden_flowsheet() {
 		}
 		kinds += 2
 		// Add a feed with a unit to take it (a feed alone goes to no inlet,
-		// refused), and take both out.
+		// refused before format 9), and take both out.
 		first := base.names[0]
 		// (Not `x := f() or { stmt; value }`: V 0.5.2 makes C that doesn't build.)
 		if _ := step(mut s, mut d, '[{"op":"add","table":["feed","extra"],"values":{"T":"300 K","P":"2 bar","flow":"1 mol/s","mole_fractions":{${str_json(first)}:1}}},{"op":"add","table":["unit","warmer"],"values":{"type":"heater","in":"extra","out":"warm extra","outlet_T":"310 K"}}]') {
@@ -610,7 +610,7 @@ fn test_every_kind_of_edit_on_every_golden_flowsheet() {
 		'decanter.toml: kij':                    "kij_overrides is an equation of state's"
 		'lkp_gas.toml: kij':                     "a cubic's, and LKP has none"
 		'methanol.toml: set':                    'no unit quantity'
-		'methanol.toml: remove compound':        "needs the file's reactions, and it has none"
+		'methanol.toml: remove compound':        'no reaction synthesis'
 		'methanol_column.toml: remove compound': 'feed.water.mole_fractions is water alone'
 		'mhv2_nrtl.toml: add compound':          "nrtl.ipd doesn't list Acetone with Nitrogen"
 		'mhv2_nrtl.toml: kij':                   'in place of kᵢⱼ'
@@ -979,4 +979,158 @@ fn arrays_concat(a []string, b []string) []string {
 	mut out := a.clone()
 	out << b
 	return out
+}
+
+// Open ports (M14, the owner's notes of 2026-12-23): a unit added with
+// none of its ports joined is taken, the file still loading; the diagram's
+// flowsheet gives each open port's stream as "", none of them a product;
+// two connects join an open outlet to an open inlet by a new stream; a
+// connect to "" opens a port; and an edit that would leave a stream from
+// nowhere is still refused (D5).
+fn test_a_new_flowsheet_is_drawn_and_takes_a_unit() {
+	// The application's new flowsheet (`ui/src/lib/documents.ts`), its
+	// first component added: clean, drawn empty, and a heater dropped on it
+	// is added with its ports open.
+	mut s, _ := session()
+	start := '# A new flowsheet: its components and model first, then its units.\nformat = 9\n\n[components]\nnames = ["methane"]\n\n[model]\nequation = "PR"\n'
+	mut d := open_doc(mut s, 'new.toml', start)
+	st := s.state(d.uri) or { panic('no state') }
+	assert st.checked.clean
+	assert st.checked.diagnostics.map(it.message) == ['there is no unit yet: add one to solve']
+	params := json2.decode[json2.Any]('{"textDocument":{"uri":${str_json(d.uri)}}}')!
+	got := json2.decode[json2.Any](s.flowsheet_request(params)!)!.as_map()
+	assert got['units']!.as_array().len == 0
+	assert got['feeds']!.as_array().len == 0
+	assert got['products']!.as_array().len == 0
+	step(mut s, mut d, '[{"op":"add","table":["unit","heater1"],"values":{"type":"heater","in":"","out":"","duty":"0 W"}},{"op":"move","unit":"heater1","at":[4,4]}]')!
+	assert d.text.starts_with(start)
+	assert d.text.contains('[unit.heater1]\ntype = "heater"\nin = ""\nout = ""\nduty = "0 W"\n')
+	l := load(d.text)!
+	assert l.sheet.open_ports().map('${it.unit}.${it.port}') == ['heater1.in', 'heater1.out']
+	again := json2.decode[json2.Any](s.flowsheet_request(params)!)!.as_map()
+	assert again['units']!.as_array().len == 1
+	// With no component yet it isn't loaded, and says why at the list.
+	e := open_doc(mut s, 'none.toml', start.replace('["methane"]', '[]'))
+	none_ := s.state(e.uri) or { panic('no state') }
+	assert !none_.checked.clean
+	assert none_.checked.diagnostics.any(it.message.contains('needs at least one component'))
+	// The drawing says so in place of the units.
+	nothing := json2.decode[json2.Any](s.flowsheet_request(json2.decode[json2.Any]('{"textDocument":{"uri":${str_json(e.uri)}}}')!)!)!.as_map()
+	assert nothing['units']! is json2.Null
+	assert nothing['why']!.str() == 'the file has not loaded yet: a flowsheet needs at least one component', nothing['why']!.str()
+}
+
+fn test_a_feed_from_the_palette_is_placed_then_joined() {
+	// As the palette puts a feed (after M14 step 18): its table with the
+	// state the form was given and its end's place, one edit; it loads,
+	// marked at its name until a unit takes it, and a connect joins it.
+	mut s, _ := session()
+	start := 'format = 9\n\n[components]\nnames = ["methane"]\n\n[model]\nequation = "PR"\n\n[unit.heater1]\ntype = "heater"\nin = ""\nout = ""\nduty = "0 W"\n'
+	mut d := open_doc(mut s, 'feed.toml', start)
+	step(mut s, mut d, '[{"op":"add","table":["feed","feed1"],"values":{"T":"300 K","P":"1 bar","flow":"10 mol/s","mole_fractions":{"methane":1}}},{"op":"move","stream":"feed1","at":[2,6]}]')!
+	assert d.text.contains('[feed.feed1]\nT = "300 K"\nP = "1 bar"\nflow = "10 mol/s"\nmole_fractions = { methane = 1 }\n')
+	assert d.text.contains('[diagram.stream.feed1]\nat = [2, 6]\n')
+	st := s.state(d.uri) or { panic('no state') }
+	assert st.checked.clean
+	mark := st.checked.diagnostics.filter(it.message.starts_with('feed feed1 goes to no inlet'))
+	assert mark.len == 1
+	assert d.text[mark[0].start..mark[0].end] == 'feed1'
+	assert d.text[mark[0].start - 6..mark[0].end] == '[feed.feed1'
+	params := json2.decode[json2.Any]('{"textDocument":{"uri":${str_json(d.uri)}}}')!
+	got := json2.decode[json2.Any](s.flowsheet_request(params)!)!.as_map()
+	assert got['feeds']!.as_array().map(it.str()) == ['feed1']
+	// Its tag dragged to the heater's open inlet: one connect.
+	step(mut s, mut d, '[{"op":"connect","unit":"heater1","port":"in","stream":"feed1"}]')!
+	assert d.text.contains('in = "feed1"')
+	after := s.state(d.uri) or { panic('no state') }
+	assert !after.checked.diagnostics.any(it.message.contains('goes to no inlet'))
+	assert load(d.text)!.sheet.untaken_feeds().len == 0
+}
+
+fn test_open_ports_are_added_drawn_joined_and_opened() {
+	mut s, _ := session()
+	mut d := open_doc(mut s, 'reference.toml', file('reference.toml'))
+	// A heater from the palette, dropped off every stream: format 1 has no
+	// open port, and the move takes the file to format 9 in the same edit.
+	step(mut s, mut d, '[{"op":"add","table":["unit","heater1"],"values":{"type":"heater","in":"","out":"","duty":"0 W"}},{"op":"move","unit":"heater1","at":[30,4]}]')!
+	assert d.text.contains('format = 9')
+	assert d.text.contains('[unit.heater1]\ntype = "heater"\nin = ""\nout = ""\nduty = "0 W"\n')
+	mut l := load(d.text)!
+	assert l.sheet.open_ports().map('${it.unit}.${it.port}') == ['heater1.in', 'heater1.out']
+	params := json2.decode[json2.Any]('{"textDocument":{"uri":${str_json(d.uri)}}}')!
+	got := json2.decode[json2.Any](s.flowsheet_request(params)!)!.as_map()
+	heater := got['units']!.as_array().map(it.as_map()).filter(it['name']!.str() == 'heater1')[0]
+	assert heater['ports']!.as_array().map(it.as_map()['stream']!.str()) == ['', '']
+	assert '' !in got['products']!.as_array().map(it.str())
+	// Its outlet joined to the mixer's recycle, opened first: a new stream,
+	// one edit of two connects.
+	step(mut s, mut d, '[{"op":"connect","unit":"mixer","port":"in","index":1,"stream":""}]')!
+	assert d.text.contains('in = ["feed", ""]')
+	l = load(d.text)!
+	assert l.sheet.open_ports().map('${it.unit}.${it.port}') == ['mixer.in2', 'heater1.in',
+		'heater1.out']
+	step(mut s, mut d, '[{"op":"connect","unit":"heater1","port":"out","stream":"warm"},{"op":"connect","unit":"mixer","port":"in","index":1,"stream":"warm"}]')!
+	l = load(d.text)!
+	assert l.sheet.open_ports().map('${it.unit}.${it.port}') == ['heater1.in']
+	// The pump's outlet, recycle, now goes nowhere: a product.
+	again := json2.decode[json2.Any](s.flowsheet_request(params)!)!.as_map()
+	assert 'recycle' in again['products']!.as_array().map(it.str())
+	// Opening the valve's outlet would leave the second drum's inlet from
+	// nowhere: refused, the text unchanged.
+	if _ := s.edit(d.uri, ops('[{"op":"connect","unit":"valve","port":"out","stream":""}]')) {
+		assert false, 'a stream from nowhere was made'
+	} else {
+		assert err.msg().contains('let down'), err.msg()
+	}
+	// Removed with the connect that bridges it, as the diagram's delete
+	// sends it: the mixer takes the heater's inlet, an open port.
+	step(mut s, mut d, '[{"op":"remove","key":["unit","heater1"]},{"op":"connect","unit":"mixer","port":"in","index":1,"stream":""}]')!
+	assert !d.text.contains('heater1')
+	l = load(d.text)!
+	assert l.sheet.open_ports().map('${it.unit}.${it.port}') == ['mixer.in2']
+	// An open outlet with every inlet joined is no product: tail takes the
+	// second drum's product, and its own outlet is open.
+	mut e := open_doc(mut s, 'tail.toml', file('reference.toml').replace('format = 1', 'format = 9') +
+		'\n[unit.tail]\ntype = "heater"\nin = "product"\nout = ""\nduty = "0 W"\n\n[unit.spare]\ntype = "heater"\nin = ""\nout = ""\nduty = "0 W"\n\n[diagram.stream.feed]\nat = [2, 10]\n\n[diagram.stream.gas]\nbends = [[5, 10]]\n')
+	// A unit removed with its outlet open takes no other stream's drawing.
+	step(mut s, mut e, '[{"op":"remove","key":["unit","spare"]}]')!
+	assert !e.text.contains('spare')
+	assert e.text.contains('[diagram.stream.feed]\nat = [2, 10]\n')
+	assert e.text.contains('[diagram.stream.gas]\nbends = [[5, 10]]\n')
+	// Spare gone, no inlet is open: tail's open outlet is still no product.
+	tail := json2.decode[json2.Any](s.flowsheet_request(json2.decode[json2.Any]('{"textDocument":{"uri":${str_json(e.uri)}}}')!)!)!.as_map()['products']!.as_array().map(it.str())
+	assert '' !in tail && 'product' !in tail && 'gas' in tail, '${tail}'
+}
+
+// A column's feeds may be written in `in = [...]`: each feed's port is then
+// that list's element, as Section.bind reads it, for the diagram's connect
+// and an open port's mark alike (found by the open ports' planted
+// mistakes: the port's own key was named, which the file doesn't have).
+fn test_a_columns_feed_in_a_list_is_its_element() {
+	mut s, _ := session()
+	text := file('depropanizer.toml').replace('format = 6', 'format = 9').replace('feed = "feed"\n',
+		'in = [""]\n') + '\n[unit.pre]\ntype = "heater"\nin = "feed"\nout = ""\nduty = "0 W"\n'
+	mut d := open_doc(mut s, 'depropanizer.toml', text)
+	params := json2.decode[json2.Any]('{"textDocument":{"uri":${str_json(d.uri)}}}')!
+	got := json2.decode[json2.Any](s.flowsheet_request(params)!)!.as_map()
+	column := got['units']!.as_array().map(it.as_map()).filter(it['name']!.str() == 'column')[0]
+	feed := column['ports']!.as_array().map(it.as_map())[0]
+	assert feed['name']!.str() == 'feed'
+	assert feed['stream']!.str() == ''
+	assert feed['key']!.str() == 'in' && feed['index']!.int() == 0
+	// Its open port marked at its "" in the list.
+	st := s.state(d.uri) or { panic('no state') }
+	assert st.checked.clean
+	open := st.checked.diagnostics.filter(it.message.starts_with('port feed is open'))
+	assert open.len == 1
+	assert d.text[open[0].start..open[0].end] == '""'
+	assert d.text[open[0].start - 6..open[0].end] == 'in = [""'
+	// Joined as the diagram joins an open outlet to an open inlet: into the
+	// list, and the column's file reads the same.
+	step(mut s, mut d, '[{"op":"connect","unit":"pre","port":"out","stream":"hot"},{"op":"connect","unit":"column","port":"in","index":0,"stream":"hot"}]')!
+	assert d.text.contains('in = ["hot"]')
+	assert !d.text.contains('\nfeed = "hot"')
+	l := load(d.text)!
+	assert l.sheet.open_ports().len == 0
+	assert l.sheet.units.filter(it.unit.name == 'column')[0].inlets == ['hot']
 }

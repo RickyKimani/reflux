@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { contains, offsetAt, positionAt } from '../src/lib/lsp';
-import { baseName, pathOf, untitledUri, uriOf } from '../src/lib/uri';
+import { baseName, nameOf, pathOf, untitledUri, uriOf } from '../src/lib/uri';
 
 describe('positions', () => {
   const text = 'ab\ncdé\n\nf😀g';
@@ -47,6 +47,9 @@ describe('URIs', () => {
     expect(baseName('C:\\a\\b\\reference.toml')).toBe('reference.toml');
     expect(baseName('/a/b/c.toml')).toBe('c.toml');
     expect(untitledUri(3)).toBe('untitled:flowsheet-3.toml');
+    expect(nameOf(untitledUri(3))).toBe('flowsheet-3.toml');
+    expect(nameOf(uriOf('C:\\a b\\my plant.toml'))).toBe('my plant.toml');
+    expect(nameOf('file:///home/me/x.toml')).toBe('x.toml');
   });
   it('counts a line that is empty at the start of the text', () => {
     expect(offsetAt('\nab', { line: 1, character: 1 })).toBe(2);

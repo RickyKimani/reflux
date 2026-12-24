@@ -22,9 +22,17 @@ const named: Record<string, string> = {
 /** A character Shift makes of a key a shortcut names unshifted. */
 const shiftedOf: Record<string, string> = { '<': ',', '"': "'" };
 
+/**
+ * Ctrl + and Ctrl −, however the layout types them: + is Shift and = on some
+ * keyboards, a key of its own on others and on the number pad.
+ */
+const zoomKeys: Record<string, string> = { '+': 'Plus', '=': 'Plus', '-': 'Minus', _: 'Minus' };
+
 /** The shortcut a key press is, or '' for a modifier alone. */
 export function shortcutOf(e: KeyLike): string {
   if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return '';
+  const zoom = (e.ctrlKey || e.metaKey) && !e.altKey ? zoomKeys[e.key] : undefined;
+  if (zoom) return `Ctrl+${zoom}`;
   let k = named[e.key] ?? e.key;
   if (k.length === 1) k = k.toUpperCase();
   const mods: string[] = [];
@@ -42,6 +50,18 @@ export function shortcutOf(e: KeyLike): string {
   if (unshifted) k = unshifted;
   if (e.shiftKey && (unshifted || /[A-Z0-9]/.test(k))) mods.push('Shift');
   return [...mods, k].join('+');
+}
+
+/**
+ * Whether a shortcut is one a web view acts on itself when no command takes
+ * it: reload, which lost the unsaved text (the owner's notes of 2026-12-23),
+ * print, find, its own zoom, back and forward. The application is a program,
+ * not a page, so it never lets one through. F12 is left for development.
+ */
+export function webViewTakes(shortcut: string): boolean {
+  return /^((Ctrl\+)?(Shift\+)?(F5|F3|F7)|Ctrl\+(Shift\+)?[RPFGUSO]|Ctrl\+(Plus|Minus|0)|Alt\+(Left|Right)|(Shift\+)?Browser.+)$/.test(
+    shortcut,
+  );
 }
 
 /** Whether a shortcut is one a text field types or edits with itself. */
