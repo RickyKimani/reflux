@@ -217,6 +217,13 @@ Items marked "the owner's" wait for his decision.
 - **A column's flow specification cuts off its unit** (the worked examples,
   2026-12-24): "kmol/h" shows as "kmol/l" in `SpecsPart.svelte`'s row, its
   list too narrow beside the ×. Cosmetic, but it reads as another unit.
+- **A shortcut column's design is easy to misread** (the worked examples,
+  2026-12-24): its `Stages` leaves out a total condenser, which the column's
+  form counts, while its `Feed stage` counts it, and nothing on the screen
+  says so; the feed's stage shows as "13.000"; the relative volatilities
+  behind it (`shortcut.alpha` in the report) aren't in the window; its form
+  has two fields called "Of it, to the distillate"; and its refusal speaks of
+  R/R_min where the form says "Reflux over the least".
 - **A new flowsheet of water alone starts on Peng–Robinson** (the worked
   examples, 2026-12-24): the application could suggest IAPWS-95 there.
 - **The router's jog at an inlet** (M14 step 13): a line sometimes steps
