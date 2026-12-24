@@ -3,7 +3,7 @@
 //   - Windows: Playwright over WebView2's debugging port (step 0's way);
 //   - Linux: WebDriver through tauri-driver, which drives WebKitGTK by
 //     WebKitWebDriver (`cargo install tauri-driver`, and Ubuntu's
-//     webkit2gtk-driver), spoken here over HTTP, so no client library.
+//     webkitgtk-webdriver), spoken here over HTTP, so no client library.
 // REFLUX_APP_EXE names the application, by default the debug build
 // (`pnpm tauri build --debug --no-bundle`). A debug build loads its page from
 // tauri.conf.json's devUrl, Vite on port 1420: started here if nothing
@@ -94,7 +94,10 @@ export async function stopServing(): Promise<void> {
 
 const keys = { F5: { code: '\uE035' }, 'Control+E': { mod: '\uE009', code: 'e' } };
 
-/** Windows: Playwright over WebView2's debugging port. */
+/**
+ * Windows: Playwright over WebView2's debugging port. An elevated WebView2
+ * takes no flags from the environment, only from a policy: ci.yml's runner.
+ */
 async function webview2(): Promise<Driver> {
   const port = 9333;
   const { chromium } = await import('playwright-core');
@@ -118,11 +121,21 @@ async function webview2(): Promise<Driver> {
       await wait(100);
     }
   }
-  assert.ok(browser, 'the application opened its debugging port');
+  if (!browser) {
+    // Left running, it would keep this test's process from ever ending.
+    const ended = app.exitCode;
+    app.kill();
+    assert.fail(
+      `the application ${ended === null ? 'ran, but' : `ended (${ended}) and`} never opened its debugging port`,
+    );
+  }
   const b = browser;
   for (let i = 0; i < 300 && (b.contexts()[0]?.pages().length ?? 0) === 0; i++) await wait(100);
   const page = b.contexts()[0]?.pages()[0];
-  assert.ok(page, 'the window');
+  if (!page) {
+    app.kill();
+    assert.fail('the application opened no window');
+  }
   return {
     evaluate: <T>(expression: string) => page.evaluate(expression) as Promise<T>,
     press: (key) => page.keyboard.press(key),
@@ -169,11 +182,17 @@ async function webkit(): Promise<Driver> {
       });
     } catch (e) {
       // Not listening yet: tauri-driver starts in a moment.
-      if (!String(e).includes('fetch failed')) throw e;
+      if (!String(e).includes('fetch failed')) {
+        driver.kill();
+        throw e;
+      }
       await wait(100);
     }
   }
-  assert.ok(session, 'tauri-driver made a session');
+  if (!session) {
+    driver.kill();
+    assert.fail('tauri-driver made no session');
+  }
   const at = `/session/${session.sessionId}`;
   return {
     // W3C's Execute Script awaits a promise the script returns.

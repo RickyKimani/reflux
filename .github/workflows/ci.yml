@@ -230,6 +230,12 @@ jobs:
           & (Join-Path $dir 'reflux.exe') solve ../testdata/flowsheets/reference.toml --json reference.json
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Remove-Item Env:REFLUX_DATA
+          # The runner is elevated, and in an elevated process WebView2 takes
+          # no flag from the environment, where e2e/driver.ts puts them: only
+          # from this policy, here for reflux's window alone.
+          $flags = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item -Force $flags | Out-Null
+          Set-ItemProperty $flags 'reflux-app.exe' '--remote-debugging-port=9333 --disable-features=CalculateNativeWinOcclusion'
           $env:REFLUX_APP_EXE = Join-Path $dir 'reflux-app.exe'
           node --test e2e/shell.test.ts
           if ($LASTEXITCODE -ne 0) { exit 1 }
@@ -239,7 +245,7 @@ jobs:
       - name: Drive the installed application (Linux)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get install -y -qq webkit2gtk-driver xvfb
+          sudo apt-get install -y -qq webkitgtk-webdriver xvfb
           cargo install tauri-driver --version 2.2.0 --locked
           sudo apt-get install -y -qq ./src-tauri/target/release/bundle/deb/*.deb
           REFLUX_APP_EXE=$(dpkg -L reflux | grep -m1 '/bin/reflux-app$') xvfb-run -a node --test e2e/shell.test.ts

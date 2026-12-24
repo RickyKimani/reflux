@@ -20,6 +20,8 @@ ui/**/*.cjs    text eol=lf
 ui/**/*.svelte text eol=lf
 ui/**/*.css    text eol=lf
 ui/**/*.html   text eol=lf
+# Cargo writes its lock in LF, and version.test.ts reads it by lines.
+ui/src-tauri/Cargo.lock text eol=lf
 
 # Vendored third-party data is kept byte for byte as its authors ship it
 # (ChemSep's files have CRLF endings), so the SHA-256 sums in each NOTICE

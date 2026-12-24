@@ -319,6 +319,12 @@ Keep this section current: update it whenever a step is committed.
       some 3,200. The full tcc check (D20) passed on 2026-12-24: 218 test
       files in 82 minutes, fmt, vet, build and smoke; `tools/python.vsh test`
       passed (260).
+    - CI on its push (`910d0a6`, run 51538737599), the package job's first:
+      browser tests and installers passed on both OSes. Fixed after it:
+      `Cargo.lock` checked out CRLF (`.gitattributes`); Ubuntu 26.04's
+      `webkitgtk-webdriver`; WebView2 taking no `WEBVIEW2_…` variable in an
+      elevated process, as GitHub's runner is (the job sets its HKLM policy
+      for `reflux-app.exe`); the shell test hanging once failed.
 - **CI's Ubuntu tcc job is too slow** (2026-12-15): on PR #16's run it was
   cancelled at the 60-minute limit with no test failing (47 minutes on the
   push run). The owner merged without rerunning it and raised the limit to

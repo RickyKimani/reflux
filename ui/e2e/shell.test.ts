@@ -53,53 +53,63 @@ after(async () => {
   await stopServing();
 });
 
-it('starts its sidecar, opens and solves a file, and survives a killed service', { skip }, async () => {
-  await until('the service', async () => (await probe((a) => a.serviceState)) === 'ready');
-  assert.equal(await probe((a) => a.shell.kind), 'tauri');
-  await d.evaluate(`window.__reflux.openPath(${JSON.stringify(reference)})`);
-  await until('the file', async () => (await probe((a) => a.docs.length)) === 1);
-  assert.match(await probe((a) => a.docs[0]?.text ?? ''), /^# M4's reference flowsheet/);
-  await d.press('F5');
-  await until('the solve', async () => (await probe((a) => a.solved?.status)) === 'solved');
-  mkdirSync(join(ui, 'e2e', 'out'), { recursive: true });
-  await d.screenshot(join(ui, 'e2e', 'out', windows ? 'shell.png' : 'shell_linux.png'));
+it(
+  'starts its sidecar, opens and solves a file, and survives a killed service',
+  { skip, timeout: 180_000 },
+  async () => {
+    await until('the service', async () => (await probe((a) => a.serviceState)) === 'ready');
+    assert.equal(await probe((a) => a.shell.kind), 'tauri');
+    await d.evaluate(`window.__reflux.openPath(${JSON.stringify(reference)})`);
+    await until('the file', async () => (await probe((a) => a.docs.length)) === 1);
+    assert.match(await probe((a) => a.docs[0]?.text ?? ''), /^# M4's reference flowsheet/);
+    await d.press('F5');
+    await until('the solve', async () => (await probe((a) => a.solved?.status)) === 'solved');
+    mkdirSync(join(ui, 'e2e', 'out'), { recursive: true });
+    await d.screenshot(join(ui, 'e2e', 'out', windows ? 'shell.png' : 'shell_linux.png'));
 
-  // The interface's zoom is the web view's own, which only a real window
-  // has: 1.25 times larger leaves the page 1.25 times fewer pixels.
-  const width = () => d.evaluate<number>('window.innerWidth');
-  const own = await width();
-  await probe((a) => a.setZoom(1.25));
-  await until('the zoom', async () => Math.abs((await width()) - own / 1.25) <= 2, 5_000);
-  await probe((a) => a.setZoom(1));
-  await until('its own size again', async () => (await width()) === own, 5_000);
+    // The interface's zoom is the web view's own, which only a real window
+    // has: 1.25 times larger leaves the page 1.25 times fewer pixels.
+    const width = () => d.evaluate<number>('window.innerWidth');
+    const own = await width();
+    await probe((a) => a.setZoom(1.25));
+    await until('the zoom', async () => Math.abs((await width()) - own / 1.25) <= 2, 5_000);
+    await probe((a) => a.setZoom(1));
+    await until('its own size again', async () => (await width()) === own, 5_000);
 
-  // Criterion 9 in the real shell: the sidecar killed mid-solve. Auto-solve
-  // off (it skips a file whose last solve took over a second, as a cold
-  // first solve can), so the solve started here is the only one and its
-  // failure stays to be read; that solve started, the service killed at its
-  // first pass and the failure read inside the page, since a round trip from
-  // here can land after the 160 ms solve has ended.
-  const auto = await probe((a) => a.settings.autoSolve);
-  await probe((a) => void (a.settings.autoSolve = false));
-  await d.evaluate(
-    `window.__reflux.edited(window.__reflux.docs[0].uri, window.__reflux.docs[0].text.replace('outlet_T = "230 K"', 'outlet_T = "250 K"'))`,
-  );
-  await until(
-    'the edit checked',
-    async () => (await probe((a) => a.run === null && a.docs[0]?.checked === a.docs[0]?.version)) === true,
-  );
-  const failure = await probe(async (a) => {
-    const tick = () => new Promise((r) => setTimeout(r, 0));
-    void a.solve();
-    while ((a.run?.passes ?? 0) < 1) await tick();
-    await a.service.kill();
-    while (a.run !== null || a.solved?.status === 'solved') await tick();
-    return a.solved?.message ?? '';
-  });
-  assert.match(failure, /^The service stopped/);
-  await until('a new service', async () => (await probe((a) => a.serviceState)) === 'ready');
-  await d.press('F5');
-  await until('the solve again', async () => (await probe((a) => a.solved?.status)) === 'solved');
-  assert.match(await probe((a) => a.docs[0]?.text ?? ''), /outlet_T = "250 K"/);
-  await d.evaluate(`void (window.__reflux.settings.autoSolve = ${auto})`);
-});
+    // Criterion 9 in the real shell: the sidecar killed mid-solve. Auto-solve
+    // off (it skips a file whose last solve took over a second, as a cold
+    // first solve can), so the solve started here is the only one and its
+    // failure stays to be read; that solve started, the service killed at its
+    // first pass and the failure read inside the page, since a round trip from
+    // here can land after the 160 ms solve has ended. On a fast machine the
+    // solve can still end first, unseen or before the kill: then again.
+    const auto = await probe((a) => a.settings.autoSolve);
+    await probe((a) => void (a.settings.autoSolve = false));
+    await d.evaluate(
+      `window.__reflux.edited(window.__reflux.docs[0].uri, window.__reflux.docs[0].text.replace('outlet_T = "230 K"', 'outlet_T = "250 K"'))`,
+    );
+    await until(
+      'the edit checked',
+      async () => (await probe((a) => a.run === null && a.docs[0]?.checked === a.docs[0]?.version)) === true,
+    );
+    let failure = '';
+    for (let i = 0; i < 20 && !failure; i++) {
+      await until('the service again', async () => (await probe((a) => a.serviceState)) === 'ready');
+      failure = await probe(async (a) => {
+        const tick = () => new Promise((r) => setTimeout(r, 0));
+        void a.solve();
+        while (a.run && a.run.passes < 1) await tick();
+        if (!a.run) return '';
+        await a.service.kill();
+        while (a.run) await tick();
+        return a.solved?.status === 'solved' ? '' : (a.solved?.message ?? 'no solve');
+      });
+    }
+    assert.match(failure, /^The service stopped/);
+    await until('a new service', async () => (await probe((a) => a.serviceState)) === 'ready');
+    await d.press('F5');
+    await until('the solve again', async () => (await probe((a) => a.solved?.status)) === 'solved');
+    assert.match(await probe((a) => a.docs[0]?.text ?? ''), /outlet_T = "250 K"/);
+    await d.evaluate(`void (window.__reflux.settings.autoSolve = ${auto})`);
+  },
+);

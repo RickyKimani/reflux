@@ -2215,7 +2215,8 @@ flowsheet; CI's `ui` job.
   on the runner and driven so, under Xvfb, through `tauri-driver`; then in
   a bare `ubuntu:26.04` container the `.deb` is installed and the AppImage
   unpacked, each one's service solving the reference flowsheet, the two
-  reports the same bytes. Not run yet: it runs at the push.
+  reports the same bytes. Its first run, at bundle E's push, is written up
+  after the designs ("CI on bundle E's push").
 - **The application on Linux** (`docs/deferred.md`, step 7):
   `e2e/driver.ts` drives the built application on either OS, Playwright
   over WebView2's port on Windows, W3C WebDriver to `tauri-driver` on
@@ -2920,6 +2921,27 @@ grid, snapping, align, distribute, flips, Lay out):
   below any count. The steps kept for Undo, 5: 4
   caught, 1 after the test undid twice.
 
+**CI on bundle E's push** (run 51538737599, 2026-12-24): the package job's
+first. On both OSes the 41 browser tests passed, against the service each
+packages, and every installer was built; Windows' installed, and its service
+solved the reference flowsheet. Three things failed, none of them the
+application's:
+
+- *Windows' ui job:* `version.test.ts` reads `Cargo.lock` by lines, and the
+  checkout gave that file CRLF. `.gitattributes` keeps it LF, as the UI's
+  sources.
+- *Linux's package job:* Ubuntu 26.04 calls WebKitGTK's driver
+  `webkitgtk-webdriver`; the old name, `webkit2gtk-driver`, installs nothing.
+- *Windows' package job:* the installed application never opened the port the
+  test drives it by. GitHub's runner is elevated, and WebView2 ignores every
+  `WEBVIEW2_…` variable in an elevated process (Microsoft's "Develop secure
+  WebView2 apps"); the machine's policy, set by the job for `reflux-app.exe`
+  alone, is honoured. The failure then left the application running, which
+  kept the test's process from ending: a failed launch closes it now, the
+  test has a limit of three minutes, and its kill mid-solve is tried again
+  where the solve ends first, which had been a loop with no end. Both
+  planted here: each fails with its reason in under 35 s.
+
 ## What the owner can give
 
 - **The design system's approval** (D8) at the end of bundle A, and his
@@ -3083,7 +3105,7 @@ same day (above).
     CI's `package` job builds the installers on both OSes, installs each
     on its runner and drives it, and installs the `.deb` and the
     AppImage in a bare `ubuntu:26.04` container: written in step 16, it
-    first runs at this branch's push.
+    first ran at this branch's push ("CI on bundle E's push", above).
 13. **It's quick: met** (step 17). On the release build, against step 0's
     targets: start to window 1.78 s (2 s), open to the diagram drawn and
     its diagnostics 276 ms (300), a keystroke's diagnostics at 1,050 units
