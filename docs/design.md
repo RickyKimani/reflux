@@ -4794,17 +4794,27 @@ sidecar with `serve` alone.
 copy of the file, the old or the new. The bytes go to a new file beside it,
 `NAME.saving-KEY`, which is then renamed over it, one step on either
 system; a rename Windows refuses, since another program has the file open,
-is tried again after 10, 30, 100 and 300 ms. The new file isn't put in the old one's place where that would lose
-something of it: a link, a second name, or a mode or owner the new one
-hasn't. There, and where the rename is refused to the end, the file is
-written in place while the new one is kept beside it, so at every moment
-one of the two is whole. The exception is a folder that takes no new file:
-there the old one is written in place, with nothing beside it. A read-only
-file is refused first, and a disk too full for the new
-file leaves the old one alone. The module works over an interface of six
-file operations: Tauri's plugin's in `shell.ts`, Node's in
-`tools/files.ts` for the bridge, so the browser tests save by it too. It
-can't flush to the disk (`docs/deferred.md`).
+is tried again after 10, 30, 100 and 300 ms. The new file isn't put in the
+old one's place where that would lose something of it: a link, a second
+name, a mode or owner the new one hasn't, or on Windows permissions,
+encryption or compression it can't be given. There, and where the rename is
+refused to the end, the file is written in place while the new one is kept
+beside it, so at every moment one of the two is whole. The exception is a
+folder that takes no new file: there the old one is written in place, with
+nothing beside it. A read-only file is refused first, and a disk too full for
+the new file, or failing, leaves the old one alone.
+
+A power cut is held to the same. Written bytes stay for some seconds in the
+system's memory, and a new name can reach the disk before the bytes it names,
+so the new file is flushed before the old one is renamed over or emptied, and
+a file written in place before its spare copy is removed. The flush, and
+Windows' permissions copied to the new file and read back, are the
+application's own Rust (`ui/src-tauri/disk`, D2 as amended); Windows'
+`ReplaceFileW` keeps permissions but leaves moments with no file under the
+name. The other operations are Tauri's plugin's in `shell.ts`, and all are
+Node's in `tools/files.ts` for the bridge (which copies no permissions), so
+the browser tests save by the same module. The application's saves go one
+after another, so that the last asked for is the last on the disk.
 
 **Packaging** (D16, step 16). The sidecar is reflux built by gcc `-prod`
 (`ui/tools/sidecar.mjs`), named for Tauri by the host's target triple.

@@ -2279,11 +2279,19 @@ dependencies = [
 name = "reflux-app"
 version = "0.11.0"
 dependencies = [
+ "reflux-disk",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
  "tauri-plugin-fs",
  "tauri-plugin-shell",
+]
+
+[[package]]
+name = "reflux-disk"
+version = "0.0.0"
+dependencies = [
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

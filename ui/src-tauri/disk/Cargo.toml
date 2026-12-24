@@ -1,0 +1,11 @@
+[package]
+name = "reflux-disk"
+version = "0.0.0"
+description = "What a save needs of the system and Tauri's file plugin doesn't have (M14's D2); apart, so its tests build without Tauri"
+license = "MIT"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem"] }

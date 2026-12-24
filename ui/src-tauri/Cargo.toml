@@ -20,6 +20,9 @@ tauri = { version = "2", features = [] }
 tauri-plugin-shell = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
+reflux-disk = { path = "disk" }
+
+[workspace]
 
 [profile.release]
 codegen-units = 1

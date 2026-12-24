@@ -584,6 +584,12 @@ export class App {
     this.title();
   }
 
+  /**
+   * The saves asked for, one after another. Each waits for the disk, and two
+   * at once could end the other way round, the older text on the disk.
+   */
+  private saves: Promise<unknown> = Promise.resolve();
+
   async saveDoc(d: Doc | undefined = this.current, as = false): Promise<boolean> {
     if (!d) return false;
     let path = d.path;
@@ -592,15 +598,20 @@ export class App {
       if (!path) return false;
     }
     const text = d.text;
+    const to = path;
+    const written = this.saves.then(async () => {
+      await this.shell.writeText(to, text);
+      d.saved = text;
+      d.modified = await this.shell.modified(to);
+      d.outside = null;
+    });
+    this.saves = written.catch(() => {});
     try {
-      await this.shell.writeText(path, text);
+      await written;
     } catch (e) {
       this.note('error', `${path} can't be written: ${e instanceof Error ? e.message : String(e)}`);
       return false;
     }
-    d.saved = text;
-    d.modified = await this.shell.modified(path);
-    d.outside = null;
     if (d.path === null || !samePath(d.path, path, windows)) {
       // Under another name: the service closes the old URI and opens the new.
       const old = d.uri;
@@ -681,6 +692,8 @@ export class App {
   async checkOutside(): Promise<void> {
     for (const d of [...this.docs]) {
       if (d.path === null) continue;
+      // A save of our own isn't a change outside.
+      await this.saves;
       const m = await this.shell.modified(d.path);
       const j = judge(d, m);
       if (j === 'reload') await this.reload(d);

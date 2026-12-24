@@ -74,6 +74,7 @@ async function tauriShell(): Promise<Shell> {
   const { getCurrentWebview } = await import('@tauri-apps/api/webview');
   const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow');
   const { resolveResource } = await import('@tauri-apps/api/path');
+  const { invoke } = await import('@tauri-apps/api/core');
   const win = getCurrentWindow();
   const filters = [{ name: 'reflux flowsheet', extensions: ['toml'] }];
   const files: Files = {
@@ -91,6 +92,9 @@ async function tauriShell(): Promise<Shell> {
     writable: async (path) => (await fs.open(path, { write: true })).close(),
     create: (path, bytes) => fs.writeFile(path, bytes, { createNew: true }),
     write: (path, bytes) => fs.writeFile(path, bytes),
+    // reflux's own, src-tauri/disk.
+    flush: (path) => invoke('flush', { path }),
+    liken: (spare, path) => invoke('liken', { new: spare, old: path }),
     rename: (from, to) => fs.rename(from, to),
     remove: (path) => fs.remove(path),
   };

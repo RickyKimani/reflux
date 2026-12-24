@@ -238,7 +238,7 @@ screenshots the tests make.
 | # | Decision | Choice | Why |
 |---|---|---|---|
 | D1 | Scope | One milestone: the service, the editor, the results, the plots and the diagram, ending in v0.11.0. Not in M14: below. | The diagram's edits and the editor's share one machinery (D5), and the exit criterion needs both. The alternative is a split at the diagram, M14a then M14b, which gives a release sooner with a text-first application. The owner's to choose. |
-| D2 | Shell | Tauri 2, its Rust side the template's alone. The frontend touches the shell only through `ui/src/shell.ts`: start, write to and hear from the service, open and save dialogs, the window's title and menus. vulpi later, not in M14. | The owner's word (2026-12-14). Rust's shell has no collector beside V's; with no Rust of our own, moving to vulpi is that one module and the packaging. |
+| D2 | Shell | Tauri 2, its Rust side the template's and, amended after step 18 on the owner's word (2026-12-24), what a save needs and no plugin has: `src-tauri/disk`, two functions. The frontend touches the shell only through `ui/src/shell.ts`: start, write to and hear from the service, open and save dialogs, the window's title and menus. vulpi later, not in M14. | The owner's word (2026-12-14). Rust's shell has no collector beside V's; with no Rust of our own, moving to vulpi is that one module and the packaging. |
 | D3 | Process | reflux runs as a sidecar, `reflux serve`, one per window, never linked into the shell. Its work runs on a worker thread so it keeps reading (D14). A crash or exit is noticed, reported, and a new one started with the open text sent again. | V has no `recover`: a panic must not take a window down (agreed 2026-11-18). It keeps V's collector in its own process under any shell, vulpi's included. |
 | D4 | Protocol | JSON-RPC 2.0 over stdio. The editor's methods take LSP's names and shapes (`textDocument/didOpen`, `semanticTokens`, `hover`, `completion`, `publishDiagnostics`, …), so `reflux serve` is also a language server for VS Code or Neovim; reflux's own are `reflux/*` (solve, study, envelope, edits, layout). Framing: one JSON object a line by default, LSP's `Content-Length` with `--lsp`; step 0 confirms which the shell plugin's stdout suits. Not HTTP. | stdio needs no port, no firewall prompt and no authentication, and is what a sidecar has. LSP's shapes are a known, documented contract, and give editors other than ours the same features for free. |
 | D5 | The text is the model | The file is what's saved. The diagram and inspector ask the service for a change (`reflux/edit`: add, remove, connect, rename, set a value, move), and get back text edits on the document's own text, computed from spans (step 2), which keep every byte outside them. The editor applies them, so undo is Monaco's one history. An edit that wouldn't load is refused with why. *Amended in step 4, approved on 2026-12-15:* refused when the file loads and the edit would leave it not loading, with the first refusal's line and reason; a file that doesn't load yet (a keystroke half made) takes the edit, which can't make it worse by that measure. Several operations in one request are one edit: a unit between two goes with the `connect` that bridges it. *Amended after step 17 by the owner's notes of 2026-12-23, approved on 2026-12-23 ("Build open ports", note 3's (a)):* in file format 9 a port may be open, `""`; a file whose ports are open loads, so its edits are taken and judged as any other's, and only its solve is refused, at the unit. *Amended after step 18 by the owner's note of 2026-12-23 (a new flowsheet took no unit), approved on 2026-12-23:* in format 9 a flowsheet with no `[feed]` and no `[unit]` loads the same way, its solve refused (`a flowsheet needs a unit`), so a new flowsheet's diagram takes units from its first component; and, by the owner's choice of the palette's Feed (2026-12-23), a feed no unit takes loads too, its solve refused (`feed spare goes to no inlet: join it to a unit to solve`), so a feed put down from the palette is joined after. *Amended after the owner's review, agreed and built on 2026-12-23:* in format 9 a unit whose settings aren't all given loads too, each it lacks a finding with its key, its solve refused at the first, so any unit can be dropped and set up on the diagram. | Comments, order and diffs survive; a script and the application edit the same file the same way; there's no second model to fall out of step. |
@@ -2966,8 +2966,41 @@ it, a read-only one refused. Planted mistakes: the old way of saving fails
 - *Found:* Windows refuses a rename while anyone has the file open, if only
   to read it, so a virus scanner or OneDrive would have sent a save back to
   writing in place. It's tried again, for up to 440 ms.
-- *Not covered:* a power cut in the seconds after a save, and a file's own
-  Windows permissions (`docs/deferred.md`): both want Rust of ours.
+- *Not covered then:* a power cut in the seconds after a save, and a file's
+  own Windows permissions: both wanted Rust of ours, and D2 had none.
+
+**Saves through a power cut** (2026-12-24, D2 amended on the owner's word:
+"allow rust of our own"). `ui/src-tauri/disk` is a crate of two functions,
+apart from Tauri so that its tests build in seconds: `flush`, the disk made
+to take a file and its name, and `liken`, the new file given the old one's
+Windows permissions, or refused. `save.ts` keeps the order: the new file is
+on the disk before the old one is touched, and a file written in place before
+its spare copy goes.
+
+- *Found:* `ReplaceFileW`, Windows' own call for this, isn't one step. Over
+  3,000 swaps the file's name was missing in 106,802 of 553,398 looks; under
+  a plain rename, in none of 127,011. So the rename stays, and the permissions
+  are copied first. And since the first safe save, a second name or a file's
+  own encryption or compression was lost on Windows, where the plugin tells
+  neither: `liken` refuses those, and they're written in place.
+- *Found:* a flush waits for whatever else the disk is taking (seconds, just
+  after a build here), and a slow save showed two faults around it: two saves
+  asked for together could end the other way round, the older text on the
+  disk, and coming back to the window during one said the file had changed
+  outside. Saves now go one after another, and `checkOutside` waits for them.
+- *Tests:* a model disk whose power is cut before every step, what wasn't
+  flushed lost (`test/save.test.ts`, now 26); permissions granted, cut off
+  from the folder's and brought from another folder, each the same list after
+  (`cargo test -p reflux-disk`, in CI's package job); `shell.test.ts` in the
+  built application, failing on the build before; a browser test of slow saves,
+  each fault put back caught. No real machine had its power cut, and no
+  encrypted file was tried, only a compressed one, which the same comparison
+  refuses. A flush of 20 kB took a median of 15 ms here, 31 in WSL.
+- *Planted mistakes:* Stryker 60, 59 caught, 1 explained (`undefined` for
+  `false`). Rust 12, 10 caught, one of them only by the flush's time and one
+  only on Linux; 2 explained: any refused flush taken as done wants a failing
+  disk, and a list always marked as following its folder costs a write in
+  place. Linux's flush of the folder is seen by no test.
 
 **A list under a still mouse** (2026-12-24, CI on `e30b3f4`, run
 51547354149). Windows' package job failed at a unit's right-click menu:

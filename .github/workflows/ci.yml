@@ -176,6 +176,11 @@ jobs:
         with:
           workspaces: ui/src-tauri -> target
 
+      # reflux's own Rust (D2 as amended), without Tauri: seconds.
+      - name: A save's flush and permissions
+        working-directory: ui/src-tauri
+        run: cargo test --locked -p reflux-disk
+
       - uses: pnpm/action-setup@v4
         with:
           version: 10.11.1

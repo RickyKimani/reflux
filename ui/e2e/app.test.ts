@@ -664,6 +664,61 @@ describe('files', () => {
     await page.context().close();
   });
 
+  it('saves in the order asked, and knows a slow save for its own', async () => {
+    // A save waits for the disk, which can take its time: here before the
+    // file is written, and then after, where it's only being flushed.
+    const file = join(work, 'slow.toml');
+    copyFileSync(reference, file);
+    const page = await open(undefined, '');
+    await page.evaluate(
+      (f) => (window as unknown as { __reflux: { openPath(p: string): Promise<void> } }).__reflux.openPath(f),
+      file,
+    );
+    await until(page, 'the file', (s) => s.docs.length === 1);
+    await opened(page, file);
+    const seen = await page.evaluate(async () => {
+      type Doc = { uri: string; text: string; saved: string; outside: string | null };
+      const app = (window as unknown as { __reflux: unknown }).__reflux as {
+        docs: Doc[];
+        shell: { writeText(p: string, t: string): Promise<void> };
+        edited(uri: string, text: string): void;
+        saveDoc(): Promise<boolean>;
+        checkOutside(): Promise<void>;
+      };
+      const d = app.docs[0] as Doc;
+      const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+      const write = app.shell.writeText.bind(app.shell);
+      const add = (line: string) => app.edited(d.uri, `${d.text}# ${line}\n`);
+      const slow = [400, 0];
+      app.shell.writeText = async (p, t) => {
+        await wait(slow.shift() ?? 0);
+        await write(p, t);
+      };
+      add('first');
+      const first = app.saveDoc();
+      add('second');
+      await Promise.all([first, app.saveDoc()]);
+      const second = { text: d.text, saved: d.saved };
+      app.shell.writeText = async (p, t) => {
+        await write(p, t);
+        await wait(400);
+      };
+      add('third');
+      const third = app.saveDoc();
+      await wait(200);
+      const look = app.checkOutside();
+      await wait(100);
+      const outside = d.outside;
+      await Promise.all([third, look]);
+      return { second, outside, after: d.outside, third: d.saved === d.text };
+    });
+    assert.match(readFileSync(file, 'utf8'), /# first\n# second\n# third\n$/);
+    assert.equal(seen.second.saved, seen.second.text, 'the last one asked for is the one saved');
+    assert.deepEqual([seen.outside, seen.after, seen.third], [null, null, true], 'its own save, not a change outside');
+    noErrors(page);
+    await page.context().close();
+  });
+
   it('a new flowsheet starts with its basis, and Save as names it', async () => {
     const page = await open(undefined, '');
     await press(page, 'Control+N');

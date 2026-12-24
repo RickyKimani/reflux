@@ -24,7 +24,11 @@ class Disk implements Files {
   looks = new Map<string, Look>();
   done: string[] = [];
   lives = Infinity;
-  fails: Partial<Record<'writable' | 'create' | 'fill' | 'write' | 'refill' | 'rename' | 'remove', string>> = {};
+  fails: Partial<
+    Record<'writable' | 'create' | 'fill' | 'write' | 'refill' | 'flush' | 'liken' | 'rename' | 'remove', string>
+  > = {};
+  /** What was flushed, and what was likened to what: neither changes a text. */
+  asked: string[] = [];
   private step(what: string, act: () => void) {
     if (this.lives <= 0) throw new Error('dead');
     this.lives--;
@@ -54,6 +58,14 @@ class Disk implements Files {
     this.refuse('refill');
     this.step('refill', () => this.names.set(path, new TextDecoder().decode(b)));
   }
+  async flush(path: string) {
+    this.refuse('flush');
+    this.asked.push(`flush ${path}`);
+  }
+  async liken(spare: string, path: string) {
+    this.refuse('liken');
+    this.asked.push(`liken ${spare} to ${path}`);
+  }
   async rename(from: string, to: string) {
     this.refuse('rename');
     this.step('rename', () => {
@@ -72,6 +84,65 @@ const disk = (old: string | null = OLD, look = plain) => {
   d.looks.set('a.toml', look);
   return d;
 };
+
+/**
+ * A disk whose power can be cut. What's written is lost, all of it, unless the
+ * file was flushed since; names change in order, as a journal keeps them, and
+ * any number of the last changes may be lost, back to the last flush.
+ */
+class Drive implements Files {
+  private now = new Map<string, { text: string; kept: boolean }>();
+  private since: Drive['now'][] = [];
+  steps = 0;
+  /** The step the power is cut before. */
+  cut = Infinity;
+  held = false;
+  constructor(old: string | null) {
+    if (old !== null) this.now.set('a.toml', { text: old, kept: true });
+    this.since = [new Map(this.now)];
+  }
+  private step() {
+    if (this.steps >= this.cut) throw new Error('no power');
+    this.steps++;
+  }
+  private name(change: () => void) {
+    this.step();
+    change();
+    this.since.push(new Map(this.now));
+  }
+  /** What each file may hold when the power is back, one way for each state of the names. */
+  after = () => this.since.map((s) => new Map([...s].map(([k, f]) => [k, f.kept ? f.text : ''])));
+  look = async (path: string) => (this.now.has(path) ? plain : null);
+  writable = async () => {};
+  async create(path: string, b: Uint8Array) {
+    this.name(() => this.now.set(path, { text: '', kept: false }));
+    await this.write(path, b);
+  }
+  async write(path: string, b: Uint8Array) {
+    if (!this.now.has(path)) this.name(() => this.now.set(path, { text: '', kept: false }));
+    const f = this.now.get(path) as { text: string; kept: boolean };
+    this.step();
+    Object.assign(f, { text: '', kept: false });
+    this.step();
+    f.text = new TextDecoder().decode(b);
+  }
+  async flush(path: string) {
+    this.step();
+    (this.now.get(path) as { kept: boolean }).kept = true;
+    this.since = [new Map(this.now)];
+  }
+  liken = async () => {};
+  async rename(from: string, to: string) {
+    if (this.held) throw new Error('held open');
+    this.name(() => {
+      this.now.set(to, this.now.get(from) as { text: string; kept: boolean });
+      this.now.delete(from);
+    });
+  }
+  async remove(path: string) {
+    this.name(() => this.now.delete(path));
+  }
+}
 let paused: number[] = [];
 const pause = async (ms: number) => void paused.push(ms);
 beforeEach(() => void (paused = []));
@@ -115,6 +186,48 @@ describe('a save cut short', () => {
       expect(d.done).toHaveLength(lives);
       expect([OLD, NEW].some((t) => [...d.names.values()].includes(t))).toBe(true);
     }
+  });
+});
+
+describe('the power cut', () => {
+  const cutAt = async (cut: number, held: boolean, old: string | null = OLD) => {
+    const d = new Drive(old);
+    Object.assign(d, { cut, held });
+    const saved = await save(d, 'a.toml', bytes(NEW), 'k', pause).then(
+      () => true,
+      () => false,
+    );
+    return { d, saved };
+  };
+  it('at any moment of a save leaves the old text or the new under its name', async () => {
+    const { d } = await cutAt(Infinity, false);
+    expect(d.steps).toBeGreaterThan(4);
+    for (let cut = 0; cut <= d.steps; cut++) {
+      for (const names of (await cutAt(cut, false)).d.after()) expect([OLD, NEW]).toContain(names.get('a.toml'));
+    }
+  });
+  it('leaves one of them whole beside it, where it was written in place', async () => {
+    const { d } = await cutAt(Infinity, true);
+    expect(d.steps).toBeGreaterThan(7);
+    for (let cut = 0; cut <= d.steps; cut++) {
+      for (const names of (await cutAt(cut, true)).d.after()) {
+        expect([...names.values()].some((t) => t === OLD || t === NEW)).toBe(true);
+      }
+    }
+  });
+  it('after a save finds the new text, however it was saved', async () => {
+    for (const held of [false, true]) {
+      for (const old of [OLD, null]) {
+        const { d, saved } = await cutAt(Infinity, held, old);
+        expect(saved).toBe(true);
+        for (const names of d.after()) expect(names.get('a.toml')).toBe(NEW);
+      }
+    }
+  });
+  it('is no reason to refuse a save that has its name', async () => {
+    // Its last step, the new name flushed: refused, the save still stands.
+    const { d } = await cutAt(Infinity, false);
+    expect((await cutAt(d.steps - 1, false)).saved).toBe(true);
   });
 });
 
@@ -179,6 +292,24 @@ describe('what the new file may not replace', () => {
     expect(d.done).toEqual(['create', 'fill', 'empty', 'refill', 'remove']);
     expect([...d.names]).toEqual([['a.toml', NEW]]);
   });
+  it('is given its Windows permissions first, or it is written in place at once', async () => {
+    const d = disk();
+    await go(d);
+    expect(d.asked).toEqual(['flush a.toml.saving-k', 'liken a.toml.saving-k to a.toml', 'flush a.toml']);
+    const e = disk();
+    e.fails.liken = 'another owner';
+    await go(e);
+    expect(e.done).toEqual(['create', 'fill', 'empty', 'refill', 'remove']);
+    expect(paused).toEqual([]);
+    expect([...e.names]).toEqual([['a.toml', NEW]]);
+    // Neither where the rest already isn't alike, nor for a new file.
+    const f = disk(OLD, { ...unix, link: true });
+    await go(f);
+    expect(f.asked).toEqual(['flush a.toml.saving-k', 'flush a.toml']);
+    const n = disk(null);
+    await go(n);
+    expect(n.asked).toEqual(['flush a.toml.saving-k', 'flush a.toml']);
+  });
   it("isn't asked of a file that's new", async () => {
     const d = disk(null);
     d.looks.set('a.toml', { ...unix, link: true });
@@ -205,11 +336,19 @@ describe('a save refused', () => {
     expect((await failed(go(e))).message).toBe('disk full');
     expect(e.names.get('a.toml')).toBe(OLD);
   });
+  it("leaves the file alone when the disk won't take the new one", async () => {
+    const d = disk();
+    d.fails.flush = 'disk failing';
+    expect((await failed(go(d))).message).toBe('disk failing');
+    expect(d.done).toEqual(['create', 'fill', 'remove']);
+    expect([...d.names]).toEqual([['a.toml', OLD]]);
+  });
   it('writes in place where the folder takes no new file, as it always did', async () => {
     const d = disk();
     d.fails.create = 'folder read-only';
     await go(d);
     expect(d.done).toEqual(['empty', 'refill']);
+    expect(d.asked).toEqual(['flush a.toml']);
     expect([...d.names]).toEqual([['a.toml', NEW]]);
     // Its own refusal is the one said.
     d.fails.write = 'denied';
@@ -231,7 +370,8 @@ describe('a save refused', () => {
   });
 });
 
-describe('on a real disk', () => {
+// Longer than Vitest's five seconds: a flush waits for whatever else the disk is taking.
+describe('on a real disk', { timeout: 30_000 }, () => {
   let dir = '';
   let file = '';
   const put = (path = file) => save(nodeFiles, path, bytes(NEW), 'k');
@@ -255,6 +395,8 @@ describe('on a real disk', () => {
     expect(readdirSync(dir)).toEqual(['a.toml', 'new.toml']);
   });
   it('is never read half made', async () => {
+    // Its own, were it to run past its time into the next test's.
+    const mine = file;
     // Swapped or not saved: writing in place, where a reader can see it
     // empty, is refused here.
     const swaps: Files = { ...nodeFiles, write: () => Promise.reject(new Error('in place')) };
@@ -264,7 +406,7 @@ describe('on a real disk', () => {
     const reader = (async () => {
       while (reading) {
         try {
-          const t = readFileSync(file, 'utf8');
+          const t = readFileSync(mine, 'utf8');
           if (t !== OLD && t !== NEW) odd.push(t);
           reads++;
         } catch {
@@ -275,7 +417,7 @@ describe('on a real disk', () => {
     })();
     let saved = 0;
     for (let i = 0; i < 30; i++) {
-      await save(swaps, file, bytes(i % 2 ? OLD : NEW), `k${i}`).then(
+      await save(swaps, mine, bytes(i % 2 ? OLD : NEW), `k${i}`).then(
         () => saved++,
         () => {},
       );

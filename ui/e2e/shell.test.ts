@@ -7,6 +7,7 @@
 // built.
 
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -127,6 +128,11 @@ it(
     copyFileSync(reference, file);
     const ino = () => statSync(file, { bigint: true }).ino;
     const before = ino();
+    // Windows' permissions given to the file itself, as a shared one's are: here
+    // anyone may read it. The file that takes its name must have them too.
+    const icacls = (...a: string[]) => execFileSync('icacls', [file, ...a], { encoding: 'utf8' });
+    if (windows) icacls('/grant', '*S-1-1-0:(R)');
+    const rights = windows ? icacls() : '';
     await d.evaluate(`window.__reflux.openPath(${JSON.stringify(file)})`);
     // The document's own row, by its name: the reference flowsheet is open too.
     const doc = `window.__reflux.docs.find((x) => x.path.endsWith('saved.toml'))`;
@@ -140,7 +146,15 @@ it(
     assert.match(text, /# saved by the application\n$/);
     assert.equal(readFileSync(file, 'utf8'), text);
     assert.notEqual(ino(), before, 'another file under its name, not the old one written over');
+    if (windows) assert.equal(icacls(), rights, 'its own permissions kept');
     assert.deepEqual(readdirSync(work), ['saved.toml'], 'and nothing left beside it');
+    // The disk is asked by the application's own Rust, which says if it can't be.
+    const flushed = (path: string) =>
+      d.evaluate<boolean>(
+        `window.__TAURI_INTERNALS__.invoke('flush', { path: ${JSON.stringify(path)} }).then(() => true, () => false)`,
+      );
+    assert.equal(await flushed(file), true);
+    assert.equal(await flushed(join(work, 'none.toml')), false);
 
     // A new file, and a picture's bytes, as an export writes them.
     const picture = join(work, 'plot.png');

@@ -4,9 +4,10 @@
 // it, which then takes its name in one step; where it can't, the file is
 // written in place while that one is kept, whole, until it's done.
 //
-// What this can't do is make the disk itself take the bytes before the name
-// changes: the shell has no such call (docs/deferred.md), so a power cut in
-// the seconds after a save is the system's to survive, as it was.
+// Nor can a power cut lose it. What a program writes is for some seconds in
+// the system's memory alone, and a name can reach the disk before the bytes it
+// names, so the disk is made to take the new file before anything is done to
+// the old one.
 
 /** What's at a path. Windows gives no mode or owner. */
 export interface Look {
@@ -29,6 +30,13 @@ export interface Files {
   create(path: string, bytes: Uint8Array): Promise<void>;
   /** In place: emptied, then filled. */
   write(path: string, bytes: Uint8Array): Promise<void>;
+  /** The disk itself has the file, and its name, once this is done. */
+  flush(path: string): Promise<void>;
+  /**
+   * The file `spare` given what `look` can't tell of the one at `path`: its
+   * Windows permissions. Refused where it can't be made the same.
+   */
+  liken(spare: string, path: string): Promise<void>;
   /** The new name's old file, if any, replaced in one step. */
   rename(from: string, to: string): Promise<void>;
   remove(path: string): Promise<void>;
@@ -67,30 +75,46 @@ export async function save(files: Files, path: string, bytes: Uint8Array, key: s
   // Read-only is refused as it is in place: taking its name would get past it.
   if (old) await files.writable(path);
   const spare = spareOf(path, key);
+  const inPlace = async () => {
+    await files.write(path, bytes);
+    await files.flush(path);
+  };
   try {
     await files.create(spare, bytes);
+    await files.flush(spare);
   } catch (e) {
-    // Made and not filled: the disk is full, and the file must be left alone.
+    // Made and not filled, or not on the disk: it's full, or failing, and the
+    // file must be left alone.
     if (await files.look(spare)) {
       await files.remove(spare).catch(() => {});
       throw e;
     }
     // Not made: a folder that takes no new file, or a name too long.
-    return files.write(path, bytes);
+    return inPlace();
   }
-  if (!old || alike(old, await files.look(spare))) {
+  const likened = async () =>
+    alike(old as Look, await files.look(spare)) &&
+    (await files.liken(spare, path).then(
+      () => true,
+      () => false,
+    ));
+  if (!old || (await likened())) {
     for (const ms of [0, ...waits]) {
       if (ms) await pause(ms);
       try {
-        return await files.rename(spare, path);
+        await files.rename(spare, path);
       } catch {
         // Held open by another program: once more, and then in place, which
         // may still do.
+        continue;
       }
+      // Its new name kept too. Refused, a power cut leaves the old text or the
+      // new, each whole: the save is done.
+      return files.flush(path).catch(() => {});
     }
   }
   try {
-    await files.write(path, bytes);
+    await inPlace();
   } catch (e) {
     throw new Error(`${text(e)}. What was being saved is whole in ${spare}`, { cause: e });
   }

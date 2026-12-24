@@ -60,15 +60,11 @@ Items marked "the owner's" wait for his decision.
   escapes, V's parser panicking on them), so nothing reaches it; the edits'
   `toml_string` (M14 step 4) writes `\u00XX`. Share one writer when the
   loader takes `\u`.
-- **A save isn't flushed to the disk** (M14, PR #17, 2026-12-24): the
-  application writes a new file and gives it the old one's name
-  (`ui/src/lib/save.ts`), so its own crash loses nothing, but Tauri's file
-  plugin can't make the disk take the bytes before the name changes. A power
-  cut in the seconds after a save can still leave the file short or empty.
-  On Windows a file's own permissions, if it was given any beside its
-  folder's, aren't carried to the new one either. Both want a few lines of
-  Rust (`File::sync_all`, `ReplaceFileW`), which D2 leaves to the owner, or
-  vulpi's V.
+- **A file's access list on Linux** (M14, PR #17, 2026-12-24): a save puts a
+  new file in the old one's place where their modes and owners agree
+  (`ui/src/lib/save.ts`), so a list given by `setfacl`, or extended
+  attributes, are lost. On Windows `ui/src-tauri/disk` keeps them or writes
+  in place; `liken` would do the same there.
 
 ## Speed
 
@@ -105,7 +101,7 @@ Items marked "the owner's" wait for his decision.
   move would cost. Put off by the owner on 2026-12-15: vulpi is still an
   early adopter's release (v0.16.9 when read on 2026-12-14). Look again
   in a few weeks, early January 2027. Nothing in M14 waits on it: only
-  `ui/src/shell.ts` and the packaging would move (D2).
+  `ui/src/shell.ts`, `ui/src-tauri/disk` and the packaging would move (D2).
 - **Cancelling a fit, a steam table or reactions' check** (M14 step 5):
   `reflux/fit`, `water` and `kinetics` run to their end on the service's
   worker once begun (a cancel before they begin is heard). Each takes

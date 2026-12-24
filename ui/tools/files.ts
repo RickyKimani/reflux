@@ -26,6 +26,12 @@ export const nodeFiles: Files = {
   writable: async (path) => (await open(path, 'r+')).close(),
   create: (path, bytes) => writeFile(path, bytes, { flag: 'wx' }),
   write: (path, bytes) => writeFile(path, bytes),
+  async flush(path) {
+    const f = await open(path, 'r+');
+    await f.sync().finally(() => f.close());
+  },
+  // Windows' permissions want the application's own Rust (src-tauri/disk).
+  liken: async () => {},
   rename,
   remove: (path) => rm(path),
 };
