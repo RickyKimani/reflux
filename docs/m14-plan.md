@@ -3001,6 +3001,9 @@ its spare copy goes.
   only on Linux; 2 explained: any refused flush taken as done wants a failing
   disk, and a list always marked as following its folder costs a write in
   place. Linux's flush of the folder is seen by no test.
+- *CI* (run 51567566955): the Rust tests' own setup failed on Windows, run
+  from PowerShell 7, whose module path Windows' PowerShell inherited through
+  cargo and couldn't load. Made again here, and the tests no longer pass it on.
 
 **A list under a still mouse** (2026-12-24, CI on `e30b3f4`, run
 51547354149). Windows' package job failed at a unit's right-click menu:

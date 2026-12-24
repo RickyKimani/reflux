@@ -30,11 +30,18 @@ mod windows {
     use std::process::Command;
 
     fn run(program: &str, args: &[&str]) {
-        let o = Command::new(program).args(args).output().unwrap();
+        // PowerShell 7's modules, which a shell of its leaves here as CI's
+        // does, are ones Windows' own PowerShell can't load.
+        let o = Command::new(program)
+            .args(args)
+            .env_remove("PSModulePath")
+            .output()
+            .unwrap();
         assert!(
             o.status.success(),
-            "{program} {args:?}: {}",
-            String::from_utf8_lossy(&o.stdout)
+            "{program} {args:?}: {}{}",
+            String::from_utf8_lossy(&o.stdout),
+            String::from_utf8_lossy(&o.stderr)
         );
     }
 
