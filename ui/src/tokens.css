@@ -1,0 +1,138 @@
+/* reflux's design tokens: docs/ui-design.md's rules as CSS (M14's D8), approved
+   with step 0's draft and the layout's sizes added in step 7. Every colour, size
+   and font the application uses is one of these (criterion 11, held by
+   test/tokens.test.ts); nothing outside this file names a colour or a size. */
+
+:root {
+  color-scheme: light;
+  /* type */
+  --font-ui: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', Consolas, monospace;
+  --font-math: 'Noto Sans Math', 'Cambria Math', math; /* typeset maths: Plex has no MATH table (step 8) */
+  --text-xs: 11px; /* secondary labels, units in headers, the status bar */
+  --text-sm: 12px; /* the UI's text, tables, the inspector */
+  --text-md: 13px; /* the editor, panel titles */
+  --text-math: 16px; /* typeset equations: a rate as reflux read it (step 8) */
+  --leading: 16px;
+
+  /* the 4 px grid */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s6: 24px;
+  --row: 22px; /* a table row, a tree row, an input */
+  --bar: 32px; /* the toolbar */
+  --tab: 26px; /* a tab strip */
+  --status: 22px; /* the status bar */
+  --line: 1px; /* every rule and border */
+  --curve: 1.5px; /* a plot's curve (D13) */
+  --plot: 360px; /* a plot document's least height */
+  --preview: 160px; /* the Plots tab's preview */
+  --rule-2: 2px; /* an active tab's underline, a selected row's bar, focus */
+  --radius: 2px; /* buttons' and inputs' corners; nothing else is rounded */
+  --menu: 24px; /* the menu bar */
+  --button: 24px; /* a button, square for an icon alone */
+  --icon: 16px; /* an icon's box */
+  --mark: 8px; /* a state mark */
+  --doc-bar: 28px; /* a document's own toolbar */
+  --indent: 16px; /* a tree level */
+  --tree: 232px; /* the model tree's width, at first */
+  --sections: 160px; /* the Simulation tab's list of its sections */
+  --inspector: 288px; /* the inspector's width, at first */
+  --results: 280px; /* the results' height, at first */
+  --palette: 40px; /* the diagram's palette, its symbols alone */
+  --palette-wide: 168px; /* and by name */
+  --field: 120px; /* an input's width */
+  --form: 368px; /* a form beside a unit on the diagram */
+  --form-wide: 400px; /* a column's */
+  --form-label: 160px; /* its fields' names */
+  --overlay: 560px; /* Go to anything's and the commands' width */
+  --page: 720px; /* the start page's and settings' measure */
+  --pane-min: 120px; /* the least a pane is dragged to */
+  --document-min: 320px; /* the least the panes beside a document leave it, at any zoom */
+  --splitter: 4px; /* the grip between panes */
+
+  /* neutrals */
+  --bg: #ffffff; /* content: tables, the diagram, the editor */
+  --bg-chrome: #f4f5f7; /* panels' frames, toolbars, headers */
+  --bg-hover: #eaecef;
+  --bg-sunken: #f9fafb; /* read-only fields */
+  --rule: #d4d7dc; /* borders, separators */
+  --rule-strong: #a8adb4; /* inputs' borders */
+  --push: #ebedf0; /* a form's action: raised from the fields, never their white box (step 15) */
+  --push-hover: #e3e6ea;
+  --push-active: #dcdfe4;
+  --push-edge: #7c838c; /* its lower edge, so it stands up off the page */
+  --text: #16181b;
+  --text-2: #4b5159; /* labels, units */
+  --text-3: #5f656e; /* placeholders, disabled (with text, ≥ 4.5:1 on --bg) */
+
+  /* one accent: selection, focus and a form's default action, nothing else */
+  --accent: #0b57d9;
+  --accent-bg: #e5eeff; /* a selected row */
+
+  /* status: meaning only */
+  --ok: #17722f;
+  --warn: #8a6100;
+  --warn-bg: #fff6db;
+  --error: #c62828;
+  --error-bg: #fdecec;
+  --unsolved: #5f656e;
+
+  /* phases: the same everywhere (tables, plots, the diagram's stream tags) */
+  --vapour: #b54708;
+  --liquid: #0e6e78;
+  --liquid2: #6d3fc4;
+
+  /* the diagram */
+  --grid-minor: #f0f1f3;
+  --grid-major: #e1e3e7;
+  --ink: #16181b; /* symbols and streams */
+  --stroke-symbol: 1.25px;
+  --stroke-stream: 1px;
+
+  /* the editor's text (step 8): structure in greys and weight, colour for
+     what reflux reads in a value. Each at least 4.5:1 on --bg and --bg-hover. */
+  --code-comment: #5f656e; /* italic */
+  --code-key: #4b5159; /* a key; a table's header is --text, bold */
+  --code-number: #1c4f8c;
+  --code-unit: #8b2c7e; /* units of measure, and `in` */
+  --code-name: #7a4614; /* species, streams, variables, definitions, constants */
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #1b1d21;
+  --bg-chrome: #24272c;
+  --bg-hover: #2e3238;
+  --bg-sunken: #202328;
+  --rule: #383c43;
+  --rule-strong: #575d66;
+  --push: #2e3237;
+  --push-hover: #33373e;
+  --push-active: #26292e;
+  --push-edge: #0d0f12;
+  --text: #e6e8eb;
+  --text-2: #aeb4bc;
+  --text-3: #9aa0a8;
+  --accent: #78a9ff;
+  --accent-bg: #1f3358;
+  --ok: #57c27a;
+  --warn: #e3b341;
+  --warn-bg: #3a3015;
+  --error: #ff7b72;
+  --error-bg: #3d1f1f;
+  --unsolved: #9aa0a8;
+  --vapour: #f08c4a;
+  --liquid: #4cc3cf;
+  --liquid2: #b49af0;
+  --grid-minor: #23262b;
+  --grid-major: #2d3036;
+  --ink: #d9dce0;
+  --code-comment: #9aa0a8;
+  --code-key: #aeb4bc;
+  --code-number: #8db7ee;
+  --code-unit: #e295d6;
+  --code-name: #e0ad7a;
+}

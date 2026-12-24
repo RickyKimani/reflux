@@ -1,0 +1,4 @@
+# M14's D18: the shell's Rust is pinned, as V is by .v-version.
+[toolchain]
+channel = "1.100.0"
+profile = "minimal"

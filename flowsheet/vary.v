@@ -118,15 +118,16 @@ pub fn (l Loaded) with(inputs []Input, values []f64) !Loaded {
 		table := tree as map[string]ast.Value
 		mut s := l.section(input.table, input.name, table)
 		if input.table == 'feed' {
-			stream := read_stream(mut s, l.sheet.taker_fluid(input.name) or { l.fluid }) or {
+			stream := read_stream(mut s, l.sheet.taker_fluid(input.name) or { l.fluid }, '', unkept()) or {
 				return s.located(err)
 			}
 			sheet.feeds[input.index] = Feed{input.name, stream}
 		} else {
-			u, _, _, _ := make_unit(mut s, input.name, l.makers)!
+			made := make_unit(mut s, input.name, l.makers)!
 			sheet.units[input.index] = Placed{
 				...sheet.units[input.index]
-				unit: u
+				unit:  made.unit
+				lacks: made.lacks
 			}
 		}
 		for j in i .. inputs.len {
@@ -179,7 +180,7 @@ fn (l Loaded) section(table string, name string, tree map[string]ast.Value) Sect
 fn (l Loaded) readings(table string, name string, tree map[string]ast.Value) ![]Reading {
 	mut s := l.section(table, name, tree)
 	if table == 'feed' {
-		read_stream(mut s, l.sheet.taker_fluid(name) or { l.fluid }) or { return s.located(err) }
+		read_stream(mut s, l.sheet.taker_fluid(name) or { l.fluid }, '', unkept()) or { return s.located(err) }
 	} else {
 		make_unit(mut s, name, l.makers)!
 	}

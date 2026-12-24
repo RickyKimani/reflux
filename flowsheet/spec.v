@@ -41,7 +41,9 @@ fn read_specs(mut specs Section, l Loaded) ![]Spec {
 	for name in specs.table.keys() {
 		mut t := specs.child(name)!
 		key := t.text('vary')!
+		t.mark('vary', .input)
 		input := l.input(key) or { return at_key(err, t.line('vary'), t.full('vary')) }
+		t.mark_dim('between', .quantity, input.dim)
 		v := t.require('between')!
 		if v !is []ast.Value || (v as []ast.Value).len != 2 {
 			return t.fail('between', 'it needs two values, the least and the most ${key} may take, as ["200 K", "260 K"]',
@@ -58,6 +60,7 @@ fn read_specs(mut specs Section, l Loaded) ![]Spec {
 				[])
 		}
 		text := t.text('until')!
+		t.mark('until', .equation)
 		q := expr.equation(l.variables.context, &no_definitions, text) or {
 			if err is expr.ExprError {
 				e := err as expr.ExprError
@@ -225,7 +228,8 @@ fn (mut s Solver) with_specs(b Block) ! {
 		return
 	}
 	s.together() or {
-		if err is FlowsheetError && err.kind !in [.no_convergence, .spec_not_met] {
+		// Stopped, it fails at once, with what it made: no nested retry.
+		if s.stopped || (err is FlowsheetError && err.kind !in [.no_convergence, .spec_not_met]) {
 			return s.failed(err)
 		}
 		l := s.file or { return err }
@@ -364,6 +368,7 @@ fn (mut s Solver) try(k int, v f64) !f64 {
 	lhs, rhs, f := s.residual(k)!
 	s.samples << Sample{v, lhs, rhs, f}
 	s.spec_rows << [f]
+	s.tell([]f64{}, [f])
 	return f
 }
 
@@ -601,6 +606,7 @@ fn (mut o Specs) eval(u []f64, mut f []f64) ! {
 		f[j] = r
 	}
 	o.s.spec_rows << f.clone()
+	o.s.tell([]f64{}, f)
 }
 
 // set_values sets the block's specs' values for Broyden's unknowns u:

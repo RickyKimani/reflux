@@ -75,7 +75,10 @@ until = "gas.F = 60 mol/s"
 	code, out, err := quiet(['solve', file, '--json', json_path, '--trace'])
 	assert code == 0 && err == '', err
 	assert out.contains('  Spec vapour: unit.cooler.outlet_T = 219.76 K, where gas.F = 60 mol/s, to '), out
-	assert out.contains('The specs vapour, with mixer, cooler, drum, split, pump:
+	// The spec and the recycle's tear in one block, a column each, as it
+	// happens (M14 step 5).
+	assert out.contains('The loop of mixer, cooler, drum, split, pump, torn at recycle, with the specs vapour:
+    pass     recycle      vapour
 '), out
 	r := decode(json_path)!
 	assert r.specs.len == 1 && r.specs[0].vary == 'unit.cooler.outlet_T' && r.specs[0].unit == 'K'
@@ -212,13 +215,19 @@ fn test_the_processors() {
 	}
 }
 
-fn test_trace_prints_every_pass_after_the_table() {
+// --trace prints each pass as it's made (M14's D14), so before the table:
+// the report's trace, line for line.
+fn test_trace_prints_every_pass_as_it_happens() {
 	code, out, _ := quiet(['solve', reference, '--trace'])
 	assert code == 0
 	lines := out.all_after('The loop of mixer, cooler, drum, split, pump, torn at recycle:\n').split_into_lines()
 	assert lines[0].trim_space().starts_with('pass')
 	assert lines[1..5].map(it.trim_space().all_before(' ')) == ['1', '2', '3', '4']
-	assert out.index('Unit  ') or { -1 } < out.index('torn at recycle:\n') or { -1 }
+	assert out.index('torn at recycle:\n') or { -1 } < out.index('Unit  ') or { -1 }
+	json_path := scratch('traced.json')
+	quiet(['solve', reference, '--json', json_path])
+	r := decode(json_path)!
+	assert out.starts_with(r.trace())
 }
 
 fn test_a_file_that_does_not_load_exits_1_with_its_report() {
@@ -267,7 +276,7 @@ fn test_a_flowsheet_that_does_not_solve_exits_1_with_its_passes() {
 	// With --trace, the passes are on stdout and there's no hint.
 	code2, out2, err2 := quiet(['solve', slow, '--trace'])
 	assert code2 == 1 && !err2.contains('--trace')
-	assert out2 == r.trace() + '\n'
+	assert out2 == r.trace()
 }
 
 fn test_a_failing_unit_is_named() {
@@ -404,6 +413,30 @@ fn test_kinetics_check() {
 	assert code2 == 0
 	assert out2.contains("warning: k1 has 8.314 J/(mol*K), 5.564e-5 below R, the molar gas constant, N_A·k_B: write R unless the paper fitted with this number; at 900 K it moves reforming's rate by -0.17838% from what R gives")
 	assert out2.contains("warning: overall's rate isn't zero at the equilibrium this state reaches: on its fitted K it stops where Q/K is 0.20173 (ΔG/RT -1.6008), so a reactor on it heads for a different equilibrium")
+	// --json (M14 step 6, the service's twin): what it printed, as JSON.
+	path := scratch('kinetics.json')
+	for args in [with_state, dwsim_state] {
+		mut j_args := args.clone()
+		j_args << ['--json', path]
+		os.rm(path) or {}
+		c, printed, _ := quiet(j_args)
+		assert c == 0
+		j := json2.decode[json2.Any](os.read_file(path)!)!.as_map()
+		head := printed.trim_space().split_into_lines()
+		assert j['format']!.int() == 1 && j['file']!.str() == args[2]
+		found := j['findings']!.as_array()
+		assert head[0] == '${args[2]}: ${j['reactions']!.int()} reactions, ${j['rates']!.int()} rates, ${found.len} findings'
+		for k, f in found {
+			m := f.as_map()
+			assert head[k + 1] == '${m['severity']!.str()}: ${m['message']!.str()}', head[k + 1]
+		}
+	}
+	// The json file may be given as --json=FILE; without a file it's refused.
+	os.rm(path) or {}
+	c3, _, _ := quiet(['kinetics', 'check', file, '--json=${path}'])
+	assert c3 == 0 && os.exists(path)
+	c4, _, e4 := quiet(['kinetics', 'check', file, '--json'])
+	assert c4 == 2 && e4.contains('--json needs a file')
 }
 
 // `reflux kinetics explain` prints each rate and its factor table.
@@ -418,6 +451,55 @@ fn test_kinetics_explain() {
 	assert code2 == 0 && err2 == '', err2
 	assert out2.starts_with("methanol: CO2 + 3 H2 = CH3OH + H2O\n  LHHW over site Cu's adsorption term cubed on partial pressures, per mass of catalyst, reversible, K fitted\n  r = k₁·p_CO₂·p_H₂·(1 − p_CH₃OH·p_H₂O/(p_CO₂·p_H₂³)/K₁)/θ_Cu³")
 	assert out2.contains('\n\nRWGS: CO2 + H2 = CO + H2O\n')
+	// With no state, each rate as read (M14 step 8), and --json the rates
+	// report: the state null, each value null.
+	json_path := scratch('rates.json')
+	code3, out3, err3 := quiet(['kinetics', 'explain', file, '--json', json_path])
+	assert code3 == 0 && err3 == '', err3
+	assert out3.starts_with("methanol: CO2 + 3 H2 = CH3OH + H2O\n  LHHW over site Cu's adsorption term cubed")
+	assert !out3.contains('nan') && out3.contains('\n  in mol/(kg·s)')
+	report := json2.decode[json2.Any](os.read_file(json_path)!)!.as_map()
+	assert (report['format'] or { panic('') }).int() == 1
+	assert report['state'] or { panic('') } is json2.Null
+	rates := (report['rates'] or { panic('') }).as_array()
+	assert rates.len == 2
+	first := rates[0].as_map()
+	assert first['rate'] or { panic('') } is json2.Null
+	assert (first['latex'] or { panic('') }).str().starts_with('\\frac{')
+	// The rate's plain text is as typed, ASCII operators, not its Unicode.
+	plain := (first['plain'] or { panic('') }).str()
+	assert plain != '' && plain != (first['unicode'] or { panic('') }).str() && !plain.contains('·'), plain
+	// Each part with its plain text (an expression as typed) and no value.
+	for r in rates {
+		for p in (r.as_map()['parts'] or { panic('') }).as_array().map(it.as_map()) {
+			assert (p['plain'] or { panic('') }).str() != '', '${p}'
+			assert p['value'] or { panic('') } is json2.Null
+		}
+	}
+	// At a state, its values and the state, T and P in SI.
+	code4, _, err4 := quiet(['kinetics', 'explain', file, '513.15 K', '50 bar', 'CO2=0.2',
+		'hydrogen=0.65', 'CH3OH=0.04', 'H2O=0.03', 'CO=0.08', '--json', json_path])
+	assert code4 == 0 && err4 == '', err4
+	at := json2.decode[json2.Any](os.read_file(json_path)!)!.as_map()
+	st := (at['state'] or { panic('') }).as_map()
+	assert (st['T'] or { panic('') }).f64() == 513.15 && (st['P'] or { panic('') }).f64() == 50e5
+	ys := (st['y'] or { panic('') }).as_array().map(it.as_map())
+	// Each species' own y, as given (they sum to 1), by its compound's name.
+	mut y_of := map[string]f64{}
+	for y in ys {
+		y_of[(y['species'] or { panic('') }).str()] = (y['y'] or { panic('') }).f64()
+	}
+	assert ys.len == 5 && y_of.len == 5, '${y_of}'
+	for name, want in {
+		'Carbon dioxide':  0.2
+		'Hydrogen':        0.65
+		'Methanol':        0.04
+		'Water':           0.03
+		'Carbon monoxide': 0.08
+	} {
+		assert math.abs((y_of[name] or { -1.0 }) - want) <= 1e-15, '${name}: ${y_of}'
+	}
+	assert (at['rates'] or { panic('') }).as_array().all(it.as_map()['rate'] or { panic('') } !is json2.Null)
 }
 
 // A file that doesn't read, or a state that's wrong, exits 1 with why; a
@@ -448,7 +530,8 @@ fn test_kinetics_failures() {
 		['kinetics'],
 		['kinetics', 'chek', file],
 		['kinetics', 'check'],
-		['kinetics', 'explain', file],
+		['kinetics', 'explain', file, '900 K'],
+		['kinetics', 'explain', file, '900 K', '15 bar'],
 		['kinetics', 'check', file, '900 K'],
 	] {
 		c, _, _ := quiet(args)
@@ -836,4 +919,46 @@ fn test_envelope_refusals() {
 	assert code1 == 1 && err1.contains("it can't be read"), err1
 	code3, out3, _ := quiet(['envelope', 'help'])
 	assert code3 == 0 && out3.contains('reflux envelope FILE --binary A B')
+}
+
+// reflux serve's tools (M14 step 5) answer each command's own JSON: the
+// steam table's and the envelope's byte for byte; the kinetics check's
+// findings as the command prints them.
+// StopNow stops at once.
+struct StopNow {}
+
+fn (mut s StopNow) stop() bool {
+	return true
+}
+
+fn test_the_services_tools_are_the_commands() {
+	tools := ServeTools{}
+	water_json := scratch('water.json')
+	quiet(['water', 'T=450degC', 'P=40bar', '--json', water_json])
+	assert tools.water('T=450degC', 'P=40bar', false)! == os.read_file(water_json)!
+	quiet(['water', 'T=450degC', 'P=40bar', '--if97', '--json', water_json])
+	assert tools.water('T=450degC', 'P=40bar', true)! == os.read_file(water_json)!
+	tools.water('T=450degC', 'T=400degC', false) or {
+		assert err.msg().contains('T'), err.msg()
+	}
+	gas := os.join_path(m12_dir, 'lkp_gas.toml')
+	env_json := scratch('envelope.json')
+	quiet(['envelope', gas, '--json', env_json])
+	loaded := flowsheet.load(gas, makers: unit_makers())!
+	assert tools.envelope(loaded, gas, '', envelope.Unstopped{})! == os.read_file(env_json)!
+	// The service's cancel reaches the trace.
+	if _ := tools.envelope(loaded, gas, '', StopNow{}) {
+		assert false, 'not stopped'
+	} else {
+		assert envelope.is_cancelled(err), err.msg()
+	}
+	file := os.join_path(kinetics_dir, 'xu_froment.toml')
+	state := ['900 K', '15 bar', 'CH4=0.2', 'H2O=0.45', 'H2=0.2', 'CO=0.1', 'CO2=0.05']
+	mut args := ['kinetics', 'check', file]
+	args << state
+	_, out, _ := quiet(args)
+	k := json2.decode[json2.Any](tools.kinetics(os.read_file(file)!, file, state)!)!.as_map()
+	findings := k['findings']!.as_array().map(it.as_map())
+	assert k['reactions']!.int() == 3 && k['rates']!.int() == 3
+	assert findings.map('${it['severity']!.str()}: ${it['message']!.str()}') == out.trim_space().split_into_lines()[1..]
 }

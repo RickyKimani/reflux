@@ -16,10 +16,10 @@ import transport
 // reactions and reactors (D11); 3, which adds M8's specs (D16); 4, which
 // adds M6's γ–φ fluids and the decanter (D12); 5, which adds M5b's IF97
 // and liquid pairs' Grunberg–Nissan G (D15); 6, which adds M7's columns
-// (D14); and 7, M10b's (its D11), which the Python package writes, and which
-// adds its `python` unit from M10b step 7. A later one comes with a
-// migration.
-const file_formats = [1, 2, 3, 4, 5, 6, 7, 8]
+// (D14); 7, M10b's (its D11), which the Python package writes, and which
+// adds its `python` unit from M10b step 7; 8, M12's equations of state; and
+// 9, M14's [diagram], the layout (D6). A later one comes with a migration.
+const file_formats = [1, 2, 3, 4, 5, 6, 7, 8, 9]
 
 // How deep arrays and inline tables may nest. No flowsheet goes past 2, and
 // V's parser recurses, so it's what stops a file overflowing the stack.
@@ -41,6 +41,11 @@ pub:
 	// unit may name (M10b's D8): the Python package's, registered with the
 	// flowsheet. Without them a file with one is refused.
 	classes ?Classes
+	// flashes keeps feeds' flashes between loads, for an editor loading a
+	// file at each keystroke (M14 step 2); with none, each feed is flashed.
+	flashes ?&Flashes
+	// reads gets what each key was read as, for the editor (M14 step 3).
+	reads ?&Reads
 }
 
 // Context is what a unit's maker may need beyond its own table: the file's
@@ -89,6 +94,9 @@ pub:
 	// models are the file's [model.NAME], each a unit's by its `model`
 	// (M7's D16); [model] is the flowsheet's own, fluid's.
 	models []NamedModel
+	// diagram is the file's [diagram], its layout (M14's D6), which solving
+	// reads past.
+	diagram Diagram
 }
 
 // NamedModel is one of a file's [model.NAME] (M7's D16): a model of its
@@ -116,9 +124,27 @@ pub fn load(path string, params LoadParams) !Loaded {
 // Failure is a FlowsheetError of kind .bad_file with the line, or the failure
 // of whatever it was building.
 pub fn load_text(text string, params LoadParams) !Loaded {
+	if mut flashes := params.flashes {
+		loaded := load_checked(text, params, mut flashes)!
+		flashes.sweep()
+		return loaded
+	}
+	mut none_kept := Flashes{}
+	return load_checked(text, params, mut none_kept)
+}
+
+// fluid_free are the top-level tables that build no fluid: a change to them
+// keeps the feeds' flashes (Flashes).
+const fluid_free = ['feed', 'unit', 'estimate', 'spec', 'study', 'optimize', 'fit', 'solver', 'diagram',
+	'reaction', 'site', 'definitions']
+
+// load_checked is load_text, the feeds' flashes kept in flashes when the
+// caller keeps them (params.flashes).
+fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
+	keeping := params.flashes != none
 	check_text(text)!
 	doc := toml.parse_text(text) or {
-		line, reason := syntax_error(err.msg())
+		line, reason := syntax_error(err.msg(), text)
 		return file_error(line, '', reason, [])
 	}
 	root := doc.ast.table as map[string]ast.Value
@@ -126,6 +152,11 @@ pub fn load_text(text string, params LoadParams) !Loaded {
 		path:  ''
 		table: root
 		text:  text
+		reads: params.reads or {
+			&Reads{
+				off: true
+			}
+		}
 	}
 	given := top.integer('format')!
 	if given !in file_formats.map(i64(it)) {
@@ -135,6 +166,7 @@ pub fn load_text(text string, params LoadParams) !Loaded {
 	}
 	mut names := top.child('components')!
 	component_names := names.strings('names')!
+	names.mark('names', .species)
 	if component_names.len == 0 {
 		return names.fail('names', 'a flowsheet needs at least one component', [])
 	}
@@ -146,6 +178,19 @@ pub fn load_text(text string, params LoadParams) !Loaded {
 	data := if names.has('data') { names.strings('data')! } else { []string{} }
 	names.finish()!
 	db := database(params, data) or { return top.fail('components', err.msg(), []) }
+	if keeping {
+		mut models := ['${given}', params.dir]
+		for key, v in root {
+			if key !in fluid_free {
+				models << '[${key}] ${v}'
+			}
+		}
+		flashes.begin(models.join('\n'))
+	}
+	cache := Kept{
+		on:      keeping
+		flashes: flashes
+	}
 
 	mut model := top.child('model')!
 	// [model.NAME]: each a model of its own (M7's D16), which a unit takes
@@ -230,11 +275,20 @@ pub fn load_text(text string, params LoadParams) !Loaded {
 	settings := read_solver(mut solver)!
 
 	mut sheet := Flowsheet{}
-	mut feeds := top.child('feed')!
+	// From format 9 (M14) a flowsheet may have no feed and no unit yet, as a
+	// new one has: it loads with no plan, and only a solve refuses it.
+	mut feeds := if given >= 9 && !top.has('feed') {
+		Section{
+			path: 'feed'
+			text: text
+		}
+	} else {
+		top.child('feed')!
+	}
 	for name in feeds.table.keys() {
 		mut s := feeds.child(name)!
 		s.components = component_names
-		stream := read_stream(mut s, fl) or { return s.located(err) }
+		stream := read_stream(mut s, fl, '', cache) or { return s.located(err) }
 		sheet.add_feed(name, stream) or { return s.located(err) }
 	}
 
@@ -244,7 +298,7 @@ pub fn load_text(text string, params LoadParams) !Loaded {
 		for name in es.table.keys() {
 			mut s := es.child(name)!
 			s.components = component_names
-			estimates[name] = read_stream(mut s, fl) or { return s.located(err) }
+			estimates[name] = read_stream(mut s, fl, '', cache) or { return s.located(err) }
 		}
 	}
 
@@ -252,7 +306,14 @@ pub fn load_text(text string, params LoadParams) !Loaded {
 	for kind, maker in params.makers {
 		makers[kind] = maker
 	}
-	mut units := top.child('unit')!
+	mut units := if given >= 9 && !top.has('unit') {
+		Section{
+			path: 'unit'
+			text: text
+		}
+	} else {
+		top.child('unit')!
+	}
 	mut types := []string{}
 	for name in units.table.keys() {
 		mut s := units.child(name)!
@@ -262,21 +323,27 @@ pub fn load_text(text string, params LoadParams) !Loaded {
 	}
 	// A feed is read in the model of the unit that takes it, and a tear's
 	// estimate in that of the unit that makes it (D16): read again where
-	// that's a model of its own.
-	for k, f in sheet.feeds {
-		if fl2 := sheet.taker_fluid(f.name) {
-			mut s := feeds.child(f.name)!
-			s.components = component_names
-			sheet.feeds[k] = Feed{f.name, read_stream(mut s, fl2) or { return s.located(err) }}
+	// that's a model of its own, of which there are none without [model.NAME]
+	// (each feed's taker was a search of every unit: M14 step 17).
+	if named.len > 0 {
+		for k, f in sheet.feeds {
+			if fl2 := sheet.taker_fluid(f.name) {
+				mut s := feeds.child(f.name)!
+				s.components = component_names
+				sheet.feeds[k] = Feed{f.name, read_stream(mut s, fl2, sheet.taker_model(f.name),
+					cache) or { return s.located(err) }}
+			}
 		}
 	}
-	if top.has('estimate') {
+	if top.has('estimate') && named.len > 0 {
 		mut es := top.child('estimate')!
 		for name, _ in estimates {
 			if fl2 := sheet.maker_fluid(name) {
 				mut s := es.child(name)!
 				s.components = component_names
-				estimates[name] = read_stream(mut s, fl2) or { return s.located(err) }
+				estimates[name] = read_stream(mut s, fl2, sheet.maker_model(name), cache) or {
+					return s.located(err)
+				}
 			}
 		}
 	}
@@ -333,19 +400,37 @@ pub fn load_text(text string, params LoadParams) !Loaded {
 			optimizations: read_optimizations(mut tables, loaded)!
 		}
 	}
+	if top.has('diagram') {
+		if given < 9 {
+			return top.fail('diagram', 'a [diagram] needs format 9 (M14), and this file is format ${given}',
+				[])
+		}
+		mut ds := top.child('diagram')!
+		loaded = Loaded{
+			...loaded
+			diagram: read_diagram(mut ds, sheet)!
+		}
+	}
 	top.finish()!
 
+	// A flowsheet with an open port loads, its streams checked, with no plan:
+	// its solves are refused at the port (M14, the owner's notes of
+	// 2026-12-23), and the service says so at each. One with no unit yet
+	// loads with no plan too, a new flowsheet's start.
+	if sheet.units.len == 0 {
+		return loaded
+	}
+	// So does one with a feed no unit takes yet (after step 18), from format 9.
+	// And one with a unit that lacks a setting (the owner's review).
+	if sheet.open_ports().len > 0 || sheet.unfinished()
+		|| (given >= 9 && sheet.untaken_feeds().len > 0) {
+		sheet.graph() or { return located_plan(err, mut units, mut top) }
+		return loaded
+	}
 	mut torn := solve_params.tears.clone()
 	torn << estimates.keys()
 	plan := sheet.plan(tears: torn, links: loaded.links()!) or {
-		if err is FlowsheetError && err.unit != '' {
-			mut s := units.child(err.unit)!
-			return s.located(err)
-		}
-		if err is FlowsheetError && err.key.starts_with('spec.') {
-			return err
-		}
-		return top.located(err)
+		return located_plan(err, mut units, mut top)
 	}
 	return Loaded{
 		...loaded
@@ -353,26 +438,47 @@ pub fn load_text(text string, params LoadParams) !Loaded {
 	}
 }
 
+// located_plan places a failure of the plan, or of the streams' checks: at
+// its unit's table, a spec's own, or the file's.
+fn located_plan(err IError, mut units Section, mut top Section) IError {
+	if err is FlowsheetError && err.unit != '' {
+		mut s := units.child(err.unit) or { return err }
+		return s.located(err)
+	}
+	if err is FlowsheetError && err.key.starts_with('spec.') {
+		return err
+	}
+	return top.located(err)
+}
+
 // check_text refuses what would bring V's parser down, which nothing can catch:
 // a \u escape, whose check runs off the end of its string when it's the right
 // distance from it (a bug in V 0.5.2's toml.checker); nesting deep enough
-// to overflow the stack; and a key of digits and a dash with no = or ] after
-// it, which V 0.5.2's toml.parser reads past the end of the text for ever
-// (its key() waits for =, . or ] and never for the end). It walks strings and
+// to overflow the stack; and a key of digits and a dash that isn't a bare
+// key with its = (or its . or a header's ]) right after it. V 0.5.2's
+// toml.parser reads such a key up to the next =, . or ], so with none it
+// reads past the end of the text for ever, and with one it makes a key of
+// whatever came between: `1-butanol  0.2, methanol = 0.05` read as one key,
+// `1-butanol0.2,methanol` (M14 step 2's fuzz). It walks strings and
 // comments as TOML has them, so that a Windows path in a 'literal string' is
-// left alone.
-fn check_text(text string) ! {
+// left alone, and knows where a key may start: a line's start outside any
+// brackets, after { or , in an inline table, and in a header.
+pub fn check_text(text string) ! {
 	mut line := 1
-	mut depth := 0
 	mut i := 0
-	// prev is the last character on the line outside strings and comments,
-	// 0 at its start: where a key may begin.
+	// open is the brackets open, innermost last: `[` an array, `{` an inline
+	// table, `h` a header's.
+	mut open := []u8{}
+	// keying is whether a key is being read; prev the last character outside
+	// strings, comments and blanks since a key could start (0 there).
+	mut keying := true
 	mut prev := u8(0)
 	for i < text.len {
 		c := text[i]
 		match c {
 			`\n` {
 				line++
+				keying = open.len == 0
 				prev = 0
 				i++
 			}
@@ -390,28 +496,57 @@ fn check_text(text string) ! {
 				prev = c
 			}
 			`[`, `{` {
-				depth++
-				if depth > max_nesting {
+				header := c == `[` && ((open.len == 0 && prev == 0)
+					|| (open.len == 1 && open[0] == `h` && prev == `[`))
+				open << if header { u8(`h`) } else { c }
+				if open.len > max_nesting {
 					return file_error(line, '', 'it nests more than ${max_nesting} deep', [])
 				}
+				keying = header || c == `{`
 				prev = c
 				i++
 			}
 			`]`, `}` {
-				depth--
+				if open.len > 0 {
+					open.delete_last()
+				}
+				keying = false
+				prev = c
+				i++
+			}
+			`=` {
+				keying = false
+				prev = c
+				i++
+			}
+			`,` {
+				keying = open.len > 0 && open.last() == `{`
 				prev = c
 				i++
 			}
 			else {
-				if c.is_digit() && prev in [u8(0), `{`, `,`, `[`, `.`] {
-					for i < text.len && text[i].is_digit() {
-						i++
+				if keying && c.is_digit() && prev in [u8(0), `{`, `,`, `[`, `.`] {
+					mut j := i
+					for j < text.len && text[j].is_digit() {
+						j++
 					}
-					if i < text.len && text[i] == `-` && !assigned(text, i) {
-						return file_error(line, '', 'a key of digits and a dash needs its = after it on its line',
-							[])
+					if j < text.len && text[j] == `-` {
+						for j < text.len && (text[j].is_letter() || text[j].is_digit()
+							|| text[j] == `_` || text[j] == `-`) {
+							j++
+						}
+						for j < text.len && (text[j] == ` ` || text[j] == `\t`) {
+							j++
+						}
+						in_header := open.len > 0 && open.last() == `h`
+						if j >= text.len || !(text[j] == `=` || text[j] == `.`
+							|| (in_header && text[j] == `]`)) {
+							return file_error(line, '', 'a key of digits and a dash needs its = right after it',
+								[])
+						}
 					}
-					prev = text[i - 1]
+					prev = text[j - 1]
+					i = j
 					continue
 				}
 				if c != ` ` && c != `\t` && c != `\r` {
@@ -423,34 +558,10 @@ fn check_text(text string) ! {
 	}
 }
 
-// assigned is whether an = or a ] follows on the line from i, outside strings
-// and comments: what V's parser waits for after a key of digits and a dash.
-fn assigned(text string, start int) bool {
-	mut i := start
-	for i < text.len && text[i] != `\n` && text[i] != `#` {
-		match text[i] {
-			`=`, `]` {
-				return true
-			}
-			`'` {
-				i, _ = skip_literal(text, i, 0)
-			}
-			`"` {
-				// A \u in it is refused when check_text reaches it.
-				i, _ = skip_basic(text, i, 0) or { return true }
-			}
-			else {
-				i++
-			}
-		}
-	}
-	return false
-}
-
 // skip_literal is past a literal string, single or triple quoted.
 fn skip_literal(text string, start int, first int) (int, int) {
 	mut line := first
-	triple := text[start..].starts_with("'''")
+	triple := starts_at(text, start, "'''")
 	mut i := start + if triple { 3 } else { 1 }
 	for i < text.len {
 		if text[i] == `\n` {
@@ -459,7 +570,7 @@ fn skip_literal(text string, start int, first int) (int, int) {
 				return i, line - 1
 			}
 		}
-		if triple && text[i..].starts_with("'''") {
+		if triple && starts_at(text, i, "'''") {
 			return i + 3, line
 		}
 		if !triple && text[i] == `'` {
@@ -473,7 +584,7 @@ fn skip_literal(text string, start int, first int) (int, int) {
 // skip_basic is past a basic string, single or triple quoted.
 fn skip_basic(text string, start int, first int) !(int, int) {
 	mut line := first
-	triple := text[start..].starts_with('"""')
+	triple := starts_at(text, start, '"""')
 	mut i := start + if triple { 3 } else { 1 }
 	for i < text.len {
 		c := text[i]
@@ -490,7 +601,7 @@ fn skip_basic(text string, start int, first int) !(int, int) {
 				return i, line - 1
 			}
 		}
-		if triple && text[i..].starts_with('"""') {
+		if triple && starts_at(text, i, '"""') {
 			return i + 3, line
 		}
 		if !triple && c == `"` {
@@ -501,17 +612,51 @@ fn skip_basic(text string, start int, first int) !(int, int) {
 	return i, line
 }
 
-// syntax_error is the line and reason in an error from V's parser, which looks
-// like `parser.Parser.value did not expect "x" ... (3,14) in ...text...`.
-fn syntax_error(message string) (int, string) {
-	reason := message.all_after(' ')
-	open := reason.last_index('(') or { return 0, reason }
-	close := reason.index_after(')', open) or { return 0, reason }
-	line := reason[open + 1..close].all_before(',').int()
-	if line > 0 {
-		return line, reason[..open].trim_space()
+// syntax_error is the line and reason in an error from V's parser or
+// checker. V 0.5.2's look like `checker.Checker.check_number numbers like
+// "01" can not start with a zero in ... = 2\nc = 01...`: no line, but an
+// excerpt, the text 10 bytes either side of the token's position (its
+// scanner's excerpt(pos, 10)), newlines written \n. Found once in the text,
+// it gives the line (M14 step 2: the line was read from a position in
+// brackets, which only an escape's error has, and that's inside its string,
+// so such an error was put on line 1). The reason is the message without
+// the excerpt or that position.
+fn syntax_error(message string, text string) (int, string) {
+	mut reason := message.all_after(' ').all_before('\n')
+	mut line := 0
+	close := reason.last_index('...') or { -1 }
+	open := if close > 0 { reason[..close].last_index('...') or { -1 } } else { -1 }
+	if open >= 0 {
+		excerpt := reason[open + 3..close].replace(r'\n', '\n')
+		if at := text.index(excerpt) {
+			if excerpt.len > 0 && (text.index_after(excerpt, at + 1) or { -1 }) < 0 {
+				// V's pos is one past the token's first byte (step 0).
+				pos := if at > 0 || at + excerpt.len >= text.len {
+					at + 10
+				} else {
+					excerpt.len - 10
+				}
+				first := if pos - 1 > 0 { pos - 1 } else { 0 }
+				line = text[..if first < text.len { first } else { text.len }].count('\n') + 1
+			}
+		}
+		mut cut := reason[..open]
+		for tail in [' in this (excerpt): "', ' in this text "', ' in '] {
+			if cut.ends_with(tail) {
+				cut = cut[..cut.len - tail.len]
+				break
+			}
+		}
+		reason = cut
 	}
-	return 0, reason
+	// An escape's (line,col) is inside its string: not the file's.
+	if p := reason.last_index(' (') {
+		if reason.ends_with(')') && reason[p + 2..reason.len - 1].split(',').all(it.int() > 0
+			|| it == '0') {
+			reason = reason[..p]
+		}
+	}
+	return line, reason.trim_space()
 }
 
 // database is the component data for a file: the caller's, or the data root's
@@ -1062,7 +1207,41 @@ fn read_solver(mut s Section) !SolveParams {
 }
 
 // read_stream reads a feed or an estimate: its state (D2), and its flows.
-fn read_stream(mut s Section, fl thermo.Fluid) !Stream {
+// Kept is the caller's Flashes, if it keeps them.
+struct Kept {
+	on bool
+mut:
+	flashes &Flashes
+}
+
+// unkept keeps nothing: for a feed read again to vary it.
+fn unkept() Kept {
+	return Kept{
+		flashes: unsafe { nil }
+	}
+}
+
+// get is a kept flash, if the caller keeps them.
+fn (k Kept) get(key string) ?Stream {
+	if !k.on {
+		return none
+	}
+	mut f := k.flashes
+	return f.get(key)
+}
+
+// keep keeps a flash, if the caller keeps them, and is it.
+fn (k Kept) keep(key string, s Stream) Stream {
+	if k.on {
+		mut f := k.flashes
+		f.keep(key, s)
+	}
+	return s
+}
+
+// read_stream is a feed or an estimate in model's fluid ('' for the file's
+// own), its flash kept in cache.
+fn read_stream(mut s Section, fl thermo.Fluid, model string, cache Kept) !Stream {
 	flows := read_flows(mut s, fl)!
 	has_t, has_p := s.has('T'), s.has('P')
 	has_h, has_b := s.has('H'), s.has('vapour_fraction')
@@ -1075,19 +1254,23 @@ fn read_stream(mut s Section, fl thermo.Fluid) !Stream {
 	if has_t && has_p {
 		t, p := s.quantity('T', .temperature)!, s.quantity('P', .pressure)!
 		s.finish()!
-		out = feed_tp(fl, flows, t, p)!
+		key := flash_key(model, 'tp', flows, t, p)
+		out = cache.get(key) or { cache.keep(key, feed_tp(fl, flows, t, p)!) }
 	} else if has_p && has_h {
 		p, h := s.quantity('P', .pressure)!, s.quantity('H', .molar_enthalpy)!
 		s.finish()!
-		out = feed_ph(fl, flows, p, h)!
+		key := flash_key(model, 'ph', flows, p, h)
+		out = cache.get(key) or { cache.keep(key, feed_ph(fl, flows, p, h)!) }
 	} else if has_t {
 		t, b := s.quantity('T', .temperature)!, s.fraction('vapour_fraction')!
 		s.finish()!
-		out = feed_tvf(fl, flows, t, b)!
+		key := flash_key(model, 'tvf', flows, t, b)
+		out = cache.get(key) or { cache.keep(key, feed_tvf(fl, flows, t, b)!) }
 	} else {
 		p, b := s.quantity('P', .pressure)!, s.fraction('vapour_fraction')!
 		s.finish()!
-		out = feed_pvf(fl, flows, p, b)!
+		key := flash_key(model, 'pvf', flows, p, b)
+		out = cache.get(key) or { cache.keep(key, feed_pvf(fl, flows, p, b)!) }
 	}
 	why := out.unfinite()
 	if why != '' {
@@ -1153,7 +1336,8 @@ fn read_flows(mut s Section, fl thermo.Fluid) ![]f64 {
 // read_unit builds one unit and adds it to the flowsheet, on its model,
 // and returns its type.
 fn read_unit(mut s Section, name string, makers map[string]Maker, models []NamedModel, mut sheet Flowsheet) !string {
-	u, kind, ports, model := make_unit(mut s, name, makers)!
+	made := make_unit(mut s, name, makers)!
+	model := made.model
 	mut fluid := ?thermo.Fluid(none)
 	if model != '' {
 		found := models.filter(it.name == model)
@@ -1168,20 +1352,32 @@ fn read_unit(mut s Section, name string, makers map[string]Maker, models []Named
 		}
 		fluid = found[0].fluid
 	}
-	sheet.add_unit(u, ports) or { return s.located(err) }
+	sheet.add_unit(made.unit, made.ports) or { return s.located(err) }
 	last := sheet.units.len - 1
 	sheet.units[last] = Placed{
 		...sheet.units[last]
 		model: model
 		fluid: fluid
+		lacks: made.lacks
 	}
-	return kind
+	return made.kind
 }
 
-// make_unit builds a unit from its table by its type's maker: the unit, its
-// type, the stream on each port, and its model's name, '' for [model]'s.
-fn make_unit(mut s Section, name string, makers map[string]Maker) !(Unit, string, map[string]string, string) {
+// Made is a unit as its table gives it: its type, the stream on each port,
+// its model's name, '' for [model]'s, and what it still lacks (lacks.v).
+struct Made {
+	unit  Unit
+	kind  string
+	ports map[string]string
+	model string
+	lacks []Lack
+}
+
+// make_unit builds a unit from its table by its type's maker. From format 9
+// it may lack settings.
+fn make_unit(mut s Section, name string, makers map[string]Maker) !Made {
 	kind := s.text('type')!
+	s.mark('type', .choice)
 	maker := makers[kind] or {
 		return s.fail('type', 'no unit type ${kind}', quantity.closest(kind, makers.keys()))
 	}
@@ -1195,8 +1391,27 @@ fn make_unit(mut s Section, name string, makers map[string]Maker) !(Unit, string
 	} else {
 		''
 	}
+	s.lacks = &Lacks{
+		off: s.context.format < 9
+	}
 	u := maker(mut s) or { return s.located(err) }
 	ports := s.ports(u)!
 	s.finish()!
-	return u, kind, ports, model
+	return Made{u, kind, ports, model, s.lacks.list}
+}
+
+// starts_at is whether text has pat at i, compared in place: a V string
+// slice is a copy, and check_text's text[i..].starts_with copied the rest of
+// the file at every string, and at every character of a triple-quoted one
+// (M14 step 2: 108 ms for check_text on a 1,050-unit file, 1.3 on 105).
+fn starts_at(text string, i int, pat string) bool {
+	if i < 0 || i + pat.len > text.len {
+		return false
+	}
+	for k in 0 .. pat.len {
+		if text[i + k] != pat[k] {
+			return false
+		}
+	}
+	return true
 }

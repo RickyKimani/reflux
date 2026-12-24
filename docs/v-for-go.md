@@ -445,6 +445,11 @@ p := thermo.saturation_pressure(eos, 350.0) or {       // handle it; `err` is in
   quantity.Dim{}` is "non-name `none` on left side of `:=`". Go's `nil` is
   only predeclared, and can be shadowed; V's `none` can't. M9 hit it twice,
   naming a pure number's dimension, and calls it `pure`.
+- **A keyword can name a field but not a variable:** `struct Read { as
+  int }`, `Read{as: 2}` and `r.as` compile, and so does a parameter
+  `fn f(as int)`, but `return as` is "unexpected keyword `as`": a
+  name read on its own is parsed as the keyword. M14 step 3 calls the field
+  `kind` (probed in V 0.5.2).
 - **`?T` is an Option**: a value or `none`, with no error message. Use it
   when "nothing here" is a normal answer, not a failure. `liquid_volume` in
   [thermo/model.v](../thermo/model.v) returns `?f64`, and `none` there
@@ -1217,8 +1222,13 @@ after it: `1-b`, `1-`, `a = { 1-b }`, a text cut after `1-butanol`. Its
 `Parser.key()` reads tokens until an `=`, a `.` or a `]`, and at the end of
 the text the next token is always `eof`, so it spins. A probe of
 `toml.parse_text('1-b')` under a 5 s timeout never returned, where `x-b`,
-`1b` and `1-b = 2` were refused or read at once. `check_text` refuses such a
-key unless an `=` or a `]` follows on its line, outside strings and comments.
+`1b` and `1-b = 2` were refused or read at once. `check_text` refused such a
+key unless an `=` or a `]` followed on its line, outside strings and comments.
+M14's span scanner found that not enough (step 2): the key is read up to the
+next `=`, `.` or `]` wherever it is, swallowing what comes between, so
+`{ 1-butanol  0.2, methanol = 0.05 }` read as one key, `1-butanol0.2,methanol`,
+and was accepted. `check_text` now refuses a key of digits and a dash unless
+it's bare characters, blanks, then `=` (or `.`, or `]` in a header).
 To find where a fuzz hangs, have it print each call to stderr before making
 it, and build the test as a program (`v -o fz.exe capi/fuzz_test.v`): `v
 test` keeps a test's output until it ends.
@@ -1562,7 +1572,10 @@ What M1's spike and M10a learned, in V terms:
   `size_t` or the collector's `GC_word`, declare `u64` on the 64-bit targets
   CI builds: `fn C.GC_get_gc_no() u64` (probed in V 0.5.2).
 - **`defer { … }`** runs at function exit, as in Go, except that it takes a
-  block rather than a call.
+  block rather than a call, and that inside a loop's body it runs at the end
+  of each pass: `for i in 0 .. 3 { defer { log << i } … }` logs each i
+  before the next pass begins, where Go's would run all three on return
+  (probed in V 0.5.2; M14 step 3 had assumed Go's).
 - **tcc can't build usable shared libraries** on Windows or Linux; use gcc.
 - **gcc exports every symbol from a Windows DLL** unless told otherwise: 1,600
   of them, the collector's included. A `.def` file listing the exports
@@ -1961,6 +1974,18 @@ makes C that casts through `_object` twice, and both tcc and gcc refuse it
 compiler, which fails on something else. Take the field into a local first,
 `kij := m.kij`, and interpolate that. A report to make upstream.
 
+**Nor a smart-cast sum-type parameter inside an `or` block's `${}`.**
+With `fn read(a json2.Any) !int`, after `if a is string`, the line
+`return pick(a) or { error('no ${a}') }` makes C that hands
+`json2.Any.str` the value where it takes a pointer: tcc refuses it
+("cannot convert 'struct json2__Any' to 'struct json2__Any *'"), and V
+then builds with gcc: a test that builds in 37 s under tcc was still
+building after ten minutes. `pick(a)` outside the `or` block is fine. Take it into a local
+first, `name := a`, and use `name` in both places: a probe built under
+tcc both ways, the first refused and the second printing `no two` (M14
+step 8, `service/units.v`'s `unit_set_from`). A slow test build may be
+this fallback: `-cc tcc` shows the C error that V otherwise hides.
+
 **On Windows, `import runtime` breaks the default build.** Even a
 three-line program that prints `runtime.nr_cpus()` fails: tcc can't parse
 the `psapi.h` that `runtime` includes, and V's gcc retry fails in its
@@ -2004,3 +2029,91 @@ build ran the whole 1,200-column sweep first (probed on a one-line `.vsh`:
 the build printed its output). `v run script.vsh args` is the way; it writes
 `script.exe` beside the script, which a copy already running holds on
 Windows, so a second `v run` of it fails to replace the binary.
+
+**Reading stdin a line at a time: neither of V's own ways will do for a
+service.** M14's service reads JSON-RPC requests from a pipe, one a line, and
+must answer each before the next arrives (the application waits for it).
+Probed in `spike/m14/serve_stub` (2026-12-15), V 0.5.2 on Windows:
+- `os.get_raw_line()` reads a byte a call: a 2 MB line took 5.5 s through a
+  pipe and 15.7 s from a redirected file.
+- `io.new_buffered_reader(reader: os.stdin()).read_line()` holds a line back
+  until the next one arrives (line 1 answered at line 2), so a caller waiting
+  for each answer deadlocks: the Tauri probe hung.
+- `os.stdin().read(mut buf)` is C's `fread`, which waits to fill `buf`: the
+  same hold-up, until 64 kB or the pipe's end.
+- `os.fd_read(0, 65536)` is C's `read` on file descriptor 0, which returns
+  what the pipe has. A line reader over it (keep the bytes after the last
+  newline for the next call) answers each line as it arrives, and reads 2 MB
+  in 0.3 s. Go's `bufio.Scanner` behaves like this out of the box.
+
+**V's TOML positions are scalars' only, and one byte late.** `toml.ast`'s
+`token.Pos` (offset, length, line, column) is on each scalar value: a string
+(quotes included), a number, a bool, a date. Tables, keys, arrays and inline
+tables have none. Its `pos` is one past the value's first byte: on all
+144,854 scalars of the repository's 717 TOML files, `pos.pos - 1` is the
+first byte and `pos.len` the length (`spike/m14/spans`, 2026-12-15). M14's
+span scanner gives keys and tables their ranges itself, held against those
+positions.
+
+**A string slice is a copy, so `text[i..]` in a loop is quadratic.** A Go
+slice of a string shares its bytes; V 0.5.2's `s[a..b]` allocates and
+copies them (its strings end in a zero byte, so a slice can't share): the
+slice's `.str` pointer isn't the text's. `text[i..].starts_with('y')` at
+every `i` of a 200,000-byte text took 41 s, comparing `text[i]` in place
+3 ms (probed 2026-12-15). M14 step 2 found two such loops: the span
+scanner's header close and `check_text`'s triple quotes, which cost 108 ms
+on a 1,050-unit flowsheet (1.5 ms compared in place).
+
+**An Option field assigned `f() or { ...; none }` doesn't build.** With
+`db ?Db` a field and `f` returning `!Db`, `s.db = f() or { log(err); none
+}` type-checks, and V 0.5.2 writes C that assigns an option to the plain
+struct: tcc refuses it, then gcc (`incompatible types when assigning to type
+'main__Db' from type '__v_option'`), and V's fallback compiler with them.
+An if-guard builds: `if db := f() { s.db = db } else { log(err) }` (probed
+2026-12-15; found in M14 step 2's server).
+
+**Windows hands a program's stdin over in text mode.** C's runtime there
+turns each CRLF read from file descriptor 0 into LF (seen in step 1: a
+request sent with CRLF arrived without its CRs), unless the descriptor is put
+in binary mode:
+`C._setmode(0, C._O_BINARY)` with `#include <io.h>` and `<fcntl.h>` in a
+`_windows.c.v` file (`service/stdio_windows.c.v`). A protocol that counts
+bytes, as LSP's `Content-Length` does, is broken by the translation; Go's
+`os.Stdin` is binary already. The service sets stdout
+so too, for the bytes it writes to be the bytes sent.
+
+**V's TOML errors place themselves by an excerpt, not a line.** Most of
+V 0.5.2's `toml` errors, its checker's and its parser's, carry no line:
+they end `... in ...EXCERPT...` (or `in this (excerpt): "...EXCERPT..."`),
+the text ten bytes either side of the token's position (`Scanner.excerpt(pos,
+10)`), each newline written as `\n`. The one with a `(line,col)` is an
+escape's, and that's inside its string, not the file. `flowsheet`'s
+`syntax_error` finds the excerpt in the text when it's there once, which
+gives the line; before M14 step 2 an escape's error was put on line 1. The
+parser also reads one comma before an array's first element and any comma
+after a newline inside one (`[,1]`, `[1,\n,2]`), and one before an inline
+table's first key (`{,a = 1}`), which TOML refuses.
+
+**Each `_test.v` file is a program of its own,** even inside a module (`module
+service` at its top): a helper in `server_test.v` isn't seen from
+`diagnostics_test.v`. Go compiles a package's test files together. Put
+shared helpers in the module's own code, or repeat them.
+
+**An `or` block whose value is an error built with `[]` breaks tcc.**
+`return opt() or { fail('why', []) }`, the error the block's value, makes C
+that uses an array literal's temporary before declaring it: tcc refuses it
+(`'__arr_lit_2' undeclared`), and V quietly builds the program again with
+its fallback compiler, minutes later. Write `or { return fail('why', []) }`:
+the same in V, and C that builds (`.claude/probes/arrlit`, M14 step 4). An
+array literal inside `.any()` or an `if` expression's arms is fine. Go has
+no hidden temporaries to misplace.
+
+**A copied interface value still reaches the caller's object.** A watcher
+passed in a `@[params]` struct's interface field, `watch Watcher =
+Unwatched{}`, then copied, `mut w := p.watch`, and called, `w.stop()`,
+changes the `&Counter` the caller gave: copies of an interface share what
+it points to, as Go's interface holding a pointer does. That's how one
+cancel flag reaches a study's every worker and every solve inside it
+(`.claude/probes/watcher`, M14 step 5: three calls in the loop and one
+through a second copy, and the caller's count was 4). Give it a pointer
+(`&Counter{}`, or a `@[heap]` struct), so there's one object to share.

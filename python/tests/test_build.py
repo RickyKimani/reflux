@@ -40,7 +40,33 @@ def test_each_table_the_format_documents_has_its_method():
         # [components] is the constructor's, and table()'s; [unit.NAME] add's.
         method = {"unit": "add", "components": "table"}.get(kind, kind)
         assert callable(getattr(fs, method)), kind
-        assert kind in fsm._SINGLE + fsm._NAMED, kind
+        # [diagram] is the layout's (format 9): diagram()'s alone.
+        assert kind in fsm._SINGLE + fsm._NAMED or kind == "diagram", kind
+
+
+def test_a_layout_is_written_last_and_read():
+    # Format 9's [diagram] (M14 step 4): written after every other table, as
+    # the file's own writer puts it; it loads, and the solve reads past it.
+    fs = reflux.Flowsheet(["methane", "ethane"], model="PR", format=9)
+    fs.feed("feed", T="300 K", P="30 bar", flow="100 mol/s",
+            mole_fractions={"methane": 0.9, "ethane": 0.1})
+    fs.diagram("unit", "letdown", at=[6, 4], flip="vertical")
+    fs.add("valve", "letdown", in_="feed", out="low", outlet_P="5 bar")
+    fs.diagram("stream", "feed", at=[0, 4])
+    fs.diagram("stream", "low", bends=[[12, 4], [12, 8]])
+    text = fs.to_toml()
+    assert text.endswith('\n[diagram.unit.letdown]\nat = [6, 4]\nflip = "vertical"\n'
+                         '\n[diagram.stream.feed]\nat = [0, 4]\n'
+                         '\n[diagram.stream.low]\nbends = [[12, 4], [12, 8]]\n'), text
+    assert tomllib.loads(text)["diagram"]["stream"]["low"]["bends"] == [[12, 4], [12, 8]]
+    assert fs.solve().streams["low"].P == 5e5
+    # A name the flowsheet hasn't is the file's refusal.
+    fs.diagram("unit", "letdwn", at=[0, 0])
+    with pytest.raises(reflux.LoadError) as e:
+        fs.solve()
+    assert "letdwn" in str(e.value) and "letdown" in str(e.value)
+    with pytest.raises(ValueError):
+        fs.diagram("block", "letdown", at=[0, 0])
 
 
 def test_a_bad_value_is_refused_naming_its_table_and_key():

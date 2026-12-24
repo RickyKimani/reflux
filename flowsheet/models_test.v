@@ -104,6 +104,37 @@ fn test_a_stream_crosses_models() {
 	assert vapour.h == sol.streams['vapour'].h
 }
 
+// A tear's estimate is read in the model of the unit that makes it (D16),
+// as a feed is in its taker's: a recycle made by an NRTL splitter, its
+// estimate NRTL's at its T and P, not [model]'s PR. One [model.NAME] is
+// enough for the estimates to be read so (M14 step 17 reads them only
+// where a unit has a model of its own).
+fn test_an_estimate_is_read_in_its_makers_model() {
+	looped := text.replace('in = ["cooled", "wash"]', 'in = ["cooled", "wash", "back"]').replace('liquid = "liquid"',
+		'liquid = "bottoms"') + '
+[unit.split]
+type = "splitter"
+model = "nrtl"
+in = "bottoms"
+out = ["back", "liquid"]
+fractions = [0.2, 0.8]
+
+[estimate.back]
+T = "330 K"
+P = "1 atm"
+flow = "10 mol/s"
+mole_fractions = { methanol = 0.3, water = 0.7 }
+'
+	l := flowsheet.load_text(looped)!
+	assert l.sheet.units.map(it.model) == ['', 'nrtl', 'nrtl', 'nrtl']
+	nrtl := flowsheet.feed_tp(l.models[0].fluid, [3.0, 7.0], 330.0, 101325.0)!
+	pr := flowsheet.feed_tp(l.fluid, [3.0, 7.0], 330.0, 101325.0)!
+	back := l.params.estimates['back'] or { panic('no estimate') }
+	assert back.h == nrtl.h, "${back.h} against NRTL's ${nrtl.h}"
+	assert back.h != pr.h, 'the two models agree: no test'
+	assert l.plan.blocks.any('back' in it.tears)
+}
+
 // Without a [model.NAME] nothing crosses, and nothing is reported.
 fn test_one_model_has_no_crossings() {
 	one := text.replace('model = "nrtl"\n', '')

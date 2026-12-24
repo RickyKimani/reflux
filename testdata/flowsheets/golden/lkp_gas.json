@@ -1,6 +1,6 @@
 {
   "format": 8,
-  "reflux": "0.10.0",
+  "reflux": "0.11.0",
   "file": "testdata/flowsheets/lkp_gas.toml",
   "status": "solved",
   "error": null,

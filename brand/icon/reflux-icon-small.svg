@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" role="img" aria-label="reflux">
+  <title>reflux</title>
+  <rect width="16" height="16" rx="2" fill="#0E6E78"/>
+  <path fill="#9BE7EE" d="M12 9H13V12H5V13L3 11.5L5 10V11H12Z"/>
+  <path fill="#FFFFFF" d="M1 16V7L2 6H7L8 7V10H7V7H2V16ZM7 13H8V16H7ZM4 6V2H7V1.6L7.6 1H9.4L10 1.6V2H13V6H12V3H10V3.4L9.4 4H7.6L7 3.4V3H5V6ZM10.4 6H14.6L15 6.6V8.4L14.6 9H10.4L10 8.4V6.6ZM2 14H6V15H2Z"/>
+</svg>

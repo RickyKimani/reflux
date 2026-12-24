@@ -135,7 +135,9 @@ fn mentions(test string, path string) bool {
 		if names_whole(line, base) {
 			return true
 		}
-		if stem != base && line.contains("'${stem}'") {
+		// A dotfile's stem is empty, and every '' would name it (M14 step 2:
+		// .gitignore ran 35 tests that read no file).
+		if stem != '' && stem != base && line.contains("'${stem}'") {
 			return true
 		}
 		if dir != '' && dir !in ['testdata', 'data', 'docs'] && line.contains("'${dir}'") {

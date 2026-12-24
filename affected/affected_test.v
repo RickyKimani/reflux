@@ -157,6 +157,11 @@ const d = 1
 	assert paths(affected.plan(files, ['spike/m12/dwsim.py'])) == []
 	assert paths(affected.plan(files, ['tools/gen_m3_dwsim.py'])) == ['flash/dwsim_test.v']
 	assert paths(affected.plan(files, ['docs/report-format.md'])) == ['study/study_test.v']
+	// A dotfile names nothing by an empty string's quotes.
+	empty := [File{'flash/pt_test.v', "x := ''
+"}]
+	assert paths(affected.plan(empty, ['.gitignore'])) == []
+	assert paths(affected.plan(empty, ['tools/.gitignore'])) == []
 }
 
 // Scripts and programs outside the modules are type-checked; the notes name

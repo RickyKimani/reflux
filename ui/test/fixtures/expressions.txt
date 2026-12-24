@@ -1,0 +1,8 @@
+k * p[CH4] * p[H2O]^0.5 / (1 + K_CO*p[CO])^2
+A * exp(-E / (R * T)) - Keq[r1]
+c[A] + f[x] - y[x] * pi * π
+(T in degC) * 5 [bar] + 2.5e-3 [kJ/mol]
+x >= 3, a <= b = c
+dH_rxn * (T in J/(mol*K))
+Rate * R + K1 * y[H2O] / x[n]
+exp (x) + product.T - 'let down'.T

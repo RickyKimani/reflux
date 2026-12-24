@@ -1,0 +1,60 @@
+families:
+  "eos" | Equation of state | 
+  "activity" | Activity coefficients | 
+  "mixing" | EoS/Gᴱ mixing | 
+  "water" | Water | 
+equations:
+  "PR" | Peng–Robinson | Hydrocarbons and light gases, gas processing and refining; liquid densities 5–10% off.
+  "SRK" | Soave–Redlich–Kwong | As Peng–Robinson; the usual base for EoS/Gᴱ mixing and CPA.
+  "RK" | Redlich–Kwong | Gases only: no ω, so vapour pressures are poor.
+  "vdW" | van der Waals | For teaching and checks, not design.
+  "LKP" | Lee–Kesler–Plöcker | Hydrocarbons and light gases, enthalpies especially; no TV or UV flash.
+  "CPA" | CPA | Water, alcohols and glycols with hydrocarbons: association, by Kontogeorgis et al.’s parameters.
+  "PC-SAFT" | PC-SAFT | Chains and polymers, high pressures; Gross and Sadowski’s parameters, else Esper et al.’s.
+  "PSRK" | PSRK | Polar mixtures at high pressure, predicted from UNIFAC groups.
+cubics:
+  "PR" | Peng–Robinson | Hydrocarbons and light gases, gas processing and refining; liquid densities 5–10% off.
+  "SRK" | Soave–Redlich–Kwong | As Peng–Robinson; the usual base for EoS/Gᴱ mixing and CPA.
+  "RK" | Redlich–Kwong | Gases only: no ω, so vapour pressures are poor.
+  "vdW" | van der Waals | For teaching and checks, not design.
+liquids:
+  "NRTL" | NRTL | Polar mixtures and two liquids, on ChemSep’s pairs (DECHEMA).
+  "UNIQUAC" | UNIQUAC | As NRTL, with size and shape; two parameters a pair.
+  "Wilson" | Wilson | Miscible polar mixtures: it can’t give two liquids.
+  "UNIFAC" | UNIFAC | Predicted from groups where no pair is measured; vapour–liquid.
+  "UNIFAC-LLE" | UNIFAC (LLE) | Groups fitted to liquid–liquid data.
+  "UNIFAC-Dortmund" | UNIFAC (Dortmund) | Groups with T-dependent energies; better excess enthalpies.
+mixings:
+  "MHV2" | MHV2 | Michelsen’s second order: the activity model’s Gᴱ at low pressure, carried to high.
+  "MHV1" | MHV1 | Michelsen’s first order: simpler, a little less exact.
+  "HV" | Huron–Vidal | Gᴱ at infinite pressure: parameters fitted for it.
+  "WS" | Wong–Sandler | A correct second virial coefficient; its own kᵢⱼ.
+waters:
+  "IAPWS-95" | IAPWS-95 | Water and steam to its uncertainty: the reference.
+  "IF97" | IAPWS-IF97 | The industrial formulation: faster, within 0.1% of IAPWS-95 mostly.
+alphas:
+  "equation" | The equation’s own | Soave’s form, from ω.
+  "mathias_copeman" | Mathias–Copeman | Fitted to each compound’s vapour pressure: polar compounds; where a compound lacks constants, Soave’s, noted.
+vapours:
+  "ideal gas" | Ideal gas | Low pressures, a few bar.
+  "PR" | Peng–Robinson | Moderate pressures.
+  "SRK" | Soave–Redlich–Kwong | Moderate pressures.
+  "RK" | Redlich–Kwong | Moderate pressures.
+  "vdW" | van der Waals | Moderate pressures.
+laws:
+  "" | No rate | For an equilibrium reactor, or a conversion given by the reactor.
+  "power_law" | Power law | k·Π aᵢ^αᵢ, reversible by K or not.
+  "lhhw" | LHHW | Over a site’s adsorption term, raised to its power.
+  "eley_rideal" | Eley–Rideal | An adsorbed species with one from the gas.
+  "expression" | Expression | The rate typed whole, in reflux’s expression language.
+bases:
+  "partial_pressure" | Partial pressures | 
+  "fugacity" | Fugacities | 
+  "concentration" | Concentrations | 
+  "mole_fraction" | Mole fractions | 
+pers:
+  "catalyst_mass" | Catalyst mass | mol/(kg·s)
+  "volume" | Volume | mol/(m³·s)
+drivings:
+  "approach" | Approach | k·Π aᵢ^αᵢ·(1 − Q/K)
+  "difference" | Difference | k·(Π aᵢ^αᵢ − Π aᵢ^(αᵢ+νᵢ)/K)

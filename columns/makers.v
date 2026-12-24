@@ -1,6 +1,7 @@
 module columns
 
 import flowsheet
+import math
 import quantity
 import toml.ast
 
@@ -55,12 +56,20 @@ fn make_column(mut s flowsheet.Section) !flowsheet.Unit {
 	if stages < 1 {
 		return s.fail('stages', 'a column needs at least one stage, not ${stages}', [])
 	}
+	counted := !s.lacks_key('stages')
 	// Each feed's inlet port and its stage.
 	mut fs := s.child('feeds')!
 	mut feeds := []Feed{}
 	for port in fs.table.keys() {
 		stage := int(fs.integer(port)!)
-		if stage < 1 || stage > stages {
+		if fs.lacks_key(port) {
+			feeds << Feed{
+				name:  port
+				stage: 1
+			}
+			continue
+		}
+		if stage < 1 || (stage > stages && counted) {
 			return fs.fail(port, 'feed ${port} is on stage ${stage}, outside 1 to ${stages}',
 				[])
 		}
@@ -70,9 +79,19 @@ fn make_column(mut s flowsheet.Section) !flowsheet.Unit {
 		}
 	}
 	if feeds.len == 0 {
-		return s.fail('feeds', 'a column needs a feed', [])
+		if !s.lack('feeds', "a column needs a feed: give its inlet's stage") {
+			return s.fail('feeds', 'a column needs a feed', [])
+		}
+		// Its inlets by the streams `in` lists, one at least.
+		n := if s.has('in') { s.strings('in')!.len } else { 1 }
+		for k in 0 .. math.max(n, 1) {
+			feeds << Feed{
+				name:  if k == 0 { 'feed' } else { 'feed${k + 1}' }
+				stage: 1
+			}
+		}
 	}
-	condenser := match s.text('condenser')! {
+	condenser := match s.word('condenser', ['total', 'partial', 'partial-mixed', 'none'])! {
 		'total' { Condenser.total }
 		'partial' { Condenser.partial }
 		'partial-mixed' { Condenser.partial_mixed }
@@ -81,7 +100,7 @@ fn make_column(mut s flowsheet.Section) !flowsheet.Unit {
 			return s.fail('condenser', 'a condenser is total, partial, partial-mixed or none', [])
 		}
 	}
-	reboiler := match s.text('reboiler')! {
+	reboiler := match s.word('reboiler', ['partial', 'none'])! {
 		'partial' { Reboiler.partial }
 		'none' { Reboiler.none }
 		else { return s.fail('reboiler', 'a reboiler is partial or none', []) }
@@ -128,7 +147,7 @@ fn make_column(mut s flowsheet.Section) !flowsheet.Unit {
 		for mut d in s.tables('draws')! {
 			port := d.text('port')!
 			stage := int(d.integer('stage')!)
-			phase := match d.text('phase')! {
+			phase := match d.word('phase', ['liquid', 'vapour'])! {
 				'liquid' { Phase.liquid }
 				'vapour' { Phase.vapour }
 				else { return d.fail('phase', 'a draw takes liquid or vapour', []) }
@@ -185,7 +204,7 @@ fn make_column(mut s flowsheet.Section) !flowsheet.Unit {
 		e.finish()!
 	}
 	method := if s.has('method') {
-		match s.text('method')! {
+		match s.word('method', ['auto', 'newton', 'inside-out'])! {
 			'auto' { Method.auto }
 			'newton' { Method.newton }
 			'inside-out' { Method.inside_out }
@@ -209,6 +228,32 @@ fn make_column(mut s flowsheet.Section) !flowsheet.Unit {
 		keys:           keys
 		estimates:      estimates
 	}
+	unit := ColumnUnit{
+		name:   s.name
+		config: config
+		method: method
+	}
+	// Fewer specs than it takes is still to do; more is wrong. How many it
+	// takes isn't known until its ends are.
+	whole := !s.lacks_any()
+	mut short := false
+	if !s.lacks_key('condenser') && !s.lacks_key('reboiler') {
+		dof := degrees_of_freedom(config)
+		if specs.len < dof {
+			short = s.lack('specs', 'it takes ${dof} ${if dof == 1 {
+				'specification'
+			} else {
+				'specifications'
+			}}, and has ${if specs.len == 0 {
+				'none'
+			} else {
+				specs.len.str()
+			}} yet')
+		}
+	}
+	if !whole {
+		return unit
+	}
 	// Laid out once with stand-in feeds, so that what needs no fluid or
 	// feed is refused here, at this table: a stage out of range, a draw on
 	// the condenser, the specs' count, names and units.
@@ -222,6 +267,7 @@ fn make_column(mut s flowsheet.Section) !flowsheet.Unit {
 	col := layout(Config{
 		...config
 		feeds: probe
+		short: short
 	}, names) or {
 		key := if err.msg().starts_with('spec') || err.msg().contains('degrees of freedom') {
 			'specs'
@@ -241,11 +287,7 @@ fn make_column(mut s flowsheet.Section) !flowsheet.Unit {
 				spec.equation.rhs.dim)
 		}
 	}
-	return ColumnUnit{
-		name:   s.name
-		config: config
-		method: method
-	}
+	return unit
 }
 
 fn make_shortcut(mut s flowsheet.Section) !flowsheet.Unit {
@@ -253,14 +295,14 @@ fn make_shortcut(mut s flowsheet.Section) !flowsheet.Unit {
 	lk := component_of(s, 'light_key', s.text('light_key')!)!
 	hk := component_of(s, 'heavy_key', s.text('heavy_key')!)!
 	rec := s.fractions('recoveries')!
-	if rec.len != 2 {
+	if rec.len != 2 && !s.lacks_key('recoveries') {
 		return s.fail('recoveries', "it's the light key's and the heavy key's fractions in the distillate, two of them",
 			[])
 	}
 	key := s.one_of(['reflux_factor', 'reflux_ratio'])!
 	factor := if key == 'reflux_factor' { s.number(key)! } else { 0.0 }
 	ratio := if key == 'reflux_ratio' { s.number(key)! } else { 0.0 }
-	condenser := match s.text('condenser')! {
+	condenser := match s.word('condenser', ['total', 'partial'])! {
 		'total' { ShortcutCondenser.total }
 		'partial' { ShortcutCondenser.partial }
 		else { return s.fail('condenser', "a shortcut column's condenser is total or partial", []) }

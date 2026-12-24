@@ -96,6 +96,9 @@ pub:
 	// one more for a mixed condenser, and one for each draw with neither a
 	// rate nor a fraction.
 	specs []string
+	// short allows fewer specs than that: a column still being specified,
+	// laid out to check those it has and never solved.
+	short bool
 	// keys are more names for the fluid's components in specs, beyond
 	// their own names (lower-cased too): a formula, a CAS number.
 	keys      map[string]int
@@ -426,7 +429,7 @@ pub fn degrees_of_freedom(config Config) int {
 
 fn check_count(config Config) ! {
 	dof := degrees_of_freedom(config)
-	if config.specs.len != dof {
+	if config.specs.len > dof || (config.specs.len < dof && !config.short) {
 		return bad('this column has ${dof} degrees of freedom (one for a condenser, one for a reboiler, one more for a mixed condenser, one for each draw with neither a rate nor a fraction), so it takes ${dof} specs, not ${config.specs.len}')
 	}
 }

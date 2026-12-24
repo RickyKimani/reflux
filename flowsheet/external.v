@@ -210,6 +210,17 @@ fn unit_failed(unit string, reason string) IError {
 	}
 }
 
+// NoClasses are the classes where no Python loaded the file: none.
+struct NoClasses {}
+
+fn (n NoClasses) names() []string {
+	return []
+}
+
+fn (n NoClasses) run(class string, _ ExternalCall) !ExternalAnswer {
+	return error('only Python can run ${class}')
+}
+
 // make_python reads a `python` unit (format 7): its class, registered by
 // the Python package that loads the file, its inlets and outlets, whether
 // it reacts, and its parameters, each a number or a quantity of any
@@ -219,13 +230,28 @@ fn make_python(mut s Section) !Unit {
 		return s.fail('type', 'a python unit needs format 7 (M10b), and this file is format ${s.context.format}',
 			[])
 	}
+	n_in := s.inlets(1)!.len
+	n_out := s.outlets(1)!.len
+	if n_in == 0 || n_out == 0 {
+		return s.fail(if n_in == 0 { 'in' } else { 'out' }, 'a python unit needs an inlet and an outlet',
+			[])
+	}
 	classes := s.context.classes or {
+		// Placed and joined where there's no Python (M14, the owner's review
+		// of 2026-12-23), for Python to solve.
+		if !s.lacks.off {
+			class := s.text('class')!
+			if !s.lacks_key('class') {
+				s.lack('class', "only Python can solve it: ${class} is a Python class, which this program can't run")
+			}
+			return external_unit(mut s, class, n_in, n_out, NoClasses{})!
+		}
 		return s.fail('type', "a python unit's class is Python's: reflux's Python package loads such a file, with the class registered, and the command line can't",
 			[])
 	}
 	class := s.text('class')!
 	known := classes.names()
-	if class !in known {
+	if class !in known && !s.lacks_key('class') {
 		have := match known.len {
 			0 { 'none is' }
 			1 { '${known[0]} is' }
@@ -234,12 +260,12 @@ fn make_python(mut s Section) !Unit {
 		return s.fail('class', 'no class ${class} is registered: ${have}', quantity.closest(class,
 			known))
 	}
-	n_in := s.strings('in')!.len
-	n_out := s.strings('out')!.len
-	if n_in == 0 || n_out == 0 {
-		return s.fail(if n_in == 0 { 'in' } else { 'out' }, 'a python unit needs an inlet and an outlet',
-			[])
-	}
+	return external_unit(mut s, class, n_in, n_out, classes)!
+}
+
+// external_unit reads the rest of a python unit: whether it reacts, and its
+// parameters.
+fn external_unit(mut s Section, class string, n_in int, n_out int, classes Classes) !Unit {
 	reacts := if s.has('reacts') { s.boolean('reacts')! } else { false }
 	mut names := []string{}
 	mut values := []f64{}

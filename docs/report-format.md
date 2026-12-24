@@ -367,7 +367,7 @@ models' residual enthalpies' difference (both share the ideal gas).
 
 | Key | |
 |---|---|
-| `kind` | `"bad_file"`, `"bad_flowsheet"`, `"bad_specification"`, `"flash_failed"`, `"no_convergence"`, `"unbalanced"`, `"reaction_failed"` (a reactor's equilibrium, integration or Newton), `"spec_not_met"` (a spec's target out of reach of its bounds, or not met), `"column_failed"` (a column's solve, saying how far it got) or `"unit_failed"` (a `python` unit's class raised, its traceback the reason, or gave an outlet it can't use), and `"other"` for anything else. |
+| `kind` | `"bad_file"`, `"bad_flowsheet"`, `"bad_specification"`, `"flash_failed"`, `"no_convergence"`, `"unbalanced"`, `"reaction_failed"` (a reactor's equilibrium, integration or Newton), `"spec_not_met"` (a spec's target out of reach of its bounds, or not met), `"column_failed"` (a column's solve, saying how far it got) or `"unit_failed"` (a `python` unit's class raised, its traceback the reason, or gave an outlet it can't use), `"cancelled"` (stopped by `reflux serve`'s cancel, M14: only in the service's answer, never a report the command line writes, so the format stays 8), and `"other"` for anything else. |
 | `message` | All of it, as one line. |
 | `unit` | The unit at fault, or `""`. |
 | `reason` | Why, in words. |
@@ -396,7 +396,9 @@ has it.
 γ–φ fluid's model and its warnings, a stream table, and each unit's duty and
 work, in K, bar, mol/s, kg/s, kJ/mol
 and kW, to 5 significant figures. `--trace` adds every pass of every loop,
-and each spec's residual at every evaluation. These are for reading, and
+and each spec's residual at every evaluation, printed as each is made
+(M14 step 5), before the table; a block whose tears and specs are solved
+together is one table, a column each. These are for reading, and
 their layout may change. The JSON is for programs.
 
 ## Failures
@@ -649,6 +651,38 @@ outside its correlation's range) is left out.
 `reflux water` prints the same, rounded to seven figures: one phase per kg
 and per mole, or a wet state's liquid, vapour and mixture per kg and the
 mixture per mole, then σ and any notes.
+
+## The kinetics report
+
+`reflux kinetics check reactions.toml [T P NAME=y ...] --json check.json`
+writes what the check found (M14 step 6, the twin of the service's
+`reflux/kinetics`): a format of its own, format 1. A file that doesn't read
+writes nothing, and exits 1 with why.
+
+| Key | |
+|---|---|
+| `format` | 1. |
+| `reflux` | The version of reflux that wrote it. |
+| `file` | The file, as named. |
+| `reactions`, `rates` | How many reactions and rate laws it has. |
+| `findings` | Each finding, as printed: `severity` (`"note"` or `"warning"`), `reaction` (its index from 0, −1 for the set), `site` (its site's name, or empty), `message`. |
+
+## The rates report
+
+`reflux kinetics explain reactions.toml [T P NAME=y ...] --json rates.json`
+writes each rate as reflux read it, and given a state its factor table there
+(M14 step 8, the twin of the service's `reflux/rates`): a format of its own,
+format 1. Every value is in SI, and `null` with no state. A file that
+doesn't read, or a state that's wrong, writes nothing, and exits 1 with why.
+
+| Key | |
+|---|---|
+| `format` | 1. |
+| `reflux` | The version of reflux that wrote it. |
+| `file` | The file, as named. |
+| `state` | `null`, or the state: `T` (K), `P` (Pa), and `y`, each species' `{"species", "y"}` in the file's order. |
+| `rates` | Each rate, in the order of its reactions: `reaction` (its index from 0), `name`, `equation`, `law` (its form, basis and what it's per, as printed), `plain` (the rate as text that reads back), `unicode`, `latex`, `unit` (the rate's SI unit), `rate` (its value), `parts` and `uses`. |
+| `rates[].parts`, `rates[].uses` | A rate's parts (its constant, its site's term and each of its terms, K, Q, Q/K), and every definition it uses, in the order defined: `label`, `text` (in Unicode), `plain` (as text that reads back), `value`, `unit`. |
 
 ## The envelope report
 

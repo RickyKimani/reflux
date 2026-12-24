@@ -4,7 +4,7 @@
 //     reflux study plant.toml [NAME] [--json study.json] [--csv study.csv] [--workers N]
 //     reflux optimize plant.toml [NAME] [--json optimum.json] [--csv iterations.csv] [--workers N]
 //     reflux fit reactions.toml [NAME] [--json fit.json] [--csv residuals.csv]
-//     reflux kinetics check FILE [T P NAME=y ...]
+//     reflux kinetics check FILE [T P NAME=y ...] [--json OUT]
 //     reflux kinetics explain FILE T P NAME=y ...
 //     reflux water SPEC SPEC [--if97] [--json OUT]
 //     reflux demo [T P]
@@ -38,7 +38,7 @@ const usage = 'usage:
       one fit: rate constants to rates, or kij or the pairs of an activity
       model to bubble points. It prints each with its 95% interval; --json
       and --csv write the fit and its residuals (docs/report-format.md).
-  reflux kinetics check FILE [T P NAME=y ...]
+  reflux kinetics check FILE [T P NAME=y ...] [--json OUT]
   reflux kinetics explain FILE T P NAME=y ...
       Check the reactions in a file, or explain its rates at a state:
       reflux kinetics help says more.
@@ -50,6 +50,10 @@ const usage = 'usage:
       The phase envelope and critical points of a stream on the file\'s
       model, or a P-x-y or T-x-y diagram of two of its compounds: reflux
       envelope help says more.
+  reflux serve [--lsp]
+      The service the application talks to (docs/service.md): JSON-RPC 2.0
+      on stdin and stdout, one message a line, or LSP\'s Content-Length
+      headers with --lsp, as a language server for an editor.
   reflux demo [T P]
       The thermodynamics and the flash, on compounds from the database:
       n-butane at T in K and P in bar, by default 350 K and 9.4573 bar.
@@ -83,6 +87,11 @@ fn (mut c Console) say(s string) {
 	} else {
 		c.out.writeln(s)
 	}
+}
+
+// line is say, for flowsheet.Lines: --trace's passes as they're made.
+fn (mut c Console) line(s string) {
+	c.say(s)
 }
 
 fn (mut c Console) complain(s string) {
@@ -121,6 +130,9 @@ fn run(args []string, mut c Console) int {
 		'envelope' {
 			return envelope_command(args[1..], mut c)
 		}
+		'serve' {
+			return serve_command(args[1..], mut c)
+		}
 		'version', '--version' {
 			c.say('reflux ${flowsheet.version()}')
 			return 0
@@ -135,7 +147,7 @@ fn run(args []string, mut c Console) int {
 		}
 		else {
 			hint := did_you_mean(command, ['solve', 'study', 'optimize', 'fit', 'kinetics', 'water',
-				'envelope', 'demo', 'version', 'help'])
+				'envelope', 'serve', 'demo', 'version', 'help'])
 			c.complain('reflux: no command ${command}${hint}\n\n${usage}')
 			return 2
 		}
@@ -228,17 +240,24 @@ fn solve(args []string, mut c Console) int {
 		return 2
 	}
 	loaded := flowsheet.load(o.file, makers: unit_makers()) or {
-		return failed(o, flowsheet.load_failure(err), mut c)
+		return failed(o, flowsheet.load_failure(err), false, mut c)
 	}
-	sol := loaded.solve() or { return failed(o, loaded.failure(err), mut c) }
+	// --trace prints each pass as it's made, before the table (M14's D14).
+	mut t := flowsheet.tracing(mut c)
+	sol := solved(loaded, o.trace, mut t) or {
+		if o.trace {
+			t.finish()
+		}
+		return failed(o, loaded.failure(err), o.trace, mut c)
+	}
+	if o.trace {
+		t.finish()
+	}
 	r := flowsheet.Report{
 		...loaded.report(sol)
 		file: o.file
 	}
 	c.say(r.table())
-	if o.trace {
-		c.say(r.trace())
-	}
 	if o.json != '' && !write(o.json, r.json(), mut c) {
 		return 1
 	}
@@ -248,15 +267,24 @@ fn solve(args []string, mut c Console) int {
 	return 0
 }
 
-// failed reports a failure: on stderr, with the passes so far if asked for,
-// and as JSON if that was asked for. A CSV left from an earlier run is removed,
+// solved is the file solved, its passes traced as they're made if asked.
+fn solved(loaded flowsheet.Loaded, trace bool, mut t flowsheet.Tracing) !flowsheet.Solution {
+	if trace {
+		return loaded.solve_watched(mut t)
+	}
+	return loaded.solve()
+}
+
+// failed reports a failure: on stderr, and as JSON if that was asked for;
+// with --trace, a solve's passes were printed as they were made (traced),
+// and a file that didn't load says that nothing was iterated. A CSV left from an earlier run is removed,
 // so that nothing on disk can be taken for this run's streams.
-fn failed(o Options, report flowsheet.Report, mut c Console) int {
+fn failed(o Options, report flowsheet.Report, traced bool, mut c Console) int {
 	r := flowsheet.Report{
 		...report
 		file: o.file
 	}
-	if o.trace {
+	if o.trace && !traced {
 		c.say(r.trace())
 	}
 	e := r.error or { flowsheet.ErrorReport{} }

@@ -20,19 +20,73 @@ struct Graph {
 	n     int
 	edges []Edge
 	out   [][]int // the edges leaving each node
+	into  [][]int // the edges entering each node
 	fed   []bool  // whether each node takes a feed
 }
 
 fn new_graph(n int, edges []Edge, fed []bool) Graph {
 	mut out := [][]int{len: n}
+	mut into := [][]int{len: n}
 	for i, e in edges {
 		out[e.from] << i
+		into[e.to] << i
 	}
 	return Graph{
 		n:     n
 		edges: edges
 		out:   out
+		into:  into
 		fed:   fed
+	}
+}
+
+// Local is a block's own graph (M14 step 17): its nodes, numbered in their
+// order, and the edges between them, in theirs, so that a search over the
+// block costs the block's size, not the flowsheet's. A 1,050-unit file's
+// 150 recycles each allocated and walked the whole graph, at every check.
+// A node that takes anything from outside the block, a feed or a stream, is
+// fed in it, which is all entries and has_input ask of the outside; and in
+// the same order, every search over it finds what it finds over the whole
+// graph, in the same order.
+struct Local {
+	g     Graph
+	edges []int // each edge's index in the whole graph
+}
+
+// local is a group's own graph. inside marks the group's nodes, and at is
+// given each one's number in it.
+fn (g Graph) local(group []int, inside []bool, mut at []int) Local {
+	for i, u in group {
+		at[u] = i
+	}
+	mut picked := []int{}
+	mut fed := []bool{len: group.len}
+	for i, u in group {
+		fed[i] = g.fed[u]
+		for e in g.out[u] {
+			if inside[g.edges[e].to] {
+				picked << e
+			}
+		}
+		for e in g.into[u] {
+			if g.edges[e].link < 0 && !inside[g.edges[e].from] {
+				fed[i] = true
+			}
+		}
+	}
+	picked.sort()
+	mut edges := []Edge{cap: picked.len}
+	for e in picked {
+		edges << Edge{
+			from: at[g.edges[e].from]
+			to:   at[g.edges[e].to]
+			name: g.edges[e].name
+			link: g.edges[e].link
+		}
+	}
+	return Local{
+		g:     new_graph(group.len, edges, fed)
+		edges: picked
 	}
 }
 
@@ -137,9 +191,10 @@ fn (g Graph) components() [][]int {
 // that can't get back to start stays blocked instead, which costs a little
 // time and finds the same circuits.
 struct Circuits {
-	g     Graph
-	cut   []bool
-	limit int
+	g      Graph
+	cut    []bool
+	inside []bool // the group's nodes
+	limit  int
 mut:
 	start   int
 	blocked []bool
@@ -148,10 +203,15 @@ mut:
 	found   [][]int
 }
 
-// leads_on is the node an edge reaches, if the search may use the edge.
+// leads_on is the node an edge reaches, if the search may use the edge:
+// not a cut one, nor one to a node before the start or outside the group.
+// A node outside the group can't lead back to the start (it would be in the
+// group), so the cycles are the same, found in the same order; walked into,
+// every unit downstream was searched from every start (M14 step 2: most of
+// a 1,050-unit file's load).
 fn (c Circuits) leads_on(e int) ?int {
 	w := c.g.edges[e].to
-	return if c.cut[e] || w < c.start { none } else { w }
+	return if c.cut[e] || w < c.start || !c.inside[w] { none } else { w }
 }
 
 fn (mut c Circuits) unblock(v int) {
@@ -200,14 +260,20 @@ fn (mut c Circuits) circuit(v int) bool {
 // the cut edges. It stops at limit.
 fn (g Graph) cycles(group []int, cut []bool, limit int) [][]int {
 	mut c := Circuits{
-		g:     g
-		cut:   cut
-		limit: limit
+		g:       g
+		cut:     cut
+		inside:  g.mask(group)
+		limit:   limit
+		blocked: []bool{len: g.n}
+		waiting: [][]int{len: g.n}
 	}
 	for s in group {
 		c.start = s
-		c.blocked = []bool{len: g.n}
-		c.waiting = [][]int{len: g.n}
+		// The search touches the group's nodes alone: only theirs are reset.
+		for v in group {
+			c.blocked[v] = false
+			c.waiting[v] = []
+		}
 		c.circuit(s)
 	}
 	return c.found

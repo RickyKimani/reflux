@@ -1,0 +1,32 @@
+[package]
+name = "reflux-app"
+version = "0.11.0"
+description = "reflux's application: a Tauri 2 shell around `reflux serve` (M14's D2, D3)"
+license = "MIT"
+edition = "2024"
+rust-version = "1.100"
+
+[lib]
+# The _lib suffix keeps the library's name apart from the binary's on Windows
+# (cargo issue 8519), as Tauri's template has it.
+name = "reflux_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-shell = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+reflux-disk = { path = "disk" }
+
+[workspace]
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true

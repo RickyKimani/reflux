@@ -31,6 +31,8 @@ mut:
 	json   string
 	binary []string
 	at     string
+	// stop ends the trace, refused as cancelled: reflux serve's (M14's D14)
+	stop envelope.Stops = envelope.Unstopped{}
 }
 
 fn envelope_options(args []string) !EnvelopeOptions {
@@ -189,7 +191,7 @@ fn stream_envelope(loaded flowsheet.Loaded, o EnvelopeOptions) !(string, string)
 	}
 	// The envelope needs every mole fraction positive, so a compound the
 	// stream lacks is left out of the model (envelope.subset_of).
-	env := envelope.envelope(envelope.subset_of(m, keep)!, keep.map(z[it]))!
+	env := envelope.envelope(envelope.subset_of(m, keep)!, keep.map(z[it]), stop: o.stop)!
 	mut crits := []CriticalJson{}
 	mut note := ''
 	if keep.len < z.len {
@@ -363,7 +365,11 @@ fn binary_diagram(loaded flowsheet.Loaded, o EnvelopeOptions) !(string, string) 
 		return usage_error('--at is a temperature or a pressure, not "${o.at}"')
 	}
 	m := envelope.binary_of(loaded.fluid.model, idx[0], idx[1])!
-	d := if kind == .pxy { envelope.pxy(m, at)! } else { envelope.txy(m, at)! }
+	d := if kind == .pxy {
+		envelope.pxy(m, at, stop: o.stop)!
+	} else {
+		envelope.txy(m, at, stop: o.stop)!
+	}
 	a, b := o.binary[0], o.binary[1]
 	j := BinaryJson{
 		reflux:     flowsheet.version()

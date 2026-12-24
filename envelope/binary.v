@@ -77,6 +77,8 @@ pub:
 	max_points int = 2000
 	// the liquid's stability tested at every point
 	stability bool = true
+	// stop ends a trace at its next point, refused as cancelled (M14's D14)
+	stop Stops = Unstopped{}
 }
 
 // pxy is a binary's P–x–y diagram at T (D15): the bubble-point line in
@@ -121,7 +123,10 @@ fn diagram(model thermo.PhaseModel, kind Diagram, at f64, params BinaryParams) !
 	mut branches := []Branch{}
 	mut azeotropes := []BinaryAzeotrope{}
 	mut notes := []string{}
-	first, az := trace_branch(m, kind, at, 1, params) or { return refuse(what, err.msg()) }
+	mut stop := params.stop
+	first, az := trace_branch(m, kind, at, 1, params) or {
+		return refuse(what, if stop.stop() { 'cancelled' } else { err.msg() })
+	}
 	branches << first
 	azeotropes << az
 	if first.end != .pure {
@@ -135,6 +140,9 @@ fn diagram(model thermo.PhaseModel, kind Diagram, at f64, params BinaryParams) !
 		} else {
 			notes << 'no branch from the first component: ${err.msg()}'
 		}
+	}
+	if stop.stop() {
+		return refuse(what, 'cancelled')
 	}
 	return BinaryDiagram{
 		kind:       kind
@@ -157,6 +165,7 @@ struct BinaryLine {
 mut:
 	n        int
 	unstable bool // the last point's liquid has a second liquid
+	stop     Stops = Unstopped{}
 }
 
 fn (c &BinaryLine) tp(v []f64) (f64, f64) {
@@ -212,6 +221,9 @@ fn (mut c BinaryLine) eval(v []f64, mut f []f64, mut jac []f64) ! {
 }
 
 fn (mut c BinaryLine) accept(pt continuation.Point) ?string {
+	if c.stop.stop() {
+		return 'cancelled'
+	}
 	c.n++
 	x1 := pt.x[0]
 	if c.stability && x1 > 0.0 && x1 < 1.0 {
@@ -281,6 +293,7 @@ fn trace_branch(m thermo.PhaseModel, kind Diagram, at f64, from int, params Bina
 		from:      from
 		stability: params.stability
 		max_n:     params.max_points
+		stop:      params.stop
 	}
 	x0 := c.start()!
 	// x₁ rising from the second component, falling from the first

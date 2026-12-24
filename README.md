@@ -103,6 +103,12 @@ v run tools/python.vsh build   # the C API's library, for reflux from Python: do
   as M9 built it: LHHW and friends as checkable data, not text.
 - [docs/spike-python-ffi.md](docs/spike-python-ffi.md) is what we learned
   calling reflux from Python and NumPy, and the rules M10a follows.
+- [docs/ui.md](docs/ui.md) is the application: installing it, its window,
+  the diagram, the text, the basis, solving, runs, plots and every key,
+  with the browser tests' screenshots.
+- [docs/service.md](docs/service.md) is `reflux serve`, the application's
+  engine and any editor's: every method, its parameters and answer, and its
+  twin on the command line, which `ui/parity.json` lists.
 - [docs/flowsheet-format.md](docs/flowsheet-format.md) is the flowsheet file
   format, and [docs/report-format.md](docs/report-format.md) the results
   `reflux solve`, `study`, `optimize` and `fit` write: JSON and CSV.
@@ -138,7 +144,7 @@ These goals come from what went wrong with DWSIM:
 v.mod               module manifest (Go's go.mod), with reflux's version
 CHANGELOG.md        every release, what a version promises, how to make one
 main.v              the command line: reflux solve, study, optimize, fit,
-                    kinetics, water, envelope, demo, version, help
+                    kinetics, water, envelope, serve, demo, version, help
 kinetics_command.v  reflux kinetics check and explain
 water_command.v     reflux water (M5a): a state from two of T, P, h, s, x and
                     rho, by IAPWS-95 or IF97, and the ice that bounds it
@@ -146,9 +152,13 @@ envelope_command.v  reflux envelope (M12): a stream's phase envelope, or a
                     binary's P–x–y or T–x–y, on the file's model
 study_command.v     reflux study and reflux optimize (M8)
 fit_command.v       reflux fit (M8)
+serve_command.v     reflux serve (M14): the service on stdin and stdout, and
+                    the runs it takes from main (envelopes, steam, kinetics)
 cpus_*.c.v          the processors, for a study's workers by default (M8)
 demo.v              reflux demo, on database components
 main_test.v         the command line, run in the test's own process
+parity_test.v       every action in ui/parity.json through the service and
+                    its twin on the command line, byte for byte (M14's D19)
 numeric/
   functions.v       what the solvers take: interfaces, not closures (V never
                     frees a closure)
@@ -283,6 +293,7 @@ envelope/           phase diagrams (M12's D13 to D15), for reflux envelope
                     points and liquid–liquid splits
   subset.v          a model over some of its components, the rest absent:
                     a binary of a mixture's fluid, a stream lacking one
+  stop.v            a trace stopped at its next point, as cancelled (M14)
   error.v           the refusals (EnvelopeError)
 mixing/             EoS/Gᴱ mixing rules (M12's D10, D11), built by components
   ge_cubic.v        GeCubic, a thermo.Model: a cubic's pure a and b mixed by
@@ -361,6 +372,8 @@ expr/               the expression language (M9): every equation a user gives
   tape.v            expressions compiled to a tape: folded, merged, fused;
                     evaluation into the caller's buffer, and the gradient by
                     one reverse sweep
+  tokens.v          the editor's tokens, as the parser reads them: in after a
+                    value a reading, [in] after a number inches (M14)
 activity/           liquid activity models (M6): Wilson, NRTL, UNIQUAC and
                     UNIFAC (original, LLE, Dortmund), each formula written
                     once over f64 and jets, so that its T- and composition
@@ -485,10 +498,19 @@ flowsheet/
   staged.v          what a column gives the flowsheet: its stages, specs and
                     solve, a shortcut design, a stream of one phase (M7)
   sheet.v           Flowsheet: units joined by named streams, and its plan
+  lacks.v           what a unit still lacks (M14): a file saved unfinished
   graph.v           strongly connected components, elementary cycles, order
   tear.v            tear selection: fewest streams, fewest second breaks
   solve.v           Solution: tears converged, every balance checked
+  watch.v           a solve watched pass by pass, and stopped; --trace as
+                    it happens (M14)
   file.v, section.v the TOML file format: load, with every field checked
+  flashes.v         feeds' flashes kept between loads of a file being
+                    edited (M14)
+  reads.v           what each key was read as, for the editor (M14)
+  keys.v            the keys a unit type reads, by probing its maker (M14)
+  diagram.v         format 9's [diagram]: blocks' cells and flips, streams'
+                    bends (M14)
   makers.v          a unit type's table in a file, to the unit
   reactions.v       a file's [definitions], [site.NAME] and [reaction.NAME],
                     to kinetics (format 2)
@@ -504,6 +526,8 @@ study/              studies (M8): one or two inputs over their values, in
   sensitivity.v     each point's derivatives, Richardson's from five solves,
                     about the point or to one side of it
   report.v          the study's report: JSON, CSV and the table
+  watch.v           a study's points heard as they're done, and stopped
+                    (M14)
   optimize.v        an optimisation (M8): the SQP on the flowsheet, scaled,
                     every evaluation a converged solve
   optimize_report.v the optimisation's report: JSON, CSV and the table
@@ -532,6 +556,42 @@ release/            what must hold before a version is tagged, for
                     tools/release.vsh
 affected/           what a change can reach by its imports, for
                     tools/affected.vsh (M12 step 0)
+service/            reflux serve (M14): the application's engine, JSON-RPC 2.0
+                    over stdio with LSP's editor methods (docs/m14-plan.md)
+  frame.v           messages one a line, or by Content-Length (--lsp)
+  protocol.v        JSON-RPC: requests, responses, errors, their params
+  text.v            documents: versions, edits, UTF-16 and UTF-8 positions
+  server.v          the session: initialize, documents, each one's last
+                    check and reads, diagnostics published, shutdown, exit
+  spans.v           every header, key, value and comment's bytes, as V's
+                    TOML parser reads them
+  diagnostics.v     a document checked as reflux solve loads it, each
+                    refusal at its bytes
+  language.v        semantic tokens, by what each key was read as
+  hover.v           hover: quantities in SI and the session's units, units,
+                    readings, constants, streams, compounds
+  complete.v        completion: a unit type's keys, choices, streams,
+                    components, units by dimension, after in by the name's
+  navigate.v        definitions, references, the outline as the model tree
+  requests.v        the language methods' requests and answers
+  basis.v           reflux/compounds (the catalogue, or a document's own with
+                    their constants and files), reflux/model, reflux/reaction
+  values.v          reflux/values: a document's TOML as JSON, the last good
+                    values while it doesn't parse
+  edit.v            reflux/edit: operations as text edits on the original,
+                    folded, checked as a keystroke is
+  edit_ops.v        add, remove, set, rename, connect, move, flip, bends
+  edit_basis.v      compounds added, moved, removed with their uses; pairs
+  toml_text.v       JSON values, keys and names as the file writes them
+  units.v           the session's unit sets (D12): reflux's three and the
+                    user's own, each quantity's choices
+  run.v             the runs on the worker thread: solve, study, optimize,
+                    fit, envelope, binary, water, kinetics, rates; progress,
+                    cancel
+  tables.v          a run's numbers as tables in the session's unit set
+  diagram.v         reflux/flowsheet: units with their ports and streams,
+                    feeds, products and [diagram]'s layout, for the diagram
+  stdio_*.c.v       stdin and stdout in binary mode on Windows
 capi/               the C API (M10a): reflux.h, and the functions it declares,
   capi.v            each registering its thread with the collector
   registry.v        handles: ids into a registry behind a lock
@@ -565,6 +625,66 @@ python/             the Python package over the C API (M10a): reflux/
                     reference_flowsheet.py, M10b's, notebook-style, and
                     envelopes.py, M12's
                     (docs/python.md is its guide)
+ui/                 the application (M14), Svelte 5 and TypeScript in Tauri 2:
+                    src/ (shell.ts, the one module that touches Tauri; app.svelte.ts,
+                    the window's state and commands; lib/, the logic: the service's
+                    life, the model tree, problems, tabs, files, settings, numbers,
+                    unit sets, the grammar and code colours (code.ts), text edits
+                    (edits.ts), the basis editors' edits and tables (basis.ts),
+                    a reaction's equation, table, type and uses (reaction.ts),
+                    the start page's recent flowsheets (recent.ts), runs and
+                    their results: convergence, progress, Auto-solve's rule,
+                    the stream table, the clipboard's CSV cells (runs.ts);
+                    the chart: scales, ticks, gaps, the nearest point, zoom,
+                    labels' places, a plot's CSV (chart.ts); each plot from
+                    the service's tables (plots.ts); a chart as SVG and PNG
+                    (exports.ts); the diagram: the 19 unit types' symbols,
+                    ports and flips (symbols.ts), the drawing, names' places
+                    and the edits it makes (diagram.ts), the layered layout
+                    on elkjs (layout.ts), the orthogonal router (route.ts);
+                    a unit's form, each type's rows and what a field writes
+                    (unitform.ts, a column's columnform.ts), the feed's
+                    (feed.ts), where a form or menu opens (place.ts), the
+                    menus' items (menu.ts), the right pane's results
+                    (unitresults.ts), the details of a basis row
+                    (inspected.ts); diagram.svelte.ts, a document's diagram:
+                    its view, selection and edits; unitedit.svelte.ts, a
+                    unit's settings read and edited;
+                    editor/, Monaco and its features over the service;
+                    components/, the documents among them: the text, the
+                    Simulation tab (Components, Models, Reactions, Units of
+                    measure), the start page, a study's, optimisation's or
+                    fit's run (RunDoc), the steam table (WaterDoc), a plot
+                    (PlotDoc, over Chart), the diagram (DiagramDoc, its
+                    toolbar, Palette, UnitForm over form/, FeedForm and
+                    ContextMenu, over Symbol), the symbols' sheet
+                    (SymbolsDoc), New plot, and the results panes (Results,
+                    Inspector);
+                    tokens.css, the design
+                    system's tokens);
+                    src-tauri/ (Tauri's template, the sidecar reflux serve,
+                    the data root bundled as resources; NSIS, AppImage and
+                    .deb);
+                    tools/ (bridge.ts, the shell for a browser, its tap the
+                    record of what the application sends; sidecar.mjs;
+                    outline.mjs and sheets.mjs, the fixtures from the service);
+                    test/ (Vitest, contrast.test.ts every text colour on its
+                    grounds, version.test.ts the version v.mod's; fixtures/, the goldens: the tree's rows, the
+                    grammar's corpus and Monaco's tokens of it, the basis
+                    editors' choices, every testdata flowsheet as the diagram
+                    gets it (sheets.json), each laid out, routed and named
+                    (drawings.txt), the symbols' sheet (symbols.svg) and every
+                    symbol as data (symbols.txt), and every key each unit
+                    type reads, with a choice's words (unit_keys.json, by
+                    service/unit_keys_test.v, which the forms must all have),
+                    and the forms row by row (forms.txt));
+                    e2e/ (the application in Edge or Chrome against reflux serve;
+                    the built application by driver.ts, over WebView2's port
+                    or tauri-driver: shell.test.ts end to end, speed.test.ts
+                    criterion 13's timings; screens/, the golden screenshots,
+                    each light and dark); stryker.config.mjs (planted mistakes in
+                    src/lib); parity.json, every action it takes through
+                    reflux serve and its twin on the command line (D19)
 docs/               roadmap, milestone plans, design notes, data format,
                     data-quality report, spike write-ups, V notes, the
                     Python guide (python.md, its figures in images/)
@@ -591,6 +711,12 @@ tools/              check.vsh (the CI checks), affected.vsh (the checks a
                     critical curves, run from a scratch tree),
                     gen_m12_bench.py and bench_m12.v (M12's flashes and
                     envelopes against DWSIM, FeOS and teqp),
+                    gen_m14_dwsim.py and watch_dwsim.ps1 (the reference
+                    flowsheet saved as DWSIM builds it, and DWSIM's
+                    application timed by its windows' titles),
+                    sandbox/ (the Windows installer on a clean, offline
+                    Windows Sandbox: check.ps1 starts it, run.ps1 installs,
+                    solves and drives the application inside),
                     gen_m10b_bench.py and bench_m10b.v (a flowsheet's solve
                     and study from Python, and a Python unit's cost),
                     gen_m9_fixtures.py and expr_render.v (expressions against
@@ -704,13 +830,17 @@ at the edges, i.e. input files and printed output.
 (the first flowsheet), M10a (thermo and the flash from Python), M9
 (equations, kinetics and reactors), M8 (specifications, studies,
 optimisation and fitting), M6 (activity models and liquid–liquid
-equilibrium), M5a (water and steam) and M5b (transport of mixtures, and
-IF97 behind the flash) are done.** The exit reviews are at the ends of
+equilibrium), M5a (water and steam), M5b (transport of mixtures, and
+IF97 behind the flash), M7 (columns), M10b (flowsheets from Python), M12
+(advanced thermodynamics) and M14 (the application) are done.** The exit
+reviews are at the ends of
 [docs/m1-plan.md](docs/m1-plan.md), [docs/m2-plan.md](docs/m2-plan.md),
 [docs/m3-plan.md](docs/m3-plan.md), [docs/m4-plan.md](docs/m4-plan.md),
 [docs/m10a-plan.md](docs/m10a-plan.md), [docs/m9-plan.md](docs/m9-plan.md),
 [docs/m8-plan.md](docs/m8-plan.md), [docs/m6-plan.md](docs/m6-plan.md),
-[docs/m5-plan.md](docs/m5-plan.md) and [docs/m5b-plan.md](docs/m5b-plan.md).
+[docs/m5-plan.md](docs/m5-plan.md), [docs/m5b-plan.md](docs/m5b-plan.md),
+[docs/m7-plan.md](docs/m7-plan.md), [docs/m10b-plan.md](docs/m10b-plan.md),
+[docs/m12-plan.md](docs/m12-plan.md) and [docs/m14-plan.md](docs/m14-plan.md).
 What exists now:
 
 - [x] Model contract built on the residual Helmholtz energy F(T, V, n), with
@@ -1030,11 +1160,35 @@ And from M12, advanced thermodynamics:
       difference explained or held.
 - [x] Each model's PT flash faster than DWSIM's same package
       ([docs/benchmarks.md](docs/benchmarks.md)).
-- [x] A tenth release, v0.10.0, to be tagged on `main` after M12's merge
+- [x] A tenth release, v0.10.0, tagged on `main` after M12's merge
       ([CHANGELOG.md](CHANGELOG.md)).
 
-By the roadmap, next is one of M11 (CAPE-OPEN and FMI), M13
-(equation-oriented solving and dynamics) and M14 (the UI).
+And from M14, the application ([docs/ui.md](docs/ui.md)):
+
+- [x] `reflux serve`: JSON-RPC 2.0 over stdio with the Language Server
+      Protocol's editor methods, every method in
+      [docs/service.md](docs/service.md); diagnostics at their bytes,
+      semantic tokens, hover, completion and definitions; every run the
+      command line has, with progress and cancelling; edits as text edits
+      that keep every other byte of the file.
+- [x] A window for Windows and Linux (Tauri 2, Svelte 5, Monaco): the
+      model tree, the diagram (ISO 10628's symbols, routed lines, an
+      automatic layout, the layout kept in the file as format 9's
+      `[diagram]`), the text, the basis editors (components, models,
+      reactions, units of measure), the stream table, convergence, messages,
+      studies' and fits' results, and plots exported as SVG, PNG and CSV.
+- [x] Everything from a script: each action the window takes is a text edit
+      or a run whose answer is its command's `--json`, byte for byte
+      (`ui/parity.json`).
+- [x] Installers built in CI: NSIS for Windows, an AppImage and a `.deb`
+      for Linux, each with reflux and its data.
+- [x] Timed on the release build, and beside DWSIM's application on the
+      same laptop ([docs/benchmarks.md](docs/benchmarks.md)).
+- [x] An eleventh release, v0.11.0, to be tagged on `main` after M14's
+      merge ([CHANGELOG.md](CHANGELOG.md)).
+
+By the roadmap, next is one of M11 (CAPE-OPEN and FMI) and M13
+(equation-oriented solving and dynamics).
 
 ## Roadmap
 
@@ -1048,9 +1202,9 @@ how they get replaced, and CAPE-OPEN / FMI interop. The critical path:
 reactors ✓, **M8** specifications, studies and optimisation ✓, **M6**
 activity models and liquid–liquid equilibrium ✓, **M5a** water and steam ✓,
 **M5b** transport of mixtures ✓, **M7** columns ✓ and **M10b** flowsheets
-from Python ✓ build on M4, and **M12** advanced thermodynamics ✓ on M3.
-**M11** CAPE-OPEN and FMI, **M13** equation-oriented solving and **M14** the
-UI follow.
+from Python ✓ build on M4, **M12** advanced thermodynamics ✓ on M3, and
+**M14** the application ✓ on M10b. **M11** CAPE-OPEN and FMI and **M13**
+equation-oriented solving follow.
 
 ## Development
 
@@ -1068,8 +1222,13 @@ v run tools/affected.vsh         # only what a change since main can reach: its 
 
 CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the same
 script on Windows and Linux, with tcc and with gcc. It uses the V commit
-pinned in [.v-version](.v-version). After `v up`, put the new commit there
-so CI and your machine stay on the same V.
+pinned in [.v-version](.v-version), built by
+[.github/actions/setup-v](.github/actions/setup-v/action.yml). After `v up`,
+put the new commit there so CI and your machine stay on the same V. Its
+`ui` job checks the application's frontend, and its `package` job runs
+the browser tests, builds the installers (NSIS on Windows, an AppImage and
+a `.deb` on Linux), and installs each where reflux never was, solving the
+reference flowsheet with what it installed.
 
 Releases are tags on `main`, `vX.Y.Z`, as source: build one with
 `v -prod -cc gcc -o reflux .`. [CHANGELOG.md](CHANGELOG.md) has each release,

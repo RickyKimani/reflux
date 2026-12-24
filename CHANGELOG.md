@@ -37,6 +37,102 @@ From 0.2.0 on:
    the entry, and the full check passes. Then it prints the tag command.
 3. Tag on `main`, and push the tag.
 
+## [0.11.0]
+
+The application: the roadmap's M14. A window over reflux for Windows and
+Linux, with a flowsheet's diagram and its text side by side, editors for
+its components, models, reactions and units of measure, solving with its
+stream table, convergence and messages, the results of its studies,
+optimisations and fits, and plots of profiles, envelopes and binary
+diagrams ([ui.md](docs/ui.md)). It talks to `reflux serve`, a new command
+any editor or program can use: JSON-RPC over stdio with the Language Server
+Protocol's editor methods ([service.md](docs/service.md)). The file is the
+model: every change made in the window is an edit of its text, which reflux
+computes and which keeps every other byte, so a file stays what `reflux
+solve` reads. The window comes as an installer for Windows (NSIS, for one
+user) and a `.deb` and an AppImage for Linux, each with reflux and its
+data; the command line and the Python package are, as before, built from
+the source tree. ABI 2 is unchanged, and no golden report's numbers
+moved.
+
+### Added
+
+- **The application** (`ui/`): Tauri 2, Svelte 5 and Monaco; the model
+  tree with each row's state, the diagram (ISO 10628's symbols, a palette
+  of every unit type and the feed, a form beside each at a click for its
+  connections and settings, a menu by the right button, moving,
+  connecting, flipping, renaming and deleting, align and
+  distribute, an automatic layout), a unit's heat, work and streams beside
+  it once solved, the text with reflux's own colours,
+  problems as typed, hover, completion and definitions, the Simulation
+  tab's basis editors, Solve, Stop and Auto-solve, the stream table with
+  Copy and Export CSV…, studies', optimisations' and fits' documents,
+  plots exported as SVG, PNG and CSV, the steam table, Go to anything,
+  the whole interface's zoom (Ctrl+Plus, Ctrl+Minus) and every command on a
+  key ([ui.md](docs/ui.md)). A save puts a whole new file in the old one's
+  place once the disk has it, so neither a crash nor a power cut during it
+  loses both, and the file keeps its own Windows permissions.
+- **`reflux serve [--lsp]`** (`service/`): documents opened and changed
+  with their versions, diagnostics at their bytes, semantic tokens, hover,
+  completion, definitions, references and symbols; the basis's queries
+  (`reflux/compounds`, `/model`, `/reaction`, `/values`, `/rates`);
+  `reflux/edit`, each change to a file as text edits on what it was;
+  `reflux/flowsheet`, the drawing; every run the command line has (solve,
+  study, optimize, fit, envelope, binary, water, kinetics), each answering
+  its command's report, its tables in the session's units and its `--csv`,
+  with `reflux/progress` as it goes and `$/cancelRequest` to stop it.
+  [service.md](docs/service.md) has every method, error and operation, and
+  `ui/parity.json` each one's twin on the command line, held byte for byte.
+- **File format 9:** `[diagram]`, the diagram's layout at the file's end,
+  in the grid's cells: each unit's place and flip, each stream's bends, a
+  feed's start and a product's end ([flowsheet-format.md](docs/flowsheet-format.md)).
+  The application writes it only once something is moved; the solver reads
+  past it. Python's builder has `Flowsheet.diagram()` for it.
+- **Open ports (file format 9):** a port may be `""`, named to no stream
+  yet, as a unit dropped on the diagram away from every stream is. The file
+  loads and is checked; only a solve is refused, at the unit (`port in2 is
+  open: join it to a stream to solve`), and `Flowsheet.add_unit` takes a
+  port left out as open where it refused it before. Before format 9 an open
+  port is refused where it's written. In format 9 a flowsheet may have no
+  `[feed]` and no `[unit]` yet, as the application's new one has: it loads,
+  and a solve is refused (`a flowsheet needs a unit`); and a feed may go to
+  no inlet yet, as one the application's palette puts down before it's
+  joined (`feed spare goes to no inlet: join it to a unit to solve`).
+- **Unfinished units (file format 9):** a unit's required settings may be
+  left out or `""`, as a unit's just put on the diagram are. The file
+  loads, everything given checked as before, and only a solve is refused,
+  at the unit with the first thing it lacks (`efficiency is missing`).
+  Before format 9, and for a value that's wrong, the file is refused as it
+  was.
+- **`reflux kinetics check … --json`** and **`reflux kinetics explain …
+  --json`**: the kinetics report and the rates report, each format 1
+  ([report-format.md](docs/report-format.md)), the service's
+  `reflux/kinetics` and `reflux/rates` on the command line.
+- **Stopping a run between its steps:** a flowsheet's solve, a study, an
+  optimisation, an envelope and a binary diagram take a watcher that can
+  stop them, and give the same bits watched or not. A stopped run's
+  failure is `"cancelled"`, in the service's answer only: the command
+  line never writes one, so the report stays format 8.
+
+### Changed
+
+- **The golden flowsheets' reports** were written again, all nineteen
+  (`reference.json`, `every_unit.json`, `no_recycle.json`,
+  `interlocking.json`, `saturated_loop.json`, `decanter.json`,
+  `rankine.json`, `rankine_if97.json`, `lkp_gas.json`,
+  `cpa_decanter.json`, `mhv2_nrtl.json`, `psrk_absorber.json`,
+  `reactors/reformer.json`, `reactors/methanol.json`,
+  `reactors/cat1.json`, `columns/depropanizer.json`,
+  `columns/two_columns.json`, `columns/butanol.json`,
+  `columns/methanol_column.json`): only reflux's version moved, to 0.11.0.
+- **`--trace` prints each pass as it's made,** before the table, so a long
+  solve shows its progress; a block whose tears and specs are solved
+  together (Broyden) is one table, a column each, where it was two.
+
+### Fixed
+
+- `kinetics explain`'s LaTeX braces a superscripted base.
+
 ## [0.10.0] — 2026-12-15
 
 Advanced thermodynamics: the roadmap's M12. Equations of state beyond the

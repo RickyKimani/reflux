@@ -1,0 +1,458 @@
+[
+ {
+  "file": "columns/butanol.json",
+  "units": 5,
+  "streams": 10,
+  "elk": {
+   "ms": 886.3,
+   "deterministic": true,
+   "bends": 12,
+   "length": 1641,
+   "crossings": 0,
+   "throughBlocks": 0,
+   "missing": 0
+  },
+  "dagre_astar": {
+   "ms": 99.7,
+   "route_ms": 75.5,
+   "deterministic": true,
+   "bends": 24,
+   "length": 2208,
+   "crossings": 12,
+   "throughBlocks": 0,
+   "missing": 0
+  }
+ },
+ {
+  "file": "columns/depropanizer.json",
+  "units": 2,
+  "streams": 6,
+  "elk": {
+   "ms": 100.4,
+   "deterministic": true,
+   "bends": 0,
+   "length": 288,
+   "crossings": 0,
+   "throughBlocks": 0,
+   "missing": 0
+  },
+  "dagre_astar": {
+   "ms": 16.3,
+   "route_ms": 15.7,
+   "deterministic": true,
+   "bends": 8,
+   "length": 672,
+   "crossings": 1,
+   "throughBlocks": 0,
+   "missing": 0
+  }
+ },
+ {
+  "file": "columns/methanol_column.json",
+  "units": 4,
+  "streams": 8,
+  "elk": {
+   "ms": 42.6,
+   "deterministic": true,
+   "bends": 2,
+   "length": 424,
+   "crossings": 0,
+   "throughBlocks": 0,
+   "missing": 0
+  },
+  "dagre_astar": {
+   "ms": 10.3,
+   "route_ms": 8,
+   "deterministic": true,
+   "bends": 10,
+   "length": 752,
+   "crossings": 2,
+   "throughBlocks": 0,
+   "missing": 0
+  }
+ },
+ {
+  "file": "columns/two_columns.json",
+  "units": 3,
+  "streams": 6,
+  "elk": {
+   "ms": 40.8,
+   "deterministic": true,
+   "bends": 2,
+   "length": 299,
+   "crossings": 0,
+   "throughBlocks": 0,
+   "missing": 0
+  },
+  "dagre_astar": {
+   "ms": 6.8,
+   "route_ms": 1.3,
+   "deterministic": true,
+   "bends": 8,
+   "length": 608,
+   "crossings": 1,
+   "throughBlocks": 0,
+   "missing": 0
+  }
+ },
+ {
+  "file": "cpa_decanter.json",
+  "units": 1,
+  "streams": 4,
+  "elk": {
+   "ms": 31.1,
+   "deterministic": true,
+   "bends": 4,
+   "length": 264,
+   "crossings": 0,
+   "throughBlocks": 0,
+   "missing": 0
+  },
+  "dagre_astar": {
+   "ms": 5.3,
+   "route_ms": 0.4,
+   "deterministic": true,
+   "bends": 4,
+   "length": 376,
+   "crossings": 3,
+   "throughBlocks": 0,
+   "missing": 0
+  }
+ },
+ {
+  "file": "decanter.json",
+  "units": 2,
+  "streams": 5,
+  "elk": {
+   "ms": 19.1,
+   "deterministic": true,
+   "bends": 4,
+   "length": 312,
+   "crossings": 0,
+   "throughBlocks": 0,
+   "missing": 0
+  },
+  "dagre_astar": {
+   "ms": 5.3,
+   "route_ms": 1.1,
+   "deterministic": true,
+   "bends": 4,
+   "length": 440,
+   "crossings": 3,
+   "throughBlocks": 0,
+   "missing": 0
+  }
+ },
+ {
+  "file": "every_unit.json",
+  "units": 9,
+  "streams": 14,
+  "elk": {
+   "ms": 114.7,
+   "deterministic": true,
+   "bends": 8,
+   "length": 1334,
+   "crossings": 0,
+   "throughBlocks": 0,
+   "missing": 0
+  },
+  "dagre_astar": {
+   "ms": 18.5,
+   "route_ms": 10.4,
+   "deterministic": true,
+   "bends": 20,
+   "length": 1968,
+   "crossings": 3,
+   "throughBlocks": 0,
+   "missing": 0
+  }
+ },
+ {
+  "file": "interlocking.json",
+  "units": 6,
+  "streams": 10,
+  "elk": {
+   "ms": 115.9,
+   "deterministic": true,
+   "bends": 10,
+   "length": 1400,
+   "crossings": 0,
+   "throughBlocks": 0,
+   "missing": 0
+  },
+  "dagre_astar": {
+   "ms": 31.7,
+   "route_ms": 40.7,
+   "deterministic": true,
+   "bends": 24,
+   "length": 2176,
+   "crossings": 7,
+   "throughBlocks": 0,
+   "missing": 0
+  }
+ },
+ {
+  "file": "lkp_gas.json",
+  "units": 4,
+  "streams": 7,
+  "elk": {
+   "ms": 100.1,
+   "deterministic": true,
+   "bends": 4,
+   "length": 416,
+   "crossings": 0,
+   "throughBlocks": 0,
+   "missing": 0
+  },
+  "dagre_astar": {
+   "ms": 25.9,
+   "route_ms": 5.4,
+   "deterministic": true,
+   "bends": 8,
+   "length": 608,
+   "crossings": 2,
+   "throughBlocks": 0,
+   "missing": 0
+  }
+ },
+ {
+  "file": "mhv2_nrtl.json",
+  "units": 3,
+  "streams": 5,
+  "elk": {
+   "ms": 82,
+   "deterministic": true,
+   "bends": 2,
+   "length": 288,
+   "crossings": 0,
+   "throughBlocks": 0,
+   "missing": 0
+  },
+  "dagre_astar": {
+   "ms": 10.7,
+   "route_ms": 1.1,
+   "deterministic": true,
+   "bends": 4,
+   "length": 416,
+   "crossings": 1,
+   "throughBlocks": 0,
+   "missing": 0
+  }
+ },
+ {
+  "file": "no_recycle.json",
+  "units": 6,
+  "streams": 9,
+  "elk": {
+   "ms": 102.2,
+   "deterministic": true,
+   "bends": 4,
+   "length": 528,
+   "crossings": 0,
+   "throughBlocks": 0,
+   "missing": 0
+  },
+  "dagre_astar": {
+   "ms": 23.2,
+   "route_ms": 8.6,
+   "deterministic": true,
+   "bends": 8,
+   "length": 752,
+   "crossings": 2,
+   "throughBlocks": 0,
+   "missing": 0
+  }
+ },
+ {
+  "file": "psrk_absorber.json",
+  "units": 2,
+  "streams": 5,
+  "elk": {
+   "ms": 96.9,
+   "deterministic": true,
+   "bends": 4,
+   "length": 304,
+   "crossings": 0,
+   "throughBlocks": 0,
+   "missing": 0
+  },
+  "dagre_astar": {
+   "ms": 30.8,
+   "route_ms": 0.8,
+   "deterministic": true,
+   "bends": 8,
+   "length": 448,
+   "crossings": 2,
+   "throughBlocks": 0,
+   "missing": 0
+  }
+ },
+ {
+  "file": "rankine.json",
+  "units": 4,
+  "streams": 5,
+  "elk": {
+   "ms": 95.2,
+   "deterministic": true,
+   "bends": 0,
+   "length": 240,
+   "crossings": 0,
+   "throughBlocks": 0,
+   "missing": 0
+  },
+  "dagre_astar": {
+   "ms": 24.7,
+   "route_ms": 2.4,
+   "deterministic": true,
+   "bends": 0,
+   "length": 320,
+   "crossings": 0,
+   "throughBlocks": 0,
+   "missing": 0
+  }
+ },
+ {
+  "file": "rankine_if97.json",
+  "units": 4,
+  "streams": 5,
+  "elk": {
+   "ms": 75.3,
+   "deterministic": true,
+   "bends": 0,
+   "length": 240,
+   "crossings": 0,
+   "throughBlocks": 0,
+   "missing": 0
+  },
+  "dagre_astar": {
+   "ms": 22.1,
+   "route_ms": 0.5,
+   "deterministic": true,
+   "bends": 0,
+   "length": 320,
+   "crossings": 0,
+   "throughBlocks": 0,
+   "missing": 0
+  }
+ },
+ {
+  "file": "reactors/cat1.json",
+  "units": 9,
+  "streams": 13,
+  "elk": {
+   "ms": 211.9,
+   "deterministic": true,
+   "bends": 6,
+   "length": 1364,
+   "crossings": 0,
+   "throughBlocks": 0,
+   "missing": 0
+  },
+  "dagre_astar": {
+   "ms": 39.9,
+   "route_ms": 76.2,
+   "deterministic": true,
+   "bends": 16,
+   "length": 2048,
+   "crossings": 2,
+   "throughBlocks": 0,
+   "missing": 0
+  }
+ },
+ {
+  "file": "reactors/methanol.json",
+  "units": 1,
+  "streams": 2,
+  "elk": {
+   "ms": 69.1,
+   "deterministic": true,
+   "bends": 0,
+   "length": 96,
+   "crossings": 0,
+   "throughBlocks": 0,
+   "missing": 0
+  },
+  "dagre_astar": {
+   "ms": 16.1,
+   "route_ms": 0.4,
+   "deterministic": true,
+   "bends": 0,
+   "length": 128,
+   "crossings": 0,
+   "throughBlocks": 0,
+   "missing": 0
+  }
+ },
+ {
+  "file": "reactors/reformer.json",
+  "units": 1,
+  "streams": 2,
+  "elk": {
+   "ms": 67.5,
+   "deterministic": true,
+   "bends": 0,
+   "length": 96,
+   "crossings": 0,
+   "throughBlocks": 0,
+   "missing": 0
+  },
+  "dagre_astar": {
+   "ms": 9.4,
+   "route_ms": 0.3,
+   "deterministic": true,
+   "bends": 0,
+   "length": 128,
+   "crossings": 0,
+   "throughBlocks": 0,
+   "missing": 0
+  }
+ },
+ {
+  "file": "reference.json",
+  "units": 7,
+  "streams": 11,
+  "elk": {
+   "ms": 108.1,
+   "deterministic": true,
+   "bends": 8,
+   "length": 1024,
+   "crossings": 0,
+   "throughBlocks": 0,
+   "missing": 0
+  },
+  "dagre_astar": {
+   "ms": 27.8,
+   "route_ms": 26,
+   "deterministic": true,
+   "bends": 18,
+   "length": 1512,
+   "crossings": 1,
+   "throughBlocks": 0,
+   "missing": 0
+  }
+ },
+ {
+  "file": "saturated_loop.json",
+  "units": 3,
+  "streams": 5,
+  "elk": {
+   "ms": 41.1,
+   "deterministic": true,
+   "bends": 4,
+   "length": 374,
+   "crossings": 0,
+   "throughBlocks": 0,
+   "missing": 0
+  },
+  "dagre_astar": {
+   "ms": 9.6,
+   "route_ms": 7.4,
+   "deterministic": true,
+   "bends": 12,
+   "length": 704,
+   "crossings": 1,
+   "throughBlocks": 0,
+   "missing": 0
+  }
+ }
+]

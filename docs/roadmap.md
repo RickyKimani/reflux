@@ -576,6 +576,21 @@ golden flowsheet; a dynamic flash drum step test matches a reference.
 
 **Exit:** everything the UI can do can also be done from a script.
 
+**M14 is done,** on its branch `m14-ui`, for the release 0.11.0 once it
+merges (its D21). Its plan, with its decisions and the
+criterion-by-criterion exit review, is in [m14-plan.md](m14-plan.md). Some
+of the entry above changed in planning: the service is `reflux serve`,
+JSON-RPC over stdio with the Language Server Protocol's editor methods,
+not HTTP (its D3 and D4); the window is Tauri 2's, with vulpi to follow
+once it's mature and V is upgraded (its D2); the text is the model, every
+change in the window an edit of the file's text that keeps every other
+byte (its D5), and the diagram's layout is in the file, format 9's
+`[diagram]` (its D6). Beside the editor, stream tables and plots it has
+the basis editors (components, models, reactions, units of measure; its
+D17) and installers for Windows and Linux (its D16). Its exit, everything
+from a script, is its criterion 2: `ui/parity.json`, each action's twin
+on the command line held byte for byte.
+
 ---
 
 ## Tracks
@@ -705,7 +720,8 @@ golden flowsheet; a dynamic flash drum step test matches a reference.
 - I4 FMI 3.0 export (co-simulation first, model exchange after M13). **M11**
 - I5 Data exchange: ThermoML import; AMPL `.nl` export of
   equation-oriented models; CSV stream tables. **M8 onwards**
-- I6 Service mode (JSON over stdio or HTTP). **M14**
+- I6 Service mode (JSON over stdio or HTTP). **M14** (done: JSON-RPC over
+  stdio, `reflux serve`)
 - I7 OPC UA for plant connectivity and digital twins. **later**
 
 ### J — Equation-oriented solving and dynamics
@@ -717,7 +733,7 @@ golden flowsheet; a dynamic flash drum step test matches a reference.
 - J4 FMI model-exchange export. **M13**
 
 ### K — UI
-- K1 Service API (I6), K2 flowsheet editor, K3 plots. **M14**
+- K1 Service API (I6), K2 flowsheet editor, K3 plots. **M14** (done)
 
 ### L — Reaction kinetics
 - L1 Rate-law building blocks: Arrhenius (centred on T_ref) and van 't Hoff
