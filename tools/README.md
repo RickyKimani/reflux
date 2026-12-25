@@ -52,8 +52,9 @@ v run tools/check.vsh -cc gcc
 The first form uses tcc, V's bundled compiler. It's fast, so use it while
 working. The second also makes an optimised `-prod` build; gcc compiles much
 more slowly than tcc. The script runs up to four test programs at once
-(`VJOBS` overrides that), and builds with `-nocache` under gcc, where V
-0.5.2's module cache makes each build three times slower.
+(`VJOBS` overrides that), and builds with `-nocache` under gcc, and under
+tcc on Linux, where V 0.5.2's module cache makes a large test's build about
+three times slower.
 
 ## Fixture generators
 

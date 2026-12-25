@@ -28,7 +28,8 @@ Items marked "the owner's" wait for his decision.
   60 minutes on PR #16's run, limit raised to 90 for now. `eos/flash_test.v`
   takes 20 minutes or more there, its UV flashes on associating mixtures
   stepping back through slow-failing TV flashes; Ubuntu's tcc compiles take
-  3.6 times Windows'. To triage.
+  3.6 times Windows', V's module cache slowing them (M15's step 1 turns it
+  off). The rest is M15's step 3.
 - **The application's screenshots on Linux** (M14 step 7): `ui/e2e` holds
   its screens to `e2e/screens/` on Windows alone, where they were made;
   Chrome on Linux draws the same fonts with other hinting. Goldens of
@@ -94,6 +95,11 @@ Items marked "the owner's" wait for his decision.
   (2026-12-24, Windows' tcc on `2bb6648`, run 51600006395): the live heap
   grew 319,488 bytes over its 4,000 runs, against 262,144 allowed. The next
   run passed with only `docs/deferred.md` changed. The cause isn't known.
+- **To watch: a browser test failed once in CI** (2026-12-25, Windows'
+  package job on `8d6f71d`, run 51744974360): "a feed from the palette"
+  (`ui/e2e/app.test.ts`) timed out waiting for nothing to be chosen on the
+  diagram. The run before passed with only `docs/deferred.md` changed. The
+  cause isn't known.
 - **`flash.uv` on cold liquids at or below 100 K** fails in its TV flash
   (M4; still carried after M12). No unit uses UV yet: fix it before one
   does.

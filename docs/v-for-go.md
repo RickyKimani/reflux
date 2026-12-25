@@ -95,7 +95,9 @@ at the end of M3.
   build about three times slower on Windows: 40 s against 12 s with
   `-nocache` for a small test. Most of the time goes on scanning cached
   objects' dependencies, plus replaying a build the cached path gives up on.
-  tcc is as fast either way.
+  On Windows, tcc is as fast either way. On Linux the cache slows tcc too:
+  144 s of processor time against 50 s for `flowsheet/units_test.v`, and
+  3.7 GB of memory against 0.5.
 
 Together they took the gcc check from about 30 minutes to about 6 (382 s,
 257 s of it the tests), and the tcc check from about 5 minutes to 2.

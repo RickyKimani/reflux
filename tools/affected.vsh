@@ -81,10 +81,11 @@ fn serve_smoke(exe string) {
 	}
 }
 
-// vcc is `v -cc <cc>`, with -nocache for gcc, as check.vsh's.
+// vcc is `v -cc <cc>`, with -nocache for all but Windows' tcc, as
+// check.vsh's, which says why.
 fn vcc(cc string, args []string) []string {
 	mut cmd := ['v', '-cc', cc]
-	if cc != 'tcc' {
+	if cc != 'tcc' || user_os() != 'windows' {
 		cmd << '-nocache'
 	}
 	cmd << args

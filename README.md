@@ -1186,8 +1186,11 @@ And from M14, the application ([docs/ui.md](docs/ui.md)):
       same laptop ([docs/benchmarks.md](docs/benchmarks.md)).
 - [x] An eleventh release, v0.11.0 ([CHANGELOG.md](CHANGELOG.md)).
 
-By the roadmap, next is one of M11 (CAPE-OPEN and FMI) and M13
-(equation-oriented solving and dynamics).
+Next is M15: a newer V, forms for specifications, studies and
+optimisations, a start page with examples, more themes, and downloads for
+Python and the command line ([docs/m15-plan.md](docs/m15-plan.md)). M11
+(CAPE-OPEN and FMI) and M13 (equation-oriented solving and dynamics) come
+after it.
 
 ## Roadmap
 

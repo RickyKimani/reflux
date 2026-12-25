@@ -113,12 +113,15 @@ fn count_tests(paths []string) int {
 // vcc is `v -cc <cc>` followed by args. With gcc, V 0.5.2's module cache
 // makes every build about three times slower: 40 s against 12 s for a small
 // test on Windows, most of it spent scanning cached objects' dependencies
-// and replaying a build that V's cached path gives up on. So gcc builds get
-// -nocache; tcc is as fast either way. V has no `+` for arrays: `<<` appends
-// one element, or every element of another array, like Go's append(a, b...).
+// and replaying a build that V's cached path gives up on. On Linux it does
+// the same to tcc's: 144 s of processor time against 50 s for
+// flowsheet/units_test.v, and 3.7 GB of memory against 0.5 (M15's step 1).
+// So only Windows' tcc, which is as fast either way, builds with the cache.
+// V has no `+` for arrays: `<<` appends one element, or every element of
+// another array, like Go's append(a, b...).
 fn vcc(cc string, args []string) []string {
 	mut cmd := ['v', '-cc', cc]
-	if cc != 'tcc' {
+	if cc != 'tcc' || user_os() != 'windows' {
 		cmd << '-nocache'
 	}
 	cmd << args

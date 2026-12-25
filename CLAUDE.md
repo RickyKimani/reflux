@@ -24,8 +24,22 @@ Keep this section current: update it whenever a step is committed.
   and merged into `main` (PRs #1 to #8, #10, #11 with #12 for M5b, #14
   for M7, #15 for M10b, #16 for M12 and #17 for M14), with one fix after M6
   (PR #9, below) and CI's 60-minute limit for every job (PR #13), raised to
-  90 after M12 (below). By the roadmap, M11 or M13 is next, the owner's to
-  choose.
+  90 after M12 (below). M15 is under way; M11 and M13 come after it.
+- **M15 is planned and approved** (2026-12-24): `docs/m15-plan.md`, on branch
+  `m15` (from `main` at `8d6f71d`), ending in v0.12.0. V upgraded, CI's slow
+  jobs, forms for specs, studies and optimisations, the start page of
+  drawings, five themes, and Python wheels with the command line as a
+  download. Criteria 1–11, decisions D1–D19, steps 0–14 in bundles A (0), B
+  (1–3, CI and V, with a full check and a pull request of its own), C (4–7,
+  the forms), D (8–10), E (11–14).
+  - **Step 0 is done** (2026-12-25), criterion 1 amended and approved. The
+    new V, `weekly.2026.50` (`c5e0272`), moves no golden report on Windows or
+    Linux; its patch is `reflux-extras/v-trial/reflux-fixes.patch`, for step
+    2. V, the library and the command line build in `manylinux_2_28` and need
+    only glibc 2.17.
+  - **Step 1, the cache fix, is built and committed** (2026-12-25):
+    `check.vsh` and `affected.vsh` pass `-nocache` to every build but Windows'
+    tcc's. CI's run on its push is to confirm it.
 - **M14 (the UI) is done,** merged in PR #17 (`3444f36`, 2026-12-24, every
   job passing on its last commit, `a278aa4`), 0.11.0's entry dated the same
   day. Below, its record as it was built.
@@ -339,7 +353,7 @@ Keep this section current: update it whenever a step is committed.
 - **CI's Ubuntu tcc job is too slow** (2026-12-15): on PR #16's run it was
   cancelled at the 60-minute limit with no test failing (47 minutes on the
   push run). The owner merged without rerunning it and raised the limit to
-  90 for now; the triage is to come. From the logs: `eos/flash_test.v`
+  90 for now; the triage is M15's steps 1 and 3. From the logs: `eos/flash_test.v`
   runs 20 minutes or more under Ubuntu's tcc (15 Windows' tcc, 3 Ubuntu's
   gcc), its UV flashes on associating mixtures stepping back through TV
   flashes that fail slowly (step 15's start; 553 s before it here), and
@@ -1753,8 +1767,9 @@ REFLUX_EOS_SWEEP=1 v -cc gcc -cflags -O2 -W -stats test eos/flash_test.v   # M12
 - **Test builds are the slow part:** each `_test.v` file is compiled into a
   program of its own. `check.vsh` runs up to 4 at once (V's runner would
   allow one per 8 GiB of RAM: one here), and builds with `-nocache` under
-  gcc, where V 0.5.2's module cache made each build about three times
-  slower: about an hour on this laptop by M6. Run any full check in the
+  gcc, and under tcc on Linux, where V 0.5.2's module cache made each build
+  up to three times slower (and tcc's on Linux seven times as big in
+  memory). A full check takes over an hour on this laptop: run it in the
   background, and don't edit or regenerate anything it compiles or reads
   until it finishes.
 - **WSL:** the owner's machine has Ubuntu 26.04.1 under WSL 2 (since

@@ -22,9 +22,10 @@ built. Each has its dark twin beside it (`_dark.png`).
   installer fetches it if it's missing. The installer isn't signed, so
   Windows' SmartScreen asks before it runs.
 - **Linux:** the `.deb` (`sudo apt install ./reflux_0.11.0_amd64.deb`) or
-  the AppImage. Both need WebKitGTK 4.1, which Ubuntu 22.04 and later
-  have. The window draws with WebKitGTK there, so text and lines may differ
-  a little from the screenshots.
+  the AppImage. Both need WebKitGTK 4.1. The `.deb` also needs glibc 2.38
+  or later (Ubuntu 24.04, Debian 13) and the AppImage glibc 2.43 (Ubuntu
+  26.04), so neither runs on Ubuntu 22.04. The window draws with WebKitGTK
+  there, so text and lines may differ a little from the screenshots.
 - **From the source tree:** Node 24, pnpm 10, Rust and V, then from
   `ui/`: `pnpm install`, `node tools/sidecar.mjs -cc gcc -prod` (reflux
   built for the window) and `pnpm tauri build`. `pnpm tauri dev` runs it
