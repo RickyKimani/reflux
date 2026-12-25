@@ -1865,6 +1865,10 @@ describe('the diagram', () => {
     // of 2026-12-23).
     assert.equal(await row(page, 'stream.heater1_out1').count(), 0, 'Streams closed');
     assert.match(await row(page, 'flowsheet.streams').innerText(), /Streams\s+2/);
+    // Whole now, it solves by itself, and its results open beside the drawing
+    // and narrow it: waited for, or a click measured before lands on them.
+    await until(page, 'its first solve', (x) => x.solved?.status === 'solved');
+    await pane(page).waitFor();
     await clickBlock(page, 'heater1');
     assert.equal((await until(page, 'the heater chosen', (x) => !!x.selected)).selected?.id, 'unit.heater1');
     const product = page.getByRole('option', { name: 'product heater1_out1', exact: true });
@@ -1872,7 +1876,7 @@ describe('the diagram', () => {
     await page.mouse.click(p.x, p.y);
     await until(page, 'the product chosen', (x) => x.selected?.id === 'stream.heater1_out1');
     await row(page, 'stream.heater1_out1').waitFor();
-    const now = await page.locator('.canvas .view').boundingBox(); // the results beside it since it solved
+    const now = await page.locator('.canvas .view').boundingBox();
     assert.ok(now);
     await page.mouse.click(now.x + now.width - 12, now.y + now.height - 12);
     await until(page, 'nothing chosen', (x) => x.selected === null);

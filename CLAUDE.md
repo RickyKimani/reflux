@@ -62,6 +62,9 @@ Keep this section current: update it whenever a step is committed.
     `tools/python.vsh test` (260), Vitest (952) and the browser tests (52);
     no golden moved. No CHANGELOG entry yet: its version is the owner's to
     choose.
+  - PR #19. CI's first push run (51817341601) failed Ubuntu's package job on
+    a browser test's race ("a feed from the palette"), as `main` and `m15`
+    had: fixed in the test, word for word as `m15`'s `2265c0f`.
 - **M14 (the UI) is done,** merged in PR #17 (`3444f36`, 2026-12-24, every
   job passing on its last commit, `a278aa4`), 0.11.0's entry dated the same
   day. Below, its record as it was built.
