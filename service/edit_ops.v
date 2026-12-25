@@ -493,6 +493,9 @@ fn (mut s Server) op_connect(mut e Editing, op json2.Any) ! {
 		}
 	}
 	e.set_text(parts, flowsheet.basic_string(stream))!
+	if stream != '' {
+		e.joined << stream
+	}
 }
 
 // move (unit or stream, at), flip (unit, flip) and bends (stream, bends):
@@ -569,12 +572,7 @@ fn (mut s Server) op_draw(mut e Editing, op json2.Any, kind string) ! {
 			} else {
 				e.remove_key(path_text(key))!
 				// A stream's table with nothing left in it goes too.
-				after := scan(e.text) or { return }
-				if h := header_span(after, path_text(table)) {
-					if kids_of(after, h).len == 0 {
-						e.change([TextEdit{h.whole_start, h.whole_end, ''}])
-					}
-				}
+				e.drop_empty(path_text(table))!
 			}
 		}
 	}

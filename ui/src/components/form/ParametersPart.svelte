@@ -8,24 +8,31 @@
   import { shownQuantity, typedQuantity } from '../../lib/unitform';
   import Icon from '../Icon.svelte';
   let { edit }: { edit: UnitEdit } = $props();
-  const rows = $derived(Object.entries(tableAt(edit.table ?? undefined, 'parameters') ?? {}));
+  type Parameter = [string, Value];
+  const rowsNow = (): Parameter[] => Object.entries(tableAt(edit.table ?? undefined, 'parameters') ?? {});
+  const rows = $derived(rowsNow());
   /** A parameter not in the file yet: it needs its name and its value first. */
   let fresh = $state<{ name: string; value: string; unit: string } | null>(null);
 
-  const write = (next: [string, Value][]) =>
-    edit.run('parameters', () => [
-      {
-        op: 'set',
-        key: ['unit', edit.name, 'parameters'],
-        value: next.length ? (Object.fromEntries(next) as Table) : null,
-      },
-    ]);
-  const change = (i: number, name: string, v: Value) =>
-    write(rows.map((r, k): [string, Value] => (k === i ? [name, v] : r)));
+  /** The table rewritten from what the file has when it's its turn. */
+  const write = (change: (now: Parameter[]) => Parameter[]) =>
+    edit.run('parameters', () => {
+      const next = change(rowsNow());
+      return [
+        {
+          op: 'set',
+          key: ['unit', edit.name, 'parameters'],
+          value: next.length ? (Object.fromEntries(next) as Table) : null,
+        },
+      ];
+    });
+  const change = (i: number, to: (now: Parameter) => Parameter) =>
+    write((now) => now.map((r, k) => (k === i ? to(r) : r)));
   async function add() {
-    if (!fresh?.name.trim() || !fresh.value.trim()) return;
+    const name = fresh?.name.trim();
+    if (!fresh || !name || !fresh.value.trim()) return;
     const v = typedQuantity(fresh.value, fresh.unit.trim());
-    if (await write([...rows, [fresh.name.trim(), v]])) fresh = null;
+    if (await write((now) => [...now, [name, v]])) fresh = null;
   }
 </script>
 
@@ -40,7 +47,7 @@
       value={name}
       onchange={(e) => {
         const to = e.currentTarget.value.trim();
-        if (to) void change(i, to, v);
+        if (to) void change(i, ([, now]) => [to, now]);
         else e.currentTarget.value = name;
       }}
     />
@@ -50,7 +57,10 @@
       spellcheck="false"
       aria-label="{name}'s value"
       value={s.text}
-      onchange={(e) => void change(i, name, typedQuantity(e.currentTarget.value, s.unit) ?? '')}
+      onchange={(e) => {
+        const typed = e.currentTarget.value;
+        void change(i, ([n, now]) => [n, typedQuantity(typed, shownQuantity(now).unit) ?? '']);
+      }}
     />
     <input
       class="mono unit"
@@ -59,9 +69,17 @@
       aria-label="{name}'s unit"
       value={s.unit}
       placeholder="no unit"
-      onchange={(e) => void change(i, name, typedQuantity(s.text, e.currentTarget.value.trim()))}
+      onchange={(e) => {
+        const unit = e.currentTarget.value.trim();
+        void change(i, ([n, now]) => [n, typedQuantity(shownQuantity(now).text, unit)]);
+      }}
     />
-    <button type="button" class="icon" title="Remove {name}" onclick={() => void write(rows.filter((_, k) => k !== i))}>
+    <button
+      type="button"
+      class="icon"
+      title="Remove {name}"
+      onclick={() => void write((now) => now.filter(([n]) => n !== name))}
+    >
       <Icon name="close" label="Remove {name}" />
     </button>
   </div>

@@ -63,9 +63,54 @@ Keep this section current: update it whenever a step is committed.
     slows Linux's builds and doesn't exist on Windows, so every build passes
     `-nocache`. The jobs' limit is 60 minutes again, a test program's 40 on CI
     and 90 in `check.vsh` and `affected.vsh`. Bundle B's full tcc check passed
-    on the new V: 218 test files, 56 minutes, `eos`'s program 47 of them. Next:
-    `main` into `m15` (PR #18's command line needs a small fix here), then
-    bundle B's pull request, when the owner asks.
+    on the new V: 218 test files, 56 minutes, `eos`'s program 47 of them. CI's
+    run on it passed (51839092138), the longest job 36 minutes: criterion 2 is
+    met.
+  - **`main` at `2dc9865` is merged into `m15`** (2026-12-25; PRs #18 and #19,
+    written on the old V): conflicts in `study_command.v`,
+    `service/edit_ops.v` and the notes, and `main_test.v`'s processors test
+    put right. The full tcc check passed on the two together (219 test files),
+    as did the Python tests (260), Vitest (952) and the browser tests (52). Next: bundle
+    B's pull request, when the owner asks.
+- **Bugs from the worked examples** (2026-12-25, the owner's "fix/triage
+  bugs"; branch `bug-fixes`, merged in PR #19, `2dc9865`): eleven of
+  `docs/deferred.md`'s, found writing sixteen lessons in `reflux-extras`.
+  - V: the whole's balance allowed row by row what the tears leave open (an
+    element's row Σ|cᵢ|·gapᵢ: an ammonia loop's converged answers were
+    refused); a Wegstein too slow for its passes hands them to Broyden
+    halfway, if it has 40 or more (M4's D7 amended, approved on
+    2026-12-25); a product joined to an inlet loses its `at`
+    (`service/edit.v`, `free_ends`); the compound search's nearest name first;
+    `quantity.ratio` refuses min_i64; `run_test.v`'s heap test reads the
+    least of sixteen.
+  - UI: F5, Ctrl+S and closing a form or file write what's typed first; a
+    form's changes are read as they're made (`UnitEdit`: a closed form's
+    deriveds are frozen), so none is lost however fast; a refused choice goes
+    back; a line joins ring to ring; units and model families shown whole; a
+    failed search asked again.
+  - Found besides: a column's specification changed twice at once lost the
+    second change (`columnform.ts`: a draft now remembers all it replaces);
+    F5, or a study's Ctrl+F5, pressed during one of Auto-solve's solves was
+    dropped with what was typed (`App.clear`: it waits, or takes that solve
+    as its own), and Auto-solve solved a text F5 had just solved again; a
+    splitter of three outlets can't have one fraction changed (deferred.md).
+  - Planted mistakes: V 23, 16 caught, 5 after tests were added, 1 whose
+    code went, 1 explained; UI 42, 34 caught, 7 after tests, 1 whose code
+    went; Stryker 152, 147 caught, 1 after a test, 4 explained.
+  - Then the owner's answers of 2026-12-25: Esc in a unit's field puts back
+    what was there, as it did, and says so; a feed's form closed by its ×
+    keeps what's typed, or stays open to be put right (`feedTyped` tells it
+    from the form as it opened, not from what it would write: a file's
+    `"50 %"` was a change nobody made). Planted 21 more, 15 caught, 3 after
+    tests, 3 whose code went; Stryker 33, 27 caught, 1 after a test, 5
+    explained.
+  - The full tcc check passed (218 test files, 69 minutes), as did
+    `tools/python.vsh test` (260), Vitest (952) and the browser tests (52);
+    no golden moved. No CHANGELOG entry yet: its version is the owner's to
+    choose.
+  - PR #19. CI's first push run (51817341601) failed Ubuntu's package job on
+    a browser test's race ("a feed from the palette"), as `main` and `m15`
+    had: fixed in the test, word for word as `m15`'s `2265c0f`.
 - **M14 (the UI) is done,** merged in PR #17 (`3444f36`, 2026-12-24, every
   job passing on its last commit, `a278aa4`), 0.11.0's entry dated the same
   day. Below, its record as it was built.
@@ -376,6 +421,23 @@ Keep this section current: update it whenever a step is committed.
       tests `cargo test -p reflux-disk`. Found: `ReplaceFileW` leaves
       moments with no file under the name. And a list that opened
       under a still mouse took its row for the choice (`lib/pointer.ts`).
+- **The command line's framework is done** (2026-12-25, merged in PR #18,
+  `2738f84`): `cmdline`, C0 to C7 of
+  `cmdline/milestones.md`, which has each one's status.
+  - Every command is in `commands.v`'s tree, parsed by `cmdline.parse`, and
+    run by its function in `handlers`, which takes the `Invocation`; the
+    hand-written parsers are gone. `run()` alone decides statuses:
+    the command's own, 2 for a `ParseError` (`inv.refuse` makes one), 1 for
+    any other error.
+  - Found, in v0.11.0: `reflux kinetics check F --json F` and `envelope`
+    wrote their report over their input; `envelope F --json --stream`
+    wrote a file called `--stream`. Both refused now.
+  - `tools/executable.vsh` holds each reflux that `check.vsh` and
+    `affected.vsh` build to its exit statuses, streams and colours.
+  - What the next minor release's CHANGELOG entry must say is at the end of
+    `cmdline/milestones.md` (the entry waits for its version).
+  - Planted mistakes 94: 75 caught, 18 after tests were added, 1 whose code
+    went.
 - **CI's Ubuntu tcc job is too slow** (2026-12-15): on PR #16's run it was
   cancelled at the 60-minute limit with no test failing (47 minutes on the
   push run). The owner merged without rerunning it and raised the limit to
@@ -1781,8 +1843,9 @@ REFLUX_EOS_SWEEP=1 v -cc gcc -cflags -O2 -W -stats test -timeout 3600 eos/flash_
   the tree's own top-level paths (never `.claude/`, whose worktrees are
   whole copies of reflux: M12's step 0), then builds reflux and runs
   `reflux demo`, solves the reference flowsheet with both reports, and
-  checks that a missing file exits 1. With gcc it does the same with a
-  `-prod` build. `--list` prints the paths and stops.
+  checks that a missing file exits 1, and runs `tools/executable.vsh` on it.
+  With gcc it does the same with a `-prod` build. `--list` prints the paths
+  and stops.
 - **`affected.vsh`** (M12's D17) runs only what a change can reach: the
   files changed since BASE's merge base (committed or not, untracked too),
   every module whose code imports one by a chain (the `affected` module
@@ -2074,7 +2137,8 @@ The modules depend in one direction: `numeric` ← `tdep` ← `thermo` ←
 (compound units, exact rational exponents of kg, m, s, K, mol, A), depends
 on nothing, and so do `release`, the release gate's logic, `chem`
 (M9), the elements, formulas and SMILES strings, and `affected` (M12),
-what a change can reach by the imports, for `tools/affected.vsh`. `quantity` also holds
+what a change can reach by the imports, for `tools/affected.vsh`, and
+`cmdline`, the command line's framework, which `main` alone uses. `quantity` also holds
 reflux's one R, `quantity.molar_gas_constant`, which `thermo`, `activity`,
 `kinetics`, `expr` and `fit` take as theirs. `expr` (M9), the
 expression language, uses `quantity`, and has M8's dotted names for a
@@ -2241,6 +2305,17 @@ over the rest, built into a shared library for the Python package in
     struct, and its stream table rounds by `math.round`, never printf.
     `main.v` is the command line over it, tested in process by
     `main_test.v`.
+- **`cmdline`** is the command line's framework, and knows nothing of
+  reflux: a `Command` tree as data, `parse` against it, help rendered from
+  it, dispatch to a `Handler`, and `Diagnostic`s. It prints nothing and never
+  exits.
+  - `commands.v` has reflux's tree and each command's function. A new
+    command is an entry in each; `main_test.v` holds the two to each other,
+    and each usage line to its command's options.
+  - A command line the tree can't refuse, two options that exclude each
+    other for one, is the command's to refuse, by `inv.refuse(message)`.
+  - Colour is `Style`'s, from what the stream can show (`terminal.v`): help
+    and errors alone have any, never a table or a report.
 - **`capi`** is M10a's, in progress: the functions `capi/reflux.h` declares,
   and nothing else is exported. Each returns 0 or a negative code with its
   reason in the caller's buffer, takes `i32`, `i64`, `f64` and pointers only,

@@ -110,7 +110,7 @@
         return studyTable ? studyPlot(studyTable, inputs, xk, yk) : null;
     }
   });
-  const ready = $derived(app.serviceState === 'ready' && !app.run);
+  const ready = $derived(app.serviceState === 'ready' && !app.running);
   const go = () => {
     if (run && run.name) void app.runNamed(run.kind, uri, run.name);
   };

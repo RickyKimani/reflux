@@ -107,6 +107,23 @@ export function feedEntry(name: string, table: Table, set: Units): FeedEntry {
   return e;
 }
 
+/**
+ * Whether a form holds anything it didn't as it opened: told from what the
+ * fields say, not from what they'd write, so that a file's own way of giving
+ * a number is never a change. A unit, or another way to give the state or the
+ * composition, counts once there's a number with it.
+ */
+export function feedTyped(e: FeedEntry, opened: FeedEntry, names: readonly string[]): boolean {
+  const said = (x: FeedEntry) => {
+    const flows = byFlows(x.basis);
+    const values: string[][] = keysOfState(x.state).map((k) => [k, x[k].trim(), k === 'V' ? '' : x[`${k}unit`]]);
+    if (!flows) values.push(['flow', x.flow.trim(), x.flowUnit]);
+    for (const n of names) values.push([x.basis, (x.fractions[n] ?? '').trim(), n, flows ? x.flowUnit : '']);
+    return JSON.stringify([x.name.trim(), values.filter((v) => v[1] !== '')]);
+  };
+  return said(e) !== said(opened);
+}
+
 /** What's wrong with an entry, field by field; empty when it may be sent. */
 export interface FeedProblems {
   name?: string;

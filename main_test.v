@@ -3,6 +3,7 @@ module main
 // The command line (D11, exit criterion 8): `reflux solve` writes its reports
 // and exits 0, a failure exits 1 with its report, and a wrong command exits 2.
 // tools/check.vsh runs the built program on the reference flowsheet too.
+import cmdline
 import envelope
 import flowsheet
 import json2
@@ -113,6 +114,7 @@ fn test_study_prints_its_points_and_writes_its_reports() {
 		'--workerz 2':    'no option --workerz'
 		'--workers 0':    '--workers needs a whole number from 1 to 1024, not "0"'
 		'--workers=two':  'not "two"'
+		'--workers=':     'not ""'
 		'--workers 1025': 'not "1025"'
 		'--workers 2x':   'not "2x"'
 	} {
@@ -209,14 +211,17 @@ fn test_fit_prints_the_constants_and_writes_its_reports() {
 
 // The workers by default are the processors (M8's D8).
 fn test_the_processors() {
-	mut c := Console{}
-	a := parse_named('study', ['study', 'a.toml'], mut c) or { panic('refused') }
-	assert a.workers >= 1
+	n := workers(cmdline.Invocation{}) or { panic('refused') }
+	assert n >= 1
 	$if windows {
-		assert a.workers == os.getenv('NUMBER_OF_PROCESSORS').int()
+		assert n == os.getenv('NUMBER_OF_PROCESSORS').int()
 	}
-	one := parse_named('study', ['study', 'a.toml', '--workers', '1'], mut c) or { panic('refused') }
-	assert one.workers == 1
+	one := workers(cmdline.Invocation{
+		values: {
+			'workers': ['1']
+		}
+	}) or { panic('refused') }
+	assert one == 1
 }
 
 // --trace prints each pass as it's made (M14's D14), so before the table:
@@ -317,7 +322,6 @@ fn test_a_demo_that_fails_exits_1() {
 
 fn test_a_wrong_command_exits_2() {
 	for args, want in {
-		'':                               'usage:'
 		'solv':                           'reflux: no command solv (did you mean solve?)'
 		'solve':                          'reflux solve: it needs a flowsheet file'
 		'solve a.toml b.toml':            'reflux solve: one flowsheet at a time, not a.toml and b.toml'
@@ -325,21 +329,34 @@ fn test_a_wrong_command_exits_2() {
 		'solve a.toml --csv --trace':     'reflux solve: --csv needs a file name'
 		'solve a.toml --json=':           'reflux solve: --json needs a file name'
 		'solve a.toml --jsn x':           'reflux solve: no option --jsn (did you mean --json, --csv?)'
-		'solve a.toml --trace=yes':       'reflux solve: no option --trace=yes (did you mean --trace?)'
+		'solve a.toml --trace=yes':       'reflux solve: --trace does not take a value'
 		'solve a.toml --json x --json y': 'reflux solve: --json is given twice'
 		'solve a.toml --csv x --csv=y':   'reflux solve: --csv is given twice'
 		'solve a.toml --json x --csv x':  'reflux solve: --json and --csv name the same file, x'
+		'solve a.toml --json -':          'reflux solve: --json needs a file name, not -'
+		'solve a.toml --workers 2':       "reflux solve: --workers is study's and optimize's"
+		'serve --lps':                    'reflux serve: no option --lps (did you mean --lsp?)'
+		'version x':                      'reflux version: it takes no arguments, not x'
 		'demo abc':                       'reflux demo: argument 1 (abc): '
 		'demo 300 -1':                    'reflux demo: argument 2 (-1): T and P must be above zero'
 		'demo 300 nan':                   'reflux demo: argument 2 (nan): T and P must be above zero'
 		'demo inf':                       'reflux demo: argument 1 (inf): T and P must be above zero'
 		'demo 300 2 1':                   'reflux demo: it takes T and P, not 300 2 1'
 	} {
-		code, out, err := quiet(if args == '' { []string{} } else { args.split(' ') })
+		code, out, err := quiet(args.split(' '))
 		assert code == 2 && out == '', args
 		assert err.starts_with(want), '${args}: ${err}'
-		assert err.ends_with('${usage}\n'), args
+		// Then where the command's help is, and its own usage, not reflux's.
+		name := if args == 'solv' { 'reflux' } else { 'reflux ${args.all_before(' ')}' }
+		assert err.contains('\nHint: ${name} --help says more\nUsage: ${name} ')
+			|| err.ends_with('\nUsage: ${name}\n'), err
 	}
+	// A variable that wasn't set is a file left out, not a file called ''.
+	empty, _, said := quiet(['solve', ''])
+	assert empty == 2 && said.starts_with('reflux solve: it needs a flowsheet file'), said
+	// reflux alone is a wrong command too, whose help says what there is.
+	alone, out, help := quiet([])
+	assert alone == 2 && out == '' && help == '${plain_help([]string{})}\n'
 	// Two names for one file that doesn't exist yet: on Windows its case is
 	// the user's, and os.real_path doesn't change it.
 	$if windows {
@@ -348,9 +365,40 @@ fn test_a_wrong_command_exits_2() {
 	}
 	// Nothing near enough to suggest.
 	_, _, err := quiet(['solve', 'a.toml', '-q'])
-	assert err == 'reflux solve: no option -q\n\n${usage}\n'
+	assert err == 'reflux solve: no option -q\nHint: reflux solve --help says more\nUsage: reflux solve FILE [--json OUT] [--csv OUT] [--trace]\n'
 	_, _, err2 := quiet(['zzz'])
-	assert err2 == 'reflux: no command zzz\n\n${usage}\n'
+	assert err2 == 'reflux: no command zzz\nHint: reflux --help says more\nUsage: reflux <command> [arguments] [options]\n'
+}
+
+// plain_help is a command's help as a test's console shows it.
+fn plain_help(path []string) string {
+	return help_text(path, cmdline.Style{})
+}
+
+// A terminal's errors have their label and colours, on stderr's own say, and
+// what a report or a pipe gets has none.
+fn test_errors_are_coloured_on_a_terminal_alone() {
+	shows := cmdline.Style{
+		terminal: cmdline.Terminal{
+			color: true
+		}
+	}
+	for args in [['solve'], ['solve', scratch('none.toml')], ['water', 'T=240K', 'P=1bar']] {
+		mut c := Console{
+			err_style: shows
+		}
+		code := run(args, mut c)
+		_, _, plain := quiet(args)
+		err := c.err.str()
+		assert code > 0 && err.starts_with('\x1b[') && err.contains(' ERROR \x1b[0m reflux'), err
+		assert err.contains(plain.all_before('\n')), err
+		assert c.out.str() == '' && !plain.contains('\x1b')
+	}
+	mut c := Console{
+		style: shows
+	}
+	assert run(['help', 'solve'], mut c) == 0
+	assert c.out.str().contains('\x1b[') && c.err.str() == ''
 }
 
 fn test_a_report_never_overwrites_the_flowsheet() {
@@ -370,6 +418,20 @@ fn test_a_report_never_overwrites_the_flowsheet() {
 	assert os.read_file(path)! == text
 }
 
+// Every command that reads a file and writes a report refuses to write it
+// over the file: kinetics and envelope did, until they took solve's options.
+fn test_no_command_overwrites_its_file() {
+	path := scratch('mine.toml')
+	os.write_file(path, 'mine')!
+	for command in ['study', 'optimize', 'fit', 'kinetics check', 'kinetics explain', 'envelope'] {
+		mut args := command.split(' ')
+		args << [path, '--json', path]
+		code, _, err := quiet(args)
+		assert code == 2 && err.starts_with('reflux ${command}: --json ${path} would overwrite the flowsheet'), err
+		assert os.read_file(path)! == 'mine', command
+	}
+}
+
 fn test_the_demo_runs() {
 	code, out, err := quiet(['demo', '300', '2.5'])
 	assert code == 0 && err == ''
@@ -380,12 +442,112 @@ fn test_the_demo_runs() {
 fn test_help_and_version() {
 	for h in ['help', '--help', '-h'] {
 		code, out, err := quiet([h])
-		assert code == 0 && out == '${usage}\n' && err == ''
+		assert code == 0 && out == '${plain_help([]string{})}\n' && err == ''
 	}
 	code, out, _ := quiet(['version'])
 	assert code == 0 && out == 'reflux ${flowsheet.version()}\n'
 	code2, out2, _ := quiet(['--version'])
 	assert code2 == 0 && out2 == out
+}
+
+// leaves is every command that runs, by its path in the tree.
+fn leaves(command cmdline.Command, path []string) [][]string {
+	if command.commands.len == 0 {
+		return [path]
+	}
+	mut found := [][]string{}
+	for child in command.commands {
+		mut below := path.clone()
+		below << child.name
+		found << leaves(child, below)
+	}
+	return found
+}
+
+// Every command has its help, from `help` or from --help or -h after it, and
+// a command's help doesn't mind its arguments. A test's console is plain, so
+// none of it is coloured.
+fn test_help_for_every_command() {
+	mut paths := leaves(reflux_commands(), []string{})
+	assert paths.len == 12, paths.str()
+	paths << ['kinetics']
+	for path in paths {
+		mut asked := ['help']
+		asked << path
+		code, out, err := quiet(asked)
+		assert code == 0 && err == '', asked.str()
+		// `reflux help help` is help's own; help alone is reflux's.
+		own := plain_help(if path == ['help'] { ['help', 'help'] } else { path })
+		assert out == '${own}\n' && out.contains('USAGE\n\n  reflux ${path.join(' ')}'), out
+		assert !out.contains('\x1b'), asked.str()
+		if path == ['help'] {
+			continue // `reflux help --help` is reflux's own
+		}
+		for flag in ['--help', '-h'] {
+			mut flagged := path.clone()
+			flagged << flag
+			c, o, _ := quiet(flagged)
+			assert c == 0 && o == out, flagged.str()
+		}
+	}
+	code, out, _ := quiet(['solve', 'plant.toml', '--json', 'out.json', '--help'])
+	assert code == 0 && out.starts_with('Solve a flowsheet file'), out
+	// After `--`, --help is an argument: a file, which isn't there.
+	code2, _, err2 := quiet(['solve', '--', '--help'])
+	assert code2 == 1 && err2.starts_with("reflux: --help: it can't be read"), err2
+	code3, _, err3 := quiet(['help', 'solv'])
+	assert code3 == 2 && err3.starts_with('reflux: no command solv (did you mean solve?)\n'), err3
+	// `reflux water help` is its help too, where a SPEC would be; no file is
+	// kept from being called help.
+	for name in ['water', 'envelope'] {
+		code4, out4, _ := quiet([name, 'help'])
+		assert code4 == 0 && out4 == '${plain_help([name])}\n', out4
+	}
+	code5, _, err5 := quiet(['solve', 'help'])
+	assert code5 == 1 && err5.starts_with("reflux: help: it can't be read"), err5
+}
+
+// Help fits an 80-column terminal as it's written, but for usage lines and
+// examples, which are to copy.
+fn test_help_fits_80_columns() {
+	wide := cmdline.Style{
+		terminal: cmdline.Terminal{
+			width: 80
+		}
+	}
+	mut paths := leaves(reflux_commands(), []string{})
+	paths << [[]string{}, ['kinetics']]
+	for path in paths {
+		assert help_text(path, wide) == plain_help(path), path.str()
+	}
+}
+
+// The tree and the handlers are one list: every command that runs has a
+// function, but version and help, which cmdline answers, and no function is
+// for a command the tree lacks. The options a command's usage shows are the
+// ones it has.
+fn test_every_command_in_the_tree_runs() ! {
+	mut c := Console{}
+	reflux_app(mut c).validate()!
+	paths := leaves(reflux_commands(), []string{}).map(it.join(' '))
+	assert paths.filter(it !in handlers) == ['version', 'help']
+	assert handlers.keys().all(it in paths)
+	mut commands := reflux_commands().commands.clone()
+	for commands.len > 0 {
+		command := commands.pop()
+		commands << command.commands
+		shown := command.usage.replace_each(['[', ' ', ']', ' ', '\n', ' ']).split(' ').filter(it.starts_with('--'))
+		if command.commands.len == 0 {
+			for flag in command.flags {
+				assert '--${flag.name}' in shown, '${command.name}: ${flag.name}'
+			}
+			for flag in shown {
+				assert command.flags.any('--${it.name}' == flag), '${command.name}: ${flag}'
+			}
+		}
+	}
+	_, _, err := quiet(['watr'])
+	assert err.starts_with('reflux: no command watr (did you mean water?)'), err
 }
 
 const kinetics_dir = os.join_path(@VMODROOT, 'testdata', 'kinetics')
@@ -512,12 +674,12 @@ fn test_kinetics_failures() {
 	file := os.join_path(kinetics_dir, 'xu_froment.toml')
 	missing := os.join_path(kinetics_dir, 'no such file.toml')
 	code, _, err := quiet(['kinetics', 'check', missing])
-	assert code == 1 && err.starts_with('${missing}: '), err
+	assert code == 1 && err.starts_with('reflux: ${missing}: '), err
 	bad := scratch('bad_kinetics.toml')
 	os.write_file(bad, os.read_file(file)!.replace('law = "lhhw"', 'law = "lhw"'))!
 	code2, _, err2 := quiet(['kinetics', 'check', bad])
 	assert code2 == 1
-	assert err2.trim_space() == '${bad}:23: reaction.reforming.law: no law lhw: one of power_law, lhhw, eley_rideal, expression (did you mean lhhw?)'
+	assert err2.trim_space() == 'reflux: ${bad}:23: reaction.reforming.law: no law lhw: one of power_law, lhhw, eley_rideal, expression (did you mean lhhw?)'
 	for args in [
 		['kinetics', 'explain', file, '900 K', '15 bar', 'CH5=1'],
 		['kinetics', 'explain', file, '900 K', '15 bar', 'CH4=0.5'],
@@ -544,7 +706,10 @@ fn test_kinetics_failures() {
 	_, _, e2 := quiet(['kinetics', 'chek', file])
 	assert e2.starts_with('reflux kinetics: no kinetics command chek (did you mean check?)')
 	c3, out3, _ := quiet(['kinetics', 'help'])
-	assert c3 == 0 && out3.starts_with('usage:\n  reflux kinetics check FILE')
+	assert c3 == 0 && out3 == '${plain_help(['kinetics'])}\n'
+	// A slip in an option is said to be one, not taken for part of a state.
+	c4, _, e4 := quiet(['kinetics', 'check', file, '--jsn', 'x.json'])
+	assert c4 == 2 && e4.starts_with('reflux kinetics check: no option --jsn (did you mean --json?)'), e4
 }
 
 // `reflux water` (M5a, D13, criterion 9): a state from two SPECs, by
@@ -751,6 +916,8 @@ fn test_water_refusals() {
 		'P=1bar h=3000kJ/K':          'not of kJ/kg or kJ/mol'
 		'T=300K rho=-1kg/m3':         'a density is above zero'
 		'T=300K P=1bar --json':       '--json needs a file name'
+		'T=300K P=1bar --json=':      '--json needs a file name'
+		'T=300K P=1bar --json -':     '--json needs a file name, not -'
 		'T=300K P=1bar --jsn x':      'no option --jsn'
 		'T=300K h=100kJ/kg':          'T and h fix no state'
 		'T=275K s=0.1kJ/(kg*K)':      'T and s can fix two states'
@@ -911,14 +1078,17 @@ fn test_envelope_refusals() {
 		'--at 1atm':                                      "--at is --binary's"
 		'--stream nope':                                  'no stream nope'
 		'--jsn x':                                        'no option --jsn'
-		'--json':                                         '--json needs a value'
+		'--json':                                         '--json needs a file name'
+		'--json --stream feed':                           '--json needs a file name'
+		'--stream=':                                      '--stream needs a value'
+		'--binary acetone water --at=':                   '--at needs a value'
 	} {
 		code, out, err := quiet(['envelope', file, ...args.split(' ')])
 		assert code == 2 && out == '', args
 		assert err.contains(want), '${args}: ${err}'
 	}
 	code, _, err := quiet(['envelope'])
-	assert code == 2 && err.contains('no file')
+	assert code == 2 && err.contains('it needs a flowsheet file')
 	code1, _, err1 := quiet(['envelope', scratch('missing.toml')])
 	assert code1 == 1 && err1.contains("it can't be read"), err1
 	code3, out3, _ := quiet(['envelope', 'help'])

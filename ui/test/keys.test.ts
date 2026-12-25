@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { belongsToText, shortcutOf, webViewTakes } from '../src/lib/keys';
+import { belongsToText, isFieldsKey, shortcutOf, webViewTakes } from '../src/lib/keys';
 
 const k = (
   key: string,
@@ -11,6 +11,20 @@ const k = (
   shiftKey: false,
   altKey: false,
   ...m,
+});
+
+describe('isFieldsKey', () => {
+  it("keeps the diagram's keys and what's typed in a form, and lets the application's go on", () => {
+    for (const x of ['a', '5', 'Delete', 'Backspace', 'ArrowUp', '[', ' ', 'Tab', 'Enter', 'Escape', 'F', 'XF5', 'F5x'])
+      expect(isFieldsKey(k(x)), x).toBe(true);
+    expect(isFieldsKey(k('A', { shiftKey: true }))).toBe(true);
+    for (const x of ['F5', 'F8', 'F12']) expect(isFieldsKey(k(x)), x).toBe(false);
+    expect(isFieldsKey(k('F5', { shiftKey: true }))).toBe(false);
+    for (const m of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }]) {
+      for (const x of ['s', 'z', 'F5', 'Enter', 'Tab', 'xArrowUp']) expect(isFieldsKey(k(x, m)), x).toBe(false);
+      for (const x of ['a', 'A', 'ArrowLeft', 'Escape']) expect(isFieldsKey(k(x, m)), x).toBe(true);
+    }
+  });
 });
 
 describe('shortcutOf', () => {

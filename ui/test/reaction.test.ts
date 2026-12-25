@@ -20,6 +20,7 @@ import {
   usesOf,
   writeEquation,
   type Term,
+  withoutStep,
 } from '../src/lib/reaction';
 
 const compound = (name: string, formula: string, cas: string, as?: string, aliases: string[] = []): Compound =>
@@ -320,6 +321,15 @@ describe("a conversion reactor's steps", () => {
       { op: 'set', key: ['unit', 'fc', 'conversions'], value: [{ reaction: 'h', key: 'hydrogen', conversion: 0.75 }] },
     ]);
     expect(setSteps('fc', [])[0]?.value).toEqual([]);
+  });
+  it('are taken out one at a time, a reaction run twice among them', () => {
+    const step = (reaction: string, key: string) => ({ reaction, key, conversion: 0.5 });
+    const all = [step('h', 'a'), step('g', 'b'), step('h', 'c')];
+    expect(withoutStep(all, 2, 'h')).toEqual([all[0], all[1]]);
+    expect(withoutStep(all, 0, 'h')).toEqual([all[1], all[2]]);
+    // One before it gone since: the first of its reaction.
+    expect(withoutStep([step('g', 'b'), step('h', 'c')], 2, 'h')).toEqual([step('g', 'b')]);
+    expect(withoutStep(all, 1, 'k')).toEqual(all);
   });
   it("take a reactant as their base component, by the simulation's name for it", () => {
     expect(reactants(parseEquation('CH4 + 2 O2 = CO2 + 2 H2O') ?? [], [...species, 'oxygen'], reforming)).toEqual([

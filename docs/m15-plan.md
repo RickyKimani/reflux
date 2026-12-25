@@ -524,7 +524,20 @@ fmt, vet, the build and the smoke runs, in 56 minutes.
   even sharing (43 against 56). D6 was amended on CI's numbers alone.
 
 No planted mistakes: the step changed flags and limits, no code that a test reads. CI's
-run on the commit is what shows the limits right.
+run on the commit (51839092138) shows the limits right: every job passed, the tests in
+24, 36, 31 and 31 minutes. That's four runs in a row under 45, now with the limit at 60,
+so criterion 2 is met.
+
+**`main` merged into `m15`** (2026-12-25, at `2dc9865`): the command line's framework
+(PR #18) and the bugs from the worked examples (PR #19), which were written on the old V.
+- **Two conflicts in code,** each `main`'s logic with the new V's call in it:
+  `study_command.v` counts the processors by `runtime.nr_cpus()`, and
+  `service/edit_ops.v` writes a stream's name by `flowsheet.basic_string`.
+  `main_test.v` merged without one but didn't compile: its test of the processors now
+  asks `workers`. The notes' two conflicts kept both sides.
+- **Tested together on Windows:** the full tcc check (219 test files, 52 minutes, with
+  `tools/executable.vsh`), 260 Python tests, Vitest's 952, svelte-check, ESLint,
+  Prettier and the 52 browser tests. Linux is CI's to show.
 
 ### 4. What the forms ask
 `reflux/inputs`, `reflux/variables` and `reflux/expression` (D11), documented,

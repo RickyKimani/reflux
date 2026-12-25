@@ -22,51 +22,6 @@ Items marked "the owner's" wait for his decision.
 
 ## Bugs and solver gaps
 
-- **A converged recycle with a reaction is sometimes refused** (the worked
-  examples, 2026-12-24): "the flowsheet closes to 2.10e-08 mol/s …, with
-  1.47e-08 mol/s … left open by its tears". The last check of the whole
-  (`flowsheet/solve.v`) allows `most_atoms` times `gap_flow`, and `add_gap`
-  counts only the worst component's gap at each tear; an element's row adds
-  several components' gaps (hydrogen's, H₂'s and NH₃'s), so it can pass
-  that. On an ammonia loop (100 kmol/h of N₂ + 3 H₂ at 200 bar, a quarter
-  converted at 450 °C, a drum at 0 °C, part of its gas let out and the rest
-  sent back) Wegstein's answers at 27, 29, 30 and 31% let out are refused,
-  by 1.4 to 1.5 times the allowance, and Broyden's at 5 and 10%. Allow each
-  row Σ|cᵢ|·|gapᵢ| over the components instead. The test: that loop at 30%
-  solves, and a planted leak larger than the gaps is still refused.
-- **A recycle that lets little out runs past Wegstein's 100 passes** (the
-  worked examples, 2026-12-24): the same loop at 3% let out stops at pass
-  100, a tear still moving by 6.5e-9 against 1e-9; Wegstein needs 115 and
-  Broyden 18. The refusal could say so ("try Broyden"), or a slow Wegstein
-  could hand over to Broyden.
-- **Joining a named outlet to an inlet is refused in the application** (the
-  worked examples, 2026-12-24): name `heater1`'s outlet `mid`, then choose
-  `mid` as `heater2`'s inlet, and the edit is refused with "At places a
-  feed's start or a product's end, and mid runs between two units", the
-  list still showing `mid`. The product's `[diagram.stream.mid]` `at` is
-  left behind: the edit that joins it should take it out. And a refused
-  choice should go back to what the file has.
-- **A line dragged from an open outlet to an open inlet makes a product**
-  (the worked examples, 2026-12-24), not a join: `portAt`
-  (`ui/src/components/DiagramDoc.svelte`) asks `elementFromPoint`, and the
-  drag's own `line.guide` lies over the ring. `pointer-events: none` on
-  `.guide`, and a browser test that drags ring to ring.
-- **F5 with the cursor still in a field solves the old number** (the worked
-  examples, 2026-12-24): what's typed goes to the file only when the field
-  is left, so the answer is marked solved and is the last number's. F5 and
-  Ctrl+S should first write the field they're pressed in.
-- **Closing a unit's form loses a change still waiting** (the worked
-  examples, 2026-12-25): each change waits until the form has read back the
-  one before (`UnitEdit.run` in `ui/src/unitedit.svelte.ts`), about 0.14 s,
-  and what reads it back is `UnitForm.svelte`'s effect, which ends with the
-  form. So a change made within that time of another, and then ×, waits ten
-  seconds and is dropped with nothing said: three outlets named and a
-  temperature typed at once kept the names and lost the temperature. With
-  0.3 s between them none was lost. The changes still waiting should be
-  written before the form goes.
-- **`quantity.ratio(1, min_i64)` gives −1/−9223372036854775808** (the V
-  trial, 2026-12-24): −min_i64 overflows back to itself, and passes the
-  range check. Refuse min_i64 before the sign is changed.
 - **To watch: the window's page crashed three times** (the worked examples,
   2026-12-24 and 25): in headless Edge on the debug build, twice within 2.5 s
   of Lay out on the loop above, and once typing into a decanter's form, just
@@ -200,30 +155,22 @@ Items marked "the owner's" wait for his decision.
   testdata flowsheets (M14 step 13); the feed's place could decide first, a
   path from a feed always running left to right. Add this loop to
   `drawings.txt`.
-- **Esc in a field drops what was typed there** (M14, as designed: it puts
-  back what the file has, and a second Esc closes the form). Someone who
-  types a number and presses Esc to close loses it and isn't told. Whether
-  Esc should keep it is the owner's (the worked examples, 2026-12-24, which
-  say to close a form by its ×).
-- **A feed's × drops what's typed and a unit's keeps it** (the worked
-  examples, 2026-12-25): a unit's form writes each field as it's left, and a
-  feed's (`FeedForm.svelte`) only on Apply, because its fractions must sum
-  to 1. Its × is Cancel, with nothing said, so someone used to units' forms
-  loses the change. It could ask, or apply what's valid.
-- **The Models page's families are cut off in a narrow window** (the worked
-  examples, 2026-12-25): at 1200 px with the results pane open, "Equation of
-  state" and the others wrap to two lines in a button one line high
-  (`.segmented` in `ModelsDoc.svelte`), and "Water" runs under the pane.
-- **The compound search while the database loads** (the worked examples,
-  2026-12-24) says "No compound in the database matches", for about two
-  seconds on the debug build, and once still after eight, for "ethanol"
-  (2026-12-25): it should say it's loading. A search that fails is dropped
-  the same way (`ComponentsDoc.svelte`'s empty `catch`), and isn't asked
-  again until the words change. And "butane" lists 1,2-epoxybutane before
-  n-butane.
-- **A column's flow specification cuts off its unit** (the worked examples,
-  2026-12-24): "kmol/h" shows as "kmol/l" in `SpecsPart.svelte`'s row, its
-  list too narrow beside the ×. Cosmetic, but it reads as another unit.
+- **A splitter's third outlet can't be changed in its form** (found fixing
+  the worked examples' bugs, 2026-12-25): with three outlets or more, one
+  fraction changed leaves a sum that isn't 1, so the edit's refused (D5);
+  another has to be cleared first. With two, the other takes what's left.
+  The last one left blank could take the rest.
+- **A feed's form left by a click elsewhere drops what's typed** (found
+  making its × keep it, 2026-12-25): another block or the empty diagram
+  clicked, or the text shown, closes it (`diagram.svelte.ts`) with nothing
+  said, where a unit's form has written each field as it was left. It could
+  apply what's valid, as its × does, but what isn't has nowhere left to be
+  said.
+- **A feed's fractions as percentages can't be edited in its form** (found
+  with it): `methane = "50 %"` shows as 50 with no unit, which the form then
+  refuses as not from 0 to 1, whatever was changed (`feedEntry` drops the
+  unit); a vapour fraction as a percentage is refused as not a number. The
+  text takes both.
 - **A shortcut column's design is easy to misread** (the worked examples,
   2026-12-24): its `Stages` leaves out a total condenser, which the column's
   form counts, while its `Feed stage` counts it, and nothing on the screen
@@ -241,6 +188,10 @@ Items marked "the owner's" wait for his decision.
 - **The router's jog at an inlet** (M14 step 13): a line sometimes steps
   aside a cell just before its inlet where a straight run was free; the
   bend's cost doesn't see it. Cosmetic.
+- **The command line's optional features** (`cmdline/milestones.md`, C6 and
+  C7): shell completion, Markdown or man pages made from the command tree,
+  defaults from the environment, flags every command takes, and progress
+  indicators. None is needed by what the commands do now.
 
 ## Data
 

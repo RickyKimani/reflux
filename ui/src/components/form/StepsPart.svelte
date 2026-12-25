@@ -5,7 +5,7 @@
   import type { UnitEdit } from '../../unitedit.svelte';
   import type { Value } from '../../lib/basis';
   import { reactionsOf, text } from '../../lib/basis';
-  import { parseEquation, reactants, setSteps, stepsOf, type Step } from '../../lib/reaction';
+  import { parseEquation, reactants, setSteps, stepsOf, withoutStep, type Step } from '../../lib/reaction';
   import { equationOf, typedQuantity } from '../../lib/unitform';
   import { typeset } from '../../typeset';
   import Icon from '../Icon.svelte';
@@ -14,22 +14,28 @@
   let { edit, need }: { edit: UnitEdit; need: boolean } = $props();
   const uid = $props.id();
   const all = $derived(reactionsOf(edit.values).reactions);
-  const steps = $derived(stepsOf(edit.table ?? {}));
+  const stepsNow = () => stepsOf(edit.table ?? {});
+  const steps = $derived(stepsNow());
   const equation = (name: string) => text(all.find((r) => r.name === name)?.table.equation);
   const known = (s: string) => edit.components.includes(s);
   const bases = (name: string): string[] => {
     const t = parseEquation(equation(name), known);
     return t ? reactants(t, edit.components, edit.compounds) : [];
   };
-  const write = (at: string, next: Step[]) =>
-    void edit.run(at, () =>
-      next.length ? setSteps(edit.name, next) : [{ op: 'set', key: ['unit', edit.name, 'conversions'], value: null }],
+  /** The steps rewritten from what the file has when it's their turn. */
+  const write = (at: string, change: (now: Step[]) => Step[], back?: () => void) =>
+    void edit.run(
+      at,
+      () => {
+        const next = change(stepsNow());
+        return next.length
+          ? setSteps(edit.name, next)
+          : [{ op: 'set', key: ['unit', edit.name, 'conversions'], value: null }];
+      },
+      back,
     );
-  const change = (i: number, key: 'key' | 'conversion', v: Value) =>
-    write(
-      `step.${i}.${key}`,
-      steps.map((s, k) => (k === i ? { ...s, [key]: v } : s)),
-    );
+  const change = (i: number, key: 'key' | 'conversion', v: Value, back?: () => void) =>
+    write(`step.${i}.${key}`, (now) => now.map((s, k) => (k === i ? { ...s, [key]: v } : s)), back);
 </script>
 
 {#each steps as s, i (i)}
@@ -41,18 +47,21 @@
         type="button"
         class="icon"
         title="Stop running {s.reaction}"
-        onclick={() =>
-          write(
-            'steps',
-            steps.filter((_, k) => k !== i),
-          )}
+        onclick={() => write('steps', (now) => withoutStep(now, i, s.reaction))}
       >
         <Icon name="close" label="Stop running {s.reaction}" />
       </button>
     </div>
     {#if eq}<div class="equation" role="img" aria-label={eq.unicode} use:typeset={eq.latex}></div>{/if}
     <FormRow {edit} at="step.{i}.key" label="Converts" id="{uid}-k{i}" need={s.key === ''}>
-      <select id="{uid}-k{i}" value={s.key} onchange={(e) => change(i, 'key', e.currentTarget.value)}>
+      <select
+        id="{uid}-k{i}"
+        value={s.key}
+        onchange={(e) => {
+          const list = e.currentTarget;
+          change(i, 'key', list.value, () => (list.value = stepsNow()[i]?.key ?? ''));
+        }}
+      >
         {#if s.key === ''}<option value="">Choose…</option>{/if}
         {#each [...new Set([s.key, ...bases(s.reaction)])].filter((k) => k !== '') as k (k)}<option value={k}>
             {k}
@@ -81,7 +90,7 @@
       const to = e.currentTarget.value;
       e.currentTarget.value = '';
       if (to === ' new') edit.app.showSection(edit.uri, 'reactions');
-      else if (to) write('steps', [...steps, { reaction: to, key: bases(to)[0] ?? '', conversion: '' }]);
+      else if (to) write('steps', (now) => [...now, { reaction: to, key: bases(to)[0] ?? '', conversion: '' }]);
     }}
   >
     <option value="">Add a reaction…</option>

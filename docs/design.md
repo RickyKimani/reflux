@@ -2832,6 +2832,17 @@ applied every other pass, from the third: the first pass starts from a guess,
 so a slope through it says nothing about the loop, and taking one nearly
 doubled the passes on a nonlinear loop.
 
+A loop that lets very little out has a gain near 1, where the bound leaves
+Wegstein slow: an ammonia loop purging 3% needed 115 passes. So halfway
+through its passes, the rate its largest move fell at over the second half of
+those,
+
+    ρ = (max move now / max move then)^(1/passes between)
+
+is carried on to the last pass allowed, and if that wouldn't meet tol the rest
+go to Broyden, from where Wegstein stopped. A loop is judged on twenty passes
+or more: allowed fewer than 40, it's left to Wegstein.
+
 **Broyden.** One pass, for the same reason, and then Broyden's "good" method
 on all a block's tear variables together, in unknowns scaled by the flow into
 the block, P and RT, with residuals (g − x) over the scales above. With
@@ -2850,8 +2861,11 @@ and it takes 14.
 **Balances** (D8). A unit must close to 1e-10 of its flow and of F·RT on the
 inlets it was calculated from. The whole can't close better than the tears
 allow, and it must close to exactly that: the gap between the last pass's start
-and end, in each tear's flows and enthalpy flow, plus rounding. A solution that
-doesn't is an error, never a result.
+and end, in each tear's flows and enthalpy flow, plus rounding. Component by
+component that's gapᵢ = Σ over the tears of |gᵢ − xᵢ|. Where something reacts,
+the balance is of the elements, and an element's row, Σ cᵢnᵢ, can be open by
+every component it counts, Σ |cᵢ|·gapᵢ: hydrogen's by both H₂'s gap and NH₃'s.
+A solution that doesn't close to that is an error, never a result.
 
 ## Varying a number
 

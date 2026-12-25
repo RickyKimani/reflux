@@ -3,6 +3,7 @@
 //     reflux water SPEC SPEC [--if97] [--json OUT]
 module main
 
+import cmdline
 import flash
 import flowsheet
 import math
@@ -12,22 +13,6 @@ import thermo
 import water
 import water.if97
 import json2
-
-const water_usage = "usage:
-  reflux water SPEC SPEC [--if97] [--json OUT]
-      Water's properties at the state two SPECs fix, by IAPWS-95, or by
-      IAPWS-IF97 with --if97, per kg and per mole, on IAPWS's reference
-      (u = s = 0 for the liquid at the triple point). --json writes them
-      (docs/report-format.md). A SPEC is a name, = and a number with its
-      unit, with or without a space between them:
-        T=450degC  P=40bar  h=3000kJ/kg  s=6.5kJ/(kg*K)  x=0.9  rho=500kg/m3
-      h, s and rho may be molar: h=54kJ/mol. The pairs that fix one state
-      are T and P, T and rho, T and x, P and x, P and h, and P and s; IF97
-      takes each but T and rho.
-
-The exit status is 0 when it worked, 1 when water has no state there (or
-the formulation none) or the report could not be written, and 2 when the
-command is wrong, a pair that doesn't fix one state among them."
 
 // Given is a property a state is asked from, in the order a pair is named.
 enum Given {
@@ -56,13 +41,6 @@ struct Spec {
 	given Given
 	text  string
 	value f64
-}
-
-struct WaterOptions {
-mut:
-	specs []Spec
-	if97  bool
-	json  string
 }
 
 // WrongPair is a pair of SPECs that doesn't fix one state: a wrong command,
@@ -110,65 +88,36 @@ struct WaterState {
 }
 
 // water_command runs `reflux water`, and returns its exit status.
-fn water_command(args []string, mut c Console) int {
-	if args.len > 0 && args[0] in ['help', '--help', '-h'] {
-		c.say(water_usage)
-		return 0
-	}
-	o := water_options(args) or {
-		c.complain('reflux water: ${err.msg()}\n\n${water_usage}')
-		return 2
-	}
-	st := steam(o.specs[0], o.specs[1], o.if97) or {
-		c.complain('reflux water: ${err.msg()}')
-		return if err is WrongPair { 2 } else { 1 }
+fn water_command(inv cmdline.Invocation, mut c Console) !int {
+	json := report_path(inv, 'json')!
+	specs := read_specs(inv.arguments) or { return inv.refuse(err.msg()) }
+	st := steam(specs[0], specs[1], inv.switches['if97']) or {
+		if err is WrongPair {
+			return inv.refuse(err.msg())
+		}
+		c.fail(inv.name, err.msg())
+		return 1
 	}
 	c.say(st.table())
-	if o.json != '' && !write(o.json, st.json(), mut c) {
+	if json != '' && !write(json, st.json(), mut c) {
 		return 1
 	}
 	return 0
 }
 
-fn water_options(args []string) !WaterOptions {
-	mut o := WaterOptions{}
-	mut i := 0
-	for i < args.len {
-		arg := args[i]
-		i++
-		name := arg.all_before('=')
-		if name == '--json' {
-			mut value := arg.all_after_first('=')
-			if !arg.contains('=') {
-				if i >= args.len || args[i].starts_with('-') {
-					return error('--json needs a file name')
-				}
-				value = args[i]
-				i++
-			}
-			if value == '' {
-				return error('--json needs a file name')
-			}
-			if o.json != '' {
-				return error('--json is given twice')
-			}
-			o.json = value
-		} else if arg == '--if97' {
-			o.if97 = true
-		} else if arg.starts_with('--') {
-			return error('no option ${arg}${did_you_mean(name, ['--json', '--if97'])}')
-		} else {
-			// A negative number's minus can't start a SPEC: each has its name.
-			o.specs << read_spec(arg)!
-		}
+// read_specs reads the two SPECs a state is asked by.
+fn read_specs(args []string) ![]Spec {
+	mut specs := []Spec{}
+	for arg in args {
+		specs << read_spec(arg)!
 	}
-	if o.specs.len != 2 {
-		return error('it needs two SPECs, not ${o.specs.len}')
+	if specs.len != 2 {
+		return error('it needs two SPECs, not ${specs.len}')
 	}
-	if o.specs[0].given == o.specs[1].given {
-		return error('${o.specs[0].given} is given twice')
+	if specs[0].given == specs[1].given {
+		return error('${specs[0].given} is given twice')
 	}
-	return o
+	return specs
 }
 
 // Each SPEC's dimensions, per kg and per mole.

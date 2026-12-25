@@ -1040,6 +1040,45 @@ fn test_a_feed_from_the_palette_is_placed_then_joined() {
 	assert load(d.text)!.sheet.untaken_feeds().len == 0
 }
 
+fn test_a_product_placed_then_taken_by_a_unit_has_no_end_to_place() {
+	// Lay out places a product's end; taken by a unit's inlet, it has none,
+	// and its place goes in the same edit (the worked examples: refused, "mid
+	// runs between two units"). A feed's start stays placed.
+	mut s, _ := session()
+	start := 'format = 9\n\n[components]\nnames = ["methane"]\n\n[model]\nequation = "PR"\n\n[feed.feed1]\nT = "300 K"\nP = "1 bar"\nflow = "10 mol/s"\nmole_fractions = { methane = 1 }\n\n[unit.heater1]\ntype = "heater"\nin = "feed1"\nout = "mid"\nduty = "0 W"\n\n[unit.heater2]\ntype = "heater"\nin = ""\nout = ""\nduty = "0 W"\n\n[diagram.stream.feed1]\nat = [2, 6]\n'
+	join := '[{"op":"connect","unit":"heater2","port":"in","stream":"mid"}]'
+	mut d := open_doc(mut s, 'mid.toml', start + '\n[diagram.stream.mid]\nat = [20, 6]\n')
+	step(mut s, mut d, join)!
+	assert d.text.contains('in = "mid"')
+	assert !d.text.contains('diagram.stream.mid')
+	assert d.text.contains('[diagram.stream.feed1]\nat = [2, 6]\n')
+	assert 'mid' !in load(d.text)!.sheet.products()
+	// Its bends are the line's, not the end's.
+	mut b := open_doc(mut s, 'bends.toml', start + '\n[diagram.stream.mid]\nat = [20, 6]\nbends = [[9, 8]]\n')
+	step(mut s, mut b, join)!
+	assert b.text.contains('[diagram.stream.mid]\nbends = [[9, 8]]\n')
+	assert !b.text.contains('[20, 6]')
+	// A product another unit makes now is still one, and keeps its place.
+	mut p := open_doc(mut s, 'product.toml', start + '\n[diagram.stream.mid]\nat = [20, 6]\n')
+	step(mut s, mut p, '[{"op":"connect","unit":"heater1","port":"out","stream":""},{"op":"connect","unit":"heater2","port":"out","stream":"mid"}]')!
+	assert p.text.contains('[diagram.stream.mid]\nat = [20, 6]\n')
+	// Joined in the one edit with a feed, the feed keeps its place.
+	mut both := open_doc(mut s, 'both.toml', start.replace('in = "feed1"', 'in = ""') +
+		'\n[diagram.stream.mid]\nat = [20, 6]\n')
+	step(mut s, mut both, '[{"op":"connect","unit":"heater1","port":"in","stream":"feed1"},{"op":"connect","unit":"heater2","port":"in","stream":"mid"}]')!
+	assert both.text.contains('[diagram.stream.feed1]\nat = [2, 6]\n')
+	assert !both.text.contains('diagram.stream.mid')
+	// A feed taken by an inlet keeps its place, whatever else is refused.
+	mut f := open_doc(mut s, 'feed.toml', start.replace('in = "feed1"', 'in = ""'))
+	step(mut s, mut f, '[{"op":"connect","unit":"heater1","port":"in","stream":"feed1"}]')!
+	assert f.text.contains('[diagram.stream.feed1]\nat = [2, 6]\n')
+	if _ := s.edit(f.uri, ops('[{"op":"connect","unit":"heater1","port":"in","stream":"feed1"},{"op":"connect","unit":"heater2","port":"in","stream":"feed1"}]')) {
+		assert false, 'one feed into two units'
+	} else {
+		assert !err.msg().contains('diagram'), err.msg()
+	}
+}
+
 fn test_open_ports_are_added_drawn_joined_and_opened() {
 	mut s, _ := session()
 	mut d := open_doc(mut s, 'reference.toml', file('reference.toml'))

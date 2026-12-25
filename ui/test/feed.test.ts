@@ -11,6 +11,7 @@ import {
   feedKeyPlace,
   feedOps,
   feedProblems,
+  feedTyped,
   feedValues,
   fractionSum,
   hasProblems,
@@ -243,6 +244,44 @@ describe('a feed from the palette', () => {
     // One new to the diagram, in the session's units; its own name isn't taken.
     expect(blankFeed('x', si)).toMatchObject({ state: 'TP', Tunit: si.temperature, flowUnit: si.molar_flow });
     expect(feedProblems(entry({ name: 'a' }), names, sheet, 'a')).toEqual({});
+  });
+
+  it('tells what is typed in a form from what it opened with', () => {
+    const si = must(builtIn[0]).units;
+    const table = { T: '25 degC', P: '2 bar', flow: '10 mol/s', mole_fractions: { methane: 0.9, ethane: 0.1 } };
+    const was = feedEntry('a', table, si);
+    const typed = (over: Partial<FeedEntry>, from = was) => feedTyped({ ...from, ...over }, from, names);
+    expect(typed({})).toBe(false);
+    expect(typed({ name: ' a ', T: ' 25 ', flow: '10 ', fractions: { methane: ' 0.9', ethane: '0.1 ' } })).toBe(false);
+    expect(typed({ name: 'b' })).toBe(true);
+    expect(typed({ T: '26' })).toBe(true);
+    expect(typed({ T: '' })).toBe(true);
+    expect(typed({ Tunit: 'K' })).toBe(true);
+    expect(typed({ flow: '11' })).toBe(true);
+    expect(typed({ flowUnit: 'mol/h' })).toBe(true);
+    expect(typed({ fractions: { methane: '0.9', ethane: '0.2' } })).toBe(true);
+    expect(typed({ fractions: { methane: '0.9' } })).toBe(true);
+    expect(typed({ fractions: { methane: '0.1', ethane: '0.9' } })).toBe(true);
+    expect(typed({ basis: 'mass_fractions' })).toBe(true);
+    // Another way to give the state leaves one of its two out.
+    expect(typed({ state: 'PH' })).toBe(true);
+    // What the state isn't given by isn't in the form, whatever it held.
+    expect(typed({ H: '5', V: '0.5', Hunit: 'J/mol' })).toBe(false);
+    // The file's own way to write a number is no change, though the form would write another.
+    const percent = { ...table, mole_fractions: { methane: '90 %', ethane: '10 %' } };
+    const p = feedEntry('a', percent, si);
+    expect(feedChanges('a', percent, p, names)).not.toEqual([]);
+    expect(feedTyped(p, feedEntry('a', percent, si), names)).toBe(false);
+    // By flows: each one's own, in their unit, with no flow of the whole.
+    const flows = feedEntry('a', { T: '1 K', P: '1 bar', molar_flows: { methane: '9 mol/h', ethane: '1 mol/s' } }, si);
+    expect(typed({ flow: '3' }, flows)).toBe(false);
+    expect(typed({ flowUnit: 'mol/s' }, flows)).toBe(true);
+    // A new one with nothing typed, whatever has been chosen; a vapour fraction is a number too.
+    const blank = blankFeed('feed1', si);
+    expect(typed({ state: 'PV', Tunit: 'degF', flowUnit: 'kg/h', basis: 'mass_flows' }, blank)).toBe(false);
+    expect(typed({ fractions: { methane: ' ' } }, blank)).toBe(false);
+    expect(typed({ state: 'PV', V: '0' }, blank)).toBe(true);
+    expect(typed({ fractions: { methane: '1' } }, blank)).toBe(true);
   });
 
   it('begins with nothing in it, and keeps the units where the file has no number yet', () => {

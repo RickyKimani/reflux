@@ -452,3 +452,102 @@ fn test_complete_combustion_is_not_past_equilibrium() {
 	burner := hs.units.filter(it.name == 'afterburner')[0]
 	assert burner.warnings.any(it.starts_with('carbon monoxide is past equilibrium')), '${burner.warnings}'
 }
+
+// An ammonia loop (the worked examples): a quarter of the nitrogen converted
+// at 450 °C, the ammonia condensed at 0 °C, and part of the gas let out, the
+// rest sent back.
+fn ammonia_loop(let_out f64, method string) string {
+	return 'format = 9
+
+[components]
+names = ["nitrogen", "hydrogen", "ammonia"]
+
+[model]
+equation = "PR"
+
+[solver]
+method = "${method}"
+
+[feed.fresh]
+T = "25 degC"
+P = "200 bar"
+flow = "100 kmol/h"
+mole_fractions = { nitrogen = 0.25, hydrogen = 0.75 }
+
+[unit.mixer]
+type = "mixer"
+in = ["back", "fresh"]
+out = "mixed"
+
+[unit.reactor]
+type = "conversion_reactor"
+in = "mixed"
+out = "hot"
+conversions = [{ reaction = "r1", key = "nitrogen", conversion = 0.25 }]
+T = "450 degC"
+
+[unit.drum]
+type = "flash_drum"
+in = "hot"
+vapour = "gas"
+liquid = "product"
+T = "0 degC"
+
+[unit.splitter]
+type = "splitter"
+in = "gas"
+out = ["back", "purge"]
+fractions = [${1.0 - let_out}, ${let_out}]
+
+[reaction.r1]
+equation = "N2 + 3 H2 = 2 H3N"
+'
+}
+
+// A tear's gaps in several components add up in one element's row, hydrogen's
+// from H₂ and NH₃: the whole closes to the row's sum of them, and no answer
+// that converged is refused for it. These six were, by 1.4 to 1.5 times what
+// one component's gap allows.
+fn test_gaps_in_several_components_add_up_in_a_row() {
+	for c in [[0.27, 0], [0.29, 0], [0.30, 0], [0.31, 0], [0.05, 1], [0.10, 1]] {
+		method := if c[1] == 0 { 'wegstein' } else { 'broyden' }
+		s := load(ammonia_loop(c[0], method))!.solve() or {
+			assert false, '${c[0]} let out, ${method}: ${err.msg()}'
+			return
+		}
+		// Nitrogen atoms in and out, 50 kmol/h, to the tolerance asked of the loop.
+		out := s.streams['product'].flows
+		gas := s.streams['purge'].flows
+		atoms := 2.0 * (out[0] + gas[0]) + out[2] + gas[2]
+		assert math.abs(atoms / (50.0 / 3.6) - 1.0) <= 1e-7, '${c[0]}: ${atoms}'
+	}
+}
+
+// 3% let out is too slow a loop for Wegstein, held at q = −5, to finish in 100
+// passes: after 50, Broyden goes on from where it is, to the answer it finds
+// alone.
+fn test_a_loop_too_slow_for_wegstein_goes_on_by_broyden() {
+	s := load(ammonia_loop(0.03, 'wegstein'))!.solve() or {
+		assert false, err.msg()
+		return
+	}
+	n := s.history[0].residuals.len
+	assert n > 50 && n <= 70, '${n} passes'
+	alone := load(ammonia_loop(0.03, 'broyden'))!.solve()!
+	for name in ['product', 'purge', 'back'] {
+		for i, x in alone.streams[name].flows {
+			assert math.abs(s.streams[name].flows[i] - x) <= 1e-6 * alone.streams[name].total(), '${name} ${i}'
+		}
+	}
+	// 4% is slow too, and Wegstein finishes it in the passes it always took.
+	four := load(ammonia_loop(0.04, 'wegstein'))!.solve()!
+	assert four.history[0].residuals.len > 80, '${four.history[0].residuals.len} passes'
+	// At 14%, given just the passes it needs, half of them (9) would call it too
+	// slow and be wrong: too few to judge by, so Wegstein takes them all.
+	text := ammonia_loop(0.14, 'wegstein')
+	free := load(text)!.solve()!
+	most := free.history[0].residuals.len
+	assert most < 40, '${most} passes'
+	just := load(text.replace('[solver]\n', '[solver]\nmax_iterations = ${most}\n'))!.solve()!
+	assert just.history[0].residuals == free.history[0].residuals
+}

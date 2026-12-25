@@ -31,17 +31,23 @@
   const uid = $props.id();
   const need = $derived(needed(f, edit.lacks));
   const at = (key: string): Value | undefined => valueAt(edit.table ?? undefined, pathOf(key));
-  const write = (key: string, v: Value) => void edit.run(key, () => setOps(edit.name, edit.table, key, v));
+  const listed = (key: string): string[] => {
+    const v = at(key);
+    return Array.isArray(v) ? v.map(text) : [];
+  };
+  const write = (key: string, v: Value, back?: () => void) =>
+    void edit.run(key, () => setOps(edit.name, edit.table, key, v), back);
 
   // A one-of with nothing chosen shows its first way, to be typed in; where
   // none is allowed it shows that.
   const chosen = $derived(f.kind === 'oneof' ? chosenOf(f, edit.table) : -1);
-  const shown = $derived(f.kind === 'oneof' && chosen < 0 && !f.none ? 0 : chosen);
+  const shownOf = (i: number) => (f.kind === 'oneof' && i < 0 && !f.none ? 0 : i);
+  const shown = $derived(shownOf(chosen));
   const option = $derived(f.kind === 'oneof' ? f.options[shown] : undefined);
   /** A one-of's number: emptied, its way stays chosen (its key left `""`), unless none is allowed. */
   const writeOption = (one: OneOfField, o: QuantityField, v: Value) =>
     void edit.run(one.label, () => {
-      if (v === null) return setOps(edit.name, edit.table, o.key, chosen >= 0 ? '' : null);
+      if (v === null) return setOps(edit.name, edit.table, o.key, chosenOf(one, edit.table) >= 0 ? '' : null);
       return setOps(edit.name, edit.table, o.key, v);
     });
 </script>
@@ -66,8 +72,13 @@
         value={String(shown)}
         aria-label={f.label}
         onchange={(e) => {
-          const i = Number(e.currentTarget.value);
-          void edit.run(f.label, () => chooseOps(edit.name, edit.table, f, i < 0 ? null : i));
+          const list = e.currentTarget;
+          const i = Number(list.value);
+          void edit.run(
+            f.label,
+            () => chooseOps(edit.name, edit.table, f, i < 0 ? null : i),
+            () => (list.value = String(shownOf(chosenOf(f, edit.table)))),
+          );
         }}
       >
         {#if f.none}<option value="-1">{f.none}</option>{/if}
@@ -95,7 +106,11 @@
       id={uid}
       class="wide"
       value={now}
-      onchange={(e) => write(f.key, e.currentTarget.value === f.standard ? null : e.currentTarget.value)}
+      onchange={(e) => {
+        const list = e.currentTarget;
+        const back = () => (list.value = text(at(f.key)) || (f.standard ?? ''));
+        write(f.key, list.value === f.standard ? null : list.value, back);
+      }}
     >
       {#if !now}<option value="">Choose…</option>{/if}
       {#each f.options as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
@@ -107,7 +122,10 @@
       id={uid}
       type="checkbox"
       checked={at(f.key) === true}
-      onchange={(e) => write(f.key, e.currentTarget.checked || null)}
+      onchange={(e) => {
+        const box = e.currentTarget;
+        write(f.key, box.checked || null, () => (box.checked = at(f.key) === true));
+      }}
     />
   </FormRow>
 {:else if f.kind === 'text'}
@@ -125,14 +143,21 @@
 {:else if f.kind === 'component'}
   {@const now = text(at(f.key))}
   <FormRow {edit} at={f.key} label={f.label} id={uid} {need}>
-    <select id={uid} class="wide" value={now} onchange={(e) => write(f.key, e.currentTarget.value)}>
+    <select
+      id={uid}
+      class="wide"
+      value={now}
+      onchange={(e) => {
+        const list = e.currentTarget;
+        write(f.key, list.value, () => (list.value = text(at(f.key))));
+      }}
+    >
       {#if !now}<option value="">Choose…</option>{/if}
       {#each [...new Set([...edit.components, ...(now ? [now] : [])])] as c (c)}<option value={c}>{c}</option>{/each}
     </select>
   </FormRow>
 {:else if f.kind === 'components'}
-  {@const list = at(f.key)}
-  {@const now = Array.isArray(list) ? list.map(text) : []}
+  {@const now = listed(f.key)}
   {#each edit.components as c (c)}
     <FormRow {edit} at="{f.key}.{c}" label={c} id="{uid}-{c}">
       <input
@@ -141,8 +166,17 @@
         aria-label="{c} passes through"
         checked={now.includes(c)}
         onchange={(e) => {
-          const next = edit.components.filter((x) => (x === c ? e.currentTarget.checked : now.includes(x)));
-          write(f.key, next.length ? next : null);
+          const box = e.currentTarget;
+          const on = box.checked;
+          void edit.run(
+            f.key,
+            () => {
+              const has = listed(f.key);
+              const next = edit.components.filter((x) => (x === c ? on : has.includes(x)));
+              return setOps(edit.name, edit.table, f.key, next.length ? next : null);
+            },
+            () => (box.checked = listed(f.key).includes(c)),
+          );
         }}
       />
     </FormRow>

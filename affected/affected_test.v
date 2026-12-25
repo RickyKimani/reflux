@@ -35,11 +35,12 @@ fn test_numeric_names_nearly_everything() {
 	run := paths(p)
 	skipped := all.filter(it !in run)
 	// Measured on 2026-12-08: 173 test files, 163 run; the 10 skipped are in
-	// the five modules below, whose code imports only `quantity` of reflux's.
+	// the modules below, whose code imports only `quantity` of reflux's, or
+	// none of it (cmdline, which came later).
 	assert run.len >= all.len * 9 / 10, '${run.len} of ${all.len}'
 	for s in skipped {
 		m := affected.module_of(s)
-		assert m in ['affected', 'chem', 'quantity', 'release', 'water.if97'], s
+		assert m in ['affected', 'chem', 'cmdline', 'quantity', 'release', 'water.if97'], s
 	}
 	// The C API sees it, so the Python tests are named.
 	assert p.notes.any(it.contains('python.vsh'))

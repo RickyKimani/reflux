@@ -57,6 +57,21 @@ import { pngBytes, svgText } from './lib/exports';
 
 export type { ResultTable } from './lib/runs';
 
+/** What came of a change to the text: made, with its notes, or refused, with why. */
+export type Edited = { ok: true; notes: string[] } | { ok: false; why: string };
+
+/**
+ * The field the keys are in left and come back to, so what's typed in it is
+ * written as Tab would write it. Never the text's editor, whose text is the
+ * document's already.
+ */
+function leaveField(): void {
+  const el = typeof document === 'undefined' ? null : document.activeElement;
+  if (!(el instanceof HTMLElement) || !el.matches('input, select, textarea') || el.closest('.monaco-editor')) return;
+  el.blur();
+  if (el.isConnected) el.focus({ preventScroll: true });
+}
+
 export type ResultsTab = 'streams' | 'messages' | 'convergence' | 'plots';
 
 export interface Command {
@@ -85,6 +100,8 @@ export interface Run extends Progress {
   uri: string;
   /** The document's version it runs on. */
   version: number;
+  /** Begun by Auto-solve, not asked for: one that is asked for never gives way to it. */
+  auto: boolean;
   started: number;
   cancel(): void;
 }
@@ -293,10 +310,13 @@ export class App {
    * text edits on this version of the text, applied as one change. The
    * answer's notes, or why it was refused, nothing changed.
    */
-  async editText(
-    uri: string,
-    operations: Operation[],
-  ): Promise<{ ok: true; notes: string[] } | { ok: false; why: string }> {
+  editText(uri: string, operations: Operation[]): Promise<Edited> {
+    const done = this.makeEdit(uri, operations);
+    this.onItsWay(uri, done);
+    return done;
+  }
+
+  private async makeEdit(uri: string, operations: Operation[]): Promise<Edited> {
     const d = this.doc(uri);
     if (!d) return { ok: false, why: 'The document is closed.' };
     const version = d.version;
@@ -315,6 +335,30 @@ export class App {
     } catch (e) {
       return { ok: false, why: e instanceof Error ? e.message : String(e) };
     }
+  }
+
+  /** Each document's changes on their way to its text: asked of the service, or waiting their turn in a form. */
+  private readonly making: Record<string, Promise<unknown>[]> = {};
+  onItsWay(uri: string, change: Promise<unknown>): void {
+    (this.making[uri] ??= []).push(change);
+    const over = () => (this.making[uri] = (this.making[uri] ?? []).filter((p) => p !== change));
+    change.then(over, over);
+  }
+
+  /** The form of a feed of the file, open: what's typed in it waits for Apply. */
+  feedForm: { uri: string; apply: () => Promise<boolean> } | null = null;
+
+  /**
+   * Everything typed for a document is in its text: the field the keys are in
+   * is left, a feed's form applied, and the changes on their way are made. A
+   * solve or a save comes after this, so neither has the number before the
+   * one on the screen. False if a feed's form has something to put right.
+   */
+  private async written(uri: string): Promise<boolean> {
+    leaveField();
+    const ok = this.feedForm?.uri === uri ? await this.feedForm.apply() : true;
+    while (this.making[uri]?.length) await Promise.allSettled(this.making[uri]);
+    return ok;
   }
 
   // --- settings ----------------------------------------------------------
@@ -592,6 +636,7 @@ export class App {
 
   async saveDoc(d: Doc | undefined = this.current, as = false): Promise<boolean> {
     if (!d) return false;
+    await this.written(d.uri);
     let path = d.path;
     if (as || path === null) {
       path = await this.shell.saveDialog(d.path ?? d.name);
@@ -641,6 +686,7 @@ export class App {
 
   /** Whether a document may go: saved, or its changes saved or let go. */
   private async mayClose(d: Doc): Promise<boolean> {
+    await this.written(d.uri);
     if (!unsaved(d)) return true;
     const a = await this.shell.ask(`${d.name} has unsaved changes.`, {
       yes: 'Save',
@@ -977,9 +1023,36 @@ export class App {
     }
   }
 
+  /** When Auto-solve's run under way is over. */
+  private autoEnds: Promise<unknown> | null = null;
+
+  /** Whether a run that was asked for is under way: another waits to be asked for till it's over. */
+  get running(): boolean {
+    return !!this.run && !this.run.auto;
+  }
+
+  /**
+   * Whether a run asked for can start: what's typed is in the text, and one
+   * of Auto-solve's is over, so a key pressed during it isn't lost. A solve
+   * of this very text is the one asked for, and goes on as that.
+   */
+  private async clear(d: Doc, solve: boolean): Promise<boolean> {
+    if (!(await this.written(d.uri))) return false;
+    while (this.run?.auto) {
+      if (solve && this.run.uri === d.uri && this.run.version === d.version) {
+        this.run.auto = false;
+        return false;
+      }
+      await this.autoEnds;
+    }
+    return !this.run;
+  }
+
   /** Solves a document: one run at a time. `auto`: Auto-solve's, which doesn't turn to Messages when it fails. */
   async solve(d: Doc | undefined = this.current, auto = false): Promise<void> {
-    if (!d || this.run) return;
+    if (!d) return;
+    // Auto-solve's is of the text as it is, whatever is being typed.
+    if (auto ? this.run : !(await this.clear(d, true))) return;
     // Nothing to solve yet: Messages lists what's left to do, and no solve
     // is run for the service to refuse.
     if (d.checked === d.version && this.unfinished(d)) {
@@ -996,6 +1069,7 @@ export class App {
     this.run = {
       uri: d.uri,
       version,
+      auto,
       kind: 'solve',
       name: '',
       started,
@@ -1004,9 +1078,13 @@ export class App {
       total: 0,
       cancel: () => req.cancel(),
     };
-    const a = await this.answer(req.result);
+    const answer = this.answer(req.result);
+    if (auto) this.autoEnds = answer;
+    const a = await answer;
     const ms = performance.now() - started;
     const passes = this.run?.passes ?? 0;
+    // Asked for by now, if it wasn't at first.
+    auto = this.run?.auto ?? auto;
     this.run = null;
     // Cancelled for a newer text's solve: that one's result is the one to show.
     if (a.cancelled && this.queued === d.uri) return this.next();
@@ -1082,7 +1160,8 @@ export class App {
     const version = d.version;
     this.autoTimers[d.uri] = setTimeout(() => {
       this.autoTimers = without(this.autoTimers, d.uri);
-      if (d.version !== version || this.doc(d.uri) !== d) return;
+      // Changed or closed since, or solved: F5 was pressed.
+      if (d.version !== version || this.doc(d.uri) !== d || this.lastSolve[d.uri]?.version === version) return;
       if (!this.run) void this.solve(d, true);
       else if (this.run.kind === 'solve' && this.run.version !== version) {
         this.queued = d.uri;
@@ -1099,7 +1178,7 @@ export class App {
   /** Runs a file's study, optimisation or fit by name, its result kept as its outcome. */
   async runNamed(kind: Outcome['kind'], uri: string, name: string): Promise<void> {
     const d = this.doc(uri);
-    if (!d || this.run) return;
+    if (!d || !(await this.clear(d, false))) return;
     const started = performance.now();
     const version = d.version;
     const parts = binaryParts(name);
@@ -1118,7 +1197,18 @@ export class App {
         this.run.total = typeof p.total === 'number' ? p.total : this.run.total;
       } else if (p.kind === 'pass') this.run.passes++;
     });
-    this.run = { uri, version, kind, name, started, passes: 0, done: 0, total: 0, cancel: () => req.cancel() };
+    this.run = {
+      uri,
+      version,
+      auto: false,
+      kind,
+      name,
+      started,
+      passes: 0,
+      done: 0,
+      total: 0,
+      cancel: () => req.cancel(),
+    };
     const a = await this.answer(req.result);
     const ms = performance.now() - started;
     this.run = null;
@@ -1600,7 +1690,7 @@ export class App {
       group: 0,
       key: 'F5',
       run: () => this.solve(),
-      enabled: () => !!this.current && !this.run,
+      enabled: () => !!this.current && !this.running,
     },
     {
       id: 'run.stop',
@@ -1628,7 +1718,7 @@ export class App {
       run: () => this.runShown(),
       enabled: () => {
         const t = activeTab(this.area);
-        return !this.run && !!t && (t.kind === 'study' || t.kind === 'optimize' || t.kind === 'fit');
+        return !this.running && !!t && (t.kind === 'study' || t.kind === 'optimize' || t.kind === 'fit');
       },
     },
     { id: 'run.restart', title: 'Restart the service', menu: 'Run', group: 1, run: () => this.service.restart() },
@@ -1700,7 +1790,7 @@ export class App {
     if (inText && belongsToText(s)) return false;
     const c = this.commands.find((x) => x.key === s && (!x.enabled || x.enabled()));
     if (!c) {
-      // F5 while a solve runs, Ctrl+R at any time: never the web view's reload.
+      // F5 while a solve asked for runs, Ctrl+R at any time: never the web view's reload.
       if (webViewTakes(s)) e.preventDefault();
       return false;
     }

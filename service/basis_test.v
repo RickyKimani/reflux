@@ -75,6 +75,14 @@ fn test_compounds_are_found_by_name_formula_cas_and_part_of_a_name() {
 	// A part of a name: n-butane and isobutane both hold "butane".
 	butanes := searched(mut s, 'butane').map(it.name.to_lower())
 	assert 'n-butane' in butanes && 'isobutane' in butanes
+	// Butane by itself is n-butane, then the names nearest it: not in the
+	// order of their CAS numbers, which put 1,2-epoxybutane first.
+	assert butanes[..3] == ['n-butane', 'isobutane', 'cyclobutane'], '${butanes}'
+	assert butanes.index('1,2-epoxybutane') > 2
+	// Names as near as each other go by the alphabet.
+	assert searched(mut s, 'xylene')[..3].map(it.name.to_lower()) == ['m-xylene', 'o-xylene', 'p-xylene']
+	// A formula's own compounds, then those it begins (C4H10O's).
+	assert searched(mut s, 'C4H10')[..2].map(it.name.to_lower()) == ['n-butane', 'isobutane']
 	assert searched(mut s, 'no such compound at all').len == 0
 	// Each says which models have parameters for it, and from where.
 	m := by_name[0]

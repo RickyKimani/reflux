@@ -31,6 +31,8 @@
   let own = $state<(Compound | Unknown)[]>([]);
   let query = $state('');
   let matches = $state<Compound[]>([]);
+  /** What they answer: what's typed since is still being searched for. */
+  let answered = $state('');
   let selected = $state<string | null>(null);
   let running = $state(false);
   // The text's version the list was read from: a change is built from a list
@@ -64,17 +66,30 @@
     const q = query.trim();
     if (app.serviceState !== 'ready' || q === '') {
       matches = [];
+      answered = '';
       return;
     }
-    const t = setTimeout(() => {
+    let t: ReturnType<typeof setTimeout>;
+    // Something else typed since, or the page closed.
+    let over = false;
+    const ask = () => {
       app.service
         .request<{ compounds: Compound[] }>('reflux/compounds', { query: q })
         .result.then((r) => {
-          if (query.trim() === q) matches = r.compounds;
+          if (over) return;
+          matches = r.compounds;
+          answered = q;
         })
-        .catch(() => {});
-    }, 120);
-    return () => clearTimeout(t);
+        // Not answered: asked again, for as long as it's what's typed.
+        .catch(() => {
+          if (!over) t = setTimeout(ask, 1000);
+        });
+    };
+    t = setTimeout(ask, 120);
+    return () => {
+      over = true;
+      clearTimeout(t);
+    };
   });
 
   const found = $derived(notIn(matches, own));
@@ -271,9 +286,11 @@
       {#if query.trim() !== ''}
         <tr class="divider">
           <td colspan={7 + constantColumns.length + coverageColumns.length}>
-            {found.length
-              ? `In the database: ${counted(found.length, 'match', 'matches')}${found.length >= 50 ? ', the first 50' : ''}`
-              : 'No compound in the database matches.'}
+            {answered !== query.trim()
+              ? 'Searching the database…'
+              : found.length
+                ? `In the database: ${counted(found.length, 'match', 'matches')}${found.length >= 50 ? ', the first 50' : ''}`
+                : 'No compound in the database matches.'}
           </td>
         </tr>
         {#each found as c (c.cas)}

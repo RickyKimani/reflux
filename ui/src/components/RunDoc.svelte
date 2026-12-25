@@ -41,7 +41,7 @@
       <button
         class="push default"
         title="Run (Ctrl+F5)"
-        disabled={!!app.run || app.serviceState !== 'ready' || !row || row.state === 'error'}
+        disabled={app.running || app.serviceState !== 'ready' || !row || row.state === 'error'}
         onclick={() => void app.runNamed(kind, uri, name)}
       >
         Run

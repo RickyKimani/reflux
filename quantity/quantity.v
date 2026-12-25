@@ -53,6 +53,10 @@ pub fn ratio(num i64, den i64) !Ratio {
 	if den == 0 {
 		return error('a ratio over zero')
 	}
+	// The one i64 with no opposite: −min_i64 is min_i64 again.
+	if num == min_i64 || den == min_i64 {
+		return error('an exponent of ${num}/${den} is out of range')
+	}
 	mut n, mut d := num, den
 	if d < 0 {
 		n, d = -n, -d
