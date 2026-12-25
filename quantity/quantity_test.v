@@ -409,6 +409,11 @@ fn ratio_refused(num i64, den i64, want string) {
 }
 
 fn test_ratios_are_exact_and_bounded() {
+	// The one i64 with no opposite passed the bound as itself (the V trial).
+	ratio_refused(1, min_i64, 'out of range')
+	ratio_refused(min_i64, -1, 'out of range')
+	ratio_refused(min_i64, 3, 'out of range')
+	ratio_refused(min_i64, 3 * (i64(1) << 61), 'out of range') // was 4/-3
 	assert quantity.ratio(2, 4)! == quantity.Ratio{1, 2}
 	assert quantity.ratio(3, -6)! == quantity.Ratio{-1, 2}
 	assert quantity.ratio(0, 7)! == quantity.Ratio{0, 1}

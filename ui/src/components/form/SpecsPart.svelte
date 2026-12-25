@@ -10,14 +10,17 @@
     choiceId,
     freedoms,
     productsOf,
+    replaces,
     specChoices,
     specMeasure,
     specOps,
     specRows,
     specsOf,
+    stillDrafts,
     withSpec,
     writeSpec,
     type Draft,
+    type Replaced,
     type Spec,
     type SpecRow,
   } from '../../lib/columnform';
@@ -32,40 +35,57 @@
   const takes = $derived(freedoms(edit.table));
   const rows = $derived(specRows(file, drafts, takes));
   const choices = $derived(specChoices(edit.table, edit.unit ? productsOf(edit.unit) : []));
-  // A draft written, once the file is read with it, is the file's row.
+  // One written, once the file is read with it, is the file's row.
   $effect(() => {
-    if (drafts.some((d) => d.sent !== null && file.includes(d.sent)))
-      drafts = drafts.filter((d) => d.sent === null || !file.includes(d.sent));
+    drafts = stillDrafts(file, drafts);
   });
 
   const unitOf = (s: Spec) => s.unit || (unitsFor(specMeasure(s.kind), edit.units, edit.app.unitChoices)[0] ?? '');
 
-  /** A row changed: written to the file once it's whole, else kept as a draft, its old equation taken out. */
+  /** The equation a row has in the file, or had sent to it. */
+  const equationOf = (row: SpecRow): string | null =>
+    row.file >= 0 ? (file[row.file] ?? null) : (row.draft?.sent ?? null);
+  const equations = (was: Replaced[]) => was.map((w) => w.equation);
+  /** The file's without these, as it is when it's its turn. */
+  const takeOut = (gone: string[]) => {
+    const now = specsOf(edit.table);
+    const next = now.filter((e) => !gone.includes(e));
+    return next.length === now.length ? [] : specOps(edit.name, next);
+  };
+
+  /**
+   * A row changed: written to the file once it's whole, its old equation taken
+   * out until then. It's a draft till the file is read with it, so a change
+   * after it at once builds on what this one said, and knows what it wrote.
+   */
   async function change(i: number, spec: Spec) {
     const row = rows[i] as SpecRow;
     const equation = writeSpec({ ...spec, unit: unitOf(spec) });
     const at = `spec.${i}`;
-    const others = drafts.filter((d) => d !== row.draft);
+    const was = replaces(row, equationOf(row));
+    drafts = [...drafts.filter((d) => d !== row.draft), { at: i, spec, sent: equation, was }];
+    // By what it says, not as an object: it's made anew as what it replaces goes.
+    const mine = (d: Draft | null) => d?.at === i && d.sent === equation;
     if (equation === null) {
-      drafts = [...others, { at: i, spec, sent: null }];
-      if (row.file >= 0)
-        await edit.run(at, () =>
-          specOps(
-            edit.name,
-            file.filter((_, k) => k !== row.file),
-          ),
+      if (!was.length || (await edit.run(at, () => takeOut(equations(was))))) return;
+      // Refused: the file has it still, so it's shown.
+      drafts = drafts.map((d) => (mine(d) ? { ...d, was: [] } : d));
+      return;
+    }
+    const sent = await edit.run(at, () => {
+      const now = specsOf(edit.table);
+      const old = equations(was).findLast((e) => now.includes(e));
+      if (old !== undefined)
+        return specOps(
+          edit.name,
+          now.map((e) => (e === old ? equation : e)),
         );
-      return;
-    }
-    if (row.file >= 0) {
-      await edit.run(at, () => specOps(edit.name, withSpec(file, rows, i, equation)));
-      return;
-    }
-    const draft: Draft = { at: i, spec, sent: equation };
-    const next = withSpec(file, rows, i, equation);
-    drafts = [...others, draft];
-    if (!(await edit.run(at, () => specOps(edit.name, next))))
-      drafts = drafts.map((d) => (d === draft ? { ...d, sent: null } : d));
+      const all = specRows(now, drafts, freedoms(edit.table));
+      const k = all.findIndex((r) => mine(r.draft));
+      // Changed again before its turn: the change after it writes it.
+      return k < 0 ? [] : specOps(edit.name, withSpec(now, all, k, equation));
+    });
+    if (!sent) drafts = drafts.map((d) => (mine(d) ? { ...d, sent: null } : d));
   }
   function choose(i: number, id: string) {
     const c = choices.find((x) => x.id === id);
@@ -81,14 +101,10 @@
   }
   function drop(i: number) {
     const row = rows[i];
-    if (row?.draft) drafts = drafts.filter((d) => d !== row.draft);
-    else if (row && row.file >= 0)
-      void edit.run(`spec.${i}`, () =>
-        specOps(
-          edit.name,
-          file.filter((_, k) => k !== row.file),
-        ),
-      );
+    if (!row) return;
+    const gone = equations(replaces(row, equationOf(row)));
+    if (row.draft) drafts = drafts.filter((d) => d !== row.draft);
+    if (gone.length) void edit.run(`spec.${i}`, () => takeOut(gone));
   }
   const typed = (v: Value, s: Spec): Spec => {
     if (v === null) return { ...s, value: '' };

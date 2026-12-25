@@ -298,7 +298,7 @@ mut:
 	// blocks so far have left open: each component's flow, and the energy.
 	x_last     []f64
 	g_last     []f64
-	gap_flow   f64
+	gap_flows  []f64
 	gap_energy f64
 	// Specs (M8's D5): each one's value now, the floor of its scale's flow
 	// and T, and the block in hand's evaluations of them.
@@ -399,7 +399,7 @@ fn (mut s Solver) begin(b Block) ! {
 fn (mut s Solver) converge(b Block) ! {
 	s.begin(b)!
 	if s.params.method == .broyden {
-		s.by_broyden() or { return s.failed(err) }
+		s.by_broyden(s.params.max_iterations) or { return s.failed(err) }
 	} else {
 		s.by_substitution() or { return s.failed(err) }
 	}
@@ -412,14 +412,16 @@ fn (mut s Solver) converge(b Block) ! {
 // and its end, and it should close to that.
 fn (mut s Solver) add_gap() {
 	n := s.nc + 2
+	if s.gap_flows.len == 0 {
+		s.gap_flows = []f64{len: s.nc}
+	}
 	for t in 0 .. s.block.tears.len {
-		mut flow_x, mut flow_g, mut worst := 0.0, 0.0, 0.0
+		mut flow_x, mut flow_g := 0.0, 0.0
 		for i in 0 .. s.nc {
 			flow_x += s.x_last[t * n + i]
 			flow_g += s.g_last[t * n + i]
-			worst = math.max(worst, math.abs(s.g_last[t * n + i] - s.x_last[t * n + i]))
+			s.gap_flows[i] += math.abs(s.g_last[t * n + i] - s.x_last[t * n + i])
 		}
-		s.gap_flow += worst
 		s.gap_energy += math.abs(flow_g * s.g_last[t * n + s.nc + 1] - flow_x * s.x_last[t * n +
 			s.nc + 1])
 	}
@@ -576,7 +578,12 @@ fn slopes_of(x0 []f64, g0 []f64, x []f64, g []f64) []f64 {
 // guess, an empty stream as like as not, and a slope through that says nothing:
 // taking one almost doubled the passes on a nonlinear loop. A direct step needs
 // no flash: the pass has left the tear's new value in place.
+//
+// Halfway through its passes, a Wegstein too slow to finish in the rest hands
+// them to Broyden, from where it stopped.
 fn (mut s Solver) by_substitution() ! {
+	first := s.rows.len
+	half := s.params.max_iterations / 2
 	mut f := []f64{len: s.block.tears.len * (s.nc + 2)}
 	mut x0, mut g0 := []f64{}, []f64{}
 	for k in 1 .. s.params.max_iterations + 1 {
@@ -589,10 +596,37 @@ fn (mut s Solver) by_substitution() ! {
 		if s.params.method == .wegstein && k >= 3 && k % 2 == 1 {
 			s.set_tears(wegstein_by(slopes_of(x0, g0, x, g), x, g))!
 		}
+		if s.params.method == .wegstein && k == half
+			&& too_slow(s.rows[first..], s.params.max_iterations, s.params.tol) {
+			s.by_broyden(s.params.max_iterations - k)!
+			return
+		}
 		x0 = x.clone()
 		g0 = g.clone()
 	}
 	return s.not_converged('the tears are still moving')
+}
+
+// too_slow is whether tears that go on closing as they did over the second half
+// of these passes would still be moving at the last one allowed. Fewer than
+// twenty passes say too little: a loop moves unevenly over its first few, and
+// falls faster near its answer.
+fn too_slow(rows [][]f64, passes int, tol f64) bool {
+	if rows.len < 20 {
+		return false
+	}
+	from := rows.len / 2
+	was, now := largest(rows[from - 1]), largest(rows.last())
+	rate := math.log(now / was) / f64(rows.len - from)
+	return !(math.log(now) + rate * f64(passes - rows.len) <= math.log(tol))
+}
+
+fn largest(row []f64) f64 {
+	mut most := 0.0
+	for x in row {
+		most = math.max(most, x)
+	}
+	return most
 }
 
 fn (s Solver) not_converged(reason string) IError {
@@ -605,8 +639,8 @@ fn (s Solver) not_converged(reason string) IError {
 
 // by_broyden runs numeric.broyden on all the block's tear variables together,
 // after one pass, for the same reason as Wegstein: its first secant through a
-// guess would stay in its Jacobian.
-fn (mut s Solver) by_broyden() ! {
+// guess would stay in its Jacobian. It has this many passes in all.
+fn (mut s Solver) by_broyden(passes int) ! {
 	start := s.tear_values()
 	s.pass(s.block)!
 	mut change := []f64{len: start.len}
@@ -629,7 +663,7 @@ fn (mut s Solver) by_broyden() ! {
 		y[i] = v / s.scale[i]
 	}
 	s.fresh = true
-	numeric.broyden(mut s, y, ftol: s.params.tol, max_iter: s.params.max_iterations - 2) or {
+	numeric.broyden(mut s, y, ftol: s.params.tol, max_iter: passes - 2) or {
 		if err is numeric.BroydenError {
 			return s.not_converged(err.reason)
 		}
@@ -701,6 +735,13 @@ fn (f Flowsheet) products() []string {
 // streams in and out and the energy added. Given conserved rows, it's the
 // worst row's instead: an element's, in atoms, where something reacts.
 fn imbalance(inlets []Stream, outlets []Stream, added f64, nc int, conserved [][]f64) (f64, f64) {
+	rows, energy := imbalances(inlets, outlets, added, nc, conserved)
+	return largest(rows), energy
+}
+
+// imbalances is each component's imbalance, or each conserved row's, and the
+// energy's.
+fn imbalances(inlets []Stream, outlets []Stream, added f64, nc int, conserved [][]f64) ([]f64, f64) {
 	mut comp := []f64{len: nc}
 	mut energy := added
 	for s in inlets {
@@ -715,25 +756,43 @@ fn imbalance(inlets []Stream, outlets []Stream, added f64, nc int, conserved [][
 			comp[i] -= n
 		}
 	}
-	mut worst := 0.0
 	if conserved.len == 0 {
-		for c in comp {
-			worst = math.max(worst, math.abs(c))
-		}
-	} else {
-		for row in conserved {
-			mut x := 0.0
-			for i, c in row {
-				x += c * comp[i]
-			}
-			worst = math.max(worst, math.abs(x))
-		}
+		return comp.map(math.abs(it)), math.abs(energy)
 	}
-	return worst, math.abs(energy)
+	mut rows := []f64{cap: conserved.len}
+	for row in conserved {
+		mut x := 0.0
+		for i, c in row {
+			x += c * comp[i]
+		}
+		rows << math.abs(x)
+	}
+	return rows, math.abs(energy)
 }
 
-// most_atoms is the most a component counts in any conserved row, which a
-// tear's gap in one component can move a row by: 1 with none.
+// gaps is what the tears' gaps can move each row of imbalances by: a
+// component's own, or in a conserved row every component's, each by how much
+// of it the row counts. Hydrogen's has both H₂'s gap and NH₃'s.
+fn gaps(flows []f64, nc int, conserved [][]f64) []f64 {
+	if flows.len == 0 {
+		return []f64{len: if conserved.len == 0 { nc } else { conserved.len }}
+	}
+	if conserved.len == 0 {
+		return flows
+	}
+	mut rows := []f64{cap: conserved.len}
+	for row in conserved {
+		mut x := 0.0
+		for i, c in row {
+			x += math.abs(c) * flows[i]
+		}
+		rows << x
+	}
+	return rows
+}
+
+// most_atoms is the most a component counts in any conserved row, which
+// rounding in one component can move a row by: 1 with none.
 fn most_atoms(conserved [][]f64) f64 {
 	mut most := 1.0
 	for row in conserved {
@@ -859,8 +918,8 @@ fn (s Solver) solution(plan Plan) !Solution {
 			break
 		}
 	}
-	atoms := most_atoms(conserved)
-	open_flow := atoms * (s.gap_flow + round_off * flow * f64(s.runs.len))
+	rounding := most_atoms(conserved) * round_off * flow * f64(s.runs.len)
+	open_flows := gaps(s.gap_flows, s.nc, conserved)
 	open_energy := s.gap_energy + unit_tolerance * flow * rt * f64(s.runs.len)
 	mut q := 0.0
 	for r in s.runs {
@@ -876,12 +935,15 @@ fn (s Solver) solution(plan Plan) !Solution {
 			jump:   jump
 		}
 	}
-	comp, energy := imbalance(feeds, outs, q, s.nc, conserved)
-	if !(comp <= open_flow) || !(energy <= open_energy) {
-		return FlowsheetError{
-			kind:    .unbalanced
-			reason:  'the flowsheet closes to ${comp} mol/s and ${energy} W, with ${open_flow} mol/s and ${open_energy} W left open by its tears'
-			history: s.history
+	comps, energy := imbalances(feeds, outs, q, s.nc, conserved)
+	for k, comp in comps {
+		open_flow := open_flows[k] + rounding
+		if !(comp <= open_flow) || !(energy <= open_energy) {
+			return FlowsheetError{
+				kind:    .unbalanced
+				reason:  'the flowsheet closes to ${comp} mol/s and ${energy} W, with ${open_flow} mol/s and ${open_energy} W left open by its tears'
+				history: s.history
+			}
 		}
 	}
 	sol := Solution{
@@ -890,7 +952,7 @@ fn (s Solver) solution(plan Plan) !Solution {
 		products:  products
 		plan:      plan
 		history:   s.history
-		balance:   Balance{comp / flow, energy / (flow * rt)}
+		balance:   Balance{largest(comps) / flow, energy / (flow * rt)}
 		worst:     Balance{worst_comp, worst_energy}
 		crossings: crossings
 	}

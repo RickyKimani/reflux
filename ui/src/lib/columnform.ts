@@ -172,12 +172,20 @@ export const specOps = (unit: string, equations: readonly string[]): Operation[]
 /**
  * A specification being filled in: the file holds whole equations alone, so
  * one with its number still to come waits here, at its place in the list.
- * `sent` is the equation it was written as, until the file is read with it.
+ * `sent` is the equation it was written as, until the file is read with it;
+ * `was` those it takes the place of, each until it's gone from the file.
  */
 export interface Draft {
   at: number;
   spec: Spec;
   sent: string | null;
+  was?: Replaced[];
+}
+
+/** An equation a draft replaces: in the file, or `seen` false, on its way there. */
+export interface Replaced {
+  equation: string;
+  seen: boolean;
 }
 
 /** A row of the form's specifications: the file's own (`file` its place there), a draft, or one still to choose. */
@@ -189,18 +197,41 @@ export interface SpecRow {
 
 /** The rows shown: the file's, the drafts at their places, and blanks up to as many as the column takes. */
 export function specRows(file: readonly string[], drafts: readonly Draft[], takes: number): SpecRow[] {
-  const rows: SpecRow[] = file.map((e, i) => ({ spec: readSpec(e), file: i, draft: null }));
-  for (const d of [...drafts].sort((a, b) => a.at - b.at))
-    if (!file.some((e) => e === d.sent))
-      rows.splice(Math.min(d.at, rows.length), 0, { spec: d.spec, file: -1, draft: d });
+  // One the file has by now is the file's row.
+  const waiting = drafts.filter((d) => d.sent === null || !file.includes(d.sent));
+  // One being replaced isn't shown beside its draft: a number typed in it
+  // would go with it.
+  const going = waiting.flatMap((d) => (d.was ?? []).map((w) => file.indexOf(w.equation)));
+  const rows: SpecRow[] = file.flatMap((e, i) =>
+    going.includes(i) ? [] : [{ spec: readSpec(e), file: i, draft: null }],
+  );
+  for (const d of waiting.sort((a, b) => a.at - b.at))
+    rows.splice(Math.min(d.at, rows.length), 0, { spec: d.spec, file: -1, draft: d });
   while (rows.length < takes) rows.push({ spec: null, file: -1, draft: null });
   return rows;
 }
 
-/** The file's equations with a row's written: in place of its own, or where its draft stands among them. */
+/** What a row's draft replaces: what it did before, and its own equation in the file or sent to it. */
+export const replaces = (row: SpecRow, equation: string | null): Replaced[] => [
+  ...(row.draft?.was ?? []),
+  ...(equation === null ? [] : [{ equation, seen: false }]),
+];
+
+/** The drafts once the file is read: one it has as sent is the file's own row, and one replaced and gone is nobody's. */
+export function stillDrafts(file: readonly string[], drafts: Draft[]): Draft[] {
+  const next = drafts
+    .filter((d) => d.sent === null || !file.includes(d.sent))
+    .map((d): Draft => {
+      const was = (d.was ?? [])
+        .filter((w) => !w.seen || file.includes(w.equation))
+        .map((w) => (w.seen || !file.includes(w.equation) ? w : { ...w, seen: true }));
+      return was.length === (d.was ?? []).length && was.every((w, i) => w === d.was?.[i]) ? d : { ...d, was };
+    });
+  return next.length === drafts.length && next.every((d, i) => d === drafts[i]) ? drafts : next;
+}
+
+/** The file's equations with a draft's written where it stands among them. */
 export function withSpec(file: readonly string[], rows: readonly SpecRow[], at: number, equation: string): string[] {
-  const own = (rows[at] as SpecRow).file;
-  if (own >= 0) return file.map((e, i) => (i === own ? equation : e));
   const before = rows.slice(0, at).filter((x) => x.file >= 0).length;
   return [...file.slice(0, before), equation, ...file.slice(before)];
 }

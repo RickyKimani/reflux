@@ -1352,6 +1352,8 @@
     vector-effect: non-scaling-stroke;
   }
   .guide {
+    /* A line being drawn ends under the pointer, over the port it's for. */
+    pointer-events: none;
     stroke: var(--accent);
     stroke-width: 1;
     stroke-dasharray: 2 2;

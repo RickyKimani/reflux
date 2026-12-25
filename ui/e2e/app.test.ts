@@ -1865,6 +1865,10 @@ describe('the diagram', () => {
     // of 2026-12-23).
     assert.equal(await row(page, 'stream.heater1_out1').count(), 0, 'Streams closed');
     assert.match(await row(page, 'flowsheet.streams').innerText(), /Streams\s+2/);
+    // Whole now, it solves by itself, and its results open beside the drawing
+    // and narrow it: waited for, or a click measured before lands on them.
+    await until(page, 'its first solve', (x) => x.solved?.status === 'solved');
+    await pane(page).waitFor();
     await clickBlock(page, 'heater1');
     assert.equal((await until(page, 'the heater chosen', (x) => !!x.selected)).selected?.id, 'unit.heater1');
     const product = page.getByRole('option', { name: 'product heater1_out1', exact: true });
@@ -1872,7 +1876,7 @@ describe('the diagram', () => {
     await page.mouse.click(p.x, p.y);
     await until(page, 'the product chosen', (x) => x.selected?.id === 'stream.heater1_out1');
     await row(page, 'stream.heater1_out1').waitFor();
-    const now = await page.locator('.canvas .view').boundingBox(); // the results beside it since it solved
+    const now = await page.locator('.canvas .view').boundingBox();
     assert.ok(now);
     await page.mouse.click(now.x + now.width - 12, now.y + now.height - 12);
     await until(page, 'nothing chosen', (x) => x.selected === null);
@@ -2275,6 +2279,941 @@ describe('the diagram', () => {
     await shot(page, 'symbols');
     noErrors(page);
     await page.context().close();
+  });
+});
+
+describe('what writing the worked examples found (2026-12-24 and 25)', () => {
+  const block = (page: Page, name: string) => page.getByRole('option', { name: `unit ${name}`, exact: true });
+  const form = (page: Page, name: string) => page.getByRole('dialog', { name: `${name}'s settings`, exact: true });
+  const middle = async (l: ReturnType<Page['locator']>) => {
+    const b = await l.boundingBox();
+    assert.ok(b);
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  };
+  const click = async (page: Page, l: ReturnType<Page['locator']>) => {
+    const m = await middle(l);
+    await page.mouse.click(m.x, m.y);
+  };
+  const drawn = (page: Page) => page.locator('.canvas[aria-busy="false"]').first().waitFor();
+  const textOf = async (page: Page) => (await state(page)).docs[0]?.text ?? '';
+  /** The last solve, and the text's version it was of beside the text's own. */
+  const solveOf = (page: Page) =>
+    page.evaluate(() => {
+      const a = (
+        window as unknown as {
+          __reflux: { solved: { status: string; version: number } | null; docs: { version: number }[] };
+        }
+      ).__reflux;
+      return { status: a.solved?.status ?? '', of: a.solved?.version ?? -1, version: a.docs[0]?.version ?? 0 };
+    });
+
+  const head = `format = 9
+
+[components]
+names = ["methane", "ethane"]
+
+[model]
+equation = "PR"
+
+[feed.feed1]
+T = "300 K"
+P = "10 bar"
+flow = "10 mol/s"
+mole_fractions = { methane = 0.5, ethane = 0.5 }
+`;
+  const heater = (name: string, inn: string, to: string, more = 'outlet_T = "310 K"') =>
+    `\n[unit.${name}]\ntype = "heater"\nin = "${inn}"\nout = "${to}"\n${more}\n`;
+  const places = '\n[diagram.unit.heater1]\nat = [12, 8]\n\n[diagram.unit.heater2]\nat = [34, 8]\n';
+  const fileOf = (name: string, text: string) => {
+    const file = join(work, name);
+    writeFileSync(file, text);
+    return file;
+  };
+
+  it('joins two units by a named outlet, and by a line from ring to ring', async () => {
+    const named = fileOf(
+      'named.toml',
+      head +
+        heater('heater1', 'feed1', 'mid') +
+        heater('heater2', '', '') +
+        places +
+        '\n[diagram.stream.mid]\nat = [28, 10]\n\n[diagram.stream.feed1]\nat = [4, 10]\n',
+    );
+    const page = await open(named, '', 'diagram');
+    await click(page, block(page, 'heater2').locator('.hit'));
+    const f = form(page, 'heater2');
+    const inlet = f.getByRole('combobox', { name: 'Inlet' });
+    // A choice refused goes back to what the file has, and says why.
+    await page.evaluate(() => {
+      const a = (window as unknown as { __reflux: Record<string, unknown> }).__reflux;
+      a.editText = () => Promise.resolve({ ok: false, why: 'not today' });
+    });
+    await inlet.selectOption('s:mid');
+    await f.getByRole('alert').getByText('Not today').waitFor();
+    assert.equal(await inlet.inputValue(), '', 'not left showing what the file has not');
+    await page.evaluate(() => delete (window as unknown as { __reflux: Record<string, unknown> }).__reflux.editText);
+    await inlet.selectOption('s:mid');
+    let t = (
+      await until(page, 'the join', (x) => /\[unit\.heater2\]\ntype = "heater"\nin = "mid"/.test(x.docs[0]?.text ?? ''))
+    ).docs[0]?.text;
+    assert.doesNotMatch(t ?? '', /diagram\.stream\.mid/, 'it ends at a unit now, not at a place of its own');
+    assert.match(t ?? '', /\[diagram\.stream\.feed1\]\nat = \[4, 10\]/);
+    noErrors(page);
+    await page.context().close();
+
+    const rings = await open(
+      fileOf('rings.toml', head + heater('heater1', 'feed1', '') + heater('heater2', '', '') + places),
+      '',
+      'diagram',
+    );
+    await drawn(rings);
+    const a = await middle(rings.getByRole('button', { name: "heater1's out, open", exact: true }));
+    const b = await middle(rings.getByRole('button', { name: "heater2's in, open", exact: true }));
+    await rings.mouse.move(a.x, a.y);
+    await rings.mouse.down();
+    await rings.mouse.move(b.x, b.y, { steps: 12 });
+    await rings.mouse.up();
+    t = (await until(rings, 'the line', (x) => /out = "heater1_out/.test(x.docs[0]?.text ?? ''))).docs[0]?.text ?? '';
+    const s = /\[unit\.heater1\][^[]*out = "([^"]+)"/.exec(t)?.[1] ?? '';
+    assert.match(t, new RegExp(`\\[unit\\.heater2\\]\\ntype = "heater"\\nin = "${s}"`), 'a join, not a product');
+    noErrors(rings);
+    await rings.context().close();
+  });
+
+  it('keeps every change typed in a form closed at once, however fast', async () => {
+    const page = await open(
+      fileOf('quick.toml', head + heater('heater1', 'feed1', '') + heater('heater2', '', '') + places),
+      '',
+      'diagram',
+    );
+    await click(page, block(page, 'heater1').locator('.hit'));
+    const f = form(page, 'heater1');
+    await f.waitFor();
+    // In one go, faster than a hand: the outlet named, its temperature and
+    // its pressure drop typed, and the form closed by its ×.
+    const type = (label: string, value: string) =>
+      page.evaluate(
+        ([l, v]) => {
+          const box = [...document.querySelectorAll<HTMLElement>('[role=dialog] .row')]
+            .find((r) => r.textContent?.includes(l ?? ''))
+            ?.querySelector<HTMLInputElement>('.control input');
+          if (!box) throw new Error(`no field ${l}`);
+          box.value = v ?? '';
+          box.dispatchEvent(new Event('change', { bubbles: true }));
+        },
+        [label, value],
+      );
+    await type('Outlet', 'warm');
+    await type('Outlet temperature', '333');
+    await type('Pressure drop', '2');
+    await f.getByRole('button', { name: 'Close', exact: true }).click();
+    await f.waitFor({ state: 'detached' });
+    const t = await until(page, 'all three', (x) => {
+      const u = /\[unit\.heater1\][^[]*/.exec(x.docs[0]?.text ?? '')?.[0] ?? '';
+      return /out = "warm"/.test(u) && /outlet_T = "333 K"/.test(u) && /pressure_drop = "2 Pa"/.test(u);
+    });
+    assert.deepEqual(t.notes, []);
+    // One refused once its form has gone is said, not dropped.
+    await click(page, block(page, 'heater1').locator('.hit'));
+    await f.waitFor();
+    await f.evaluate((form: HTMLElement) => {
+      const box = [...form.querySelectorAll<HTMLElement>('.row')]
+        .find((r) => r.textContent?.includes('Outlet temperature'))
+        ?.querySelector<HTMLInputElement>('.control input');
+      if (!box) throw new Error('no field');
+      box.value = 'hot';
+      box.dispatchEvent(new Event('change', { bubbles: true }));
+      form.querySelector<HTMLElement>('[title="Close"], button:has([aria-label="Close"])')?.click();
+    });
+    await f.waitFor({ state: 'detached' });
+    await until(page, 'the note', (x) => x.notes.some((n) => n.message.startsWith("heater1 wasn't changed: ")));
+    // The text shown instead takes the diagram away too, whose drawing a
+    // change waits on: two on their way and the one still being typed.
+    await click(page, block(page, 'heater1').locator('.hit'));
+    await f.waitFor();
+    const T = f.getByRole('textbox', { name: 'Outlet temperature' });
+    await T.fill('341');
+    await type('Outlet', 'hotter');
+    await type('Pressure drop', '3');
+    await press(page, 'Control+E');
+    await f.waitFor({ state: 'detached' });
+    await until(page, 'all three again', (x) => {
+      const u = /\[unit\.heater1\][^[]*/.exec(x.docs[0]?.text ?? '')?.[0] ?? '';
+      return /out = "hotter"/.test(u) && /outlet_T = "341 K"/.test(u) && /pressure_drop = "3 Pa"/.test(u);
+    });
+    noErrors(page);
+    await page.context().close();
+
+    // Two steps of a reactor changed at once and the form closed: the second
+    // had written the first back as it was.
+    const steps = await open(
+      fileOf(
+        'steps.toml',
+        `format = 9
+
+[components]
+names = ["methane", "ethane", "oxygen", "carbon dioxide", "water"]
+
+[model]
+equation = "PR"
+
+[feed.feed1]
+T = "500 K"
+P = "10 bar"
+flow = "10 mol/s"
+mole_fractions = { methane = 0.1, ethane = 0.1, oxygen = 0.8 }
+
+[unit.burner]
+type = "conversion_reactor"
+in = "feed1"
+out = "gas"
+conversions = [{ reaction = "r1", key = "methane", conversion = 0.1 }, { reaction = "r2", key = "ethane", conversion = 0.2 }]
+T = "500 K"
+
+[reaction.r1]
+equation = "CH4 + 2 O2 = CO2 + 2 H2O"
+
+[reaction.r2]
+equation = "2 C2H6 + 7 O2 = 4 CO2 + 6 H2O"
+`,
+      ),
+      '',
+      'diagram',
+    );
+    await click(steps, block(steps, 'burner').locator('.hit'));
+    await form(steps, 'burner').waitFor();
+    await steps.evaluate(() => {
+      const boxes = [...document.querySelectorAll<HTMLInputElement>('[role=dialog] .step input')];
+      boxes.forEach((b, i) => {
+        b.value = ['0.6', '0.7'][i] ?? '';
+        b.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      document.querySelector<HTMLElement>('[role=dialog] button:has([aria-label="Close"])')?.click();
+    });
+    await until(steps, 'both steps', (x) =>
+      /conversion = 0\.6 \}, \{ reaction = "r2", key = "ethane", conversion = 0\.7 \}/.test(x.docs[0]?.text ?? ''),
+    );
+    noErrors(steps);
+    await steps.context().close();
+  });
+
+  it("says what Esc drops, and keeps what's typed in a feed's form closed by its cross", async () => {
+    // The owner's answers of 2026-12-25. The fractions as percentages, which
+    // the form would write as numbers: no change for all that.
+    const file = fileOf(
+      'esc.toml',
+      head.replace('methane = 0.5, ethane = 0.5', 'methane = "50 %", ethane = "50 %"') +
+        heater('heater1', 'feed1', 'mid') +
+        places.slice(0, places.indexOf('[diagram.unit.heater2]')),
+    );
+    const page = await open(file, '', 'diagram');
+    const original = await textOf(page);
+    await click(page, block(page, 'heater1').locator('.hit'));
+    const f = form(page, 'heater1');
+    const T = f.getByRole('textbox', { name: 'Outlet temperature' });
+    const said = f.getByRole('status');
+    const over = async (box: ReturnType<Page['locator']>, text: string) => {
+      await box.focus();
+      await press(box.page(), 'Control+A');
+      await box.page().keyboard.type(text);
+    };
+    // A number: put back, said, and the form still there for the next try.
+    await over(T, '400');
+    await press(page, 'Escape');
+    await said.getByText("“400” wasn't kept: Esc puts back what was there.").waitFor();
+    assert.equal(await T.inputValue(), '310');
+    // Said until something else is typed; a field emptied has no text to name.
+    await over(T, '3');
+    await said.waitFor({ state: 'detached' });
+    await press(page, 'Backspace');
+    await press(page, 'Escape');
+    await said.getByText("The change wasn't kept").waitFor();
+    assert.equal(await T.inputValue(), '310');
+    // Typed in one field and left as it was, then in the next: that one's own.
+    await over(T, '310');
+    const drop = f.getByRole('textbox', { name: 'Pressure drop' });
+    await over(drop, '2');
+    await press(page, 'Escape');
+    await said.getByText('“2”').waitFor();
+    assert.equal(await drop.inputValue(), '');
+    // A name, whose form Esc used to close with not a word.
+    const outlet = f.getByRole('textbox', { name: /^Outlet a product/ });
+    await over(outlet, 'warm');
+    await press(page, 'Escape');
+    await said.getByText('“warm”').waitFor();
+    assert.equal(await outlet.inputValue(), 'mid');
+    await press(page, 'Escape');
+    await f.waitFor({ state: 'detached' });
+    assert.equal(await textOf(page), original, 'nothing of it written');
+    // One entered is the file's: Esc then has nothing to put back.
+    await click(page, block(page, 'heater1').locator('.hit'));
+    await over(T, '333');
+    await press(page, 'Enter');
+    await until(page, 'the number', (x) => /outlet_T = "333 K"/.test(x.docs[0]?.text ?? ''));
+    assert.equal(await said.count(), 0);
+    await over(T, '334');
+    await press(page, 'Escape');
+    assert.equal(await T.inputValue(), '333', 'what it held when it was typed in, not when the form opened');
+    await press(page, 'Escape');
+    await f.waitFor({ state: 'detached' });
+    assert.match(await textOf(page), /outlet_T = "333 K"/);
+    // A feed's form, with nothing typed in it: closed, nothing written, by
+    // its cross or by Esc, and a solve goes on.
+    const feed = page.getByRole('option', { name: /^feed feed1/ });
+    const g = form(page, 'feed1');
+    const cross = g.getByRole('button', { name: 'Close', exact: true });
+    const P = g.getByRole('textbox', { name: 'Pressure' });
+    const before = await textOf(page);
+    for (const shut of [() => cross.click(), () => press(page, 'Escape')]) {
+      await click(page, feed.locator('.hit'));
+      await P.focus();
+      await shut();
+      await g.waitFor({ state: 'detached' });
+    }
+    assert.equal(await textOf(page), before);
+    await click(page, feed.locator('.hit'));
+    await P.focus();
+    await press(page, 'F5');
+    await page.waitForFunction(() => {
+      const a = (window as unknown as { __reflux: { run: unknown; lastSolve: Record<string, unknown> } }).__reflux;
+      return !a.run && Object.keys(a.lastSolve).length > 0;
+    });
+    assert.equal(await g.locator('.problem').count(), 0, 'nothing wrong with it');
+    // Esc puts back what's typed, says so, and closes it the next time,
+    // though the field the keys were in has gone.
+    await over(P, '12');
+    await g.getByRole('combobox', { name: 'Given by' }).selectOption('PH');
+    await over(g.getByRole('textbox', { name: 'Enthalpy' }), '7');
+    await press(page, 'Escape');
+    await g.getByRole('status').getByText("What you typed wasn't kept").waitFor();
+    assert.equal(await P.inputValue(), '10');
+    assert.equal(await g.getByRole('textbox', { name: 'Temperature' }).inputValue(), '300');
+    await press(page, 'Escape');
+    await g.waitFor({ state: 'detached' });
+    assert.equal(await textOf(page), before);
+    // Its cross keeps what's typed; what can't be kept is said, and stays.
+    await click(page, feed.locator('.hit'));
+    const [x1, x2] = [
+      g.getByRole('textbox', { name: 'methane' }),
+      g.getByRole('textbox', { name: 'ethane', exact: true }),
+    ];
+    await over(P, '12');
+    await over(x1, '0.4');
+    await over(x2, '0.5');
+    await cross.click();
+    await g.getByText('They sum to 0.9, not 1.').waitFor();
+    await g.getByRole('status').getByText('Put this right to keep it, or press Cancel').waitFor();
+    assert.equal(await textOf(page), before);
+    await over(x2, '0.6');
+    assert.equal(await g.getByRole('status').count(), 0);
+    await cross.click();
+    await g.waitFor({ state: 'detached' });
+    await until(
+      page,
+      'the feed',
+      (x) => /P = "12 bar"/.test(x.docs[0]?.text ?? '') && /methane = 0\.4, ethane = 0\.6/.test(x.docs[0]?.text ?? ''),
+    );
+    // Cancel drops it.
+    const kept = await textOf(page);
+    await click(page, feed.locator('.hit'));
+    await over(P, '13');
+    await g.getByRole('button', { name: 'Cancel' }).click();
+    await g.waitFor({ state: 'detached' });
+    assert.equal(await textOf(page), kept);
+
+    // A new feed: nothing typed, nothing to say; typed and right, it's added.
+    await drawn(page);
+    const fresh = page.getByRole('dialog', { name: 'New feed' });
+    const put = async () => {
+      await page.getByRole('toolbar', { name: 'Units' }).getByRole('button', { name: 'Feed', exact: true }).focus();
+      await press(page, 'Enter');
+      await fresh.waitFor();
+    };
+    await put();
+    await fresh.getByRole('button', { name: 'Close', exact: true }).click();
+    await fresh.waitFor({ state: 'detached' });
+    assert.equal(await textOf(page), kept);
+    await put();
+    await over(fresh.getByRole('textbox', { name: 'Temperature' }), '320');
+    await fresh.getByRole('button', { name: 'Close', exact: true }).click();
+    await fresh.getByRole('status').getByText('press Cancel to leave the feed out').waitFor();
+    assert.notEqual(await fresh.locator('.problem').count(), 0);
+    // Put back, it's as new: nothing it needs is said before it's asked for.
+    await press(page, 'Escape');
+    await fresh.getByRole('status').getByText("What you typed wasn't kept").waitFor();
+    assert.equal(await fresh.locator('.problem').count(), 0);
+    await over(fresh.getByRole('textbox', { name: 'Temperature' }), '320');
+    await over(fresh.getByRole('textbox', { name: 'Pressure' }), '2');
+    await over(fresh.getByRole('textbox', { name: 'Flow' }), '1');
+    await over(fresh.getByRole('textbox', { name: 'methane' }), '1');
+    await fresh.getByRole('button', { name: 'Close', exact: true }).click();
+    await fresh.waitFor({ state: 'detached' });
+    await until(page, 'the new feed', (x) => /\[feed\.feed2\]/.test(x.docs[0]?.text ?? ''));
+    noErrors(page);
+    await page.context().close();
+
+    // A row not written yet: what's put back is what's added.
+    const python = await open(
+      fileOf('own.toml', head + '\n[unit.own]\ntype = "python"\nclass = "own:Unit"\nin = "feed1"\nout = "out"\n'),
+      '',
+      'diagram',
+    );
+    await click(python, block(python, 'own').locator('.hit'));
+    const own = form(python, 'own');
+    await own.getByRole('button', { name: 'Add a parameter' }).click();
+    await over(own.getByRole('textbox', { name: "New parameter's name" }), 'k');
+    await press(python, 'Escape');
+    await over(own.getByRole('textbox', { name: "New parameter's value" }), '3');
+    await press(python, 'Enter');
+    await own.getByRole('button', { name: 'Close', exact: true }).click();
+    await own.waitFor({ state: 'detached' });
+    // A save waits for every change on its way, so one wrongly made is in it.
+    await python.evaluate(() => {
+      const a = (window as unknown as { __reflux: { docs: { saved: string }[] } }).__reflux;
+      if (a.docs[0]) a.docs[0].saved = '';
+    });
+    await press(python, 'Control+S');
+    await until(python, 'the save', (x) => !!x.docs[0]?.saved);
+    assert.doesNotMatch(await textOf(python), /parameters/);
+    noErrors(python);
+    await python.context().close();
+  });
+
+  it('solves and saves with what is typed in the field the keys are in', async () => {
+    const file = fileOf(
+      'typed.toml',
+      head + heater('heater1', 'feed1', 'mid') + heater('heater2', 'mid', 'out', 'outlet_T = "320 K"') + places,
+    );
+    const page = await open(file, '', 'diagram');
+    await page.evaluate(() => ((window as unknown as { __here: boolean }).__here = true));
+    await click(page, block(page, 'heater1').locator('.hit'));
+    const T = form(page, 'heater1').getByRole('textbox', { name: 'Outlet temperature' });
+    await T.fill('');
+    await T.pressSequentially('345');
+    await press(page, 'F5');
+    await until(page, 'the solve', (x) => x.solved?.status === 'solved' && !x.run);
+    assert.match(await textOf(page), /outlet_T = "345 K"/);
+    let s = await solveOf(page);
+    assert.equal(s.of, s.version, 'the answer is of the number on the screen');
+    assert.equal(await T.evaluate((e) => e === document.activeElement), true, 'the keys stay in the field');
+    await T.pressSequentially('.5');
+    await press(page, 'Control+S');
+    await until(page, 'the save', (x) => /345\.5 K/.test(x.docs[0]?.saved ?? ''));
+    assert.match(readFileSync(file, 'utf8'), /outlet_T = "345\.5 K"/);
+    await form(page, 'heater1').getByRole('button', { name: 'Close', exact: true }).click();
+
+    // Auto-solve's solve isn't asked for: what's being typed is left alone.
+    // It solves after an edit where the last solve was quick, as this one is
+    // taken to have been, however busy the machine.
+    await page.evaluate(() => {
+      const a = (window as unknown as { __reflux: { lastSolve: Record<string, { ms: number }> } }).__reflux;
+      for (const x of Object.values(a.lastSolve)) x.ms = 1;
+    });
+    await click(page, block(page, 'heater1').locator('.hit'));
+    await T.fill('350');
+    await T.press('Tab');
+    const next = page.locator('[role=dialog] input[aria-label="Heat added"], [role=dialog] .row input').last();
+    await next.focus();
+    await page.keyboard.type('1');
+    await until(
+      page,
+      'the automatic solve',
+      (x) => /350 K/.test(x.docs[0]?.text ?? '') && x.solved?.status === 'solved',
+    );
+    await page.waitForFunction(() => {
+      const a = (
+        window as unknown as { __reflux: { run: unknown; solved: { version: number }; docs: { version: number }[] } }
+      ).__reflux;
+      return !a.run && a.solved.version === a.docs[0]?.version;
+    });
+    assert.equal(await next.evaluate((e: HTMLInputElement) => (e === document.activeElement ? e.value : 'left')), '1');
+    assert.doesNotMatch(await textOf(page), /pressure_drop/, 'not written while it is typed');
+    await next.fill('');
+    await form(page, 'heater1').getByRole('button', { name: 'Close', exact: true }).click();
+
+    // A feed's form writes on Apply: a solve applies it. Its keys reach the
+    // application, where F5 was the web view's reload.
+    const feed = page.getByRole('option', { name: /^feed feed1/ });
+    await click(page, feed.locator('.hit'));
+    const f = form(page, 'feed1');
+    const P = f.getByRole('textbox', { name: 'Pressure' });
+    await P.fill('12');
+    await press(page, 'F5');
+    await until(page, 'the feed applied', (x) => /P = "12 bar"/.test(x.docs[0]?.text ?? ''));
+    await page.waitForFunction(() => {
+      const a = (
+        window as unknown as { __reflux: { run: unknown; solved: { version: number }; docs: { version: number }[] } }
+      ).__reflux;
+      return !a.run && a.solved.version === a.docs[0]?.version;
+    });
+    s = await solveOf(page);
+    assert.equal(s.status, 'solved');
+    // One that can't be applied is said there, and nothing older is solved.
+    await click(page, feed.locator('.hit'));
+    await P.fill('much');
+    await page.evaluate(() => {
+      const w = window as unknown as { __reflux: { solved: unknown }; __last: unknown };
+      w.__last = w.__reflux.solved;
+    });
+    await press(page, 'F5');
+    await f.locator('.problem').first().waitFor();
+    await page.waitForTimeout(1500);
+    assert.ok(
+      await page.evaluate(() => {
+        const w = window as unknown as { __reflux: { solved: unknown }; __last: unknown };
+        return w.__last === w.__reflux.solved;
+      }),
+      'nothing solved',
+    );
+    assert.match(await textOf(page), /P = "12 bar"/);
+    assert.equal((await state(page)).run, null);
+    assert.equal(await page.evaluate(() => (window as unknown as { __here?: boolean }).__here), true, 'never reloaded');
+    await P.fill('12');
+    await f.getByRole('button', { name: 'Cancel' }).click();
+
+    // Closing a saved file asks about what's typed too, and Save saves it.
+    await press(page, 'Control+S');
+    await until(page, 'nothing unsaved', (x) => x.docs[0]?.saved === x.docs[0]?.text);
+    await click(page, block(page, 'heater1').locator('.hit'));
+    await T.fill('355');
+    await page.evaluate(() => ((window as unknown as { __refluxAnswers: string[] }).__refluxAnswers = ['yes']));
+    await press(page, 'Control+W');
+    await until(page, 'the close', (x) => x.docs.length === 0);
+    assert.match(readFileSync(file, 'utf8'), /outlet_T = "355 K"/);
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('loses no key pressed while Auto-solve is solving, and solves no text twice', async () => {
+    const page = await open(
+      fileOf(
+        'meanwhile.toml',
+        head +
+          heater('heater1', 'feed1', 'warm') +
+          `\n[study.pressures]\nvary = [{ key = "feed.feed1.P", values = ["10 bar", "12 bar"] }]\nreport = { T = "warm.T" }\n` +
+          places.split('\n[diagram.unit.heater2]')[0],
+      ),
+      '',
+      'diagram',
+    );
+    interface Held {
+      __reflux: {
+        docs: { version: number; text: string }[];
+        run: { auto: boolean; kind: string } | null;
+        busy: boolean;
+        results: string;
+        solved: { version: number; status: string } | null;
+        lastSolve: Record<string, { ms: number }>;
+        outcomes: Record<string, { version: number; status: string; message: string }>;
+        service: { request: (m: string, ...rest: unknown[]) => { result: Promise<unknown>; cancel(): void } };
+      };
+      /** A solve's answers wait while it's true. */
+      __held: boolean;
+      /** The answers to come are failures. */
+      __bad: boolean;
+      /** How many solves the service was asked for. */
+      __solves: number;
+    }
+    // A solve's answer waits for the test, so Auto-solve's is under way for
+    // as long as it takes to press the keys.
+    await page.evaluate(() => {
+      const w = window as unknown as Held;
+      w.__held = w.__bad = false;
+      w.__solves = 0;
+      const { service } = w.__reflux;
+      const ask = service.request.bind(service);
+      service.request = (m, ...rest) => {
+        const r = ask(m, ...rest);
+        if (m !== 'reflux/solve') return r;
+        w.__solves++;
+        let stopped = false;
+        const result = r.result.then(async (x) => {
+          while (w.__held && !stopped) await new Promise((go) => setTimeout(go, 10));
+          if (w.__bad) throw new Error('not today');
+          return x;
+        });
+        const cancel = () => {
+          stopped = true;
+          r.cancel();
+        };
+        return { result, cancel };
+      };
+    });
+    const hold = (held: boolean, bad = false) =>
+      page.evaluate(
+        ([h, b]) => {
+          const w = window as unknown as Held;
+          // Auto-solve solves after an edit where the last solve was quick,
+          // as this one's taken to have been.
+          for (const x of Object.values(w.__reflux.lastSolve)) x.ms = 1;
+          w.__held = h;
+          w.__bad = b;
+        },
+        [held, bad] as const,
+      );
+    const now = () =>
+      page.evaluate(() => {
+        const w = window as unknown as Held;
+        const a = w.__reflux;
+        const d = a.docs[0];
+        return {
+          auto: a.run?.auto ?? null,
+          busy: a.busy,
+          solves: w.__solves,
+          text: d?.text ?? '',
+          results: a.results,
+          status: a.solved?.status ?? '',
+          current: a.solved?.version === d?.version,
+          study: Object.values(a.outcomes).map((o) => ({ ...o, current: o.version === d?.version })),
+        };
+      });
+    const when = async (what: string, ok: (s: Awaited<ReturnType<typeof now>>) => boolean) => {
+      const end = Date.now() + 20_000;
+      for (;;) {
+        const s = await now();
+        if (ok(s)) return s;
+        if (Date.now() > end) assert.fail(`timed out waiting for ${what}: ${JSON.stringify(s)}`);
+        await page.waitForTimeout(20);
+      }
+    };
+    await click(page, block(page, 'heater1').locator('.hit'));
+    const T = form(page, 'heater1').getByRole('textbox', { name: 'Outlet temperature' });
+    const dP = form(page, 'heater1').getByRole('textbox', { name: 'Pressure drop' });
+
+    // F5 with a number typed is one solve, not another of Auto-solve's after it.
+    await T.fill('345');
+    await press(page, 'F5');
+    await when('the solve', (x) => /345 K/.test(x.text) && x.status === 'solved' && !x.busy);
+    await page.waitForTimeout(400);
+    let s = await now();
+    assert.deepEqual([s.solves, s.current, s.busy], [1, true, false], 'the text solved once');
+
+    // Pressed with another number typed while the last one's being solved.
+    await hold(true);
+    await T.fill('350');
+    await T.press('Tab');
+    await when("Auto-solve's solve", (x) => x.auto === true && /350 K/.test(x.text));
+    const solve = page.getByRole('button', { name: 'Solve', exact: true });
+    assert.equal(await solve.isEnabled(), true, 'Solve can be pressed');
+    await dP.fill('0.5');
+    await press(page, 'F5');
+    s = await when('the solve asked for', (x) => x.auto === false);
+    assert.match(s.text, /pressure_drop = "0\.5 /, 'what was typed is written');
+    // Past Auto-solve's 120 ms for what was just written: it's still the one asked for.
+    await page.waitForTimeout(400);
+    assert.equal((await now()).auto, false);
+    assert.equal(await solve.isEnabled(), false, 'asked for, and under way');
+    await hold(false);
+    s = await when('its answer', (x) => !x.busy);
+    assert.deepEqual([s.status, s.current, s.solves], ['solved', true, 3]);
+
+    // With nothing else typed, the one under way is the one asked for: it
+    // isn't begun again, and its failure is shown.
+    await hold(true);
+    await T.fill('351');
+    await T.press('Tab');
+    await when("Auto-solve's solve", (x) => x.auto === true && /351 K/.test(x.text));
+    await press(page, 'F5');
+    await when('it asked for', (x) => x.auto === false);
+    await hold(false, true);
+    s = await when('its failure', (x) => !x.busy);
+    assert.deepEqual([s.status, s.current, s.solves, s.results], ['failed', true, 4, 'messages']);
+
+    // Nobody asked for this one: its failure turns no page.
+    await page.evaluate(() => ((window as unknown as Held).__reflux.results = 'streams'));
+    await T.fill('352');
+    await T.press('Tab');
+    s = await when('its failure', (x) => /352 K/.test(x.text) && x.current && !x.busy);
+    assert.deepEqual([s.status, s.solves, s.results], ['failed', 5, 'streams']);
+
+    // A study asked for meanwhile runs once Auto-solve's solve is over.
+    await hold(true);
+    await T.fill('353');
+    await T.press('Tab');
+    await when("Auto-solve's solve", (x) => x.auto === true && /353 K/.test(x.text));
+    const group = page.locator('[role=treeitem][data-id="analysis.studies"][aria-expanded]');
+    if ((await group.getAttribute('aria-expanded')) === 'false') await group.getByRole('button').click();
+    await page.evaluate(() => {
+      const a = (window as unknown as { __reflux: { docs: { uri: string }[]; showPlot(uri: string, r: object): void } })
+        .__reflux;
+      a.showPlot(a.docs[0]?.uri ?? '', { kind: 'study', name: 'pressures' });
+    });
+    const plotted = page.locator('.plotdoc button.default');
+    await plotted.waitFor();
+    assert.equal(await plotted.isEnabled(), true, 'and on its plot');
+    await row(page, 'study.pressures').click();
+    const run = page.getByTitle('Run (Ctrl+F5)', { exact: true });
+    await run.waitFor();
+    assert.equal(await run.isEnabled(), true, 'Run can be pressed');
+    await press(page, 'Control+F5');
+    await page.waitForTimeout(200);
+    assert.deepEqual((await now()).study, [], 'one run at a time');
+    await hold(false);
+    s = await when('the study', (x) => x.study.length === 1 && !x.busy);
+    assert.deepEqual([s.study[0]?.status, s.study[0]?.current], ['done', true], s.study[0]?.message);
+    assert.deepEqual([s.status, s.current, s.solves], ['solved', true, 6]);
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('runs a study with a change still on its way, and puts a refused choice back in every form', async () => {
+    const study = await open(
+      fileOf(
+        'study.toml',
+        head +
+          heater('heater1', 'feed1', 'warm') +
+          `\n[study.pressures]\nvary = [{ key = "feed.feed1.P", values = ["10 bar", "12 bar"] }]\nreport = { T = "warm.T" }\n` +
+          places.split('\n[diagram.unit.heater2]')[0],
+      ),
+      '',
+      'diagram',
+    );
+    await click(study, block(study, 'heater1').locator('.hit'));
+    await form(study, 'heater1').getByRole('textbox', { name: 'Outlet temperature' }).waitFor();
+    const ran = await study.evaluate(async () => {
+      interface Reflux {
+        docs: { uri: string; version: number; text: string }[];
+        run: unknown;
+        outcomes: Record<string, { version: number; status: string; message: string; csv: string | null }>;
+        runNamed(kind: string, uri: string, name: string): Promise<void>;
+      }
+      const a = (window as unknown as { __reflux: Reflux }).__reflux;
+      while (a.run) await new Promise((r) => setTimeout(r, 20));
+      const box = document.querySelector<HTMLInputElement>('[role=dialog] input[aria-label="Outlet temperature"]');
+      if (!box) throw new Error('no field');
+      box.value = '366';
+      box.dispatchEvent(new Event('change', { bubbles: true }));
+      await a.runNamed('study', a.docs[0]?.uri ?? '', 'pressures');
+      const o = Object.values(a.outcomes)[0];
+      return { ...o, now: a.docs[0]?.version };
+    });
+    assert.equal(ran.status, 'done', ran.message);
+    assert.equal(ran.version, ran.now);
+    assert.match(ran.csv ?? '', /366/);
+    noErrors(study);
+    await study.context().close();
+
+    // Every list and tick in every unit's form, each choice refused.
+    const page = await open(join(repo, 'testdata', 'flowsheets', 'every_unit.toml'), '', 'diagram');
+    const files = [
+      { page, units: ['join', 'warm', 'part', 'share', 'settle'] },
+      {
+        page: await open(join(repo, 'testdata', 'flowsheets', 'depropanizer.toml'), '', 'diagram'),
+        units: ['column', 'shortcut'],
+      },
+      { page: await open(join(repo, 'testdata', 'flowsheets', 'reformer.toml'), '', 'diagram'), units: ['reformer'] },
+    ];
+    let tried = 0;
+    for (const f of files) {
+      await f.page.evaluate(() => {
+        const a = (window as unknown as { __reflux: Record<string, unknown> }).__reflux;
+        a.editText = () => Promise.resolve({ ok: false, why: 'not today' });
+      });
+      for (const u of f.units) {
+        await click(f.page, block(f.page, u).locator('.hit'));
+        const dialog = form(f.page, u);
+        await dialog.waitFor();
+        await dialog.locator('.row select, .row input').first().waitFor();
+        const stuck = await dialog.evaluate(async (d) => {
+          const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+          const out: string[] = [];
+          let n = 0;
+          // Not a specification's kind, which waits here for its number, nor
+          // a unit of measure, part of the number typed.
+          const own = () =>
+            [...d.querySelectorAll<HTMLSelectElement | HTMLInputElement>('select, input[type=checkbox]')].filter(
+              (e) => !e.disabled && !/^Specification|'s unit$|^Of which/.test(e.getAttribute('aria-label') ?? ''),
+            );
+          for (let i = 0; i < own().length; i++) {
+            const e = own()[i];
+            if (!e) break;
+            const name = e.getAttribute('aria-label') ?? e.closest('.row')?.textContent?.trim().slice(0, 40) ?? '';
+            const value = () => (e instanceof HTMLSelectElement ? e.value : String(e.checked));
+            const was = value();
+            if (e instanceof HTMLSelectElement) {
+              const to = [...e.options].find((o) => o.value !== was && o.value !== 'new' && !o.disabled);
+              if (!to) continue;
+              e.value = to.value;
+            } else e.checked = !e.checked;
+            e.dispatchEvent(new Event('change', { bubbles: true }));
+            n++;
+            for (let t = 0; t < 40 && value() !== was; t++) await wait(50);
+            if (value() !== was) out.push(`${name}: ${value()}, not ${was}`);
+          }
+          return { n, out };
+        });
+        assert.deepEqual(stuck.out, [], `${u}: left showing what the file hasn't`);
+        assert.ok(stuck.n > 0, `${u}: nothing to choose`);
+        tried += stuck.n;
+        if (u === 'column') {
+          // Another specification chosen, and the old one kept by the file:
+          // both are shown, with why.
+          await dialog.getByRole('combobox', { name: 'Specification 2' }).selectOption({ label: 'Distillate flow' });
+          await dialog.locator('[data-at="spec.2"]').waitFor();
+          const kinds = await dialog
+            .getByRole('combobox', { name: /^Specification/ })
+            .evaluateAll((all) => all.map((e) => (e as HTMLSelectElement).value));
+          assert.deepEqual(kinds, ['reflux_ratio', 'flow:distillate', 'flow:bottoms']);
+          await dialog.getByRole('alert').getByText('Not today').waitFor();
+        }
+        await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+      }
+      noErrors(f.page);
+      await f.page.context().close();
+    }
+    assert.ok(tried >= 15, `${tried} choices tried`);
+  });
+
+  it('writes two parts of one list changed at once, each on the one before', async () => {
+    const page = await open(
+      fileOf(
+        'lists.toml',
+        head + '\n[unit.share]\ntype = "splitter"\nin = "feed1"\nout = ["a", "b", "c"]\nfractions = [0.5, "", ""]\n',
+      ),
+      '',
+      'diagram',
+    );
+    await click(page, block(page, 'share').locator('.hit'));
+    await form(page, 'share').getByText('Split').first().waitFor();
+    await page.waitForFunction(() => document.querySelectorAll('[role=dialog] input.num').length >= 3);
+    await page.evaluate(() => {
+      const boxes = [...document.querySelectorAll<HTMLInputElement>('[role=dialog] input.num')].slice(1, 3);
+      boxes.forEach((b, i) => {
+        b.value = ['0.3', '0.2'][i] ?? '';
+        b.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    });
+    await until(page, 'both fractions', (x) => /fractions = \[0\.5, 0\.3, 0\.2\]/.test(x.docs[0]?.text ?? ''));
+    noErrors(page);
+    await page.context().close();
+
+    // Two reactions of a reactor unticked at once.
+    const pfr = await open(join(repo, 'testdata', 'flowsheets', 'reformer.toml'), '', 'diagram');
+    await click(pfr, block(pfr, 'reformer').locator('.hit'));
+    await form(pfr, 'reformer').getByRole('checkbox').nth(2).waitFor();
+    await pfr.evaluate(() => {
+      const boxes = [...document.querySelectorAll<HTMLInputElement>('[role=dialog] input[type=checkbox]')].slice(0, 2);
+      for (const b of boxes) {
+        b.checked = false;
+        b.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+    await until(pfr, 'both out', (x) =>
+      /\nreactions = \["[^",]+"\]\n/.test((x.docs[0]?.text ?? '').split('[unit.reformer]')[1] ?? ''),
+    );
+    noErrors(pfr);
+    await pfr.context().close();
+  });
+
+  it('says a search is under way, asks again when one fails, and puts n-butane first', async () => {
+    const page = await open(fileOf('search.toml', head + heater('heater1', 'feed1', 'mid')));
+    await section(page, 'components');
+    // The first two searches fail, as they may while the database loads.
+    await page.evaluate(() => {
+      type Service = { request(m: string, p: { query?: string }, on?: unknown): { result: Promise<unknown> } };
+      const s = (window as unknown as { __reflux: { service: Service } }).__reflux.service;
+      const real = s.request.bind(s);
+      let fails = 2;
+      s.request = (m, p, on) =>
+        m === 'reflux/compounds' && p.query !== undefined && fails-- > 0
+          ? { result: Promise.reject(new Error('still loading')) }
+          : real(m, p, on);
+    });
+    await page
+      .getByRole('searchbox')
+      .or(page.getByPlaceholder(/search|find|add/i))
+      .first()
+      .fill('butane');
+    await page.getByText('Searching the database…').waitFor();
+    assert.equal(await page.getByText('No compound in the database matches.').count(), 0);
+    await page.locator('tr.match').first().waitFor();
+    assert.match(await page.locator('tr.match').first().innerText(), /^\s*n-butane/i);
+    await page
+      .getByRole('searchbox')
+      .or(page.getByPlaceholder(/search|find|add/i))
+      .first()
+      .fill('unobtainium');
+    await page.getByText('No compound in the database matches.').waitFor();
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it("shows a specification's unit whole, and the model families on one line each in a narrow window", async () => {
+    const page = await open(join(repo, 'testdata', 'flowsheets', 'depropanizer.toml'), '', 'diagram');
+    await click(page, block(page, 'column').locator('.hit'));
+    const c = form(page, 'column');
+    // The most rows it ever shows: one being replaced never stands beside its
+    // replacement, where a number typed would go with it.
+    await c.evaluate((f: HTMLElement) => {
+      const w = window as unknown as { __most: number };
+      w.__most = 0;
+      const count = () => (w.__most = Math.max(w.__most, f.querySelectorAll('[data-at^="spec."]').length));
+      count();
+      new MutationObserver(count).observe(f, { subtree: true, childList: true });
+    });
+    await c.getByRole('combobox', { name: 'Specification 2' }).selectOption({ label: 'Distillate flow' });
+    await c.getByRole('textbox', { name: 'Its value' }).last().fill('40');
+    await press(page, 'Tab');
+    const unit = c.getByRole('combobox', { name: "Its value's unit" }).last();
+    // The number typed and its unit chosen as the row they replace was still
+    // leaving the file: neither lost.
+    await unit.selectOption('kmol/h');
+    await until(page, 'kmol/h', (x) => (x.docs[0]?.text ?? '').includes('40 kmol/h'));
+    assert.match(await textOf(page), /specs = \["reflux_ratio = 2\.5", "distillate\.F = 40 kmol\/h"\]/);
+    // One the file has already, changed three times at once: the last number
+    // in the last unit.
+    await c.evaluate((f: HTMLElement) => {
+      const row = f.querySelector<HTMLElement>('[data-at="spec.1"]');
+      const [n, u] = [
+        row?.querySelector<HTMLInputElement>('input.num'),
+        row?.querySelector<HTMLSelectElement>('select[aria-label="Its value\'s unit"]'),
+      ];
+      if (!n || !u) throw new Error('no number and unit');
+      for (const [e, v] of [
+        [n, '45'],
+        [n, '50'],
+        [u, 'mol/s'],
+      ] as const) {
+        e.value = v;
+        e.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+    await until(
+      page,
+      'the last of three',
+      (x) => !!x.docs[0]?.text.includes('specs = ["reflux_ratio = 2.5", "distillate.F = 50 mol/s"]'),
+    );
+    assert.equal(await page.evaluate(() => (window as unknown as { __most: number }).__most), 2, 'rows at once');
+    // Each unit whole beside the list's arrow, in the list's own font: at
+    // 15.8 px "kmol/h" lost half its h, and read "kmol/l".
+    const room = await unit.evaluate((e: HTMLSelectElement) => {
+      const s = getComputedStyle(e);
+      const g = document.createElement('canvas').getContext('2d');
+      const shown = e.selectedOptions[0];
+      if (!g || !shown) throw new Error('nothing to measure');
+      g.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+      return ['K', 'mmHg', 'kmol/h', 'mol/min', 'MJ/kmol'].map((u) => {
+        shown.textContent = u;
+        return e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - g.measureText(u).width;
+      });
+    });
+    assert.ok(Math.min(...room) >= 19, `${room.join(', ')} px beside the units`);
+    noErrors(page);
+    await page.context().close();
+
+    const models = await open(join(repo, 'testdata', 'flowsheets', 'reference.toml'));
+    await models.setViewportSize({ width: 1200, height: 800 });
+    await section(models, 'models');
+    const box = await models.locator('.segmented').boundingBox();
+    const beside = await pane(models).boundingBox();
+    assert.ok(box && beside);
+    assert.ok(box.x + box.width <= beside.x, 'none under the pane beside it');
+    const cut = await models
+      .locator('.segmented button')
+      .evaluateAll((all) => all.filter((b) => b.scrollHeight > b.clientHeight || b.scrollWidth > b.clientWidth).length);
+    assert.equal(cut, 0, 'no name cut off');
+    noErrors(models);
+    await models.context().close();
   });
 });
 

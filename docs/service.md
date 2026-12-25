@@ -364,7 +364,9 @@ named to a stream; `index` places it in a port written as a list
 diagram's delete sends it for a unit's inlet whose stream went with the
 unit, and two connects of one new name join an open outlet to an open
 inlet. As with every edit, one that would leave a stream from nowhere is
-refused. A splitter's outlet with a flow of its own (`flows = { recycle =
+refused. A stream that was a product and now runs on into a unit loses the
+place its end was given (`[diagram.stream.NAME]`'s `at`), as it no longer has
+an end of its own. A splitter's outlet with a flow of its own (`flows = { recycle =
 "3 mol/s" }`) keeps it: the flow is named by the new stream in the same edit.
 
 #### `move`

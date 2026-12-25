@@ -117,8 +117,11 @@ without opening its text.
   marks what's needed before the flowsheet solves; reflux makes up no
   number for you. Each field is written to the file as you leave it, one
   step of undo, so there's nothing to save, and what the file can't take is
-  refused at its field with why. Esc or the cross closes the form; drag it
-  by its heading if it's in the way.
+  refused at its field with why. A solve or a save writes the field you're in
+  first, so F5 solves the number you see. The cross closes the form, and keeps
+  what you've typed. Esc in a field you've typed in puts back what was there,
+  and says so; pressed again, or in any other field, it closes the form. Drag
+  the form by its heading if it's in the way.
 
   What a type may also be given is folded away under a heading (a column's
   side draws, a PFR's catalyst), open if the file has any of it. A column's
@@ -145,10 +148,13 @@ without opening its text.
   with a vapour fraction, or by pressure and enthalpy), and its flow with
   mole or mass fractions or each component's flow, each number in a unit of
   your choice, your unit set's first. **Add feed** writes it as
-  `[feed.NAME]`, joined to that inlet; Esc or Cancel puts it back, and a
-  feed the file couldn't load is refused in the form with why. An open
+  `[feed.NAME]`, joined to that inlet, and a feed the file couldn't load is
+  refused in the form with why. An open
   inlet dragged to an empty place opens the same form. Click a feed to open
-  its form again: **Apply** writes what you changed and nothing else. A feed
+  its form again: **Apply** writes what you changed and nothing else. The
+  cross does the same with what you've typed, and stays open if something
+  has to be put right first. **Cancel** drops it, and so does Esc, which
+  says so and closes the form when pressed again. A feed
   joined to nothing is kept until you drag it to a unit's inlet. By
   keyboard, Enter on Feed puts it at the selected unit's open inlet.
 
@@ -202,7 +208,7 @@ as it's made, so a basis that won't load says why before it's saved.
 
 - **Components:** one list under a search box, the flowsheet's compounds
   ticked at the top and the database's 640 below, by name, formula or CAS
-  number. Unticking one says first where it's used.
+  number, the nearest names first. Unticking one says first where it's used.
 
   ![Components](../ui/e2e/screens/components.png)
 
@@ -233,12 +239,13 @@ as it's made, so a basis that won't load says why before it's saved.
 ## Solving
 
 **Solve** (F5) solves the flowsheet as `reflux solve` does; Stop
-(Shift+F5) stops it. **Auto-solve** solves again 120 ms after each change
-that leaves the file without errors, while a solve takes under a second.
-The status bar has how it went. While something is still to do (no unit or
-component yet, a setting not given, a port joined to nothing, a feed no unit
-takes) it says how much is left, and Solve shows the list in Messages instead
-of running.
+(Shift+F5) stops it. **Auto-solve** solves again 120 ms after each
+change that leaves the file without errors, while a solve takes under a
+second. Press F5, or run a study, while it's at work and yours comes
+next, with whatever you've typed. The status bar has how it went. While
+something is still to do (no unit or component yet, a setting not given,
+a port joined to nothing, a feed no unit takes) it says how much is
+left, and Solve shows the list in Messages instead of running.
 
 - **Streams:** a quantity a row, the streams across, grouped by the
   toggles above (State, Molar flows, Mass flows, Mole fractions, Mass

@@ -308,6 +308,12 @@ export function reversible(kind: Kind, K: string): boolean {
   return K !== 'none';
 }
 
+/** The steps with one taken out: the one at its place if it's that reaction's still, else the first that is. */
+export function withoutStep(now: readonly Step[], at: number, reaction: string): Step[] {
+  const i = now[at]?.reaction === reaction ? at : now.findIndex((s) => s.reaction === reaction);
+  return now.filter((_, k) => k !== i);
+}
+
 /** A conversion reactor's steps written whole, one changed, added or taken out. */
 export function setSteps(unit: string, steps: readonly Step[]): Operation[] {
   return [

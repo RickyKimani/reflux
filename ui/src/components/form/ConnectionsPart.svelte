@@ -63,14 +63,19 @@
           id="{uid}-{p.name}"
           value={p.stream ? `s:${p.stream}` : ''}
           onchange={(e) => {
-            const v = e.currentTarget.value;
+            const list = e.currentTarget;
+            const v = list.value;
+            const back = () => {
+              const s = edit.unit?.ports.find((x) => x.name === p.name)?.stream;
+              list.value = s ? `s:${s}` : '';
+            };
             if (v === 'new') {
-              e.currentTarget.value = p.stream ? `s:${p.stream}` : '';
+              back();
               onfeed(p);
               return;
             }
             const s = sources.find((x) => x.value === v) ?? null;
-            void edit.run(`port.${p.name}`, () => (edit.sheet ? joinOps(edit.sheet, u.name, p, s) : []));
+            void edit.run(`port.${p.name}`, () => (edit.sheet ? joinOps(edit.sheet, u.name, p, s) : []), back);
           }}
         >
           <option value="">Not joined yet</option>
@@ -101,7 +106,10 @@
           placeholder="name its stream"
           onchange={(e) => {
             const v = e.currentTarget.value;
-            void edit.run(`port.${p.name}`, () => (edit.sheet ? outletOps(edit.sheet, u.name, p, v) : []));
+            void edit.run(`port.${p.name}`, () => {
+              const now = edit.unit?.ports.find((x) => x.name === p.name) ?? p;
+              return edit.sheet ? outletOps(edit.sheet, u.name, now, v) : [];
+            });
           }}
         />
       {/if}

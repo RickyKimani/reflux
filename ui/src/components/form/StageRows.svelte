@@ -9,17 +9,22 @@
   import FormRow from './FormRow.svelte';
   import QuantityInput from './QuantityInput.svelte';
   let { edit, what }: { edit: UnitEdit; what: 'draws' | 'heaters' } = $props();
-  const rows = $derived(rowsOf(edit.table, what));
-  const set = (i: number, key: string, v: Value) =>
-    void edit.run(`${what}.${i}.${key}`, () => {
-      const row = rows[i];
-      return row ? rowOps(edit.name, edit.table, what, i, rowWith(row, key, v)) : [];
-    });
+  const rowsNow = () => rowsOf(edit.table, what);
+  const rows = $derived(rowsNow());
+  const set = (i: number, key: string, v: Value, back?: () => void) =>
+    void edit.run(
+      `${what}.${i}.${key}`,
+      () => {
+        const row = rowsNow()[i];
+        return row ? rowOps(edit.name, edit.table, what, i, rowWith(row, key, v)) : [];
+      },
+      back,
+    );
   const add = () =>
     void edit.run(what, () => {
       if (!edit.unit) return [];
       if (what === 'draws') return addDrawOps(edit.unit, edit.table);
-      return rowOps(edit.name, edit.table, what, rows.length, { stage: '', duty: '' });
+      return rowOps(edit.name, edit.table, what, rowsNow().length, { stage: '', duty: '' });
     });
   const take = (i: number) =>
     void edit.run(what, () => {
@@ -52,7 +57,10 @@
         <select
           value={text(r.phase)}
           aria-label="{name}'s phase"
-          onchange={(e) => set(i, 'phase', e.currentTarget.value)}
+          onchange={(e) => {
+            const list = e.currentTarget;
+            set(i, 'phase', list.value, () => (list.value = text(rowsNow()[i]?.phase)));
+          }}
         >
           <option value="liquid">Liquid</option>
           <option value="vapour">Vapour</option>

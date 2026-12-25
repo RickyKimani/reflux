@@ -131,8 +131,12 @@ fn passes(s Solution) int {
 // recycle is a feed into a mixer, an adiabatic heater and a splitter that sends
 // a fraction back.
 fn recycle(fl thermo.Fluid, back f64) !Flowsheet {
+	return recycle_of(fl, flows(10.0), back)
+}
+
+fn recycle_of(fl thermo.Fluid, fed []f64, back f64) !Flowsheet {
 	mut f := Flowsheet{}
-	f.add_feed('feed', flowsheet.feed_tp(fl, flows(10.0), 300.0, 5e5)!)!
+	f.add_feed('feed', flowsheet.feed_tp(fl, fed, 300.0, 5e5)!)!
 	f.add_unit(flowsheet.new_mixer('mixer', 2)!, {
 		'in1': 'feed'
 		'in2': 'back'
@@ -465,13 +469,15 @@ fn test_a_loop_with_no_steady_state_is_a_typed_failure() {
 	// no answer, and no method may claim one. The history comes with the error.
 	fl := fluid()!
 	f := recycle(fl, 1.0)!
-	for m in [flowsheet.Method.direct, .wegstein, .broyden] {
-		f.solve(fl, method: m, max_iterations: 20) or {
+	for i, m in [flowsheet.Method.direct, .wegstein, .broyden, .wegstein] {
+		// The last with passes enough to go on by Broyden halfway through them.
+		most := [20, 20, 20, 40][i]
+		f.solve(fl, method: m, max_iterations: most) or {
 			assert err is FlowsheetError, err.msg()
 			e := err as FlowsheetError
 			assert e.kind == .no_convergence, '${m}: ${err.msg()}'
 			assert e.history.len == 1 && e.history[0].tears == ['back']
-			assert e.history[0].residuals.len >= 2 && e.history[0].residuals.len <= 20, '${m}'
+			assert e.history[0].residuals.len >= 2 && e.history[0].residuals.len <= most, '${m}'
 			continue
 		}
 		assert false, '${m}: an answer with no steady state'
@@ -628,6 +634,65 @@ fn test_each_balance_is_checked_on_its_own() {
 			continue
 		}
 		assert false, '${u.name} was let through'
+	}
+}
+
+// Drip loses too little of its first component for its own check, 1e-10 of
+// what goes in.
+struct Drip {
+	name string
+}
+
+fn (d Drip) inlet_ports() []string {
+	return ['in']
+}
+
+fn (d Drip) outlet_ports() []string {
+	return ['out']
+}
+
+fn (d Drip) calculate(_ thermo.Fluid, inlets []Stream) !Outcome {
+	mut flows := inlets[0].flows.clone()
+	flows[0] *= 1.0 - 9e-11
+	// The energy with what's left, so it's the moles that don't balance.
+	out := Stream{
+		...inlets[0]
+		flows: flows
+	}
+	return Outcome{
+		outlets: [Stream{
+			...out
+			h: inlets[0].h * inlets[0].total() / out.total()
+		}]
+	}
+}
+
+// The whole has what the tears left open of each component, and only that:
+// methane dripping away beside a loop of propane is no part of the propane's
+// gap, though it's smaller.
+fn test_a_leak_is_not_let_through_by_another_components_gap() {
+	fl := fluid()!
+	beside := fn [fl] (u Unit) !Flowsheet {
+		mut f := recycle_of(fl, [0.0, 0, 10, 0, 0], 0.5)!
+		f.add_feed('methane', flowsheet.feed_tp(fl, [10.0, 0, 0, 0, 0], 300.0, 5e5)!)!
+		f.add_unit(u, {
+			'in':  'methane'
+			'out': 'fuel'
+		})!
+		return f
+	}
+	sound := beside(flowsheet.new_heater('pipe', mode: .duty, value: 0.0)!)!.solve(fl,
+		method: .direct
+	)!
+	gap := sound.history[0].residuals.last()[0]
+	assert gap > 1e-10, 'the loop closed to ${gap}: nothing left for the leak to hide in'
+	for f in [one_unit(fl, Drip{'drip'})!, beside(Drip{'drip'})!] {
+		f.solve(fl, method: .direct) or {
+			e := err as FlowsheetError
+			assert e.kind == .unbalanced && e.unit == '', err.msg()
+			continue
+		}
+		assert false, 'a drip was let through'
 	}
 }
 

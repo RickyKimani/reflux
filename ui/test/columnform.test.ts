@@ -13,14 +13,17 @@ import {
   rowWith,
   specChoices,
   specMeasure,
+  replaces,
   specOps,
   specRows,
   specsOf,
+  stillDrafts,
   takeDrawOps,
   withSpec,
   writeSpec,
   type Draft,
   type Spec,
+  type SpecRow,
 } from '../src/lib/columnform';
 import type { LoadedSheet, SheetPort, SheetUnit } from '../src/lib/diagram';
 import { must } from './must';
@@ -234,15 +237,51 @@ describe("a column's specifications", () => {
     // One written stands as a draft only until the file has it.
     expect(specRows(file, [draft(0, 'reflux_ratio = 2')], 0).length).toBe(2);
     expect(specRows(file, [draft(0, 'reflux_ratio = 3')], 0).length).toBe(3);
+    // Those it takes the place of aren't shown beside it, and the others
+    // keep their places in the file.
+    const of = (...was: string[]) => ({ ...draft(0), was: was.map((equation) => ({ equation, seen: false })) });
+    const over = of('reflux_ratio = 2');
+    expect(specRows(file, [over], 2).map((r) => r.file)).toEqual([-1, 1]);
+    expect(withSpec(file, specRows(file, [over], 2), 0, 'c = 3')).toEqual(['c = 3', ...file]);
+    expect(specRows(file, [of(...file)], 2).map((r) => r.file)).toEqual([-1, -1]);
+    // Changed and changed back before the file had either: the file's row.
+    const back = { ...of('reflux_ratio = 2', 'reflux_ratio = 3'), sent: 'reflux_ratio = 2' };
+    expect(specRows(file, [back], 2).map((r) => r.file)).toEqual([0, 1]);
+    // Not in the file: every one shown.
+    expect(specRows(file, [of('reflux_ratio = 9')], 2).map((r) => r.file)).toEqual([-1, 0, 1]);
   });
 
-  it('are written in place of their own, or where they stand', () => {
+  it('replace what they did before too, until the file is read without it', () => {
+    const d = (sent: string | null, ...was: [string, boolean][]): Draft => ({
+      at: 0,
+      spec: blankSpec,
+      sent,
+      was: was.map(([equation, seen]) => ({ equation, seen })),
+    });
+    // The file's own, then the number sent for it, changed again at once.
+    const first: SpecRow = { spec: blankSpec, file: 0, draft: null };
+    expect(replaces(first, 'a = 1')).toEqual([{ equation: 'a = 1', seen: false }]);
+    expect(replaces({ ...first, file: -1 }, null)).toEqual([]);
+    const again: SpecRow = { spec: blankSpec, file: -1, draft: d('b = 2', ['a = 1', true]) };
+    expect(replaces(again, 'b = 2')).toEqual(d(null, ['a = 1', true], ['b = 2', false]).was);
+    // Written: the file's row. Not yet: the same draft, the very list.
+    expect(stillDrafts(['b = 2'], [d('b = 2'), d('c = 3')])).toEqual([d('c = 3')]);
+    expect(stillDrafts(['b = 2'], [d('c = 3'), d('b = 2')])).toEqual([d('c = 3')]);
+    const waiting = [d('c = 3', ['b = 2', false]), d(null), { at: 1, spec: blankSpec, sent: null }];
+    expect(stillDrafts(['a = 1'], waiting)).toBe(waiting);
+    // One replaced still on its way stays till it's been there and gone.
+    const there = stillDrafts(['b = 2'], waiting);
+    expect(there[0]).toEqual(d('c = 3', ['b = 2', true]));
+    expect(there[1]).toBe(waiting[1]);
+    expect(stillDrafts(['b = 2'], there)).toBe(there);
+    expect(stillDrafts(['a = 1'], there)[0]).toEqual(d('c = 3'));
+  });
+
+  it('being filled in are written where they stand', () => {
     const file = ['a = 1', 'b = 2'];
     const d: Draft = { at: 1, spec: blankSpec, sent: null };
     const rows = specRows(file, [d], 4);
-    expect(withSpec(file, rows, 0, 'c = 3')).toEqual(['c = 3', 'b = 2']);
     expect(withSpec(file, rows, 1, 'c = 3')).toEqual(['a = 1', 'c = 3', 'b = 2']);
-    expect(withSpec(file, rows, 2, 'c = 3')).toEqual(['a = 1', 'c = 3']);
     expect(withSpec(file, rows, 3, 'c = 3')).toEqual(['a = 1', 'b = 2', 'c = 3']);
     expect(withSpec([], specRows([], [], 2), 1, 'c = 3')).toEqual(['c = 3']);
     // Past another draft, which isn't the file's.

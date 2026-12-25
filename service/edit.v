@@ -70,6 +70,8 @@ mut:
 	prune []string
 	// set is every key this request set: prune never takes one out.
 	set []string
+	// joined are the streams this request's connects gave a port.
+	joined []string
 	// state is a check of text, once it's no longer the original.
 	state ?&State
 }
@@ -203,6 +205,9 @@ pub fn (mut s Server) edit(uri string, ops []json2.Any) !Edited {
 		}
 	}
 	s.prune(mut e, before.checked.clean)
+	if before.checked.clean && !s.state_of(mut e).checked.clean {
+		e.free_ends()!
+	}
 	after := s.state_of(mut e)
 	if before.checked.clean && !after.checked.clean {
 		// An older file's unit with a setting or a port still to be given
@@ -252,6 +257,32 @@ fn (mut s Server) state_of(mut e Editing) &State {
 	}
 	e.state = st
 	return st
+}
+
+// free_ends takes out the place on the diagram of each stream joined that was
+// a product's end: it runs between two units now, and has no end to place. A
+// feed's start keeps its own.
+fn (mut e Editing) free_ends() ! {
+	for name in e.joined {
+		spans := scan(e.text) or { return refuse("the file doesn't scan: ${err.msg()}") }
+		if _ := header_span(spans, 'feed.${name}') {
+			continue
+		}
+		table := 'diagram.stream.${name}'
+		if e.remove_key('${table}.at')! {
+			e.drop_empty(table)!
+		}
+	}
+}
+
+// drop_empty takes out a table with nothing left in it.
+fn (mut e Editing) drop_empty(path string) ! {
+	spans := scan(e.text) or { return refuse("the file doesn't scan: ${err.msg()}") }
+	if h := header_span(spans, path) {
+		if kids_of(spans, h).len == 0 {
+			e.change([TextEdit{h.whole_start, h.whole_end, ''}])
+		}
+	}
 }
 
 // prune takes out the keys of the tables a set asked to prune that the
