@@ -329,6 +329,17 @@ file had filled, as CI's is:
   `check.vsh` ran with `--list` alone; CI runs the rest of it.
 - **CI before the change:** the Ubuntu tcc job took 46, 49 and 57 minutes over
   the last three runs on `main`.
+- **CI after it** (run 51767010117, every job passing): 36.5 minutes. GitHub's
+  machines vary, so the fair comparison is a run of branch `cli` the same day,
+  without the fix, whose tests took as long to run (67.5 minutes, summed, against
+  67.7). Its compiling took 209 minutes to 55 here, and its test phase 69 to 35.5.
+  Over nine runs without the fix, compiling took 2.5 to 3.1 times as long as
+  running; with it, 0.8. The same 218 test files ran.
+- **Left for step 3,** in that run: Ubuntu's gcc job 49 minutes, Windows' tcc 48 and
+  Windows' gcc 73, against criterion 2's 45. `eos/flash_test.v` ran 24 minutes under
+  Ubuntu's tcc and 30 under Windows', the last 5 to 10 of each with nothing beside
+  it. Windows' gcc spends 153 minutes compiling to 47 running, so splitting that
+  test won't bring it under.
 
 ### 2. The new V — done
 The pin, whatever it breaks, and the workarounds it makes unnecessary, each

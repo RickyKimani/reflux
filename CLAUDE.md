@@ -39,7 +39,9 @@ Keep this section current: update it whenever a step is committed.
     only glibc 2.17.
   - **Step 1, the cache fix, is built and committed** (2026-12-25):
     `check.vsh` and `affected.vsh` pass `-nocache` to every build but Windows'
-    tcc's. CI's run on its push is to confirm it.
+    tcc's. CI's run on it passed (51767010117): Ubuntu's tcc job 36.5 minutes,
+    its compiling 55 where a run without the fix took 209. Left for step 3:
+    Ubuntu's gcc 49, Windows' tcc 48 and gcc 73, against criterion 2's 45.
   - **Step 2, the new V, is built and committed** (2026-12-25): `.v-version` is
     `c5e0272` (0.5.3), and no answer moved: the goldens and both sweeps to the
     byte, 218 test files, 260 Python tests, no timing more than 10% slower.
