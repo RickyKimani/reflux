@@ -42,14 +42,17 @@ Keep this section current: update it whenever a step is committed.
     tcc's. CI's run on it passed (51767010117): Ubuntu's tcc job 36.5 minutes,
     its compiling 55 where a run without the fix took 209. Left for step 3:
     Ubuntu's gcc 49, Windows' tcc 48 and gcc 73, against criterion 2's 45.
-  - **Step 2, the new V, is built and committed** (2026-12-25): `.v-version` is
+  - **Step 2, the new V, is built, committed and pushed** (2026-12-25): `.v-version` is
     `c5e0272` (0.5.3), and no answer moved: the goldens and both sweeps to the
     byte, 218 test files, 260 Python tests, no timing more than 10% slower.
     `check_text` refuses a number with something after it (`1x`, `1e5x`) at its
     line; `\u` escapes are read, and every writer escapes control characters;
     four workarounds gone. `v test` now stops a program after 300 s
     (`VTEST_TIMEOUT`) and builds a folder's tests into one. Planted mistakes
-    37: 30 caught, 5 after tests were added, 2 whose code went. The owner's
+    37: 30 caught, 5 after tests were added, 2 whose code went. CI's first run
+    on it (51804571221): every job under 45 minutes (Ubuntu 27 and 33, Windows
+    27 and 39), one failure, `service/run_test.v`'s unsteady heap test, now in
+    `bug-fixes`' form. The owner's
     installed V is still 0.5.2: to update once `m15` merges. Step 3 next.
 - **M14 (the UI) is done,** merged in PR #17 (`3444f36`, 2026-12-24, every
   job passing on its last commit, `a278aa4`), 0.11.0's entry dated the same

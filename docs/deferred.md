@@ -78,10 +78,6 @@ Items marked "the owner's" wait for his decision.
   of Lay out on the loop above, and once typing into a decanter's form, just
   opened again, with no Lay out. Not made again in eight more layouts of the
   loop, its heap at 35 MB, so the cause isn't known and may be the machine's.
-- **To watch: `service/run_test.v`'s heap test failed once in CI**
-  (2026-12-24, Windows' tcc on `2bb6648`, run 51600006395): the live heap
-  grew 319,488 bytes over its 4,000 runs, against 262,144 allowed. The next
-  run passed with only `docs/deferred.md` changed. The cause isn't known.
 - **To watch: a browser test failed once in CI** (2026-12-25, Windows'
   package job on `8d6f71d`, run 51744974360): "a feed from the palette"
   (`ui/e2e/app.test.ts`) timed out waiting for nothing to be chosen on the

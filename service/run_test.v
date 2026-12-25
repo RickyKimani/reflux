@@ -492,8 +492,10 @@ fn test_a_report_goes_out_as_one_line() {
 
 // The heap stays flat over 4,000 runs on the worker, after 1,000 to warm
 // it, as over the reader's requests (fuzz_test.v): each run's job, progress
-// and answer collected. Measured: 0.1 MB after 8,000 runs from 300, growing
-// a few bytes a run, the collector's noise; 0.6 MB from 200 to 2,200.
+// and answer collected. A reading can be high by what the collector hasn't let
+// go of yet, 0.2 MB just after the warm-up and gone 400 runs later (a single
+// one at each end failed once in CI, by 0.3 MB), so each end is the least of
+// sixteen, 25 runs apart: a leak raises them all. Measured: 20 kB either way.
 fn test_the_heap_is_flat_over_4000_runs() {
 	mut s, _ := session('SI')
 	text := 'format = 1
@@ -530,15 +532,24 @@ outlet_T = "350 K"
 	s.out.mu.lock()
 	s.out.w = Counter{}
 	s.out.mu.unlock()
-	gc_collect()
-	before := i64(gc_memory_use())
-	for k in 0 .. 4000 {
-		round(10000 + k)
+	least := fn [mut s, round] (from int) i64 {
+		mut low := max_i64
+		for k in 0 .. 400 {
+			round(from + k)
+			if k % 25 == 24 {
+				s.drain()
+				gc_collect()
+				low = math.min(low, i64(gc_memory_use()))
+			}
+		}
+		return low
 	}
-	s.drain()
-	gc_collect()
-	after := i64(gc_memory_use())
-	assert after - before < 256 * 1024, 'the live heap grew ${after - before} bytes'
+	before := least(10_000)
+	for k in 0 .. 3200 {
+		round(20_000 + k)
+	}
+	after := least(30_000)
+	assert after - before < 128 * 1024, 'the live heap grew ${after - before} bytes'
 }
 
 @[heap]

@@ -420,10 +420,27 @@ Kept, each comment saying why:
   each file of one group was caught in all five, each blamed on its own file.
   What it saves CI is step 3's to measure.
 - **`-cc tcc` falls back to gcc** when tcc refuses the C, with only a warning.
-- **`service/run_test.v`'s heap test failed once** in the touched tests, by 20 kB of
-  its 256. It failed so in CI on the old V too. The stricter form on branch
-  `bug-fixes`, which allows 128 kB, passes on the new V, so it's the test's noise and
-  not a leak. It comes with that branch.
+- **`service/run_test.v`'s heap test failed twice,** once in the touched tests and once
+  in CI's first run on the new V (Windows' tcc, 274 kB against 262), as it had in CI
+  on the old V. It isn't a leak: read every 25 runs over 12,000, the live heap ends
+  within 40 kB of where it began, on both Vs. The test took one reading at each end,
+  and one can be high. It now has branch `bug-fixes`' form, word for word: the least of
+  sixteen at each end, and 128 kB allowed. That passed three times with four copies
+  running at once, and caught a planted leak of 48 bytes a run.
+
+**CI's first run on the new V** (51804571221) passed but for that test. With step
+1's run before it, on the old V, in minutes:
+
+| Job | Whole job | Compiling, summed | Running, summed |
+|---|---|---|---|
+| Ubuntu tcc | 36.5 → 27.0 | 55 → 16 | 68 → 57 |
+| Ubuntu gcc | 49.0 → 33.4 | 87 → 25 | 36 → 26 |
+| Windows tcc | 47.7 → 27.0 | 71 → 17 | 93 → 60 |
+| Windows gcc | 72.8 → 38.8 | 153 → 39 | 47 → 27 |
+
+Building a folder's tests into one program is what cuts the compiling. The new times
+include building V, 2 minutes. Every job is under criterion 2's 45 minutes, on one run
+of the three it asks for. GitHub's machines vary by up to 1.6 times.
 
 **Planted mistakes:** 37 in the new code (`check_text`'s numbers, the
 writer's escapes, `unquote`'s, a unit's error): 30 caught, 5 after tests were
