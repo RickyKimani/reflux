@@ -442,6 +442,14 @@ Building a folder's tests into one program is what cuts the compiling. The new t
 include building V, 2 minutes. Every job is under criterion 2's 45 minutes, on one run
 of the three it asks for. GitHub's machines vary by up to 1.6 times.
 
+**The second** (51813799820) passed all four test jobs, in 22, 28, 24 and 43.5 minutes,
+and failed a browser test on Windows, "a feed from the palette", as `main` had once
+that morning (run 51744974360). The application was right and the test hurried: a
+flowsheet's first solve opens the results beside the drawing and narrows it, and the
+test measured the canvas just before that and clicked just after, on the results. The
+solve delayed by 130 ms made it happen here, one run in sixteen. The test now waits for
+the solve and its results, and passed nine runs at delays from 110 to 400 ms.
+
 **Planted mistakes:** 37 in the new code (`check_text`'s numbers, the
 writer's escapes, `unquote`'s, a unit's error): 30 caught, 5 after tests were
 added (a bad number after a comma on the same line, a key that begins with a

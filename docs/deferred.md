@@ -78,11 +78,6 @@ Items marked "the owner's" wait for his decision.
   of Lay out on the loop above, and once typing into a decanter's form, just
   opened again, with no Lay out. Not made again in eight more layouts of the
   loop, its heap at 35 MB, so the cause isn't known and may be the machine's.
-- **To watch: a browser test failed once in CI** (2026-12-25, Windows'
-  package job on `8d6f71d`, run 51744974360): "a feed from the palette"
-  (`ui/e2e/app.test.ts`) timed out waiting for nothing to be chosen on the
-  diagram. The run before passed with only `docs/deferred.md` changed. The
-  cause isn't known.
 - **`docs/column-robustness.md` is out of date** (M15 step 2, 2026-12-25). It was
   written in M7, and the sweep now writes four lines differently, on the old V
   and the new alike: three counts of which method solved a case, and one refusal's

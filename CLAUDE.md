@@ -52,7 +52,8 @@ Keep this section current: update it whenever a step is committed.
     37: 30 caught, 5 after tests were added, 2 whose code went. CI's first run
     on it (51804571221): every job under 45 minutes (Ubuntu 27 and 33, Windows
     27 and 39), one failure, `service/run_test.v`'s unsteady heap test, now in
-    `bug-fixes`' form. The owner's
+    `bug-fixes`' form. Its second (51813799820) failed on a browser test's
+    race ("a feed from the palette"), fixed in the test. The owner's
     installed V is still 0.5.2: to update once `m15` merges. Step 3 next.
 - **M14 (the UI) is done,** merged in PR #17 (`3444f36`, 2026-12-24, every
   job passing on its last commit, `a278aa4`), 0.11.0's entry dated the same
