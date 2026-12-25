@@ -24,7 +24,8 @@ Keep this section current: update it whenever a step is committed.
   and merged into `main` (PRs #1 to #8, #10, #11 with #12 for M5b, #14
   for M7, #15 for M10b, #16 for M12 and #17 for M14), with one fix after M6
   (PR #9, below) and CI's 60-minute limit for every job (PR #13), raised to
-  90 after M12 (below). M15 is under way; M11 and M13 come after it.
+  90 after M12 and back to 60 in M15's step 3 (below). M15 is under way; M11
+  and M13 come after it.
 - **M15 is planned and approved** (2026-12-24): `docs/m15-plan.md`, on branch
   `m15` (from `main` at `8d6f71d`), ending in v0.12.0. V upgraded, CI's slow
   jobs, forms for specs, studies and optimisations, the start page of
@@ -53,8 +54,18 @@ Keep this section current: update it whenever a step is committed.
     on it (51804571221): every job under 45 minutes (Ubuntu 27 and 33, Windows
     27 and 39), one failure, `service/run_test.v`'s unsteady heap test, now in
     `bug-fixes`' form. Its second (51813799820) failed on a browser test's
-    race ("a feed from the palette"), fixed in the test. The owner's
-    installed V is still 0.5.2: to update once `m15` merges. Step 3 next.
+    race ("a feed from the palette"), fixed in the test. Its third (51822666445)
+    passed every job, the longest 33 minutes: three runs in a row under 45. The
+    owner's installed V is still 0.5.2: to update once `m15` merges.
+  - **Step 3, CI under its limit, is done and committed** (2026-12-25). D6
+    amended, approved the same day: `eos/flash_test.v` isn't split, since the
+    new V builds a module's test files into one program. V's module cache still
+    slows Linux's builds and doesn't exist on Windows, so every build passes
+    `-nocache`. The jobs' limit is 60 minutes again, a test program's 40 on CI
+    and 90 in `check.vsh` and `affected.vsh`. Bundle B's full tcc check passed
+    on the new V: 218 test files, 56 minutes, `eos`'s program 47 of them. Next:
+    `main` into `m15` (PR #18's command line needs a small fix here), then
+    bundle B's pull request, when the owner asks.
 - **M14 (the UI) is done,** merged in PR #17 (`3444f36`, 2026-12-24, every
   job passing on its last commit, `a278aa4`), 0.11.0's entry dated the same
   day. Below, its record as it was built.
@@ -368,7 +379,7 @@ Keep this section current: update it whenever a step is committed.
 - **CI's Ubuntu tcc job is too slow** (2026-12-15): on PR #16's run it was
   cancelled at the 60-minute limit with no test failing (47 minutes on the
   push run). The owner merged without rerunning it and raised the limit to
-  90 for now; the triage is M15's steps 1 and 3. From the logs: `eos/flash_test.v`
+  90 for now; M15's steps 1 to 3 put it right (22 minutes). From the logs: `eos/flash_test.v`
   runs 20 minutes or more under Ubuntu's tcc (15 Windows' tcc, 3 Ubuntu's
   gcc), its UV flashes on associating mixtures stepping back through TV
   flashes that fail slowly (step 15's start; 553 s before it here), and
@@ -1781,15 +1792,14 @@ REFLUX_EOS_SWEEP=1 v -cc gcc -cflags -O2 -W -stats test -timeout 3600 eos/flash_
   reached. It isn't a full check; CI runs one at every push.
 - **`v test` stops a test program after 300 s** since V 0.5.3, and calls it
   failed. Six of reflux's tests take longer, so `check.vsh` and
-  `affected.vsh` set `VTEST_TIMEOUT` to 3600. By hand, `-timeout 3600`.
+  `affected.vsh` set `VTEST_TIMEOUT` to 5400, and CI 2400. By hand,
+  `-timeout 3600`.
 - **Test builds are the slow part.** `v test` compiles the tests of one
   folder into one program, and runs them file by file if it fails.
-  `check.vsh` runs up to 4 at once, and builds with `-nocache` under
-  gcc, and under tcc on Linux, where V's module cache made each build
-  up to three times slower (and tcc's on Linux seven times as big in
-  memory). A full check takes over an hour on this laptop: run it in the
-  background, and don't edit or regenerate anything it compiles or reads
-  until it finishes.
+  `check.vsh` runs up to 4 at once, and builds with `-nocache`: V's module
+  cache makes Linux's builds slower, and on Windows there is none. A full
+  check takes about an hour on this laptop: run it in the background, and
+  don't edit or regenerate anything it compiles or reads until it finishes.
 - **WSL:** the owner's machine has Ubuntu 26.04.1 under WSL 2 (since
   2026-12-03), the release CI's `ubuntu-latest` runs, gcc 15.2 as CI's, and
   Linux's 8 MB stack: Linux-only failures reproduce there (it overflowed V's

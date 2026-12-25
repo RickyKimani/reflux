@@ -94,18 +94,21 @@ runs them again file by file. A file that sets an environment variable, calls
 grouping off, and so does `-stats`.
 - **Time limit:** since 0.5.3 a test program is stopped after 300 s, grouped or
   not, and reported as failed. `VTEST_TIMEOUT`, or `v test -timeout`, sets
-  another in seconds, and 0 is none. reflux's longest test takes most of an
-  hour under load, so [tools/check.vsh](../tools/check.vsh) sets 3600. Go's
-  limit is ten minutes a package.
+  another in seconds, and 0 is none. A group that's stopped is run again file by
+  file. reflux's longest group takes 47 minutes on the laptop, so
+  [tools/check.vsh](../tools/check.vsh) sets 5400, and CI 2400. Go's limit is
+  ten minutes a package.
 - **Jobs:** a build peaks near 1 GB, so `VJOBS=4` is safe on a 14 GiB machine,
   and check.vsh sets it.
 - **gcc and the module cache:** with gcc, V 0.5.2's module cache made each
   build about three times slower on Windows: 40 s against 12 s with
   `-nocache` for a small test. Most of the time goes on scanning cached
   objects' dependencies, plus replaying a build the cached path gives up on.
-  On Windows, tcc is as fast either way. On Linux the cache slows tcc too:
-  144 s of processor time against 50 s for `flowsheet/units_test.v`, and
-  3.7 GB of memory against 0.5.
+  On Linux it slowed tcc too: 144 s of processor time against 50 s for
+  `flowsheet/units_test.v`, and 3.7 GB of memory against 0.5. V 0.5.3's still
+  costs twice the time on an empty cache there, and a sixth more on a filled
+  one. On Windows it keeps no module cache, for tcc or for MSYS2's gcc:
+  `V3_CACHE_TRACE=1` prints why. So check.vsh passes `-nocache` everywhere.
 
 Together they took the gcc check from about 30 minutes to about 6 (382 s,
 257 s of it the tests), and the tcc check from about 5 minutes to 2.

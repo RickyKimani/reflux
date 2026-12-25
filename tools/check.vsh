@@ -110,20 +110,15 @@ fn count_tests(paths []string) int {
 	return n
 }
 
-// vcc is `v -cc <cc>` followed by args. With gcc, V's module cache
-// makes every build about three times slower: 40 s against 12 s for a small
-// test on Windows, most of it spent scanning cached objects' dependencies
-// and replaying a build that V's cached path gives up on. On Linux it does
-// the same to tcc's: 144 s of processor time against 50 s for
-// flowsheet/units_test.v, and 3.7 GB of memory against 0.5 (M15's step 1).
-// So only Windows' tcc, which is as fast either way, builds with the cache.
+// vcc is `v -cc <cc> -nocache` followed by args. V's module cache makes
+// Linux's builds slower, with gcc and tcc alike: about twice the time on an
+// empty cache, as each CI job starts with, and a sixth more once it's filled,
+// with more memory (M15's step 3, on V 0.5.3). On Windows V has no module
+// cache for either compiler, so the flag changes nothing there.
 // V has no `+` for arrays: `<<` appends one element, or every element of
 // another array, like Go's append(a, b...).
 fn vcc(cc string, args []string) []string {
-	mut cmd := ['v', '-cc', cc]
-	if cc != 'tcc' || user_os() != 'windows' {
-		cmd << '-nocache'
-	}
+	mut cmd := ['v', '-cc', cc, '-nocache']
 	cmd << args
 	return cmd
 }
@@ -162,15 +157,15 @@ exe_prod := join_path(temp_dir(), 'reflux_check_${tag}_prod${ext}')
 
 // `v test` builds the tests of one folder into one program, up to 32 of them,
 // and runs them file by file if it fails. A build peaks near 1 GB, so run 4
-// at a time. It stops a program after 300 s unless told otherwise, and six of
-// reflux's tests take longer alone, eos/flash_test.v up to 51 minutes on a
-// busy laptop: an hour, so that a test that hangs is still named. VJOBS and
-// VTEST_TIMEOUT set by hand win.
+// at a time. It stops a program after 300 s unless told otherwise, and then
+// runs its files one by one. eos's program takes 47 minutes on the laptop, so
+// 90, and a test that hangs is still named. CI sets 40, inside its jobs' 60
+// (ci.yml). VJOBS and VTEST_TIMEOUT set by hand win.
 if getenv('VJOBS') == '' {
 	setenv('VJOBS', '4', true)
 }
 if getenv('VTEST_TIMEOUT') == '' {
-	setenv('VTEST_TIMEOUT', '3600', true)
+	setenv('VTEST_TIMEOUT', '5400', true)
 }
 sources := own_paths(false)
 tests := own_paths(true)

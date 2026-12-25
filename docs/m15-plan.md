@@ -169,7 +169,7 @@ From run 51547361677 (218 test files, four at a time), in seconds:
 | D3 | Order | The cache fix first, on its own, then V. | It's a few lines, and it makes every push after it quicker, the upgrade's most of all. |
 | D4 | Pull requests | Two: steps 1 to 3 (CI and V), then everything else. | If an answer moves later, we know it wasn't V. |
 | D5 | If V moves a number | Stop, find the cause, and bring it to the owner. Goldens are never regenerated to make the upgrade pass. | A silent change is what the goldens are there to catch. |
-| D6 | The long test | `eos/flash_test.v` split into a file for each model, sharing one helper. Same states, same tolerances. | Four short files run side by side; one long one can't. |
+| D6 | The long test | `eos/flash_test.v` stays one file. **Amended before step 3**, approved on 2026-12-25 (it said a file for each model, sharing one helper, with the same states and tolerances). | The split was for running four short files side by side. The new V builds a module's test files into one program and runs them in turn, and every job is under 45 minutes without it. |
 | D7 | Where the forms are | A spec's form opens on the diagram, like a unit's. A study's or an optimisation's is at the top of its own document, above its results. **Amended in step 0** (it said the right pane), approved on 2026-12-24. | A spec belongs to the flowsheet; a study is something you run and read. The right pane has been results only since the owner's review of 2026-12-23. |
 | D8 | Choosing what to vary | A list of the numbers the file gives, grouped by feed and unit, with their present values. Also "Vary this…" on a unit's own field. | Nobody should have to know that a key is spelled `unit.cooler.outlet_T`. |
 | D9 | Writing an expression | Pick a stream or unit, then a property, then a component, and the name is put in for you. Typing still works, with completion. | Most targets are one variable and a number. The language stays there for the rest. |
@@ -450,6 +450,11 @@ test measured the canvas just before that and clicked just after, on the results
 solve delayed by 130 ms made it happen here, one run in sixteen. The test now waits for
 the solve and its results, and passed nine runs at delays from 110 to 400 ms.
 
+**The third** (51822666445) passed every job: the tests in 22, 33, 24 and 33 minutes,
+the application's jobs in 11 or less. So every job has finished within 45 minutes on
+three runs in a row, criterion 2's time, with the same 218 test files and 260 Python
+tests. The longest of the three was Windows' gcc, 43.5 minutes in the second.
+
 **Planted mistakes:** 37 in the new code (`check_text`'s numbers, the
 writer's escapes, `unquote`'s, a unit's error): 30 caught, 5 after tests were
 added (a bad number after a comma on the same line, a key that begins with a
@@ -465,10 +470,61 @@ read 18446744073709551616 as 0; control characters written as escapes.
 still pins it. Once `m15` merges, it needs updating to `c5e0272`; `check.vsh` says
 so when the two differ.
 
-### 3. CI under its limit
-`eos/flash_test.v` split (D6). The cache measured again on the new V, for all
-four jobs. If Windows' gcc job is still over 45 minutes, its tests are shared
+### 3. CI under its limit — done
+The cache measured again on the new V, for all four jobs. If Windows' gcc job is still over 45 minutes, its tests are shared
 between two jobs. The limit back to 60.
+
+**Found before it began** (2026-12-25), so D6 was amended and `eos/flash_test.v` isn't
+split: on the new V the split alone gains nothing.
+`v test` builds up to 32 of a module's internal test files into one program and runs
+them one after another, so four files in `eos` would be one program again
+(`VTEST_LIST_UNITS=FILE v test eos` lists what it would build: `flash_test.v` is already
+with `association_test.v`, `lkp_test.v` and `pcsaft_test.v`). That program runs 18
+minutes under Ubuntu's tcc, the last 6 or more with nothing beside it. Kept apart, the
+four could save the tcc jobs, at 22 to 27 minutes, 5 to 7 at the most (all the work
+shared evenly by four), and the gcc jobs, the longest, less than one. No job is over 45
+minutes, so Windows' gcc needs no sharing.
+
+**The cache on the new V** (2026-12-25). `v test` with V's module cache and with
+`-nocache`, side by side, one build at a time each. First `flowsheet/units_test.v` on
+an empty cache, as a CI job begins, then 13 other test files on the cache it left:
+
+| Build | Empty cache, processor time | Filled cache, processor time | Largest process |
+|---|---|---|---|
+| Linux gcc, with | 106 s | 161 s | 731 MB |
+| Linux gcc, without | 57 s | 138 s | 355 MB |
+| Linux tcc, with | 55 s | 119 s | 730 MB |
+| Linux tcc, without | 28 s | 101 s | 356 MB |
+| Windows gcc, with | 76 s | 235 s | 799 MB |
+| Windows gcc, without | 84 s | 235 s | 799 MB |
+| Windows tcc, with | 126 s | | 903 MB |
+| Windows tcc, without | 124 s | | 903 MB |
+
+- **On Linux the cache still costs time,** about twice as much on an empty cache and a
+  sixth more on a filled one, though far less memory than the old V's 3.7 GB.
+- **On Windows there's no cache.** V keeps one for its own tcc on macOS and Linux alone,
+  and for a gcc in `/usr/bin` or `/bin` alone, which on Windows it never is
+  (`V3_CACHE_TRACE=1` prints the reason). Both runs left nothing in it. The 76 and 84 s
+  are one build after the other, so they're the laptop's own spread. Windows' tcc was
+  timed once, on `quantity`, `expr`, `kinetics/law_test.v` and `flowsheet/units_test.v`.
+- **So `check.vsh` and `affected.vsh` pass `-nocache` to every build,** and the exception
+  for Windows' tcc is gone. No job's builds change by it.
+
+**The limit** is back to 60 minutes for the four test jobs, whose longest run on the
+new V was 43.5. CI also stops a test program after 40 minutes, so that one that hangs is
+named before its job is cancelled; its longest takes 19.
+
+**Bundle B's full tcc check** (D17) passed on 2026-12-25 on the new V: 218 test files,
+fmt, vet, the build and the smoke runs, in 56 minutes.
+- **The `eos` program ran 47 of them,** near the hour that `check.vsh` and
+  `affected.vsh` allowed. V kills a group that passes its limit and runs its files one by
+  one, which would add an hour or more, so both now allow 90 minutes. That was changed
+  after the check, and both scripts compile and list their tests with it.
+- **Splitting that program would save this check** 13 minutes at the most, by the same
+  even sharing (43 against 56). D6 was amended on CI's numbers alone.
+
+No planted mistakes: the step changed flags and limits, no code that a test reads. CI's
+run on the commit is what shows the limits right.
 
 ### 4. What the forms ask
 `reflux/inputs`, `reflux/variables` and `reflux/expression` (D11), documented,

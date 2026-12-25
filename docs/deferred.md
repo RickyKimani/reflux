@@ -11,12 +11,6 @@ Items marked "the owner's" wait for his decision.
 
 ## Toolchain and CI
 
-- **CI's Ubuntu tcc job is too slow** (2026-12-15, after M12): cancelled at
-  60 minutes on PR #16's run, limit raised to 90 for now. `eos/flash_test.v`
-  takes 20 minutes or more there, its UV flashes on associating mixtures
-  stepping back through slow-failing TV flashes; Ubuntu's tcc compiles take
-  3.6 times Windows', V's module cache slowing them (M15's step 1 turns it
-  off). The rest is M15's step 3.
 - **The application's screenshots on Linux** (M14 step 7): `ui/e2e` holds
   its screens to `e2e/screens/` on Windows alone, where they were made;
   Chrome on Linux draws the same fonts with other hinting. Goldens of
@@ -83,6 +77,10 @@ Items marked "the owner's" wait for his decision.
   and the new alike: three counts of which method solved a case, and one refusal's
   words. Every outcome is the same, 872 of 1,200 solved and 48 unexplained. Find
   which change since M7 did it, then write it again (two hours, one thread).
+- **UV flashes on associating mixtures are slow** (M12's step 15): they step
+  back through TV flashes that take long to fail. It's why `eos/flash_test.v`
+  is the longest test, 47 minutes with its folder's others on the laptop. No
+  unit uses UV yet.
 - **`flash.uv` on cold liquids at or below 100 K** fails in its TV flash
   (M4; still carried after M12). No unit uses UV yet: fix it before one
   does.
