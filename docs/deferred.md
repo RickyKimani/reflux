@@ -260,6 +260,10 @@ Items marked "the owner's" wait for his decision.
 - **The router's jog at an inlet** (M14 step 13): a line sometimes steps
   aside a cell just before its inlet where a straight run was free; the
   bend's cost doesn't see it. Cosmetic.
+- **The command line's optional features** (`cmdline/milestones.md`, C6 and
+  C7): shell completion, Markdown or man pages made from the command tree,
+  defaults from the environment, flags every command takes, and progress
+  indicators. None is needed by what the commands do now.
 
 ## Data
 

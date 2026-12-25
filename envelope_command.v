@@ -1,5 +1,6 @@
 module main
 
+import cmdline
 import json2
 import math
 import envelope
@@ -13,17 +14,6 @@ import quantity
 //     reflux envelope FILE [--stream NAME] [--json OUT]
 //     reflux envelope FILE --binary A B --at "300 K" [--json OUT]
 
-const envelope_usage = 'usage:
-  reflux envelope FILE [--stream NAME] [--json OUT]
-      The phase envelope of a stream on the file\'s [model]: its dew and
-      bubble lines through the critical point, the cricondenbar and
-      cricondentherm, and its critical points. The stream is a feed, or any
-      stream of the solved flowsheet by NAME; a file with one feed needs no
-      NAME. --json writes it all.
-  reflux envelope FILE --binary A B --at "300 K" [--json OUT]
-      The binary diagram of two of the file\'s compounds on its [model]: P–x–y
-      at a temperature, T–x–y at a pressure ("1 atm"), with its azeotropes.'
-
 struct EnvelopeOptions {
 mut:
 	file   string
@@ -35,87 +25,62 @@ mut:
 	stop envelope.Stops = envelope.Unstopped{}
 }
 
-fn envelope_options(args []string) !EnvelopeOptions {
-	mut o := EnvelopeOptions{}
-	mut i := 0
-	for i < args.len {
-		arg := args[i]
-		i++
-		match arg {
-			'--stream', '--json', '--at' {
-				value := args[i] or { return error('${arg} needs a value') }
-				i++
-				match arg {
-					'--stream' { o.stream = value }
-					'--json' { o.json = value }
-					else { o.at = value }
-				}
-			}
-			'--binary' {
-				if i + 1 >= args.len {
-					return error('--binary needs two compounds')
-				}
-				o.binary = [args[i], args[i + 1]]
-				i += 2
-			}
-			else {
-				if arg.starts_with('-') {
-					return error('no option ${arg}${did_you_mean(arg, ['--stream', '--json', '--binary',
-						'--at'])}')
-				}
-				if o.file != '' {
-					return error('one file at a time, not ${o.file} and ${arg}')
-				}
-				o.file = arg
-			}
+// envelope_options is what `reflux envelope` is asked for: a stream's
+// envelope, or with --binary and --at two compounds' diagram.
+fn envelope_options(inv cmdline.Invocation) !EnvelopeOptions {
+	files := options(inv)!
+	for flag in ['stream', 'at'] {
+		if flag in inv.values && inv.value(flag) == '' {
+			return inv.refuse('--${flag} needs a value')
 		}
 	}
-	if o.file == '' {
-		return error('no file')
+	o := EnvelopeOptions{
+		file:   files.file
+		json:   files.json
+		stream: inv.value('stream')
+		binary: inv.values['binary']
+		at:     inv.value('at')
 	}
 	if o.binary.len > 0 {
 		if o.at == '' {
-			return error('--binary needs --at, a temperature ("300 K") or a pressure ("1 atm")')
+			return inv.refuse('--binary needs --at, a temperature ("300 K") or a pressure ("1 atm")')
 		}
 		if o.stream != '' {
-			return error("--stream is an envelope's, and --binary draws two compounds' diagram")
+			return inv.refuse("--stream is an envelope's, and --binary draws two compounds' diagram")
 		}
 	} else if o.at != '' {
-		return error("--at is --binary's")
+		return inv.refuse("--at is --binary's")
 	}
 	return o
 }
 
-fn envelope_command(args []string, mut c Console) int {
-	if args.len > 0 && args[0] in ['help', '--help', '-h'] {
-		c.say(envelope_usage)
-		return 0
-	}
-	o := envelope_options(args) or {
-		c.complain('reflux envelope: ${err.msg()}\n\n${envelope_usage}')
-		return 2
-	}
+fn envelope_command(inv cmdline.Invocation, mut c Console) !int {
+	o := envelope_options(inv)!
 	loaded := flowsheet.load(o.file, makers: unit_makers()) or {
 		e := flowsheet.load_failure(err).error or { flowsheet.ErrorReport{} }
-		c.complain('reflux: ${located(o.file, e)}')
+		c.fail('reflux', located(o.file, e))
 		return 1
 	}
-	text, json := if o.binary.len > 0 {
-		binary_diagram(loaded, o) or {
-			c.complain('reflux envelope: ${err.msg()}')
-			return if err is UsageError { 2 } else { 1 }
+	text, json := drawn(loaded, o) or {
+		if err is UsageError {
+			return inv.refuse(err.msg())
 		}
-	} else {
-		stream_envelope(loaded, o) or {
-			c.complain('reflux envelope: ${err.msg()}')
-			return if err is UsageError { 2 } else { 1 }
-		}
+		c.fail(inv.name, err.msg())
+		return 1
 	}
 	c.say(text)
 	if o.json != '' && !write(o.json, json, mut c) {
 		return 1
 	}
 	return 0
+}
+
+// drawn is what was asked for, as text and JSON.
+fn drawn(loaded flowsheet.Loaded, o EnvelopeOptions) !(string, string) {
+	if o.binary.len > 0 {
+		return binary_diagram(loaded, o)
+	}
+	return stream_envelope(loaded, o)
 }
 
 // UsageError is a command's mistake, exit status 2, not the model's.

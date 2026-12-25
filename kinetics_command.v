@@ -4,95 +4,41 @@
 //     reflux kinetics explain FILE [T P NAME=y ...] [--json FILE]
 module main
 
+import cmdline
 import equilibrium
 import flowsheet
 import json2
 import kinetics
 import math
-import os
 import quantity
 
-const kinetics_usage = "usage:
-  reflux kinetics check FILE [T P NAME=y ...] [--json FILE]
-      Read a file's reactions (docs/flowsheet-format.md), which refuses an
-      equation that does not balance or a rate in the wrong units, and print
-      what every other check finds. Given a state, a fitted K is judged at its
-      T, each typed constant says how far it moves the rates there, and each
-      reversible rate is held to zero at the equilibrium the reactions reach
-      from it, in the ideal gas, and to running towards it at the state.
-      --json writes the findings as JSON (docs/report-format.md).
-  reflux kinetics explain FILE [T P NAME=y ...] [--json FILE]
-      Print each rate as reflux read it, and given a state its factor table
-      there. --json writes them as JSON (docs/report-format.md).
-
-A state is a temperature and a pressure with their units, then each
-species' mole fraction by name, formula or CAS number, summing to 1:
-  reflux kinetics explain plant.toml '900 K' '15 bar' CH4=0.2 H2O=0.45 H2=0.2 CO=0.1 CO2=0.05
-
-The exit status is 0 when the file was read, 1 when it was not or the state
-is wrong, and 2 when the command is wrong."
-
-// kinetics_command runs a kinetics subcommand, and returns its exit status.
-fn kinetics_command(args []string, mut c Console) int {
-	sub := args[0] or { '' }
-	if sub in ['help', '--help', '-h'] {
-		c.say(kinetics_usage)
-		return 0
+// kinetics_command runs `reflux kinetics check` or `explain`, and returns its
+// exit status.
+fn kinetics_command(inv cmdline.Invocation, mut c Console) !int {
+	o := options(inv)!
+	given := inv.arguments[1..]
+	if given.len in [1, 2] {
+		return inv.refuse('a state is T, P and the mole fractions')
 	}
-	if sub !in ['check', 'explain'] {
-		what := if sub == '' {
-			'it needs check or explain'
-		} else {
-			'no kinetics command ${sub}${did_you_mean(sub, ['check', 'explain'])}'
-		}
-		c.complain('reflux kinetics: ${what}\n\n${kinetics_usage}')
-		return 2
-	}
-	mut rest := []string{}
-	mut json_path := ''
-	for i := 1; i < args.len; i++ {
-		a := args[i]
-		if a == '--json' || a.starts_with('--json=') {
-			json_path = if a == '--json' { args[i + 1] or { '' } } else { a.all_after('=') }
-			if json_path == '' || json_path.starts_with('-') {
-				c.complain('reflux kinetics ${sub}: --json needs a file\n\n${kinetics_usage}')
-				return 2
-			}
-			if a == '--json' {
-				i++
-			}
-			continue
-		}
-		rest << a
-	}
-	if rest.len == 0 || rest[0].starts_with('-') {
-		c.complain('reflux kinetics ${sub}: it needs a file\n\n${kinetics_usage}')
-		return 2
-	}
-	file := rest[0]
-	if rest.len in [2, 3] {
-		c.complain('reflux kinetics ${sub}: a state is T, P and the mole fractions\n\n${kinetics_usage}')
-		return 2
-	}
-	loaded := flowsheet.load_kinetics(file) or {
-		c.complain(kinetics_failure(file, err))
+	loaded := flowsheet.load_kinetics(o.file) or {
+		c.fail('reflux', kinetics_failure(o.file, err))
 		return 1
 	}
 	k := loaded.kinetics
 	mut state := ?kinetics.State(none)
-	if rest.len > 1 {
-		state = read_state(k, rest[1..]) or {
-			c.complain('reflux kinetics ${sub}: ${err.msg()}')
+	if given.len > 0 {
+		state = read_state(k, given) or {
+			c.fail(inv.name, err.msg())
 			return 1
 		}
 	}
-	if sub == 'check' {
+	if inv.command.last() == 'check' {
 		mut findings := k.check(state)
 		if s := state {
 			findings << equilibrium.check(&k, none, s)
 		}
 		rated := '${k.rates.len} rate${if k.rates.len == 1 { '' } else { 's' }}'
-		c.say('${file}: ${k.reactions.len} reaction${if k.reactions.len == 1 { '' } else { 's' }}, ${rated}, ${findings.len} finding${if findings.len == 1 {
+		c.say('${o.file}: ${k.reactions.len} reaction${if k.reactions.len == 1 { '' } else { 's' }}, ${rated}, ${findings.len} finding${if findings.len == 1 {
 			''
 		} else {
 			's'
@@ -100,28 +46,22 @@ fn kinetics_command(args []string, mut c Console) int {
 		for f in findings {
 			c.say(f.str())
 		}
-		if json_path != '' {
-			os.write_file(json_path, kinetics_json(file, k, findings)) or {
-				c.complain('reflux kinetics check: ${err.msg()}')
-				return 1
-			}
+		if o.json != '' && !write(o.json, kinetics_json(o.file, k, findings), mut c) {
+			return 1
 		}
 		return 0
 	}
 	explained := if s := state {
 		k.explain(s) or {
-			c.complain('reflux kinetics explain: ${err.msg()}')
+			c.fail(inv.name, err.msg())
 			return 1
 		}
 	} else {
 		k.read()
 	}
 	c.say(explained.map(it.str()).join('\n\n'))
-	if json_path != '' {
-		os.write_file(json_path, rates_json(file, k, state, explained)) or {
-			c.complain('reflux kinetics explain: ${err.msg()}')
-			return 1
-		}
+	if o.json != '' && !write(o.json, rates_json(o.file, k, state, explained), mut c) {
+		return 1
 	}
 	return 0
 }

@@ -336,6 +336,23 @@ Keep this section current: update it whenever a step is committed.
       tests `cargo test -p reflux-disk`. Found: `ReplaceFileW` leaves
       moments with no file under the name. And a list that opened
       under a still mouse took its row for the choice (`lib/pointer.ts`).
+- **The command line's framework is done** (2026-12-25, branch `cli`, `main`
+  at v0.11.0 merged into it): `cmdline`, C0 to C7 of
+  `cmdline/milestones.md`, which has each one's status.
+  - Every command is in `commands.v`'s tree, parsed by `cmdline.parse`, and
+    run by its function in `handlers`, which takes the `Invocation`; the
+    hand-written parsers are gone. `run()` alone decides statuses:
+    the command's own, 2 for a `ParseError` (`inv.refuse` makes one), 1 for
+    any other error.
+  - Found, in v0.11.0: `reflux kinetics check F --json F` and `envelope`
+    wrote their report over their input; `envelope F --json --stream`
+    wrote a file called `--stream`. Both refused now.
+  - `tools/executable.vsh` holds each reflux that `check.vsh` and
+    `affected.vsh` build to its exit statuses, streams and colours.
+  - What the next minor release's CHANGELOG entry must say is at the end of
+    `cmdline/milestones.md` (the entry waits for its version).
+  - Planted mistakes 94: 75 caught, 18 after tests were added, 1 whose code
+    went.
 - **CI's Ubuntu tcc job is too slow** (2026-12-15): on PR #16's run it was
   cancelled at the 60-minute limit with no test failing (47 minutes on the
   push run). The owner merged without rerunning it and raised the limit to
@@ -1741,8 +1758,9 @@ REFLUX_EOS_SWEEP=1 v -cc gcc -cflags -O2 -W -stats test eos/flash_test.v   # M12
   the tree's own top-level paths (never `.claude/`, whose worktrees are
   whole copies of reflux: M12's step 0), then builds reflux and runs
   `reflux demo`, solves the reference flowsheet with both reports, and
-  checks that a missing file exits 1. With gcc it does the same with a
-  `-prod` build. `--list` prints the paths and stops.
+  checks that a missing file exits 1, and runs `tools/executable.vsh` on it.
+  With gcc it does the same with a `-prod` build. `--list` prints the paths
+  and stops.
 - **`affected.vsh`** (M12's D17) runs only what a change can reach: the
   files changed since BASE's merge base (committed or not, untracked too),
   every module whose code imports one by a chain (the `affected` module
@@ -2028,7 +2046,8 @@ The modules depend in one direction: `numeric` ← `tdep` ← `thermo` ←
 (compound units, exact rational exponents of kg, m, s, K, mol, A), depends
 on nothing, and so do `release`, the release gate's logic, `chem`
 (M9), the elements, formulas and SMILES strings, and `affected` (M12),
-what a change can reach by the imports, for `tools/affected.vsh`. `quantity` also holds
+what a change can reach by the imports, for `tools/affected.vsh`, and
+`cmdline`, the command line's framework, which `main` alone uses. `quantity` also holds
 reflux's one R, `quantity.molar_gas_constant`, which `thermo`, `activity`,
 `kinetics`, `expr` and `fit` take as theirs. `expr` (M9), the
 expression language, uses `quantity`, and has M8's dotted names for a
@@ -2195,6 +2214,17 @@ over the rest, built into a shared library for the Python package in
     struct, and its stream table rounds by `math.round`, never printf.
     `main.v` is the command line over it, tested in process by
     `main_test.v`.
+- **`cmdline`** is the command line's framework, and knows nothing of
+  reflux: a `Command` tree as data, `parse` against it, help rendered from
+  it, dispatch to a `Handler`, and `Diagnostic`s. It prints nothing and never
+  exits.
+  - `commands.v` has reflux's tree and each command's function. A new
+    command is an entry in each; `main_test.v` holds the two to each other,
+    and each usage line to its command's options.
+  - A command line the tree can't refuse, two options that exclude each
+    other for one, is the command's to refuse, by `inv.refuse(message)`.
+  - Colour is `Style`'s, from what the stream can show (`terminal.v`): help
+    and errors alone have any, never a table or a report.
 - **`capi`** is M10a's, in progress: the functions `capi/reflux.h` declares,
   and nothing else is exported. Each returns 0 or a negative code with its
   reason in the caller's buffer, takes `i32`, `i64`, `f64` and pointers only,

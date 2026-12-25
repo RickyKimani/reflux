@@ -145,6 +145,8 @@ v.mod               module manifest (Go's go.mod), with reflux's version
 CHANGELOG.md        every release, what a version promises, how to make one
 main.v              the command line: reflux solve, study, optimize, fit,
                     kinetics, water, envelope, serve, demo, version, help
+commands.v          the command tree, which is parsed against and rendered as
+                    help, and each command's function
 kinetics_command.v  reflux kinetics check and explain
 water_command.v     reflux water (M5a): a state from two of T, P, h, s, x and
                     rho, by IAPWS-95 or IF97, and the ice that bounds it
@@ -554,6 +556,9 @@ benchmarks/         the benchmark harness: reflux, thermo and DWSIM timed on
                     (docs/benchmarks.md)
 release/            what must hold before a version is tagged, for
                     tools/release.vsh
+cmdline/            the command-line framework (cmdline/milestones.md): the
+                    command tree, its parser and dispatch, and help and
+                    diagnostics in reflux's colours, plain in a pipe or a file
 affected/           what a change can reach by its imports, for
                     tools/affected.vsh (M12 step 0)
 service/            reflux serve (M14): the application's engine, JSON-RPC 2.0

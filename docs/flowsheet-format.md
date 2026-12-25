@@ -750,8 +750,8 @@ reaction on it shares.
 ### `reflux kinetics check` and `explain`
 
 ```
-reflux kinetics check FILE [T P NAME=y ...]
-reflux kinetics explain FILE T P NAME=y ...
+reflux kinetics check FILE [T P NAME=y ...] [--json OUT]
+reflux kinetics explain FILE [T P NAME=y ...] [--json OUT]
 ```
 
 `check` reads the file, which refuses what's wrong (an equation that
