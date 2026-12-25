@@ -509,6 +509,7 @@
   }
   .segmented {
     display: inline-flex;
+    flex-wrap: wrap;
     border: var(--line) solid var(--rule-strong);
     border-radius: var(--radius);
     margin-bottom: var(--s3);

@@ -251,7 +251,13 @@ export class DiagramState {
   }
 
   /** A unit or a feed or product renamed everywhere it's used. */
-  async rename(id: string, to: string): Promise<boolean> {
+  rename(id: string, to: string): Promise<boolean> {
+    const done = this.renamed(id, to);
+    // A solve that leaves the name's field waits for it.
+    this.app.onItsWay(this.uri, done);
+    return done;
+  }
+  private async renamed(id: string, to: string): Promise<boolean> {
     const [kind, ...rest] = id.split(':');
     const from = rest.join(':');
     if (!to || to === from || !(await this.settled())) return false;

@@ -276,7 +276,7 @@ Optional, as is each key.
 
 | Key | |
 |---|---|
-| `method` | `"wegstein"` by default, `"direct"` or `"broyden"`. |
+| `method` | `"wegstein"` by default, `"direct"` or `"broyden"`. A loop too slow for Wegstein goes on by Broyden, halfway through its passes, if it's allowed 40 or more. |
 | `tol` | `1e-9` by default: how far a tear variable may move in a pass, as a fraction of its scale. |
 | `max_iterations` | 100 by default. |
 | `tears` | A list of streams to tear, whatever the search would choose. Others are added if the loops need them. |

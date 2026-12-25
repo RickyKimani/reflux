@@ -78,13 +78,6 @@
   aria-label={label}
   aria-invalid={invalid}
   onchange={(e) => commit(e.currentTarget)}
-  onkeydown={(e) => {
-    // Esc puts back what the file has; on a field not changed it closes the form.
-    if (e.key === 'Escape' && e.currentTarget.value !== v.text) {
-      e.currentTarget.value = v.text;
-      e.stopPropagation();
-    }
-  }}
 />
 {#if own.length && !whole}
   <select value={shownUnit} aria-label="{label}'s unit" onchange={(e) => choose(e.currentTarget.value)}>
@@ -104,7 +97,9 @@
     font-family: var(--font-ui);
   }
   select {
-    width: calc(var(--field) / 2 + var(--s1));
+    /* As wide as the unit it shows, at least: "kmol/h" cut short read as another. */
+    field-sizing: content;
+    min-width: calc(var(--field) / 2 + var(--s1));
     flex: none;
   }
   [aria-invalid='true'] {

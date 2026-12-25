@@ -5,7 +5,9 @@
   // file takes them, each number typed by the user in a unit of the
   // session's choices, the set's own first. Add feed writes [feed.NAME],
   // Apply what has changed of it, as one edit, undone as one; a refusal
-  // stays here with why. Esc or Cancel puts it back.
+  // stays here with why. Its cross keeps what's typed, as a unit's does (the
+  // owner, 2026-12-25): what can't be kept stays here to be put right. Cancel
+  // drops it, and so does Esc, which says so before a second one closes it.
   import { tick, untrack } from 'svelte';
   import type { App } from '../app.svelte';
   import { componentNames, tableAt, type Table } from '../lib/basis';
@@ -15,6 +17,7 @@
     byFlows,
     feedEntry,
     feedProblems,
+    feedTyped,
     fractionSum,
     hasProblems,
     keysOfState,
@@ -25,6 +28,7 @@
   } from '../lib/feed';
   import Icon from './Icon.svelte';
   import { displayUnit } from '../lib/format';
+  import { isFieldsKey } from '../lib/keys';
   import { setNamed, type Quantity } from '../lib/units';
 
   let {
@@ -83,6 +87,9 @@
   let entry = $state<FeedEntry>(blankFeed(name, setNamed(app.settings.units, app.settings.unitSets).units));
   /** A feed of the file as it is, which what's changed is measured from; read before its form shows. */
   let was = $state.raw<Table | null>(null);
+  /** The form as it opened: what Esc puts back, and what's typed is told from. */
+  // svelte-ignore state_referenced_locally
+  let opened = $state.snapshot(entry);
   // svelte-ignore state_referenced_locally
   let ready = $state(!has);
   $effect(() => {
@@ -95,7 +102,8 @@
         const t = tableAt(r.values ?? undefined, 'feed', name);
         if (!t || JSON.stringify(t) === JSON.stringify(was)) return;
         was = t;
-        entry = feedEntry(name, t, set);
+        opened = feedEntry(name, t, set);
+        entry = opened;
         ready = true;
       })
       .catch(() => {});
@@ -119,7 +127,7 @@
       .result.then((r) => {
         names = componentNames(r.values);
         if (!has && names.length === 1 && names[0] !== undefined && !entry.fractions[names[0]])
-          entry.fractions[names[0]] = '1';
+          opened.fractions[names[0]] = entry.fractions[names[0]] = '1';
       })
       .catch(() => {});
   });
@@ -130,21 +138,50 @@
   const shown = $derived<FeedProblems>(tried ? problems : {});
   const sum = $derived(fractionSum(entry, names));
   let why = $state('');
+  /** What came of Esc or the cross, until something else is typed. */
+  let said = $state('');
   let busy = $state(false);
   let form: HTMLFormElement | undefined = $state();
+  let dialog: HTMLDivElement | undefined = $state();
+  const typed = () => feedTyped(entry, opened, names);
 
-  async function submit(e: SubmitEvent) {
-    e.preventDefault();
+  async function send(): Promise<boolean> {
     tried = true;
     why = '';
     if (hasProblems(problems)) {
       await tick();
       form?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-      return;
+      return false;
     }
     busy = true;
     why = (await onsubmit(entry, names, was)) ?? '';
     busy = false;
+    return why === '';
+  }
+  // A solve or a save with something typed here applies it first.
+  $effect(() => {
+    if (!has) return;
+    const mine = { uri, apply: async () => !typed() || (await send()) };
+    app.feedForm = mine;
+    return () => {
+      if (app.feedForm === mine) app.feedForm = null;
+    };
+  });
+
+  async function close() {
+    if (!typed()) oncancel();
+    else if (!busy && !(await send()) && !why)
+      said = `Put this right to keep it, or press Cancel to ${has ? 'leave the feed as it was' : 'leave the feed out'}.`;
+  }
+  function putBack() {
+    entry = opened;
+    tried = false;
+    why = '';
+    said = "What you typed wasn't kept: Esc puts back what was there.";
+    // The field the keys were in may have gone with another way to give the state.
+    void tick().then(() => {
+      if (!dialog?.contains(document.activeElement)) dialog?.focus();
+    });
   }
 
   function first(node: HTMLInputElement, i: number) {
@@ -169,12 +206,14 @@
     held = { x: e.clientX, y: e.clientY };
   }
 
-  // The diagram's keys and pointer stay out of the form.
+  // The diagram's keys and pointer stay out of the form; the application's
+  // (F5, Ctrl+S, …) go on, as they do from a unit's.
   function keys(e: KeyboardEvent) {
-    e.stopPropagation();
+    if (isFieldsKey(e)) e.stopPropagation();
     if (e.key === 'Escape') {
       e.preventDefault();
-      oncancel();
+      if (typed()) putBack();
+      else oncancel();
     }
   }
 </script>
@@ -188,9 +227,11 @@
     style:left="{x}px"
     style:top="{y}px"
     style:max-height="{room}px"
+    bind:this={dialog}
     bind:offsetWidth={w}
     bind:offsetHeight={h}
     onkeydown={keys}
+    oninput={() => (said = '')}
     onpointerdown={(e) => e.stopPropagation()}
     onpointerup={(e) => e.stopPropagation()}
     onwheel={(e) => e.stopPropagation()}
@@ -205,11 +246,17 @@
     >
       <b>{has ? name : 'New feed'}</b>
       <span class="secondary">{has ? 'Feed' : joins ? `to ${joins}` : ''}</span>
-      <button type="button" class="icon" title="Close (Esc)" onclick={oncancel}>
+      <button type="button" class="icon" title="Close, keeping what you've typed" onclick={() => void close()}>
         <Icon name="close" label="Close" />
       </button>
     </div>
-    <form bind:this={form} onsubmit={submit}>
+    <form
+      bind:this={form}
+      onsubmit={(e) => {
+        e.preventDefault();
+        void send();
+      }}
+    >
       <div class="grid">
         <label for="feed-name">Name</label>
         <input
@@ -322,6 +369,7 @@
         {#if shown.fractions}<span class="problem">{shown.fractions}</span>{/if}
       </div>
       {#if why}<p class="why" role="alert">{why}</p>{/if}
+      {#if said}<p class="said" role="status">{said}</p>{/if}
       <div class="actions">
         <button type="button" class="push" onclick={oncancel}>Cancel</button>
         <button type="submit" class="push default" disabled={busy || !names.length}>
@@ -416,10 +464,16 @@
   .sum.off {
     color: var(--warn);
   }
-  .why {
+  .why,
+  .said {
     margin: var(--s2) 0 0;
-    color: var(--error);
     user-select: text;
+  }
+  .why {
+    color: var(--error);
+  }
+  .said {
+    color: var(--text-2);
   }
   .actions {
     display: flex;

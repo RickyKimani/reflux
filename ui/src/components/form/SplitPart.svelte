@@ -10,26 +10,41 @@
   let { edit, need }: { edit: UnitEdit; need: boolean } = $props();
   const uid = $props.id();
 
-  const outs = $derived(edit.unit?.ports.filter((p) => p.dir === 'out') ?? []);
-  const byFlow = $derived(edit.table?.flows !== undefined);
-  const list = $derived(Array.isArray(edit.table?.fractions) ? edit.table.fractions : []);
-  const flows = $derived<Table>(tableAt(edit.table ?? undefined, 'flows') ?? {});
-  const of = $derived(Object.keys(flows)[0] ?? '');
-  const named = $derived(outs.map((p) => p.stream).filter((s) => s !== ''));
+  // As the file has them now, for a change to be built on when its turn comes.
+  const outsNow = () => edit.unit?.ports.filter((p) => p.dir === 'out') ?? [];
+  const isByFlow = () => edit.table?.flows !== undefined;
+  const listNow = (): Value[] => (Array.isArray(edit.table?.fractions) ? edit.table.fractions : []);
+  const flowsNow = (): Table => tableAt(edit.table ?? undefined, 'flows') ?? {};
+  const ofNow = () => Object.keys(flowsNow())[0] ?? '';
+  const namedNow = () =>
+    outsNow()
+      .map((p) => p.stream)
+      .filter((s) => s !== '');
+
+  const outs = $derived(outsNow());
+  const byFlow = $derived(isByFlow());
+  const list = $derived(listNow());
+  const flows = $derived(flowsNow());
+  const of = $derived(ofNow());
+  const named = $derived(namedNow());
   const sum = $derived(list.map((x) => (text(x) === '' ? 0 : Number(text(x)))).reduce((a, b) => a + b, 0));
 
   const set = (key: string, value: Value) => ({ op: 'set', key: ['unit', edit.name, key], value });
-  function way(flow: boolean) {
-    if (flow === byFlow) return;
-    void edit.run('split', () =>
-      flow
-        ? [...(list.length ? [set('fractions', null)] : []), set('flows', { [named[0] ?? '']: '' })]
-        : [set('flows', null)],
+  function way(box: HTMLSelectElement) {
+    const flow = box.value === 'flow';
+    void edit.run(
+      'split',
+      () => {
+        if (flow === isByFlow()) return [];
+        if (!flow) return [set('flows', null)];
+        return [...(listNow().length ? [set('fractions', null)] : []), set('flows', { [namedNow()[0] ?? '']: '' })];
+      },
+      () => (box.value = isByFlow() ? 'flow' : 'fractions'),
     );
   }
   function fraction(i: number, v: Value) {
     void edit.run(`split.${i}`, () => {
-      const next = splitRest(outs.length, list, i, v);
+      const next = splitRest(outsNow().length, listNow(), i, v);
       return [set('fractions', next.every((x) => x === '') ? null : next)];
     });
   }
@@ -37,12 +52,7 @@
 
 {#if outs.length === 2}
   <FormRow {edit} at="split" label="Given by" id={uid}>
-    <select
-      id={uid}
-      class="wide"
-      value={byFlow ? 'flow' : 'fractions'}
-      onchange={(e) => way(e.currentTarget.value === 'flow')}
-    >
+    <select id={uid} class="wide" value={byFlow ? 'flow' : 'fractions'} onchange={(e) => way(e.currentTarget)}>
       <option value="fractions">Each outlet's fraction</option>
       <option value="flow" disabled={!named.length}>
         {named.length ? "One outlet's flow" : "One outlet's flow: name an outlet's stream first"}
@@ -57,8 +67,13 @@
         value={of}
         aria-label="The outlet whose flow is given"
         onchange={(e) => {
-          const to = e.currentTarget.value;
-          void edit.run('flow', () => [set('flows', { [to]: flows[of] ?? '' })]);
+          const box = e.currentTarget;
+          const to = box.value;
+          void edit.run(
+            'flow',
+            () => [set('flows', { [to]: flowsNow()[ofNow()] ?? '' })],
+            () => (box.value = ofNow()),
+          );
         }}
       >
         {#each [...new Set([...(of ? [of] : []), ...named])] as s (s)}<option value={s}>{s}</option>{/each}
@@ -70,7 +85,7 @@
       measure="molar_flow"
       label="{of}'s flow"
       invalid={edit.refused?.at === 'flow'}
-      write={(v) => void edit.run('flow', () => [set('flows', { [of]: v ?? '' })])}
+      write={(v) => void edit.run('flow', () => [set('flows', { [ofNow()]: v ?? '' })])}
     />
   </FormRow>
   <p class="secondary">The other outlet takes the rest.</p>

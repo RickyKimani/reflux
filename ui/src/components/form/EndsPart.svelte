@@ -37,9 +37,12 @@
       id="{uid}-{e.key}"
       value={now}
       onchange={(ev) => {
-        const to = ev.currentTarget.value;
-        void edit.run(e.key, () =>
-          edit.sheet && edit.unit ? endOps(edit.sheet, edit.unit, edit.table, e.key, to) : [],
+        const list = ev.currentTarget;
+        const to = list.value;
+        void edit.run(
+          e.key,
+          () => (edit.sheet && edit.unit ? endOps(edit.sheet, edit.unit, edit.table, e.key, to) : []),
+          () => (list.value = text(edit.table?.[e.key])),
         );
       }}
     >

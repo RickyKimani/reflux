@@ -64,6 +64,17 @@ export function webViewTakes(shortcut: string): boolean {
   );
 }
 
+/**
+ * Whether a key pressed in a form on the diagram stays in it: all but the
+ * application's own (Ctrl+Z, F5, …), so the diagram's (Delete, the arrows,
+ * [ and ]) never act on the block under it. Ctrl+A and the arrows are the
+ * field's, Esc the form's.
+ */
+export function isFieldsKey(e: KeyLike): boolean {
+  if (!e.ctrlKey && !e.metaKey && !e.altKey) return !/^F\d+$/.test(e.key);
+  return e.key === 'Escape' || e.key.toLowerCase() === 'a' || e.key.startsWith('Arrow');
+}
+
 /** Whether a shortcut is one a text field types or edits with itself. */
 export function belongsToText(shortcut: string): boolean {
   if (/^(Shift\+)?.$/.test(shortcut)) return true;

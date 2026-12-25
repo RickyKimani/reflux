@@ -204,7 +204,14 @@ pub fn (mut s Server) search(query string) ![]Compound {
 		ranked[rank] << c
 	}
 	mut out := []Compound{}
-	for r in ranked {
+	for mut r in ranked {
+		// The nearest first, the least besides what was typed: n-butane for butane.
+		r.sort_with_compare(fn (a &Compound, b &Compound) int {
+			if a.name.len != b.name.len {
+				return a.name.len - b.name.len
+			}
+			return compare_strings(a.name, b.name)
+		})
 		for c in r {
 			if out.len < most_found {
 				out << c

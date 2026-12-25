@@ -26,6 +26,42 @@ Keep this section current: update it whenever a step is committed.
   (PR #9, below) and CI's 60-minute limit for every job (PR #13), raised to
   90 after M12 (below). By the roadmap, M11 or M13 is next, the owner's to
   choose.
+- **Bugs from the worked examples** (2026-12-25, the owner's "fix/triage
+  bugs"; branch `bug-fixes`, from `main` at `8d6f71d`): eleven of
+  `docs/deferred.md`'s, found writing sixteen lessons in `reflux-extras`.
+  - V: the whole's balance allowed row by row what the tears leave open (an
+    element's row Σ|cᵢ|·gapᵢ: an ammonia loop's converged answers were
+    refused); a Wegstein too slow for its passes hands them to Broyden
+    halfway, if it has 40 or more (M4's D7 amended, approved on
+    2026-12-25); a product joined to an inlet loses its `at`
+    (`service/edit.v`, `free_ends`); the compound search's nearest name first;
+    `quantity.ratio` refuses min_i64; `run_test.v`'s heap test reads the
+    least of sixteen.
+  - UI: F5, Ctrl+S and closing a form or file write what's typed first; a
+    form's changes are read as they're made (`UnitEdit`: a closed form's
+    deriveds are frozen), so none is lost however fast; a refused choice goes
+    back; a line joins ring to ring; units and model families shown whole; a
+    failed search asked again.
+  - Found besides: a column's specification changed twice at once lost the
+    second change (`columnform.ts`: a draft now remembers all it replaces);
+    F5, or a study's Ctrl+F5, pressed during one of Auto-solve's solves was
+    dropped with what was typed (`App.clear`: it waits, or takes that solve
+    as its own), and Auto-solve solved a text F5 had just solved again; a
+    splitter of three outlets can't have one fraction changed (deferred.md).
+  - Planted mistakes: V 23, 16 caught, 5 after tests were added, 1 whose
+    code went, 1 explained; UI 42, 34 caught, 7 after tests, 1 whose code
+    went; Stryker 152, 147 caught, 1 after a test, 4 explained.
+  - Then the owner's answers of 2026-12-25: Esc in a unit's field puts back
+    what was there, as it did, and says so; a feed's form closed by its ×
+    keeps what's typed, or stays open to be put right (`feedTyped` tells it
+    from the form as it opened, not from what it would write: a file's
+    `"50 %"` was a change nobody made). Planted 21 more, 15 caught, 3 after
+    tests, 3 whose code went; Stryker 33, 27 caught, 1 after a test, 5
+    explained.
+  - The full tcc check passed (218 test files, 69 minutes), as did
+    `tools/python.vsh test` (260), Vitest (952) and the browser tests (52);
+    no golden moved. No CHANGELOG entry yet: its version is the owner's to
+    choose.
 - **M14 (the UI) is done,** merged in PR #17 (`3444f36`, 2026-12-24, every
   job passing on its last commit, `a278aa4`), 0.11.0's entry dated the same
   day. Below, its record as it was built.

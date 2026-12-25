@@ -9,8 +9,25 @@
   import Mark from '../Mark.svelte';
   let { edit, need }: { edit: UnitEdit; need: boolean } = $props();
   const uid = $props.id();
-  const all = $derived(reactionsOf(edit.values).reactions);
-  const set = $derived(reactorSets(edit.values).find((s) => s.unit === edit.name) ?? null);
+  const allNow = () => reactionsOf(edit.values).reactions;
+  const setNow = () => reactorSets(edit.values).find((s) => s.unit === edit.name) ?? null;
+  const all = $derived(allNow());
+  const set = $derived(setNow());
+  const toggle = (name: string, box: HTMLInputElement) =>
+    void edit.run(
+      'reactions',
+      () => {
+        const now = setNow();
+        return now
+          ? toggleReaction(
+              now,
+              name,
+              allNow().map((x) => x.name),
+            )
+          : [];
+      },
+      () => (box.checked = setNow()?.runs.has(name) ?? false),
+    );
 </script>
 
 {#each all as r (r.name)}
@@ -22,16 +39,7 @@
       type="checkbox"
       checked={set?.runs.has(r.name) ?? false}
       disabled={!may}
-      onchange={() =>
-        void edit.run('reactions', () =>
-          set
-            ? toggleReaction(
-                set,
-                r.name,
-                all.map((x) => x.name),
-              )
-            : [],
-        )}
+      onchange={(e) => toggle(r.name, e.currentTarget)}
     />
     <label for="{uid}-{r.name}">
       {r.name}{#if !may}<span class="secondary"> – no rate law</span>{/if}

@@ -4,10 +4,11 @@
   // every click on the unit, by Enter, and as it's dropped. Each field is an
   // edit of the file as it's left (D5), undone like any other; a ring marks
   // what the unit can't solve without, and nothing else waits on it.
-  import { tick, untrack } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import type { App } from '../app.svelte';
   import type { Doc } from '../lib/documents';
   import type { SheetPort } from '../lib/diagram';
+  import { isFieldsKey } from '../lib/keys';
   import { typeNames } from '../lib/symbols';
   import { forms, holds, modelNames, needed, setOps, type FormSection } from '../lib/unitform';
   import { freedoms, specsOf } from '../lib/columnform';
@@ -56,6 +57,7 @@
   // One per unit shown: the diagram keys the form by its unit's name.
   // svelte-ignore state_referenced_locally
   const edit = new UnitEdit(app, doc.uri, name);
+  onDestroy(() => (edit.closed = true));
   $effect(() => {
     const v = doc.version;
     if (app.serviceState !== 'ready') return;
@@ -101,16 +103,28 @@
     f?.focus();
   }
 
+  /** The field being typed in, and what it held before: what Esc puts back. */
+  let typing: { field: HTMLInputElement; before: string } | null = null;
+  /** What Esc put back, said until something else is typed (the owner, 2026-12-25). */
+  let said = $state('');
+  function types(e: InputEvent) {
+    said = '';
+    const f = e.target;
+    if (f instanceof HTMLInputElement && !typing) typing = { field: f, before: f.value };
+  }
+
   function keys(e: KeyboardEvent) {
-    // The application's own keys (Ctrl+Z, F5, …) go on; the diagram's
-    // (Delete, the arrows, [ and ]) stay out of a field.
+    if (isFieldsKey(e)) e.stopPropagation();
     if (e.key === 'Escape') {
       e.preventDefault();
-      e.stopPropagation();
-      onclose();
-    } else if (!e.ctrlKey && !e.metaKey && !e.altKey && !/^F\d+$/.test(e.key)) e.stopPropagation();
-    // Ctrl+A and the arrows are the field's; the diagram takes neither.
-    else if (e.key.toLowerCase() === 'a' || e.key.startsWith('Arrow')) e.stopPropagation();
+      // In a field with something typed Esc drops that, and says so; in any other it closes the form.
+      if (typing && typing.field.value !== typing.before) {
+        const lost = typing.field.value.trim();
+        typing.field.value = typing.before;
+        typing.field.dispatchEvent(new Event('input', { bubbles: true }));
+        said = `${lost ? `“${lost}”` : 'The change'} wasn't kept: Esc puts back what was there.`;
+      } else onclose();
+    }
   }
 
   let held: { x: number; y: number } | null = null;
@@ -140,6 +154,9 @@
     bind:offsetWidth={w}
     bind:offsetHeight={h}
     onkeydown={keys}
+    onbeforeinput={types}
+    onchange={() => (typing = null)}
+    onfocusin={() => (typing = null)}
     onpointerdown={(e) => e.stopPropagation()}
     onpointerup={(e) => e.stopPropagation()}
     onwheel={(e) => e.stopPropagation()}
@@ -190,8 +207,13 @@
               class="model"
               value={text(edit.table.model)}
               onchange={(e) => {
-                const v = e.currentTarget.value;
-                void edit.run('model', () => setOps(name, edit.table, 'model', v || null));
+                const list = e.currentTarget;
+                const v = list.value;
+                void edit.run(
+                  'model',
+                  () => setOps(name, edit.table, 'model', v || null),
+                  () => (list.value = text(edit.table?.model)),
+                );
               }}
             >
               <option value="">The flowsheet's</option>
@@ -201,6 +223,7 @@
         </section>
       {/if}
     </div>
+    {#if said}<div class="foot" role="status">{said}</div>{/if}
     {#if edit.lacks.length}
       <div class="foot"><Mark state="incomplete" word="Needed" /> Needed before it solves</div>
     {/if}

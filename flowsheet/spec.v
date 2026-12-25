@@ -303,7 +303,7 @@ fn (mut s Solver) inner() ! {
 		s.inner_started = true
 	}
 	if s.params.method == .broyden {
-		s.by_broyden()!
+		s.by_broyden(s.params.max_iterations)!
 	} else {
 		s.by_substitution()!
 	}
