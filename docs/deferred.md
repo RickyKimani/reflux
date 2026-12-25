@@ -90,6 +90,10 @@ Items marked "the owner's" wait for his decision.
   of Lay out on the loop above, and once typing into a decanter's form, just
   opened again, with no Lay out. Not made again in eight more layouts of the
   loop, its heap at 35 MB, so the cause isn't known and may be the machine's.
+- **To watch: `service/run_test.v`'s heap test failed once in CI**
+  (2026-12-24, Windows' tcc on `2bb6648`, run 51600006395): the live heap
+  grew 319,488 bytes over its 4,000 runs, against 262,144 allowed. The next
+  run passed with only `docs/deferred.md` changed. The cause isn't known.
 - **`flash.uv` on cold liquids at or below 100 K** fails in its TV flash
   (M4; still carried after M12). No unit uses UV yet: fix it before one
   does.
@@ -231,8 +235,11 @@ Items marked "the owner's" wait for his decision.
   (`.segmented` in `ModelsDoc.svelte`), and "Water" runs under the pane.
 - **The compound search while the database loads** (the worked examples,
   2026-12-24) says "No compound in the database matches", for about two
-  seconds on the debug build: it should say it's loading. And "butane"
-  lists 1,2-epoxybutane before n-butane.
+  seconds on the debug build, and once still after eight, for "ethanol"
+  (2026-12-25): it should say it's loading. A search that fails is dropped
+  the same way (`ComponentsDoc.svelte`'s empty `catch`), and isn't asked
+  again until the words change. And "butane" lists 1,2-epoxybutane before
+  n-butane.
 - **A column's flow specification cuts off its unit** (the worked examples,
   2026-12-24): "kmol/h" shows as "kmol/l" in `SpecsPart.svelte`'s row, its
   list too narrow beside the ×. Cosmetic, but it reads as another unit.
@@ -245,6 +252,11 @@ Items marked "the owner's" wait for his decision.
   R/R_min where the form says "Reflux over the least".
 - **A new flowsheet of water alone starts on Peng–Robinson** (the worked
   examples, 2026-12-24): the application could suggest IAPWS-95 there.
+- **A boiling diagram's line shows its corners** (the worked examples,
+  2026-12-25): the plot joins the traced points by straight lines
+  (`chart.ts`), and ethanol–water's 45 at 1 bar are too few for how sharply
+  the bubble line bends near pure water. The numbers are right. Trace that
+  part finer, or draw a curve through the points.
 - **The router's jog at an inlet** (M14 step 13): a line sometimes steps
   aside a cell just before its inlet where a straight run was free; the
   bend's cost doesn't see it. Cosmetic.
@@ -255,6 +267,12 @@ Items marked "the owner's" wait for his decision.
   alkanes** (M12).
 - **The mass-fraction basis beats D6's on four liquid sets** (M5b's
   transport): for the owner.
+- **ChemSep's NRTL keeps ethanol–water's azeotrope under vacuum** (the
+  worked examples, 2026-12-25): at 0.05 bar reflux has one at 89.3 mol%
+  ethanol, where it's reported gone below 70 torr, 0.093 bar (a patent, US
+  8101808, not yet held against measurements). At 1 atm it's 86.8 mol%
+  against 89.1 measured. Nothing says that a pair's numbers may not hold
+  far from the pressure they were fitted at.
 - **PSRK's CO–CH₄ parameter:** 71.623 in 1991, 1.6233 in thermo and
   Clapeyron, unsettled (M12 step 0).
 
