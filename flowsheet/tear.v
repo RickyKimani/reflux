@@ -97,6 +97,17 @@ mut:
 	stopped    bool
 }
 
+// CycleKey is a cycle's length and its index, for sorting them.
+struct CycleKey {
+	len   int
+	index int
+}
+
+// shorter_cycle orders cycles by length, then by index.
+fn shorter_cycle(a &CycleKey, b &CycleKey) int {
+	return if a.len != b.len { a.len - b.len } else { a.index - b.index }
+}
+
 fn new_tear_search(cycles [][]int, preferred []bool, limit i64) TearSearch {
 	// Classes by the cycles each stream is in. Earlier streams come first.
 	mut memberships := map[int][]int{}
@@ -126,11 +137,11 @@ fn new_tear_search(cycles [][]int, preferred []bool, limit i64) TearSearch {
 		stream_class[e] = class_of[key]
 	}
 	// Shortest cycles first: they branch least, and self-loops decide at once.
-	mut order := []int{len: cycles.len, init: index}
-	order.sort_with_compare(fn [cycles] (a &int, b &int) int {
-		x, y := cycles[*a].len, cycles[*b].len
-		return if x != y { x - y } else { *a - *b }
-	})
+	// (Keyed, so that the sort needs no closure: V never frees one, and this
+	// runs for every block of every plan, a load's and a solve's.)
+	mut keyed := []CycleKey{len: cycles.len, init: CycleKey{cycles[index].len, index}}
+	keyed.sort_with_compare(shorter_cycle)
+	order := keyed.map(it.index)
 	mut renumber := []int{len: cycles.len}
 	for new_index, old in order {
 		renumber[old] = new_index

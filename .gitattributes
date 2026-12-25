@@ -10,6 +10,18 @@ v.mod   text eol=lf
 *.xml   text eol=lf
 *.yml   text eol=lf
 *.py    text eol=lf
+# The UI's sources: Prettier's check (CI's ui job) wants LF, and on
+# Windows' CRLF checkout it flagged every file. ui/ alone: step 0's
+# spikes keep their bytes.
+ui/**/*.ts     text eol=lf
+ui/**/*.js     text eol=lf
+ui/**/*.mjs    text eol=lf
+ui/**/*.cjs    text eol=lf
+ui/**/*.svelte text eol=lf
+ui/**/*.css    text eol=lf
+ui/**/*.html   text eol=lf
+# Cargo writes its lock in LF, and version.test.ts reads it by lines.
+ui/src-tauri/Cargo.lock text eol=lf
 
 # Vendored third-party data is kept byte for byte as its authors ship it
 # (ChemSep's files have CRLF endings), so the SHA-256 sums in each NOTICE

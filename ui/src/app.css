@@ -1,0 +1,169 @@
+/* The application's base: every value a token (tokens.css). */
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+body {
+  font: var(--text-sm)/var(--leading) var(--font-ui);
+  color: var(--text);
+  background: var(--bg-chrome);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+:focus {
+  outline: none;
+}
+:focus-visible {
+  outline: var(--rule-2) solid var(--accent);
+  outline-offset: calc(-1 * var(--rule-2));
+}
+button {
+  font: inherit;
+  color: var(--text);
+  background: transparent;
+  border: var(--line) solid transparent;
+  border-radius: var(--radius);
+  height: var(--button);
+  min-width: var(--button);
+  padding: 0 var(--s1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s1);
+}
+button:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+button:disabled {
+  color: var(--text-3);
+}
+/* A form's action (the owner's note, 2026-12-22): Explain beside the state's
+   fields, Apply and Cancel under a table. It stands up off the page, a grey
+   ground over a darker lower edge, its word centred in 600, where a field is
+   a white inset box with its value at the right, and the toolbar's buttons
+   stay bare. The form's default action has the accent's edge and word. */
+button.push {
+  background: var(--push);
+  border-color: var(--rule-strong);
+  border-bottom-color: var(--push-edge);
+  font-weight: 600;
+  padding: 0 var(--s3);
+}
+button.push:hover:not(:disabled) {
+  background: var(--push-hover);
+}
+button.push:active:not(:disabled) {
+  background: var(--push-active);
+  border-bottom-color: var(--rule-strong);
+}
+button.push:disabled {
+  border-bottom-color: var(--rule-strong);
+}
+button.push.default:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+/* A row more of what's above it (Add another feed): words underlined, where a
+   push button would weigh as much as the form's own action. */
+button.more {
+  height: var(--row);
+  padding: 0;
+  color: var(--text-2);
+  text-decoration: underline;
+}
+button.more:hover:not(:disabled) {
+  background: none;
+  color: var(--text);
+}
+input,
+select,
+textarea {
+  font: inherit;
+  color: var(--text);
+}
+input,
+select,
+textarea {
+  caret-color: var(--text);
+  accent-color: var(--accent);
+}
+option {
+  color: var(--text);
+  background: var(--bg);
+}
+::placeholder {
+  color: var(--text-3);
+  opacity: 1;
+}
+/* A field with no type is a text field: most of the forms' are. */
+input:not([type]),
+input[type='text'],
+input[type='number'],
+select {
+  height: var(--row);
+  padding: 0 var(--s1);
+  background: var(--bg);
+  border: var(--line) solid var(--rule-strong);
+  border-radius: var(--radius);
+}
+.mono {
+  font-family: var(--font-mono);
+}
+.secondary {
+  color: var(--text-2);
+  font-size: var(--text-xs);
+}
+.label {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-2);
+}
+::-webkit-scrollbar {
+  width: var(--s3);
+  height: var(--s3);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--rule);
+  border: var(--s1) solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--rule-strong);
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* The diagram's drawing (step 11, ui-design.md's The diagram): symbols in one
+   stroke, closed shapes on the ground, a reactor's letter, a tag's name. */
+.pfd .outline {
+  fill: var(--bg);
+  stroke: var(--ink);
+  stroke-width: var(--stroke-symbol);
+}
+.pfd .line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: var(--stroke-symbol);
+}
+.pfd .dashed {
+  stroke-dasharray: 3 2;
+}
+.pfd .letter {
+  font: italic var(--text-md) var(--font-ui);
+  fill: var(--ink);
+  text-anchor: middle;
+}
+.pfd .tag {
+  font: var(--text-xs) var(--font-ui);
+  fill: var(--text);
+}

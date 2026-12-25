@@ -20,6 +20,615 @@ before they're written. He works on Windows with nushell. His Go package
 
 Keep this section current: update it whenever a step is committed.
 
+- **M0 to M4, M10a, M9, M8, M6, M5a, M5b, M7, M10b, M12 and M14 are done**
+  and merged into `main` (PRs #1 to #8, #10, #11 with #12 for M5b, #14
+  for M7, #15 for M10b, #16 for M12 and #17 for M14), with one fix after M6
+  (PR #9, below) and CI's 60-minute limit for every job (PR #13), raised to
+  90 after M12 (below). By the roadmap, M11 or M13 is next, the owner's to
+  choose.
+- **M14 (the UI) is done,** merged in PR #17 (`3444f36`, 2026-12-24, every
+  job passing on its last commit, `a278aa4`), 0.11.0's entry dated the same
+  day. Below, its record as it was built.
+- **M14 (the UI) is planned and approved:** `docs/m14-plan.md`, drafted
+  and approved as drafted on 2026-12-15, on branch `m14-ui` (from `main`
+  at `ad86a9e`), committed with step 0 and steps 1–4 (2026-12-15). Criteria 1–14, decisions D1–D22,
+  steps 0–18 in bundles A (0, spikes and the design system), B (1–6,
+  `reflux serve` in a new `service` module; `flowsheet` and `study` gain
+  progress and cancelling), C (7–10, the application's shell, editor,
+  results and plots in `ui/`), D (11–14, the diagram), E (15–18,
+  end-to-end tests, packaging, speed, v0.11.0). Full tcc checks at B's
+  end and at E's if V changed after B (D20).
+  - The approval settled D1 (one milestone, not M14a and M14b) and D6
+    (the layout in the flowsheet file, a `[diagram]` table in grid cells,
+    file format 9).
+  - Tauri 2 now, vulpi later (D2): only `ui/src/shell.ts` touches Tauri.
+    reflux is a sidecar, `reflux serve`, JSON-RPC over stdio with LSP's
+    editor methods (D3, D4). The text is the model: diagram edits are
+    text edits reflux computes, keeping every other byte (D5).
+  - The design system (`docs/ui-design.md`, D8) was approved on
+    2026-12-15, with plots as documents. The owner then asked for the
+    layout to be measured against the best engineering software, reflux
+    its own yet easy to find one's way in, and models, components,
+    reactions and their sets as easy to change as in DWSIM. The review
+    (`ui-design.md`'s "How it compares", the basis editors; screens in
+    `spike/m14/design/`) amends D8, D17, criteria 3, 7 and 11 and steps
+    3, 4, 7–10 ("Amended in step 0"), approved as amended on
+    2026-12-15, so bundle C waits on nothing of the design.
+  - Step 0's spikes are done but DWSIM's application timed by hand,
+    Linux's end-to-end driver and NSIS in Windows Sandbox. The vulpi
+    probe is put off (the owner, 2026-12-15: vulpi is still an early
+    adopter's release; a few weeks, `docs/deferred.md`).
+  - **Bundle B, steps 1–6, done and committed** (steps 0–4 on
+    2026-12-15, steps 5 and 6 on 2026-12-16); each step's touched tests
+    and planted mistakes passed, write-ups in the plan; its full tcc check
+    passed (D20: 213 test files, fmt, vet, build, smoke). CI passed on
+    step 6's push, all four jobs (run 49808991709).
+    - Step 1: `reflux serve`, the `service` module (framing, JSON-RPC,
+      documents, the session). Step 2: spans and diagnostics, each
+      refusal at its bytes. Step 3: semantic tokens, hover, completion,
+      navigation, the basis queries (`reflux/compounds`, `/model`,
+      `/reaction`).
+    - Step 4: `reflux/edit` (add, remove, set with prune, rename,
+      connect, move, flip, bends, compounds with their uses, pairs) as
+      text edits on the original, and file format 9's `[diagram]`
+      (`flowsheet/diagram.v`). D5 amended (an edit refused when the file
+      loads and wouldn't), approved on 2026-12-15. Every kind of edit on
+      every golden flowsheet; 69 planted mistakes, 52 caught, 15 after
+      tests were added, 1 whose code went, 1 explained. Found: an `or`
+      block yielding an error built with `[]` makes C tcc refuses
+      (v-for-go).
+    - Step 5: runs on the service's worker thread (`service/run.v`,
+      `tables.v`: solve, study, optimize, fit, envelope, binary, water,
+      kinetics, each `{report, tables}` in the session's units),
+      `reflux/progress`, `$/cancelRequest` (−32800 with what was done);
+      D14's watchers (`flowsheet/watch.v`, `study/watch.v`,
+      `envelope/stop.v`), the same bits watched or not; `--trace` as it
+      happens (a joint block one table: 0.11.0's CHANGELOG). A cancel
+      answered in 26–33 ms (a study), 5–12 ms (an envelope). Found: a
+      stopped joint block fell into its nested retry; a point not made
+      wasn't heard. 60 planted mistakes, 39 caught, 20 after tests were
+      added, 1 explained. Fit, water and kinetics not cancellable once
+      begun (deferred.md).
+    - CI on steps 0–4's push (run 49628300702) failed both gcc jobs:
+      `[diagram]` had no Python builder method. `Flowsheet.diagram()`,
+      committed with step 5; `tools/python.vsh test` passed (259).
+    - Step 6: `docs/service.md` (every method, error and operation);
+      `ui/parity.json` (27 actions, each run's twin its command's
+      `--json`, each edit's its edited text) and `parity_test.v` holding
+      each pair byte for byte; `service.methods` gates dispatch; `reflux
+      kinetics check --json` (for 0.11.0's CHANGELOG). Planted mistakes 29,
+      28 caught, 1 after a test was added. `kinetics explain` at a state
+      waits for step 8.
+    - CI on step 5's push (run 49669168396) failed both Ubuntu jobs:
+      `run_test.v` built `file:////home/…` from a Linux path. The
+      service was right; five tests' URIs fixed in step 6, checked in WSL.
+  - **Bundle C (steps 7–10, the application in `ui/`) is done and
+    committed** (step 7 on 2026-12-16, step 8 on 2026-12-17, steps 9 and
+    10 on 2026-12-22). Step 7 changed no V, so no tcc check (D20, the
+    owner's word: bundle C has none unless it touches V); steps 8 to 10
+    changed V (the service), so bundle E's full check covers them, their
+    touched tests run here.
+    - Step 7: `ui/`, Svelte 5, TypeScript, Vite, Tauri 2 (`src-tauri/`, the
+      template and the sidecar `reflux serve`), pinned (Node 24.22.1, pnpm
+      10.11.1, Rust 1.100.0); `src/shell.ts` (Tauri's half and a browser's
+      over `tools/bridge.ts`), `src/lib/` (the service's life, the tree,
+      problems, tabs, files, settings, numbers), 16 components, the layout
+      tokens. The text is a textarea until step 8; Solve and the stream
+      table plain until step 9.
+    - Checks (run from `ui/`): `pnpm check` (svelte-check), `pnpm lint`,
+      `pnpm test` (Vitest, 184, the tree's golden `test/fixtures/trees.txt`
+      and the tokens test among them), `pnpm e2e` (12 browser tests in
+      Edge against `reflux serve`, four screens held on Windows to
+      `e2e/screens/`, `REFLUX_UI_UPDATE=1` writes them),
+      `node --test e2e/shell.test.ts` (the built app over WebView2's port,
+      after `pnpm tauri build --debug --no-bundle`, 11 minutes the first
+      time), `pnpm mutate` (StrykerJS on `src/lib`, 9 minutes).
+    - CI gained a `ui` job (check, lint, Vitest) on both OSes, from step
+      16; the browser tests join it there.
+    - Found: a unit set changed while the service started was lost; two
+      restarts could run at once; a failed solve called upstream units
+      "failed before it" and its streams solved. Planted mistakes 1,359,
+      1,326 caught, 33 explained.
+    - Step 8: `ui/src/editor/` (Monaco 0.58.0, the one place it's
+      imported), the Monarch grammars (`lib/code.ts`), the service's
+      tokens, markers, hover, completion, definitions; the basis editors
+      (Components, Models, Reactions with Temml's typeset rate, Units of
+      measure), each change a `reflux/edit` applied as one minimal
+      replacement (`lib/edits.ts`); unit sets of one's own (D12);
+      `reflux/values`, `reflux/rates`, compounds' constants in the
+      session's set, `kinetics explain --json`. D8 amended (five code
+      colours, Noto Sans Math at 16 px, scrollbars shown), approved on 2026-12-23.
+      Vitest 253, browser tests 16 (eight screens), 21 V test files pass.
+    - Found in step 8: the grammar never left a key's value (Monarch
+      tries no rule at a line's end), hidden by the service's tokens;
+      `code.test.ts` now runs Monaco's own lexer in Node over a corpus
+      held to `test/fixtures/tokens.txt`. Constants showed SI in a set of
+      one's own. Planted mistakes: V 59, 50 caught, 6 after tests were
+      added, 2 whose code went, 1 explained; Stryker 3,094, 3,025 caught,
+      69 explained (step 7's 33 and 36 equivalent).
+    - Then the owner's three commits (`41f23fb` dark-mode fields,
+      `adaa7f8` Prettier, `812bf5f` the results pane hidden by Ctrl+J)
+      and his eight notes on steps 7 and 8 (2026-12-17), written into the
+      plan and approved as drafted on 2026-12-21: D8 amended (the basis in
+      a pinned Simulation tab, Ctrl+Shift+,; the start page; the typeset
+      equation), reaction types and sets kept in the application, not the
+      file. Notes 2, 3, 6 and 8 built and committed (2026-12-21): the
+      Simulation tab, Reactions (the equation typeset and edited in a
+      table, New Conversion/Equilibrium/Kinetic, conversion reactors'
+      steps, k's unit following the basis), the start page's recent table
+      with the panes hidden, New unit set… in the toolbar; CI's ui job
+      runs Prettier (the owner's). Note 5 waits for step 12, 4 deferred.
+      Vitest 299, browser tests 18 (nine screens); Stryker 1,002, 114
+      survived first, 14 explained. Found: a conversion step built on
+      values a step behind (Components and Models to check, deferred.md).
+    - Step 9: each run answers its command's `--csv` too, a solve's
+      phase tables, an optimisation's and a fit's tables (`service/`);
+      `lib/runs.ts`, the stream table by groups with Copy and Export
+      CSV…, Convergence by block, Auto-solve (120 ms after a clean edit,
+      a solve under a second), progress and Stop in the status bar,
+      studies', optimisations' and fits' documents (`RunDoc`), the
+      steam table (`WaterDoc`). Vitest 336, browser tests 22 (twelve
+      screens). Planted mistakes: V 32, all caught, 1 after a test was
+      added; Stryker 410, 44 survived first, 3 explained. Found: a wide
+      table widened the window. Models' "Fit…" not built (a fit needs its
+      own file and data: the owner's to decide, deferred.md).
+    - CI on step 9's push (run 50993003418) failed Windows' ui job alone,
+      at Prettier: the UI's sources checked out CRLF. `.gitattributes`
+      now keeps `ui/**` sources LF (committed with step 10).
+    - Step 10: plots. The service's tables for them (a solve's `profile`,
+      `column` and `exchanger` tables; an envelope's `dew points` and
+      `bubble points` split at its critical points, `marks`, `metastable
+      points`; a binary's `azeotropes`); `lib/chart.ts` (d3-scale and
+      d3-shape, pinned: scales, ticks, crosshair, zoom, labels placed by
+      what crosses them), `lib/plots.ts` (each plot from the tables
+      alone), `lib/exports.ts` (SVG, PNG), `Chart.svelte`,
+      `PlotDoc.svelte`; the tree's Plots rows, the Plots tab and its
+      preview, the inspector's links; an exchanger's T–Q a sixth plot.
+      Criterion 8: each plot's CSV its command's report to the bit.
+      Vitest 418, browser tests 25 (fifteen screens). Planted mistakes:
+      V 39, 12 survived first, all caught after tests and one change (a
+      critical point not said stable no longer marked unstable); Stryker
+      1,028 then 907 all caught, `exports.ts` left to the browser tests;
+      `runs.ts` 74 all caught. Found: an axis's ticks mixed forms;
+      labels over marks and curves; a binary run named `||1 atm`. K(T)'s
+      plot not built and an exported plot's font (deferred.md).
+    - The owner's note (2026-12-22), for later (deferred.md): a button
+      beside fields looks like a field; the green balance line is
+      crammed. Fix by `docs/ui-design.md`'s own system.
+  - **Bundle D (steps 11–14, the diagram) is done and committed**
+    (2026-12-22), the four steps built together, with the owner's three
+    notes made while it was built (flips both ways, a flowsheet opening in
+    its diagram, the palette's drag). It changed V (the service), so
+    bundle E's full check covers it, its touched tests run here. D6, D9
+    and criterion 6 amended in steps 12 to 14, approved on 2026-12-22.
+    Bundle E (steps 15–18) followed (below).
+    - Step 11: `lib/symbols.ts`, the 19 unit types after ISO 10628, ports
+      on whole cells, grown by their ports, flipped either way; Tools ›
+      Unit symbols (`SymbolsDoc`); goldens `symbols.svg` and
+      `symbols.txt`.
+    - Step 12: `DiagramDoc.svelte`, `diagram.svelte.ts`, `lib/diagram.ts`:
+      pan, zoom, select, grid, snapping, guides, align, distribute, nudge,
+      keys, units coloured by state; no same-size (D9 as amended).
+    - Step 13: `lib/route.ts` (A* on the grid: a cell 1, a bend 6, along
+      another stream 8, a crossing 2), `lib/layout.ts` (elkjs 0.12.2's
+      layered layout, pinned, loaded lazily); names kept off every line,
+      block and name; golden `drawings.txt`, the 24 testdata flowsheets
+      laid out, routed and named.
+    - Step 14: edits on the diagram as `reflux/edit` (move, flip, delete,
+      rename, insert, connect, the inspector's values), one undo history
+      with the text; `reflux/flowsheet` (`service/diagram.v`); `flip` a
+      word (D6 as amended); a flowsheet opens in its diagram, Ctrl+E its
+      text; the palette by pointer events (Tauri's window keeps HTML5 drag
+      and drop for file drops on Windows), seven types insertable, twelve
+      shown disabled with why (deferred.md).
+    - Vitest 609, browser tests 28 (eighteen screens), Python 260. The
+      router's lines against a plain Dijkstra on 150 seeded cases: 638,
+      each the least cost. Found: the palette's drag, names over lines, a
+      fit before the panes settled, a flip refused after an undo (an edit
+      now waits for a drawing of the text as it is), the inspector showing
+      TOML's quotes. Planted mistakes: V 29, 28 caught, 1 whose code went;
+      Stryker three runs, 75%, 88%, then 98% of 2,074, each survivor
+      tested, its code gone, or explained (28).
+  - **Bundle E (steps 15–18) is done and committed** (2026-12-24): M14 is
+    built, its exit review at the end of its plan. The full tcc check
+    (D20) passed: 216 test files in 65 minutes, fmt, vet, build and smoke
+    (five test files first needed `v fmt -w`, line breaks alone). It
+    covers every V change since step 8 (the service, open ports in
+    `flowsheet`).
+    - Step 15: `e2e/shell.test.ts`, the built application end to end
+      (`e2e/driver.ts`: WebView2's port on Windows, tauri-driver on
+      Linux); twenty screens light and dark; contrast (156 pairs, lowest
+      4.59:1); every control by keyboard; the parity table through the
+      window (the bridge's tap). D8 amended (push buttons, the balance line
+      as a verdict), approved on 2026-12-23.
+    - Step 16: CI's `package` job (NSIS, AppImage, `.deb`, each
+      installed and driven; the Linux two in a bare `ubuntu:26.04`
+      container), `.github/actions/setup-v`; `tools/sandbox/` (the
+      installer, 7.63 MiB, installed offline in Windows Sandbox, solving
+      in 333 ms); the Linux build driven in WSL. The package job runs first
+      at the push.
+    - The owner's five notes of 2026-12-23, built: the theme in Settings,
+      units of measure in the Simulation tab alone, the layout on
+      Ctrl+Shift+L, Auto-solve in the toolbar, and open ports (a unit
+      dropped off a stream drawn with `""` ports, the solve refusing
+      them: D5 amended, approved on 2026-12-23). D8 amended by the notes
+      (each control in one place), approved on 2026-12-23. `brand/`, the
+      open column logo, and the application's icons from it (the owner's
+      choice, 2026-12-23), committed on their own at `a4f8880`.
+    - Step 17: on the release build, window 1.78 s (target 2), open 276 ms
+      (300), keystroke at 1,050 units 135 ms (150), table 20 ms (100),
+      frames 55.6–56.7 a second (60, held at 55); DWSIM's application
+      4.07 s, 4.17 s, first solve 1.25 s against 146 ms
+      (`testdata/m14_bench.json`, `m14_dwsim_app.json`,
+      benchmarks.md). Found and fixed: a 140 kB didChange a keystroke (now
+      ranges), the tree built a dozen times a keystroke, the data read at
+      the first check (now at `initialized`), elkjs's first layout and
+      Monaco's chunk delaying the first paint (both after it), the bridge
+      giving an old service's exit to the new. Planted mistakes: V 17, all
+      caught (3 after tests); Stryker 80, all caught or explained.
+    - Step 18: 0.11.0 in v.mod, the package and the application
+      (`ui/test/version.test.ts` holds them), the nineteen goldens (only
+      the version moved, named in the entry), README, roadmap, service.md,
+      design.md, the exit review. Vitest 779, browser tests 30, the shell
+      test, svelte-check, lint and Prettier all pass.
+    - After step 18, the owner's note of 2026-12-23: a new flowsheet
+      took no unit (its text never loaded: `load` wanted `[feed]` and a
+      unit). From format 9 both may be left out, the solve refusing (D5
+      amended, approved on 2026-12-23); the drawing says a file's first error, a
+      drop on it a note. Touched tests pass; planted V 9, all caught.
+    - Then the owner's choice of the two put to him: a Feed in the
+      palette (`lib/feed.ts`, `FeedForm.svelte`), its name, T, P, flow
+      and fractions typed in a form where it's dropped; on an open inlet,
+      joined. A feed no unit takes now loads from format 9 (`fed` refuses
+      its solve, after `graph`), marked at its name (D5 amended again,
+      approved on 2026-12-23). Touched V tests pass; Vitest 794, browser tests 32
+      (a twenty-first screen, the form). Planted V 13, 1 after a test;
+      Stryker 220, 1 explained. Found: the plan had been pasted into
+      itself by a replacement's `` $` ``, now whole.
+    - D8 as amended in step 8, step 15 and after step 17 approved on
+      2026-12-23; Models' "Fit…" deferred by the owner the same day
+      (deferred.md). Criterion 4's reading of "agree" (never refuse what
+      V reads, the same places in all it reads) approved the same day, for
+      now; V's update, with the owner's merged fixes, is for later.
+    - The owner's review of the application (2026-12-23; the plan's section
+      of that name): someone who never opens the text can finish a
+      flowsheet on the diagram. Four decisions agreed: a unit with settings
+      missing saved in the file, only a solve refused (D5); all 19 types
+      dropped and set up on the diagram in 0.11.0 (D9); Ctrl+Plus and
+      Ctrl+Minus zoom the whole interface (D8); heat and work shown now,
+      energy streams later. The plain fixes are built: the
+      web view's keys, menu and autofill, the zoom, the grid, the
+      selection, the tree's streams, "Not finished" for what's still to do
+      (the service's `unfinished` findings), a file of fits checked as
+      one. The designs (a unit's form at every click, the palette by name,
+      right-click menus, the right pane as results, plots on request),
+      mockups in `spike/m14/design/first_*.html`, were approved the same
+      day, the diagram's toolbar keeping its alignment buttons (the
+      mockups left them out).
+    - The designs are built (2026-12-24; "The designs,
+      built" in the plan). V: `flowsheet/lacks.v` (a unit's missing
+      settings noted by the readers, format 9, the solve refused at the
+      first), the service's findings with `data`, a solve's `energy` and
+      `design` tables. UI: `lib/unitform.ts`, `columnform.ts`,
+      `UnitForm` over `components/form/` (every key of all 19 types, held
+      to the makers' by `service/unit_keys_test.v`), `Palette`,
+      `ContextMenu`, `Inspector` as the results pane, `NewPlot`. Found:
+      Delete removing the wrong unit (the hidden editor's caret chose
+      another row); an edit made before Monaco had loaded couldn't be
+      undone (`Doc.before` keeps those steps, and begins its history).
+      Touched V tests pass; Vitest 919, browser tests 40 and the parity
+      table (twenty-six screens), the shell test on the built Windows
+      application. Planted: V 44, 1 whose code went; Stryker 11 explained of
+      some 3,200. The full tcc check (D20) passed on 2026-12-24: 218 test
+      files in 82 minutes, fmt, vet, build and smoke; `tools/python.vsh test`
+      passed (260).
+    - CI on its push (`910d0a6`, run 51538737599), the package job's first:
+      browser tests and installers passed on both OSes. Fixed after it:
+      `Cargo.lock` checked out CRLF (`.gitattributes`); Ubuntu 26.04's
+      `webkitgtk-webdriver`; WebView2 taking no `WEBVIEW2_…` variable in an
+      elevated process, as GitHub's runner is (the job sets its HKLM policy
+      for `reflux-app.exe`); the shell test hanging once failed. PR #17
+      opened after it (`8323d99`), the package job passing on both OSes; a
+      browser test read a file half saved, fixed. Then the owner's "Make
+      saves safe": `ui/src/lib/save.ts` (a new file renamed over the old),
+      and on his word D2 amended for Rust of our own (2026-12-24):
+      `ui/src-tauri/disk`, `flush` and `liken` (Windows' permissions), its
+      tests `cargo test -p reflux-disk`. Found: `ReplaceFileW` leaves
+      moments with no file under the name. And a list that opened
+      under a still mouse took its row for the choice (`lib/pointer.ts`).
+- **CI's Ubuntu tcc job is too slow** (2026-12-15): on PR #16's run it was
+  cancelled at the 60-minute limit with no test failing (47 minutes on the
+  push run). The owner merged without rerunning it and raised the limit to
+  90 for now; the triage is to come. From the logs: `eos/flash_test.v`
+  runs 20 minutes or more under Ubuntu's tcc (15 Windows' tcc, 3 Ubuntu's
+  gcc), its UV flashes on associating mixtures stepping back through TV
+  flashes that fail slowly (step 15's start; 553 s before it here), and
+  Ubuntu's tcc compiles take 3.6 times Windows' (131 against 37 minutes of
+  compiling summed).
+- **M12 (advanced thermodynamics) is done,** merged in PR #16 (`6f17ae2`,
+  2026-12-15; the PR run's Ubuntu tcc job cancelled at the limit, the push
+  run's every job passed, run 49451631138), 0.10.0's entry dated on
+  2026-12-15. Its plan:
+  `docs/m12-plan.md`, drafted and approved as drafted on 2026-12-08, on
+  branch `m12-thermo` (from `main` at `42caf80`). One milestone, not split
+  (the owner's word), with related items grouped and as few full checks as
+  can be (the owner's word: 70–90 minutes each, and they load the laptop).
+  Criteria 1–14, decisions D1–D19, steps 0–18 in bundles A (0), B (1–5,
+  `eos`: LKP, association, CPA, PC-SAFT), C (6–7, `mixing`: HV, MHV1,
+  MHV2, WS, PSRK), D (8–11, `numeric.continuation` and `envelope`), E
+  (12–18, the wiring, references, v0.10.0). New modules until E (D2), so
+  one local full check, at E's end (D17).
+  - D5, approved, corrects the roadmap. Lee and Kesler interpolate Z at
+    the same (Tr, Pr), so LKP is a `PhaseModel`, not an F(T, V, n);
+    teqp's and TREND's Helmholtz form is a different model.
+  - **Bundle A (step 0) is done and committed** (2026-12-08; committed
+    with the plan on 2026-12-09). Its write-up is in the plan.
+    - `check.vsh` checks the tree's own top-level paths, never `.claude/`:
+      172 test files, not 459. `--list` prints them. Its time is measured
+      at bundle E's full check.
+    - `tools/affected.vsh` runs what a change since BASE can reach; the
+      new `affected` module decides. A change to `numeric` reaches 163 of
+      173 test files, a new module its own alone. Planted mistakes 17: 13
+      caught, 3 after tests were added, 1 whose code went.
+    - The spikes are in `spike/m12/`. LKP's two forms agree in a gas and
+      differ in a liquid by 1–10% in Z and 0.2–2.5 in ln φ; D5 kept,
+      approved on 2026-12-08. DWSIM's LKP is Lee and Kesler's form.
+    - Found: teqp's LKP has d₁ 0.155428e-4, from Plöcker's Table A-I,
+      which misprints Lee and Kesler's 0.155488e-4 (a report to make).
+    - PC-SAFT: thermo's solvers find the stable root at all 27,456 fluid
+      states of the 96 compounds. They miss only below 0.15–0.25 Tc, in
+      the solid. D6 is amended to a floor in T, no split, approved on
+      2026-12-08.
+    - Association: a warm X halves a liquid's Newton iterations.
+    - Data: FeOS's files (Apache-2.0), Clapeyron's CSVs (MIT) and thermo's
+      PSRK table (MIT). thermo's PSRK has no fugacities.
+    - ThermoC's `crit2` runs with DWSIM's folder as its working directory.
+    - The papers: the owner fetched 15 through his university
+      (2026-12-08; kept out of the repository), each table read from text
+      and image ("The papers" in step 0's write-up). Plöcker's kᵢⱼ are
+      Clapeyron's, all 142 (DWSIM's `lkp_ip.dat` differs in 13). Gross and
+      Sadowski's are FeOS's. CPA's come from the papers alone: Clapeyron's
+      CSVs match only water. PSRK is thermo's table but three values
+      rounded and CO–CH₄ (71.623 in 1991, 1.6233 in thermo and Clapeyron),
+      unsettled. D10 amended, approved on 2026-12-08: MHV2's q₂ is −0.0047.
+      Esper et al. 2023's supporting information (the owner's) is FeOS's
+      `esper2023.json` record for record. Its CSV swaps na and nb, and it
+      has each fit's T ranges; 39 of the 339 non-polar sit on a bound.
+      D7 amended, approved on 2026-12-08: Gross and Sadowski's first,
+      then Esper's for the 339 without a dipole; the 160 dipolar
+      refused.
+  - **Bundle B (steps 1–5) is done and committed** (2026-12-09), with no
+    full check (D17): the new `eos` module, its write-ups in the plan.
+    D5 amended (LKP's two fluids on one branch), criteria 3 and 4
+    amended, the PC-SAFT floor at 0.35 Tc: all approved on 2026-12-09.
+    - Step 1: `eos/bwr.v`, `eos/lkp.v` (LKP as a `PhaseModel`), Lee and
+      Kesler's printed tables (`gen_m12_lk_tables.py`, the owner's PDF)
+      and mpmath's model (`gen_m12_lkp.py`).
+    - Step 2: `eos/hd.v` (hyper-duals: every derivative exact) and
+      `eos/association.v` (Michelsen and Hendriks' Q; X scaled Newton;
+      one LU for X's derivatives); mpmath to 2.6e-14.
+    - Step 3: `eos/cpa.v`; mpmath 8.1e-14, teqp's pure fluids 1.0e-13,
+      its mixtures 5.5e-11 (its own X); floor 0.15 Tc.
+    - Step 4: `eos/pcsaft.v`; mpmath 6.0e-14, teqp 5.2e-15, FeOS 7.2e-9
+      (its longer universal constants; on them 1.0e-13); floor 0.35 Tc
+      from `spike/m12/pcsaft_floor.v` over 356 compounds.
+    - Step 5: `eos/flash_test.v`, every model through every flash, each
+      answer checked from scratch, criterion 6's battery; a sample by
+      default (4 min under tcc), `REFLUX_EOS_SWEEP=1` the sweep (6 min
+      under `-cc gcc -cflags -O2`), outcomes as limits. Found: LKP's
+      mixed-branch Z = −0.03 (fixed); `v -prod test` drops asserts.
+    - For bundle E, in `flash`: a trial phase with no state taken as
+      absent; UV's search past two liquids.
+    - Planted mistakes 150: 130 caught, 9 after tests were added, 3
+      whose code went, 8 explained.
+  - **Bundle C (steps 6–7) is done and committed** (2026-12-09), with no
+    full check (D17): the new `mixing` module, its write-ups in the plan.
+    Criterion 5 amended in steps 6 and 7, approved on 2026-12-09.
+    - Step 6: `mixing/ge_cubic.v` (`GeCubic`: HV, MHV1, MHV2,
+      Wong–Sandler, PSRK; B and Q with exact T and n derivatives),
+      `residual.v` (F from them); mpmath (`gen_m12_mixing.py`) to 4.2e-14;
+      HV's limit 3.8e-10 of gᴱ, MHV's identity 9.9e-15 (its error a
+      number that can't grow), WS's B₂ 3.3e-13; `mixing/flash_test.v`,
+      every flash on HV, MHV1, MHV2, PSRK, 16 UV refusals (`flash`'s).
+    - Step 7: PSRK, `gen_m12_psrk.py`'s table against the papers;
+      thermo's PSRK to 2.6e-15 on thermo's A₁ (ln(1.1/2.1) unrounded;
+      the printed −0.64663, D11's, moves a·α 5.6e-7).
+    - Wong–Sandler's B depends on T, which `Model.min_volume(n)` can't
+      say: no state for the solvers until bundle E's contract change (D3;
+      proposed `min_volume_at(t, n)`).
+    - Found: the PSRK generator's hand-numbered gases (nitrogen as SO₂);
+      fixed, both fixtures regenerated.
+    - For bundle E, in `flash`: UV's TV flash on a compressed liquid one
+      ulp from the state's T (M4's carried UV).
+    - Planted mistakes 82: 77 caught, 4 after tests were added, 1 whose
+      code went.
+  - **CI on bundle C's push failed** (run 48397552773): `mixing/flash_test.v`'s
+    UV sample state, a compressed liquid at 300 K whose TV flash one ulp
+    below T meets its 1e-10 or not by the compiler's rounding (Ubuntu's
+    gcc and tcc, Windows' gcc). Held refused-or-answered in the sample,
+    the sweep's HV and MHV1 one refusal more; committed (2026-12-10) on
+    its own, before bundle D.
+  - **Bundle D (steps 8–11) is done and committed** (2026-12-09 to
+    12-10; committed and pushed with the CI fix), with no full check (D17): `numeric.continuation` and the new
+    `envelope` module, write-ups in the plan. D13 and criteria 7, 8 and 9
+    amended, approved on 2026-12-10: the spinodal traced from
+    scans; a `PhaseModel`'s critical point by interpolation on its
+    envelope (Newton there singular, the trivial solution meeting it);
+    ThermoC, DWSIM's and measured envelopes and ThermoML's azeotropes to
+    step 16.
+    - Step 8: `numeric/continuation/` (D12: Michelsen's local
+      parametrisation, a Hermite predictor, steps by Newton and the
+      predictor's error, events by Illinois); counts held.
+    - Step 9: `envelope/critical.v` (Heidemann and Khalil in Michelsen's
+      form, the spinodal traced, C's jumps where eigenvalues cross
+      filtered), `eigen.v`; `gen_m12_critical.py`,
+      `testdata/m12_critical.json` (teqp's PR and PC-SAFT): pure 1.7e-13,
+      curves 7.4e-13 in T; unstable points marked.
+    - Step 10: `envelope.v` (Michelsen's envelope through the critical
+      point, 1.2e-9 from Heidemann and Khalil's for methane–ethane, 2.5e-8
+      for a natural gas; extrema offsets 1e-10; metastable points),
+      `saturation.v` (Psat from F to within 1e-14 of the model's Tc, and
+      to 1e-158 Pa; the line to its critical point).
+    - Step 11: `binary.v` (P–x–y and T–x–y, azeotropes by `azeotrope_t`
+      and `_p` to 2e-14 in x, splits, critical ends) on NRTL and PSRK.
+    - Planted mistakes 128: 98 caught, 14 after tests were added, 1 whose
+      code went, 15 explained.
+  - **Bundle E (steps 12–18) is done, committed and pushed** (2026-12-10
+    to 12-14; committed on 2026-12-15): M12 is finished, its exit review at the end of its plan. D3
+    amended in step 12 and D16 in step 14, approved on 2026-12-15.
+    - Step 12: `data/parameters/` (`gen_m12_parameters.py`: PC-SAFT 356
+      compounds, CPA 35, LKP's 142 pairs, PSRK 580), `components/eos.v`
+      (`Database.lkp`, `.cpa`, `.pcsaft`, `.ge_cubic`, `.psrk`),
+      `activity.Variant.psrk`; `thermo.CovolumeAt` for Wong–Sandler's B(T).
+    - Step 13: file format 8 (`flowsheet/eos_model.v`), report format 8
+      (`model.eos`), four goldens (`lkp_gas`, `cpa_decanter`, `mhv2_nrtl`,
+      `psrk_absorber`), `reflux envelope` (`envelope_command.v`).
+    - Step 14: the C API within ABI 2 (`REFLUX_LKP` … `REFLUX_PSRK`,
+      `reflux_fluid_ge_cubic`, `reflux_envelope`,
+      `reflux_critical_points`, `reflux_binary_diagram`; `reflux_psat` on
+      any model's compound, `thermo.pure_of`), Python's fluids and
+      envelopes, `python/examples/envelopes.py`. Found: V's `x = f() or {
+      none }` makes an Option holding an empty error (v-for-go).
+    - Step 15: `flash`'s carried refusals (`flash/invariant.v`: three
+      phases at one T, water–1-butanol's PH; a trial with no state; PH's
+      start below a floor; UV and its TV flash).
+    - Step 16: `gen_m12_published.py` (ThermoML and the owner's five
+      papers), `gen_m12_dwsim.py`, `gen_m12_thermoc.py`; their tests
+      (`components/m12_published_test.v`, `m12_envelopes_test.v`,
+      `eos/dwsim_test.v`, `envelope/thermoc_test.v`), each deviation a
+      number that can't grow. ThermoC found `critical_points` missing two
+      points near a fold: `continuation.between` and `brackets` sample
+      inside the steps, every earlier answer the same bits.
+    - Step 17: `tools/bench_m12.v`, `gen_m12_bench.py`, `benchmarks/m12.v`:
+      each PT flash faster than DWSIM's (PR 1.6×, LKP 5.9×, PC-SAFT 140×);
+      FeOS's PC-SAFT flash 6.9× reflux's (carried forward).
+    - Step 18: v.mod and the package at 0.10.0, its CHANGELOG entry
+      undated, the fifteen goldens written again (format and version
+      only), README and roadmap, the exit review. Planted mistakes, steps
+      0 to 17: 658, 512 caught, 91 after tests were added, 11 whose code
+      went, 42 explained (step 13's write-up accounts for 52 of its 54).
+    - The full tcc check: 196 test files in 76 minutes; 191 passed, five
+      stale tests fixed and passed alone (the affected test's new module,
+      "no equation 6", fifteen goldens, Seader's 15-30 now solved by step
+      15, one published bound at its printed figures); fmt, vet, build and
+      smoke by hand. Eight files first needed `v fmt -w` (line breaks).
+      `tools/python.vsh test`: 257 of 258 passed, and the reference
+      flowsheet's test (a built file's format held at 7, now 8) passed
+      alone once fixed.
+    - PR #16 opened into `main` (2026-12-15). CI on `20a4aee` (run
+      49430071485) failed on two of step 15's tests holding one
+      platform's rounding: the bubble line's critical point on glibc
+      (1.19e-6 against 1e-6; now 3e-6, the noise of either sign probed in
+      WSL) and the steep TV flash on Windows gcc (now an answer or the
+      refusal it must give). Both pass on Windows and in WSL.
+- **M10b (flowsheets from Python) is done,** merged in PR #15 (`cdc96af`,
+  CI passed on the PR, all eight checks), and released as v0.9.0, tagged
+  on 2026-12-08 at `42caf80`. Its plan, `docs/m10b-plan.md`, on branch `m10b-python` (from `main` at
+  `3ffa907`), was approved on 2026-12-01 as drafted: criteria 1–13,
+  decisions D1–D13, steps 0–14 in bundles A (0), B (1–5), C (6–9),
+  D (10–14), ending in v0.9.0 with ABI 2. It's committed with bundle A.
+  Bundle B is committed (`9095ee5`, its CI fix `e230475`) and pushed;
+  CI passed on it (run 47039846929). CI's V build was then fixed (`bdc1d88`,
+  below), and passed building V from scratch (run 47514463122). Bundle C
+  is committed at `1acc7be` (2026-12-07) and pushed; CI passed on it, all
+  four jobs (run 47906733774). Bundle D (steps 10–14) and the fallback
+  are committed together at `c4c888d` (2026-12-08), pushed, and merged in
+  PR #15; below.
+  - **Bundle A (step 0) is done and committed** (2026-12-02):
+    `spike/python_units/` (the callback probe on capi's `gc_threads.h`, a
+    prototype flowsheet handle and `python` unit as a library of its own,
+    a V loop, `cost.py`, `bits.py`, DWSIM's Python Script block). Callbacks
+    pass on Windows and on Linux (CI run 46881081087 on a throwaway
+    branch, `m10b-probe`, deleted after; tcc's libraries don't load, as
+    known). A call costs 3.8 µs; a Python loop of warm solves is 1.03× the
+    built-in study (criterion 5's 1.2 stands); a Python unit 1.05× the
+    heater. D8 amended, approved on 2026-12-02: a duty left NaN is the
+    energy balance's, and an outlet with its inlet's flows is flashed on
+    the inlet's composition (else 33 report numbers off the heater's by
+    ≤3.3e-15; then none). An uncaught ctypes exception returns garbage,
+    not a failure. DWSIM's block: a new IronPython engine a call (240 ms),
+    no balance check, a raise silent to the solver.
+  - **Bundle B (steps 1–5) is done, committed at `9095ee5`** (2026-12-02):
+    `capi/flowsheet.v` (load, solve cold or warm with a study's predictor,
+    report, text, inputs, set, study, optimize, fit; `REFLUX_FLOWSHEET_ERROR`
+    −6, `REFLUX_BUSY` −7, a busy flag per handle under the registry's lock;
+    ABI still 1), `Loaded.inputs()`, `Loaded.studies_from()`, `study.ratio`
+    public, format 7 read as 6; `python/reflux/flowsheet.py` (read,
+    read_text, the builder, solve, inputs/get/set, run_study, sweep,
+    run_optimize, run_fit, fit) and `results.py` (Solution, Streams as
+    arrays, StudyResult and the others, each with its report's text);
+    `tools/capi_reference.v` writes the goldens', a study's, an
+    optimisation's and a fit's reports for the bit-for-bit tests; pandas
+    3.1.2 pinned for `to_dataframe`. D3 amended (a quantity is a string with
+    its unit: the file refuses a bare number) and D7 amended (run_study,
+    sweep, run_optimize, run_fit), both approved on 2026-12-02. Found and fixed:
+    `Loaded.write()` left out every table since format 2 (reactions,
+    specs, studies, …). Every golden through the C API and built in Python
+    is the file's report byte for byte; warm solves are a study's points to
+    the bit (direct substitution, uneven steps). Planted mistakes 43: 38
+    caught, 3 after tests were added or tightened, 1 whose code went (fit
+    in `write()`: a flowsheet can't hold fits), 1 explained. The full tcc
+    check ran 456 files: 455 passed, and `capi/fuzz_test.v` (its own
+    `pick` clashed with capi's, renamed `plan_index`) passed alone; fmt,
+    vet, build and smoke by hand. `tools/python.vsh test` passed (149).
+    CI (run 46972289964): Windows passed; both Ubuntu jobs failed, V's
+    compiler overflowing its 8 MB Linux stack (Windows' V has 32 MB) on
+    `capi_test.v`'s `(item as Thing).n`, an `as` cast from `Item` now that
+    `Item` holds a flowsheet. Fixed by a smart cast (`thing_n`), checked
+    with a copy of v.exe whose stack is 8 MiB; committed at `e230475`,
+    and CI passed, all four jobs (run 47039846929).
+  - **Bundle C (steps 6–9) is done, committed at `1acc7be`** (2026-12-03
+    to 12-07; pushed):
+    ABI 2 (`REFLUX_ABI_VERSION` 2, the package refuses 1):
+    `reflux_fluid_gamma_phi`, `REFLUX_IF97`, the flash's three places
+    (liquid, vapour, liquid2), `db.fluid("NRTL", …)`; M10a's 125 refused
+    map points now answered. The `python` unit (`flowsheet/external.v`,
+    `capi/units.v`, `reflux_unit_fn`), D11 decided: file and report
+    format 7, `unit_failed`; `reflux.Unit` in `python/reflux/units.py`
+    (NumPy inlets, SciPy inside a callback, tracebacks from `calculate`).
+    Step 9: the fuzz over every flowsheet function and the callback, 8
+    threads on their own flowsheets, the heap over 10,000 loads and
+    solves. Found and fixed: a feed with infinite H passing the balance
+    checks (every stream now has a finite H, S and V); `nan` as a bare
+    parameter; V's TOML parser spinning for ever on a key like `1-b` with
+    no `=` (`check_text` refuses it first); about 140 bytes leaked a plan by closures (the tear
+    search's sort, a reactor maker's filter, the column start, the
+    activity banks), now plain functions, the same bits. Found and carried
+    forward: water–1-butanol's PH flash inside its three-phase band at
+    1 atm doesn't converge (M6's flash). Write-ups in the plan. The full
+    tcc check ran 458 files: 457 passed, and `reactors/flowsheet_test.v`
+    (the report still at format 6, now `flowsheet.report_format`) passed
+    alone once fixed; fmt, vet, build and smoke by hand.
+    `tools/python.vsh test`'s pytest run passed (192), run `--offline`
+    from uv's cache when PyPI didn't resolve.
+  - **Bundle D (steps 10–14) is done and committed** (2026-12-07 to
+    12-08): M10b is finished, its exit review at the end of its plan.
+    `tools/python.vsh` builds the command line alike (`REFLUX_COMMAND`), and
+    `python/tests/test_command_line.py` holds every golden, read and built
+    in Python, the studies, optimisation, fit, two failures and the exit
+    script to `reflux … --json` byte for byte; `capi_reference.v` writes no
+    flowsheets now. The exit script `python/examples/reference_flowsheet.py`
+    and `docs/python.md`'s Flowsheets chapter. Speed (`gen_m10b_bench.py`,
+    `bench_m10b.v`, `benchmarks/m10b.v`; run again on 2026-12-08): a solve
+    20.3 ms in V, 28.5 from Python, 131 by the command line; the loop 1.07×
+    the study from Python. v0.9.0: v.mod, the package, the CHANGELOG entry
+    undated, the fifteen goldens (only the version moved); the gate refuses
+    for tree, branch and date alone. Found: a Python loop over the
+    reformer's PFR was 1.75× its study (its 182 kB report made, copied and
+    parsed every point); and V compiles `'''x'''` to `''` (v-for-go).
+    Planted mistakes 20: 16 caught, 3 after tests were added, 1 explained.
+  - **Then the fallback** (2026-12-08, the owner's "Build the fallback",
+    step 12, committed with bundle D): `solve(report=False)`, the stream table
+    without the report, from `reflux_flowsheet_layout` and
+    `reflux_flowsheet_streams` (rows of doubles, `REFLUX_STREAM_VALUES`,
+    `REFLUX_STREAM_PHASE_VALUES`; ABI still 2) over
+    `Loaded.stream_reports` and `layout()`; the PFR's loop 1.04×. D5
+    amended, approved on 2026-12-08. Planted mistakes 22: 21 caught, 1
+    after a test was added (the layout kept across a reload). The full tcc
+    check passed (459 files); `tools/python.vsh test` passed (232).
+  `docs/roadmap.md` has every milestone (M0–M14) and its exit criteria.
+  Each milestone's plan, `docs/mN-plan.md`, ends with its exit review, and
+  each finished step there has its write-up: the record of what it did.
 - **M5b (transport of mixtures, IF97 behind the flash) is done,** merged
   in PR #11 (`9b9d2e0`), its exit review at the end of its plan, built on
   branch `claude/dazzling-lehmann-3ad069` from `main` at v0.6.0
@@ -97,22 +706,18 @@ Keep this section current: update it whenever a step is committed.
     differences were held two-sided). The full tcc check passed (148
     test files).
   - Committed at `7b8f117` (all four bundles), PR #11, CI passed (all
-    eight checks), merged into `main` as `9b9d2e0`; 0.7.0's date and tag
-    wait. After it, from the owner's copy of Poling et al. (5th ed.,
+    eight checks), merged into `main` as `9b9d2e0`; tagged v0.7.0 on
+    2026-12-01 (below). After it, from the owner's copy of Poling et al. (5th ed.,
     kept out of the repository): criterion 3's worked examples and the
     mixing rules' (`transport/poling_test.v`, nine examples, each to its
     printed figures, every gap the book's rounding or slips, shown);
     `transport.lucas_mixture` out of `lucas_factor`, the same bits; the
     book's Eq. 9-6.7 has 6.990, so Cantera's 0.6990 is the slip; the 5th
     edition has neither Li's rule nor Winterfeld–Scriven–Davis. Planted
-    mistakes 14, all caught. Not committed.
+    mistakes 14, all caught. Committed at `b54cd75`, merged in PR #12
+    (`8f777ee`).
   - Found, for the owner: 622 usable liquid viscosities (not 637); 49
     compounds with no dipole moment, so no gas viscosity with one.
-- **M0 to M4, M10a, M9 and M8 are done** and merged into `main` (PRs #1 to
-  #7).
-  `docs/roadmap.md` has every milestone (M0–M14) and its exit criteria.
-  Each milestone's plan, `docs/mN-plan.md`, ends with its exit review, and
-  each finished step there has its write-up: the record of what it did.
 - **M5a (water and steam) is done,** merged in PR #10 (`4bf65d5`) and
   released as v0.6.0, with its exit review at the end of its plan; built on
   branch `m5a-water`, from
@@ -622,8 +1227,15 @@ Keep this section current: update it whenever a step is committed.
 - **Released:** v0.1.0 (M0 to M4), tagged on 2026-11-03 at `45d4ce6`,
   v0.2.0 (M10a), tagged on 2026-11-08, v0.3.0 (M9), tagged on 2026-11-15,
   v0.4.0 (M8), tagged on 2026-11-18 at `18eb317`, v0.5.0 (M6), tagged
-  on 2026-11-25 at `862cd2c`, and v0.6.0 (M5a), tagged on 2026-11-27, all
-  on `main`: source releases, annotated tags, pushed. The
+  on 2026-11-25 at `862cd2c`, v0.6.0 (M5a), tagged on 2026-11-27, and
+  v0.7.0 (M5b) and v0.8.0 (M7), both tagged on 2026-12-01, and v0.9.0
+  (M10b), tagged on 2026-12-08 at `42caf80`, v0.10.0 (M12), tagged on
+  2026-12-15 at `ad86a9e`, and v0.11.0 (M14), dated 2026-12-24, all on
+  `main`:
+  source releases, annotated tags, pushed. v0.7.0 came after M7 had moved
+  `main` to 0.8.0, so its entry was dated on a commit on top of `main`'s
+  last 0.7.0 commit (`90b169d`), tagged there (`b3a1ba3`, the owner's
+  choice), and merged into `main`. The
   next release starts with a new CHANGELOG entry and its version in `v.mod`
   and the package, and a changed golden report goes in that entry by name.
 - **`test_memory.py` was flaky on Ubuntu,** and M8's step 0 fixed it, now
@@ -858,8 +1470,9 @@ Keep this section current: update it whenever a step is committed.
   - M10b (flowsheets from Python) follows; M5 to M8 build on M4.
 - **The owner's own benchmark,** for M8 and M9: a one-PFR methane steam
   reforming flowsheet, 15 to 18 s a solve in DWSIM, in `docs/roadmap.md`.
-- **One gas constant, after M6,** at the owner's word on 2026-11-25, on
-  branch `r-exact`, for its PR into `main`: R is `quantity.molar_gas_constant`,
+- **One gas constant, after M6,** at the owner's word on 2026-11-25,
+  merged in PR #9 (`e63ebc3`, from `2479a4f`), CI green on both (runs
+  45692571591 and 45696876382): R is `quantity.molar_gas_constant`,
   N_A·k_B = 8.31446261815324, the SI's exact value, and `thermo.r_gas`,
   `activity.r_gas`, `kinetics.gas_constant`, an expression's `R` and the
   fits' are that one constant (`fit/gas_constant_test.v`). The first two
@@ -897,6 +1510,174 @@ Keep this section current: update it whenever a step is committed.
   - The owner's DWSIM file and the paper stay out of the repository. Whether
     the splitter takes a flow spec, as DWSIM's does, is the owner's to
     decide.
+  - It is M7's D18 and step 11 (below).
+- **M7 (columns) is done,** steps 0 to 17, its exit review at the end of
+  its plan, merged in PR #14 (`e954d2a`) and released as v0.8.0. Bundle E
+  (steps 16–17, committed at `fcb4972`): v.mod and the package at 0.8.0,
+  every golden written again (the old ones' version alone, three column
+  goldens at rounding), the README, roadmap and exit review (170 planted
+  mistakes: 160 caught, 5 deleted, 5 explained). CI passed on `5dae67f`
+  (run 46643362606) and on the PR. The plan was approved on
+  2026-11-26 as drafted, every decision as written: exit criteria 1–14,
+  decisions D1–D23, steps 0–17 in bundles A to E. M5 came first, as the
+  owner wanted: M5a (v0.6.0) and M5b (PRs #11 and #12, 0.7.0 untagged)
+  have merged, so M7 starts from `main` (2026-11-28), on branch
+  `m7-columns`. The plan and this note are carried over, not committed yet.
+  - **Step 0 is done, not committed** (`spike/chemsep/`,
+    `spike/dwsim_column/`, `spike/column/`). It amends D7 (each flow's
+    step limit on its own, columns scaled by flows), D8 (stages started from
+    the products' compositions at their bubble points), D13 (dropped) and
+    criteria 4 and 5, approved on 2026-11-28.
+    - ChemSep's solver reads a binary library in float32 whose correlations
+      have digits the XML lacks (up to 7.2e-6). Its PR is PR to 1e-8. On
+      its own numbers it agrees with a Naphtali–Sandholm prototype to 1e-7 K
+      with constant molar overflow, and to 3.4e-5 K with its enthalpies
+      (not its R alone, nor its forward difference): for step 13.
+    - DWSIM 9.0.5 has three column solvers (Burningham–Otto's `Name`
+      throws). Its absorber fails as `ConnectTopProduct` builds it. Its
+      shortcut's Gilliland is Eduljee's fit.
+    - The prototype: the Jacobian exact, PR in 10 iterations, NRTL in 6,
+      each answer checked from scratch; D8's start as written fails on PR.
+    - The owner's books are Seader, Henley and Roper's 3rd edition and
+      Wankat's 3rd edition (no Holland). ChemSep's Seader files cite
+      exercises, which print no answers.
+  - **Bundle A (steps 1–3) is done,** committed with step 0 and bundle B: the new `columns`
+    module (`shortcut.v`, `stage.v`, `mesh.v`, `check.v`) and
+    `numeric/block_tridiagonal.v`; `tools/gen_m7_fug.py` and
+    `tools/gen_m7_mesh.py` with their fixtures.
+    - Step 1: FUG against mpmath to 1.3e-14 on eight cases, Wankat's 7-1
+      to 7-3 and Seader's 9.2, 9.5–9.7 to their printed digits. Wankat's N
+      is Liddle's fit, not Molokanov's (D4's), held beside it.
+    - Step 2: MESH for every D11 configuration, its Jacobian exact (PR,
+      NRTL, idealised models), D9's check refusing each planted defect;
+      mpmath's seven answers on idealised models are answers in reflux's
+      equations to 2.7e-15. The condenser's and reboiler's built-in spec
+      rows came forward from step 4, since two duties aren't square on
+      constant molar overflow.
+    - Step 3: block Thomas against the dense LU (backward 1.35ε), Seader's
+      Example 10.7, a singular block named, no allocation after the first.
+    - Planted mistakes: 42, 41 caught (7 after tests were added or
+      tightened), 1 explained (a transposed symmetric matrix).
+    - Bundle A runs its own tests, `v fmt -verify` and `v vet`, with no
+      full check (allowed with the plan's approval); `numeric`'s 17 test
+      files all pass with its new names.
+  - **Bundle B (steps 4–7) is done,** and amends D6, D7,
+    D8, D10 and criterion 3, approved on 2026-11-29 (each in the plan's
+    table, its step's write-up giving why). `columns/newton.v`,
+    `start.v`, `inside_out.v`, `specs.v`, `columns/idealised/` (the
+    test-only models, a submodule); `thermo.GammaPhi.no_state`.
+    - Step 4: the system is bordered (duties, s, free draws' ratios; a
+      total condenser's energy balance and the specs as rows), solved by
+      the Schur complement on the block LU, A's rows equilibrated (in
+      place of step 0's columns by flows); converged when each row is
+      within 1e-12 of its terms' size. Criterion 3 from D8's start: six
+      columns to 5.6e-15 in 2 to 9 iterations, R = 1e5's to 3.2e-10
+      (criterion 3 amended: 100ε of its flows). PR and NRTL: the
+      prototype's answers in its 10 and 6 iterations.
+    - Step 5: Russell's inside-out (Newton on differences inside, the
+      ideal-gas H linear about T*, handing over at 1e-2: D7 amended), and
+      the strategy `solve`. PR 5 outer + 3 Newton; a vapour purity Newton
+      alone can't solve; constant K refused, falling back.
+    - Step 6: specs over the column's names (`stage5.T`, products' `.F`
+      `.T` `.n[]` `.x[]`, draws by name, `feeds.F`, a free draw takes a
+      spec: D10 amended); every kind re-specified from one answer gives it
+      back to 1.4e-12; every name's derivatives exact to 3.6e-9.
+    - Step 7: every configuration on PR and NRTL by inside-out, then 2 or
+      3 Newton; Kremser to 5.0e-7; ChemSep's acetone absorber; the one-end
+      start's bubble-point passes and an unflashable feed as vapour (D8
+      amended).
+    - Found: `Expr.uses()` lists definitions, not names (the start missed
+      every spec); a total condenser's block singular with s in it; a pure
+      PH flash on γ–φ failing below a correlation's range, fixed by
+      `thermo.NoState` (its nine dependents' tests pass); an end stage's T
+      spec beyond inside-out's first models (for step 12).
+    - Planted mistakes: 50 (two rounds), 44 caught, 2 after tests were
+      added (the 10 K limit, the check's free vapour draw), 4 whose code
+      went (inside-out's base value, which cancels; two scalings no test
+      needs; the flows' column scaling, once A's rows were equilibrated:
+      its test, a 1e-20 mol/s trace, found the rows needed it).
+    - The full tcc check passed: 155 test files of reflux's own (442 with
+      the two worktrees inside the tree), fmt, vet, build and smoke runs.
+  - **Steps 0–7 are committed** at `ef65407` on `m7-columns` and pushed
+    (2026-11-29); CI run 46239308552 passed, all four jobs.
+  - **Bundles C and D (steps 8–15) are committed** at `5dae67f` on
+    `m7-columns` (2026-12-01), not pushed; the full tcc check passed (453
+    test files with the worktrees). Their notes:
+  - **Bundle C (steps 8–11)** (2026-11-30): the
+    column and shortcut column in files (format 6, report format 6),
+    models per unit, the heat exchanger, the splitter by flow, the warning
+    by extent, four new flowsheets and goldens; every old golden's numbers
+    unmoved. Write-ups in the plan. D18 amended (threshold 1e-6 of the
+    flow), approved on 2026-11-30. Planted mistakes 30, all caught.
+    The full tcc check ran 160 test files of reflux's own (447 with the
+    worktrees): 159 passed, and `columns/mesh_test.v` (side draws named
+    like the column's own `vapour`, which step 8 now refuses) passed alone
+    once renamed; fmt, vet, build and smoke by hand.
+  - **Bundle D (steps 12–15)** (2026-11-30 to
+    12-01, "Start D"): write-ups in the plan. D7 and D8 amended in step 12,
+    approved on 2026-12-01; criteria 4, 5 and 7 amended, approved the
+    same day (4's ChemSep examples now done). Planted mistakes 20: 18
+    caught, 2 explained (then 12 and 10 more, below).
+    - Step 12: `columns/robustness`, `tools/column_sweep.vsh`,
+      `docs/column-robustness.md`, 1,200 seeded columns. Found and fixed:
+      the start's R from a boil-up ignored the feeds' vapour; a trace's
+      Newton step (the step now solved with the flows' columns scaled,
+      unscaled as the fallback); D7's tenth-a-step flow limit lost a
+      trace's E row in long pinches (a log step, a hundredth at least);
+      long pinched columns (continuation in the stages,
+      `columns/continuation.v`); a stage without a bubble point in the
+      start; E rows at denormal flows (`log_rounding`). Unexplained 153 →
+      74, nearly all wide-boiling hydrocarbons on (D, R) and
+      (B, boil-up); from ChemSep's answers reflux converges on 3 of 4
+      tried, so its start is short there.
+    - Then more solver work, at the owner's word (2026-12-01): D8's
+      linear-T start (T linear between the products' ends, Seader's
+      §10.3.2, flows from constant-K balances), tried second when
+      everything from the products' start fails, so every earlier answer
+      keeps its bits. Unexplained 74 → 48 (872 solved); D7 and D8 amended
+      again, approved on 2026-12-01. From ChemSep's answers 360 and 703 still
+      converge. Planted mistakes 12: 10 caught, 2 explained (cost only).
+    - Then continuation in the heat effects (owner's word, 2026-12-01),
+      tried and taken out: of the 48, 7 stop part-way in θ (two on a
+      singular block, as at a fold), 41 fail with constant molar overflow
+      itself, so the sweep's premise (feasible by construction) holds for
+      the flows only. Criterion 7 amended, approved on 2026-12-01: the
+      48 held as a number that can't grow, each listed with its failure;
+      pseudo-arclength for the 7 left for later.
+    - Step 13: criterion 4 on PR, SRK and NRTL to 1.05e-7 K, 1.4e-11 and
+      8.1e-9 with constant molar overflow; ChemSep's departures take
+      R = 8.3143 and its NRTL 8.3144 (step 0's 3.4e-5 K explained). The
+      textbooks' columns recorded; Table 11.3's duties are cal/s. Not done:
+      ChemSep's examples on their own settings; Seader's 10.4 and 10.8
+      need a pseudo-component.
+    - Then criterion 4's ChemSep examples (owner's word, 2026-12-01,
+      criterion 4 amended to narrow it; criterion 5 amended: Seader 10.4
+      and 10.8 go with pseudo-components): `gen_m7_chemsep.py examples`,
+      `testdata/m7_chemsep_examples.json`, `columns/chemsep_examples_test.v`.
+      26 of 48 compared three ways; 17 agree on K values alone within
+      criterion 4's bounds, 4 held to 2.6e-5 K, 5 refused with reasons.
+      Found ChemSep's split-feed and no-enthalpy feed conventions, and a
+      start gap: D from a balance on two specs (D8 as approved), which
+      solves Wankat's 7D3. Planted mistakes 10: 9 caught, 1 deleted.
+    - Step 14: DWSIM's depropanizer, absorber, shortcut (explained to its
+      digits from its source), exchanger and CAT 1, by state.
+    - Step 15: `tools/bench_m7.v`, `tools/gen_m7_bench.py`,
+      `benchmarks/m7.v`: one solve 33.5 ms (ChemSep 46, DWSIM 908); the
+      50-point study 0.95 s warm. DWSIM's sensitivity form can't vary a
+      column's spec, and its loop hangs at R = 2.878.
+  - **Amended after M5b's merge,** approved on 2026-11-28: M5b took file
+    format 5, report format 5 and 0.7.0, so M7's are format 6 (D14),
+    report format 6 (D15) and v0.8.0 (D22). Nothing else changes.
+  - The approval settled the full scope:
+    - models per unit (D16) and the heat exchanger (D17) are in;
+    - CAT 1's splitter takes an outlet's flow (D18);
+    - B3's general sparse matrices move to M13 (D6);
+    - bundle A skips its full check.
+  - Found for it: ChemSep LITE's solver runs from a script.
+    `bin\gf-col2.exe CASE.sep` solves a case with no window and writes the
+    results into the file. Its 48 examples (43 solved, from Seader, Wankat
+    and Holland) and cases on reflux's own models are criteria 4 and 5's
+    references.
 
 ## How we work
 
@@ -927,6 +1708,9 @@ Keep this section current: update it whenever a step is committed.
     what it calls changed, and a test that tcc and gcc may differ on.
     Inside a bundle, and for a fix between bundles, run the touched tests
     and their dependents, and the planted mistakes.
+- **Deferred items and known bugs** go in `docs/deferred.md` when they're
+  carried forward, with where they came from, and come out in the commit
+  that does them.
 - **Changing an approved decision** happens in the plan's table, marked
   "Amended in step N", and is flagged to the owner.
 
@@ -935,6 +1719,8 @@ Keep this section current: update it whenever a step is committed.
 ```bash
 v run tools/check.vsh            # what CI runs, with tcc: about 4 min
 v run tools/check.vsh -cc gcc    # with gcc, plus a -prod build: about 8 min
+v run tools/affected.vsh [BASE]  # what a change since BASE (main) can reach: its tests, fmt, vet, build, smoke
+v run tools/affected.vsh --list   # which tests, and why, without running them
 v -W test flash/pt_test.v        # one test file
 v -W -stats test flash/pt_test.v # per-test results, and println output from passing tests
 v run . solve testdata/flowsheets/reference.toml --json out.json   # the CLI (docs/report-format.md)
@@ -942,16 +1728,28 @@ v run . study testdata/flowsheets/methanol_study.toml              # a study: it
 v run . optimize testdata/flowsheets/series.toml best              # an optimisation: its optimum, multipliers and iterates
 v run . fit testdata/m8_fit/ethylene.toml                          # a fit: each constant with its interval, written back
 v run . water T=450degC P=40bar [--if97] [--json out.json]         # a steam table: water at a state, by IAPWS-95 or IF97
+v run . envelope testdata/flowsheets/lkp_gas.toml [--stream NAME] [--json out.json]   # a stream's phase envelope on the file's model
+v run . envelope FILE --binary A B --at "1 atm"                  # a binary's T–x–y (or P–x–y at "300 K") and its azeotropes
 v run . demo                     # the demo; `v run . demo 300 2.5` sets T (K) and P (bar)
 v run tools/release.vsh          # the release gate: why this commit can't be tagged, or the tag commands
 v run tools/python.vsh test      # the C API's library (gcc), then the Python tests (uv, pytest)
-REFLUX_FUZZ_SEED=3 REFLUX_FUZZ_CALLS=20000 v -cc gcc -prod test capi/fuzz_test.v   # a longer fuzz
+REFLUX_FUZZ_SEED=3 REFLUX_FUZZ_CALLS=20000 v -cc gcc -cflags -O2 test capi/fuzz_test.v   # a longer fuzz (never -prod: it drops asserts)
+REFLUX_EOS_SWEEP=1 v -cc gcc -cflags -O2 -W -stats test eos/flash_test.v   # M12's models through every flash, every grid state
 ```
 
-- **`check.vsh`** runs `v fmt -verify .`, `v vet .`, `v -cc <cc> -W test .`,
-  then builds reflux and runs `reflux demo`, solves the reference flowsheet
-  with both reports, and checks that a missing file exits 1. With gcc it
-  does the same with a `-prod` build.
+- **`check.vsh`** runs `v fmt -verify`, `v vet` and `v -cc <cc> -W test` on
+  the tree's own top-level paths (never `.claude/`, whose worktrees are
+  whole copies of reflux: M12's step 0), then builds reflux and runs
+  `reflux demo`, solves the reference flowsheet with both reports, and
+  checks that a missing file exits 1. With gcc it does the same with a
+  `-prod` build. `--list` prints the paths and stops.
+- **`affected.vsh`** (M12's D17) runs only what a change can reach: the
+  files changed since BASE's merge base (committed or not, untracked too),
+  every module whose code imports one by a chain (the `affected` module
+  decides, from the import lines), their tests and any test importing them
+  or naming a changed data file, fmt and vet on the changed files, `v
+  -check` on changed scripts, and the build and smoke runs if `main` is
+  reached. It isn't a full check; CI runs one at every push.
 - **Test builds are the slow part:** each `_test.v` file is compiled into a
   program of its own. `check.vsh` runs up to 4 at once (V's runner would
   allow one per 8 GiB of RAM: one here), and builds with `-nocache` under
@@ -959,9 +1757,40 @@ REFLUX_FUZZ_SEED=3 REFLUX_FUZZ_CALLS=20000 v -cc gcc -prod test capi/fuzz_test.v
   slower: about an hour on this laptop by M6. Run any full check in the
   background, and don't edit or regenerate anything it compiles or reads
   until it finishes.
+- **WSL:** the owner's machine has Ubuntu 26.04.1 under WSL 2 (since
+  2026-12-03), the release CI's `ubuntu-latest` runs, gcc 15.2 as CI's, and
+  Linux's 8 MB stack: Linux-only failures reproduce there (it overflowed V's
+  compiler on bundle B's `as` cast as CI did). Run from the Windows tree:
+  `wsl -e bash -lc 'cd /mnt/c/Users/Ricky/dev/reflux && v -W test …'`.
+  - V 0.5.2 `eab77e7` is in `~/vlang`, on PATH by `~/.local/bin/v`. V's
+    `make` pulls the newest `vlang/vc` bootstrap C, which no longer builds
+    the pinned V (its `v1` calls a `string__split_next` the old vlib lacks),
+    so `vc` is checked out at `0781dbf8`, the snapshot made from `eab77e7`
+    (its message names it), and built with `make local=1`. CI now builds V
+    the same way (below).
+  - uv 0.13.12 in a venv (`~/.local/share/uv-venv`, from PyPI), on PATH by
+    `~/.local/bin/uv`; Python is the system's 3.14. `build-essential` and
+    `python3-venv` came from apt (the owner's sudo).
+  - Checked there on 2026-12-03: `capi/capi_test.v` and
+    `capi/flowsheet_test.v` pass, and `tools/python.vsh test` passed (149,
+    Python 3.14); its `reflux.so` sits in `python/reflux/_lib/` beside the
+    `.dll`, both ignored. Reading the tree through `/mnt/c` is slow: the
+    flowsheet test took 13 minutes there against 74 s on Windows, each load
+    reading 640 component files over WSL's file bridge.
 - **CI** (`.github/workflows/ci.yml`) runs `check.vsh` on Ubuntu and Windows
   with both tcc and gcc. The gcc jobs also run `tools/python.vsh test`. V is
   pinned to the commit in `.v-version` (0.5.2, eab77e7).
+  - V is cached by OS, commit and build recipe (`-vc`). On a miss CI builds
+    it from `vlang/vc`'s snapshot of that commit, the one whose message
+    names it, without pulling: `make fresh_tcc` then `make local=1` on
+    Linux, `makev.bat latest_tcc` then `makev.bat -tcc --local` on Windows.
+    V's own scripts pull the newest `vc`, which stopped building `eab77e7`
+    on 2026-12-03 (found in WSL); only the cache had kept CI going. Both
+    recipes were tried from clean checkouts before the change, committed at
+    `bdc1d88`, and CI built V so in all four jobs (run 47514463122).
+  - Locally, cmd here has `NoDefaultCurrentDirectoryInExePath` set, so a
+    script in the current folder runs only as `.\name.cmd`, and Git Bash
+    rewrites a `/d` in what it hands to cmd: run cmd from PowerShell.
 - **The Python tests** need the library, which only gcc can build, so
   `check.vsh` doesn't run them: `v run tools/python.vsh test`. It also builds
   `tools/capi_reference.v` with the library's compiler and flags, for the
@@ -1010,6 +1839,10 @@ REFLUX_FUZZ_SEED=3 REFLUX_FUZZ_CALLS=20000 v -cc gcc -prod test capi/fuzz_test.v
     water; `tools/gen_m6_gamma_phi.py` (thermo, chemicals, mpmath, SciPy)
     `testdata/m6_gamma_phi.json`, the γ–φ liquid, Henry's law and the
     flashes against `thermo`.
+  - `tools/gen_m12_published.py` (no dependencies) writes
+    `testdata/m12_published.json`, M12's measured data: ThermoML's sets by
+    DOI (cached in `$REFLUX_THERMOML_CACHE`) and the owner's five papers'
+    tables, typed into the script (the PDFs stay out of the repository).
   - `tools/gen_m6_published.py` (SciPy) writes `testdata/m6_published.json`,
     data sets fetched from the ThermoML archive by DOI (cached in
     `$REFLUX_THERMOML_CACHE`), with each VLE set's point test;
@@ -1066,6 +1899,22 @@ REFLUX_FUZZ_SEED=3 REFLUX_FUZZ_CALLS=20000 v -cc gcc -prod test capi/fuzz_test.v
     constants as component files, and `reference_dwsim.toml`. It imports
     `gen_m3_dwsim.py`, and needs V on the PATH: it solves that file with
     reflux for the open loop. About five minutes.
+  - `tools/gen_m12_dwsim.py` (about a minute) writes
+    `testdata/m12_dwsim.json`: DWSIM's LKP and PC-SAFT packages by state and
+    its PR envelopes. Its LKP kᵢⱼ can be one-sided, its PC-SAFT k_B is
+    CODATA 2006's, and its natural gas's bubble trace fails
+    (`eos/dwsim_test.v` explains each).
+  - `tools/gen_m12_bench.py [--exe BENCH_M12_EXE]` (DWSIM, FeOS, teqp and
+    V, about twenty minutes, half of it building `tools/bench_m12.v`)
+    writes `testdata/m12_bench.json`, step 17's timings, which can't
+    reproduce byte for byte. Then `v run tools/benchmarks.vsh`.
+  - `tools/gen_m12_thermoc.py` (about five minutes) runs ThermoC's `crit2`
+    from DWSIM's `ThermoCS` on parameter files it writes from reflux's data,
+    in a scratch tree of hard links and junctions (nothing written into
+    DWSIM's folder), and writes `testdata/m12_thermoc.json`. Its PR mixing
+    theory is `1FS` (reflux's vdW1); `1F` is another model. Its sets are
+    numbered 1: crit2 overflows its stack on 9. A run is stopped at two
+    minutes (PC-SAFT's CO₂–n-decane never ends).
   - `tools/gen_m9_dwsim.py [part ...]` writes `testdata/m9_dwsim.json`: the
     parts conversion, equilibrium, gibbs, cstr, pfr and ideal_gas. A part
     not named keeps what the file has; a run that fails writes nothing. pfr
@@ -1177,8 +2026,9 @@ The modules depend in one direction: `numeric` ← `tdep` ← `thermo` ←
 `components`, and `flash` uses `thermo` and `numeric` but not
 `components`. `quantity`, units of measure (M4) and M9's dimension algebra
 (compound units, exact rational exponents of kg, m, s, K, mol, A), depends
-on nothing, and so do `release`, the release gate's logic, and `chem`
-(M9), the elements, formulas and SMILES strings. `quantity` also holds
+on nothing, and so do `release`, the release gate's logic, `chem`
+(M9), the elements, formulas and SMILES strings, and `affected` (M12),
+what a change can reach by the imports, for `tools/affected.vsh`. `quantity` also holds
 reflux's one R, `quantity.molar_gas_constant`, which `thermo`, `activity`,
 `kinetics`, `expr` and `fit` take as theirs. `expr` (M9), the
 expression language, uses `quantity`, and has M8's dotted names for a
@@ -1467,6 +2317,8 @@ or a test:
 - **Arrays:** a `mut` variable can't alias an immutable array, so use
   `.clone()`. Two `mut` variables share, as Go slices do. There's no `a + b`;
   `a << b` appends every element of b.
+- **`-prod` drops a test's asserts:** `v -prod test` passes a failing
+  `assert` ("0 asserts"). For an optimised test, `-cc gcc -cflags -O2`.
 - **`v vet` doesn't type-check**, so compile what you change, `.vsh`
   scripts included.
 - **On Windows, `import runtime` defeats V's default compiler** (tcc can't
@@ -1495,6 +2347,8 @@ or a test:
   catches it), never a count of work. Count the work itself.
 - **A panic can't be caught.** There's no `recover`, so what a library might
   panic on must be kept from it: `toml.parse_text` on a `\u` escape, for one.
+  It hangs for ever on a key of digits and a dash with no `=` after it
+  (`1-b`): `flowsheet.check_text` refuses both first.
 - **Module `main`'s functions keep their C names,** unprefixed: one named
   like a C library function (`finite`, in MinGW's `math.h`) builds under
   tcc and fails under Windows' gcc. Build `main` with gcc when you add one.

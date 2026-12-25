@@ -51,7 +51,7 @@ fn same_bits(got f64, w f64) bool {
 fn test_each_value_is_the_v_apis() {
 	db := components.load_default()!
 	s := db.setup(.pr, ['n-butane', 'n-pentane'])!
-	fl := add(FluidItem{s})
+	fl := add(fluid_item(s))
 	defer {
 		remove(fl) or {}
 	}
@@ -101,7 +101,7 @@ fn test_each_value_is_the_v_apis() {
 fn test_iapws95_water_is_m5as_functions() {
 	db := components.load_default()!
 	s := db.iapws95('water')!
-	fl := add(FluidItem{s})
+	fl := add(fluid_item(s))
 	defer {
 		remove(fl) or {}
 	}
@@ -121,7 +121,7 @@ fn test_iapws95_water_is_m5as_functions() {
 fn test_a_point_without_a_phase_or_values_says_why() {
 	db := components.load_default()!
 	s := db.setup(.pr, ['methane', 'n-butane'])!
-	fl := add(FluidItem{s})
+	fl := add(fluid_item(s))
 	defer {
 		remove(fl) or {}
 	}
@@ -144,15 +144,15 @@ fn test_a_point_without_a_phase_or_values_says_why() {
 fn test_the_call_fails_only_for_what_is_wrong_with_it() {
 	db := components.load_default()!
 	s := db.setup(.pr, ['methane'])!
-	fl := add(FluidItem{s})
+	fl := add(fluid_item(s))
 	mut out := []f64{len: 9}
 	mut status := []i32{len: 9}
 	mut buf := []u8{len: 256}
 	t, p, z := [300.0], [1e5], [1.0]
-	assert reflux_transport(fl, 2, 1, unsafe { &f64(t.data) }, 1, unsafe { &f64(p.data) },
+	assert reflux_transport(fl, 3, 1, unsafe { &f64(t.data) }, 1, unsafe { &f64(p.data) },
 		1, unsafe { &f64(z.data) }, 1, unsafe { &f64(out.data) }, unsafe { &i32(status.data) },
 		&char(buf.data), 256) == bad_argument
-	assert c_string(buf).contains('no label 2')
+	assert c_string(buf) == 'no label 3: REFLUX_LIQUID (0), REFLUX_VAPOR (1) or REFLUX_LIQUID2 (2)'
 	assert reflux_transport(fl, liquid, 3, unsafe { &f64(t.data) }, 2, unsafe { &f64(p.data) },
 		1, unsafe { &f64(z.data) }, 1, unsafe { &f64(out.data) }, unsafe { &i32(status.data) },
 		&char(buf.data), 256) == bad_argument
@@ -161,6 +161,43 @@ fn test_the_call_fails_only_for_what_is_wrong_with_it() {
 		1, unsafe { &f64(z.data) }, 1, unsafe { &f64(out.data) }, unsafe { &i32(status.data) },
 		&char(buf.data), 256) == bad_handle
 	// No points: nothing read or written, NULLs and all.
-	assert reflux_transport(add(FluidItem{s}), liquid, 0, unsafe { nil }, 0, unsafe { nil },
+	assert reflux_transport(add(fluid_item(s)), liquid, 0, unsafe { nil }, 0, unsafe { nil },
 		0, unsafe { nil }, 0, unsafe { nil }, unsafe { nil }, &char(buf.data), 256) == ok
+}
+
+// A γ–φ fluid's transport (ABI 2) is its compounds' correlations, as a
+// file's γ–φ [model] has them, for either liquid: REFLUX_LIQUID2 is a
+// liquid's root with the second liquid's label. IF97's water is IF97's
+// industrial forms.
+fn test_gamma_phi_and_if97_transport() {
+	db := components.load_default()!
+	gp := db.gamma_phi(['7732-18-5', '71-36-3'])!
+	g := add(fluid_item(gp))
+	w := db.if97('water')!
+	wf := add(fluid_item(w))
+	defer {
+		remove(g) or {}
+		remove(wf) or {}
+	}
+	model := components.mixture(gp.records)!
+	z := [0.9, 0.1]
+	for code, label in {
+		liquid:  thermo.PhaseLabel.liquid
+		liquid2: .liquid2
+		vapor:   .vapor
+	} {
+		r := call_transport(g, code, 2, [330.0], [1e5], z)
+		assert r.code == ok, r.reason
+		root := if label == .vapor { thermo.Root.vapor } else { thermo.Root.liquid }
+		st := gp.fluid.model.phase(330.0, 1e5, z, root)!
+		tr := model.phase(label, 330.0, 1e5, z, st.v)
+		for k, x in [tr.viscosity.value, tr.conductivity.value, tr.surface_tension.value] {
+			assert same_bits(r.out[k], x), '${label} ${k}: ${r.out[k]} ${x}'
+		}
+	}
+	r := call_transport(wf, liquid, 1, [300.0], [1e5], [1.0])
+	assert r.code == ok && r.status == [point_ok, point_ok, point_ok], r.reason
+	st := w.fluid.model.phase(300.0, 1e5, [1.0], .liquid)!
+	tr := water.TransportIf97{}.phase(.liquid, 300.0, 1e5, [1.0], st.v)
+	assert r.out == [tr.viscosity.value, tr.conductivity.value, tr.surface_tension.value]
 }

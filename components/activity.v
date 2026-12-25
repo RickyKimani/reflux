@@ -284,6 +284,9 @@ fn unifac_files(variant activity.Variant) UnifacFiles {
 				'modfacrq_ext.gct',
 			]}
 		}
+		.psrk {
+			UnifacFiles{}
+		}
 	}
 }
 
@@ -300,6 +303,9 @@ fn unifac_files(variant activity.Variant) UnifacFiles {
 // list doesn't have is matched to the list by its name likewise, or else is
 // a new main group, named by its rows.
 pub fn load_unifac(dir string, variant activity.Variant) !UnifacLoad {
+	if variant == .psrk {
+		return error("PSRK's table isn't ChemSep's: it is data/parameters/psrk.toml (read_psrk)")
+	}
 	uf := unifac_files(variant)
 	mut mains := map[int]string{}
 	mut defects := []TableDefect{}
@@ -792,7 +798,7 @@ fn (db Database) records(cas []string) ![]Record {
 // unlisted pair is refused unless opts.ideal, when its source is unlisted
 // and its texts none_listed. swapped turns an override's texts from b–a to
 // a–b, the parameters' count being the model's.
-fn pair_uses(bank PairBank, cas []string, names []string, opts ActivityOptions, texts fn (int, int, []string) []string, unlisted PairSource, none_listed []string, swapped fn ([]string) []string) ![]PairUse {
+fn pair_uses(bank PairBank, cas []string, names []string, opts ActivityOptions, texts fn (int, int, []string, []string) []string, volumes []string, unlisted PairSource, none_listed []string, swapped fn ([]string) []string) ![]PairUse {
 	mut out := []PairUse{}
 	mut missing := []string{}
 	for o in opts.overrides {
@@ -847,7 +853,7 @@ fn pair_uses(bank PairBank, cas []string, names []string, opts ActivityOptions, 
 				source:  .bank
 				listing: first
 				others:  listed[1..]
-				texts:   texts(i, j, t)
+				texts:   texts(i, j, t, volumes)
 			}
 		}
 	}
@@ -868,9 +874,9 @@ pub fn (db Database) nrtl(cas []string, opts ActivityOptions) !BinaryModel[activ
 	recs := db.records(cas)!
 	names := recs.map(it.name)
 	bank := load_pair_bank(db.vendor, .nrtl)!
-	uses := pair_uses(bank, cas, names, opts, fn (i int, j int, t []string) []string {
+	uses := pair_uses(bank, cas, names, opts, fn (i int, j int, t []string, _ []string) []string {
 		return ['${t[0]} K / (${dechema_r}*T)', '${t[1]} K / (${dechema_r}*T)', t[2]]
-	}, .ideal, ['0', '0', '0.3'], fn (t []string) []string {
+	}, [], .ideal, ['0', '0', '0.3'], fn (t []string) []string {
 		return [t[1], t[0], t[2]]
 	})!
 	mut pairs := []activity.NrtlPair{}
@@ -902,9 +908,9 @@ pub fn (db Database) uniquac(cas []string, opts ActivityOptions) !BinaryModel[ac
 		q << rec.parameters.uniquac_q or { return error('${rec.name} has no UNIQUAC q') }
 	}
 	bank := load_pair_bank(db.vendor, .uniquac)!
-	uses := pair_uses(bank, cas, names, opts, fn (i int, j int, t []string) []string {
+	uses := pair_uses(bank, cas, names, opts, fn (i int, j int, t []string, _ []string) []string {
 		return ['exp(${t[0]} K / (-${dechema_r}*T))', 'exp(${t[1]} K / (-${dechema_r}*T))']
-	}, .no_residual, ['1', '1'], swap_two)!
+	}, [], .no_residual, ['1', '1'], swap_two)!
 	mut pairs := []activity.UniquacPair{}
 	for u in uses {
 		pairs << activity.UniquacPair{
@@ -932,10 +938,10 @@ pub fn (db Database) wilson(cas []string, opts ActivityOptions) !BinaryModel[act
 		v << vol.str()
 	}
 	bank := load_pair_bank(db.vendor, .wilson)!
-	uses := pair_uses(bank, cas, names, opts, fn [v] (i int, j int, t []string) []string {
+	uses := pair_uses(bank, cas, names, opts, fn (i int, j int, t []string, v []string) []string {
 		return ['${v[j]} / ${v[i]} * exp(${t[0]} K / (-${dechema_r}*T))',
 			'${v[i]} / ${v[j]} * exp(${t[1]} K / (-${dechema_r}*T))']
-	}, .ideal, ['1', '1'], swap_two)!
+	}, v, .ideal, ['1', '1'], swap_two)!
 	mut pairs := []activity.WilsonPair{}
 	for u in uses {
 		pairs << activity.WilsonPair{
@@ -955,11 +961,22 @@ pub fn (db Database) wilson(cas []string, opts ActivityOptions) !BinaryModel[act
 // groups for the variant from its component file.
 pub fn (db Database) unifac(variant activity.Variant, cas []string) !activity.Unifac {
 	recs := db.records(cas)!
+	if variant == .psrk {
+		// PSRK's table is data/parameters/psrk.toml (M12 step 12), each
+		// compound's groups its molecule group or its VLE groups mapped.
+		f := read_psrk(parameters_file(db.root, 'psrk.toml'))!
+		mut groups := []map[int]int{}
+		for r in recs {
+			groups << f.psrk_groups(r)!
+		}
+		return activity.new_unifac(f.table, recs.map(it.name), groups)!
+	}
 	load := load_unifac(db.vendor, variant)!
 	groups := recs.map(match variant {
 		.original { it.groups.unifac_vle }
 		.lle { it.groups.unifac_lle }
 		.dortmund { it.groups.modified_unifac }
+		.psrk { map[int]int{} }
 	})
 	return activity.new_unifac(load.table, recs.map(it.name), groups)!
 }

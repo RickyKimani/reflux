@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en" data-theme="light"><meta charset="utf-8"><title>A unit just dropped</title>
+<link rel="stylesheet" href="node_modules/@fontsource/ibm-plex-sans/400.css"><link rel="stylesheet" href="node_modules/@fontsource/ibm-plex-sans/500.css"><link rel="stylesheet" href="node_modules/@fontsource/ibm-plex-sans/600.css"><link rel="stylesheet" href="node_modules/@fontsource/ibm-plex-mono/400.css">
+<style>/* reflux's design tokens: docs/ui-design.md's rules as CSS (M14's D8), approved
+   with step 0's draft and the layout's sizes added in step 7. Every colour, size
+   and font the application uses is one of these (criterion 11, held by
+   test/tokens.test.ts); nothing outside this file names a colour or a size. */
+
+:root {
+  color-scheme: light;
+  /* type */
+  --font-ui: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', Consolas, monospace;
+  --font-math: 'Noto Sans Math', 'Cambria Math', math; /* typeset maths: Plex has no MATH table (step 8) */
+  --text-xs: 11px; /* secondary labels, units in headers, the status bar */
+  --text-sm: 12px; /* the UI's text, tables, the inspector */
+  --text-md: 13px; /* the editor, panel titles */
+  --text-math: 16px; /* typeset equations: a rate as reflux read it (step 8) */
+  --leading: 16px;
+
+  /* the 4 px grid */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s6: 24px;
+  --row: 22px; /* a table row, a tree row, an input */
+  --bar: 32px; /* the toolbar */
+  --tab: 26px; /* a tab strip */
+  --status: 22px; /* the status bar */
+  --line: 1px; /* every rule and border */
+  --curve: 1.5px; /* a plot's curve (D13) */
+  --plot: 360px; /* a plot document's least height */
+  --preview: 160px; /* the Plots tab's preview */
+  --rule-2: 2px; /* an active tab's underline, a selected row's bar, focus */
+  --radius: 2px; /* buttons' and inputs' corners; nothing else is rounded */
+  --menu: 24px; /* the menu bar */
+  --button: 24px; /* a button, square for an icon alone */
+  --icon: 16px; /* an icon's box */
+  --mark: 8px; /* a state mark */
+  --doc-bar: 28px; /* a document's own toolbar */
+  --indent: 16px; /* a tree level */
+  --tree: 232px; /* the model tree's width, at first */
+  --sections: 160px; /* the Simulation tab's list of its sections */
+  --inspector: 288px; /* the inspector's width, at first */
+  --results: 280px; /* the results' height, at first */
+  --palette: 40px; /* the diagram's palette */
+  --field: 120px; /* an input's width */
+  --overlay: 560px; /* Go to anything's and the commands' width */
+  --page: 720px; /* the start page's and settings' measure */
+  --pane-min: 120px; /* the least a pane is dragged to */
+  --document-min: 320px; /* the least the panes beside a document leave it, at any zoom */
+  --splitter: 4px; /* the grip between panes */
+
+  /* neutrals */
+  --bg: #ffffff; /* content: tables, the diagram, the editor */
+  --bg-chrome: #f4f5f7; /* panels' frames, toolbars, headers */
+  --bg-hover: #eaecef;
+  --bg-sunken: #f9fafb; /* read-only fields */
+  --rule: #d4d7dc; /* borders, separators */
+  --rule-strong: #a8adb4; /* inputs' borders */
+  --push: #ebedf0; /* a form's action: raised from the fields, never their white box (step 15) */
+  --push-hover: #e3e6ea;
+  --push-active: #dcdfe4;
+  --push-edge: #7c838c; /* its lower edge, so it stands up off the page */
+  --text: #16181b;
+  --text-2: #4b5159; /* labels, units */
+  --text-3: #5f656e; /* placeholders, disabled (with text, ≥ 4.5:1 on --bg) */
+
+  /* one accent: selection, focus and a form's default action, nothing else */
+  --accent: #0b57d9;
+  --accent-bg: #e5eeff; /* a selected row */
+
+  /* status: meaning only */
+  --ok: #17722f;
+  --warn: #8a6100;
+  --warn-bg: #fff6db;
+  --error: #c62828;
+  --error-bg: #fdecec;
+  --unsolved: #5f656e;
+
+  /* phases: the same everywhere (tables, plots, the diagram's stream tags) */
+  --vapour: #b54708;
+  --liquid: #0e6e78;
+  --liquid2: #6d3fc4;
+
+  /* the diagram */
+  --grid-minor: #f0f1f3;
+  --grid-major: #e1e3e7;
+  --ink: #16181b; /* symbols and streams */
+  --stroke-symbol: 1.25px;
+  --stroke-stream: 1px;
+
+  /* the editor's text (step 8): structure in greys and weight, colour for
+     what reflux reads in a value. Each at least 4.5:1 on --bg and --bg-hover. */
+  --code-comment: #5f656e; /* italic */
+  --code-key: #4b5159; /* a key; a table's header is --text, bold */
+  --code-number: #1c4f8c;
+  --code-unit: #8b2c7e; /* units of measure, and `in` */
+  --code-name: #7a4614; /* species, streams, variables, definitions, constants */
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #1b1d21;
+  --bg-chrome: #24272c;
+  --bg-hover: #2e3238;
+  --bg-sunken: #202328;
+  --rule: #383c43;
+  --rule-strong: #575d66;
+  --push: #2e3237;
+  --push-hover: #33373e;
+  --push-active: #26292e;
+  --push-edge: #0d0f12;
+  --text: #e6e8eb;
+  --text-2: #aeb4bc;
+  --text-3: #9aa0a8;
+  --accent: #78a9ff;
+  --accent-bg: #1f3358;
+  --ok: #57c27a;
+  --warn: #e3b341;
+  --warn-bg: #3a3015;
+  --error: #ff7b72;
+  --error-bg: #3d1f1f;
+  --unsolved: #9aa0a8;
+  --vapour: #f08c4a;
+  --liquid: #4cc3cf;
+  --liquid2: #b49af0;
+  --grid-minor: #23262b;
+  --grid-major: #2d3036;
+  --ink: #d9dce0;
+  --code-comment: #9aa0a8;
+  --code-key: #aeb4bc;
+  --code-number: #8db7ee;
+  --code-unit: #e295d6;
+  --code-name: #e0ad7a;
+}
+</style><link rel="stylesheet" href="first.css">
+<body><div class="window">
+  <nav class="menu"><span>File</span><span>Edit</span><span>View</span><span>Flowsheet</span><span>Basis</span><span>Run</span><span>Tools</span><span>Help</span>
+    <span class="grow"></span><span class="goto"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5l4 4"/></svg><span>Go to anything</span><kbd>Ctrl+P</kbd></span><span class="grow"></span><span class="t">flowsheet-1.toml</span></nav>
+  <div class="toolbar"><button><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4.5v8h11l2-6h-11l-2 6M1.5 4.5v-2h4l1 1.5h6v2.5"/></svg></button><button><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2.5h9l2 2v9h-11z M5 2.5v3.5h5v-3.5 M5 13.5v-4h6v4"/></svg></button><span class="sep"></span><button><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.5l-3 3 3 3 M2.5 6.5h7a4 4 0 0 1 0 8h-3"/></svg></button><button><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 3.5l3 3-3 3 M13.5 6.5h-7a4 4 0 0 0 0 8h3"/></svg></button><span class="sep"></span>
+    <button class="text primary"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5v11l9-5.5z" class="f"/></svg>Solve</button><button disabled><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5h9v9h-9z"/></svg></button><button class="text on"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.5 M13 2.5v3h-3"/></svg>Auto-solve</button><span class="sep"></span>
+    <button class="text primary">Peng–Robinson · 2 components<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button></div>
+  <div class="main two">
+    <aside class="tree"><div class="ptitle">flowsheet-1.toml</div><div class="shead">Flowsheet <svg class="mk" viewBox="0 0 8 8"><circle cx="4" cy="4" r="3" fill="var(--bg)" stroke="var(--unsolved)" stroke-width="1.25"/></svg></div>
+      <div class="tr" style="padding-left:24px"><span class="i"></span><span>Diagram</span></div><div class="tr" style="padding-left:8px"><span class="i"></span><span>Feeds</span><span class="n">0</span></div>
+      <div class="tr" style="padding-left:8px"><span class="i turned"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></span><svg class="mk" viewBox="0 0 8 8"><circle cx="4" cy="4" r="3" fill="var(--bg)" stroke="var(--unsolved)" stroke-width="1.25"/></svg><span>Units</span><span class="n">1</span></div><div class="tr chosen" style="padding-left:40px"><span class="i"></span><svg class="mk" viewBox="0 0 8 8"><circle cx="4" cy="4" r="3" fill="var(--bg)" stroke="var(--unsolved)" stroke-width="1.25"/></svg><span>expander1</span><span class="t">expander</span></div>
+      <div class="tr" style="padding-left:8px"><span class="i"></span><span>Streams</span><span class="n">0</span></div><div class="tr" style="padding-left:8px"><span class="i"></span><span>Specifications</span><span class="n">0</span></div>
+      <div class="shead">Analysis</div><div class="tr" style="padding-left:8px"><span class="i"></span><span>Studies</span><span class="n">0</span></div><div class="tr" style="padding-left:8px"><span class="i"></span><span>Optimisations</span><span class="n">0</span></div><div class="tr" style="padding-left:8px"><span class="i"></span><span>Fits</span><span class="n">0</span></div><div class="tr" style="padding-left:8px"><span class="i"></span><span>Plots</span><span class="n">0</span></div></aside>
+    <section class="centre"><div class="tabs"><span class="tab">Simulation</span><span class="tab active">flowsheet-1.toml •</span></div><div class="docbar"><button class="on"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 5.5h13 M1.5 10.5h13 M5.5 1.5v13 M10.5 1.5v13 M1.5 1.5h13v13h-13z"/></svg></button><span class="sep"></span><button class="text"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5h4v3h-4z M10.5 1.5h4v3h-4z M10.5 9.5h4v3h-4z M5.5 5h2.5v-2h2.5 M8 5v6h2.5"/></svg>Lay out</button><span class="grow"></span><span class="t">100%</span><button><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 5.5v-4h4 M10.5 1.5h4v4 M14.5 10.5v4h-4 M5.5 14.5h-4v-4"/></svg></button></div>
+      <div class="doc">
+<div class="palette2">
+  <div class="find"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5l4 4"/></svg><span>Find a unit</span><button title="Symbols only"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 4l-4 4 4 4 M13 4l-4 4 4 4"/></svg></button></div>
+  <div class="plist">
+    <div class="pgroup">Streams</div><div class="pitem"><svg class="pfd sym" viewBox="-2 -2 52 20"><g transform="translate(0,0)"><path d="M0,0 H40 L48,8 L40,16 H0 Z" class="outline"/></g></svg><span>Feed</span></div><div class="pgroup">Mixing and splitting</div><div class="pitem"><svg class="pfd sym" viewBox="-2 -2 36 36"><g transform="translate(0,0)"><path d="M0,0 L32,16 L0,32 Z" class="outline"/></g></svg><span>Mixer</span></div><div class="pitem"><svg class="pfd sym" viewBox="-2 -2 36 36"><g transform="translate(0,0)"><path d="M32,0 L0,16 L32,32 Z" class="outline"/></g></svg><span>Splitter</span></div><div class="pgroup">Heat transfer</div><div class="pitem"><svg class="pfd sym" viewBox="-2 -2 36 36"><g transform="translate(0,0)"><circle cx="16" cy="16" r="16" class="outline"/><path d="M4,28 L28,4 M28,4 l-7,1 M28,4 l-1,7" class="line"/></g></svg><span>Heater or cooler</span></div><div class="pitem"><svg class="pfd sym" viewBox="-2 -2 36 36"><g transform="translate(0,0)"><circle cx="16" cy="16" r="16" class="outline"/><path d="M16,32 V27 L8,21 L24,11 L16,5 V0" class="line"/></g></svg><span>Heat exchanger</span></div><div class="pgroup">Pressure change</div><div class="pitem"><svg class="pfd sym" viewBox="-2 -2 36 20"><g transform="translate(0,0)"><path d="M0,0 V16 L32,0 V16 Z" class="outline"/></g></svg><span>Valve</span></div><div class="pitem"><svg class="pfd sym" viewBox="-2 -2 36 36"><g transform="translate(0,0)"><circle cx="16" cy="16" r="16" class="outline"/><path d="M27,16 L8,6 V26 Z" class="line"/></g></svg><span>Pump</span></div><div class="pitem"><svg class="pfd sym" viewBox="-2 -2 36 36"><g transform="translate(0,0)"><path d="M0,0 L32,8 V24 L0,32 Z" class="outline"/></g></svg><span>Compressor</span></div><div class="pitem"><svg class="pfd sym" viewBox="-2 -2 36 36"><g transform="translate(0,0)"><path d="M0,8 L32,0 V32 L0,24 Z" class="outline"/></g></svg><span>Expander, turbine</span></div><div class="pgroup">Separation</div><div class="pitem"><svg class="pfd sym" viewBox="-2 -2 36 84"><g transform="translate(0,0)"><rect x="0" y="0" width="32" height="80" rx="16" class="outline"/></g></svg><span>Flash drum</span></div><div class="pitem"><svg class="pfd sym" viewBox="-2 -2 84 52"><g transform="translate(0,0)"><path d="M48,24 V40 A8,8 0 0 0 64,40 V24 Z" class="outline"/><rect x="0" y="0" width="80" height="32" rx="16" class="outline"/><path d="M12,20 H68" class="line dashed"/></g></svg><span>Decanter</span></div><div class="pitem"><svg class="pfd sym" viewBox="-2 -2 36 52"><g transform="translate(0,0)"><rect x="0" y="0" width="32" height="48" rx="0" class="outline"/><path d="M0,48 L32,0" class="line"/></g></svg><span>Component separator</span></div><div class="pgroup">Reactors</div><div class="pitem"><svg class="pfd sym" viewBox="-2 -2 44 68"><g transform="translate(0,0)"><rect x="0" y="0" width="40" height="64" rx="20" class="outline"/><text x="20" y="37" class="letter">X</text></g></svg><span>Conversion reactor</span></div><div class="pitem"><svg class="pfd sym" viewBox="-2 -2 44 68"><g transform="translate(0,0)"><rect x="0" y="0" width="40" height="64" rx="20" class="outline"/><text x="20" y="37" class="letter">K</text></g></svg><span>Equilibrium reactor</span></div><div class="pitem"><svg class="pfd sym" viewBox="-2 -2 44 68"><g transform="translate(0,0)"><rect x="0" y="0" width="40" height="64" rx="20" class="outline"/><text x="20" y="37" class="letter">G</text></g></svg><span>Gibbs reactor</span></div><div class="pitem"><svg class="pfd sym" viewBox="-2 -2 44 68"><g transform="translate(0,0)"><rect x="0" y="0" width="40" height="64" rx="20" class="outline"/><path d="M20,6 V46 M11,46 H29 M11,43 V49 M29,43 V49" class="line"/></g></svg><span>CSTR</span></div><div class="pitem"><svg class="pfd sym" viewBox="-2 -2 84 36"><g transform="translate(0,0)"><rect x="0" y="4" width="80" height="24" rx="4" class="outline"/><path d="M0,4 L80,28 M0,28 L80,4" class="line"/></g></svg><span>PFR</span></div><div class="pgroup">Columns</div><div class="pitem"><svg class="pfd sym" viewBox="-2 -2 36 164"><g transform="translate(0,0)"><rect x="0" y="0" width="32" height="160" rx="16" class="outline"/><path d="M0,24 H24" class="line"/><path d="M8,40 H32" class="line"/><path d="M0,56 H24" class="line"/><path d="M8,72 H32" class="line"/><path d="M0,88 H24" class="line"/><path d="M8,104 H32" class="line"/><path d="M0,120 H24" class="line"/><path d="M8,136 H32" class="line"/></g></svg><span>Column</span></div><div class="pitem"><svg class="pfd sym" viewBox="-2 -2 36 116"><g transform="translate(0,0)"><rect x="0" y="0" width="32" height="112" rx="16" class="outline"/><path d="M0,24 H24" class="line dashed"/><path d="M8,40 H32" class="line dashed"/><path d="M0,56 H24" class="line dashed"/><path d="M8,72 H32" class="line dashed"/><path d="M0,88 H24" class="line dashed"/></g></svg><span>Shortcut column</span></div><div class="pgroup">Your own</div><div class="pitem"><svg class="pfd sym" viewBox="-2 -2 52 36"><g transform="translate(0,0)"><rect x="0" y="0" width="48" height="32" rx="2" class="outline"/><path d="M19,10 L13,16 L19,22 M29,10 L35,16 L29,22 M26,8 L22,24" class="line"/></g></svg><span>Python unit</span></div>
+  </div>
+</div><div class="canvasbox"><svg class="pfd canvas"><defs><pattern id="mi" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M8 0H0V8" fill="none" stroke="var(--grid-minor)"/></pattern><pattern id="ma" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="url(#mi)"/><path d="M40 0H0V40" fill="none" stroke="var(--grid-major)"/></pattern><marker id="ar" viewBox="0 0 8 6" refX="8" refY="3" markerWidth="8" markerHeight="6" orient="auto"><path d="M0 0L8 3L0 6z" fill="var(--ink)"/></marker></defs><rect width="100%" height="100%" fill="url(#ma)"/>
+    <g transform="translate(168,152)"><path d="M0,8 L32,0 V32 L0,24 Z" class="outline"/></g><rect x="162" y="146" width="44" height="44" class="selbox"/>
+    <circle cx="168" cy="168" r="3" class="oport"/><circle cx="200" cy="168" r="3" class="oport"/>
+    <g transform="translate(202,140)"><circle cx="4" cy="4" r="3" fill="var(--bg)" stroke="var(--unsolved)" stroke-width="1.25"/></g>
+    <text x="184" y="200" class="uname" text-anchor="middle">expander1</text></svg>
+<div class="form" style="left:224px;top:122px">
+  <div class="fhead"><span class="fname">expander1</span><span class="ftype">Expander</span><button title="Close (Esc)"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8 M12 4l-8 8"/></svg></button></div>
+  <div class="fbody"><div class="part">Connections</div><div class="g">
+      <span class="lab">Inlet</span><span class="ctl"><span class="sel dim">Not joined yet<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span><svg class="mk" viewBox="0 0 8 8"><circle cx="4" cy="4" r="3" fill="var(--bg)" stroke="var(--unsolved)" stroke-width="1.25"/></svg></span>
+      <span class="lab">Outlet</span><span class="ctl"><span class="in "><i>name its stream</i></span><svg class="mk" viewBox="0 0 8 8"><circle cx="4" cy="4" r="3" fill="var(--bg)" stroke="var(--unsolved)" stroke-width="1.25"/></svg></span></div>
+    <div class="part">Settings</div><div class="g">
+      <span class="lab"><span class="sel choice">Outlet pressure<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span></span><span class="ctl"><span class="in num"><i></i></span><span class="sel u">bar<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span><svg class="mk" viewBox="0 0 8 8"><circle cx="4" cy="4" r="3" fill="var(--bg)" stroke="var(--unsolved)" stroke-width="1.25"/></svg></span>
+      <span class="lab">Efficiency</span><span class="ctl"><span class="in num"><i>0 to 1</i></span><span class="u"></span><svg class="mk" viewBox="0 0 8 8"><circle cx="4" cy="4" r="3" fill="var(--bg)" stroke="var(--unsolved)" stroke-width="1.25"/></svg></span></div></div>
+  <div class="ffoot"><span class="say t"><svg class="mk" viewBox="0 0 8 8"><circle cx="4" cy="4" r="3" fill="var(--bg)" stroke="var(--unsolved)" stroke-width="1.25"/></svg>Needed before it solves</span></div>
+</div></div></div></section>
+  </div>
+  <section class="bottom"><div class="tabs"><span class="tab">Streams</span><span class="tab active">Messages <b>4</b></span><span class="tab">Convergence</span><span class="tab">Plots</span></div>
+    <table class="msgs"><tbody>
+      <tr><td class="sev"><svg class="mk" viewBox="0 0 8 8"><circle cx="4" cy="4" r="3" fill="var(--bg)" stroke="var(--unsolved)" stroke-width="1.25"/></svg> To do</td><td>Join expander1’s inlet to a stream: drag from its left port.</td><td class="t">expander1</td></tr><tr><td class="sev"><svg class="mk" viewBox="0 0 8 8"><circle cx="4" cy="4" r="3" fill="var(--bg)" stroke="var(--unsolved)" stroke-width="1.25"/></svg> To do</td><td>Name expander1’s outlet: drag from its right port, or type a name.</td><td class="t">expander1</td></tr><tr><td class="sev"><svg class="mk" viewBox="0 0 8 8"><circle cx="4" cy="4" r="3" fill="var(--bg)" stroke="var(--unsolved)" stroke-width="1.25"/></svg> To do</td><td>Give expander1 an outlet pressure or a pressure drop.</td><td class="t">expander1</td></tr><tr><td class="sev"><svg class="mk" viewBox="0 0 8 8"><circle cx="4" cy="4" r="3" fill="var(--bg)" stroke="var(--unsolved)" stroke-width="1.25"/></svg> To do</td><td>Give expander1 an efficiency, from 0 to 1.</td><td class="t">expander1</td></tr></tbody></table></section>
+  <footer class="status"><span class="st"><svg class="mk" viewBox="0 0 8 8"><circle cx="4" cy="4" r="3" fill="var(--bg)" stroke="var(--unsolved)" stroke-width="1.25"/></svg>4 things to do before it solves</span><span>Peng–Robinson · 2 components · 1 unit</span></footer></div></body></html>

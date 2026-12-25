@@ -69,10 +69,10 @@ fn test_a_decanter_sends_each_phase_out_of_its_port() {
 		// One phase present, the others kept at no moles, as a drum's are.
 		assert s.result.phases.filter(it.fraction > 0.0).map(it.label) == [r.phases[k].label]
 	}
-	// The report (format 4's model, now format 5) has three phases in the hot
+	// The report (format 4's model, now format 6) has three phases in the hot
 	// stream and the model's every pair from ChemSep's bank.
 	rep := l.report(sol)
-	assert rep.format == 5
+	assert rep.format == flowsheet.report_format
 	streams := rep.streams.filter(it.name == 'hot')
 	assert streams[0].phases.map(it.phase) == ['vapour', 'liquid', 'liquid2']
 	m := rep.model or { panic('no model') }
@@ -276,7 +276,7 @@ fn test_a_wrong_model_is_refused_at_its_line() {
 	unit := lined('type = "decanter"')
 	refused(with('format = 4', 'format = 3').replace('liquid = "NRTL"', 'equation = "PR"'), unit,
 		'unit.decanter.type', 'a decanter needs format 4', '')
-	refused(with('heavy = "aqueous"\n', ''), unit - 1, 'unit.decanter', 'out is missing', '')
+	refused(with('heavy = "aqueous"\n', ''), unit - 1, 'unit.decanter', 'heavy is missing: give it a stream, or out = [...] for vapour, light, heavy', '')
 }
 
 // A Henry's-law solute the file names is one, and a pair can't name it:

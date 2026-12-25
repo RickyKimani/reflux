@@ -107,7 +107,7 @@ pub fn load_fits(path string, params LoadParams) !FitFile {
 pub fn load_fits_text(text string, params LoadParams) !FitFile {
 	check_text(text)!
 	doc := toml.parse_text(text) or {
-		line, reason := syntax_error(err.msg())
+		line, reason := syntax_error(err.msg(), text)
 		return file_error(line, '', reason, [])
 	}
 	root := doc.ast.table as map[string]ast.Value

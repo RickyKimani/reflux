@@ -1,13 +1,15 @@
 // `reflux kinetics check` and `reflux kinetics explain` (M9, D12):
 //
-//     reflux kinetics check FILE [T P NAME=y ...]
-//     reflux kinetics explain FILE T P NAME=y ...
+//     reflux kinetics check FILE [T P NAME=y ...] [--json FILE]
+//     reflux kinetics explain FILE [T P NAME=y ...] [--json FILE]
 module main
 
 import equilibrium
 import flowsheet
+import json2
 import kinetics
 import math
+import os
 import quantity
 
 // kinetics_command runs a kinetics subcommand, and returns its exit status.
@@ -23,18 +25,30 @@ fn kinetics_command(args []string, mut c Console) int {
 		c.complain('reflux kinetics: ${what}\n\n${kinetics_usage}')
 		return 2
 	}
-	rest := args[1..]
+	mut rest := []string{}
+	mut json_path := ''
+	for i := 1; i < args.len; i++ {
+		a := args[i]
+		if a == '--json' || a.starts_with('--json=') {
+			json_path = if a == '--json' { args[i + 1] or { '' } } else { a.all_after('=') }
+			if json_path == '' || json_path.starts_with('-') {
+				c.complain('reflux kinetics ${sub}: --json needs a file\n\n${kinetics_usage}')
+				return 2
+			}
+			if a == '--json' {
+				i++
+			}
+			continue
+		}
+		rest << a
+	}
 	if rest.len == 0 || rest[0].starts_with('-') {
 		c.complain('reflux kinetics ${sub}: it needs a file\n\n${kinetics_usage}')
 		return 2
 	}
 	file := rest[0]
-	if sub == 'explain' && rest.len < 4 {
-		c.complain('reflux kinetics explain: it needs a state: T, P and the mole fractions\n\n${kinetics_usage}')
-		return 2
-	}
-	if sub == 'check' && rest.len in [2, 3] {
-		c.complain('reflux kinetics check: a state is T, P and the mole fractions\n\n${kinetics_usage}')
+	if rest.len in [2, 3] {
+		c.complain('reflux kinetics ${sub}: a state is T, P and the mole fractions\n\n${kinetics_usage}')
 		return 2
 	}
 	loaded := flowsheet.load_kinetics(file) or {
@@ -63,15 +77,173 @@ fn kinetics_command(args []string, mut c Console) int {
 		for f in findings {
 			c.say(f.str())
 		}
+		if json_path != '' {
+			os.write_file(json_path, kinetics_json(file, k, findings)) or {
+				c.complain('reflux kinetics check: ${err.msg()}')
+				return 1
+			}
+		}
 		return 0
 	}
-	s := state or { return 2 }
-	explained := k.explain(s) or {
-		c.complain('reflux kinetics explain: ${err.msg()}')
-		return 1
+	explained := if s := state {
+		k.explain(s) or {
+			c.complain('reflux kinetics explain: ${err.msg()}')
+			return 1
+		}
+	} else {
+		k.read()
 	}
 	c.say(explained.map(it.str()).join('\n\n'))
+	if json_path != '' {
+		os.write_file(json_path, rates_json(file, k, state, explained)) or {
+			c.complain('reflux kinetics explain: ${err.msg()}')
+			return 1
+		}
+	}
 	return 0
+}
+
+// rates_json is `reflux kinetics explain`'s rates as JSON, the rates
+// report (docs/report-format.md): each rate as read, its parts and the
+// definitions it uses, and at a state their values in SI, null without one
+// (a value with no state is NaN, which json2 writes as null).
+// The service's reflux/rates answers it (M14 step 8).
+fn rates_json(file string, k kinetics.Kinetics, state ?kinetics.State, explained []kinetics.Explanation) string {
+	return json2.encode(RatesJson{
+		reflux: flowsheet.version()
+		file:   file
+		state:  if s := state {
+			StateJson{
+				t: s.t
+				p: s.p
+				y: k.species.map(SpeciesY{
+					species: it.name
+					y:       s.y[index_of_species(k, it.name)]
+				})
+			}
+		} else {
+			none
+		}
+		rates:  explained.map(RateJson{
+			reaction: it.reaction
+			name:     it.name
+			equation: it.equation
+			law:      it.law
+			plain:    it.plain
+			unicode:  it.unicode
+			latex:    it.latex
+			unit:     it.unit
+			rate:     it.rate
+			parts:    it.parts.map(RowJson{
+				label: it.label
+				text:  it.text
+				plain: it.plain
+				value: it.value
+				unit:  it.unit
+			})
+			uses:     it.uses.map(RowJson{
+				label: it.label
+				text:  it.text
+				plain: it.plain
+				value: it.value
+				unit:  it.unit
+			})
+		})
+	}, prettify: true, indent_string: '  ') + '\n'
+}
+
+fn index_of_species(k kinetics.Kinetics, name string) int {
+	for i, s in k.species {
+		if s.name == name {
+			return i
+		}
+	}
+	return 0
+}
+
+// RatesJson is the rates report, format 1.
+struct RatesJson {
+	format int = 1
+	reflux string
+	file   string
+	state  ?StateJson @[json_null]
+	rates  []RateJson
+}
+
+// StateJson is the state the rates were valued at: T in K, P in Pa, and
+// each species' mole fraction, in the file's order.
+struct StateJson {
+	t f64 @[json: 'T']
+	p f64 @[json: 'P']
+	y []SpeciesY
+}
+
+struct SpeciesY {
+	species string
+	y       f64
+}
+
+// RateJson is a rate: its reaction, by index and name, the law, the rate as
+// plain text (which reads back), Unicode and LaTeX, its SI unit and value.
+struct RateJson {
+	reaction int
+	name     string
+	equation string
+	law      string
+	plain    string
+	unicode  string
+	latex    string
+	unit     string
+	rate     ?f64 @[json_null]
+	parts    []RowJson
+	uses     []RowJson
+}
+
+// RowJson is a part of a rate or a definition it uses, as written in
+// Unicode, and its value in its SI unit.
+struct RowJson {
+	label string
+	text  string
+	plain string
+	value ?f64 @[json_null]
+	unit  string
+}
+
+// kinetics_json is `reflux kinetics check`'s findings as JSON: the file's
+// reactions and rates counted, and each finding (docs/report-format.md).
+// The service's reflux/kinetics answers it too (M14 step 5).
+fn kinetics_json(file string, k kinetics.Kinetics, findings []kinetics.Finding) string {
+	return json2.encode(KineticsJson{
+		reflux:    flowsheet.version()
+		file:      file
+		reactions: k.reactions.len
+		rates:     k.rates.len
+		findings:  findings.map(FindingJson{
+			severity: it.severity.str()
+			reaction: it.reaction
+			site:     it.site
+			message:  it.message
+		})
+	}, prettify: true, indent_string: '  ') + '\n'
+}
+
+// KineticsJson is the check's report, format 1.
+struct KineticsJson {
+	format    int = 1
+	reflux    string
+	file      string
+	reactions int
+	rates     int
+	findings  []FindingJson
+}
+
+// FindingJson is a finding: note or warning, the reaction it's about by
+// its index (−1 for the set), its site, and what it says.
+struct FindingJson {
+	severity string
+	reaction int
+	site     string
+	message  string
 }
 
 // kinetics_failure is a file's failure as a compiler puts one: the file and

@@ -229,7 +229,7 @@ fn sub(a string, b string) string {
 fn test_a_wrong_field_is_refused_with_its_line_and_reason() {
 	feed := '[feed.feed]\n'
 	// The format.
-	refused(sub('format = 1', 'format = 6'), lined('format = 1'), 'format', 'reads format 1, 2, 3, 4 or 5, not 6',
+	refused(sub('format = 1', 'format = 10'), lined('format = 1'), 'format', 'reads format 1, 2, 3, 4, 5, 6, 7, 8 or 9, not 10',
 		'')
 	refused(sub('format = 1', 'format = "1"'), lined('format = 1'), 'format', 'a whole number',
 		'')
@@ -351,6 +351,176 @@ fn test_a_wrong_field_is_refused_with_its_line_and_reason() {
 		'')
 }
 
+// An open port, "" (file format 9: M14, the owner's notes of 2026-12-23):
+// the file loads with no plan, the streams' checks made past it; every
+// solve is refused at its unit; and before format 9 it's refused at its key.
+fn test_an_open_port_loads_and_only_solving_refuses_it() {
+	nine := sub('format = 1', 'format = 9').replace('in = ["feed", "recycle"]', 'in = ["feed", ""]').replace('out = "recycle"',
+		'out = ""') + '
+[unit.spare]
+type = "heater"
+in = ""
+out = ""
+duty = "0 W"
+'
+	l := load(nine)!
+	assert l.sheet.open_ports().map('${it.unit}.${it.port}') == ['mixer.in2', 'pump.out', 'spare.in',
+		'spare.out']
+	assert l.plan.blocks.len == 0
+	want := 'port in2 is open: join it to a stream to solve'
+	if _ := l.solve() {
+		assert false, 'solved with open ports'
+	} else {
+		assert err is FlowsheetError && (err as FlowsheetError).kind == .bad_flowsheet
+			&& (err as FlowsheetError).unit == 'mixer', err.msg()
+		assert err.msg().contains(want), err.msg()
+	}
+	mut watcher := flowsheet.Unwatched{}
+	if _ := l.solve_watched(mut watcher) {
+		assert false, 'solved with open ports'
+	} else {
+		assert err.msg().contains(want), err.msg()
+		assert l.failure(err).status == 'failed'
+	}
+	// The stream table's shape names no stream for an open port: the pump's
+	// recycle is gone, and its outlet is no row.
+	assert l.layout().streams.map(it.name) == ['feed', 'mixed', 'cold', 'gas', 'liquid', 'back',
+		'on', 'let down', 'flash gas', 'product']
+	assert l.layout().streams.all(it.name != '')
+	// Nor does an expression, nor the diagram: no stream "" to read or draw.
+	assert l.variables.context.scopes.all(it.name != '')
+	assert l.variables.context.scopes.any(it.name == 'mixed')
+	if _ := load(nine + '\n[diagram.stream.""]\nbends = [[1, 2]]\n') {
+		assert false, 'a stream named "" was drawn'
+	} else {
+		assert err.msg().contains('the flowsheet has no stream'), err.msg()
+	}
+	// Written back, the open ports are kept.
+	again := load(l.write())!
+	assert again.sheet.open_ports() == l.sheet.open_ports()
+	// The streams are still checked: a drum's liquid open leaves the
+	// splitter's inlet from nowhere.
+	if _ := load(nine.replace('liquid = "liquid"', 'liquid = ""')) {
+		assert false, 'a stream from nowhere loaded'
+	} else {
+		assert err.msg().contains('stream liquid comes from no feed or outlet'), err.msg()
+		assert (err as FlowsheetError).line > 0, err.msg()
+	}
+	// Before format 9, an open port is refused where it's written.
+	refused(sub('in = ["feed", "recycle"]', 'in = ["feed", ""]'), lined('in = ["feed", "recycle"]'),
+		'unit.mixer.in', 'port in2 is open, which needs format 9 (M14): name its stream', '')
+	refused(sub('liquid = "liquid"', 'liquid = ""'), lined('liquid = "liquid"'), 'unit.drum.liquid',
+		'port liquid is open, which needs format 9 (M14)', '')
+	// Format 8, the last before it, too.
+	refused(sub('format = 1', 'format = 8').replace('in = ["feed", "recycle"]', 'in = ["feed", ""]'),
+		lined('in = ["feed", "recycle"]'), 'unit.mixer.in', 'port in2 is open, which needs format 9 (M14)',
+		'')
+}
+
+fn test_an_empty_flowsheet_loads_and_only_solving_refuses_it() {
+	// A new flowsheet's start (the application's File › New flowsheet): its
+	// basis, and no feed or unit yet. From format 9 it loads with no plan,
+	// as a file with an open port does, so the diagram can be drawn on.
+	empty := 'format = 9\n\n[components]\nnames = ["methane"]\n\n[model]\nequation = "PR"\n'
+	l := load(empty)!
+	assert l.sheet.units.len == 0 && l.sheet.feeds.len == 0
+	assert l.plan.blocks.len == 0
+	assert l.layout().streams.len == 0
+	if _ := l.solve() {
+		assert false, 'an empty flowsheet solved'
+	} else {
+		assert err is FlowsheetError && (err as FlowsheetError).kind == .bad_flowsheet, err.msg()
+		assert err.msg().contains('a flowsheet needs a unit'), err.msg()
+	}
+	mut watcher := flowsheet.Unwatched{}
+	if _ := l.solve_watched(mut watcher) {
+		assert false, 'an empty flowsheet solved'
+	} else {
+		assert err.msg().contains('a flowsheet needs a unit'), err.msg()
+		assert l.failure(err).status == 'failed'
+	}
+	assert load(l.write())!.sheet.units.len == 0
+	// A unit dropped on it, its ports open, with no feed yet: it loads.
+	dropped := load(empty + '\n[unit.heater1]\ntype = "heater"\nin = ""\nout = ""\nduty = "0 W"\n')!
+	assert dropped.sheet.open_ports().len == 2 && dropped.sheet.feeds.len == 0
+	// A feed and no unit loads too, and solving says what's missing.
+	fed := load(empty +
+		'\n[feed.feed]\nT = "300 K"\nP = "1 bar"\nflow = "1 mol/s"\nmole_fractions = { methane = 1 }\n')!
+	assert fed.sheet.feeds.len == 1 && fed.plan.blocks.len == 0
+	if _ := fed.solve() {
+		assert false, 'a feed alone solved'
+	} else {
+		assert err.msg().contains('a flowsheet needs a unit'), err.msg()
+	}
+	// Before format 9 each is still refused.
+	if _ := load(empty.replace('format = 9', 'format = 8')) {
+		assert false, 'a format-8 file with no feed loaded'
+	} else {
+		assert err.msg().contains('feed is missing'), err.msg()
+	}
+	if _ := load(empty.replace('format = 9', 'format = 8') + '\n[feed.feed]\nT = "300 K"\nP = "1 bar"\nflow = "1 mol/s"\nmole_fractions = { methane = 1 }\n') {
+		assert false, 'a format-8 file with no unit loaded'
+	} else {
+		assert err.msg().contains('unit is missing'), err.msg()
+	}
+	// A component is still needed: the model is built at load.
+	if _ := load(empty.replace('names = ["methane"]', 'names = []')) {
+		assert false, 'a flowsheet with no component loaded'
+	} else {
+		assert err.msg().contains('needs at least one component'), err.msg()
+	}
+}
+
+fn test_a_feed_no_unit_takes_loads_and_only_solving_refuses_it() {
+	// The application's palette puts a feed on the diagram before it's
+	// joined to a unit (after M14 step 18): from format 9 it loads, as an
+	// open port does, with no plan, and a solve says what's missing.
+	spare := '\n[feed.spare]\nT = "300 K"\nP = "1 bar"\nflow = "1 mol/s"\nmole_fractions = { methane = 1 }\n'
+	nine := sub('format = 1', 'format = 9') + spare
+	l := load(nine)!
+	assert l.sheet.untaken_feeds() == ['spare']
+	assert l.plan.blocks.len == 0
+	want := 'feed spare goes to no inlet: join it to a unit to solve'
+	if _ := l.solve() {
+		assert false, 'solved with a feed going nowhere'
+	} else {
+		assert err is FlowsheetError && (err as FlowsheetError).kind == .bad_flowsheet, err.msg()
+		assert err.msg().contains(want), err.msg()
+	}
+	mut watcher := flowsheet.Unwatched{}
+	if _ := l.solve_watched(mut watcher) {
+		assert false, 'solved with a feed going nowhere'
+	} else {
+		assert err.msg().contains(want), err.msg()
+	}
+	assert load(l.write())!.sheet.untaken_feeds() == ['spare']
+	// Taken by a unit, it plans and solves as any feed.
+	taken := load(nine + '\n[unit.warmer]\ntype = "heater"\nin = "spare"\nout = "warm"\noutlet_T = "310 K"\n')!
+	assert taken.sheet.untaken_feeds().len == 0 && taken.plan.blocks.len > 0
+	taken.solve()!
+	// Beside a unit with its ports open, before either is joined: an open
+	// port is said first.
+	empty := 'format = 9\n\n[components]\nnames = ["methane"]\n\n[model]\nequation = "PR"\n'
+	both := load(empty + spare + '\n[unit.heater1]\ntype = "heater"\nin = ""\nout = ""\nduty = "0 W"\n')!
+	assert both.sheet.untaken_feeds() == ['spare'] && both.sheet.open_ports().len == 2
+	if _ := both.solve() {
+		assert false, 'solved with open ports'
+	} else {
+		assert err.msg().contains('port in is open'), err.msg()
+	}
+	// Before format 9 it's refused, as it always was.
+	if _ := load(reference_text() + spare) {
+		assert false, 'a format-1 feed going nowhere loaded'
+	} else {
+		assert err.msg().contains('feed spare goes to no inlet'), err.msg()
+	}
+	if _ := load(sub('format = 1', 'format = 8') + spare) {
+		assert false, 'a format-8 feed going nowhere loaded'
+	} else {
+		assert err.msg().contains('feed spare goes to no inlet'), err.msg()
+	}
+}
+
 fn test_the_top_level_is_checked_too() {
 	// A table where none should be, misspelt.
 	refused(sub('[model]\n', '[modle]\nequation = "PR"\n\n[model]\n'), lined('[model]') + 1, 'modle',
@@ -395,6 +565,33 @@ fn test_a_syntax_error_has_its_line() {
 	assert false, 'accepted'
 }
 
+fn test_vs_syntax_errors_have_their_lines() {
+	// V gives no line, but an excerpt 10 bytes either side of the token,
+	// found in the text (M14 step 2); an escape's bracketed place is inside
+	// its string, and was taken for line 1.
+	cases := {
+		'format = 1\nb = 2\nc = "x\\dy"':          'unknown basic string escape character'
+		'format = 1\nb = 2\nc = 01':               'can not start with a zero'
+		'format = 1\nb = 2\nc = 1.':               'can not end with'
+		'format = 1\nb = 2\nb = 3':                'is already initialized'
+		'format = 1\nb = 2\nc = fals':             'value expected'
+		'format = 1\nb = 2\nc = { d = 1, d = 2 }': 'is already initialized'
+		'format = 1\nb = 2\nc = """x\n\\dy"""':    'unknown basic string escape character'
+	}
+	for text, why in cases {
+		load(text) or {
+			e := err as FlowsheetError
+			assert e.reason.contains(why), e.reason
+			assert !e.reason.contains('...') && !e.reason.contains('\n'), e.reason
+			// The string's token starts on line 3, where its escape is too or one
+			// line on.
+			assert e.line == 3, '${text}: line ${e.line}, ${e.reason}'
+			continue
+		}
+		assert false, '${text} accepted'
+	}
+}
+
 fn test_a_key_given_twice_is_refused() {
 	// Exactly one of each (D3): the parser refuses the same key twice.
 	load(sub('outlet_T = "230 K"', 'outlet_T = "230 K"\noutlet_T = "240 K"')) or {
@@ -423,6 +620,44 @@ fn test_what_would_bring_the_parser_down_is_refused_first() {
 	deep := 'format = 1\na = ' + '['.repeat(100000)
 	refused(deep, 2, '', 'nests more than', '')
 	refused('format = 1\na = ' + '{ a = '.repeat(50000), 2, '', 'nests more than', '')
+	// V 0.5.2's parser reads a key of digits and a dash until an =, a . or a
+	// ], past the end of the text for ever (the fuzz's seed 2, a text cut
+	// after `1-butanol`). With neither = nor ] after it on its line, outside
+	// strings and comments, it's refused first.
+	for hangs in ['mole_fractions = { water = 0.75, 1-butanol', 'a = { 1-b }', '1-b', '12-b\n',
+		'1-', '1-2', '[1-b', '[t]\n  1-b', 'a.1-b', '1-b # = in a comment', '1-b "= in a string"'] {
+		refused('format = 1\n' + hangs, 2 + hangs.trim_right('\n').count('\n'), '', 'a key of digits and a dash needs its =',
+			'')
+	}
+	// With an = later on, V reads such a key up to it, whatever came
+	// between, as one key (M14 step 2's fuzz): refused too.
+	for misread in [
+		'mole_fractions = { water = 0.75, 1-butanol  0.2, methanol = 0.05 }',
+		'a = { 1-b,ol = 0.2 }',
+		'a = { 1-buta:ol = 0.25 }',
+		'a = { 1-but[anol = 0.25 }',
+		'1-b c = 1',
+		'a = { 1-butano}l = 0.2 }',
+	] {
+		refused('format = 1\n' + misread, 2, '', 'a key of digits and a dash needs its =', '')
+	}
+	// A value of digits and a dash is no key: dates in an array, on lines of
+	// their own, and a time's fraction before its offset.
+	for value in ['a = [1979-05-27, 2000-01-01]', 'a = [\n  1979-05-27,\n  2000-01-01,\n]',
+		'a = 1979-05-27T07:32:00.999-07:00', 'a = { b = 1979-05-27 }'] {
+		flowsheet.check_text('format = 1\n' + value)!
+	}
+	// With its = or ], it's the parser's to read: a table, a compound's
+	// fraction by its name, a key's value.
+	for reads in ['[1-b]', 'a = { 1-b = 2 }', '1-b = 2', '1-b.c = 2', '"1-b" = 2', "'1-b'", 'a = 0.5'] {
+		load('format = 1\n' + reads) or {
+			assert !err.msg().contains('a key of digits and a dash'), '${reads}: ${err.msg()}'
+			continue
+		}
+	}
+	load(sub('mole_fractions = {', 'mole_fractions = { 1-butanol = 0, ')) or {
+		assert err.msg().contains('1-butanol'), err.msg()
+	}
 }
 
 fn test_the_database_given_is_the_one_used() {

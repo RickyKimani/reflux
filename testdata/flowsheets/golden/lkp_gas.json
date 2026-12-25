@@ -1,0 +1,1064 @@
+{
+  "format": 8,
+  "reflux": "0.11.0",
+  "file": "testdata/flowsheets/lkp_gas.toml",
+  "status": "solved",
+  "error": null,
+  "components": [
+    {
+      "name": "methane",
+      "compound": "Methane",
+      "molar_mass": 0.0160425
+    },
+    {
+      "name": "ethane",
+      "compound": "Ethane",
+      "molar_mass": 0.030069
+    },
+    {
+      "name": "propane",
+      "compound": "Propane",
+      "molar_mass": 0.0440956
+    },
+    {
+      "name": "n-butane",
+      "compound": "N-butane",
+      "molar_mass": 0.0581222
+    },
+    {
+      "name": "n-pentane",
+      "compound": "N-pentane",
+      "molar_mass": 0.0721488
+    }
+  ],
+  "model": {
+    "equation": "LKP",
+    "liquid": "",
+    "vapour": "",
+    "poynting": false,
+    "solutes": [],
+    "pairs": [],
+    "notes": [
+      "a pair not listed has kᵢⱼ = 1 (Plöcker et al. 1978)"
+    ],
+    "warnings": [],
+    "transport": {
+      "methods": [
+        {
+          "property": "viscosity",
+          "phase": "vapour",
+          "method": "Wilke's rule on each compound's vapour viscosity, times Lucas's (1980) high-pressure factor taken against its value at zero pressure; also a phase whose every compound is above its Tc"
+        },
+        {
+          "property": "thermal_conductivity",
+          "phase": "vapour",
+          "method": "Wassiljewa's form with Mason and Saxena's Aᵢⱼ on each compound's vapour conductivity, plus Stiel and Thodos' (1964) residual on Yorizane's pseudo-critical constants; also a phase whose every compound is above its Tc"
+        },
+        {
+          "property": "viscosity",
+          "phase": "liquid",
+          "method": "Grunberg and Nissan's rule, with each pair's G, on each compound's liquid viscosity times Lucas's (1981) compressed-liquid factor; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        },
+        {
+          "property": "thermal_conductivity",
+          "phase": "liquid",
+          "method": "Li's rule on each compound's liquid conductivity times Missenard's (1970) compressed-liquid factor, its volume by its liquid density; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        },
+        {
+          "property": "surface_tension",
+          "phase": "liquid",
+          "method": "Winterfeld, Scriven and Davis's rule on each compound's surface tension, its volume by its liquid density; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        }
+      ],
+      "pairs": [
+        {
+          "a": "methane",
+          "b": "ethane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "methane",
+          "b": "propane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "methane",
+          "b": "n-butane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "methane",
+          "b": "n-pentane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "ethane",
+          "b": "propane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "ethane",
+          "b": "n-butane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "ethane",
+          "b": "n-pentane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "propane",
+          "b": "n-butane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "propane",
+          "b": "n-pentane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "n-butane",
+          "b": "n-pentane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        }
+      ]
+    },
+    "eos": {
+      "mixing": "",
+      "rule": "",
+      "components": [
+        {
+          "name": "methane",
+          "parameters": "Tc 190.56 K, Pc 4.599e+06 Pa, ω 0.011",
+          "source": "the component file"
+        },
+        {
+          "name": "ethane",
+          "parameters": "Tc 305.32 K, Pc 4.872e+06 Pa, ω 0.099",
+          "source": "the component file"
+        },
+        {
+          "name": "propane",
+          "parameters": "Tc 369.83 K, Pc 4.248e+06 Pa, ω 0.152",
+          "source": "the component file"
+        },
+        {
+          "name": "n-butane",
+          "parameters": "Tc 425.12 K, Pc 3.796e+06 Pa, ω 0.199",
+          "source": "the component file"
+        },
+        {
+          "name": "n-pentane",
+          "parameters": "Tc 469.7 K, Pc 3.37e+06 Pa, ω 0.251",
+          "source": "the component file"
+        }
+      ],
+      "pairs": [
+        {
+          "a": "methane",
+          "b": "ethane",
+          "parameters": [
+            {
+              "name": "k",
+              "text": "1.052"
+            }
+          ],
+          "source": "Plöcker, Knapp and Prausnitz 1978, Table I"
+        },
+        {
+          "a": "methane",
+          "b": "propane",
+          "parameters": [
+            {
+              "name": "k",
+              "text": "1.113"
+            }
+          ],
+          "source": "Plöcker, Knapp and Prausnitz 1978, Table I"
+        },
+        {
+          "a": "methane",
+          "b": "n-butane",
+          "parameters": [
+            {
+              "name": "k",
+              "text": "1.171"
+            }
+          ],
+          "source": "Plöcker, Knapp and Prausnitz 1978, Table I"
+        },
+        {
+          "a": "methane",
+          "b": "n-pentane",
+          "parameters": [
+            {
+              "name": "k",
+              "text": "1.240"
+            }
+          ],
+          "source": "Plöcker, Knapp and Prausnitz 1978, Table I"
+        },
+        {
+          "a": "ethane",
+          "b": "propane",
+          "parameters": [
+            {
+              "name": "k",
+              "text": "1.010"
+            }
+          ],
+          "source": "Plöcker, Knapp and Prausnitz 1978, Table I"
+        },
+        {
+          "a": "ethane",
+          "b": "n-butane",
+          "parameters": [
+            {
+              "name": "k",
+              "text": "1.029"
+            }
+          ],
+          "source": "Plöcker, Knapp and Prausnitz 1978, Table I"
+        },
+        {
+          "a": "ethane",
+          "b": "n-pentane",
+          "parameters": [
+            {
+              "name": "k",
+              "text": "1.064"
+            }
+          ],
+          "source": "Plöcker, Knapp and Prausnitz 1978, Table I"
+        },
+        {
+          "a": "propane",
+          "b": "n-butane",
+          "parameters": [
+            {
+              "name": "k",
+              "text": "1.003"
+            }
+          ],
+          "source": "Plöcker, Knapp and Prausnitz 1978, Table I"
+        },
+        {
+          "a": "propane",
+          "b": "n-pentane",
+          "parameters": [
+            {
+              "name": "k",
+              "text": "1.006"
+            }
+          ],
+          "source": "Plöcker, Knapp and Prausnitz 1978, Table I"
+        },
+        {
+          "a": "n-butane",
+          "b": "n-pentane",
+          "parameters": [
+            {
+              "name": "k",
+              "text": "0.994"
+            }
+          ],
+          "source": "Plöcker, Knapp and Prausnitz 1978, Table I"
+        }
+      ]
+    }
+  },
+  "streams": [
+    {
+      "name": "gas",
+      "from": null,
+      "to": "chiller",
+      "T": 300,
+      "P": 6000000,
+      "vapour_fraction": 0.9622188716130154,
+      "molar_flow": 100,
+      "mass_flow": 2.1653119999999997,
+      "volume_flow": 0.032998097778933706,
+      "H": -82670.88893017996,
+      "S": 169.84941235324294,
+      "V": 0.0003299809777893371,
+      "molar_flows": [
+        80,
+        8,
+        6,
+        4,
+        2
+      ],
+      "mass_flows": [
+        1.2834,
+        0.240552,
+        0.26457359999999996,
+        0.2324888,
+        0.1442976
+      ],
+      "mole_fractions": [
+        0.8,
+        0.08,
+        0.06,
+        0.04,
+        0.02
+      ],
+      "mass_fractions": [
+        0.5927090414683889,
+        0.11109345904885762,
+        0.12218728755948333,
+        0.10736965388821565,
+        0.06664055803505453
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 0.9622188716130154,
+          "mole_fractions": [
+            0.820207563926478,
+            0.07933943748440123,
+            0.05583909654112674,
+            0.03221659061776448,
+            0.012397311430229728
+          ],
+          "H": -81083.84274547688,
+          "S": 168.23591103979774,
+          "V": 0.00033943353716452747,
+          "viscosity": 0.000012425721147766113,
+          "thermal_conductivity": 0.0368478105972809,
+          "surface_tension": null,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid",
+          "fraction": 0.03778112838698458,
+          "mole_fractions": [
+            0.2853488979942228,
+            0.0968233651435429,
+            0.16597089081296376,
+            0.23822974360016372,
+            0.2136271024491069
+          ],
+          "H": -123090.16316151289,
+          "S": 210.94245217108428,
+          "V": 0.00008924092040703721,
+          "viscosity": null,
+          "thermal_conductivity": null,
+          "surface_tension": null,
+          "transport_notes": [
+            "no viscosity, thermal conductivity or surface tension: Methane, above its Tc, is 0.285349 of the liquid's moles, more than 0.1 (D9)"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cold",
+      "from": "chiller",
+      "to": "drum",
+      "T": 240,
+      "P": 6000000,
+      "vapour_fraction": 0.698985837178447,
+      "molar_flow": 100,
+      "mass_flow": 2.1653119999999997,
+      "volume_flow": 0.018159729057100105,
+      "H": -88070.68128439455,
+      "S": 149.7160691427528,
+      "V": 0.00018159729057100105,
+      "molar_flows": [
+        80,
+        8,
+        6,
+        4,
+        2
+      ],
+      "mass_flows": [
+        1.2834,
+        0.240552,
+        0.26457359999999996,
+        0.2324888,
+        0.1442976
+      ],
+      "mole_fractions": [
+        0.8,
+        0.08,
+        0.06,
+        0.04,
+        0.02
+      ],
+      "mass_fractions": [
+        0.5927090414683889,
+        0.11109345904885762,
+        0.12218728755948333,
+        0.10736965388821565,
+        0.06664055803505453
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 0.698985837178447,
+          "mole_fractions": [
+            0.9224308636143362,
+            0.05300790622535791,
+            0.018749155162260323,
+            0.004903163748485346,
+            0.0009089112495601574
+          ],
+          "H": -80146.08746760414,
+          "S": 145.18244828576053,
+          "V": 0.00023084121344723175,
+          "viscosity": 0.000011579028647911899,
+          "thermal_conductivity": 0.03481975681150052,
+          "surface_tension": null,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid",
+          "fraction": 0.301014162821553,
+          "mole_fractions": [
+            0.5157029460082946,
+            0.1426784171462793,
+            0.15578870323892002,
+            0.1214984625295621,
+            0.06433147107694412
+          ],
+          "H": -106472.40295558424,
+          "S": 160.24360293209477,
+          "V": 0.00006724783825636592,
+          "viscosity": null,
+          "thermal_conductivity": null,
+          "surface_tension": null,
+          "transport_notes": [
+            "no viscosity, thermal conductivity or surface tension: Methane, above its Tc, is 0.515703 of the liquid's moles, more than 0.1 (D9)"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "sales_gas",
+      "from": "drum",
+      "to": null,
+      "T": 239.99999999999997,
+      "P": 6000000,
+      "vapour_fraction": 1,
+      "molar_flow": 69.89858371784446,
+      "mass_flow": 1.228069650214369,
+      "volume_flow": 0.01613547388367013,
+      "H": -80146.08746760414,
+      "S": 145.1824482857605,
+      "V": 0.00023084121344723175,
+      "molar_flows": [
+        64.47661094427028,
+        3.7051775710008137,
+        1.3105393917480976,
+        0.3427242017557997,
+        0.06353160906947053
+      ],
+      "mass_flows": [
+        1.034366031073456,
+        0.11141098438242346,
+        0.05778902080276741,
+        0.019919884599290942,
+        0.0045837293564314156
+      ],
+      "mole_fractions": [
+        0.9224308636143368,
+        0.05300790622535771,
+        0.018749155162260167,
+        0.0049031637484853,
+        0.0009089112495601468
+      ],
+      "mass_fractions": [
+        0.8422698426696721,
+        0.09072041179665649,
+        0.04705679420762487,
+        0.016220484396641324,
+        0.003732466929405258
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            0.9224308636143368,
+            0.05300790622535771,
+            0.018749155162260167,
+            0.0049031637484853,
+            0.0009089112495601468
+          ],
+          "H": -80146.08746760414,
+          "S": 145.1824482857605,
+          "V": 0.00023084121344723175,
+          "viscosity": 0.000011579028647911897,
+          "thermal_conductivity": 0.03481975681150051,
+          "surface_tension": null,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid",
+          "fraction": 0,
+          "mole_fractions": [
+            0.5157029460082972,
+            0.14267841714627905,
+            0.1557887032389192,
+            0.12149846252956117,
+            0.0643314710769436
+          ],
+          "H": -106472.40295558405,
+          "S": 160.2436029320947,
+          "V": 0.00006724783825636603,
+          "viscosity": null,
+          "thermal_conductivity": null,
+          "surface_tension": null,
+          "transport_notes": [
+            "no viscosity, thermal conductivity or surface tension: Methane, above its Tc, is 0.515703 of the liquid's moles, more than 0.1 (D9)"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "condensate",
+      "from": "drum",
+      "to": "letdown",
+      "T": 239.99999999999997,
+      "P": 6000000,
+      "vapour_fraction": 0,
+      "molar_flow": 30.101416282155565,
+      "mass_flow": 0.9372423497856311,
+      "volume_flow": 0.00202425517342994,
+      "H": -106472.40295558405,
+      "S": 160.2436029320947,
+      "V": 0.00006724783825636603,
+      "molar_flows": [
+        15.523389055729748,
+        4.294822428999186,
+        4.689460608251903,
+        3.6572757982441995,
+        1.9364683909305296
+      ],
+      "mass_flows": [
+        0.2490339689265445,
+        0.12914101561757652,
+        0.2067845791972326,
+        0.21256891540070902,
+        0.13971387064356858
+      ],
+      "mole_fractions": [
+        0.5157029460082972,
+        0.14267841714627905,
+        0.1557887032389192,
+        0.12149846252956117,
+        0.0643314710769436
+      ],
+      "mass_fractions": [
+        0.2657092575719655,
+        0.13778828458521328,
+        0.22063085310275293,
+        0.2268025078565095,
+        0.14906909688355885
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 0,
+          "mole_fractions": [
+            0.9224308636143368,
+            0.05300790622535771,
+            0.018749155162260167,
+            0.0049031637484853,
+            0.0009089112495601468
+          ],
+          "H": -80146.08746760414,
+          "S": 145.1824482857605,
+          "V": 0.00023084121344723175,
+          "viscosity": 0.000011579028647911897,
+          "thermal_conductivity": 0.03481975681150051,
+          "surface_tension": null,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid",
+          "fraction": 1,
+          "mole_fractions": [
+            0.5157029460082972,
+            0.14267841714627905,
+            0.1557887032389192,
+            0.12149846252956117,
+            0.0643314710769436
+          ],
+          "H": -106472.40295558405,
+          "S": 160.2436029320947,
+          "V": 0.00006724783825636603,
+          "viscosity": null,
+          "thermal_conductivity": null,
+          "surface_tension": null,
+          "transport_notes": [
+            "no viscosity, thermal conductivity or surface tension: Methane, above its Tc, is 0.515703 of the liquid's moles, more than 0.1 (D9)"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "flashed",
+      "from": "letdown",
+      "to": "stabiliser",
+      "T": 211.10128410787,
+      "P": 1500000,
+      "vapour_fraction": 0.4380108873215849,
+      "molar_flow": 30.101416282155565,
+      "mass_flow": 0.9372423497856311,
+      "volume_flow": 0.015094995493841407,
+      "H": -106472.40295558397,
+      "S": 163.99025076800473,
+      "V": 0.0005014712713962857,
+      "molar_flows": [
+        15.523389055729748,
+        4.294822428999186,
+        4.689460608251903,
+        3.6572757982441995,
+        1.9364683909305296
+      ],
+      "mass_flows": [
+        0.2490339689265445,
+        0.12914101561757652,
+        0.2067845791972326,
+        0.21256891540070902,
+        0.13971387064356858
+      ],
+      "mole_fractions": [
+        0.5157029460082971,
+        0.14267841714627902,
+        0.15578870323891916,
+        0.12149846252956115,
+        0.06433147107694359
+      ],
+      "mass_fractions": [
+        0.2657092575719655,
+        0.13778828458521325,
+        0.22063085310275293,
+        0.22680250785650946,
+        0.14906909688355882
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 0.4380108873215849,
+          "mole_fractions": [
+            0.9270917581450774,
+            0.060606379783582756,
+            0.010928800510897646,
+            0.0012626644850723947,
+            0.00011039707536966877
+          ],
+          "H": -79144.68164928963,
+          "S": 155.82348519495218,
+          "V": 0.0010536946813501943,
+          "viscosity": 0.00000840017075884921,
+          "thermal_conductivity": 0.0235245089159481,
+          "surface_tension": null,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid",
+          "fraction": 0.561989112678415,
+          "mole_fractions": [
+            0.1950690145440143,
+            0.2066448625782842,
+            0.26869162804616015,
+            0.21520951030820643,
+            0.1143849845233349
+          ],
+          "H": -127771.46229287122,
+          "S": 170.35537805339231,
+          "V": 0.00007107171322535586,
+          "viscosity": null,
+          "thermal_conductivity": null,
+          "surface_tension": null,
+          "transport_notes": [
+            "no viscosity, thermal conductivity or surface tension: Methane, above its Tc, is 0.195069 of the liquid's moles, more than 0.1 (D9)"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "flash_gas",
+      "from": "stabiliser",
+      "to": null,
+      "T": 211.10128410787,
+      "P": 1500000,
+      "vapour_fraction": 1,
+      "molar_flow": 13.184748055383189,
+      "mass_flow": 0.22754908814842673,
+      "volume_flow": 0.013892698900899598,
+      "H": -79144.68164928962,
+      "S": 155.82348519495204,
+      "V": 0.0010536946813501954,
+      "molar_flows": [
+        12.223471255365125,
+        0.7990798479953821,
+        0.1440934812837239,
+        0.01664791311415907,
+        0.0014555576248001753
+      ],
+      "mass_flows": [
+        0.19609503761419503,
+        0.024027531949373144,
+        0.0063538885132945755,
+        0.0009676133356037764,
+        0.00010501673596018288
+      ],
+      "mole_fractions": [
+        0.92709175814508,
+        0.06060637978358082,
+        0.010928800510897296,
+        0.0012626644850723494,
+        0.00011039707536966451
+      ],
+      "mass_fractions": [
+        0.8617702633301053,
+        0.10559274108670724,
+        0.027923155240903597,
+        0.004252327897585849,
+        0.0004615124446980078
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            0.92709175814508,
+            0.06060637978358082,
+            0.010928800510897296,
+            0.0012626644850723494,
+            0.00011039707536966451
+          ],
+          "H": -79144.68164928962,
+          "S": 155.82348519495204,
+          "V": 0.0010536946813501954,
+          "viscosity": 0.000008400170758849217,
+          "thermal_conductivity": 0.02352450891594814,
+          "surface_tension": null,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid",
+          "fraction": 0,
+          "mole_fractions": [
+            0.19506901454402018,
+            0.20664486257828424,
+            0.26869162804615787,
+            0.21520951030820423,
+            0.11438498452333373
+          ],
+          "H": -127771.46229287088,
+          "S": 170.35537805339231,
+          "V": 0.00007107171322535939,
+          "viscosity": null,
+          "thermal_conductivity": null,
+          "surface_tension": null,
+          "transport_notes": [
+            "no viscosity, thermal conductivity or surface tension: Methane, above its Tc, is 0.195069 of the liquid's moles, more than 0.1 (D9)"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ngl",
+      "from": "stabiliser",
+      "to": null,
+      "T": 211.10128410787,
+      "P": 1500000,
+      "vapour_fraction": 0,
+      "molar_flow": 16.91666822677238,
+      "mass_flow": 0.7096932616372048,
+      "volume_flow": 0.0012022965929417155,
+      "H": -127771.46229287088,
+      "S": 170.35537805339231,
+      "V": 0.00007107171322535939,
+      "molar_flows": [
+        3.299917800364625,
+        3.4957425810038054,
+        4.545367126968181,
+        3.640627885130041,
+        1.93501283330573
+      ],
+      "mass_flows": [
+        0.0529389313123495,
+        0.10511348366820342,
+        0.2004306906839381,
+        0.21160130206510527,
+        0.13960885390760844
+      ],
+      "mole_fractions": [
+        0.19506901454402018,
+        0.20664486257828424,
+        0.26869162804615787,
+        0.21520951030820423,
+        0.11438498452333373
+      ],
+      "mass_fractions": [
+        0.07459410166897129,
+        0.1481111479425846,
+        0.2824187596505577,
+        0.29815881522808635,
+        0.19671717550980006
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 0,
+          "mole_fractions": [
+            0.92709175814508,
+            0.06060637978358082,
+            0.010928800510897296,
+            0.0012626644850723494,
+            0.00011039707536966451
+          ],
+          "H": -79144.68164928962,
+          "S": 155.82348519495204,
+          "V": 0.0010536946813501954,
+          "viscosity": 0.000008400170758849217,
+          "thermal_conductivity": 0.02352450891594814,
+          "surface_tension": null,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid",
+          "fraction": 1,
+          "mole_fractions": [
+            0.19506901454402018,
+            0.20664486257828424,
+            0.26869162804615787,
+            0.21520951030820423,
+            0.11438498452333373
+          ],
+          "H": -127771.46229287088,
+          "S": 170.35537805339231,
+          "V": 0.00007107171322535939,
+          "viscosity": null,
+          "thermal_conductivity": null,
+          "surface_tension": null,
+          "transport_notes": [
+            "no viscosity, thermal conductivity or surface tension: Methane, above its Tc, is 0.195069 of the liquid's moles, more than 0.1 (D9)"
+          ]
+        }
+      ]
+    }
+  ],
+  "units": [
+    {
+      "name": "chiller",
+      "type": "heater",
+      "inlets": [
+        "gas"
+      ],
+      "outlets": [
+        "cold"
+      ],
+      "energy": [
+        {
+          "name": "duty",
+          "rate": -539979.2354214587
+        }
+      ],
+      "balance": {
+        "component": 0,
+        "energy": 0
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
+    },
+    {
+      "name": "drum",
+      "type": "flash_drum",
+      "inlets": [
+        "cold"
+      ],
+      "outlets": [
+        "sales_gas",
+        "condensate"
+      ],
+      "energy": [
+        {
+          "name": "duty",
+          "rate": -5.587935447692871e-9
+        }
+      ],
+      "balance": {
+        "component": 2.486899575160351e-16,
+        "energy": 4.66718163972744e-15
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
+    },
+    {
+      "name": "letdown",
+      "type": "valve",
+      "inlets": [
+        "condensate"
+      ],
+      "outlets": [
+        "flashed"
+      ],
+      "energy": [],
+      "balance": {
+        "component": 0,
+        "energy": 4.6514571899005905e-14
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
+    },
+    {
+      "name": "stabiliser",
+      "type": "flash_drum",
+      "inlets": [
+        "flashed"
+      ],
+      "outlets": [
+        "flash_gas",
+        "ngl"
+      ],
+      "energy": [
+        {
+          "name": "duty",
+          "rate": -3.725290298461914e-9
+        }
+      ],
+      "balance": {
+        "component": 5.901240070399257e-17,
+        "energy": 0
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
+    }
+  ],
+  "solver": {
+    "method": "wegstein",
+    "tol": 1e-9,
+    "max_iterations": 100
+  },
+  "blocks": [
+    {
+      "units": [
+        "chiller"
+      ],
+      "tears": [],
+      "cycles": 0,
+      "residuals": [],
+      "specs": [],
+      "spec_residuals": []
+    },
+    {
+      "units": [
+        "drum"
+      ],
+      "tears": [],
+      "cycles": 0,
+      "residuals": [],
+      "specs": [],
+      "spec_residuals": []
+    },
+    {
+      "units": [
+        "letdown"
+      ],
+      "tears": [],
+      "cycles": 0,
+      "residuals": [],
+      "specs": [],
+      "spec_residuals": []
+    },
+    {
+      "units": [
+        "stabiliser"
+      ],
+      "tears": [],
+      "cycles": 0,
+      "residuals": [],
+      "specs": [],
+      "spec_residuals": []
+    }
+  ],
+  "notes": [],
+  "balance": {
+    "component": 2.6645352591003756e-16,
+    "energy": 1.4934981247127808e-14
+  },
+  "worst_unit": {
+    "component": 2.486899575160351e-16,
+    "energy": 4.6514571899005905e-14
+  },
+  "specs": [],
+  "models": [],
+  "crossings": []
+}

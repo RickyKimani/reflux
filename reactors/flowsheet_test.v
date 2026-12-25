@@ -98,14 +98,14 @@ fn test_a_chain_of_every_reactor() {
 	assert sol.streams['product'].flows[0] > sol.streams['s4'].flows[0]
 }
 
-// The report: format 2's profile (the report is format 5 since M5b), the
-// PFR's from its inlet to its outlet, its points' keys
+// The report: format 2's profile (the report itself at report_format,
+// 7 since M10b), the PFR's from its inlet to its outlet, its points' keys
 // docs/report-format.md's, and every other unit's null.
 fn test_the_profile_in_the_report() {
 	l := load(chain + reactions())!
 	sol := l.solve()!
 	j := json2.decode[json2.Any](json2.encode(l.report(sol)))!.as_map()
-	assert j['format']!.int() == 5
+	assert j['format']!.int() == flowsheet.report_format
 	units := j['units']!.as_array()
 	for u in units {
 		m := u.as_map()
@@ -431,4 +431,24 @@ fn test_a_pfr_allocates_little_a_step() {
 	steps := (out.profile or { flowsheet.Profile{} }).points.len - 1
 	// Measured: 1,162 bytes a step over 471 steps, which can't grow.
 	assert bytes / steps <= 1200, '${bytes / steps} bytes a step'
+}
+
+// CAT 1's afterburner (M7 step 11, D18) burns its methane, carbon monoxide
+// and hydrogen completely, with stoichiometric oxygen at 800 °C: Q is
+// infinite, a reactant being at 0, but equilibrium is 3e-14, 1.4e-7 and
+// 4.2e-7 of the flow short of it, so it isn't warned of. At 2500 K the
+// same burner is past equilibrium by more than a millionth, and is.
+fn test_complete_combustion_is_not_past_equilibrium() {
+	text := os.read_file(os.join_path(@VMODROOT, 'testdata', 'flowsheets', 'cat1.toml'))!
+	l := load(text)!
+	sol := l.solve()!
+	for u in sol.units {
+		assert u.warnings.len == 0, '${u.name}: ${u.warnings}'
+	}
+	hot := text.replace('[unit.afterburner]\ntype = "conversion_reactor"\nin = "exhaust"\nout = "flue"\nT = "800 degC"',
+		'[unit.afterburner]\ntype = "conversion_reactor"\nin = "exhaust"\nout = "flue"\nT = "2500 K"')
+	assert hot != text
+	hs := load(hot)!.solve()!
+	burner := hs.units.filter(it.name == 'afterburner')[0]
+	assert burner.warnings.any(it.starts_with('carbon monoxide is past equilibrium')), '${burner.warnings}'
 }

@@ -49,6 +49,13 @@ mut:
 	nodes []Node
 	depth int
 	lines []int // where each line starts
+	// record keeps each token as it's read (tokens.v, M14 step 3), and free
+	// reads a name the context doesn't have as a variable, for colouring an
+	// expression whose context isn't known. Both off for parse.
+	record      bool
+	free        bool
+	known_names []string // free's: names that are variables, for known
+	tokens      []Token
 }
 
 fn new_parser(ctx Context, defs []string, text string) Parser {
@@ -160,6 +167,7 @@ fn (mut p Parser) expr() !int {
 		}
 		at := p.pos
 		p.pos++
+		p.mark(at, at + 1, .operator)
 		right := p.operand(at, c)!
 		right_term := p.term_from(right)!
 		left = p.add(Node{
@@ -200,6 +208,7 @@ fn (mut p Parser) term_from(first int) !int {
 		}
 		at := p.pos
 		p.pos++
+		p.mark(at, at + 1, .operator)
 		right := p.operand(at, c)!
 		left = p.add(Node{
 			kind: if c == `/` { Kind.div } else { Kind.mul }
@@ -219,6 +228,7 @@ fn (mut p Parser) factor() !int {
 	if c == `-` || c == `−` || c == `+` {
 		at := p.pos
 		p.pos++
+		p.mark(at, at + 1, .operator)
 		p.depth++
 		inner := p.operand(at, c)!
 		p.depth--
@@ -244,6 +254,7 @@ fn (mut p Parser) power() !int {
 	}
 	at := p.pos
 	p.pos++
+	p.mark(at, at + 1, .operator)
 	p.depth++
 	exponent := p.operand(at, `^`)!
 	p.depth--
@@ -263,6 +274,7 @@ fn (mut p Parser) atom() !int {
 	if c == `(` {
 		open := p.pos
 		p.pos++
+		p.mark(open, open + 1, .operator)
 		p.skip()
 		if p.peek() == `)` {
 			return p.fail(open, 'empty parentheses')
@@ -277,6 +289,7 @@ fn (mut p Parser) atom() !int {
 			}
 			return p.after_value()
 		}
+		p.mark(p.pos, p.pos + 1, .operator)
 		p.pos++
 		return p.unit_after(inner, open)
 	}
@@ -345,6 +358,7 @@ fn (mut p Parser) number() !int {
 		}
 	}
 	text := p.runes[start..p.pos].string()
+	p.mark(start, p.pos, .number)
 	// The text is a number's by now, so strconv refuses it only out of range.
 	value := strconv.atof64(text) or { return p.fail(start, '${text} is beyond the range of a number') }
 	if !math.is_finite(value) {
@@ -366,6 +380,7 @@ fn (mut p Parser) number() !int {
 			return p.fail(open, 'a [ with no ] to close its unit')
 		}
 		unit_text := p.runes[from..p.pos].string().trim_space()
+		p.mark_bracketed(open, from, p.pos, .unit)
 		p.pos++
 		return p.with_unit(start, text, value, unit_text, from, true)
 	}
@@ -392,6 +407,7 @@ fn (mut p Parser) number() !int {
 			}
 			return p.fail(from, 'a number and a name side by side: write ${text}*${lead} to multiply')
 		}
+		p.mark(from, p.pos, .unit)
 		return p.with_unit(start, text, value, word, from, false)
 	}
 	p.pos = gap
@@ -446,7 +462,7 @@ fn leading_name(word string) string {
 // known is whether a name means something here: a function, a constant, a
 // variable, a family or a definition.
 fn (p &Parser) known(name string) bool {
-	return reserved(p.ctx, name) != '' || name in p.defs
+	return reserved(p.ctx, name) != '' || name in p.defs || (p.free && name in p.known_names)
 }
 
 fn (p &Parser) meaning(name string) string {
@@ -504,6 +520,7 @@ fn (mut p Parser) bracketed() !(string, int) {
 		return p.fail(open, 'a [ with no ] to close its unit')
 	}
 	text := p.runes[from..p.pos].string().trim_space()
+	p.mark_bracketed(open, from, p.pos, .reading)
 	p.pos++
 	return text, from
 }
@@ -523,6 +540,7 @@ fn (mut p Parser) reading(base int, start int) !int {
 	if !p.unit_follows(p.pos + 2) {
 		return p.fail(at, 'in needs a unit after it, as (T in degC)')
 	}
+	p.mark(at, at + 2, .keyword)
 	p.pos += 2
 	p.skip()
 	braced := p.peek() == `[`
@@ -532,6 +550,7 @@ fn (mut p Parser) reading(base int, start int) !int {
 		unit_text, from = p.bracketed()!
 	} else {
 		unit_text = p.word()
+		p.mark(from, p.pos, .reading)
 	}
 	u := p.read_unit(unit_text, from)!
 	if has_offset(u) {
@@ -568,6 +587,7 @@ fn (mut p Parser) unit_after(inner int, open int) !int {
 		return inner
 	}
 	unit_text, from := p.bracketed()!
+	p.retag(.reading, .unit)
 	u := p.read_unit(unit_text, from)!
 	if has_offset(u) {
 		return p.offset_refused(unit_text, from)
@@ -665,6 +685,7 @@ fn (mut p Parser) named(start int, name string) !int {
 		return p.fail(start, 'log is ambiguous: write ln for the natural logarithm, or log10')
 	}
 	if name in functions {
+		p.mark(start, after, .function)
 		if next != `(` {
 			return p.fail(start, '${name} needs its argument in parentheses: ${name}(…)')
 		}
@@ -679,6 +700,7 @@ fn (mut p Parser) named(start int, name string) !int {
 	}
 	for f, family in p.ctx.families {
 		if family.name == name {
+			p.mark_name(start, after, .family)
 			if next != `[` {
 				return p.fail(start, '${scoped_plain(name)} is a family of variables: say which, as ${scoped_plain(name)}[${family.members[0] or {
 					'…'
@@ -688,6 +710,10 @@ fn (mut p Parser) named(start int, name string) !int {
 		}
 	}
 	if next == `[` {
+		if p.free {
+			p.mark_name(start, after, .family)
+			return p.free_member(start)
+		}
 		if name.contains('.') {
 			return p.unknown_scoped(start, name)
 		}
@@ -704,6 +730,7 @@ fn (mut p Parser) named(start int, name string) !int {
 	p.pos = after
 	for i, v in p.ctx.variables {
 		if v.name == name {
+			p.mark_name(start, after, .variable)
 			return p.add(Node{
 				kind:  .var
 				index: i
@@ -713,6 +740,7 @@ fn (mut p Parser) named(start int, name string) !int {
 	}
 	for i, c in constants {
 		if c.name == name {
+			p.mark(start, after, .constant)
 			return p.add(Node{
 				kind:  .constant
 				index: i
@@ -722,9 +750,18 @@ fn (mut p Parser) named(start int, name string) !int {
 	}
 	d := p.defs.index(name)
 	if d >= 0 {
+		p.mark(start, after, .definition)
 		return p.add(Node{
 			kind:  .def
 			index: d
+			text:  name
+		}, start)
+	}
+	if p.free {
+		p.mark_name(start, after, .variable)
+		return p.add(Node{
+			kind:  .var
+			index: -1
 			text:  name
 		}, start)
 	}
@@ -820,6 +857,7 @@ fn (p &Parser) unknown_scoped(start int, name string) IError {
 fn (mut p Parser) call(start int, name string) !int {
 	open := p.pos
 	p.pos++
+	p.mark(open, open + 1, .operator)
 	p.skip()
 	if p.peek() == `)` {
 		return p.fail(open, '${name}() needs an argument')
@@ -837,6 +875,7 @@ fn (mut p Parser) call(start int, name string) !int {
 		}
 		return p.after_value()
 	}
+	p.mark(p.pos, p.pos + 1, .operator)
 	p.pos++
 	return p.add(Node{
 		kind:  .call
@@ -852,6 +891,7 @@ fn (mut p Parser) member(start int, f int) !int {
 	fname := scoped_plain(family.name)
 	open := p.pos
 	p.pos++
+	p.mark(open, open + 1, .operator)
 	p.skip()
 	key_at := p.pos
 	mut key := ''
@@ -885,6 +925,8 @@ fn (mut p Parser) member(start int, f int) !int {
 		}
 		return p.fail(p.pos, "a key with ${p.peek()} in it must be quoted, as ${fname}['${key}${p.peek()}…']")
 	}
+	p.mark(key_at, p.pos, .member)
+	p.mark(p.pos, p.pos + 1, .operator)
 	p.pos++
 	if key == '' {
 		return p.fail(key_at, '${fname}[ ] needs a name inside')

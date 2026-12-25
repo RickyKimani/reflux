@@ -445,7 +445,7 @@ fn (r Pfr) integrate(fl thermo.Fluid, inlets []flowsheet.Stream, h0 f64) !flowsh
 	return flowsheet.Outcome{
 		outlets:   [outlet]
 		energy:    energy
-		conserved: element_rows(r.k.species)
+		conserved: kinetics.element_rows(r.k.species)
 		profile:   flowsheet.Profile{
 			points: points
 		}

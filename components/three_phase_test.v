@@ -238,3 +238,75 @@ fn test_a_new_phase_begins_with_moles() {
 		assert err is flash.FlashError && (err as flash.FlashError).kind == .more_phases, err.msg()
 	}
 }
+
+// Water and 1-butanol on NRTL at 1 atm (M12 step 15, M10b's carried PH
+// flash): two compounds in three phases at a fixed P have no freedom left,
+// so their three phases are at one T, the heteroazeotrope's, where H and S
+// jump from the two liquids' to the vapour–liquid split's, as a pure
+// compound's do at its Tsat. Every H or S in the jump is the three phases at
+// that T*, their fractions from the balances (flash/invariant.v): before,
+// the search's Brent closed on T* with the balance off and refused.
+// Across 366 to 366.5 K's H, 41 states: each answer checked from scratch,
+// those in the jump at one T* with the vapour's fraction linear in H, and
+// PS from each one's S back to it.
+fn test_a_binary_in_three_phases_at_one_t() {
+	db := components.load_default()!
+	fl := db.gamma_phi(['water', '1-butanol'])!.fluid
+	m := fl.model
+	z := [0.7, 0.3]
+	p := 101325.0
+	mut ends := []f64{}
+	for t in [366.0, 366.5] {
+		r := flash.pt(m, t, p, z)!
+		mut h := 0.0
+		for ph in r.phases {
+			h += ph.fraction * fl.props(ph.state).h
+		}
+		ends << h
+	}
+	mut jump := []flash.FlashResult{}
+	mut hs := []f64{}
+	mut lowest := 0.0
+	for k in 0 .. 41 {
+		h := ends[0] + (ends[1] - ends[0]) * f64(k) / 40.0
+		at := 'H = ${h}'
+		r := flash.ph(fl, p, h, z)!
+		lowest = math.min(lowest, checked(m, r, at)!)
+		mut hb, mut sb := 0.0, 0.0
+		for ph in r.phases {
+			pr := fl.props(ph.state)
+			hb += ph.fraction * pr.h
+			sb += ph.fraction * pr.s
+		}
+		assert math.abs(hb - h) <= 1e-10 * thermo.r_gas * r.t, '${at}: H off by ${hb - h}'
+		if r.phases.len < 3 {
+			continue
+		}
+		assert r.phases.map(it.label) == [thermo.PhaseLabel.vapor, .liquid, .liquid2], at
+		jump << r
+		hs << h
+		// From its S, PS comes back to the same three phases.
+		back := flash.ps(fl, p, sb, z)!
+		assert back.phases.len == 3, '${at}: PS gives ${back.phases.len} phases'
+		assert math.abs(back.t / r.t - 1.0) <= 1e-12, '${at}: PS at ${back.t} K'
+		for q in 0 .. 3 {
+			assert math.abs(back.phases[q].fraction - r.phases[q].fraction) <= 1e-9, '${at}: PS, phase ${q}'
+		}
+	}
+	// The scan's TPD, as the FlashVLN cases' (above).
+	assert lowest >= -1e-10, 'a TPD of ${lowest}'
+	// Measured: 33 of the 41 in the jump (the PH flash before the fix refused
+	// every one).
+	assert jump.len >= 33, '${jump.len} in the jump'
+	// One T*, to Newton's convergence from each search's bracket.
+	for r in jump {
+		assert math.abs(r.t / jump[0].t - 1.0) <= 1e-12, '${r.t} against ${jump[0].t}'
+	}
+	// The phases are the same three throughout, so β_V is linear in H:
+	// equal steps of H, equal steps of β_V, to the balances' rounding.
+	for k in 2 .. jump.len {
+		d2 := jump[k].beta - 2.0 * jump[k - 1].beta + jump[k - 2].beta
+		assert math.abs(d2) <= 1e-12, '${hs[k]}: β’s second difference ${d2}'
+	}
+	println('three phases at ${jump[0].t} K for ${jump.len} of 41 H; lowest TPD ${lowest:.1e}')
+}

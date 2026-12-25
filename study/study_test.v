@@ -356,3 +356,14 @@ fn test_workers_dont_change_answers() {
 		}
 	}
 }
+
+fn test_the_predictors_ratio_needs_three_points_of_the_same_inputs() {
+	// study.ratio is public since M10b step 1, whose handles' points gain an
+	// input when one is first set: points of different inputs have none, and
+	// don't index past their ends.
+	assert ratio([1.0], [2.0], [4.0])? == 2.0
+	assert ratio([1.0, 5.0], [2.0], [4.0]) == none
+	assert ratio([1.0], [2.0], [4.0, 5.0]) == none
+	assert ratio([1.0, 5.0], [2.0, 6.0], [4.0, 7.0]) == none
+	assert ratio([1.0], [1.0], [1.0]) == none
+}

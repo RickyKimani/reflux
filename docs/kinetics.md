@@ -128,8 +128,9 @@ out render, evaluate and differentiate alike ([m9-plan.md](m9-plan.md)).
 ## Checking that the model is what you meant
 
 `reflux kinetics check reactions.toml` runs the checks below before any
-reactor uses the model. `reflux kinetics explain` prints the rendering and
-the factor table.
+reactor uses the model; `--json check.json` writes its findings
+([report-format.md](report-format.md)). `reflux kinetics explain` prints the
+rendering and the factor table.
 
 1. **Render it back.** Every rate is printed as a formula with the real
    species names (Unicode in the terminal, LaTeX for notebooks), exactly as

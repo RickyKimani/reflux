@@ -564,7 +564,7 @@ fn test_a_fluid_without_f_is_refused() {
 // can't react: air, a mixture, here.
 fn test_element_rows() {
 	records := ['74-82-8', '7732-18-5', '132259-10-0'].map(db.find(it) or { panic(err) })
-	rows := element_rows(records.map(flowsheet.species_of(it)))
+	rows := kinetics.element_rows(records.map(flowsheet.species_of(it)))
 	assert rows == [[4.0, 2, 0], [1.0, 0, 0], [0.0, 1, 0], [0.0, 0, 1]], '${rows}'
 }
 

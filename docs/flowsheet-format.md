@@ -1,11 +1,14 @@
 # The flowsheet file format
 
-A flowsheet is a [TOML](https://toml.io) file, format 1, 2, 3, 4 or 5:
+A flowsheet is a [TOML](https://toml.io) file, format 1 to 9:
 format 2 (M9) adds reactions and reactors, format 3 (M8) adds specs,
 studies, optimisations and fits, format 4 (M6) adds γ–φ fluids, whose liquid
-is an activity model, and the decanter, and (M5a) water by IAPWS-95, and
+is an activity model, and the decanter, and (M5a) water by IAPWS-95,
 format 5 (M5b) adds water by IF97 and `[transport]`, a liquid pair's
-viscosity parameter. A file of reactions alone may be format
+viscosity parameter, and format 6 (M7) adds columns, the heat exchanger,
+models per unit and the splitter by an outlet's flow, format 7 (M10b) the
+`python` unit, format 8 (M12) the equations of state, and format 9 (M14)
+`[diagram]`, the layout, and open ports. A file of reactions alone may be format
 2 or 3. Each reads every earlier format's sections as that format does.
 [testdata/flowsheets/reference.toml](../testdata/flowsheets/reference.toml) is
 a complete example:
@@ -83,8 +86,13 @@ prefixes, and how a compound unit is written.
 ## `format`
 
 Required: 1, 2 for a file with reactions or reactors, 3 for a file with
-specs, 4 for a file with an activity model, a decanter or IAPWS-95, or 5
-for a file with IF97 or `[transport]`. A later format will come with a way
+specs, 4 for a file with an activity model, a decanter or IAPWS-95, 5
+for a file with IF97 or `[transport]`, 6 for a file with a column, 7
+for a file with a `python` unit, a unit written in Python (M10b's D11), as
+the Python package writes every file, or 8 for a file with one of M12's
+models: LKP, CPA, PC-SAFT, PSRK, or a cubic with an EoS/Gᴱ `mixing` rule, or 9 for a
+file with a `[diagram]`. The application moves a file to 9 when the user
+first moves something on its diagram. A later format will come with a way
 to migrate.
 
 ## `[components]`
@@ -171,6 +179,75 @@ pair is written in the same language in the report: NRTL's methanol–water
 is `tau_ab = "792.8020 K / (1.98721*T)"` for water with methanol, A₁₂ in
 cal/mol over DECHEMA's R, which the bank was fitted with.
 
+Or in format 8 one of M12's models (D16), each from its parameter file in
+the data root's `parameters/` ([data/parameters/NOTICE.md](../data/parameters/NOTICE.md)),
+each value with its source in the report:
+
+| `equation` | |
+|---|---|
+| `"LKP"` | Lee–Kesler–Plöcker, each compound's Tc, Pc and ω from its file, Plöcker's kᵢⱼ (1 for a pair his Table I lacks). A `PhaseModel`, with no F(T, V): TV and UV flashes refuse it. |
+| `"CPA"` | Cubic-plus-association (SRK with Wertheim's term), Kontogeorgis et al.'s parameters. A compound they don't give is refused. `rule`, `"CR-1"` or `"ECR"`, is the combining rule for two self-associating compounds: by default the one the file's pairs were fitted with, refused where they differ. |
+| `"PC-SAFT"` | Gross and Sadowski's parameters, else Esper et al.'s; a compound Esper fitted with a dipole is refused, as reflux's PC-SAFT has no polar term. |
+| `"PSRK"` | SRK with each compound's Mathias–Copeman constants (Soave's α where its file lacks them, noted), MHV1 and UNIFAC on PSRK's table. It takes no other key. |
+
+`[[model.eos_pairs]]` set a pair's parameters in place of the file's: `a`
+and `b`, and `k` (a kᵢⱼ; LKP's is on Tc), and for CPA and PC-SAFT a cross
+association, `epsilon` (εᵢⱼ, a temperature, ε/R) and `beta` (βᵢⱼ, or
+PC-SAFT's κᵢⱼ), each an expression in T:
+
+```toml
+[model]
+equation = "CPA"
+rule = "ECR"
+
+[[model.eos_pairs]]
+a = "water"
+b = "methanol"
+k = "-0.0315 + 1.83e-4*(T in K)"
+```
+
+Or a cubic with an EoS/Gᴱ rule (format 8, M12's D10): `equation`, a
+cubic's; `mixing`, `"HV"`, `"MHV1"`, `"MHV2"` or `"WS"` (Wong–Sandler);
+`liquid`, the activity model whose Gᴱ it takes, with `missing` and
+`[[model.pairs]]` as a γ–φ fluid's; `alpha` as above. The rule mixes a in
+place of kᵢⱼ, so `kij` and `kij_overrides` are refused; Wong–Sandler's own
+kᵢⱼ are `[[model.eos_pairs]]`' `k`, 0 for a pair not given.
+
+```toml
+[model]
+equation = "SRK"
+mixing = "MHV2"
+liquid = "NRTL"
+```
+
+### `[model.NAME]` (format 6)
+
+A model of its own (M7's D16), as `[model]` is written, which a unit takes
+by `model = "NAME"`; every other unit is on `[model]`. Every model has the
+file's components. A methanol plant's reactor on PR and its column on
+NRTL:
+
+```toml
+[model]
+equation = "PR"
+
+[model.nrtl]
+liquid = "NRTL"
+
+[unit.column]
+type = "column"
+model = "nrtl"
+```
+
+**A stream's H is in the model of the unit that made it,** and a feed's in
+that of the unit that takes it. Where a stream enters a unit of another
+model, it's flashed again at its T and P in that unit's model: its
+enthalpy jumps by the two models' residual enthalpies' difference, since
+they share the ideal gas. The report gives each such crossing and its jump
+([report-format.md](report-format.md)), and the whole flowsheet's energy
+balance counts it. `[transport]`'s pairs are `[model]`'s; a model of its
+own has its compounds' own.
+
 ## `[transport]`
 
 Optional, in format 5 (M5b's D15): what a phase's transport in the report
@@ -239,11 +316,52 @@ otherwise fail, as when a gas guess would reach a pump.
 ## `[unit.NAME]`
 
 Every unit has a `type` and its streams, and exactly one of each kind of
-specification. A stream is named at both ends, on the outlet that makes it and
+specification. In format 6 any unit may take `model`, one of the file's
+`[model.NAME]` (above), by its name. A stream is named at both ends, on the outlet that makes it and
 the inlet that takes it, and a stream that no inlet takes is a product.
 
 `in` and `out` are a stream or a list, in port order. Two-outlet drums name their
 outlets instead.
+
+In format 9 a port may be open, `""`, named to no stream yet: a unit put on
+the application's diagram away from every stream has each of its ports so,
+until a drag joins them. The file loads, and every check but the solve's
+is made (a stream from nowhere is still refused); a solve is refused at the
+unit, `port in2 is open: join it to a stream to solve`, and the
+application marks each `""` so. A mixer's two inlets `["feed", ""]` are
+two ports, the second open. A port, or a whole `in` or `out`, may be left
+out, and is open; `in = ""` for a unit with several inlets is all of them
+open. Before format 9 an open port is refused where it's written.
+
+In format 9 a unit may be unfinished: any setting its type needs may be
+left out, or given as `""`, in its table, in a list or a table within it
+(`fractions = [0.4, ""]`), or a whole one (a reactor with no reaction, a
+column short of a specification). The file loads, with everything that is
+given checked as it always is, and a solve is refused at the unit with the
+first thing it lacks, `efficiency is missing` or `a specification is
+missing: give one of outlet_P, delta_P`. A value that's there and wrong is
+refused at load, as in any format, and so is a missing one before format 9.
+
+In format 9 a flowsheet may also have no `[feed]` and no `[unit]` yet, as
+a new one has: its components and model are read and checked, and a solve
+is refused, `a flowsheet needs a unit`. It still needs a component, which
+the model is built from. Before format 9 each is refused (`feed is
+missing`, `unit is missing`).
+
+In format 9 a feed may go to no inlet yet, as one the application's palette
+puts on the diagram before it's joined: the file loads, and a solve is
+refused, `feed spare goes to no inlet: join it to a unit to solve`. Before
+format 9 it's refused at load (`feed spare goes to no inlet`).
+
+```toml
+format = 9
+
+[unit.heater1]
+type = "heater"
+in = ""
+out = ""
+duty = "0 W"
+```
 
 ### `mixer`
 
@@ -259,7 +377,7 @@ Any number of inlets, at least 2.
 | Key | |
 |---|---|
 | `in`, `out` | One inlet, and a list of outlets. |
-| `fractions` | One for each outlet, summing to 1. |
+| `fractions`, `flows` | Exactly one. `fractions`: one for each outlet, summing to 1. `flows` (format 6, M7's D18): one of two outlets, by its stream's name, and its flow, `flows = { recycle = "3 mol/s" }`, the other outlet taking the rest; refused when it's more than the inlet's. Either can be varied: `unit.split.fractions[0]`, `unit.split.flows.recycle`. |
 
 ### `valve`
 
@@ -314,6 +432,21 @@ for each phase.
 | `out` | Two outlets. |
 | `fractions` | A table by component: how much of each goes to the first outlet. A component left out all goes to the second. |
 | `T`, `P` | Both outlets' state. |
+
+### `heat_exchanger` (format 6)
+
+Two streams exchange heat (M7's D17): `hot_in` and `cold_in`, `hot_out` and
+`cold_out`. Its spec gives the duty; every answer is checked along both
+sides' H–T curves, from PH flashes at 24 equal steps of the duty and at
+each side's bubble and dew points, for a temperature cross, which a check
+of the two ends misses where a stream changes phase. A cross is refused,
+saying where.
+
+| Key | |
+|---|---|
+| `hot_outlet_T`, `cold_outlet_T`, `duty`, `min_approach`, `UA` | Exactly one: either outlet's T; the duty from the hot side to the cold; the least of the hot side's T less the cold's along the curves; or UA, `"3 kW/K"`, by zones between the curves' points, each its duty over its log-mean temperature difference. |
+| `flow` | `"counter"` (by default) or `"co"`. |
+| `hot_pressure_drop`, `cold_pressure_drop` | Each side's, 0 by default, taken linearly along it. |
 
 ### Reactors (format 2)
 
@@ -388,7 +521,10 @@ naming the T. It may use T alone. Typed without a reading, `0.85 -
 
 A conversion reactor warns, in its report, of each reaction it takes past
 equilibrium, Q at its outlet above K at 1 bar from the Gibbs energies,
-with Q/K: no reactor could convert that much at that T and P.
+with Q/K: no reactor could convert that much at that T and P. Only past it
+by more than a millionth of the outlet's flow in extent (M7's D18):
+complete combustion leaves a reactant at 0, so Q is infinite, but
+equilibrium is within a fraction of a ppm of it.
 
 #### `cstr`
 
@@ -416,6 +552,115 @@ A plug-flow reactor or packed bed: the flows integrated along its volume
 
 The report gives a PFR's profile: its state at its inlet and at every point
 the integrator stepped to (report format 2).
+
+### Columns (format 6)
+
+Two unit types separate by stages (M7): `column`, the equilibrium-stage
+column, solved rigorously (D3, D5 to D12), and `shortcut_column`, Fenske,
+Underwood and Gilliland's design (D4).
+[testdata/flowsheets/depropanizer.toml](../testdata/flowsheets/depropanizer.toml)
+has both.
+
+#### `column`
+
+```toml
+[unit.column]
+type = "column"
+stages = 20
+feeds = { feed = 10 }
+feed = "feed"
+distillate = "top"
+bottoms = "bottom"
+condenser = "total"
+reboiler = "partial"
+pressure = "15 bar"
+specs = ["reflux_ratio = 2.5", "bottoms.F = 60 mol/s"]
+```
+
+Stages are numbered from the top: a condenser is stage 1, a reboiler the
+last, as in ChemSep and Aspen. Each stage's vapour and liquid are in
+equilibrium by the file's model, a cubic or a γ–φ fluid, and every answer
+is checked from scratch before it's given: each stage's balances, its
+equilibrium, each spec, and each liquid's stability ([design.md](design.md#columns)).
+
+| Key | |
+|---|---|
+| `stages` | Required. How many, a condenser and a reboiler among them. |
+| `feeds` | Required. Each inlet port and its stage, `{ feed = 10 }`. Each port takes a stream, by a key named like it (`feed = "feed"`) or by `in`, in this table's order. A feed enters its stage whole, at its enthalpy, in any phase; one below its stage's pressure is taken all the same, with a warning. |
+| `condenser` | Required. `"total"` (its liquid the distillate and the reflux), `"partial"` (a vapour distillate), `"partial-mixed"` (both) or `"none"`. |
+| `reboiler` | Required. `"partial"` or `"none"`. With neither, the column is an absorber or a stripper; with one, a reboiled absorber or a refluxed stripper. |
+| `pressure` | Required. The top stage's, the first below a condenser. |
+| `pressure_drop`, `bottom_pressure` | At most one: a drop per stage, or the bottom stage's, linear between. By default, no drop. |
+| `condenser_pressure` | The condenser's own, if not the top's. |
+| `reflux_T`, `subcooling` | At most one, for a total condenser: its reflux and distillate leave at this T, or this far below their bubble point. |
+| `draws` | Side draws, `[{ port, stage, phase, rate }]`: the outlet port, its stage, `"liquid"` or `"vapour"`, and its rate, a flow (`"3 mol/s"`) or a fraction of the phase leaving the stage (`0.05`). Without a rate, a spec fixes it: one more degree of freedom. Not from a condenser or a reboiler, nor the top stage's vapour or the bottom's liquid. |
+| `heaters` | Side heaters and coolers, `[{ name, stage, duty }]`, each a duty into its stage. |
+| `specs` | As many equations over the column's names (below) as it has degrees of freedom: one for a condenser, one for a reboiler, one more for a partial-mixed condenser, one for each draw with no rate. An absorber or stripper has none. |
+| `estimates` | `{ T_top, T_bottom, distillate, bottoms, reflux_ratio }`, each optional, for the start. |
+| `method` | `"auto"` (inside-out, then Naphtali–Sandholm, falling back to Naphtali–Sandholm from the start), `"newton"` or `"inside-out"`, to force one. By default `"auto"`. |
+
+**Its outlet ports** are its products: `distillate` (a total or
+partial-mixed condenser's liquid), `vapour` (the top's vapour, from a
+partial or partial-mixed condenser or with none), each draw's port, and
+`bottoms`. Each is the state of its stage's phase. **Its energy streams**
+are `condenser` and `reboiler`, each a duty, and each heater's by its
+name: `column.condenser` in an expression.
+
+**A spec** is an equation over the column's own names, with units:
+
+| Name | |
+|---|---|
+| `reflux_ratio`, `boilup_ratio` | L₀/D, D everything leaving the top; V/B at the reboiler. |
+| `condenser.duty`, `reboiler.duty` | W. |
+| `distillate.F`, `vapour.F`, `bottoms.F`, `side.F` | A product's flow, a draw's by its port. |
+| `distillate.T` | Its T. |
+| `distillate.n[propane]`, `distillate.x[propane]` | A component's flow and mole fraction in a product. |
+| `feeds.F`, `feeds.n[propane]` | The feeds', together: a recovery is `distillate.n[propane] = 0.99*feeds.n[propane]`. |
+| `stage5.T` | A stage's T. |
+
+A component goes by the file's name, its own, or a key; one with a hyphen
+is quoted, `bottoms.x['n-butane']`. A spec whose right side is a number
+with its unit can be varied by a study or a flowsheet's spec as
+`unit.column.specs[0]`.
+
+#### `shortcut_column`
+
+One inlet, `feed`; two outlets, `distillate` (at its bubble point, or its
+dew point from a partial condenser) and `bottoms` (at its bubble point),
+split as Fenske's distribution has them at the design's stages; and the
+condenser's and reboiler's duties.
+
+| Key | |
+|---|---|
+| `light_key`, `heavy_key` | Required. Components, by name. |
+| `recoveries` | Required. The light key's and the heavy key's fractions in the distillate, `[0.98, 0.02]`. |
+| `reflux_factor`, `reflux_ratio` | Exactly one: R over R_min, or R. |
+| `pressure` | Required. Throughout. |
+| `condenser` | Required. `"total"` or `"partial"`. |
+
+### `python` (format 7)
+
+A unit whose work is a Python class's (M10b's D8): a subclass of
+`reflux.Unit`, registered with the flowsheet by the Python package that
+loads the file (`docs/python.md`). Its `calculate` is given each inlet and
+the unit's parameters, and gives back each outlet's molar flows and two
+values of its state, T and P or P and H, with a duty and any warnings if it
+has them. reflux flashes each outlet, on an inlet's composition where the
+outlet's flows are that inlet's bit for bit, else on its flows normalised;
+a duty it leaves out is the one the energy balance closes on; and the
+solver checks the unit's balances as any unit's, on its elements if it
+reacts. The command line refuses the file: it has no Python to run.
+
+| Key | |
+|---|---|
+| `class` | Required. The registered class's name. |
+| `in`, `out` | Required. An inlet or a list, and an outlet or a list: ports `in` and `out` for one, `in1`, `in2`, … for more. |
+| `reacts` | `true` if it changes the components, so that it's checked on their elements (as a reactor is, M9). By default `false`, each component's balance closing. |
+| `parameters` | A table of numbers given to `calculate`, each a number or a quantity with its unit, of any dimension, in SI there: `parameters = { k = "0.2 s^-1", order = 1 }`. Each can be varied: `unit.NAME.parameters.k`. |
+
+A failure of its class, an exception's traceback or an outlet it can't
+use (a flow below 0 or not finite, a state not finite), is the unit's,
+`unit_failed`, with the reason it gave.
 
 ## Reactions (format 2)
 
@@ -694,6 +939,36 @@ A fit that can't be made says why: data it can't read, a parameter the data
 don't determine (an Arrhenius constant's A and Eₐ from data at one T), or a
 solver that couldn't meet its test. [testdata/m8_fit/](../testdata/m8_fit/)
 has one of each kind.
+
+## `[diagram]` (format 9)
+
+The layout of the application's diagram (M14's D6), at the file's end, which
+the solver reads past. Places are cells of the diagram's grid, whole numbers
+within 100,000 of 0, so they have no unit. A file without it is laid out by
+the application, and the table is written only when the user moves
+something.
+
+```toml
+[diagram.unit.cooler]
+at = [24, 10]
+flip = "horizontal"
+
+[diagram.stream.cold]
+bends = [[30, 10], [30, 14]]
+
+[diagram.stream.feed]
+at = [2, 10]
+```
+
+| Key | |
+|---|---|
+| `[diagram.unit.NAME]` `at` | Required: the block's top left cell, `[x, y]`. |
+| `[diagram.unit.NAME]` `flip` | How the block is mirrored: `"horizontal"`, left to right, its inlets on the right; `"vertical"`, top to bottom; `"both"`, turned half round. Its name is never mirrored. None by default. |
+| `[diagram.stream.NAME]` `bends` | The line's bends, in order from where it leaves to where it arrives: `[[x, y], …]`. With none, the application routes it. |
+| `[diagram.stream.NAME]` `at` | A feed's start, or a product's end: the one end that isn't a unit's port. |
+
+A name that isn't a unit or stream of the flowsheet is refused with what
+it may have meant, and so is `at` on a stream that runs between two units.
 
 ## What it refuses that TOML allows
 

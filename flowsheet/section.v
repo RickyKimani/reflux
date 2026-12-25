@@ -21,6 +21,19 @@ pub mut:
 	// log is every number read, shared with the sections within this one,
 	// for a key to be varied by (M8's D4).
 	log &Readings = &Readings{}
+	// reads is what each key was read as, shared likewise (M14 step 3).
+	reads &Reads = &Reads{
+		off: true
+	}
+	// probe runs a maker with no table, its readers answering stand-ins and
+	// noting each key, for the keys a unit type reads (keys.v).
+	probe Probe
+	// lacks are the settings a unit's maker found missing, shared with the
+	// sections within this one; off but in a unit's table from format 9
+	// (lacks.v).
+	lacks &Lacks = &Lacks{
+		off: true
+	}
 }
 
 // Readings are the numbers a maker read, each at its key and in SI: what a
@@ -54,6 +67,14 @@ fn (s Section) record(key string, value f64, d quantity.Dim, named ?quantity.Dim
 	})
 }
 
+// note records a number a maker read itself, at a key of this section, in
+// SI: what a study may vary, as a column's spec's right side,
+// `unit.col.specs[0]` (M7). The key's value must write back as the number
+// (vary.v's written).
+pub fn (s Section) note(key string, value f64, d quantity.Dim) {
+	s.record(s.full(key), value, d, none)
+}
+
 fn (mut r Readings) add(x Reading) {
 	r.list << x
 }
@@ -67,6 +88,11 @@ pub:
 
 // has is whether a key is there. It doesn't count as reading it.
 pub fn (s Section) has(key string) bool {
+	if s.probe.on {
+		full := s.full(key)
+		s.reads.ask(full)
+		return full in s.probe.present
+	}
 	return key in s.table
 }
 
@@ -160,12 +186,27 @@ fn (s Section) located(err IError) IError {
 // require is a key's value, marked used.
 fn (mut s Section) require(key string) !ast.Value {
 	s.used << key
+	if s.probe.on {
+		s.mark(key, .text)
+		return s.fail(key, 'probed', [])
+	}
 	return s.table[key] or { return s.fail('', '${key} is missing', []) }
 }
 
 // text is a string.
 pub fn (mut s Section) text(key string) !string {
+	if s.probe.on {
+		s.mark(key, .text)
+		// A component's name, which a key naming one needs, and no worse
+		// than nothing for any other.
+		return s.components[0] or { '' }
+	}
+	if s.blank(key) {
+		s.mark(key, .text)
+		return s.components[0] or { '' }
+	}
 	v := s.require(key)!
+	s.mark(key, .text)
 	if v is ast.Quoted {
 		return v.text
 	}
@@ -174,7 +215,16 @@ pub fn (mut s Section) text(key string) !string {
 
 // boolean is true or false.
 pub fn (mut s Section) boolean(key string) !bool {
+	if s.probe.on {
+		s.mark(key, .boolean)
+		return false
+	}
+	if s.blank(key) {
+		s.mark(key, .boolean)
+		return false
+	}
 	v := s.require(key)!
+	s.mark(key, .boolean)
 	if v is ast.Bool {
 		return v.text == 'true'
 	}
@@ -183,7 +233,16 @@ pub fn (mut s Section) boolean(key string) !bool {
 
 // number is a TOML number.
 pub fn (mut s Section) number(key string) !f64 {
+	if s.probe.on {
+		s.mark(key, .number)
+		return 1.0
+	}
+	if s.blank(key) {
+		s.mark(key, .number)
+		return 1.0
+	}
 	v := s.require(key)!
+	s.mark(key, .number)
 	if v is ast.Number {
 		x := v.f64()
 		s.record(s.full(key), x, quantity.Dim{}, none)
@@ -194,7 +253,17 @@ pub fn (mut s Section) number(key string) !f64 {
 
 // integer is a whole number.
 pub fn (mut s Section) integer(key string) !i64 {
+	if s.probe.on {
+		s.mark(key, .number)
+		// Three: a column of one stage has no room for its condenser and reboiler.
+		return 3
+	}
+	if s.blank(key) {
+		s.mark(key, .number)
+		return 3
+	}
 	v := s.require(key)!
+	s.mark(key, .number)
 	if v is ast.Number {
 		if v.f64() == f64(v.i64()) {
 			return v.i64()
@@ -205,7 +274,12 @@ pub fn (mut s Section) integer(key string) !i64 {
 
 // quantity is a number with its unit (D10), in SI.
 pub fn (mut s Section) quantity(key string, d quantity.Dimension) !f64 {
+	if s.probe.on || s.blank(key) {
+		s.mark_named(key, .quantity, d)
+		return probe_value(d)
+	}
 	v := s.require(key)!
+	s.mark_named(key, .quantity, d)
 	x := s.quantity_of(key, v, d)!
 	s.record(s.full(key), x, d.dim(), d)
 	return x
@@ -227,10 +301,15 @@ fn (s Section) quantity_of(key string, v ast.Value, d quantity.Dimension) !f64 {
 // reads one (M9): a volume, a length or a density, which M4's named
 // dimensions haven't. what is what it's for, as a message says it.
 pub fn (mut s Section) measure(key string, d quantity.Dim, what string) !f64 {
+	if s.probe.on || s.blank(key) {
+		s.mark_dim(key, .expression, d)
+		return 1.0
+	}
 	text := s.text(key)!
+	s.mark_dim(key, .expression, d)
 	defs := expr.Definitions{}
-	e := expr.parse(expr.Context{}, &defs, text) or { return s.fail(key, reason_of(err), []) }
-	e.must_be(d, what) or { return s.fail(key, reason_of(err), []) }
+	e := expr.parse(expr.Context{}, &defs, text) or { return s.fail_expression(key, err) }
+	e.must_be(d, what) or { return s.fail_expression(key, err) }
 	v := e.eval(&defs, []f64{})
 	if !math.is_finite(v) {
 		return s.fail(key, '${text} is ${v}', [])
@@ -239,24 +318,100 @@ pub fn (mut s Section) measure(key string, d quantity.Dim, what string) !f64 {
 	return v
 }
 
+// any_quantity is a number of any dimension (M10b's python unit): a
+// number, dimensionless, or a string with its unit as an expression reads
+// one, "2.5 m^3" or "4 kJ/mol", or a temperature on an offset scale,
+// "80 degC". It's recorded in SI with its dimension, so a study may vary it.
+pub fn (mut s Section) any_quantity(key string) !f64 {
+	if s.probe.on || s.blank(key) {
+		s.mark(key, .expression)
+		return 1.0
+	}
+	v := s.require(key)!
+	s.mark(key, .expression)
+	if v is ast.Number {
+		x := v.f64()
+		if !math.is_finite(x) {
+			return s.fail(key, 'it is ${x}: a number should be finite', [])
+		}
+		s.record(s.full(key), x, quantity.Dim{}, none)
+		return x
+	}
+	if v is ast.Quoted {
+		defs := expr.Definitions{}
+		e := expr.parse(expr.Context{}, &defs, v.text) or {
+			// A temperature on an offset scale, which an expression reads
+			// only as (T in degC).
+			if t := quantity.parse(v.text, .temperature) {
+				s.record(s.full(key), t, quantity.Dimension.temperature.dim(), .temperature)
+				return t
+			}
+			return s.fail_expression(key, err)
+		}
+		x := e.eval(&defs, []f64{})
+		if !math.is_finite(x) {
+			return s.fail(key, '${v.text} is ${x}', [])
+		}
+		s.record(s.full(key), x, e.dim, none)
+		return x
+	}
+	return s.fail(key, 'it should be a number, or a quantity with its unit as a string', [])
+}
+
 // expression reads an expression in a context, with its definitions (M9
 // step 10): a number, or a string the expression language reads, such as
 // "0.85 - 0.0018*(T in degC)", of dimension d. what is what it's for, as a
 // message says it.
 pub fn (mut s Section) expression(key string, ctx expr.Context, defs &expr.Definitions, d quantity.Dim, what string) !expr.Expr {
+	if s.probe.on || s.blank(key) {
+		s.mark_dim(key, .expression, d)
+		return expr.parse(expr.Context{}, &expr.Definitions{}, '1')
+	}
 	v := s.require(key)!
+	s.mark_dim(key, .expression, d)
 	text := match v {
 		ast.Quoted { v.text }
 		ast.Number { v.text }
 		else { return s.fail(key, 'it should be a number, or an expression in quotes', []) }
 	}
-	e := expr.parse(ctx, defs, text) or { return s.fail(key, reason_of(err), []) }
-	e.must_be(d, what) or { return s.fail(key, reason_of(err), []) }
+	e := expr.parse(ctx, defs, text) or { return s.fail_expression(key, err) }
+	e.must_be(d, what) or { return s.fail_expression(key, err) }
 	// A constant may be varied as a number; an expression in T may not.
 	if e.nodes.all(it.kind !in [expr.Kind.var, .member, .def]) {
 		s.record(s.full(key), e.eval(defs, []f64{}), d, none)
 	}
 	return e
+}
+
+// fail_expression is an expression's failure at a key: its reason, without
+// its place in the string, which the key's line gives a message, and its
+// place as a number for the service's diagnostics (M14 step 2).
+fn (s Section) fail_expression(key string, err IError) IError {
+	if err is expr.ExprError {
+		if err.definition == '' {
+			return FlowsheetError{
+				kind:   .bad_file
+				reason: err.reason
+				line:   s.line(key)
+				key:    s.full(key)
+				place:  expression_place(err)
+			}
+		}
+	}
+	return s.fail(key, reason_of(err), [])
+}
+
+// expression_place is where an expression's error is, as the rune from 1
+// in its whole text, every line's counted with its newline.
+fn expression_place(e expr.ExprError) int {
+	mut place := 0
+	for k, line in e.text.split('\n') {
+		if k + 1 == e.line {
+			return place + e.column
+		}
+		place += line.runes().len + 1
+	}
+	return 0
 }
 
 // reason_of is an expression's failure without its place in the string,
@@ -271,11 +426,17 @@ fn reason_of(err IError) string {
 // quantity_either is a number with a unit of either dimension, such as a flow
 // by moles or by mass.
 pub fn (mut s Section) quantity_either(key string, a quantity.Dimension, b quantity.Dimension) !Sized {
+	if s.probe.on || s.blank(key) {
+		s.mark_named(key, .quantity, a)
+		return Sized{probe_value(a), a}
+	}
 	v := s.require(key)!
+	s.mark_named(key, .quantity, a)
 	if x := s.quantity_of(key, v, a) {
 		s.record(s.full(key), x, a.dim(), a)
 		return Sized{x, a}
 	}
+	s.mark_named(key, .quantity, b)
 	x := s.quantity_of(key, v, b)!
 	s.record(s.full(key), x, b.dim(), b)
 	return Sized{x, b}
@@ -283,7 +444,12 @@ pub fn (mut s Section) quantity_either(key string, a quantity.Dimension, b quant
 
 // fraction is a plain number or a percentage.
 pub fn (mut s Section) fraction(key string) !f64 {
+	if s.probe.on || s.blank(key) {
+		s.mark_named(key, .quantity, .fraction)
+		return 0.5
+	}
 	v := s.require(key)!
+	s.mark_named(key, .quantity, .fraction)
 	x := s.fraction_of(key, v)!
 	s.record(s.full(key), x, quantity.Dim{}, quantity.Dimension.fraction)
 	return x
@@ -298,10 +464,19 @@ fn (s Section) fraction_of(key string, v ast.Value) !f64 {
 
 // fractions is a list of fractions.
 pub fn (mut s Section) fractions(key string) ![]f64 {
+	if s.probe.on || s.blank(key) {
+		s.mark_named(key, .quantity, .fraction)
+		return [0.5, 0.5]
+	}
 	v := s.require(key)!
+	s.mark_named(key, .quantity, .fraction)
 	if v is []ast.Value {
 		mut out := []f64{cap: v.len}
 		for i, x in v {
+			if s.blank_at('${key}[${i}]', x) {
+				out << 1.0 / f64(v.len)
+				continue
+			}
 			out << s.fraction_of(key, x)!
 			s.record('${s.full(key)}[${i}]', out[i], quantity.Dim{}, quantity.Dimension.fraction)
 		}
@@ -312,7 +487,16 @@ pub fn (mut s Section) fractions(key string) ![]f64 {
 
 // strings is a list of strings. A single string is a list of one.
 pub fn (mut s Section) strings(key string) ![]string {
+	if s.probe.on {
+		s.mark(key, .list)
+		return ['a', 'b']
+	}
+	if s.blank(key) {
+		s.mark(key, .list)
+		return []
+	}
 	v := s.require(key)!
+	s.mark(key, .list)
 	if v is ast.Quoted {
 		return [v.text]
 	}
@@ -331,10 +515,27 @@ pub fn (mut s Section) strings(key string) ![]string {
 }
 
 // one_of is which of these keys is given: exactly one must be (D3).
-pub fn (s Section) one_of(keys []string) !string {
+pub fn (mut s Section) one_of(keys []string) !string {
+	if s.probe.on {
+		s.reads.choose(keys.map(s.full(it)))
+		return keys[s.probe.pick % keys.len]
+	}
 	given := keys.filter(s.has(it))
 	if given.len == 0 {
-		return s.fail('', 'a specification is missing: give one of ${keys.join(', ')}', [])
+		why := 'a specification is missing: give one of ${keys.join(', ')}'
+		if s.lacks.off {
+			return s.fail('', why, [])
+		}
+		// Noted here, with every key that would do, before the first's reader
+		// finds it missing.
+		s.lacks.add(Lack{
+			key:    s.full(keys[0])
+			reason: why
+			one_of: keys
+		})
+		// What a misspelt one may have meant (finish).
+		s.used << keys
+		return keys[0]
 	}
 	if given.len > 1 {
 		return s.fail(given[1], 'give only one of ${keys.join(', ')}, not ${given.join(' and ')}',
@@ -345,13 +546,43 @@ pub fn (s Section) one_of(keys []string) !string {
 
 // child is a table within this one, as a section of its own.
 pub fn (mut s Section) child(key string) !Section {
+	if s.probe.on {
+		s.used << key
+		s.mark(key, .table)
+		// One stand-in key, for a maker that reads each of a table's keys.
+		return Section{
+			path:       s.full(key)
+			text:       s.text
+			table:      {
+				'x': ast.Value(ast.Null{})
+			}
+			log:        s.log
+			reads:      s.reads
+			probe:      s.probe
+			components: s.components
+			context:    s.context
+		}
+	}
+	if s.blank(key) {
+		s.mark(key, .table)
+		return Section{
+			path:  s.full(key)
+			text:  s.text
+			log:   s.log
+			reads: s.reads
+			lacks: s.lacks
+		}
+	}
 	v := s.require(key)!
+	s.mark(key, .table)
 	if v is map[string]ast.Value {
 		return Section{
 			path:  s.full(key)
 			text:  s.text
 			table: v
 			log:   s.log
+			reads: s.reads
+			lacks: s.lacks
 		}
 	}
 	return s.fail(key, 'it should be a table', [])
@@ -359,6 +590,25 @@ pub fn (mut s Section) child(key string) !Section {
 
 // tables is a list of tables, as sections.
 pub fn (mut s Section) tables(key string) ![]Section {
+	if s.probe.on {
+		s.used << key
+		s.mark(key, .table)
+		return [
+			Section{
+				path:       '${s.full(key)}[0]'
+				text:       s.text
+				log:        s.log
+				reads:      s.reads
+				probe:      s.probe
+				components: s.components
+				context:    s.context
+			},
+		]
+	}
+	if s.blank(key) {
+		s.mark(key, .table)
+		return []
+	}
 	v := s.require(key)!
 	if v is []ast.Value {
 		mut out := []Section{cap: v.len}
@@ -369,6 +619,8 @@ pub fn (mut s Section) tables(key string) ![]Section {
 					text:  s.text
 					table: x
 					log:   s.log
+					reads: s.reads
+					lacks: s.lacks
 				}
 			} else {
 				return s.fail(key, 'it should be a list of tables', [])
@@ -382,7 +634,12 @@ pub fn (mut s Section) tables(key string) ![]Section {
 // by_component reads a table with a value per component, in the components'
 // order. A component left out is 0. Fractions may be plain numbers.
 pub fn (mut s Section) by_component(key string, d quantity.Dimension) ![]f64 {
+	if s.probe.on || s.blank(key) {
+		s.mark_named(key, .by_species, d)
+		return []f64{len: s.components.len, init: probe_value(d)}
+	}
 	v := s.require(key)!
+	s.mark_named(key, .by_species, d)
 	if v is map[string]ast.Value {
 		mut out := []f64{len: s.components.len}
 		for name, x in v {
@@ -390,6 +647,10 @@ pub fn (mut s Section) by_component(key string, d quantity.Dimension) ![]f64 {
 			if i < 0 {
 				return file_error(line_of(x), s.full(key), '${name} is not one of the components',
 					quantity.closest(name, s.components))
+			}
+			if s.blank_at('${key}.${name}', x) {
+				out[i] = probe_value(d)
+				continue
 			}
 			out[i] = if d == .fraction {
 				s.fraction_of(key, x)!
@@ -403,8 +664,36 @@ pub fn (mut s Section) by_component(key string, d quantity.Dimension) ![]f64 {
 	return s.fail(key, 'it should be a table with a value for each component', [])
 }
 
+// inlets are the streams a unit's `in` names, for a type with as many
+// inlets as it lists; where `in` is left out of a unit that may be
+// unfinished, n open ones.
+fn (mut s Section) inlets(n int) ![]string {
+	return s.side('in', n)!
+}
+
+// outlets are the streams its `out` names, likewise.
+fn (mut s Section) outlets(n int) ![]string {
+	return s.side('out', n)!
+}
+
+fn (mut s Section) side(key string, n int) ![]string {
+	if !s.probe.on && !s.lacks.off && s.all_open(key) {
+		s.mark(key, .list)
+		return []string{len: n}
+	}
+	return s.strings(key)!
+}
+
+// all_open is whether a side's list of streams is left out, or left as "":
+// every port of that side open, however many it has.
+fn (s Section) all_open(key string) bool {
+	return if v := s.table[key] { left_open(v) } else { true }
+}
+
 // ports maps a unit's ports to the streams its table names: `in` and `out`
-// list them in port order, and a key named for a port gives that port's.
+// list them in port order, and a key named for a port gives that port's. A
+// port given "", or left out, is open (file format 9: M14, the owner's notes
+// and review of 2026-12-23).
 fn (mut s Section) ports(u Unit) !map[string]string {
 	mut out := map[string]string{}
 	s.bind(mut out, 'in', u.inlet_ports())!
@@ -412,29 +701,76 @@ fn (mut s Section) ports(u Unit) !map[string]string {
 	return out
 }
 
+// open_port refuses an open port in a file before format 9.
+fn (s Section) open_port(key string, port string) ! {
+	if s.context.format < 9 {
+		return s.fail(key, 'port ${port} is open, which needs format 9 (M14): name its stream',
+			[])
+	}
+}
+
 fn (mut s Section) bind(mut out map[string]string, key string, ports []string) ! {
-	if s.has(key) {
+	if s.has(key) && !(ports.len > 1 && !s.lacks.off && s.all_open(key)) {
 		streams := s.strings(key)!
+		s.mark(key, .stream)
 		if streams.len != ports.len {
 			return s.fail(key, 'it needs ${ports.len} streams, for ${ports.join(', ')}, not ${streams.len}',
 				[])
 		}
 		for i, port in ports {
+			if streams[i] == '' {
+				s.open_port(key, port)!
+			}
 			out[port] = streams[i]
 		}
 		return
 	}
+	// A side's list left "" is each of its ports open, unless its own key
+	// gives it a stream.
+	s.used << key
 	for port in ports {
-		if !s.has(port) {
-			return s.fail('', '${key} is missing', [])
+		if !s.has(port) && !s.lacks.off {
+			// Open, and a key a misspelt one may be suggested (finish).
+			s.used << port
+			out[port] = ''
+			continue
 		}
-		out[port] = s.text(port)!
+		if !s.has(port) {
+			// Name the port, not only the key, when they differ (M14 step 2: a
+			// column's feed port left out said `in is missing`).
+			why := if port == key {
+				'${key} is missing'
+			} else {
+				'${port} is missing: give it a stream, or ${key} = [...] for ${ports.join(', ')}'
+			}
+			return s.fail('', why, [])
+		}
+		out[port] = s.stream(port)!
 	}
+}
+
+// stream is the stream a key named for a port gives it, '' for one left
+// open: never a stand-in, which would be a stream of some other's name.
+fn (mut s Section) stream(port string) !string {
+	if v := s.table[port] {
+		if left_open(v) {
+			s.used << port
+			s.mark(port, .stream)
+			s.open_port(port, port)!
+			return ''
+		}
+	}
+	name := s.text(port)!
+	s.mark(port, .stream)
+	return name
 }
 
 // finish refuses a key nothing read (D9). A misspelt key is suggested the keys
 // that were read.
 pub fn (s Section) finish() ! {
+	if s.probe.on {
+		return
+	}
 	for key, _ in s.table {
 		if key !in s.used {
 			return s.fail(key, 'no key ${key} here', quantity.closest(key, s.used))

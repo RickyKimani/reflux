@@ -114,6 +114,13 @@ pub fn (db Database) count() int {
 	return db.entries.len
 }
 
+// path_of is a compound's component file, by its CAS number (M14 step 8:
+// the Components editor says where a compound's values come from).
+pub fn (db Database) path_of(cas string) ?string {
+	e := db.entries[cas] or { return none }
+	return e.path
+}
+
 // list returns every compound's index entry, sorted by CAS number.
 pub fn (db Database) list() []IndexEntry {
 	mut out := []IndexEntry{}

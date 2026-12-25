@@ -1,0 +1,286 @@
+# reference, not solved
+basis | Basis |  | - | complete |  | null
+  basis.components | Components |  | 5 | complete |  | {"doc":"components"}
+  basis.models | Models | Peng–Robinson | 1 | complete |  | {"doc":"models"}
+    model.model | model |  | - | complete |  | {"line":7}
+  basis.reactions | Reactions |  | 0 | complete |  | {"doc":"reactions"}
+  basis.units | Units of measure | SI | - | complete |  | {"doc":"units"}
+flowsheet | Flowsheet |  | - | unsolved |  | null
+  flowsheet.diagram | Diagram |  | - | complete |  | {"doc":"diagram"}
+  flowsheet.feeds | Feeds |  | 1 | unsolved |  | {"line":13}
+    feed.feed | feed |  | - | unsolved |  | {"line":13}
+  flowsheet.units | Units |  | 7 | unsolved |  | {"line":19}
+    unit.mixer | mixer | mixer | - | unsolved | Not solved yet | {"line":19}
+    unit.cooler | cooler | heater | - | unsolved | Not solved yet | {"line":24}
+    unit.drum | drum | flash_drum | - | unsolved | Not solved yet | {"line":30}
+    unit.split | split | splitter | - | unsolved | Not solved yet | {"line":37}
+    unit.pump | pump | pump | - | unsolved | Not solved yet | {"line":43}
+    unit.valve | valve | valve | - | unsolved | Not solved yet | {"line":50}
+    unit.second | second | flash_drum | - | unsolved | Not solved yet | {"line":56}
+  flowsheet.streams | Streams |  | 0 | complete |  | null
+  flowsheet.specs | Specifications |  | 0 | complete |  | null
+analysis | Analysis |  | - | complete |  | null
+  analysis.studies | Studies |  | 0 | complete |  | null
+  analysis.optimisations | Optimisations |  | 0 | complete |  | null
+  analysis.fits | Fits |  | 0 | complete |  | null
+  analysis.plots | Plots |  | 0 | complete |  | null
+
+# reference, solved
+basis | Basis |  | - | complete |  | null
+  basis.components | Components |  | 5 | complete |  | {"doc":"components"}
+  basis.models | Models | Peng–Robinson | 1 | complete |  | {"doc":"models"}
+    model.model | model |  | - | complete |  | {"line":7}
+  basis.reactions | Reactions |  | 0 | complete |  | {"doc":"reactions"}
+  basis.units | Units of measure | SI | - | complete |  | {"doc":"units"}
+flowsheet | Flowsheet |  | - | solved |  | null
+  flowsheet.diagram | Diagram |  | - | complete |  | {"doc":"diagram"}
+  flowsheet.feeds | Feeds |  | 1 | solved |  | {"line":13}
+    feed.feed | feed |  | - | solved |  | {"line":13}
+  flowsheet.units | Units |  | 7 | solved |  | {"line":19}
+    unit.mixer | mixer | mixer | - | solved |  | {"line":19}
+    unit.cooler | cooler | heater | - | solved |  | {"line":24}
+    unit.drum | drum | flash_drum | - | solved |  | {"line":30}
+    unit.split | split | splitter | - | solved |  | {"line":37}
+    unit.pump | pump | pump | - | solved |  | {"line":43}
+    unit.valve | valve | valve | - | solved |  | {"line":50}
+    unit.second | second | flash_drum | - | solved |  | {"line":56}
+  flowsheet.streams | Streams |  | 3 | solved |  | null
+    stream.feed | feed |  | - | solved |  | null
+    stream.mixed | mixed |  | - | solved |  | null
+    stream.cold | cold |  | - | solved |  | null
+  flowsheet.specs | Specifications |  | 0 | complete |  | null
+analysis | Analysis |  | - | complete |  | null
+  analysis.studies | Studies |  | 0 | complete |  | null
+  analysis.optimisations | Optimisations |  | 0 | complete |  | null
+  analysis.fits | Fits |  | 0 | complete |  | null
+  analysis.plots | Plots |  | 0 | complete |  | null
+
+# reference, failed at second, drum warned
+basis | Basis |  | - | complete |  | null
+  basis.components | Components |  | 5 | complete |  | {"doc":"components"}
+  basis.models | Models | Peng–Robinson | 1 | complete |  | {"doc":"models"}
+    model.model | model |  | - | complete |  | {"line":7}
+  basis.reactions | Reactions |  | 0 | complete |  | {"doc":"reactions"}
+  basis.units | Units of measure | SI | - | complete |  | {"doc":"units"}
+flowsheet | Flowsheet |  | - | failed |  | null
+  flowsheet.diagram | Diagram |  | - | complete |  | {"doc":"diagram"}
+  flowsheet.feeds | Feeds |  | 1 | unsolved |  | {"line":13}
+    feed.feed | feed |  | - | unsolved |  | {"line":13}
+  flowsheet.units | Units |  | 7 | failed |  | {"line":19}
+    unit.mixer | mixer | mixer | - | unsolved | The solve failed at second | {"line":19}
+    unit.cooler | cooler | heater | - | unsolved | The solve failed at second | {"line":24}
+    unit.drum | drum | flash_drum | - | warning | two liquids / cold | {"line":30}
+    unit.split | split | splitter | - | unsolved | The solve failed at second | {"line":37}
+    unit.pump | pump | pump | - | unsolved | The solve failed at second | {"line":43}
+    unit.valve | valve | valve | - | unsolved | The solve failed at second | {"line":50}
+    unit.second | second | flash_drum | - | failed | no split | {"line":56}
+  flowsheet.streams | Streams |  | 3 | unsolved |  | null
+    stream.feed | feed |  | - | unsolved |  | null
+    stream.mixed | mixed |  | - | unsolved |  | null
+    stream.cold | cold |  | - | unsolved |  | null
+  flowsheet.specs | Specifications |  | 0 | complete |  | null
+analysis | Analysis |  | - | complete |  | null
+  analysis.studies | Studies |  | 0 | complete |  | null
+  analysis.optimisations | Optimisations |  | 0 | complete |  | null
+  analysis.fits | Fits |  | 0 | complete |  | null
+  analysis.plots | Plots |  | 0 | complete |  | null
+
+# reference, solved then changed
+basis | Basis |  | - | complete |  | null
+  basis.components | Components |  | 5 | complete |  | {"doc":"components"}
+  basis.models | Models | Peng–Robinson | 1 | complete |  | {"doc":"models"}
+    model.model | model |  | - | complete |  | {"line":7}
+  basis.reactions | Reactions |  | 0 | complete |  | {"doc":"reactions"}
+  basis.units | Units of measure | SI | - | complete |  | {"doc":"units"}
+flowsheet | Flowsheet |  | - | unsolved |  | null
+  flowsheet.diagram | Diagram |  | - | complete |  | {"doc":"diagram"}
+  flowsheet.feeds | Feeds |  | 1 | unsolved |  | {"line":13}
+    feed.feed | feed |  | - | unsolved |  | {"line":13}
+  flowsheet.units | Units |  | 7 | unsolved |  | {"line":19}
+    unit.mixer | mixer | mixer | - | unsolved | The text changed since the last solve | {"line":19}
+    unit.cooler | cooler | heater | - | unsolved | The text changed since the last solve | {"line":24}
+    unit.drum | drum | flash_drum | - | unsolved | The text changed since the last solve | {"line":30}
+    unit.split | split | splitter | - | unsolved | The text changed since the last solve | {"line":37}
+    unit.pump | pump | pump | - | unsolved | The text changed since the last solve | {"line":43}
+    unit.valve | valve | valve | - | unsolved | The text changed since the last solve | {"line":50}
+    unit.second | second | flash_drum | - | unsolved | The text changed since the last solve | {"line":56}
+  flowsheet.streams | Streams |  | 3 | unsolved |  | null
+    stream.feed | feed |  | - | unsolved |  | null
+    stream.mixed | mixed |  | - | unsolved |  | null
+    stream.cold | cold |  | - | unsolved |  | null
+  flowsheet.specs | Specifications |  | 0 | complete |  | null
+analysis | Analysis |  | - | complete |  | null
+  analysis.studies | Studies |  | 0 | complete |  | null
+  analysis.optimisations | Optimisations |  | 0 | complete |  | null
+  analysis.fits | Fits |  | 0 | complete |  | null
+  analysis.plots | Plots |  | 0 | complete |  | null
+
+# reference, a unit with no unit and a loose diagnostic
+basis | Basis |  | - | complete |  | null
+  basis.components | Components |  | 5 | complete |  | {"doc":"components"}
+  basis.models | Models | Peng–Robinson | 1 | complete |  | {"doc":"models"}
+    model.model | model |  | - | complete |  | {"line":7}
+  basis.reactions | Reactions |  | 0 | complete |  | {"doc":"reactions"}
+  basis.units | Units of measure | SI | - | complete |  | {"doc":"units"}
+flowsheet | Flowsheet |  | - | error | format 1 is old | null
+  flowsheet.diagram | Diagram |  | - | complete |  | {"doc":"diagram"}
+  flowsheet.feeds | Feeds |  | 1 | unsolved |  | {"line":13}
+    feed.feed | feed |  | - | unsolved |  | {"line":13}
+  flowsheet.units | Units |  | 7 | error |  | {"line":19}
+    unit.mixer | mixer | mixer | - | unsolved | Not solved yet | {"line":19}
+    unit.cooler | cooler | heater | - | error | no unit Q (did you mean K, R?) | {"line":24}
+    unit.drum | drum | flash_drum | - | unsolved | Not solved yet | {"line":30}
+    unit.split | split | splitter | - | unsolved | Not solved yet | {"line":37}
+    unit.pump | pump | pump | - | unsolved | Not solved yet | {"line":43}
+    unit.valve | valve | valve | - | unsolved | Not solved yet | {"line":50}
+    unit.second | second | flash_drum | - | unsolved | Not solved yet | {"line":56}
+  flowsheet.streams | Streams |  | 0 | complete |  | null
+  flowsheet.specs | Specifications |  | 0 | complete |  | null
+analysis | Analysis |  | - | complete |  | null
+  analysis.studies | Studies |  | 0 | complete |  | null
+  analysis.optimisations | Optimisations |  | 0 | complete |  | null
+  analysis.fits | Fits |  | 0 | complete |  | null
+  analysis.plots | Plots |  | 0 | complete |  | null
+
+# reformer, engineering units
+basis | Basis |  | - | complete |  | null
+  basis.components | Components |  | 5 | complete |  | {"doc":"components"}
+  basis.models | Models | Peng–Robinson | 1 | complete |  | {"doc":"models"}
+    model.model | model |  | - | complete |  | {"line":9}
+  basis.reactions | Reactions |  | 3 | complete |  | {"doc":"reactions"}
+    site.Ni | Ni |  | - | complete |  | {"line":27}
+    reaction.reforming | reforming |  | - | complete |  | {"line":36}
+    reaction.shift | shift |  | - | complete |  | {"line":46}
+    reaction.overall | overall |  | - | complete |  | {"line":56}
+  basis.units | Units of measure | SI, °C, bar | - | complete |  | {"doc":"units"}
+flowsheet | Flowsheet |  | - | unsolved |  | null
+  flowsheet.diagram | Diagram |  | - | complete |  | {"doc":"diagram"}
+  flowsheet.feeds | Feeds |  | 1 | unsolved |  | {"line":12}
+    feed.feed | feed |  | - | unsolved |  | {"line":12}
+  flowsheet.units | Units |  | 1 | unsolved |  | {"line":17}
+    unit.reformer | reformer | pfr | - | unsolved | Not solved yet | {"line":17}
+  flowsheet.streams | Streams |  | 0 | complete |  | null
+  flowsheet.specs | Specifications |  | 0 | complete |  | null
+analysis | Analysis |  | - | complete |  | null
+  analysis.studies | Studies |  | 0 | complete |  | null
+  analysis.optimisations | Optimisations |  | 0 | complete |  | null
+  analysis.fits | Fits |  | 0 | complete |  | null
+  analysis.plots | Plots |  | 0 | complete |  | null
+
+# series, field units
+basis | Basis |  | - | complete |  | null
+  basis.components | Components |  | 3 | complete |  | {"doc":"components"}
+  basis.models | Models |  | 1 | complete |  | {"doc":"models"}
+    model.model | model |  | - | complete |  | {"line":12}
+  basis.reactions | Reactions |  | 2 | complete |  | {"doc":"reactions"}
+    reaction.first | first |  | - | complete |  | {"line":21}
+    reaction.second | second |  | - | complete |  | {"line":29}
+  basis.units | Units of measure | Field | - | complete |  | {"doc":"units"}
+flowsheet | Flowsheet |  | - | unsolved |  | null
+  flowsheet.diagram | Diagram |  | - | complete |  | {"doc":"diagram"}
+  flowsheet.feeds | Feeds |  | 1 | unsolved |  | {"line":15}
+    feed.f | f |  | - | unsolved |  | {"line":15}
+  flowsheet.units | Units |  | 1 | unsolved |  | {"line":37}
+    unit.tube | tube | pfr | - | unsolved | Not solved yet | {"line":37}
+  flowsheet.streams | Streams |  | 0 | complete |  | null
+  flowsheet.specs | Specifications |  | 0 | complete |  | null
+analysis | Analysis |  | - | complete |  | null
+  analysis.studies | Studies |  | 0 | complete |  | null
+  analysis.optimisations | Optimisations |  | 2 | complete |  | {"run":"optimize","name":"best","line":44}
+    optimize.best | best |  | - | complete |  | {"run":"optimize","name":"best","line":44}
+    optimize.impossible | impossible |  | - | complete |  | {"run":"optimize","name":"impossible","line":53}
+  analysis.fits | Fits |  | 0 | complete |  | null
+  analysis.plots | Plots |  | 0 | complete |  | null
+
+# methanol study, an unknown unit set
+basis | Basis |  | - | complete |  | null
+  basis.components | Components |  | 3 | complete |  | {"doc":"components"}
+  basis.models | Models |  | 1 | complete |  | {"doc":"models"}
+    model.model | model |  | - | complete |  | {"line":11}
+  basis.reactions | Reactions |  | 1 | complete |  | {"doc":"reactions"}
+    reaction.synthesis | synthesis |  | - | complete |  | {"line":26}
+  basis.units | Units of measure | imperial | - | complete |  | {"doc":"units"}
+flowsheet | Flowsheet |  | - | unsolved |  | null
+  flowsheet.diagram | Diagram |  | - | complete |  | {"doc":"diagram"}
+  flowsheet.feeds | Feeds |  | 1 | unsolved |  | {"line":14}
+    feed.syngas | syngas |  | - | unsolved |  | {"line":14}
+  flowsheet.units | Units |  | 1 | unsolved |  | {"line":20}
+    unit.reactor | reactor | conversion_reactor | - | unsolved | Not solved yet | {"line":20}
+  flowsheet.streams | Streams |  | 0 | complete |  | null
+  flowsheet.specs | Specifications |  | 0 | complete |  | null
+analysis | Analysis |  | - | complete |  | null
+  analysis.studies | Studies |  | 1 | complete |  | {"run":"study","name":"temperature","line":29}
+    study.temperature | temperature |  | - | complete |  | {"run":"study","name":"temperature","line":29}
+  analysis.optimisations | Optimisations |  | 0 | complete |  | null
+  analysis.fits | Fits |  | 0 | complete |  | null
+  analysis.plots | Plots |  | 0 | complete |  | null
+
+# every kind of table, failed with no unit named
+basis | Basis |  | - | error |  | null
+  basis.components | Components |  | 2 | error | alias is old / no compound b | {"doc":"components"}
+  basis.models | Models | NRTL | 1 | complete |  | {"doc":"models"}
+    model.model | model |  | - | complete |  | {"line":1}
+    transport.transport | transport |  | - | complete |  | {"line":3}
+  basis.reactions | Reactions |  | 0 | error |  | {"doc":"reactions"}
+    definitions.definitions | definitions |  | - | error | no unit s | {"line":8}
+  basis.units | Units of measure | SI | - | complete |  | {"doc":"units"}
+flowsheet | Flowsheet |  | - | error | format 9 is new / a header unclosed | null
+  flowsheet.diagram | Diagram |  | - | complete |  | {"doc":"diagram"}
+  flowsheet.feeds | Feeds |  | 2 | unsolved |  | {"line":10}
+    estimate.estimate | estimate |  | - | unsolved |  | {"line":10}
+    estimate.estimate@12 | estimate |  | - | unsolved |  | {"line":12}
+  flowsheet.units | Units |  | 1 | unsolved |  | {"line":14}
+    unit.mix | mix |  | - | unsolved | The solve failed | {"line":14}
+  flowsheet.streams | Streams |  | 0 | complete |  | null
+  flowsheet.specs | Specifications |  | 1 | complete |  | {"line":16}
+    spec.purity | purity |  | - | complete |  | {"line":16}
+analysis | Analysis |  | - | complete |  | null
+  analysis.studies | Studies |  | 0 | complete |  | null
+  analysis.optimisations | Optimisations |  | 0 | complete |  | null
+  analysis.fits | Fits |  | 1 | complete |  | {"run":"fit","name":"k","line":18}
+    fit.k | k |  | - | complete |  | {"run":"fit","name":"k","line":18}
+  analysis.plots | Plots |  | 0 | complete |  | null
+
+# an empty text
+basis | Basis |  | - | complete |  | null
+  basis.components | Components |  | 0 | complete |  | {"doc":"components"}
+  basis.models | Models |  | 0 | complete |  | {"doc":"models"}
+  basis.reactions | Reactions |  | 0 | complete |  | {"doc":"reactions"}
+  basis.units | Units of measure | SI | - | complete |  | {"doc":"units"}
+flowsheet | Flowsheet |  | - | complete |  | null
+  flowsheet.diagram | Diagram |  | - | complete |  | {"doc":"diagram"}
+  flowsheet.feeds | Feeds |  | 0 | complete |  | null
+  flowsheet.units | Units |  | 0 | complete |  | null
+  flowsheet.streams | Streams |  | 0 | complete |  | null
+  flowsheet.specs | Specifications |  | 0 | complete |  | null
+analysis | Analysis |  | - | complete |  | null
+  analysis.studies | Studies |  | 0 | complete |  | null
+  analysis.optimisations | Optimisations |  | 0 | complete |  | null
+  analysis.fits | Fits |  | 0 | complete |  | null
+  analysis.plots | Plots |  | 0 | complete |  | null
+
+# every kind of table, failed with no error
+basis | Basis |  | - | complete |  | null
+  basis.components | Components |  | 2 | complete |  | {"doc":"components"}
+  basis.models | Models | NRTL | 1 | complete |  | {"doc":"models"}
+    model.model | model |  | - | complete |  | {"line":1}
+    transport.transport | transport |  | - | complete |  | {"line":3}
+  basis.reactions | Reactions |  | 0 | complete |  | {"doc":"reactions"}
+    definitions.definitions | definitions |  | - | complete |  | {"line":8}
+  basis.units | Units of measure | SI | - | complete |  | {"doc":"units"}
+flowsheet | Flowsheet |  | - | unsolved |  | null
+  flowsheet.diagram | Diagram |  | - | complete |  | {"doc":"diagram"}
+  flowsheet.feeds | Feeds |  | 2 | unsolved |  | {"line":10}
+    estimate.estimate | estimate |  | - | unsolved |  | {"line":10}
+    estimate.estimate@12 | estimate |  | - | unsolved |  | {"line":12}
+  flowsheet.units | Units |  | 1 | unsolved |  | {"line":14}
+    unit.mix | mix |  | - | unsolved | The solve failed | {"line":14}
+  flowsheet.streams | Streams |  | 0 | complete |  | null
+  flowsheet.specs | Specifications |  | 1 | complete |  | {"line":16}
+    spec.purity | purity |  | - | complete |  | {"line":16}
+analysis | Analysis |  | - | complete |  | null
+  analysis.studies | Studies |  | 0 | complete |  | null
+  analysis.optimisations | Optimisations |  | 0 | complete |  | null
+  analysis.fits | Fits |  | 1 | complete |  | {"run":"fit","name":"k","line":18}
+    fit.k | k |  | - | complete |  | {"run":"fit","name":"k","line":18}
+  analysis.plots | Plots |  | 0 | complete |  | null

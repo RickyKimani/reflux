@@ -37,7 +37,428 @@ From 0.2.0 on:
    the entry, and the full check passes. Then it prints the tag command.
 3. Tag on `main`, and push the tag.
 
-## [0.7.0]
+## [0.11.0] — 2026-12-24
+
+The application: the roadmap's M14. A window over reflux for Windows and
+Linux, with a flowsheet's diagram and its text side by side, editors for
+its components, models, reactions and units of measure, solving with its
+stream table, convergence and messages, the results of its studies,
+optimisations and fits, and plots of profiles, envelopes and binary
+diagrams ([ui.md](docs/ui.md)). It talks to `reflux serve`, a new command
+any editor or program can use: JSON-RPC over stdio with the Language Server
+Protocol's editor methods ([service.md](docs/service.md)). The file is the
+model: every change made in the window is an edit of its text, which reflux
+computes and which keeps every other byte, so a file stays what `reflux
+solve` reads. The window comes as an installer for Windows (NSIS, for one
+user) and a `.deb` and an AppImage for Linux, each with reflux and its
+data; the command line and the Python package are, as before, built from
+the source tree. ABI 2 is unchanged, and no golden report's numbers
+moved.
+
+### Added
+
+- **The application** (`ui/`): Tauri 2, Svelte 5 and Monaco; the model
+  tree with each row's state, the diagram (ISO 10628's symbols, a palette
+  of every unit type and the feed, a form beside each at a click for its
+  connections and settings, a menu by the right button, moving,
+  connecting, flipping, renaming and deleting, align and
+  distribute, an automatic layout), a unit's heat, work and streams beside
+  it once solved, the text with reflux's own colours,
+  problems as typed, hover, completion and definitions, the Simulation
+  tab's basis editors, Solve, Stop and Auto-solve, the stream table with
+  Copy and Export CSV…, studies', optimisations' and fits' documents,
+  plots exported as SVG, PNG and CSV, the steam table, Go to anything,
+  the whole interface's zoom (Ctrl+Plus, Ctrl+Minus) and every command on a
+  key ([ui.md](docs/ui.md)). A save puts a whole new file in the old one's
+  place once the disk has it, so neither a crash nor a power cut during it
+  loses both, and the file keeps its own Windows permissions.
+- **`reflux serve [--lsp]`** (`service/`): documents opened and changed
+  with their versions, diagnostics at their bytes, semantic tokens, hover,
+  completion, definitions, references and symbols; the basis's queries
+  (`reflux/compounds`, `/model`, `/reaction`, `/values`, `/rates`);
+  `reflux/edit`, each change to a file as text edits on what it was;
+  `reflux/flowsheet`, the drawing; every run the command line has (solve,
+  study, optimize, fit, envelope, binary, water, kinetics), each answering
+  its command's report, its tables in the session's units and its `--csv`,
+  with `reflux/progress` as it goes and `$/cancelRequest` to stop it.
+  [service.md](docs/service.md) has every method, error and operation, and
+  `ui/parity.json` each one's twin on the command line, held byte for byte.
+- **File format 9:** `[diagram]`, the diagram's layout at the file's end,
+  in the grid's cells: each unit's place and flip, each stream's bends, a
+  feed's start and a product's end ([flowsheet-format.md](docs/flowsheet-format.md)).
+  The application writes it only once something is moved; the solver reads
+  past it. Python's builder has `Flowsheet.diagram()` for it.
+- **Open ports (file format 9):** a port may be `""`, named to no stream
+  yet, as a unit dropped on the diagram away from every stream is. The file
+  loads and is checked; only a solve is refused, at the unit (`port in2 is
+  open: join it to a stream to solve`), and `Flowsheet.add_unit` takes a
+  port left out as open where it refused it before. Before format 9 an open
+  port is refused where it's written. In format 9 a flowsheet may have no
+  `[feed]` and no `[unit]` yet, as the application's new one has: it loads,
+  and a solve is refused (`a flowsheet needs a unit`); and a feed may go to
+  no inlet yet, as one the application's palette puts down before it's
+  joined (`feed spare goes to no inlet: join it to a unit to solve`).
+- **Unfinished units (file format 9):** a unit's required settings may be
+  left out or `""`, as a unit's just put on the diagram are. The file
+  loads, everything given checked as before, and only a solve is refused,
+  at the unit with the first thing it lacks (`efficiency is missing`).
+  Before format 9, and for a value that's wrong, the file is refused as it
+  was.
+- **`reflux kinetics check … --json`** and **`reflux kinetics explain …
+  --json`**: the kinetics report and the rates report, each format 1
+  ([report-format.md](docs/report-format.md)), the service's
+  `reflux/kinetics` and `reflux/rates` on the command line.
+- **Stopping a run between its steps:** a flowsheet's solve, a study, an
+  optimisation, an envelope and a binary diagram take a watcher that can
+  stop them, and give the same bits watched or not. A stopped run's
+  failure is `"cancelled"`, in the service's answer only: the command
+  line never writes one, so the report stays format 8.
+
+### Changed
+
+- **The golden flowsheets' reports** were written again, all nineteen
+  (`reference.json`, `every_unit.json`, `no_recycle.json`,
+  `interlocking.json`, `saturated_loop.json`, `decanter.json`,
+  `rankine.json`, `rankine_if97.json`, `lkp_gas.json`,
+  `cpa_decanter.json`, `mhv2_nrtl.json`, `psrk_absorber.json`,
+  `reactors/reformer.json`, `reactors/methanol.json`,
+  `reactors/cat1.json`, `columns/depropanizer.json`,
+  `columns/two_columns.json`, `columns/butanol.json`,
+  `columns/methanol_column.json`): only reflux's version moved, to 0.11.0.
+- **`--trace` prints each pass as it's made,** before the table, so a long
+  solve shows its progress; a block whose tears and specs are solved
+  together (Broyden) is one table, a column each, where it was two.
+
+### Fixed
+
+- `kinetics explain`'s LaTeX braces a superscripted base.
+
+## [0.10.0] — 2026-12-15
+
+Advanced thermodynamics: the roadmap's M12. Equations of state beyond the
+cubics, Lee–Kesler–Plöcker, CPA and PC-SAFT with Wertheim's association,
+and the EoS/Gᴱ mixing rules, Huron–Vidal, MHV1, MHV2, Wong–Sandler and
+PSRK, each behind the same flash as the cubics, in a file, from the command
+line, C and Python. And the diagrams that show what any model predicts: a
+mixture's phase envelope through its critical point, its critical points by
+Heidemann and Khalil, a pure compound's saturation line to its critical
+point, and a binary's P–x–y or T–x–y with its azeotropes, each traced by
+arc-length continuation. ABI 2 is unchanged. Like 0.9.0, it's a source
+release (`v -prod -cc gcc -o reflux .`), and the package installs from the
+source tree.
+
+### Added
+
+- **Lee–Kesler–Plöcker** (`eos/lkp.v`): Lee and Kesler's (T, P) form, two
+  fluids' Z interpolated in ω at the mixture's reduced state, Plöcker's
+  pseudo-critical rules and kᵢⱼ (142 pairs); a phase model like IF97, so
+  the TV and UV flashes refuse it with why. Lee and Kesler's printed tables
+  check it.
+- **Association, CPA and PC-SAFT** (`eos/`): Wertheim's first-order theory
+  in Michelsen and Hendriks' form, schemes 1A to 4C, CR-1 and ECR, and
+  solvation, every derivative exact (hyper-dual numbers); CPA as
+  Kontogeorgis et al.'s (35 compounds, 18 of them associating); PC-SAFT as
+  Gross and Sadowski's, on their parameters where they have a compound and
+  on Esper et al.'s (2023) for 266 more without a dipole: 356 compounds, the
+  143 dipolar ones refused with why. Each has no state below a floor in T
+  (0.15 Tc for CPA, 0.35 Tc for PC-SAFT), where a fluid answer would be the
+  solid's.
+- **EoS/Gᴱ mixing rules** (`mixing/`): a cubic with Huron–Vidal's, MHV1's,
+  MHV2's or Wong–Sandler's rule over any of M6's liquid models, and PSRK
+  (SRK, Mathias–Copeman α, MHV1 and UNIFAC on PSRK's table, 580 compounds,
+  gases among its groups). Wong–Sandler's covolume depends on T, which the
+  volume solvers, the phase label and the TV flash now ask first
+  (`thermo.CovolumeAt`).
+- **The parameter files** (`data/parameters/`): `pcsaft.toml`, `cpa.toml`,
+  `lkp.toml` and `psrk.toml`, each value's source beside it, written by
+  `tools/gen_m12_parameters.py` from FeOS's, Clapeyron's and thermo's
+  tables (Apache-2.0 and MIT, their licences and the inputs' SHA-256s in
+  `NOTICE.md`), checked against the papers; data-quality.md's coverage and
+  second-copy sections.
+- **Envelopes, critical points and binary diagrams** (`envelope/`):
+  Michelsen's envelope through the critical point, its cricondenbar and
+  cricondentherm, each point marked where a stability test finds a phase
+  other than its two; critical points by Heidemann and Khalil, every one a
+  composition has, each marked stable or not; saturation lines to a
+  model's own critical point; P–x–y
+  and T–x–y with their azeotropes, splits and critical ends. All traced by
+  `numeric.continuation` (Michelsen's local parametrisation, a Hermite
+  predictor, events located inside a step).
+- **File format 8:** `equation = "LKP"`, `"CPA"`, `"PC-SAFT"` or `"PSRK"`,
+  CPA's `rule`, `[[model.eos_pairs]]` (a kᵢⱼ, or a cross ε and β, as an
+  expression in T), and a cubic's `mixing` (`"HV"`, `"MHV1"`, `"MHV2"`,
+  `"WS"`) with format 4's `liquid` and `[[model.pairs]]`. Formats 1 to 7
+  read as before.
+- **Report format 8:** `model.eos`, each compound's parameters and their
+  source, each pair's, the mixing rule and CPA's rule, and the notes.
+- **`reflux envelope FILE [--stream NAME] [--json OUT]`** and **`reflux
+  envelope FILE --binary A B --at "1 atm"`**: a stream's envelope on the
+  file's model with its critical points, and a binary's diagram with its
+  azeotropes, as text or JSON.
+- **The C API,** within ABI 2: `REFLUX_LKP`, `REFLUX_CPA`, `REFLUX_PCSAFT`
+  and `REFLUX_PSRK` through `reflux_fluid_new`; `reflux_fluid_ge_cubic`, a
+  cubic with a mixing rule over a liquid model; `reflux_envelope`,
+  `reflux_critical_points` and `reflux_binary_diagram`, each its JSON.
+- **Python:** `db.fluid("LKP" | "CPA" | "PC-SAFT" | "PSRK", names)`, a
+  cubic's `mixing=` and `liquid=`, and `Fluid.envelope`,
+  `Fluid.critical_points` and `Fluid.binary_diagram` as read-only arrays;
+  the exit script `python/examples/envelopes.py` and `docs/python.md`'s
+  chapter.
+- **Four golden flowsheets:** `lkp_gas.json` (a rich gas chilled and its
+  condensate flashed, on LKP), `cpa_decanter.json` (water, methanol and
+  n-hexane split on CPA), `mhv2_nrtl.json` (acetone, methanol and water on
+  SRK with MHV2 and NRTL) and `psrk_absorber.json` (methane and CO₂ washed
+  with methanol, on PSRK).
+- **References** (docs/m12-plan.md, step 16): measured data from ThermoML
+  and five papers (VLE, LLE, mutual solubilities, Psat and densities,
+  critical points, natural-gas envelopes, azeotropes), every model's
+  deviation held as a number that can't grow; DWSIM's LKP, PC-SAFT and
+  envelopes by state, each difference explained; ThermoC's binary critical
+  curves, every point reflux's within ThermoC's printed rounding.
+- **Speed** (docs/benchmarks.md): each model's PT flash is faster than
+  DWSIM's same package (PR 1.6 times, LKP 5.9, PC-SAFT 140), and its
+  envelope 110 to 490 times; FeOS's PC-SAFT flash is 6.9 times reflux's.
+- **`tools/affected.vsh`** runs what a change since a base can reach: its
+  tests and their dependents by the imports, fmt and vet, the build and the
+  smoke runs.
+
+### Changed
+
+- **The golden flowsheets' reports** were written again, all fifteen
+  (`reference.json`, `every_unit.json`, `no_recycle.json`,
+  `interlocking.json`, `saturated_loop.json`, `decanter.json`,
+  `rankine.json`, `rankine_if97.json`, `reactors/reformer.json`,
+  `reactors/methanol.json`, `reactors/cat1.json`,
+  `columns/depropanizer.json`, `columns/two_columns.json`,
+  `columns/butanol.json` and `columns/methanol_column.json`), in report
+  format 8 and for this version: only the format and the version moved.
+- **`reflux_psat` answers more:** any model's compound alone, CPA's,
+  PC-SAFT's and a mixing rule's among them, and, where successive
+  substitution fails (near Tc, n-butane at 10 K), by Newton from the
+  model's critical point. Every answer it gave before is unchanged.
+- **`tools/check.vsh`** checks the tree's own top-level paths, never a
+  worktree's under `.claude/`; `--list` prints them.
+
+### Fixed
+
+- **Water–1-butanol's PH flash at 1 atm** inside its three-phase band
+  (M6's, carried by M10b): two compounds in three phases at fixed P meet
+  at one T, where H jumps, and the search refused it; it now solves for
+  that T and the three phases, the fractions from the balances.
+- **A trial phase with no state** in the stability test refused the whole
+  test; it's now absent, a proof of instability kept.
+- **PH and PS starting below a model's floor** in T move up to a T with a
+  state, and UV's start and its TV flash answer where V(P) is steep.
+  With the trial's fix, ChemSep's example of Seader's 15-30 (extractive
+  distillation with phenol), refused since M7, now solves: on K values
+  alone to ChemSep's answer, on its own settings 0.14 K from it.
+- **A stability test with no state for its extrapolated trial** failed
+  with an empty error, which panicked when read (V 0.5.2's `x = f() or {
+  none }`), so Python exited with no traceback.
+
+## [0.9.0] — 2026-12-08
+
+Flowsheets from Python: the roadmap's M10b. A flowsheet file, or one built
+from Python objects with the file's own keys, is read, solved, changed by
+key and solved again warm, and its studies, optimisations and fits run
+inside the library on its workers, each result the command line's report
+bit for bit, the streams as NumPy arrays. A unit can be a Python class,
+DWSIM's Python Script block made a unit like any other: its balances
+checked, its exceptions its failure with their traceback, never a crash.
+And the C API's first break, ABI 2: activity-model fluids and IF97 water
+from Python, and a flash's second liquid in a place of its own. Like
+0.8.0, it's a source release (`v -prod -cc gcc -o reflux .`), and the
+package installs from the source tree.
+
+### Added
+
+- **Flowsheets from Python** (`python/reflux/flowsheet.py`,
+  `results.py`): `reflux.read(path)` and `reflux.read_text(text)`;
+  `reflux.Flowsheet(components, model)`, built with a method for each of
+  the file's tables (`feed`, `add`, `spec`, `study`, `optimize`, `fit`,
+  `reaction`, …), each keyword the file's key, each quantity a string with
+  its unit, `to_toml()` its text; `solve(warm=True)`, from the last two
+  solutions as a study's next point starts, or cold, the command line's
+  bits; `inputs()`, `get()` and `set()` by key; `run_study()`, `sweep()`
+  (a study defined in the script), `run_optimize()`, `run_fit()` and
+  `reflux.fit(path)`. A `Solution`'s streams are arrays (T, P, F, H, S, V,
+  flows and fractions by compound, each phase's values) and
+  `to_dataframe()` a pandas table where pandas is installed; a study's
+  points are arrays with each point's status and reason. A failure raises
+  `LoadError` or `SolveError` carrying the command line's failure report.
+  `solve(report=False)` gives the streams alone, the report's own numbers
+  without the report made, for a loop of solves over a flowsheet whose
+  report is large (a PFR's carries its profile).
+- **Units written in Python** (`python/reflux/units.py`): a file's
+  `type = "python"` unit names a `reflux.Unit` subclass registered with the
+  flowsheet; its `calculate` is given each `Inlet` (flows, T, P, H, S, V,
+  each phase) and its file's `parameters` in SI, and returns an `Outlet`
+  for each port (flows, and T and P, or P and H) or an `Outcome` with its
+  duty and warnings. reflux flashes each outlet, on its inlet's composition
+  where the flows are the inlet's, and checks the unit's balances; a duty
+  left out is the energy balance's. NumPy and SciPy work inside it, and a
+  study over it runs on workers, one call at a time.
+- **File format 7:** the `python` unit. Formats 1 to 6 read as before. The
+  command line refuses a file with a Python unit, saying it needs the
+  package.
+- **Report format 7:** the failure `"unit_failed"`, a unit written in
+  Python that raised, broke a balance or gave an outlet that isn't finite.
+- **The C API's flowsheets:** `reflux_flowsheet_load` (a file's text, with
+  the command line's unit types and a callback for Python units,
+  `reflux_unit_fn`), `_solve` (cold or warm), `_report`, `_text`,
+  `_inputs`, `_set`, `_study`, `_optimize`, and `reflux_fit`; each result
+  the command line's report as JSON. `_layout` and `_streams` give the
+  stream table without the report: its compounds and streams as JSON, then
+  a row of doubles a stream (`REFLUX_STREAM_VALUES`,
+  `REFLUX_STREAM_PHASE_VALUES`). `REFLUX_FLOWSHEET_ERROR` (−6) carries
+  the failure's report; a flowsheet is used by one thread at a time,
+  another's call `REFLUX_BUSY` (−7).
+- **γ–φ fluids and IF97 water from C and Python:**
+  `reflux_fluid_gamma_phi` (NRTL, UNIQUAC, Wilson and the three UNIFACs,
+  with an ideal-gas or cubic vapour, Poynting, Henry's-law solutes, a
+  bank's missing pairs refused or ideal, pairs given as expressions) and
+  `REFLUX_IF97`; in Python, `db.fluid("NRTL", ...)` and the others,
+  `db.fluid("IF97", ["water"])`.
+- **Golden flowsheets' reports from Python and the command line,** held
+  byte for byte against each other in the Python tests: `tools/python.vsh
+  test` builds the command line with the library's compiler and flags.
+- **The exit script,** `python/examples/reference_flowsheet.py`,
+  notebook-style: M4's reference flowsheet built in Python, solved, its
+  cooler swept and plotted, its numbers the command line's; and
+  `docs/python.md`'s chapter on flowsheets, every example run in CI.
+- **Speed** (docs/benchmarks.md): M4's reference flowsheet solves in
+  28.5 ms from Python, against 20.3 ms in a V program and 131 ms by the
+  command line, a process each; a Python loop of warm solves over a
+  50-point study takes 1.07 times the study run from Python. Over the
+  reformer's PFR it takes 1.75 times with each solve's report, and 1.04
+  with `solve(report=False)`.
+
+### Changed
+
+- **ABI 2** (`REFLUX_ABI_VERSION` 2; the package refuses a library of ABI
+  1, saying which): a flash's phases have three places, liquid (0), vapour
+  (1) and liquid2 (2), the denser of two liquids by mass, and `n_phases`
+  goes up to 3; `REFLUX_POINT_MORE_PHASES` is now only a fourth phase or a
+  third liquid. M10a's 125 refused points of its natural gas's map, two
+  liquids near its critical point, are answered. Every other function keeps
+  its arguments and its numbers.
+- **The golden flowsheets' reports** were written again, all fifteen
+  (`reference.json`, `every_unit.json`, `no_recycle.json`,
+  `interlocking.json`, `saturated_loop.json`, `decanter.json`,
+  `rankine.json`, `rankine_if97.json`, `reactors/reformer.json`,
+  `reactors/methanol.json`, `reactors/cat1.json`,
+  `columns/depropanizer.json`, `columns/two_columns.json`,
+  `columns/butanol.json` and `columns/methanol_column.json`), in report
+  format 7 and for this version: only the format and the version moved.
+- **Every stream has a finite H, S and V** before a unit's balances are
+  taken, and a feed or outlet without them is refused, saying which.
+- **A file's parameter or measure must be finite:** `nan`, `inf` and a
+  quantity such as `"(1/0) [kW/K]"` are refused at their key.
+
+### Fixed
+
+- **`Loaded.write()`** wrote M4's tables alone, so a file's reactions,
+  sites, definitions, specs, studies and optimisations were left out of
+  what it wrote, since format 2; it now writes every table the reader
+  takes.
+- **A feed with an infinite H** passed the balance checks, its balance NaN.
+- **A key of digits and a dash with no `=` after it** (`1-b`, as in a file
+  cut off after `1-butanol`) hung V 0.5.2's TOML parser for ever; it's
+  refused at its line first.
+- **About 140 bytes leaked a load** through closures (the tear search's
+  sort, a reactor maker's filter, the column's start, the activity banks),
+  which V never frees: each is a plain function now, with the same bits.
+
+## [0.8.0] — 2026-12-01
+
+Columns: the roadmap's M7. A distillation column, absorber or stripper is
+now a unit of a flowsheet, solved stage by stage on any of reflux's phase
+models by Russell's inside-out method and then Naphtali and Sandholm's, its
+specs equations over the column's names, every answer checked from scratch;
+a shortcut column designs one by Fenske, Underwood, Gilliland and
+Kirkbride. A flowsheet may give each unit its own model, and gains a heat
+exchanger. 1,200 seeded columns, ChemSep LITE 8.50 on its own examples and
+on reflux's models, the textbooks' printed columns and DWSIM 9 are each
+compared state by state, every difference put down to a cause or held as a
+number that can't grow. Like 0.7.0, it's a source release
+(`v -prod -cc gcc -o reflux .`).
+
+### Added
+
+- **The `columns` module:** the shortcut column (Fenske, Underwood's
+  distributing non-keys, Gilliland by Molokanov's fit, Kirkbride) and the
+  equilibrium-stage column: the MESH equations in Naphtali and Sandholm's
+  variables with their exact Jacobian, block tridiagonal and bordered by
+  the duties and ratios; Russell's inside-out method, then
+  Naphtali–Sandholm; each answer checked from scratch (balances, ln f,
+  specs, each liquid's stability). Absorbers, strippers, reboiled
+  absorbers, refluxed strippers, total, partial and mixed condensers,
+  subcooled reflux, side draws (free ones too) and heaters.
+- **Specs as equations** over a column's names: `reflux_ratio`,
+  `boilup_ratio`, the duties, each product's `F`, `T`, `n[…]` and `x[…]`,
+  `feeds.F` and `feeds.n[…]`, a stage's `T`, with units, as many as its
+  degrees of freedom; refused at their line when they don't bind.
+- **The solver's fallbacks:** Naphtali–Sandholm from the start where
+  inside-out fails; continuation in the stages, a shorter column solved and
+  its answer stretched back through its pinches; and all of it again from a
+  second start, T linear between the products' ends, where everything from
+  the first fails.
+- **File format 6:** the `column` and `shortcut_column` units; models per
+  unit, `[model.NAME]` and a unit's `model`; the `heat_exchanger`; the
+  splitter by an outlet's flow, `flows = { recycle = "3 mol/s" }`. Formats 1
+  to 5 read as before.
+- **Report format 6:** a unit's `column` (its stages, specs and solve),
+  `shortcut` (a shortcut column's design) and `exchanger` (its duty, UA,
+  least approach and curves); the report's `models` and `crossings` (each
+  stream that enters a unit of another model, with its enthalpy's jump);
+  the failure `"column_failed"`.
+- **Golden flowsheets** with columns, in `testdata/flowsheets/golden/columns/`:
+  `depropanizer.json` (a PR column and a shortcut column),
+  `two_columns.json` (a deethanizer and a depropanizer), `butanol.json`
+  (water and 1-butanol across their heteroazeotrope, two reboiled
+  strippers, a condenser, a decanter and a recycle) and
+  `methanol_column.json` (Tutorial 2's reactor on PR, its methanol
+  distilled on NRTL); and `reactors/cat1.json`, the owner's CAT 1 (a Gibbs
+  reformer, a fuel cell and afterburner as conversion reactors, a water
+  recycle).
+- **The column sweep,** `tools/column_sweep.vsh` and
+  `docs/column-robustness.md`: 1,200 seeded columns of hydrocarbons, polar
+  mixtures and absorbers, each answer checked again, each failure
+  classified, ChemSep LITE's outcomes beside: 872 solved, 7 splits proved,
+  273 refused on the pairs that needn't have an answer, 48 unexplained.
+- **Comparisons,** each by state: ChemSep LITE 8.50 on reflux's models and
+  on 26 of its own examples (`tools/gen_m7_chemsep.py`), the textbooks'
+  printed columns (Seader, Henley and Roper; Wankat), and DWSIM 9's
+  column, absorber, shortcut column, exchanger and CAT 1
+  (`tools/gen_m7_dwsim.py`).
+- **Speed** (docs/benchmarks.md): a 20-stage depropanizer in 33.5 ms with
+  gcc `-prod`, against ChemSep's 46 ms by its own clock and DWSIM's 908 ms;
+  a 50-point study of its reflux ratio in 0.95 s, each point from its
+  neighbour, where DWSIM's loop of solves hangs at its 28th point.
+
+### Changed
+
+- **The golden flowsheets' reports** were written again, all ten
+  (`reference.json`, `every_unit.json`, `no_recycle.json`,
+  `interlocking.json`, `saturated_loop.json`, `decanter.json`,
+  `rankine.json`, `rankine_if97.json`, `reactors/reformer.json` and
+  `reactors/methanol.json`), in report format 6 and for this version: with
+  its new keys taken out (each unit's `column`, `shortcut` and `exchanger`,
+  all null, and the report's empty `models` and `crossings`), each is its
+  format-5 report number for number.
+- **A conversion reactor warns of an outlet past equilibrium** only where
+  it's past it by more than a millionth of its flow in extent: complete
+  combustion, whose Q is infinite, no longer warns (CAT 1's afterburner).
+  Tutorial 2's warning is unchanged.
+
+### Fixed
+
+- **A γ–φ fluid's PH flash of one compound** stepped from its saturation
+  temperature to a T below a correlation's range and failed (pure liquid
+  water at 330 K and 1 atm on NRTL): the fluid now says where it has no
+  state, `thermo.NoState`, and the search steps back.
+
+## [0.7.0] — 2026-12-01
 
 Transport of mixtures, and IF97 behind the flash: the roadmap's M5b. Every
 phase of every stream now reports its viscosity and thermal conductivity,

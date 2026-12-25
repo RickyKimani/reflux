@@ -1,0 +1,529 @@
+{
+  "format": 8,
+  "reflux": "0.11.0",
+  "file": "testdata/flowsheets/psrk_absorber.toml",
+  "status": "solved",
+  "error": null,
+  "components": [
+    {
+      "name": "methane",
+      "compound": "Methane",
+      "molar_mass": 0.0160425
+    },
+    {
+      "name": "carbon dioxide",
+      "compound": "Carbon dioxide",
+      "molar_mass": 0.0440095
+    },
+    {
+      "name": "methanol",
+      "compound": "Methanol",
+      "molar_mass": 0.0320419
+    }
+  ],
+  "model": {
+    "equation": "PSRK",
+    "liquid": "",
+    "vapour": "",
+    "poynting": false,
+    "solutes": [],
+    "pairs": [],
+    "notes": [],
+    "warnings": [],
+    "transport": {
+      "methods": [
+        {
+          "property": "viscosity",
+          "phase": "vapour",
+          "method": "Wilke's rule on each compound's vapour viscosity, times Lucas's (1980) high-pressure factor taken against its value at zero pressure; also a phase whose every compound is above its Tc"
+        },
+        {
+          "property": "thermal_conductivity",
+          "phase": "vapour",
+          "method": "Wassiljewa's form with Mason and Saxena's Aᵢⱼ on each compound's vapour conductivity, plus Stiel and Thodos' (1964) residual on Yorizane's pseudo-critical constants; also a phase whose every compound is above its Tc"
+        },
+        {
+          "property": "viscosity",
+          "phase": "liquid",
+          "method": "Grunberg and Nissan's rule, with each pair's G, on each compound's liquid viscosity times Lucas's (1981) compressed-liquid factor; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        },
+        {
+          "property": "thermal_conductivity",
+          "phase": "liquid",
+          "method": "Li's rule on each compound's liquid conductivity times Missenard's (1970) compressed-liquid factor, its volume by its liquid density; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        },
+        {
+          "property": "surface_tension",
+          "phase": "liquid",
+          "method": "Winterfeld, Scriven and Davis's rule on each compound's surface tension, its volume by its liquid density; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        }
+      ],
+      "pairs": [
+        {
+          "a": "methane",
+          "b": "carbon dioxide",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "methane",
+          "b": "methanol",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "carbon dioxide",
+          "b": "methanol",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        }
+      ]
+    },
+    "eos": {
+      "mixing": "",
+      "rule": "",
+      "components": [
+        {
+          "name": "methane",
+          "parameters": "Mathias–Copeman c₁ 0.49258, c₂ 0.0, c₃ 0.0",
+          "source": "the component file; PSRK's table, data/parameters/psrk.toml"
+        },
+        {
+          "name": "carbon dioxide",
+          "parameters": "Mathias–Copeman c₁ 0.8255, c₂ 0.16755, c₃ -1.7039",
+          "source": "the component file; PSRK's table, data/parameters/psrk.toml"
+        },
+        {
+          "name": "methanol",
+          "parameters": "Mathias–Copeman c₁ 1.4297, c₂ -0.66558, c₃ -0.12578",
+          "source": "the component file; PSRK's table, data/parameters/psrk.toml"
+        }
+      ],
+      "pairs": []
+    }
+  },
+  "streams": [
+    {
+      "name": "gas",
+      "from": null,
+      "to": "mixer",
+      "T": 300,
+      "P": 3000000,
+      "vapour_fraction": 1,
+      "molar_flow": 10,
+      "mass_flow": 0.244326,
+      "volume_flow": 0.007766393047063124,
+      "H": -170819.8507896105,
+      "S": 169.8354530309575,
+      "V": 0.0007766393047063125,
+      "molar_flows": [
+        7,
+        3,
+        0
+      ],
+      "mass_flows": [
+        0.11229750000000001,
+        0.1320285,
+        0
+      ],
+      "mole_fractions": [
+        0.7,
+        0.3,
+        0
+      ],
+      "mass_fractions": [
+        0.4596215711794897,
+        0.5403784288205103,
+        0
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            0.7,
+            0.3,
+            0
+          ],
+          "H": -170819.8507896105,
+          "S": 169.8354530309575,
+          "V": 0.0007766393047063125,
+          "viscosity": 0.000013691097536123785,
+          "thermal_conductivity": 0.0309388494931499,
+          "surface_tension": null,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "solvent",
+      "from": null,
+      "to": "mixer",
+      "T": 240,
+      "P": 3000000,
+      "vapour_fraction": 0,
+      "molar_flow": 20,
+      "mass_flow": 0.640838,
+      "volume_flow": 0.001018545664071615,
+      "H": -243269.51296161953,
+      "S": 110.74704487268869,
+      "V": 0.00005092728320358075,
+      "molar_flows": [
+        0,
+        0,
+        20
+      ],
+      "mass_flows": [
+        0,
+        0,
+        0.640838
+      ],
+      "mole_fractions": [
+        0,
+        0,
+        1
+      ],
+      "mass_fractions": [
+        0,
+        0,
+        1
+      ],
+      "phases": [
+        {
+          "phase": "liquid",
+          "fraction": 1,
+          "mole_fractions": [
+            0,
+            0,
+            1
+          ],
+          "H": -243269.51296161953,
+          "S": 110.74704487268869,
+          "V": 0.00005092728320358075,
+          "viscosity": 0.0014966198707112171,
+          "thermal_conductivity": 0.21898689145927686,
+          "surface_tension": 0.026712023619525863,
+          "transport_notes": [
+            "Methanol's surface_tension at 240.0 K, outside its fitted range, 273.1 K to 503.15 K"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mixed",
+      "from": "mixer",
+      "to": "drum",
+      "T": 266.1255466401952,
+      "P": 3000000,
+      "vapour_fraction": 0.26282339657379916,
+      "molar_flow": 30,
+      "mass_flow": 0.8851640000000001,
+      "volume_flow": 0.006390246797517653,
+      "H": -219119.62557094998,
+      "S": 131.39550569596497,
+      "V": 0.00021300822658392175,
+      "molar_flows": [
+        7,
+        3,
+        20
+      ],
+      "mass_flows": [
+        0.11229750000000001,
+        0.1320285,
+        0.640838
+      ],
+      "mole_fractions": [
+        0.23333333333333334,
+        0.1,
+        0.6666666666666666
+      ],
+      "mass_fractions": [
+        0.12686632081738528,
+        0.14915710534996907,
+        0.7239765738326457
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 0.26282339657379916,
+          "mole_fractions": [
+            0.8078855444793027,
+            0.19068012441694493,
+            0.001434331103752249
+          ],
+          "H": -137430.89575861706,
+          "S": 161.29769674850246,
+          "V": 0.0006676639885140988,
+          "viscosity": 0.000011905036818428566,
+          "thermal_conductivity": 0.02928206763524881,
+          "surface_tension": null,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid",
+          "fraction": 0.7371766034262008,
+          "mole_fractions": [
+            0.028489930896880945,
+            0.06767008313852152,
+            0.9038399859645976
+          ],
+          "H": -248243.86707738304,
+          "S": 120.73456586024577,
+          "V": 0.000050911150975498204,
+          "viscosity": 0.0007776750549006114,
+          "thermal_conductivity": 0.20245147822448126,
+          "surface_tension": 0.02271014547926906,
+          "transport_notes": [
+            "Methane, above its Tc, left out: 0.0284899 of the liquid's moles (D9)",
+            "Methanol's surface_tension at 266.126 K, outside its fitted range, 273.1 K to 503.15 K"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "clean_gas",
+      "from": "drum",
+      "to": null,
+      "T": 240,
+      "P": 3000000,
+      "vapour_fraction": 1,
+      "molar_flow": 6.999204801557353,
+      "mass_flow": 0.13759163791741263,
+      "volume_flow": 0.004049248642316212,
+      "H": -118666.9863734202,
+      "S": 154.54489018239792,
+      "V": 0.0005785298126174614,
+      "molar_flows": [
+        6.093625793005849,
+        0.9039551872564153,
+        0.0016238212950880407
+      ],
+      "mass_flows": [
+        0.09775699178429634,
+        0.03978261581356121,
+        0.00005203031955508149
+      ],
+      "mole_fractions": [
+        0.8706168723124076,
+        0.1291511268616231,
+        0.00023200082596907772
+      ],
+      "mass_fractions": [
+        0.7104864311810398,
+        0.28913541851605945,
+        0.00037815030290076155
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            0.8706168723124076,
+            0.1291511268616231,
+            0.00023200082596907772
+          ],
+          "H": -118666.9863734202,
+          "S": 154.54489018239792,
+          "V": 0.0005785298126174614,
+          "viscosity": 0.00001067831286917601,
+          "thermal_conductivity": 0.027719477087198095,
+          "surface_tension": null,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid",
+          "fraction": 0,
+          "mole_fractions": [
+            0.03940621179286535,
+            0.09112923247477572,
+            0.8694645557323588
+          ],
+          "H": -252160.90933918528,
+          "S": 114.57198049888419,
+          "V": 0.00004928456014785884,
+          "viscosity": 0.001226756956636033,
+          "thermal_conductivity": 0.2110438148374113,
+          "surface_tension": 0.024869757580855602,
+          "transport_notes": [
+            "Methane, above its Tc, left out: 0.0394062 of the liquid's moles (D9)",
+            "Methanol's surface_tension at 240.0 K, outside its fitted range, 273.1 K to 503.15 K"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "rich_solvent",
+      "from": "drum",
+      "to": null,
+      "T": 240,
+      "P": 3000000,
+      "vapour_fraction": 0,
+      "molar_flow": 23.000795198442642,
+      "mass_flow": 0.7475723620825871,
+      "volume_flow": 0.0011335840744062292,
+      "H": -252160.90933918528,
+      "S": 114.57198049888419,
+      "V": 0.00004928456014785884,
+      "molar_flows": [
+        0.9063742069941514,
+        2.096044812743585,
+        19.998376178704905
+      ],
+      "mass_flows": [
+        0.014540508215703674,
+        0.0922458841864388,
+        0.6407859696804447
+      ],
+      "mole_fractions": [
+        0.03940621179286535,
+        0.09112923247477572,
+        0.8694645557323588
+      ],
+      "mass_fractions": [
+        0.019450302008486138,
+        0.12339391992697564,
+        0.8571557780645381
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 0,
+          "mole_fractions": [
+            0.8706168723124076,
+            0.1291511268616231,
+            0.00023200082596907772
+          ],
+          "H": -118666.9863734202,
+          "S": 154.54489018239792,
+          "V": 0.0005785298126174614,
+          "viscosity": 0.00001067831286917601,
+          "thermal_conductivity": 0.027719477087198095,
+          "surface_tension": null,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid",
+          "fraction": 1,
+          "mole_fractions": [
+            0.03940621179286535,
+            0.09112923247477572,
+            0.8694645557323588
+          ],
+          "H": -252160.90933918528,
+          "S": 114.57198049888419,
+          "V": 0.00004928456014785884,
+          "viscosity": 0.001226756956636033,
+          "thermal_conductivity": 0.2110438148374113,
+          "surface_tension": 0.024869757580855602,
+          "transport_notes": [
+            "Methane, above its Tc, left out: 0.0394062 of the liquid's moles (D9)",
+            "Methanol's surface_tension at 240.0 K, outside its fitted range, 273.1 K to 503.15 K"
+          ]
+        }
+      ]
+    }
+  ],
+  "units": [
+    {
+      "name": "mixer",
+      "type": "mixer",
+      "inlets": [
+        "gas",
+        "solvent"
+      ],
+      "outlets": [
+        "mixed"
+      ],
+      "energy": [],
+      "balance": {
+        "component": 0,
+        "energy": 4.9783270823759356e-14
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
+    },
+    {
+      "name": "drum",
+      "type": "flash_drum",
+      "inlets": [
+        "mixed"
+      ],
+      "outlets": [
+        "clean_gas",
+        "rich_solvent"
+      ],
+      "energy": [
+        {
+          "name": "duty",
+          "rate": -56887.20644634776
+        }
+      ],
+      "balance": {
+        "component": 2.3684757858670006e-16,
+        "energy": 0
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
+    }
+  ],
+  "solver": {
+    "method": "wegstein",
+    "tol": 1e-9,
+    "max_iterations": 100
+  },
+  "blocks": [
+    {
+      "units": [
+        "mixer"
+      ],
+      "tears": [],
+      "cycles": 0,
+      "residuals": [],
+      "specs": [],
+      "spec_residuals": []
+    },
+    {
+      "units": [
+        "drum"
+      ],
+      "tears": [],
+      "cycles": 0,
+      "residuals": [],
+      "specs": [],
+      "spec_residuals": []
+    }
+  ],
+  "notes": [],
+  "balance": {
+    "component": 2.3684757858670006e-16,
+    "energy": 5.744223556587618e-14
+  },
+  "worst_unit": {
+    "component": 2.3684757858670006e-16,
+    "energy": 4.9783270823759356e-14
+  },
+  "specs": [],
+  "models": [],
+  "crossings": []
+}

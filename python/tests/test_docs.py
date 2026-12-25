@@ -22,7 +22,10 @@ def blocks(text):
     return [(m[1], m[2], text.count("\n", 0, m.start()) + 2) for m in BLOCK.finditer(text)]
 
 
-def test_every_example_runs_and_prints_what_the_page_shows():
+def test_every_example_runs_and_prints_what_the_page_shows(monkeypatch):
+    # The flowsheet examples read files from the source tree, as the page
+    # says, by paths from its root.
+    monkeypatch.chdir(ROOT)
     found = blocks(DOC.read_text(encoding="utf-8"))
     namespace = {"__name__": "python_md"}
     ran = 0

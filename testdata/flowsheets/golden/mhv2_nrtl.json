@@ -1,0 +1,615 @@
+{
+  "format": 8,
+  "reflux": "0.11.0",
+  "file": "testdata/flowsheets/mhv2_nrtl.toml",
+  "status": "solved",
+  "error": null,
+  "components": [
+    {
+      "name": "acetone",
+      "compound": "Acetone",
+      "molar_mass": 0.0580791
+    },
+    {
+      "name": "methanol",
+      "compound": "Methanol",
+      "molar_mass": 0.0320419
+    },
+    {
+      "name": "water",
+      "compound": "Water",
+      "molar_mass": 0.0180153
+    }
+  ],
+  "model": {
+    "equation": "SRK with MHV2",
+    "liquid": "NRTL",
+    "vapour": "",
+    "poynting": false,
+    "solutes": [],
+    "pairs": [
+      {
+        "a": "acetone",
+        "b": "methanol",
+        "parameters": [
+          {
+            "name": "tau_ab",
+            "text": "184.2662 K / (1.98721*T)"
+          },
+          {
+            "name": "tau_ba",
+            "text": "226.5580 K / (1.98721*T)"
+          },
+          {
+            "name": "alpha",
+            "text": "0.3009"
+          }
+        ],
+        "source": "nrtl.ipd line 31: Acetone/Methanol p78 1/2c"
+      },
+      {
+        "a": "acetone",
+        "b": "water",
+        "parameters": [
+          {
+            "name": "tau_ab",
+            "text": "814.1435 K / (1.98721*T)"
+          },
+          {
+            "name": "tau_ba",
+            "text": "1324.9767 K / (1.98721*T)"
+          },
+          {
+            "name": "alpha",
+            "text": "0.5663"
+          }
+        ],
+        "source": "nrtl.ipd line 188: Water/Acetone 1/1a"
+      },
+      {
+        "a": "methanol",
+        "b": "water",
+        "parameters": [
+          {
+            "name": "tau_ab",
+            "text": "-189.0469 K / (1.98721*T)"
+          },
+          {
+            "name": "tau_ba",
+            "text": "792.8020 K / (1.98721*T)"
+          },
+          {
+            "name": "alpha",
+            "text": "0.2999"
+          }
+        ],
+        "source": "nrtl.ipd line 180: Methanol/Water p61 1/1a"
+      }
+    ],
+    "notes": [],
+    "warnings": [],
+    "transport": {
+      "methods": [
+        {
+          "property": "viscosity",
+          "phase": "vapour",
+          "method": "Wilke's rule on each compound's vapour viscosity, times Lucas's (1980) high-pressure factor taken against its value at zero pressure; also a phase whose every compound is above its Tc"
+        },
+        {
+          "property": "thermal_conductivity",
+          "phase": "vapour",
+          "method": "Wassiljewa's form with Mason and Saxena's Aᵢⱼ on each compound's vapour conductivity, plus Stiel and Thodos' (1964) residual on Yorizane's pseudo-critical constants; also a phase whose every compound is above its Tc"
+        },
+        {
+          "property": "viscosity",
+          "phase": "liquid",
+          "method": "Grunberg and Nissan's rule, with each pair's G, on each compound's liquid viscosity times Lucas's (1981) compressed-liquid factor; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        },
+        {
+          "property": "thermal_conductivity",
+          "phase": "liquid",
+          "method": "Li's rule on each compound's liquid conductivity times Missenard's (1970) compressed-liquid factor, its volume by its liquid density; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        },
+        {
+          "property": "surface_tension",
+          "phase": "liquid",
+          "method": "Winterfeld, Scriven and Davis's rule on each compound's surface tension, its volume by its liquid density; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        }
+      ],
+      "pairs": [
+        {
+          "a": "acetone",
+          "b": "methanol",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "acetone",
+          "b": "water",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "methanol",
+          "b": "water",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        }
+      ]
+    },
+    "eos": {
+      "mixing": "MHV2",
+      "rule": "",
+      "components": [
+        {
+          "name": "acetone",
+          "parameters": "α: the equation's own",
+          "source": "the component file"
+        },
+        {
+          "name": "methanol",
+          "parameters": "α: the equation's own",
+          "source": "the component file"
+        },
+        {
+          "name": "water",
+          "parameters": "α: the equation's own",
+          "source": "the component file"
+        }
+      ],
+      "pairs": []
+    }
+  },
+  "streams": [
+    {
+      "name": "feed",
+      "from": null,
+      "to": "heater",
+      "T": 300,
+      "P": 101325,
+      "vapour_fraction": 0,
+      "molar_flow": 10,
+      "mass_flow": 0.3424242,
+      "volume_flow": 0.0005337495349374159,
+      "H": -262576.817583379,
+      "S": 125.65321845757052,
+      "V": 0.00005337495349374159,
+      "molar_flows": [
+        3,
+        3,
+        4
+      ],
+      "mass_flows": [
+        0.1742373,
+        0.0961257,
+        0.0720612
+      ],
+      "mole_fractions": [
+        0.3,
+        0.3,
+        0.4
+      ],
+      "mass_fractions": [
+        0.5088346559618157,
+        0.2807211055760661,
+        0.21044423846211804
+      ],
+      "phases": [
+        {
+          "phase": "liquid",
+          "fraction": 1,
+          "mole_fractions": [
+            0.3,
+            0.3,
+            0.4
+          ],
+          "H": -262576.817583379,
+          "S": 125.65321845757052,
+          "V": 0.00005337495349374159,
+          "viscosity": 0.0005435377314357585,
+          "thermal_conductivity": 0.21487305211441937,
+          "surface_tension": 0.029103160046650634,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "hot",
+      "from": "heater",
+      "to": "drum",
+      "T": 341.5621927093379,
+      "P": 101325,
+      "vapour_fraction": 0.5,
+      "molar_flow": 10,
+      "mass_flow": 0.3424242,
+      "volume_flow": 0.1375196311108246,
+      "H": -240122.8053253162,
+      "S": 192.8254151049863,
+      "V": 0.013751963111082462,
+      "molar_flows": [
+        3,
+        3,
+        4
+      ],
+      "mass_flows": [
+        0.1742373,
+        0.0961257,
+        0.0720612
+      ],
+      "mole_fractions": [
+        0.3,
+        0.3,
+        0.4
+      ],
+      "mass_fractions": [
+        0.5088346559618157,
+        0.2807211055760661,
+        0.21044423846211804
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 0.5,
+          "mole_fractions": [
+            0.4736720287244755,
+            0.3412235177668725,
+            0.18510445350865207
+          ],
+          "H": -213104.46282769938,
+          "S": 272.87591552461,
+          "V": 0.027462154564129496,
+          "viscosity": 0.00000976082061128079,
+          "thermal_conductivity": 0.017043976903762748,
+          "surface_tension": null,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid",
+          "fraction": 0.5,
+          "mole_fractions": [
+            0.12632797127552445,
+            0.2587764822331275,
+            0.614895546491348
+          ],
+          "H": -267141.14782293304,
+          "S": 112.77491468536257,
+          "V": 0.000041771658035428505,
+          "viscosity": 0.00035590991783168247,
+          "thermal_conductivity": 0.27258174886801584,
+          "surface_tension": 0.03120965501344941,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "vapour",
+      "from": "drum",
+      "to": "compressor",
+      "T": 341.5621927093379,
+      "P": 101325,
+      "vapour_fraction": 1,
+      "molar_flow": 4.99999999999993,
+      "mass_flow": 0.20889303609359972,
+      "volume_flow": 0.13731077282064552,
+      "H": -213104.46282769938,
+      "S": 272.87591552461015,
+      "V": 0.027462154564129492,
+      "molar_flows": [
+        2.3683601436223563,
+        1.7061175888343303,
+        0.9255222675432437
+      ],
+      "mass_flows": [
+        0.1375522256174572,
+        0.05466724916967072,
+        0.0166735613064718
+      ],
+      "mole_fractions": [
+        0.4736720287244779,
+        0.3412235177668708,
+        0.18510445350865135
+      ],
+      "mass_fractions": [
+        0.6584816238480229,
+        0.2616997205458573,
+        0.07981865560611985
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            0.4736720287244779,
+            0.3412235177668708,
+            0.18510445350865135
+          ],
+          "H": -213104.46282769938,
+          "S": 272.87591552461015,
+          "V": 0.027462154564129492,
+          "viscosity": 0.000009760820611280787,
+          "thermal_conductivity": 0.017043976903762737,
+          "surface_tension": null,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid",
+          "fraction": 0,
+          "mole_fractions": [
+            0.12632797127552695,
+            0.2587764822331304,
+            0.6148955464913427
+          ],
+          "H": -267141.14782293286,
+          "S": 112.77491468536314,
+          "V": 0.00004177165803542879,
+          "viscosity": 0.00035590991783168154,
+          "thermal_conductivity": 0.2725817488680134,
+          "surface_tension": 0.031209655013449158,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "liquid",
+      "from": "drum",
+      "to": null,
+      "T": 341.5621927093379,
+      "P": 101325,
+      "vapour_fraction": 0,
+      "molar_flow": 5.00000000000007,
+      "mass_flow": 0.1335311639064003,
+      "volume_flow": 0.00020885829017714688,
+      "H": -267141.14782293286,
+      "S": 112.77491468536314,
+      "V": 0.00004177165803542879,
+      "molar_flows": [
+        0.6316398563776436,
+        1.2938824111656702,
+        3.0744777324567565
+      ],
+      "mass_flows": [
+        0.0366850743825428,
+        0.041458450830329285,
+        0.05538763869352821
+      ],
+      "mole_fractions": [
+        0.12632797127552695,
+        0.2587764822331304,
+        0.6148955464913427
+      ],
+      "mass_fractions": [
+        0.2747304322776479,
+        0.3104777163433542,
+        0.41479185137899804
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 0,
+          "mole_fractions": [
+            0.4736720287244779,
+            0.3412235177668708,
+            0.18510445350865135
+          ],
+          "H": -213104.46282769938,
+          "S": 272.87591552461015,
+          "V": 0.027462154564129492,
+          "viscosity": 0.000009760820611280787,
+          "thermal_conductivity": 0.017043976903762737,
+          "surface_tension": null,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid",
+          "fraction": 1,
+          "mole_fractions": [
+            0.12632797127552695,
+            0.2587764822331304,
+            0.6148955464913427
+          ],
+          "H": -267141.14782293286,
+          "S": 112.77491468536314,
+          "V": 0.00004177165803542879,
+          "viscosity": 0.00035590991783168154,
+          "thermal_conductivity": 0.2725817488680134,
+          "surface_tension": 0.031209655013449158,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "compressed",
+      "from": "compressor",
+      "to": null,
+      "T": 444.7764626821127,
+      "P": 500000,
+      "vapour_fraction": 1,
+      "molar_flow": 4.99999999999993,
+      "mass_flow": 0.20889303609359972,
+      "volume_flow": 0.03536654410185053,
+      "H": -206590.15280644104,
+      "S": 276.63116999033195,
+      "V": 0.007073308820370205,
+      "molar_flows": [
+        2.3683601436223563,
+        1.7061175888343303,
+        0.9255222675432437
+      ],
+      "mass_flows": [
+        0.1375522256174572,
+        0.05466724916967072,
+        0.0166735613064718
+      ],
+      "mole_fractions": [
+        0.4736720287244779,
+        0.3412235177668708,
+        0.18510445350865135
+      ],
+      "mass_fractions": [
+        0.6584816238480229,
+        0.2616997205458573,
+        0.07981865560611985
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            0.4736720287244779,
+            0.3412235177668708,
+            0.18510445350865135
+          ],
+          "H": -206590.15280644104,
+          "S": 276.63116999033195,
+          "V": 0.007073308820370205,
+          "viscosity": 0.000012917078443277044,
+          "thermal_conductivity": 0.027574969302186406,
+          "surface_tension": null,
+          "transport_notes": []
+        }
+      ]
+    }
+  ],
+  "units": [
+    {
+      "name": "heater",
+      "type": "heater",
+      "inlets": [
+        "feed"
+      ],
+      "outlets": [
+        "hot"
+      ],
+      "energy": [
+        {
+          "name": "duty",
+          "rate": 224540.1225806278
+        }
+      ],
+      "balance": {
+        "component": 0,
+        "energy": 1.8668726558909756e-14
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
+    },
+    {
+      "name": "drum",
+      "type": "flash_drum",
+      "inlets": [
+        "hot"
+      ],
+      "outlets": [
+        "vapour",
+        "liquid"
+      ],
+      "energy": [
+        {
+          "name": "duty",
+          "rate": -2.7939677238464355e-9
+        }
+      ],
+      "balance": {
+        "component": 4.4408920985006264e-17,
+        "energy": 0
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
+    },
+    {
+      "name": "compressor",
+      "type": "compressor",
+      "inlets": [
+        "vapour"
+      ],
+      "outlets": [
+        "compressed"
+      ],
+      "energy": [
+        {
+          "name": "work",
+          "rate": 32571.55010629123
+        }
+      ],
+      "balance": {
+        "component": 0,
+        "energy": 0
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
+    }
+  ],
+  "solver": {
+    "method": "wegstein",
+    "tol": 1e-9,
+    "max_iterations": 100
+  },
+  "blocks": [
+    {
+      "units": [
+        "heater"
+      ],
+      "tears": [],
+      "cycles": 0,
+      "residuals": [],
+      "specs": [],
+      "spec_residuals": []
+    },
+    {
+      "units": [
+        "drum"
+      ],
+      "tears": [],
+      "cycles": 0,
+      "residuals": [],
+      "specs": [],
+      "spec_residuals": []
+    },
+    {
+      "units": [
+        "compressor"
+      ],
+      "tears": [],
+      "cycles": 0,
+      "residuals": [],
+      "specs": [],
+      "spec_residuals": []
+    }
+  ],
+  "notes": [],
+  "balance": {
+    "component": 4.4408920985006264e-17,
+    "energy": 1.866872655890976e-14
+  },
+  "worst_unit": {
+    "component": 4.4408920985006264e-17,
+    "energy": 1.8668726558909756e-14
+  },
+  "specs": [],
+  "models": [],
+  "crossings": []
+}

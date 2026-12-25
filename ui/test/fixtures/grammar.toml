@@ -1,0 +1,68 @@
+# Every rule of the editor's grammar (src/lib/code.ts), run by Monaco's own
+# lexer in code.test.ts and held to tokens.txt. Not a flowsheet.
+format = 9
+
+[feed.gas]  # a header, then a comment
+T = "300 K"
+P = "15 bar"
+flow = "1.5e3 kmol/h"
+mole_fractions = { methane = 0.9, "carbon dioxide" = 0.1, a.b = 2 }
+
+[[study.points]]
+[unit."let down"]
+"quoted key" = 1
+'literal key' = 2
+a.b = 3
+a."b c".d = -4.5e-3
+under_scored = 1_000
+hex = 0xFF_ff
+oct = 0o17
+bin = 0b1010
+big = +inf
+small = -inf
+none = nan
+yes = true
+no = false
+day = 2026-12-17
+when = 2026-12-17T08:30:00Z
+offset = 2026-12-17 08:30:00.5+03:00
+bare = abc
+after = 1  # a value, then a comment
+escaped = "a \"q\" \\ b \u00b0"
+path = 'C:\no\escapes'
+rate = "k * p[CH4] * (T in degC)^2 / (1 + K[CO])"
+unit_in_brackets = "5 [in] and 3 [%]"
+in_a_unit = "exp(-E / (R * T)) in J/(mol*K)"
+inside = "inlet, main and bin"
+multi = """
+first line 12 [bar]
+(T in K) last"""
+literal_multi = '''
+raw \n 7 (x in m)'''
+list = ["a", 'b', 1, -2.5, true, [3, [4]], { x = 1 }]
+lines = [
+  "feed",  # a comment inside
+  { name = "K_CO", K = { A = "8.23e-5 bar^-1", dH = "-70.65 kJ/mol" } },
+  [5, 6],
+]
+next = "after the array"
+nested = { a = { b = [1, "two"] }, c = true, d = 'lit' }
+words = "H2O, 1-butanol and a main feed in K; y[H2O] at 5 [bar]"
+more = "(x in kJ/(mol*K) * 2), y in bar, z"
+spaced = "T in  degC, \U0001F600 [ 5 C10H22"
+lit_words = 'H2O and C10H22 in a main [ 5 p[CH4]'
+multi_words = """
+H2O and C10H22 (T in K) \u00b0 \U0001F600 p[CH4] [ 5"""
+lit_multi_words = '''
+H2O and C10H22 (T in K) p[CH4] [ 5'''
+sci = 6.022e23
+local = 1979-05-27T07:32:00
+'k'= 1
+a. b = 2
+  [indented.header]
+  [[indented.array]]
+x = 1 [not a header]
+y = 1 [[nor this]]
+triples = ["""x [bar]""", '''y [bar]''']
+nums = [inf, +inf, -nan, 1e5, 1e+5, 2.5E-3, 12.25]
+inl = { "q"= 1, e = 1e5, f = 1e+5, g = 12.25 }

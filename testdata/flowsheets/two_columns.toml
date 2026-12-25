@@ -1,0 +1,47 @@
+# M7's two-column train (step 11): a natural-gas liquid on PR, a
+# deethanizer at 25 bar taking the methane and ethane overhead as vapour
+# from its partial condenser, its bottoms let down to 15 bar and fed to a
+# depropanizer, whose total condenser gives the propane.
+format = 6
+
+[components]
+names = ["methane", "ethane", "propane", "n-butane", "n-pentane"]
+
+[model]
+equation = "PR"
+
+[feed.ngl]
+T = "320 K"
+P = "25 bar"
+flow = "100 mol/s"
+mole_fractions = { methane = 0.05, ethane = 0.15, propane = 0.3, n-butane = 0.3, n-pentane = 0.2 }
+
+[unit.deethanizer]
+type = "column"
+stages = 20
+feeds = { ngl = 10 }
+ngl = "ngl"
+vapour = "light ends"
+bottoms = "c3 plus"
+condenser = "partial"
+reboiler = "partial"
+pressure = "25 bar"
+specs = ["reflux_ratio = 2", "vapour.F = 21 mol/s"]
+
+[unit.valve]
+type = "valve"
+in = "c3 plus"
+out = "let down"
+outlet_P = "15 bar"
+
+[unit.depropanizer]
+type = "column"
+stages = 20
+feeds = { "let down" = 10 }
+"let down" = "let down"
+distillate = "propane"
+bottoms = "c4 plus"
+condenser = "total"
+reboiler = "partial"
+pressure = "15 bar"
+specs = ["reflux_ratio = 2.5", "distillate.F = 30 mol/s"]

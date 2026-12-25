@@ -8,9 +8,44 @@ import pathlib
 import re
 import subprocess
 import sys
+import tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 HEADER = (ROOT / "capi" / "reflux.h").read_text(encoding="utf-8")
+FLOWSHEETS = ROOT / "testdata" / "flowsheets"
+
+
+def goldens():
+    """The golden flowsheets' files, by their reports in
+    testdata/flowsheets/golden/, sorted by name."""
+    top = FLOWSHEETS / "golden"
+    names = sorted(p.stem for d in (top, top / "reactors", top / "columns") for p in d.glob("*.json"))
+    return [FLOWSHEETS / f"{n}.toml" for n in names]
+
+
+def built(path, file=None):
+    """The flowsheet a file holds, built in Python: each of its tables by the
+    builder's method for it, each key a keyword or the dict's; named file in
+    its reports, as the command line names the file it's given."""
+    import reflux  # here, so that what imports support alone doesn't load the library
+    d = tomllib.loads(path.read_text(encoding="utf-8"))
+    fs = reflux.Flowsheet(dir=path.parent, file=file)
+    for kind, table in d.items():
+        if kind == "format":
+            continue
+        if kind in ("components", "transport", "solver", "definitions"):
+            fs.table(kind, None, table)
+        elif kind == "model":
+            fs.model(table)
+        elif kind == "unit":
+            for name, t in table.items():
+                t = dict(t)
+                fs.add(t.pop("type"), name, t)
+        else:
+            method = getattr(fs, kind)
+            for name, t in table.items():
+                method(name, t)
+    return fs
 
 
 def header_functions():

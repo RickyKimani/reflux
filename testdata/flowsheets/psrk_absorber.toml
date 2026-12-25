@@ -1,0 +1,35 @@
+# M12's PSRK (D11, step 13): methane and carbon dioxide washed with cold
+# methanol, as a one-stage absorber. SRK with each compound's
+# Mathias–Copeman constants, MHV1 with q₁ = −0.64663 and UNIFAC on PSRK's
+# table (data/parameters/psrk.toml), its gases by their own groups.
+format = 8
+
+[components]
+names = ["methane", "carbon dioxide", "methanol"]
+
+[model]
+equation = "PSRK"
+
+[feed.gas]
+T = "300 K"
+P = "30 bar"
+flow = "10 mol/s"
+mole_fractions = { methane = 0.7, "carbon dioxide" = 0.3, methanol = 0.0 }
+
+[feed.solvent]
+T = "240 K"
+P = "30 bar"
+flow = "20 mol/s"
+mole_fractions = { methane = 0.0, "carbon dioxide" = 0.0, methanol = 1.0 }
+
+[unit.mixer]
+type = "mixer"
+in = ["gas", "solvent"]
+out = "mixed"
+
+[unit.drum]
+type = "flash_drum"
+in = "mixed"
+vapour = "clean_gas"
+liquid = "rich_solvent"
+T = "240 K"

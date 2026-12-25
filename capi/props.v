@@ -5,6 +5,7 @@ module capi
 // and the others are as they'd be alone (D7). Each point is the V API's
 // answer, divided by the moles where it's extensive, so that a V program
 // calling the V API gets the same bits (criterion 3).
+import envelope
 import math
 import numeric
 import thermo
@@ -25,6 +26,7 @@ const point_not_finite = i32(8)
 const no_phase = i32(-1)
 const liquid = i32(0)
 const vapor = i32(1)
+const liquid2 = i32(2)
 
 // Volume roots, as reflux.h numbers them.
 const roots = {
@@ -150,10 +152,17 @@ fn phase_props(f thermo.Fluid, root thermo.Root, t f64, p f64, z []f64) !PhasePr
 	n := numeric.sum(z)
 	values := [st.z, st.v / n, pr.h / n, pr.s / n, pr.g / n, pr.u / n, pr.a / n, pr.cp / n, pr.cv / n,
 		pr.w, pr.mu_jt]
+	// An incompressible phase, a γ–φ fluid's liquid ((∂P/∂V)_T = −∞), has no
+	// Cv and so no speed of sound (M6's seam): those two are NaN, and the
+	// point is still answered (ABI 2).
+	no_cv := incompressible(f, st)
 	// An answer that isn't finite isn't one: far beyond the correlations'
 	// range (above about 1e10 K their ideal-gas Cp overflows), or the
 	// arithmetic's.
 	for k, x in values {
+		if no_cv && prop_names[k] in ['cv', 'w'] {
+			continue
+		}
 		finite(x, prop_names[k], t, p)!
 	}
 	for j, x in st.ln_phi {
@@ -162,8 +171,13 @@ fn phase_props(f thermo.Fluid, root thermo.Root, t f64, p f64, z []f64) !PhasePr
 	return PhaseProps{
 		values: values
 		ln_phi: st.ln_phi
-		phase:  if f.model.phase_label(st) == .liquid { liquid } else { vapor }
+		phase:  i32(place(f.model.phase_label(st)))
 	}
+}
+
+// incompressible is whether the model says st's volume doesn't move with P.
+fn incompressible(f thermo.Fluid, st thermo.State) bool {
+	return math.is_inf(f.model.phase_residual(st).dp_dv, -1)
 }
 
 fn finite(x f64, what string, t f64, p f64) ! {
@@ -246,29 +260,43 @@ fn check_points(n i64, arrays []voidptr, names []string) !Points {
 	return Points{n}
 }
 
-// pure_model is a cubic's j'th compound alone, with its own α, or a pure
-// fluid's own model (IAPWS-95's): what its vapour pressure is computed from.
+// pure_model is a cubic's j'th compound alone, with its own α, a pure
+// fluid's own model (IAPWS-95's), or any other model's j'th compound with
+// the others absent (M12 step 14: CPA, PC-SAFT, a cubic with an EoS/Gᴱ
+// rule): what its vapour pressure is computed from.
 fn pure_model(m thermo.Model, j int) !thermo.Model {
 	if m is thermo.Cubic {
 		return thermo.new_cubic(m.kind, [m.comps[j]], alphas: [m.alphas[j]])!
 	}
-	if m.components().len == 1 {
-		return m
-	}
-	return error('vapour pressure is for a pure fluid or a cubic equation of state')
+	return thermo.pure_of(m, j)!
 }
 
-// saturation is one point of reflux_psat.
-fn saturation(pure thermo.Model, t f64) !f64 {
-	c := pure.components()[0]
+// saturation is one point of reflux_psat: the j'th compound's vapour
+// pressure by the fluid's model m's own saturation line where it has one
+// (IF97's region 4, M5b's D13), or else by pure, that compound's model
+// alone, where its liquid's and vapour's fugacities are equal.
+fn saturation(m thermo.PhaseModel, pure ?thermo.Model, j int, t f64) !f64 {
+	c := m.components()[j]
 	check_t(t)!
 	if t >= c.tc {
 		return point_error(point_supercritical, '${c.name}: T = ${t} K is at or above its Tc, ${c.tc} K, so it has no vapour pressure')
 	}
+	if m is thermo.Saturates {
+		// Below the line's range: a temperature the model can't take.
+		return m.saturation_p(t) or { return point_error(point_bad_input, err.msg()) }
+	}
+	alone := pure or { return point_error(point_bad_input, 'no model of ${c.name} alone') }
 	// saturation_pressure returns only once it has converged on finite
-	// volumes, so its answer is always finite.
-	return thermo.saturation_pressure(pure, t) or {
-		return point_error(point_no_convergence, err.msg())
+	// volumes, so its answer is always finite. Where its successive
+	// substitution fails, near Tc above all (M10a's step 3), the envelope's
+	// Newton on both volumes from the model's own critical point answers
+	// (M12 step 14); so every answer it gave before keeps its bits.
+	return thermo.saturation_pressure(alone, t) or {
+		first := err.msg()
+		sat := envelope.saturation_pressure(alone, t) or {
+			return point_error(point_no_convergence, '${first}; and from the critical point: ${err.msg()}')
+		}
+		return sat.p
 	}
 }
 
@@ -287,11 +315,19 @@ pub fn reflux_psat(fluid i64, component i32, n i64, t &f64, out &f64, status &i3
 	check_points(n, [voidptr(t), out, status], ['t', 'out', 'status']) or {
 		return failed(err, buf, buf_len)
 	}
-	eos := s.fluid.helmholtz() or { return fail(data_error, buf, buf_len, err.msg()) }
-	pure := pure_model(eos, int(component)) or { return fail(data_error, buf, buf_len, err.msg()) }
+	m := s.fluid.model
+	mut pure := ?thermo.Model(none)
+	if m !is thermo.Saturates {
+		// A γ–φ fluid's solvents have their correlations' Pˢᵃᵗ, and no model
+		// of their own to saturate (M6's D4).
+		eos := s.fluid.helmholtz() or {
+			return fail(data_error, buf, buf_len, 'a vapour pressure needs a pure fluid or an equation of state: ${err.msg()}')
+		}
+		pure = pure_model(eos, int(component)) or { return fail(data_error, buf, buf_len, err.msg()) }
+	}
 	mut reasons := Reasons{}
 	for i in 0 .. int(n) {
-		ps := saturation(pure, unsafe { t[i] }) or {
+		ps := saturation(m, pure, int(component), unsafe { t[i] }) or {
 			reasons.add(err)
 			unsafe {
 				out[i] = math.nan()

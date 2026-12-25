@@ -1,0 +1,6899 @@
+{
+ "source": "ChemSep LITE 8.50 (gf-col2.exe), automatic start, accuracy 1e-8, 100 iterations, 15 s at most a case, by tools/gen_m7_chemsep.py sweep",
+ "seed": "20261130",
+ "cases": [
+  {
+   "index": 0,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 2,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 3,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 4,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 5,
+   "modelled": true,
+   "converged": true,
+   "iterations": 6
+  },
+  {
+   "index": 6,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 7,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 8,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 9,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 10,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 11,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 12,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 13,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 14,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 15,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 16,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 17,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 18,
+   "modelled": true,
+   "converged": true,
+   "iterations": 5
+  },
+  {
+   "index": 19,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 20,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 21,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 22,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 23,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 24,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 25,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 26,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 27,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 28,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 29,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 30,
+   "modelled": true,
+   "converged": true,
+   "iterations": 5
+  },
+  {
+   "index": 31,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 32,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 33,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 34,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 35,
+   "modelled": true,
+   "converged": true,
+   "iterations": 17
+  },
+  {
+   "index": 36,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 37,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 38,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 39,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 40,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 41,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 42,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 43,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 44,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 45,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 46,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 47,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 48,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 49,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 50,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 51,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 52,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 53,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 54,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 55,
+   "modelled": true,
+   "converged": true,
+   "iterations": 2
+  },
+  {
+   "index": 56,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 57,
+   "modelled": true,
+   "converged": true,
+   "iterations": 2
+  },
+  {
+   "index": 58,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 59,
+   "modelled": true,
+   "converged": true,
+   "iterations": 11
+  },
+  {
+   "index": 60,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 61,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 62,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 63,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 64,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 65,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 66,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 67,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 68,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 69,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 70,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 71,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 72,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 73,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 74,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 75,
+   "modelled": true,
+   "converged": true,
+   "iterations": 6
+  },
+  {
+   "index": 76,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 77,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 78,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 79,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 80,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 81,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 82,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 83,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 84,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 85,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 86,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 87,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 88,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 89,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 90,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 91,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 92,
+   "modelled": true,
+   "converged": true,
+   "iterations": 2
+  },
+  {
+   "index": 93,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 94,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 95,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 96,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 97,
+   "modelled": true,
+   "converged": true,
+   "iterations": 11
+  },
+  {
+   "index": 98,
+   "modelled": true,
+   "converged": true,
+   "iterations": 5
+  },
+  {
+   "index": 99,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 100,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 101,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 102,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 103,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 104,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 105,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 106,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 107,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 108,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 109,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 110,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 111,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 112,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 113,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 114,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 115,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 116,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 117,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 118,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 119,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 120,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 121,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 122,
+   "modelled": true,
+   "converged": true,
+   "iterations": 12
+  },
+  {
+   "index": 123,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 124,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 125,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 126,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 127,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 128,
+   "modelled": true,
+   "converged": true,
+   "iterations": 5
+  },
+  {
+   "index": 129,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 130,
+   "modelled": true,
+   "converged": true,
+   "iterations": 14
+  },
+  {
+   "index": 131,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 132,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 133,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 134,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 135,
+   "modelled": true,
+   "converged": true,
+   "iterations": 78
+  },
+  {
+   "index": 136,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 137,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 138,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 139,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 140,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 141,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 142,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 143,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 144,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 145,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 146,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 147,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 148,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 149,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 150,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 151,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 152,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 153,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 154,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 155,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 156,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 157,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 158,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 159,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 160,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 161,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 162,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 163,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 164,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 165,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 166,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 167,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 168,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 169,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 170,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 171,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 172,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 173,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 174,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 175,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 176,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 177,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 178,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 179,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 180,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 181,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 182,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 183,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 184,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 185,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 186,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 187,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 188,
+   "modelled": true,
+   "converged": true,
+   "iterations": 13
+  },
+  {
+   "index": 189,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 190,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 191,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 192,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 193,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 194,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 195,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 196,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 197,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 198,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 199,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 200,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 201,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 202,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 203,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 204,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 205,
+   "modelled": true,
+   "converged": true,
+   "iterations": 19
+  },
+  {
+   "index": 206,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 207,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 208,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 209,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 210,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 211,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 212,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 213,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 214,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 215,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 216,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 217,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 218,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 219,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 220,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 221,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 222,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 223,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 224,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 225,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 226,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 227,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 228,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 229,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 230,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 231,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 232,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 233,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 234,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 235,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 236,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 237,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 238,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 239,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 240,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 241,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 242,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 243,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 244,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 245,
+   "modelled": true,
+   "converged": true,
+   "iterations": 5
+  },
+  {
+   "index": 246,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 247,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 248,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 249,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 250,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 251,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 252,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 253,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 254,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 255,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 256,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 257,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 258,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 259,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 260,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 261,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 262,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 263,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 264,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 265,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 266,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 267,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 268,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 269,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 270,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 271,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 272,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 273,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 274,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 275,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 276,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 277,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 278,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 279,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 280,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 281,
+   "modelled": true,
+   "converged": true,
+   "iterations": 11
+  },
+  {
+   "index": 282,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 283,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 284,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 285,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 286,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 287,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 288,
+   "modelled": true,
+   "converged": true,
+   "iterations": 9
+  },
+  {
+   "index": 289,
+   "modelled": true,
+   "converged": true,
+   "iterations": 6
+  },
+  {
+   "index": 290,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 291,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 292,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 293,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 294,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 295,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 296,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 297,
+   "modelled": true,
+   "converged": true,
+   "iterations": 5
+  },
+  {
+   "index": 298,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 299,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 300,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 301,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 302,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 303,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 304,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 305,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 306,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 307,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 308,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 309,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 310,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 311,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 312,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 313,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 314,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 315,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 316,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 317,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 318,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 319,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 320,
+   "modelled": true,
+   "converged": true,
+   "iterations": 7
+  },
+  {
+   "index": 321,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 322,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 323,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 324,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 325,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 326,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 327,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 328,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 329,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 330,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 331,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 332,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 333,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 334,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 335,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 336,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 337,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 338,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 339,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 340,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 341,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 342,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 343,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 344,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 345,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 346,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 347,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 348,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 349,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 350,
+   "modelled": true,
+   "converged": true,
+   "iterations": 5
+  },
+  {
+   "index": 351,
+   "modelled": true,
+   "converged": true,
+   "iterations": 2
+  },
+  {
+   "index": 352,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 353,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 354,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 355,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 356,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 357,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 358,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 359,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 360,
+   "modelled": true,
+   "converged": true,
+   "iterations": 8
+  },
+  {
+   "index": 361,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 362,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 363,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 364,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 365,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 366,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 367,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 368,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 369,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 370,
+   "modelled": true,
+   "converged": true,
+   "iterations": 21
+  },
+  {
+   "index": 371,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 372,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 373,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 374,
+   "modelled": true,
+   "converged": true,
+   "iterations": 6
+  },
+  {
+   "index": 375,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 376,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 377,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 378,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 379,
+   "modelled": true,
+   "converged": true,
+   "iterations": 6
+  },
+  {
+   "index": 380,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 381,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 382,
+   "modelled": true,
+   "converged": true,
+   "iterations": 8
+  },
+  {
+   "index": 383,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 384,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 385,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 386,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 387,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 388,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 389,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 390,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 391,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 392,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 393,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 394,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 395,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 396,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 397,
+   "modelled": true,
+   "converged": true,
+   "iterations": 6
+  },
+  {
+   "index": 398,
+   "modelled": true,
+   "converged": true,
+   "iterations": 2
+  },
+  {
+   "index": 399,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 400,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 401,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 402,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 403,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 404,
+   "modelled": true,
+   "converged": true,
+   "iterations": 2
+  },
+  {
+   "index": 405,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 406,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 407,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 408,
+   "modelled": true,
+   "converged": true,
+   "iterations": 2
+  },
+  {
+   "index": 409,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 410,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 411,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 412,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 413,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 414,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 415,
+   "modelled": true,
+   "converged": true,
+   "iterations": 38
+  },
+  {
+   "index": 416,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 417,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 418,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 419,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 420,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 421,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 422,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 423,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 424,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 425,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 426,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 427,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 428,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 429,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 430,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 431,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 432,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 433,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 434,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 435,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 436,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 437,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 438,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 439,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 440,
+   "modelled": true,
+   "converged": true,
+   "iterations": 5
+  },
+  {
+   "index": 441,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 442,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 443,
+   "modelled": true,
+   "converged": true,
+   "iterations": 6
+  },
+  {
+   "index": 444,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 445,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 446,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 447,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 448,
+   "modelled": true,
+   "converged": true,
+   "iterations": 2
+  },
+  {
+   "index": 449,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 450,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 451,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 452,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 453,
+   "modelled": true,
+   "converged": true,
+   "iterations": 2
+  },
+  {
+   "index": 454,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 455,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 456,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 457,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 458,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 459,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 460,
+   "modelled": true,
+   "converged": true,
+   "iterations": 6
+  },
+  {
+   "index": 461,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 462,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 463,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 464,
+   "modelled": true,
+   "converged": true,
+   "iterations": 5
+  },
+  {
+   "index": 465,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 466,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 467,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 468,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 469,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 470,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 471,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 472,
+   "modelled": true,
+   "converged": true,
+   "iterations": 9
+  },
+  {
+   "index": 473,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 474,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 475,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 476,
+   "modelled": true,
+   "converged": true,
+   "iterations": 5
+  },
+  {
+   "index": 477,
+   "modelled": true,
+   "converged": true,
+   "iterations": 8
+  },
+  {
+   "index": 478,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 479,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 480,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 481,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 482,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 483,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 484,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 485,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 486,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 487,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 488,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 489,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 490,
+   "modelled": true,
+   "converged": true,
+   "iterations": 2
+  },
+  {
+   "index": 491,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 492,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 493,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 494,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 495,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 496,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 497,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 498,
+   "modelled": true,
+   "converged": true,
+   "iterations": 2
+  },
+  {
+   "index": 499,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 500,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 501,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 502,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 503,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 504,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 505,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 506,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 507,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 508,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 509,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 510,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 511,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 512,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 513,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 514,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 515,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 516,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 517,
+   "modelled": true,
+   "converged": true,
+   "iterations": 5
+  },
+  {
+   "index": 518,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 519,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 520,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 521,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 522,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 523,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 524,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 525,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 526,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 527,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 528,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 529,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 530,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 531,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 532,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 533,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 534,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 535,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 536,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 537,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 538,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 539,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 540,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 541,
+   "modelled": true,
+   "converged": true,
+   "iterations": 2
+  },
+  {
+   "index": 542,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 543,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 544,
+   "modelled": true,
+   "converged": true,
+   "iterations": 2
+  },
+  {
+   "index": 545,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 546,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 547,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 548,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 549,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 550,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 551,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 552,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 553,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 554,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 555,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 556,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 557,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 558,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 559,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 560,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 561,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 562,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 563,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 564,
+   "modelled": true,
+   "converged": true,
+   "iterations": 5
+  },
+  {
+   "index": 565,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 566,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 567,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 568,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 569,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 570,
+   "modelled": true,
+   "converged": true,
+   "iterations": 9
+  },
+  {
+   "index": 571,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 572,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 573,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 574,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 575,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 576,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 577,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 578,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 579,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 580,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 581,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 582,
+   "modelled": true,
+   "converged": true,
+   "iterations": 6
+  },
+  {
+   "index": 583,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 584,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 585,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 586,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 587,
+   "modelled": true,
+   "converged": true,
+   "iterations": 6
+  },
+  {
+   "index": 588,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 589,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 590,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 591,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 592,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 593,
+   "modelled": true,
+   "converged": true,
+   "iterations": 6
+  },
+  {
+   "index": 594,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 595,
+   "modelled": true,
+   "converged": true,
+   "iterations": 2
+  },
+  {
+   "index": 596,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 597,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 598,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 599,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 600,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 601,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 602,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 603,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 604,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 605,
+   "modelled": true,
+   "converged": true,
+   "iterations": 24
+  },
+  {
+   "index": 606,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 607,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 608,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 609,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 610,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 611,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 612,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 613,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 614,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 615,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 616,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 617,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 618,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 619,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 620,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 621,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 622,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 623,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 624,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 625,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 626,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 627,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 628,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 629,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 630,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 631,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 632,
+   "modelled": true,
+   "converged": true,
+   "iterations": 5
+  },
+  {
+   "index": 633,
+   "modelled": true,
+   "converged": true,
+   "iterations": 2
+  },
+  {
+   "index": 634,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 635,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 636,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 637,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 638,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 639,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 640,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 641,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 642,
+   "modelled": true,
+   "converged": true,
+   "iterations": 8
+  },
+  {
+   "index": 643,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 644,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 645,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 646,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 647,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 648,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 649,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 650,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 651,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 652,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 653,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 654,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 655,
+   "modelled": true,
+   "converged": true,
+   "iterations": 17
+  },
+  {
+   "index": 656,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 657,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 658,
+   "modelled": true,
+   "converged": true,
+   "iterations": 12
+  },
+  {
+   "index": 659,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 660,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 661,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 662,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 663,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 664,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 665,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 666,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 667,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 668,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 669,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 670,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 671,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 672,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 673,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 674,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 675,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 676,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 677,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 678,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 679,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 680,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 681,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 682,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 683,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 684,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 685,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 686,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 687,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 688,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 689,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 690,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 691,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 692,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 693,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 694,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 695,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 696,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 697,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 698,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 699,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 700,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 701,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 702,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 703,
+   "modelled": true,
+   "converged": true,
+   "iterations": 5
+  },
+  {
+   "index": 704,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 705,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 706,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 707,
+   "modelled": true,
+   "converged": true,
+   "iterations": 9
+  },
+  {
+   "index": 708,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 709,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 710,
+   "modelled": true,
+   "converged": true,
+   "iterations": 28
+  },
+  {
+   "index": 711,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 712,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 713,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 714,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 715,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 716,
+   "modelled": true,
+   "converged": true,
+   "iterations": 28
+  },
+  {
+   "index": 717,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 718,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 719,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 720,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 721,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 722,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 723,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 724,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 725,
+   "modelled": true,
+   "converged": true,
+   "iterations": 6
+  },
+  {
+   "index": 726,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 727,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 728,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 729,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 730,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 731,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 732,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 733,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 734,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 735,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 736,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 737,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 738,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 739,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 740,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 741,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 742,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 743,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 744,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 745,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 746,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 747,
+   "modelled": true,
+   "converged": true,
+   "iterations": 2
+  },
+  {
+   "index": 748,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 749,
+   "modelled": true,
+   "converged": true,
+   "iterations": 5
+  },
+  {
+   "index": 750,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 751,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 752,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 753,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 754,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 755,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 756,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 757,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 758,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 759,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 760,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 761,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 762,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 763,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 764,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 765,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 766,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 767,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 768,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 769,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 770,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 771,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 772,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 773,
+   "modelled": true,
+   "converged": true,
+   "iterations": 16
+  },
+  {
+   "index": 774,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 775,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 776,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 777,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 778,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 779,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 780,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 781,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 782,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 783,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 784,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 785,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 786,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 787,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 788,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 789,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 790,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 791,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 792,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 793,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 794,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 795,
+   "modelled": true,
+   "converged": true,
+   "iterations": 10
+  },
+  {
+   "index": 796,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 797,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 798,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 799,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 800,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 801,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 802,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 803,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 804,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 805,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 806,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 807,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 808,
+   "modelled": true,
+   "converged": true,
+   "iterations": 2
+  },
+  {
+   "index": 809,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 810,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 811,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 812,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 813,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 814,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 815,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 816,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 817,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 818,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 819,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 820,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 821,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 822,
+   "modelled": true,
+   "converged": true,
+   "iterations": 2
+  },
+  {
+   "index": 823,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 824,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 825,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 826,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 827,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 828,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 829,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 830,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 831,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 832,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 833,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 834,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 835,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 836,
+   "modelled": true,
+   "converged": true,
+   "iterations": 10
+  },
+  {
+   "index": 837,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 838,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 839,
+   "modelled": true,
+   "converged": true,
+   "iterations": 11
+  },
+  {
+   "index": 840,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 841,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 842,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 843,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 844,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 845,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 846,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 847,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 848,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 849,
+   "modelled": true,
+   "converged": true,
+   "iterations": 9
+  },
+  {
+   "index": 850,
+   "modelled": true,
+   "converged": true,
+   "iterations": 14
+  },
+  {
+   "index": 851,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 852,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 853,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 854,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 855,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 856,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 857,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 858,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 859,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 860,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 861,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 862,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 863,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 864,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 865,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 866,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 867,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 868,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 869,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 870,
+   "modelled": true,
+   "converged": true,
+   "iterations": 17
+  },
+  {
+   "index": 871,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 872,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 873,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 874,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 875,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 876,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 877,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 878,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 879,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 880,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 881,
+   "modelled": true,
+   "converged": true,
+   "iterations": 5
+  },
+  {
+   "index": 882,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 883,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 884,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 885,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 886,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 887,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 888,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 889,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 890,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 891,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 892,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 893,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 894,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 895,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 896,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 897,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 898,
+   "modelled": true,
+   "converged": true,
+   "iterations": 5
+  },
+  {
+   "index": 899,
+   "modelled": true,
+   "converged": true,
+   "iterations": 5
+  },
+  {
+   "index": 900,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 901,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 902,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 903,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 904,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 905,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 906,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 907,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 908,
+   "modelled": true,
+   "converged": true,
+   "iterations": 2
+  },
+  {
+   "index": 909,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 910,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 911,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 912,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 913,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 914,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 915,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 916,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 917,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 918,
+   "modelled": true,
+   "converged": true,
+   "iterations": 70
+  },
+  {
+   "index": 919,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 920,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 921,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 922,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 923,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 924,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 925,
+   "modelled": true,
+   "converged": true,
+   "iterations": 11
+  },
+  {
+   "index": 926,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 927,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 928,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 929,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 930,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 931,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 932,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 933,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 934,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 935,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 936,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 937,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 938,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 939,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 940,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 941,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 942,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 943,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 944,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 945,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 946,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 947,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 948,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 949,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 950,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 951,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 952,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 953,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 954,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 955,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 956,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 957,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 958,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 959,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 960,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 961,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 962,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 963,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 964,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 965,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 966,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 967,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 968,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 969,
+   "modelled": true,
+   "converged": true,
+   "iterations": 19
+  },
+  {
+   "index": 970,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 971,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 972,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 973,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 974,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 975,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 976,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 977,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 978,
+   "modelled": true,
+   "converged": true,
+   "iterations": 2
+  },
+  {
+   "index": 979,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 980,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 981,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 982,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 983,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 984,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 985,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 986,
+   "modelled": true,
+   "converged": true,
+   "iterations": 16
+  },
+  {
+   "index": 987,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 988,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 989,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 990,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 991,
+   "modelled": true,
+   "converged": true,
+   "iterations": 20
+  },
+  {
+   "index": 992,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 993,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 994,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 995,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 996,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 997,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 998,
+   "modelled": true,
+   "converged": true,
+   "iterations": 5
+  },
+  {
+   "index": 999,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1000,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1001,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1002,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1003,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1004,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1005,
+   "modelled": true,
+   "converged": true,
+   "iterations": 11
+  },
+  {
+   "index": 1006,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 1007,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1008,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1009,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1010,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 1011,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 1012,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1013,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1014,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1015,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1016,
+   "modelled": true,
+   "converged": true,
+   "iterations": 17
+  },
+  {
+   "index": 1017,
+   "modelled": true,
+   "converged": true,
+   "iterations": 18
+  },
+  {
+   "index": 1018,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1019,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1020,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1021,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1022,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 1023,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 1024,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 1025,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1026,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1027,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 1028,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 1029,
+   "modelled": true,
+   "converged": true,
+   "iterations": 2
+  },
+  {
+   "index": 1030,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 1031,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1032,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 1033,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1034,
+   "modelled": true,
+   "converged": true,
+   "iterations": 5
+  },
+  {
+   "index": 1035,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1036,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1037,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 1038,
+   "modelled": true,
+   "converged": true,
+   "iterations": 8
+  },
+  {
+   "index": 1039,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1040,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1041,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 1042,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 1043,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1044,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1045,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1046,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1047,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 1048,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1049,
+   "modelled": true,
+   "converged": true,
+   "iterations": 5
+  },
+  {
+   "index": 1050,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 1051,
+   "modelled": true,
+   "converged": true,
+   "iterations": 11
+  },
+  {
+   "index": 1052,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 1053,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1054,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 1055,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 1056,
+   "modelled": true,
+   "converged": true,
+   "iterations": 6
+  },
+  {
+   "index": 1057,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 1058,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1059,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 1060,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1061,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1062,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1063,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1064,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1065,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1066,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1067,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1068,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 1069,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 1070,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1071,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1072,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 1073,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1074,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1075,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 1076,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 1077,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1078,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 1079,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 1080,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1081,
+   "modelled": true,
+   "converged": true,
+   "iterations": 5
+  },
+  {
+   "index": 1082,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1083,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 1084,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1085,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1086,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1087,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1088,
+   "modelled": true,
+   "converged": true,
+   "iterations": 2
+  },
+  {
+   "index": 1089,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 1090,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1091,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 1092,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 1093,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1094,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1095,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 1096,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 1097,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1098,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1099,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 1100,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1101,
+   "modelled": true,
+   "converged": true,
+   "iterations": 5
+  },
+  {
+   "index": 1102,
+   "modelled": true,
+   "converged": true,
+   "iterations": 7
+  },
+  {
+   "index": 1103,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 1104,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 1105,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1106,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 1107,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 1108,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 1109,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1110,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1111,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1112,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1113,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 1114,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1115,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 1116,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1117,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 1118,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 1119,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 1120,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 1121,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 1122,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1123,
+   "modelled": true,
+   "converged": true,
+   "iterations": 5
+  },
+  {
+   "index": 1124,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1125,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 1126,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1127,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1128,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 1129,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1130,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1131,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 1132,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 1133,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1134,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1135,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 1136,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1137,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 1138,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 1139,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1140,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 1141,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 1142,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 1143,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1144,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1145,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1146,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1147,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1148,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 1149,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 1150,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1151,
+   "modelled": true,
+   "converged": true,
+   "iterations": 7
+  },
+  {
+   "index": 1152,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 1153,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1154,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1155,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 1156,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1157,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 1158,
+   "modelled": true,
+   "converged": true,
+   "iterations": 5
+  },
+  {
+   "index": 1159,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 1160,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 1161,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1162,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 1163,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 1164,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 1165,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1166,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 1167,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 1168,
+   "modelled": true,
+   "converged": false,
+   "iterations": 2,
+   "why": "converged to vanishing flows"
+  },
+  {
+   "index": 1169,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1170,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1171,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 1172,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 1173,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 1174,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 1175,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 1176,
+   "modelled": true,
+   "converged": true,
+   "iterations": 5
+  },
+  {
+   "index": 1177,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 1178,
+   "modelled": false,
+   "why": "(R, purity)"
+  },
+  {
+   "index": 1179,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1180,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1181,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1182,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1183,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1184,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1185,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1186,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1187,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 1188,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0,
+   "why": "no answer in 15 s"
+  },
+  {
+   "index": 1189,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 1190,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1191,
+   "modelled": true,
+   "converged": true,
+   "iterations": 3
+  },
+  {
+   "index": 1192,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1193,
+   "modelled": true,
+   "converged": true,
+   "iterations": 7
+  },
+  {
+   "index": 1194,
+   "modelled": true,
+   "converged": true,
+   "iterations": 4
+  },
+  {
+   "index": 1195,
+   "modelled": true,
+   "converged": true,
+   "iterations": 6
+  },
+  {
+   "index": 1196,
+   "modelled": false,
+   "why": "UNIFAC"
+  },
+  {
+   "index": 1197,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1198,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  },
+  {
+   "index": 1199,
+   "modelled": true,
+   "converged": false,
+   "iterations": 0
+  }
+ ]
+}

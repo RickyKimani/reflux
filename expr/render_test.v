@@ -69,6 +69,10 @@ fn test_names_members_and_constants() {
 	renders('N_A*k_B/R', 'N_A * k_B / R', 'N_A·k_B/R', '\\frac{N_{A} \\cdot k_{B}}{R}')
 	renders('pi*P/p_std', 'pi * P / p_std', 'π·P/p°', '\\frac{\\pi \\cdot P}{p^{\\circ}}')
 	renders('g_n*h/c', 'g_n * h / c', 'gₙ·h/c', '\\frac{g_{n} \\cdot h}{c}')
+	// A superscripted symbol to a power: braced, never a double superscript
+	// (M14 step 8, which typesets rates: Xu and Froment's K·p°²).
+	renders('x/p_std^2', 'x / p_std^2', 'x/p°²', '\\frac{x}{{p^{\\circ}}^{2}}')
+	renders('(P/p_std)^2', '(P / p_std)^2', '(P/p°)²', '\\left(\\frac{P}{p^{\\circ}}\\right)^{2}')
 }
 
 fn test_numbers_and_units() {

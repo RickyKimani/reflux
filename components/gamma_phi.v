@@ -55,6 +55,12 @@ pub:
 	solutes []string  // by CAS number
 	pairs   []PairUse // each solvent pair's source, for the binary models
 	notes   []string  // a vapour pressure from its Antoine record; a gas's constant from IAPWS
+	// The options it was built with (M10b step 6), for to_toml, and the
+	// vapour's kᵢⱼ where it's a cubic.
+	liquid   LiquidModel
+	vapour   ?thermo.CubicKind
+	poynting bool
+	kij      ?KijMatrix
 }
 
 // gamma_phi builds a γ–φ fluid of the compounds named.
@@ -246,8 +252,11 @@ pub fn (db Database) gamma_phi(names []string, opts GammaPhiOptions) !GammaPhiSe
 	}
 	mut vapour := ?thermo.Model(none)
 	mut pures := []thermo.Model{}
+	mut kij := ?KijMatrix(none)
 	if kind := opts.vapour {
-		eos := db.fluid(kind, names, kij: opts.kij)!.helmholtz()!
+		vs := db.setup(kind, names, kij: opts.kij)!
+		kij = vs.kij
+		eos := vs.fluid.helmholtz()!
 		if eos is thermo.Cubic {
 			for i in 0 .. nc {
 				pures << thermo.new_cubic(kind, [eos.comps[i]], alphas: [eos.alphas[i]])!
@@ -267,13 +276,118 @@ pub fn (db Database) gamma_phi(names []string, opts GammaPhiOptions) !GammaPhiSe
 		solutes:  solutes
 	})!
 	return GammaPhiSetup{
-		fluid:   thermo.new_phase_fluid(model, ideal)!
-		model:   model
-		records: records
-		solutes: solutes.map(cas[it.i])
-		pairs:   pairs
-		notes:   notes
+		fluid:    thermo.new_phase_fluid(model, ideal)!
+		model:    model
+		records:  records
+		solutes:  solutes.map(cas[it.i])
+		pairs:    pairs
+		notes:    notes
+		liquid:   opts.liquid
+		vapour:   opts.vapour
+		poynting: opts.poynting
+		kij:      kij
 	}
+}
+
+// liquid_name is an activity model's name as a flowsheet file writes it.
+pub fn liquid_name(m LiquidModel) string {
+	return match m {
+		.nrtl { 'NRTL' }
+		.uniquac { 'UNIQUAC' }
+		.wilson { 'Wilson' }
+		.unifac { 'UNIFAC' }
+		.unifac_lle { 'UNIFAC-LLE' }
+		.unifac_dortmund { 'UNIFAC-Dortmund' }
+	}
+}
+
+// pair_parameters names a binary model's parameters, as a file does (M6's
+// D12), in the order PairUse.texts and PairOverride.texts give them: none
+// for UNIFAC, whose parameters are its groups'.
+pub fn pair_parameters(m LiquidModel) []string {
+	return match m {
+		.nrtl { ['tau_ab', 'tau_ba', 'alpha'] }
+		.uniquac { ['tau_ab', 'tau_ba'] }
+		.wilson { ['lambda_ab', 'lambda_ba'] }
+		else { []string{} }
+	}
+}
+
+// to_toml writes how a γ–φ fluid was built, as Setup.to_toml does a
+// cubic's (the C API's reflux_fluid_setup): the liquid's model, the vapour
+// and its kᵢⱼ bank, Poynting; each component as a cubic's are, with whether
+// it's a Henry's-law solute; the vapour's kᵢⱼ pairs, as a cubic's; each
+// solvent pair's parameters with their source, by the components' indices,
+// a's with b first; and the notes. Floats read back exactly.
+pub fn (s GammaPhiSetup) to_toml() !string {
+	vapour := if kind := s.vapour { equation_name(kind) } else { 'ideal gas' }
+	bank := if k := s.kij { k.bank } else { 'none: the vapour is the ideal gas' }
+	mut out := ['equation = ${quote(liquid_name(s.liquid))!}', 'vapour = ${quote(vapour)!}',
+		'kij_bank = ${quote(bank)!}', 'poynting = ${s.poynting}']
+	if s.notes.len > 0 {
+		mut notes := []string{}
+		for n in s.notes {
+			notes << quote(n)!
+		}
+		out << 'notes = [${notes.join(', ')}]'
+	}
+	comps := s.fluid.model.components()
+	for i, r in s.records {
+		c := comps[i]
+		out << ''
+		out << '[[components]]'
+		out << 'cas = ${quote(r.ids.cas)!}'
+		out << 'name = ${quote(r.name)!}'
+		out << 'tc = ${float(c.tc)!}'
+		out << 'pc = ${float(c.pc)!}'
+		out << 'omega = ${float(c.omega)!}'
+		out << 'mw = ${float(c.mw)!}'
+		ig := s.fluid.ideal[i]
+		if dhf := ig.dhf {
+			out << 'dhf = ${float(dhf)!}'
+		}
+		if s0 := ig.s0 {
+			out << 's0 = ${float(s0)!}'
+		}
+		out << 'solute = ${r.ids.cas in s.solutes}'
+	}
+	if k := s.kij {
+		for p in k.pairs {
+			out << ''
+			out << '[[pairs]]'
+			out << 'i = ${p.i}'
+			out << 'j = ${p.j}'
+			out << 'k = ${float(p.k)!}'
+			out << 'source = ${quote(p.source.str())!}'
+			if used := p.used {
+				out << 'line = ${used.line}'
+				out << 'comment = ${quote(used.comment)!}'
+			}
+			if p.others.len > 0 {
+				out << 'others = [${p.others.map(it.line.str()).join(', ')}]'
+			}
+		}
+	}
+	keys := pair_parameters(s.liquid)
+	for u in s.pairs {
+		out << ''
+		out << '[[liquid_pairs]]'
+		out << 'i = ${s.model.solvents[u.i]}'
+		out << 'j = ${s.model.solvents[u.j]}'
+		for k, key in keys {
+			if k < u.texts.len {
+				out << '${key} = ${quote(u.texts[k])!}'
+			}
+		}
+		out << 'source = ${quote(u.source.str())!}'
+		if l := u.listing {
+			out << 'line = ${l.line}'
+			out << 'comment = ${quote(l.comment)!}'
+		}
+	}
+	return out.join('
+') + '
+'
 }
 
 // liquid_top is where a solvent's vapour pressure or liquid density first ends,

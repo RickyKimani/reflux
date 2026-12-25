@@ -63,3 +63,43 @@ fn missing(id i64) string {
 	}
 	return '${id} is not a handle'
 }
+
+// claim is a flowsheet's state, marked busy for the calling thread (M10b's
+// D4): a flowsheet is used by one thread at a time, and another thread's
+// call while it's busy is refused, never a race. The flag is the registry's
+// lock's to guard, which is held only to look and mark: V 0.5.2's
+// Mutex.try_lock always fails on Windows unless built with -d windows_7.
+fn claim(id i64) !&FlowsheetState {
+	registry.mu.lock()
+	defer {
+		registry.mu.unlock()
+	}
+	item := registry.items[id] or {
+		return CallError{
+			result: bad_handle
+			reason: missing(id)
+		}
+	}
+	if item is FlowsheetItem {
+		mut st := item.state
+		if st.busy {
+			return CallError{
+				result: busy
+				reason: 'flowsheet ${id} is in use by another call: a flowsheet is used by one thread at a time'
+			}
+		}
+		st.busy = true
+		return st
+	}
+	return CallError{
+		result: bad_handle
+		reason: 'handle ${id} is ${what(item)}, not a flowsheet'
+	}
+}
+
+// release ends a call's claim on a flowsheet.
+fn release(mut st FlowsheetState) {
+	registry.mu.lock()
+	st.busy = false
+	registry.mu.unlock()
+}

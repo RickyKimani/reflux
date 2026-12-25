@@ -183,6 +183,11 @@ fn check_tpn() {}     // private
   tests can import it ([water/if97_95_test.v](../water/if97_95_test.v)), as
   long as it imports nothing of the parent's, and `v test water` runs both
   folders' tests.
+- **Helpers that several test files share** go in such a submodule, since
+  each test file builds alone (§9): `columns/idealised/` holds the test-only
+  phase models that `columns`' three test files use, where a non-test file
+  in `columns` would have made them part of the library, with notices for
+  every function its own build doesn't call.
 - Struct fields have visibility sections instead of per-field capitals:
 
 ```v
@@ -251,6 +256,13 @@ Two relatives of that rule:
 - A parameter can't take an imported module's name either:
   `fn csv_names(components []string)` in a file that imports `components` is
   "duplicate of an import symbol".
+- A local named like a builtin function is a notice, "variable `free`
+  shadows a function declaration": V's `free()` is builtin. A column's count
+  of free draws became `unfixed` (probed; M7 step 6).
+- A method named `free` must take no arguments ("`.free()` methods should
+  have 0 arguments"): V reserves the name for its manual memory management,
+  whatever the type. Go has no such word. The flowsheet fuzzer's
+  `Sheets.free(k)` became `drop` (probed; M10b step 9).
 
 **Closures capture explicitly, and by value.** A Go closure silently
 captures variables by reference, so a loop variable or a later assignment
@@ -298,6 +310,19 @@ As in Go, a type satisfies an interface just by having the methods; there's
 no `implements`. A struct that already has a method of the right name and
 signature can be passed as it is: `flash.StateFlash` has
 `eval(x, mut f, mut jac)`, which makes it a `numeric.System`.
+
+The leak hides in small places: a comparator for `sort_with_compare` that
+captures (`fn [cycles] (a &int, b &int) int`), a predicate passed to a
+helper (`fn [k] (i int) bool`), a local helper (`feedish := fn [sp] ...`).
+M10b's step 9 found five, which ran on every load or solve: planning's tear
+search sorted its cycles with one, once per block, so 5,000 solves of one
+flowsheet held 900 KiB more at the end than after the first 500 (about 140
+bytes a solve). Sorting keyed structs with a plain function
+(`keyed.sort_with_compare(shorter_cycle)`), passing a list (`?[]int`)
+instead of a predicate, and passing what was captured as an argument kept
+it flat. `grep -rn "fn \["` lists every capturing closure. A `fn (x int)
+bool { ... }` with no capture list is a plain function, and costs nothing
+(probed: 200,000 of each passed in a loop held 0 KiB and 22.7 MiB).
 
 `mut` in the capture list doesn't change this: `fn [mut n] () { n++ }`
 increments the closure's *own* copy, and the outer `n` stays where it was.
@@ -420,6 +445,11 @@ p := thermo.saturation_pressure(eos, 350.0) or {       // handle it; `err` is in
   quantity.Dim{}` is "non-name `none` on left side of `:=`". Go's `nil` is
   only predeclared, and can be shadowed; V's `none` can't. M9 hit it twice,
   naming a pure number's dimension, and calls it `pure`.
+- **A keyword can name a field but not a variable:** `struct Read { as
+  int }`, `Read{as: 2}` and `r.as` compile, and so does a parameter
+  `fn f(as int)`, but `return as` is "unexpected keyword `as`": a
+  name read on its own is parsed as the keyword. M14 step 3 calls the field
+  `kind` (probed in V 0.5.2).
 - **`?T` is an Option**: a value or `none`, with no error message. Use it
   when "nothing here" is a normal answer, not a failure. `liquid_volume` in
   [thermo/model.v](../thermo/model.v) returns `?f64`, and `none` there
@@ -453,6 +483,12 @@ dhf := ig.dhf or { 0.0 }                 // a value either way
   `fluid(dhf ?f64, s0 ?f64)` (M5a) is called `fluid(-241814.0, 188.724)`
   where the data has water's formation values, and could be `fluid(none,
   none)` where it hasn't. Probed under tcc and gcc.
+- **An Option field of interface type refuses a pointer.** With
+  `struct Holder { shape ?Shape }` and `m := &Sq{2.0}`, `Holder{shape: m}`
+  is "cannot assign a pointer to option struct field", though a plain
+  `Shape` field takes `m` as Go's interface would. Convert first:
+  `Holder{shape: Shape(m)}`. M12's `eos/flash_test.v` keeps a fluid's
+  `helm ?thermo.Model` so (probed, M12 step 5).
 - **An Option of an interface works as a field**, `m ?thermo.Model`, set
   from a plain value and read with `m := s.m or { … }`, where Go would use
   a nil interface. `flash.StepBack` (M5a) holds the model a search may ask
@@ -607,8 +643,45 @@ if _ := qp(p) {
   Result"). Put the dispatch in a function that returns `!T`, each arm
   `return f(…)!`, and handle that call once (probed in V 0.5.2;
   `state97` in [water_command.v](../water_command.v)).
+- **There's no Result of an Option.** `fn find(x int) !?int`, Go's
+  `(*int, error)`, is refused: "the type must be Option or Result", and its
+  `return ?int(none)` "cannot use `?int` as type `!?int`" (probed in V
+  0.5.2). Return the Option and an error code as a tuple, or make "none" a
+  value of its own: `database_or_default` in
+  [capi/flowsheet.v](../capi/flowsheet.v) returns `(?Database, i32)`.
+- **A `!= none` check unwraps the Option in its branch.** After
+  `if o != none { … }`, `o` is its value inside the braces, as after
+  `if v := o { … }`, so `o or { … }` there is refused: "cannot use `or {}`
+  block on non-option variable `o` (it was already unwrapped … by an
+  earlier none check)". Go's `if p != nil` changes no type. Use `o` as the
+  value, or test with `if v := o` and keep `o` an Option (probed in V 0.5.2;
+  `proto_solve` in
+  [spike/python_units/proto/proto.v](../spike/python_units/proto/proto.v),
+  M10b step 0).
+- **Never turn a Result into an Option with `o = f() or { none }`.** Go
+  has no such step; in V 0.5.2 it compiles only as an assignment to an
+  existing `?T` (`x := f() or { none }` is refused: "must provide a value
+  of type"), and then it's wrong. When `f` fails, `o` holds an empty error,
+  not `none`: `o or { g()! }` then returns that error from the function
+  instead of running its block, and the error's `msg()` panics, "interface
+  method IError.msg not implemented" (its `type_name()` is `''`). For an
+  `int` the C doesn't compile at all. Write `if v := f() { o = v }`.
+  Found in M12 step 14: `flash`'s stability test, whose extrapolated trial
+  had no state on CPA, made a PT flash fail with that error, and Python
+  exit with no traceback. Probed in a 25-line program, tcc and gcc alike.
 
 ---
+
+**A Result isn't a value you can hold.** Go's `(T, error)` pair can sit in
+a map or a slice; V's `!T` can't. Probed (M12 step 6): a map literal
+`{'case': ge_cubic(...)}` of calls returning `!GeCubic` is a compile error
+at every entry, "should have either an `or {}` block, or `!` at the end".
+To test many calls that should each fail, hold the calls, not their
+results: [mixing/ge_cubic_test.v](../mixing/ge_cubic_test.v)'s `Try`
+struct has a name and a `fn () !GeCubic`, each a closure capturing what it
+needs (`fn [srk, nrtl] () !GeCubic { return ge_cubic(srk, nrtl, .hv) }`),
+and the loop runs `if m := tr.make() { … } else { … }`. Closures are fine
+in a test; it's per-flash code that mustn't make them (§3).
 
 ## 5. Interfaces vs sum types
 
@@ -697,6 +770,16 @@ M8's optional interface for a unit that can start from its last answer
 is what the PFR uses to keep Wilke's viscosities
 ([reactors/pfr.v](../reactors/pfr.v)): `if visc is Wilke { … } else { … }`
 as an expression, with statements and a `!` call in its branches.
+
+**But not to an interface that embeds another, for the embedded methods.**
+With `interface Resumes { Warm; resumes() bool }`, `if u is Resumes {
+u.calculate_from(…) }` compiles, and then the C compiler stops: V 0.5.2
+writes the call as `Unit__calculate_from`, a function it never wrote
+("implicit declaration of function"; tcc's "unresolved reference"). Probed
+with three interfaces and one struct. Go's type assertion reaches embedded
+methods like any other. So `flowsheet.Resumes` has a method of its own,
+`resume`, which a column's answers by calling its `calculate_from`
+([flowsheet/warm.v](../flowsheet/warm.v), M7 step 8).
 
 **An interface can hold a pointer, and sees what's done to its target
 later,** as a Go interface holding a `*T` does. Boxing a struct value as an
@@ -999,6 +1082,14 @@ like Go. The stability iteration hit the first case, keeping last step's
 array (`last_step = step.clone()` in
 [flash/stability.v](../flash/stability.v)).
 
+**A slice of a `mut` array is a copy, with a notice.** `y := x[0..2]` with
+`mut x` is "an implicit clone of the slice was done here": V won't let `y`
+alias what `x` may still change, so it copies, and says so. Write
+`x[0..2].clone()` when the copy is meant, or `unsafe { x[0..2] }` when it
+isn't. A slice of an immutable array shares, as a Go slice does, with no
+notice. Probed; the inside-out loop's state builds x as it goes, and its
+slices became `.clone()` ([columns/inside_out.v](../columns/inside_out.v)).
+
 **`clone` on an array of arrays is deep,** where Go's `slices.Clone` copies
 only the outer slice. Probed: after `c := b.clone()` on a `[][]f64`,
 `c[0][0] = 9` leaves `b` as it was. A row taken out still shares, as in Go:
@@ -1041,6 +1132,15 @@ which they are by name. In V:
 - `strconv.atoi` takes a sign, `+1` or `-1`, as Go's `Atoi` does, and refuses
   `''`. [release/release.v](../release/release.v) checks that a version's parts
   are digits itself.
+
+**Multi-line text: a plain literal, never `'''`.** Go writes multi-line text
+in backquotes. V's `'...'`, `"..."` and raw `r'...'` may all run over
+lines, the newlines kept, and the first two still interpolate. There are no
+triple quotes, and V 0.5.2 doesn't refuse them: `t := '''x'''` compiles under
+`-W`, and `t` is `''`, the `x` dropped without a word (probed). A Python
+habit turns a whole block of text into nothing, so a test of text built so
+should check what it holds, as `benchmarks/m10b_test.v` checks the study's
+text.
 
 **`strings.levenshtein_distance(a, b)`** is in V's standard library, while
 Go's has no edit distance. It counts bytes, not runes, so dropping the
@@ -1116,6 +1216,33 @@ it. V 0.5.2's `toml` can panic on a `\u` escape, in a slice that's off by one,
 and [flowsheet/file.v](../flowsheet/file.v) scans a file for those first. Fuzz a
 library you hand user input to.
 
+A hang is as bad, and the fuzz found one (M10b step 9). V 0.5.2's
+`toml.parse_text` never returns on a key of digits and a dash with no `=`
+after it: `1-b`, `1-`, `a = { 1-b }`, a text cut after `1-butanol`. Its
+`Parser.key()` reads tokens until an `=`, a `.` or a `]`, and at the end of
+the text the next token is always `eof`, so it spins. A probe of
+`toml.parse_text('1-b')` under a 5 s timeout never returned, where `x-b`,
+`1b` and `1-b = 2` were refused or read at once. `check_text` refused such a
+key unless an `=` or a `]` followed on its line, outside strings and comments.
+M14's span scanner found that not enough (step 2): the key is read up to the
+next `=`, `.` or `]` wherever it is, swallowing what comes between, so
+`{ 1-butanol  0.2, methanol = 0.05 }` read as one key, `1-butanol0.2,methanol`,
+and was accepted. `check_text` now refuses a key of digits and a dash unless
+it's bare characters, blanks, then `=` (or `.`, or `]` in a header).
+To find where a fuzz hangs, have it print each call to stderr before making
+it, and build the test as a program (`v -o fz.exe capi/fuzz_test.v`): `v
+test` keeps a test's output until it ends.
+
+**An array of arrays can't break its lines before a decimal** (M12 step
+12). V 0.5.2's `toml` refuses an inner array that begins after a newline
+inside its outer array if it holds a number with a decimal point: `a = [\n
+[0.5],\n]` and `a = [[1], \n[0.5]]` give "expected token "comma" but found
+"period"", where `a = [[1, 2, 0.5], [3, 4, 1.5]]` on one line, `[\n [1e3],\n]`,
+`[\n 0.5,\n 1.5,\n]` and `[\n { b = 0.5 },\n]` all read (a probe of each).
+Python's `tomllib` reads them all, so a generator's file can be valid TOML
+that reflux can't read: `data/parameters/psrk.toml` writes its interactions
+as `[[interactions]]` tables with named keys, which read the same in both.
+
 **A library's TOML tree has line numbers.** `toml.parse_text(text)!.ast.table` is
 a tree of `ast.Value`, and its leaves keep `pos.line_nr`, where `doc.value(...)`
 keeps nothing. Strings in it are decoded, so writing one back means escaping it
@@ -1179,7 +1306,23 @@ padding. Right-align is `'${s:8}'` and left-align is `'${s:-8}'`.
   building ("cannot register struct `Problem`, another type with this name
   exists"), and running `sqp_test.v` alone didn't show it. The interface is
   `Constrained` now (M8 step 9). After adding a name to a module, run all
-  of its tests, not the new file's.
+  of its tests, not the new file's. A function clashes the same way:
+  `capi`'s `pick` for a flowsheet's study broke `fuzz_test.v`, which has a
+  generic `pick` of its own ("redefinition of function `pick`"), and a
+  local in `capi` named `inputs`, like a function of that test's, is a
+  notice there ("variable `inputs` shadows a function declaration"), which
+  the checks don't allow (M10b's bundle B; now `plan_index` and `chosen`).
+  The other side of it: one test file can't use another's helpers. A
+  `helper()` in `a_test.v` is "unknown function: helper" in `b_test.v` of
+  the same module, where Go's test files share a package. So M12's
+  `eos/flash_test.v` builds its own fluids rather than call
+  `pcsaft_test.v`'s (probed, M12 step 5).
+- **`-prod` drops asserts.** `v -cc gcc -prod test` builds a test with
+  every `assert` compiled out: a test whose `assert 1 == 2` fails under a
+  plain build passes, reporting "0 asserts". Go's `go test` has no such
+  mode. For a long test that needs gcc's speed, build with
+  `-cc gcc -cflags -O2`, which keeps them (probed, M12 step 5; found when
+  `eos/flash_test.v`'s sweep "passed" with 0 asserts).
 - `math.tolerance(a, b, tol)` is the relative-or-absolute float compare.
 - **An expensive fixture, computed once.** A `const` whose value is a
   function call is evaluated when the program starts, so every test function
@@ -1209,6 +1352,10 @@ const imported = import_files(@VMODROOT, vendored) or { panic(err) }
   a local in one of the module's files makes that local a notice ("shadows a
   function") in the test's build: the fuzzer's `text` did, against
   `database.v`'s `text`, and became `c_text`.
+  A test's *const* is worse: a local named like it in any of the module's
+  files is an error, "duplicate of a const name", in that file, so the
+  test breaks code it never touches. The fuzzer's `const names` broke
+  `units.v`'s local `names` and became `fuzz_names` (probed; M10b step 9).
 - **A table of cases is an array of structs, not a map.** A map literal keyed
   by calls runs every call and keeps one entry per distinct key, so cases
   that all return the same code collapse into the last, and only it is
@@ -1225,6 +1372,14 @@ m := {
   A struct can't be a map key at all ("map key type not supported"). Go
   allows a comparable struct as a key, and would have caught the duplicates
   in a literal of constants, but not of calls either.
+- **`-run-only` filters every file in the call,** like `go test -run`
+  across packages: `v test -run-only test_the_second_start a_test.v
+  b_test.v` runs that function in whichever file has it and nothing in the
+  other, which passes with no tests run ("0 total" for that file alone). A
+  mutation script that ran a file's whole test with another file's one
+  function, in one call, saw two planted mistakes in M7's start survive that
+  the first file's test catches (step 12, after the owner chose more solver
+  work). Give each file its own call.
 - The thermo tests are mostly **identities**, not stored numbers: derivatives
   against finite differences, Euler homogeneity, Σ nᵢ ln φᵢ = Gʳ/RT, and the
   Newton solver against the polynomial roots. Identities catch bugs that
@@ -1397,8 +1552,30 @@ What M1's spike and M10a learned, in V terms:
     Linux the library unregisters that thread at the end of its first call,
     unless it's the process's first thread, as Boehm allows once for the main
     thread ([capi/gc_threads.h](../capi/gc_threads.h)).
+- **A C function pointer is a V function type.** Declare the type,
+  `type Callback = fn (ctx voidptr, x f64, out &f64) int`, take the pointer
+  as `voidptr`, and cast it, `f := unsafe { Callback(p) }`: V calls it as C
+  would, from any thread. A `ctypes` callback, a Python function, is such a
+  pointer, and ctypes takes the GIL itself on whichever thread calls it, a
+  thread V spawned included (M10b step 0's probe,
+  [spike/python_units/probe/probe.v](../spike/python_units/probe/probe.v)).
+  Go's cgo can't call a C function pointer at all without a C wrapper. Two
+  cautions:
+  - a struct field of the type needs `@[required]` (§14's "uninitialized
+    `fn` struct fields");
+  - a Python exception the callback doesn't catch is printed by ctypes, and
+    the C caller gets whatever was in the return register: 435378750, then
+    40, in the probe, never a clean failure. So the Python side catches
+    everything and returns a code, and the V side checks every output.
+- **`usize` is deprecated** in V 0.5.2, an error under `-W` ("use `uint`
+  instead"); `uint` is 8 bytes on 64-bit Windows. For a C function returning
+  `size_t` or the collector's `GC_word`, declare `u64` on the 64-bit targets
+  CI builds: `fn C.GC_get_gc_no() u64` (probed in V 0.5.2).
 - **`defer { … }`** runs at function exit, as in Go, except that it takes a
-  block rather than a call.
+  block rather than a call, and that inside a loop's body it runs at the end
+  of each pass: `for i in 0 .. 3 { defer { log << i } … }` logs each i
+  before the next pass begins, where Go's would run all three on return
+  (probed in V 0.5.2; M14 step 3 had assumed Go's).
 - **tcc can't build usable shared libraries** on Windows or Linux; use gcc.
 - **gcc exports every symbol from a Windows DLL** unless told otherwise: 1,600
   of them, the collector's included. A `.def` file listing the exports
@@ -1471,6 +1648,16 @@ prevents, with 8 threads:
 So a test of a lock must make the map grow while it reads, and more than
 once: [capi/capi_test.v](../capi/capi_test.v) runs 20 rounds, each on an
 empty map. It then catches the unlocked read in every run.
+
+**`Mutex.try_lock` always fails on Windows** unless the program is built
+with `-d windows_7`: V 0.5.2's Windows mutex is an SRW lock, and its
+`try_lock` is `TryAcquireSRWLockExclusive` only behind that flag, `false`
+otherwise, on a free mutex too (probed: `false`, then `true` with the
+flag). Go's `TryLock` works everywhere. On Linux it's `pthread_mutex_trylock`
+and works. So refusing a second caller, rather than waiting, is a flag
+guarded by a lock that's held only to look and set it: `claim` in
+[capi/registry.v](../capi/registry.v), one thread at a time on a
+flowsheet's handle (M10b's D4).
 
 ---
 
@@ -1696,6 +1883,21 @@ takes an integer as a float only when it's exact (|i| ≤ 2⁵³).
 
 ## 14. V limits that shaped this code
 
+**V's compiler has a 32 MB stack on Windows and 8 MB on Linux,** and
+some programs need more than 8. V's `makev.bat` links V with
+`-Wl,-stack=33554432`; on Linux it gets the default `ulimit -s`, 8 MB. So a
+program V compiles on Windows can overflow V on Linux: "V panic: stack
+overflow", in the compiler, before any C. M10b's bundle B did it with one
+expression: `(item as Thing).n`, an `as` cast from `capi`'s `Item`
+interface, once one of `Item`'s types held a whole `flowsheet.Loaded`. CI's
+Ubuntu jobs both failed on `capi/capi_test.v`; the smart cast,
+`if item is Thing { item.n }`, compiles. To reproduce it on Windows, copy
+`v.exe` with its PE header's stack reserve set to 8 MiB, beside a
+`<copy>.vroot` file naming V's folder (how V's own `v1_fallback.exe` finds
+its root): the copy overflowed where Linux did, and bisecting the test
+under it found the cast. Go's goroutine stacks grow, so Go has no such
+limit.
+
 **Operator overloading needs both operands to be the same type.** `2.0 * x`
 doesn't compile when `x` is a user-defined `Dual`. That's why the models use
 hand-written derivatives rather than automatic differentiation (see
@@ -1772,6 +1974,18 @@ makes C that casts through `_object` twice, and both tcc and gcc refuse it
 compiler, which fails on something else. Take the field into a local first,
 `kij := m.kij`, and interpolate that. A report to make upstream.
 
+**Nor a smart-cast sum-type parameter inside an `or` block's `${}`.**
+With `fn read(a json2.Any) !int`, after `if a is string`, the line
+`return pick(a) or { error('no ${a}') }` makes C that hands
+`json2.Any.str` the value where it takes a pointer: tcc refuses it
+("cannot convert 'struct json2__Any' to 'struct json2__Any *'"), and V
+then builds with gcc: a test that builds in 37 s under tcc was still
+building after ten minutes. `pick(a)` outside the `or` block is fine. Take it into a local
+first, `name := a`, and use `name` in both places: a probe built under
+tcc both ways, the first refused and the second printing `no two` (M14
+step 8, `service/units.v`'s `unit_set_from`). A slow test build may be
+this fallback: `-cc tcc` shows the C error that V otherwise hides.
+
 **On Windows, `import runtime` breaks the default build.** Even a
 three-line program that prints `runtime.nr_cpus()` fails: tcc can't parse
 the `psapi.h` that `runtime` includes, and V's gcc retry fails in its
@@ -1779,6 +1993,15 @@ module cache. Only the fallback compiler builds it, slowly, and it files a
 report (above). [tools/check.vsh](../tools/check.vsh) sets its job count
 to a constant instead. `v vet` wouldn't have warned about either this or
 `a + b` on arrays: it checks style, not types, so build what you change.
+
+**`v -check` type-checks without building,** as `go vet` does with types
+or `go build` with no output: `v -W -check tools/check.vsh` scans, parses
+and checks every function, makes no C and runs nothing. That last part
+matters for a `.vsh`, which a plain build would also run. It takes about
+0.8 s here. A probe, `x := 3` then `y := x + "a"`, failed with
+"operator `+` cannot concatenate `int` and `string`", exit 1.
+[tools/affected.vsh](../tools/affected.vsh) runs it on changed scripts and
+`tools/` programs, which no test compiles (M12 step 0).
 
 **Double-quoted strings interpolate too.** `'${x}'` and `"${x}"` are the
 same in V, unlike Go's `"..."` and backquoted raw strings. A script that
@@ -1797,3 +2020,100 @@ and two Options are equal when neither has one or both have equal ones, as a
 probe showed. Go would compare two `*string` by address, so you'd write a
 helper; [flowsheet/golden_test.v](../flowsheet/golden_test.v) just writes
 `g.from == w.from`.
+
+**`v -o FILE script.vsh` builds the script and runs it too.** A `.vsh` is a
+script: building it with `-o`, as you'd `go build -o` a command, also runs it
+once, with no arguments. M7's step 12 had a ChemSep script build
+`tools/column_sweep.vsh` with `-o` to run it later with `--cases`, and the
+build ran the whole 1,200-column sweep first (probed on a one-line `.vsh`:
+the build printed its output). `v run script.vsh args` is the way; it writes
+`script.exe` beside the script, which a copy already running holds on
+Windows, so a second `v run` of it fails to replace the binary.
+
+**Reading stdin a line at a time: neither of V's own ways will do for a
+service.** M14's service reads JSON-RPC requests from a pipe, one a line, and
+must answer each before the next arrives (the application waits for it).
+Probed in `spike/m14/serve_stub` (2026-12-15), V 0.5.2 on Windows:
+- `os.get_raw_line()` reads a byte a call: a 2 MB line took 5.5 s through a
+  pipe and 15.7 s from a redirected file.
+- `io.new_buffered_reader(reader: os.stdin()).read_line()` holds a line back
+  until the next one arrives (line 1 answered at line 2), so a caller waiting
+  for each answer deadlocks: the Tauri probe hung.
+- `os.stdin().read(mut buf)` is C's `fread`, which waits to fill `buf`: the
+  same hold-up, until 64 kB or the pipe's end.
+- `os.fd_read(0, 65536)` is C's `read` on file descriptor 0, which returns
+  what the pipe has. A line reader over it (keep the bytes after the last
+  newline for the next call) answers each line as it arrives, and reads 2 MB
+  in 0.3 s. Go's `bufio.Scanner` behaves like this out of the box.
+
+**V's TOML positions are scalars' only, and one byte late.** `toml.ast`'s
+`token.Pos` (offset, length, line, column) is on each scalar value: a string
+(quotes included), a number, a bool, a date. Tables, keys, arrays and inline
+tables have none. Its `pos` is one past the value's first byte: on all
+144,854 scalars of the repository's 717 TOML files, `pos.pos - 1` is the
+first byte and `pos.len` the length (`spike/m14/spans`, 2026-12-15). M14's
+span scanner gives keys and tables their ranges itself, held against those
+positions.
+
+**A string slice is a copy, so `text[i..]` in a loop is quadratic.** A Go
+slice of a string shares its bytes; V 0.5.2's `s[a..b]` allocates and
+copies them (its strings end in a zero byte, so a slice can't share): the
+slice's `.str` pointer isn't the text's. `text[i..].starts_with('y')` at
+every `i` of a 200,000-byte text took 41 s, comparing `text[i]` in place
+3 ms (probed 2026-12-15). M14 step 2 found two such loops: the span
+scanner's header close and `check_text`'s triple quotes, which cost 108 ms
+on a 1,050-unit flowsheet (1.5 ms compared in place).
+
+**An Option field assigned `f() or { ...; none }` doesn't build.** With
+`db ?Db` a field and `f` returning `!Db`, `s.db = f() or { log(err); none
+}` type-checks, and V 0.5.2 writes C that assigns an option to the plain
+struct: tcc refuses it, then gcc (`incompatible types when assigning to type
+'main__Db' from type '__v_option'`), and V's fallback compiler with them.
+An if-guard builds: `if db := f() { s.db = db } else { log(err) }` (probed
+2026-12-15; found in M14 step 2's server).
+
+**Windows hands a program's stdin over in text mode.** C's runtime there
+turns each CRLF read from file descriptor 0 into LF (seen in step 1: a
+request sent with CRLF arrived without its CRs), unless the descriptor is put
+in binary mode:
+`C._setmode(0, C._O_BINARY)` with `#include <io.h>` and `<fcntl.h>` in a
+`_windows.c.v` file (`service/stdio_windows.c.v`). A protocol that counts
+bytes, as LSP's `Content-Length` does, is broken by the translation; Go's
+`os.Stdin` is binary already. The service sets stdout
+so too, for the bytes it writes to be the bytes sent.
+
+**V's TOML errors place themselves by an excerpt, not a line.** Most of
+V 0.5.2's `toml` errors, its checker's and its parser's, carry no line:
+they end `... in ...EXCERPT...` (or `in this (excerpt): "...EXCERPT..."`),
+the text ten bytes either side of the token's position (`Scanner.excerpt(pos,
+10)`), each newline written as `\n`. The one with a `(line,col)` is an
+escape's, and that's inside its string, not the file. `flowsheet`'s
+`syntax_error` finds the excerpt in the text when it's there once, which
+gives the line; before M14 step 2 an escape's error was put on line 1. The
+parser also reads one comma before an array's first element and any comma
+after a newline inside one (`[,1]`, `[1,\n,2]`), and one before an inline
+table's first key (`{,a = 1}`), which TOML refuses.
+
+**Each `_test.v` file is a program of its own,** even inside a module (`module
+service` at its top): a helper in `server_test.v` isn't seen from
+`diagnostics_test.v`. Go compiles a package's test files together. Put
+shared helpers in the module's own code, or repeat them.
+
+**An `or` block whose value is an error built with `[]` breaks tcc.**
+`return opt() or { fail('why', []) }`, the error the block's value, makes C
+that uses an array literal's temporary before declaring it: tcc refuses it
+(`'__arr_lit_2' undeclared`), and V quietly builds the program again with
+its fallback compiler, minutes later. Write `or { return fail('why', []) }`:
+the same in V, and C that builds (`.claude/probes/arrlit`, M14 step 4). An
+array literal inside `.any()` or an `if` expression's arms is fine. Go has
+no hidden temporaries to misplace.
+
+**A copied interface value still reaches the caller's object.** A watcher
+passed in a `@[params]` struct's interface field, `watch Watcher =
+Unwatched{}`, then copied, `mut w := p.watch`, and called, `w.stop()`,
+changes the `&Counter` the caller gave: copies of an interface share what
+it points to, as Go's interface holding a pointer does. That's how one
+cancel flag reaches a study's every worker and every solve inside it
+(`.claude/probes/watcher`, M14 step 5: three calls in the loop and one
+through a second copy, and the caller's count was 4). Give it a pointer
+(`&Counter{}`, or a `@[heap]` struct), so there's one object to share.

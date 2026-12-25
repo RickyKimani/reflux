@@ -1,0 +1,24 @@
+{
+  "source": "reflux kinetics check and explain on testdata/flowsheets/reformer.toml at 900 K, 15 bar, CH4=0.2 H2O=0.45 H2=0.2 CO=0.1 CO2=0.05 (2026-12-15); dH and dG at 298.15 K from the component files' dhf and dgf; K900 from explain's Keq·p°² over p°² (bar)",
+  "reactions": {
+    "reforming": { "equation": "CH₄ + H₂O = CO + 3 H₂", "dH": 205.80, "dG": 141.93, "K900": 1.3155, "r": "−0.28083" },
+    "shift": { "equation": "CO + H₂O = CO₂ + H₂", "dH": -41.17, "dG": -28.63, "K900": 2.2955, "r": "6.4065" },
+    "overall": { "equation": "CH₄ + 2 H₂O = CO₂ + 4 H₂", "dH": 164.64, "dG": 113.30, "K900": 3.0197, "r": "0.15046" }
+  },
+  "explain": [
+    ["k₁", "4312.8", "mol·Pa<sup>0.5</sup>/(kg·s)"],
+    ["DEN", "5.7295", ""],
+    ["K<sub>CO</sub>·p<sub>CO</sub>", "1.5554", ""],
+    ["K<sub>H₂</sub>·p<sub>H₂</sub>", "0.001189", ""],
+    ["K<sub>CH₄</sub>·p<sub>CH₄</sub>", "0.33236", ""],
+    ["K<sub>H₂O</sub>·p<sub>H₂O</sub>/p<sub>H₂</sub>", "2.8406", ""],
+    ["K·p°²", "1.3155×10<sup>10</sup>", "Pa²"],
+    ["Q", "2.0000×10<sup>10</sup>", "Pa²"],
+    ["Q/K", "1.5203", ""]
+  ],
+  "check": [
+    ["warning", "K_H2O rises with T: its ΔH, 88.68 kJ/mol, is above zero, where adsorption is exothermic (unless the term lumps more than an adsorption)", "site Ni · :34"],
+    ["note", "overall = reforming + shift: fine for kinetics, each having its own rate, but an equilibrium over these reactions needs them independent (2 of 3 are)", "overall · :57"],
+    ["note", "reforming's, shift's and overall's rates are zero at the equilibrium this state reaches, over reforming and shift, and run towards it at the state", "at 900 K, 15 bar"]
+  ]
+}

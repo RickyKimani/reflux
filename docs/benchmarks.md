@@ -214,6 +214,30 @@ What each phase's transport costs a report (D11: worked out for the report, afte
 | `reference.toml` | 21 | 265 µs | 142 µs | 5.84 µs |
 | `rankine_if97.toml` | 6 | 36.4 µs | 20.0 µs | 2.74 µs |
 
+## A column
+
+M7 step 15, D21, exit criterion 13: step 0's depropanizer (ethane to n-pentane on PR, 20 stages, the feed on 10, R = 2.5, B = 60 mol/s, 15 bar), `testdata/flowsheets/depropanizer.toml`'s column, by reflux, ChemSep LITE and DWSIM, in one session. `tools/gen_m7_bench.py` writes `testdata/m7_bench.json`, on AMD Ryzen 5 PRO 3500U w/ Radeon Vega Mobile Gfx, Windows-11-10.0.26300-SP0, on 2026-12-01, with DWSIM 9.0.5.0 and reflux built with gcc 16.2.0 -prod. reflux ran before ChemSep's runs and again after, each the best of three after an untimed run; the faster is shown. DWSIM ran last. Recorded, with no target.
+
+### One solve
+
+| | Time | Over reflux |
+|---|---|---|
+| reflux, inside-out then Naphtali–Sandholm, to 1e-12 | 33.5 ms | 1 |
+| ChemSep, Naphtali–Sandholm to 1e-6, by its own clock | 46.0 ms | 1.4 |
+| ChemSep, the program's run, its start included | 231 ms | 6.9 |
+| DWSIM, Naphtali–Sandholm at its defaults | 908 ms | 27 |
+
+### Its reflux ratio, 1.5 to 4 in 50 points
+
+| | All 50 | Over reflux, warm |
+|---|---|---|
+| reflux, warm | 945 ms | 1.0 |
+| reflux, cold | 1.88 s | 2.0 |
+| reflux, warm, 4 workers | 708 ms | 0.75 |
+| DWSIM, 50 solves in a loop | hung at R = 2.878, its 27 points before in 21.9 s | 43, by their rate |
+
+A study's warm points start from their neighbours (M8's D6); DWSIM's loop starts each from its last answer. DWSIM's sensitivity form can't vary a column's spec, so its study is the loop, in a thread: a point not done in 120 s is where it hung (its solve can't be interrupted).
+
 ## From Python
 
 M10a step 7, exit criterion 10: what a call from Python costs over V's own loop doing the same work. Methane, ethane and n-butane, 30/30/40, at 20 bar, from 220 to 400 K (one point at 300 K), with Peng–Robinson and the database's kᵢⱼ. `tools/gen_m10a_bench.py` writes `testdata/m10a_bench.json`, timing V and Python alternately, on AMD Ryzen 5 PRO 3500U w/ Radeon Vega Mobile Gfx, Windows-11-10.0.26300-SP0, on 2026-11-05, with Python 3.13.17 and NumPy 2.5.4.
@@ -235,3 +259,105 @@ M10a step 7, exit criterion 10: what a call from Python costs over V's own loop 
 Medians of each call; per point is the overhead over the points.
 
 What the overhead is (M10a step 7). A call costs about 0.1 to 0.2 ms more from Python, at any size: the package's arrays and result objects. Past that, the C API adds a few µs a point to properties (the inputs' checks, and copying the results out), and to the PT flash nothing measurable: V's own loop, run inside the library from Python, takes as long as the call. But V's code runs slower inside the library, in a Python process, than in a V program of its own, the flash 1.3 to 1.8 times as long. A heap made large enough that the collector rarely runs doesn't remove it, so it's more than the collections, and its cause isn't known yet: M8's question, with parallel speed.
+
+## Flowsheets from Python
+
+M10b step 12, exit criterion 12, and criterion 5's loop: M4's reference flowsheet (`testdata/flowsheets/reference.toml`, Wegstein's method) and a 50-point study of its cooler's outlet T, 210 to 259 K. `tools/gen_m10b_bench.py` writes `testdata/m10b_bench.json`, on AMD Ryzen 5 PRO 3500U w/ Radeon Vega Mobile Gfx, Windows-11-10.0.26300-SP0, on 2026-12-08, with Python 3.13.17 and NumPy 2.5.4. V's side is `tools/bench_m10b.v`, the library and the command line built alike, gcc 16.2.0 -prod with `-ffp-contract=off`, as `tools/python.vsh` builds them; each is timed in turn, round after round, so that the laptop's power state moves all alike.
+
+### A solve
+
+| | A cold solve and its report | Over V |
+|---|---|---|
+| V | 20.3 ms | |
+| From Python | 28.5 ms | 8.27 ms |
+| The command line | 131 ms | 110 ms |
+
+Medians. From Python is `Flowsheet.solve(warm=False)`, the report's JSON parsed into a `Solution` with its arrays; the command line is `reflux solve --json`, a process each, its start, the file's load and the report written included. Most of what Python adds isn't the crossing: V's code runs slower inside the library in a Python process than in a V program, M10a's finding (1.3 to 1.8 times, its step 7), and the study below, whose points never cross, is 1.30 times V's from Python, where a solve is 1.41 times.
+
+### A study
+
+| | 50 points, one worker | Per point |
+|---|---|---|
+| V, `study.run` | 1.02 s | 20.4 ms |
+| From Python, `run_study` | 1.32 s | 26.4 ms |
+| A Python loop of `set` and a warm `solve` | 1.42 s | 28.5 ms |
+| The same, `solve(report=False)` | 1.34 s | 26.8 ms |
+
+From Python, a study costs 6.04 ms a point over V's, the library's slower code. The loop takes 1.07 times the built-in study's time from Python, and 1.01 without each solve's report, the median of each round's ratio, against criterion 5's 1.2: both run in the same library, and the loop's extra is each solve crossing, its report as JSON and parsed, or its stream table as doubles, where the study's points stay in the library. Both start each point from its neighbour's solution, which here changes nothing: M4's units have no warm start, and with Wegstein's method the tears start cold (M8's D6).
+
+### A study of a PFR
+
+The reformer's PFR (`testdata/flowsheets/reformer.toml`), 20 points of its feed's T (`feed.feed.T`), 5 K either side of the file's, on one worker. Its report is 182 kB, nearly all its profile's steps.
+
+| | 20 points, one worker | Per point | Over the study |
+|---|---|---|---|
+| From Python, `sweep` | 246 ms | 12.3 ms | |
+| A Python loop of `set` and a warm `solve` | 431 ms | 21.6 ms | 1.75 |
+| The same, `solve(report=False)` | 255 ms | 12.7 ms | 1.04 |
+
+Each solve's report is made, copied out and parsed into a `Solution`, profile and all, where `solve(report=False)` takes the stream table alone, the report's own doubles: criterion 5's 1.2 holds on a PFR's loop only so.
+
+### A unit written in Python
+
+| | A cold solve from Python |
+|---|---|
+| The cooler as the built-in heater | 26.6 ms |
+| As a `reflux.Unit` doing its work | 27.2 ms |
+
+The Python cooler is called 4 times a solve, and gives the same streams, bit for bit, 10.2 µs a call inside its `calculate`. A whole solve can't resolve a call's cost beyond that: the two medians differ by 590 µs a solve, and the heater's own solves' middle half spans 3.36 ms. M10b's step 0 timed the crossing alone, 3.8 µs a call.
+
+## M12 models: PT flashes and envelopes
+
+M12 step 17, exit criterion 12: a natural gas (nitrogen 0.02, methane 0.85, ethane 0.07, propane 0.04, n-butane 0.02) by Peng–Robinson, Lee–Kesler–Plöcker and PC-SAFT, in reflux, DWSIM 9.0.5.0's same packages at their defaults on its own constants, and FeOS 0.11.0 on reflux's parameters. `tools/gen_m12_bench.py` writes `testdata/m12_bench.json` on AMD Ryzen 5 PRO 3500U w/ Radeon Vega Mobile Gfx, Windows-11-10.0.26300-SP0, on 2026-12-14, reflux built with gcc. A PT flash is at 200 K and 3 MPa, 220 K and 4 MPa, and 180 K and 1 MPa, each two-phase. An envelope is reflux's dew line traced through the critical point to the bubble line's end (`envelope.envelope`), DWSIM's `DW_ReturnPhaseEnvelope`, and FeOS's dew and bubble point lines of 100 points each. Each time is the median of its rounds, per call; reflux ran before the others and again after, and the faster is shown.
+
+| | reflux | DWSIM | FeOS | DWSIM over reflux | FeOS over reflux |
+|---|---|---|---|---|---|
+| PR, PT flash | 588 µs | 964 µs | 1.01 ms | 1.6 | 1.7 |
+| LKP, PT flash | 5.56 ms | 32.7 ms | — | 5.9 | — |
+| PC-SAFT, PT flash | 10.3 ms | 1.43 s | 1.48 ms | 140 | 0.14 |
+| PR, envelope | 58.8 ms | 6.55 s | 279 ms | 110 | 4.7 |
+| LKP, envelope | 339 ms | 166 s | — | 490 | — |
+| PC-SAFT, envelope | 655 ms | — | 194 ms | — | 0.30 |
+| CPA, PT flash (water–methanol at 1 atm) | 17.4 ms | — | — | — | — |
+| PSRK, PT flash (CO₂–methanol) | 739 µs | — | — | — | — |
+
+DWSIM 9.0.5.0 has no CPA or PSRK package and FeOS neither model, so those two rows are reflux's alone. FeOS has no Lee–Kesler–Plöcker.
+
+| ln φ at 250 K and 5 MPa | reflux, F and its first derivatives | teqp 0.23.1, ln φ from Python | teqp over reflux |
+|---|---|---|---|
+| PR | 0.695 µs | 15.3 µs | 22 |
+| PC-SAFT | 8.09 µs | 22.4 µs | 2.8 |
+
+teqp has no flash: its call is `get_fugacity_coefficients` at reflux's vapour volume, from Python, against reflux's `residual` in V, which gives F, ∂F/∂V, ∂F/∂T and ∂F/∂nᵢ (ln φᵢ is ∂F/∂nᵢ − ln Z). A teqp call's time is mostly Python's.
+
+Each program solved the same problems: FeOS's vapour fractions differ from reflux's by at most PR 2.7e-05, PC-SAFT 2.9e-10 (its PR's Ωa and Ωb are its own), DWSIM's by PR 3.5e-05, LKP 0.0034, PC-SAFT 0.0062 (its own constants and kᵢⱼ, M3 and M12 step 16). The envelopes aren't the same work: FeOS's two lines stop short of the critical point (its cricondentherm, a sample, within 0.001 K of reflux's on PC-SAFT; its cricondenbar 1 MPa low), and DWSIM's steps T and P by flashes from 1 atm, its PR dew line running away past the cricondentherm (23.3 K high), its LKP lines ending at points off the envelope, and its PC-SAFT package refusing (it can't give P from T and V).
+
+Criterion 12's target holds: each of reflux's PT flashes is faster than DWSIM's same package's. FeOS's PC-SAFT flash is faster than reflux's, 6.9 times: reflux's PC-SAFT flash takes 17 times its PR flash on the same states, where F itself costs 12 times PR's.
+
+## M14 the application: opening and solving, beside DWSIM
+
+M14 step 17, exit criterion 13: reflux's application (`ui/src-tauri/target/release/reflux-app.exe`, WebView2 159.0.0.0) and DWSIM 9.0.5's Classic UI on the reference flowsheet, on AMD Ryzen 5 PRO 3500U w/ Radeon Vega Mobile Gfx, Windows 11 Pro 10.0.26300; reflux's timed by `ui/e2e/speed.test.ts` on 2026-12-23, DWSIM's by hand on 2026-12-23 (`tools/watch_dwsim.ps1`, its windows' titles every 10 ms). Each is the median of three starts after one not counted (each the first since a build or a boot). DWSIM was started with the file on its command line; reflux takes no file there, so its start is to its start page and its open is apart.
+
+| | reflux | DWSIM | DWSIM over reflux |
+|---|---|---|---|
+| Start to its window | 1.78 s | 4.07 s | 2.3× |
+| Start to ready: its service answering, DWSIM settled with the file | 1.44 s | 11.7 s | 8.1× |
+| Open the file to its flowsheet drawn and checked | 276 ms | 4.17 s | 15× |
+| Open the file to settled | — | 5.61 s | — |
+| The first solve | 146 ms | 1.25 s | 8.6× |
+| A solve again | 75.1 ms | 124 ms | 1.6× |
+
+reflux's solve is its round trip from the application to the service and back, a new outlet temperature each time; DWSIM's is the time in its Messages panel, its flowsheet solved again from its last answer.
+
+Criterion 13's numbers against step 0's targets, each to the end of the main thread's work on the frame that draws it:
+
+| | target | reflux |
+|---|---|---|
+| Start to window | under 2 s | 1.78 s |
+| Open to colours and errors: the reference flowsheet to its diagram drawn and its diagnostics heard | under 300 ms | 276 ms |
+| The same, 1050 units (122 kB) | — | 4.33 s |
+| A keystroke to its diagnostics, 1050 units | under 150 ms | 135 ms, at most 248 ms |
+| Solve to table, beyond the solve | under 100 ms | 19.8 ms, at most 38.0 ms |
+| The diagram of 105 units panned, frames a second | 60 | 56.7, the longest frame 18.3 ms |
+| The diagram of 105 units zoomed, frames a second | 60 | 55.6, the longest frame 36.0 ms |
+| The diagram of 105 units a unit moved, frames a second | 60 | 56.1, the longest frame 18.4 ms |

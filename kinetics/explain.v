@@ -9,11 +9,12 @@ import quantity
 // value, so that which term dominates shows at once.
 
 // Row is one part of a rate, or a definition it uses, with its value at the
-// state, in SI.
+// state, in SI (NaN when read with no state).
 pub struct Row {
 pub:
 	label string // what it is
 	text  string // as written, in Unicode
+	plain string // as written in plain text, which reads back (M14 step 8)
 	value f64
 	unit  string // its SI unit, or '' for a pure number
 }
@@ -33,6 +34,9 @@ pub:
 	uses     []Row // every definition it uses, in the order defined
 	rate     f64
 	unit     string
+	// at_state is whether the values are a state's: read() gives the rates
+	// as written, each value NaN (M14 step 8).
+	at_state bool
 }
 
 // describe says a rate law's form, basis and what it's per.
@@ -152,6 +156,18 @@ fn compose(b UnitBase, name string, power quantity.Ratio) string {
 pub fn (k &Kinetics) explain(s State) ![]Explanation {
 	mut pt := k.point()
 	k.fill(s, mut pt)!
+	return k.explanations(pt.x, true)
+}
+
+// read is every rate as reflux read it, its parts and the definitions it
+// uses, with no state: `reflux kinetics explain` given none, and the
+// Reactions editor's typeset rate (M14 step 8).
+pub fn (k &Kinetics) read() []Explanation {
+	return k.explanations([]f64{}, false)
+}
+
+// explanations are the rates and their parts, valued at x when at_state.
+fn (k &Kinetics) explanations(x []f64, at_state bool) []Explanation {
 	mut out := []Explanation{}
 	for j, rate in k.rates {
 		i := k.rated[j]
@@ -159,7 +175,7 @@ pub fn (k &Kinetics) explain(s State) ![]Explanation {
 		mut parts := []Row{}
 		for part in k.parts[j] {
 			e := expr.parse(k.ctx, &k.defs, part.text) or { continue }
-			parts << Row{part.label, e.unicode(), e.eval(&k.defs, pt.x), unit_of(e)}
+			parts << Row{part.label, e.unicode(), e.plain(), value_at(e, &k.defs, x, at_state), unit_of(e)}
 		}
 		mut uses := []Row{}
 		for d in k.defs.order {
@@ -167,7 +183,7 @@ pub fn (k &Kinetics) explain(s State) ![]Explanation {
 				continue
 			}
 			e := k.defs.exprs[d]
-			uses << Row{k.defs.names[d], e.unicode(), e.eval(&k.defs, pt.x), unit_of(e)}
+			uses << Row{k.defs.names[d], e.unicode(), e.plain(), value_at(e, &k.defs, x, at_state), unit_of(e)}
 		}
 		out << Explanation{
 			reaction: i
@@ -179,11 +195,17 @@ pub fn (k &Kinetics) explain(s State) ![]Explanation {
 			latex:    rate.latex()
 			parts:    parts
 			uses:     uses
-			rate:     rate.eval(&k.defs, pt.x)
+			rate:     value_at(rate, &k.defs, x, at_state)
 			unit:     unit_of(rate)
+			at_state: at_state
 		}
 	}
 	return out
+}
+
+// value_at is an expression's value at x, or NaN with no state.
+fn value_at(e expr.Expr, defs &expr.Definitions, x []f64, at_state bool) f64 {
+	return if at_state { e.eval(defs, x) } else { math.nan() }
 }
 
 // uses_definition is whether an expression uses definition d, directly or
@@ -217,17 +239,23 @@ pub fn (e Explanation) str() string {
 		lines << '  where'
 		width := arrays_max(e.uses.map(it.label.runes().len))
 		for u in e.uses {
-			lines << '    ${u.label}${' '.repeat(width - u.label.runes().len)} = ${u.text} = ${value(u.value, u.unit)}'
+			valued := if e.at_state { ' = ${value(u.value, u.unit)}' } else { '' }
+			lines << '    ${u.label}${' '.repeat(width - u.label.runes().len)} = ${u.text}${valued}'
 		}
 	}
 	if e.parts.len > 0 {
 		lines << '  its parts'
 		width := arrays_max(e.parts.map(it.label.runes().len))
 		for p in e.parts {
-			lines << '    ${p.label}${' '.repeat(width - p.label.runes().len)}  ${p.text} = ${value(p.value, p.unit)}'
+			valued := if e.at_state { ' = ${value(p.value, p.unit)}' } else { '' }
+			lines << '    ${p.label}${' '.repeat(width - p.label.runes().len)}  ${p.text}${valued}'
 		}
 	}
-	lines << '  r = ${value(e.rate, e.unit)}'
+	if e.at_state {
+		lines << '  r = ${value(e.rate, e.unit)}'
+	} else {
+		lines << '  in ${e.unit}'
+	}
 	return lines.join('\n')
 }
 

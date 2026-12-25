@@ -1,0 +1,67 @@
+# Methanol and water after Tutorial 2's reactor (M7 step 11, D16): the
+# owner's Tutorial 2 at its 70 bar, CO + 2 H2 = CH3OH on PR, its crude
+# methanol taken from the gas, mixed with process water and distilled on
+# NRTL at 1 atm. The column's feed crosses from PR into NRTL, and the
+# report gives its jump. (Mixed on PR: the crude methanol alone can't cross,
+# since NRTL's Henry's-law gases need water present for their constants,
+# even where they have no flow.)
+format = 6
+
+[components]
+names = ["carbon monoxide", "hydrogen", "methanol", "water"]
+
+[model]
+equation = "PR"
+
+# The column's liquid by NRTL on ChemSep's bank; the two gases, which no
+# stream of its carries, by Henry's law in water.
+[model.nrtl]
+liquid = "NRTL"
+henry = ["carbon monoxide", "hydrogen"]
+
+[feed.syngas]
+T = "320 degC"
+P = "70 bar"
+flow = "1500 kg/h"
+mole_fractions = { "carbon monoxide" = 0.2, hydrogen = 0.8, methanol = 0, water = 0 }
+
+[feed.water]
+T = "300 K"
+P = "1.5 bar"
+flow = "3 mol/s"
+mole_fractions = { "carbon monoxide" = 0, hydrogen = 0, methanol = 0, water = 1 }
+
+[unit.reactor]
+type = "conversion_reactor"
+in = "syngas"
+out = "product"
+conversions = [{ reaction = "synthesis", key = "carbon monoxide", conversion = "0.85 - 0.0018*(T in degC)" }]
+
+[unit.separator]
+type = "component_separator"
+in = "product"
+out = ["crude", "gas"]
+fractions = { methanol = 1 }
+T = "310 K"
+P = "1.5 bar"
+
+[unit.mix]
+type = "mixer"
+in = ["crude", "water"]
+out = "column feed"
+
+[unit.column]
+type = "column"
+model = "nrtl"
+stages = 15
+feeds = { "column feed" = 8 }
+"column feed" = "column feed"
+distillate = "methanol"
+bottoms = "bottoms"
+condenser = "total"
+reboiler = "partial"
+pressure = "1 atm"
+specs = ["reflux_ratio = 1.5", "bottoms.x[methanol] = 0.001"]
+
+[reaction.synthesis]
+equation = "CO + 2 H2 = CH3OH"

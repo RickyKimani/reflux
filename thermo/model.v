@@ -37,6 +37,23 @@ pub interface Model {
 	residual2(t f64, v f64, n []f64) Residual2
 }
 
+// CovolumeAt is a model whose smallest volume depends on T as well as n:
+// Wong–Sandler's B (M12's D3, as amended in step 12). Where a model has it,
+// the volume solvers, the phase label and the TV flash take it in place of
+// min_volume(n), through min_volume_at; a model without it is unchanged.
+pub interface CovolumeAt {
+	min_volume_at(t f64, n []f64) f64
+}
+
+// min_volume_at is a model's smallest volume at T and n: its CovolumeAt's
+// where it has one, else min_volume(n).
+pub fn min_volume_at(m Model, t f64, n []f64) f64 {
+	if m is CovolumeAt {
+		return m.min_volume_at(t, n)
+	}
+	return m.min_volume(n)
+}
+
 // Branches is what a model may know of its own isotherms' two branches, the
 // vapour's from ρ → 0 and the liquid's from high density, which the volume
 // solvers then keep to (M5a's D7). It's optional, as M8's flowsheet.Warm
@@ -196,7 +213,7 @@ struct Fixed {
 
 fn fix(m Model, t f64, n []f64) Fixed {
 	f := m.volume_function(t, n)
-	vmin := m.min_volume(n)
+	vmin := min_volume_at(m, t, n)
 	if m is Branches {
 		b := m.branches(t, n)
 		return Fixed{
@@ -208,11 +225,14 @@ fn fix(m Model, t f64, n []f64) Fixed {
 			no_state: b.no_state
 		}
 	}
+	// A CovolumeAt's B may not exist at T (NaN): no state there. A cubic's
+	// covolume always does.
 	return Fixed{
-		f:    f
-		t:    t
-		ntot: numeric.sum(n)
-		vmin: vmin
+		f:        f
+		t:        t
+		ntot:     numeric.sum(n)
+		vmin:     vmin
+		no_state: !(vmin > 0.0) || !math.is_finite(vmin)
 	}
 }
 

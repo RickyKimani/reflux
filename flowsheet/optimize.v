@@ -44,6 +44,7 @@ fn read_optimizations(mut tables Section, l Loaded) ![]OptimizePlan {
 		mut vary := []Varied{}
 		for mut a in varying {
 			key := a.text('key')!
+			a.mark('key', .input)
 			input := l.input(key) or { return at_key(err, a.line('key'), a.full('key')) }
 			for spec in l.specs {
 				if spec.input.key == key {
@@ -99,6 +100,7 @@ fn read_optimizations(mut tables Section, l Loaded) ![]OptimizePlan {
 		}
 		goal := if maximize { 'maximize' } else { 'minimize' }
 		text := t.text(goal)!
+		t.mark(goal, .expression)
 		objective := l.expression(text) or {
 			if err is expr.ExprError {
 				x := err as expr.ExprError
@@ -109,6 +111,7 @@ fn read_optimizations(mut tables Section, l Loaded) ![]OptimizePlan {
 		}
 		mut constraints := []expr.Equation{}
 		if t.has('subject_to') {
+			t.mark('subject_to', .equation)
 			for c in t.strings('subject_to')! {
 				q := expr.equation(l.variables.context, &no_definitions, c) or {
 					if err is expr.ExprError {

@@ -15,7 +15,15 @@
 // against DWSIM, CoolProp and the iapws package (criterion 10), which
 // tools/gen_m5_bench.py writes, and testdata/m5b_bench.json, M5b's
 // transport against DWSIM and thermo and IF97 behind the flash (criterion
-// 10), which tools/gen_m5b_bench.py writes:
+// 10), which tools/gen_m5b_bench.py writes, and testdata/m7_bench.json, M7's
+// column against ChemSep and DWSIM (criterion 13), which
+// tools/gen_m7_bench.py writes, and testdata/m10b_bench.json, M10b's
+// flowsheets from Python (criteria 12 and 5), which tools/gen_m10b_bench.py
+// writes, and testdata/m12_bench.json, M12's models' flashes and envelopes
+// against DWSIM, FeOS and teqp (criterion 12), which tools/gen_m12_bench.py
+// writes, and testdata/m14_bench.json and testdata/m14_dwsim_app.json, M14's
+// application beside DWSIM's (criterion 13), which ui/e2e/speed.test.ts and
+// tools/watch_dwsim.ps1 write:
 //
 //     v run tools/benchmarks.vsh          # write the report
 //     v -prod -cc gcc run tools/benchmarks.vsh --time
@@ -35,9 +43,15 @@ mf := benchmarks.load_m8()!
 gf := benchmarks.load_m6()!
 wf := benchmarks.load_m5()!
 tf := benchmarks.load_m5b()!
+cf := benchmarks.load_m7()!
+nf := benchmarks.load_m10b()!
+qf := benchmarks.load_m12()!
+af, aw := benchmarks.load_m14()!
 write_file(benchmarks.report_path, benchmarks.report(fx) + benchmarks.flowsheet_section(ff) +
 	benchmarks.reactor_section(rf) + benchmarks.m8_section(mf) + benchmarks.m6_section(gf) +
-	benchmarks.m5_section(wf) + benchmarks.m5b_section(tf) + benchmarks.python_section(pf))!
+	benchmarks.m5_section(wf) + benchmarks.m5b_section(tf) + benchmarks.m7_section(cf) +
+	benchmarks.python_section(pf) + benchmarks.m10b_section(nf) + benchmarks.m12_section(qf) +
+	benchmarks.m14_section(af, aw))!
 println('wrote ${benchmarks.report_path}')
 if '--time' in arguments() {
 	$if !prod {

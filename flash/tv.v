@@ -90,8 +90,8 @@ fn volume_flash(m thermo.Model, t f64, v f64, z []f64, params VolumeParams) !Vol
 	roots := thermo.by_roots(m)
 	check_feed(roots, z)!
 	feed := normalised(z)
-	if !(v > m.min_volume(feed)) {
-		return fail(.bad_input, "V = ${v} m³/mol is below the model's smallest volume for this feed, ${m.min_volume(feed)}")
+	if !(v > thermo.min_volume_at(m, t, feed)) {
+		return fail(.bad_input, "V = ${v} m³/mol is below the model's smallest volume for this feed, ${thermo.min_volume_at(m, t, feed)}")
 	}
 	return VolumeFlash{
 		m:       m
@@ -183,6 +183,33 @@ fn (s VolumeFlash) mixture() !FlashResult {
 		steps += fine.evaluations
 		r = s.flash_at(fine.x)!
 		steps++
+		// Brent stops once its bracket is about 4ε|ln P| wide, a few ulps,
+		// and where V(P) is steep, a split with a trace of vapour just below
+		// its bubble pressure, those few ulps move V by more than vtol (M12
+		// step 15: UV's TV flash at exp(ln 300) K on a liquid just inside its
+		// two-phase region, 2.6e-11 of V an ulp, Brent's ends −1.3e-10 and
+		// +5.8e-10 off). The doubles between are each flashed for one that
+		// meets vtol; none does at a vtol no double can. Not where V jumps
+		// (a third phase between, V 15% off at the jump): only within
+		// 1e-6 of V.
+		if math.abs(s.residual(r)) > s.params.vtol && math.abs(s.residual(r)) <= 1e-6 {
+			a, b := math.min(fine.a, fine.b), math.max(fine.a, fine.b)
+			mut x := math.nextafter(a, b)
+			for _ in 0 .. 32 {
+				if !(x < b) {
+					break
+				}
+				q := s.flash_at(x) or { break }
+				steps++
+				if math.abs(s.residual(q)) < math.abs(s.residual(r)) {
+					r = q
+				}
+				if math.abs(s.residual(r)) <= s.params.vtol {
+					break
+				}
+				x = math.nextafter(x, b)
+			}
+		}
 	}
 	res := s.residual(r)
 	if math.abs(res) > s.params.vtol {
@@ -237,6 +264,11 @@ struct StepBack {
 	z    []f64
 	p    f64
 	ln_t bool
+	// failing steps back from any failure: UV's search, whose TV flash at a
+	// T can fail where the state there is two liquids and a vapour, which
+	// it can't give (M12 step 15). The answer, a state of one or two phases,
+	// may lie short of that T.
+	failing bool
 }
 
 // outside says whether the model has no state at the T a search's x is:
@@ -286,12 +318,19 @@ fn step_back(fl thermo.Fluid, z []f64, ln_t bool, p f64) StepBack {
 // towards x, up to 30 times, and returns the point it took with its value:
 // the answer lies between. Any other failure is f's, returned as it was, so
 // a model without thermo.Branches, a cubic, fails where and as it always
-// did, as fast.
+// did, as fast; but with back.failing, UV's search, which steps back from
+// any failure (M12 step 15). From CPA water–n-hexane's start, 469 K, its
+// bracket closes on the answer at 400 K from above, where below a T near
+// it the state needs a vapour too and the TV flash fails: its steps took
+// 2, 3, 4 and more halvings, so no cap smaller than 30 holds. A UV flash
+// that fails costs up to 30 TV flashes more a step (M5a measured that on
+// the cubic trace's 709 failing UV flashes, and took it out then: M4's
+// cold liquids, which still fail).
 fn at_or_closer(f numeric.FallibleFunction, x f64, next f64, back StepBack) !(f64, f64) {
 	mut b := next
 	for _ in 0 .. 30 {
 		v := f.at(b) or {
-			if !back.outside(b) {
+			if !back.failing && !back.outside(b) {
 				return err
 			}
 			b = 0.5 * (x + b)
@@ -328,7 +367,7 @@ fn (s VolumeFlash) helmholtz(r FlashResult) !(f64, int) {
 	// The liquid, which hardly compresses, keeps its volume and the vapour
 	// takes the rest of V, unless that leaves it too little.
 	vv := s.v - (1.0 - r.beta) * r.phases[1].state.molar_volume()
-	x0 << if vv > s.m.min_volume(s.split_moles(x0)) {
+	x0 << if vv > thermo.min_volume_at(s.m, s.t, s.split_moles(x0)) {
 		vv
 	} else {
 		r.beta * r.phases[0].state.molar_volume()
@@ -369,7 +408,7 @@ fn (s VolumeFlash) helmholtz_eval(x []f64, mut g []f64, mut h []f64) !f64 {
 		}
 		nl[i] = s.z[i] - x[j]
 	}
-	if !(vv > s.m.min_volume(nv)) || !(vl > s.m.min_volume(nl)) {
+	if !(vv > thermo.min_volume_at(s.m, s.t, nv)) || !(vl > thermo.min_volume_at(s.m, s.t, nl)) {
 		return error('a phase volume left its range')
 	}
 	rv := s.m.residual2(s.t, vv, nv)
@@ -554,14 +593,32 @@ fn (e EnergyFlash) solve() !FlashResult {
 	// Newton on the one phase's U(T) would be quicker, but it can run far:
 	// from a split's U it found a one-phase answer at 5035 K, where the
 	// test data's quadratic Cp has turned negative. The bracket finds the
-	// nearest change of sign instead.)
-	mut t0 := e.ideal_t()
+	// nearest change of sign instead.) Where 300 K has no TV flash either,
+	// a T above it: the bracket's start is the one T its search can't step
+	// back from (M12 step 15). These are liquids' V, which a higher T
+	// reaches: a liquid with a trace of vapour at exp(ln 300) K, where V(P)
+	// is noise of 2e-9 across the doubles of P and no PT flash meets vtol
+	// 1e-10 (PC-SAFT methanol–cyclohexane), starts at 330 K; two liquids'
+	// V, which below their own T needs a vapour too, three phases, at 375 K
+	// (PC-SAFT water–1-pentanol's at 360 K) and 469 K (CPA water–n-hexane's
+	// at 400 K). Each T without one costs a failed TV flash, 0.7 to 8.7 s
+	// for these under gcc; below 300 K none answered.
+	mut t0 := 0.0
 	mut steps := 0
-	if _ := e.at(math.log(t0)) {
-	} else {
+	for c in [e.ideal_t(), 300.0, 330.0, 375.0, 469.0, 586.0, 732.0] {
+		if _ := e.at(math.log(c)) {
+			t0 = c
+			break
+		}
+		steps++
+	}
+	if t0 == 0.0 {
 		t0 = 300.0
 	}
-	lo, hi, bsteps := bracket_down(neg, math.log(t0), math.log(1.5), e.what(), step_back(e.fl, e.tvs.z, true, 0.0))!
+	lo, hi, bsteps := bracket_down(neg, math.log(t0), math.log(1.5), e.what(), StepBack{
+		...step_back(e.fl, e.tvs.z, true, 0.0)
+		failing: true
+	})!
 	steps += bsteps
 	coarse := numeric.brent(f, lo, hi, xtol: 1e-3, max_iter: e.tvs.params.max_steps)!
 	steps += coarse.evaluations

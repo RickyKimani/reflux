@@ -1,0 +1,477 @@
+{
+  "format": 8,
+  "reflux": "0.11.0",
+  "file": "testdata/flowsheets/cpa_decanter.toml",
+  "status": "solved",
+  "error": null,
+  "components": [
+    {
+      "name": "water",
+      "compound": "Water",
+      "molar_mass": 0.0180153
+    },
+    {
+      "name": "methanol",
+      "compound": "Methanol",
+      "molar_mass": 0.0320419
+    },
+    {
+      "name": "n-hexane",
+      "compound": "N-hexane",
+      "molar_mass": 0.0861754
+    }
+  ],
+  "model": {
+    "equation": "CPA",
+    "liquid": "",
+    "vapour": "",
+    "poynting": false,
+    "solutes": [],
+    "pairs": [],
+    "notes": [
+      "Elliott's combining rule, as Water–Methanol's kᵢⱼ was fitted"
+    ],
+    "warnings": [],
+    "transport": {
+      "methods": [
+        {
+          "property": "viscosity",
+          "phase": "vapour",
+          "method": "Wilke's rule on each compound's vapour viscosity, times Lucas's (1980) high-pressure factor taken against its value at zero pressure; also a phase whose every compound is above its Tc"
+        },
+        {
+          "property": "thermal_conductivity",
+          "phase": "vapour",
+          "method": "Wassiljewa's form with Mason and Saxena's Aᵢⱼ on each compound's vapour conductivity, plus Stiel and Thodos' (1964) residual on Yorizane's pseudo-critical constants; also a phase whose every compound is above its Tc"
+        },
+        {
+          "property": "viscosity",
+          "phase": "liquid",
+          "method": "Grunberg and Nissan's rule, with each pair's G, on each compound's liquid viscosity times Lucas's (1981) compressed-liquid factor; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        },
+        {
+          "property": "thermal_conductivity",
+          "phase": "liquid",
+          "method": "Li's rule on each compound's liquid conductivity times Missenard's (1970) compressed-liquid factor, its volume by its liquid density; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        },
+        {
+          "property": "surface_tension",
+          "phase": "liquid",
+          "method": "Winterfeld, Scriven and Davis's rule on each compound's surface tension, its volume by its liquid density; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        }
+      ],
+      "pairs": [
+        {
+          "a": "water",
+          "b": "methanol",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "water",
+          "b": "n-hexane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "methanol",
+          "b": "n-hexane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        }
+      ]
+    },
+    "eos": {
+      "mixing": "",
+      "rule": "ECR",
+      "components": [
+        {
+          "name": "water",
+          "parameters": "4C: b 0.0145 L/mol, a0 1.2277 bar*L^2/mol^2, c1 0.6736, ε 166.55 bar*L/mol, β 69.2e-3",
+          "source": "Kontogeorgis et al. 2006, Part 1, Table 4 (from Kontogeorgis et al. 1999); Tc from Table A1"
+        },
+        {
+          "name": "methanol",
+          "parameters": "2B: b 0.0309 L/mol, a0 4.0531 bar*L^2/mol^2, c1 0.431, ε 245.91 bar*L/mol, β 16.1e-3",
+          "source": "Kontogeorgis et al. 2006, Part 1, Table 4 (from Kontogeorgis et al. 1999); Tc from Table A1"
+        },
+        {
+          "name": "n-hexane",
+          "parameters": "inert: Tcm 522.32 K, Pcm 34.874 bar, m 0.85348",
+          "source": "Kontogeorgis et al. 2006, Part 1, Table A2"
+        }
+      ],
+      "pairs": [
+        {
+          "a": "water",
+          "b": "methanol",
+          "parameters": [
+            {
+              "name": "k",
+              "text": "-0.09"
+            }
+          ],
+          "source": "Kontogeorgis et al. 2006, Part 2, Table 2: methanol 2B, ECR, 298.15 to 523.15 K (ΔP 0.8 to 4.8%)"
+        },
+        {
+          "a": "methanol",
+          "b": "n-hexane",
+          "parameters": [
+            {
+              "name": "k",
+              "text": "0.01"
+            }
+          ],
+          "source": "Kontogeorgis et al. 2006, Part 2, Figure 20: methanol 2B, with water-methanol by ECR"
+        }
+      ]
+    }
+  },
+  "streams": [
+    {
+      "name": "feed",
+      "from": null,
+      "to": "decanter",
+      "T": 298.15,
+      "P": 101325,
+      "vapour_fraction": 0,
+      "molar_flow": 10,
+      "mass_flow": 0.4738333,
+      "volume_flow": 0.0006625848254918931,
+      "H": -243421.30195671707,
+      "S": 172.73169172997058,
+      "V": 0.0000662584825491893,
+      "molar_flows": [
+        4.5,
+        1.5,
+        4
+      ],
+      "mass_flows": [
+        0.08106885000000001,
+        0.04806285,
+        0.3447016
+      ],
+      "mole_fractions": [
+        0.45,
+        0.15,
+        0.4
+      ],
+      "mass_fractions": [
+        0.17109149990091455,
+        0.10143409085009432,
+        0.7274744092489911
+      ],
+      "phases": [
+        {
+          "phase": "liquid",
+          "fraction": 0.4024725800242408,
+          "mole_fractions": [
+            0.0005567403242499258,
+            0.00570058636895465,
+            0.9937426733067954
+          ],
+          "H": -198445.00432515293,
+          "S": 296.33546411458985,
+          "V": 0.0001302747871849734,
+          "viscosity": 0.00030055535599137986,
+          "thermal_conductivity": 0.1201847796525133,
+          "surface_tension": 0.017926747424851733,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid2",
+          "fraction": 0.5975274199757592,
+          "mole_fractions": [
+            0.7527285146237178,
+            0.24719479869631422,
+            0.00007668667996799508
+          ],
+          "H": -273715.6883606885,
+          "S": 89.47671880440188,
+          "V": 0.00002313944494681946,
+          "viscosity": 0.0007928970843700217,
+          "thermal_conductivity": 0.38678656531600625,
+          "surface_tension": 0.0473985440510394,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "vapour",
+      "from": "decanter",
+      "to": null,
+      "T": 298.15,
+      "P": 101325,
+      "vapour_fraction": 0,
+      "molar_flow": 0,
+      "mass_flow": 0,
+      "volume_flow": 0,
+      "H": -243421.30195671707,
+      "S": 172.73169172997058,
+      "V": 0.0000662584825491893,
+      "molar_flows": [
+        0,
+        0,
+        0
+      ],
+      "mass_flows": [
+        0,
+        0,
+        0
+      ],
+      "mole_fractions": [
+        0.45,
+        0.15,
+        0.4
+      ],
+      "mass_fractions": [
+        0.17109149990091455,
+        0.10143409085009432,
+        0.7274744092489911
+      ],
+      "phases": [
+        {
+          "phase": "liquid",
+          "fraction": 0.4024725800242408,
+          "mole_fractions": [
+            0.0005567403242499258,
+            0.00570058636895465,
+            0.9937426733067954
+          ],
+          "H": -198445.00432515293,
+          "S": 296.33546411458985,
+          "V": 0.0001302747871849734,
+          "viscosity": 0.00030055535599137986,
+          "thermal_conductivity": 0.1201847796525133,
+          "surface_tension": 0.017926747424851733,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid2",
+          "fraction": 0.5975274199757592,
+          "mole_fractions": [
+            0.7527285146237178,
+            0.24719479869631422,
+            0.00007668667996799508
+          ],
+          "H": -273715.6883606885,
+          "S": 89.47671880440188,
+          "V": 0.00002313944494681946,
+          "viscosity": 0.0007928970843700217,
+          "thermal_conductivity": 0.38678656531600625,
+          "surface_tension": 0.0473985440510394,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "organic",
+      "from": "decanter",
+      "to": null,
+      "T": 298.15,
+      "P": 101325,
+      "vapour_fraction": 0,
+      "molar_flow": 4.0247258002424084,
+      "mass_flow": 0.3454376265697155,
+      "volume_flow": 0.0005243202971044515,
+      "H": -198445.00432515293,
+      "S": 296.33546411458985,
+      "V": 0.0001302747871849734,
+      "molar_flows": [
+        0.002240727147044,
+        0.02294329703564197,
+        3.9995417760597225
+      ],
+      "mass_flows": [
+        0.000040367371772141773,
+        0.0007351468292863364,
+        0.344662112368657
+      ],
+      "mole_fractions": [
+        0.0005567403242499258,
+        0.00570058636895465,
+        0.9937426733067954
+      ],
+      "mass_fractions": [
+        0.00011685864152379742,
+        0.0021281608392997994,
+        0.9977549805191763
+      ],
+      "phases": [
+        {
+          "phase": "liquid",
+          "fraction": 1,
+          "mole_fractions": [
+            0.0005567403242499258,
+            0.00570058636895465,
+            0.9937426733067954
+          ],
+          "H": -198445.00432515293,
+          "S": 296.33546411458985,
+          "V": 0.0001302747871849734,
+          "viscosity": 0.00030055535599137986,
+          "thermal_conductivity": 0.1201847796525133,
+          "surface_tension": 0.017926747424851733,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid2",
+          "fraction": 0,
+          "mole_fractions": [
+            0.7527285146237178,
+            0.24719479869631422,
+            0.00007668667996799508
+          ],
+          "H": -273715.6883606885,
+          "S": 89.47671880440188,
+          "V": 0.00002313944494681946,
+          "viscosity": 0.0007928970843700217,
+          "thermal_conductivity": 0.38678656531600625,
+          "surface_tension": 0.0473985440510394,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "aqueous",
+      "from": "decanter",
+      "to": null,
+      "T": 298.15,
+      "P": 101325,
+      "vapour_fraction": 0,
+      "molar_flow": 5.975274199757592,
+      "mass_flow": 0.12839567343028455,
+      "volume_flow": 0.00013826452838744152,
+      "H": -273715.6883606885,
+      "S": 89.47671880440188,
+      "V": 0.00002313944494681946,
+      "molar_flows": [
+        4.4977592728529565,
+        1.4770567029643582,
+        0.00045822394027782837
+      ],
+      "mass_flows": [
+        0.08102848262822787,
+        0.047327703170713664,
+        0.00003948763134301797
+      ],
+      "mole_fractions": [
+        0.7527285146237178,
+        0.24719479869631422,
+        0.00007668667996799508
+      ],
+      "mass_fractions": [
+        0.6310842138479392,
+        0.36860823971931844,
+        0.00030754643274221154
+      ],
+      "phases": [
+        {
+          "phase": "liquid",
+          "fraction": 0,
+          "mole_fractions": [
+            0.0005567403242499258,
+            0.00570058636895465,
+            0.9937426733067954
+          ],
+          "H": -198445.00432515293,
+          "S": 296.33546411458985,
+          "V": 0.0001302747871849734,
+          "viscosity": 0.00030055535599137986,
+          "thermal_conductivity": 0.1201847796525133,
+          "surface_tension": 0.017926747424851733,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid2",
+          "fraction": 1,
+          "mole_fractions": [
+            0.7527285146237178,
+            0.24719479869631422,
+            0.00007668667996799508
+          ],
+          "H": -273715.6883606885,
+          "S": 89.47671880440188,
+          "V": 0.00002313944494681946,
+          "viscosity": 0.0007928970843700217,
+          "thermal_conductivity": 0.38678656531600625,
+          "surface_tension": 0.0473985440510394,
+          "transport_notes": []
+        }
+      ]
+    }
+  ],
+  "units": [
+    {
+      "name": "decanter",
+      "type": "decanter",
+      "inlets": [
+        "feed"
+      ],
+      "outlets": [
+        "vapour",
+        "organic",
+        "aqueous"
+      ],
+      "energy": [
+        {
+          "name": "duty",
+          "rate": -4.656612873077393e-10
+        }
+      ],
+      "balance": {
+        "component": 8.881784197001253e-17,
+        "energy": 9.392282353971034e-15
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null
+    }
+  ],
+  "solver": {
+    "method": "wegstein",
+    "tol": 1e-9,
+    "max_iterations": 100
+  },
+  "blocks": [
+    {
+      "units": [
+        "decanter"
+      ],
+      "tears": [],
+      "cycles": 0,
+      "residuals": [],
+      "specs": [],
+      "spec_residuals": []
+    }
+  ],
+  "notes": [],
+  "balance": {
+    "component": 8.881784197001253e-17,
+    "energy": 9.392282353971034e-15
+  },
+  "worst_unit": {
+    "component": 8.881784197001253e-17,
+    "energy": 9.392282353971034e-15
+  },
+  "specs": [],
+  "models": [],
+  "crossings": []
+}

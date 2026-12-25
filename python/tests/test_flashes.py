@@ -55,18 +55,20 @@ def test_every_flash_lands_on_the_pt_state(db):
         # splits gives 80.6 bar back for 50. So each answer must be a state
         # with that β, which a PT flash there confirms, and the rest land on
         # the state they came from. At 80.6 bar Π calls both phases
-        # liquid-like, liquid and liquid2 (M6's D9), which the C API refuses
-        # until ABI 2 (D14): there each fugacity is checked from scratch, the
-        # same in both phases on their roots of lower G, and the balance.
+        # liquid-like, liquid and liquid2 (M6's D9), with no vapour: the C
+        # API refused that until ABI 2, and gives it since, its lighter
+        # liquid the fraction β. There each fugacity is checked from scratch,
+        # the same in both phases on their roots of lower G, and the balance.
         # Measured: 4.8e-14 in ln f, the balance 1.1e-16, TVF's alone.
         refusals = 0
         for r in (tvf, pvf):
             back = f.flash_pt(r.t, r.p, z)
-            refused = back.status == Status.MORE_PHASES
-            assert np.all(back.ok | refused)
-            assert np.all(np.abs(back.beta - pt.beta[two])[~refused] <= 1e-8)
-            for i in np.flatnonzero(refused):
-                assert back.reason(i).startswith("flash: liquid, liquid2 at ")
+            liquids = back.liquid2.present
+            assert np.all(back.ok)
+            assert np.all(np.abs(back.beta - pt.beta[two])[~liquids] <= 1e-8)
+            assert np.all(np.abs(back.liquid.fraction - r.beta)[liquids] <= 1e-8)
+            assert not back.vapor.present[liquids].any()
+            for i in np.flatnonzero(liquids):
                 x, y = r.liquid.x[i], r.vapor.x[i]
                 lx = f.props(r.t[i], r.p[i], x).ln_phi
                 ly = f.props(r.t[i], r.p[i], y).ln_phi

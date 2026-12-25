@@ -4,7 +4,7 @@
 //     reflux study plant.toml [NAME] [--json study.json] [--csv study.csv] [--workers N]
 //     reflux optimize plant.toml [NAME] [--json optimum.json] [--csv iterations.csv] [--workers N]
 //     reflux fit reactions.toml [NAME] [--json fit.json] [--csv residuals.csv]
-//     reflux kinetics check FILE [T P NAME=y ...]
+//     reflux kinetics check FILE [T P NAME=y ...] [--json OUT]
 //     reflux kinetics explain FILE T P NAME=y ...
 //     reflux water SPEC SPEC [--if97] [--json OUT]
 //     reflux demo [T P]
@@ -14,6 +14,7 @@
 module main
 
 import cmdline
+import columns
 import flowsheet
 import os
 import quantity
@@ -52,6 +53,11 @@ fn (mut c Console) say(s string) {
 	} else {
 		c.out.writeln(s)
 	}
+}
+
+// line is say, for flowsheet.Lines: --trace's passes as they're made.
+fn (mut c Console) line(s string) {
+	c.say(s)
 }
 
 fn (mut c Console) complain(s string) {
@@ -96,6 +102,12 @@ fn run(args []string, mut c Console) int {
 		}
 		'water' {
 			return water_command(args[1..], mut c)
+		}
+		'envelope' {
+			return envelope_command(args[1..], mut c)
+		}
+		'serve' {
+			return serve_command(args[1..], mut c)
 		}
 		'version', '--version' {
 			c.say('reflux ${flowsheet.version()}')
@@ -198,18 +210,25 @@ fn solve(args []string, mut c Console) int {
 		c.complain('reflux solve: ${err.msg()}\n\n${usage}')
 		return 2
 	}
-	loaded := flowsheet.load(o.file, makers: reactors.makers()) or {
-		return failed(o, flowsheet.load_failure(err), mut c)
+	loaded := flowsheet.load(o.file, makers: unit_makers()) or {
+		return failed(o, flowsheet.load_failure(err), false, mut c)
 	}
-	sol := loaded.solve() or { return failed(o, loaded.failure(err), mut c) }
+	// --trace prints each pass as it's made, before the table (M14's D14).
+	mut t := flowsheet.tracing(mut c)
+	sol := solved(loaded, o.trace, mut t) or {
+		if o.trace {
+			t.finish()
+		}
+		return failed(o, loaded.failure(err), o.trace, mut c)
+	}
+	if o.trace {
+		t.finish()
+	}
 	r := flowsheet.Report{
 		...loaded.report(sol)
 		file: o.file
 	}
 	c.say(r.table())
-	if o.trace {
-		c.say(r.trace())
-	}
 	if o.json != '' && !write(o.json, r.json(), mut c) {
 		return 1
 	}
@@ -219,15 +238,24 @@ fn solve(args []string, mut c Console) int {
 	return 0
 }
 
-// failed reports a failure: on stderr, with the passes so far if asked for,
-// and as JSON if that was asked for. A CSV left from an earlier run is removed,
+// solved is the file solved, its passes traced as they're made if asked.
+fn solved(loaded flowsheet.Loaded, trace bool, mut t flowsheet.Tracing) !flowsheet.Solution {
+	if trace {
+		return loaded.solve_watched(mut t)
+	}
+	return loaded.solve()
+}
+
+// failed reports a failure: on stderr, and as JSON if that was asked for;
+// with --trace, a solve's passes were printed as they were made (traced),
+// and a file that didn't load says that nothing was iterated. A CSV left from an earlier run is removed,
 // so that nothing on disk can be taken for this run's streams.
-fn failed(o Options, report flowsheet.Report, mut c Console) int {
+fn failed(o Options, report flowsheet.Report, traced bool, mut c Console) int {
 	r := flowsheet.Report{
 		...report
 		file: o.file
 	}
-	if o.trace {
+	if o.trace && !traced {
 		c.say(r.trace())
 	}
 	e := r.error or { flowsheet.ErrorReport{} }
@@ -270,4 +298,14 @@ fn write(path string, text string, mut c Console) bool {
 		return false
 	}
 	return true
+}
+
+// unit_makers is every unit type the command line's files may use beyond
+// M4's: the reactors' (M9) and the columns' (M7).
+fn unit_makers() map[string]flowsheet.Maker {
+	mut makers := reactors.makers()
+	for kind, maker in columns.makers() {
+		makers[kind] = maker
+	}
+	return makers
 }

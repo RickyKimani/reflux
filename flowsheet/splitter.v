@@ -4,12 +4,34 @@ import math
 import numeric
 import thermo
 
-// Splitter divides its inlet by fractions of the total (D4). Each outlet
-// has the inlet's intensive state, so nothing is flashed.
+// Splitter divides its inlet by fractions of the total (D4), or (M7's D18)
+// gives one of two outlets a flow and the other the rest. Each outlet has
+// the inlet's intensive state, so nothing is flashed.
 pub struct Splitter {
 pub:
 	name      string
 	fractions []f64 // one per outlet, summing to 1
+	// by_flow is the outlet given a flow, −1 for fractions; flow is it,
+	// mol/s
+	by_flow int = -1
+	flow    f64
+}
+
+// new_splitter_by_flow is a splitter of two outlets, one of which (0 or 1)
+// takes a flow, mol/s, and the other the rest (D18): DWSIM's flow spec.
+pub fn new_splitter_by_flow(name string, outlet int, flow f64) !Splitter {
+	if outlet !in [0, 1] {
+		return bad_spec(name, 'a splitter by flow has two outlets, so outlet ${outlet} is not one')
+	}
+	if !(flow >= 0.0) || !math.is_finite(flow) {
+		return bad_spec(name, 'an outlet flow of ${flow} mol/s')
+	}
+	return Splitter{
+		name:      name
+		fractions: [0.5, 0.5]
+		by_flow:   outlet
+		flow:      flow
+	}
 }
 
 // new_splitter is a splitter with a fraction for each outlet, at least 2.
@@ -47,8 +69,18 @@ pub fn (s Splitter) outlet_ports() []string {
 pub fn (s Splitter) calculate(fl thermo.Fluid, inlets []Stream) !Outcome {
 	check_inlets(s.name, fl, inlets, 1)!
 	inlet := inlets[0]
-	mut outlets := []Stream{cap: s.fractions.len}
-	for f in s.fractions {
+	mut fractions := s.fractions.clone()
+	if s.by_flow >= 0 {
+		total := inlet.total()
+		if s.flow > total {
+			return bad_spec(s.name, 'its outlet ${s.by_flow + 1} is to take ${s.flow} mol/s, more than the ${total} mol/s coming in')
+		}
+		f := if total > 0.0 { s.flow / total } else { 0.0 }
+		fractions[s.by_flow] = f
+		fractions[1 - s.by_flow] = 1.0 - f
+	}
+	mut outlets := []Stream{cap: fractions.len}
+	for f in fractions {
 		outlets << Stream{
 			...inlet
 			flows: inlet.flows.map(it * f)

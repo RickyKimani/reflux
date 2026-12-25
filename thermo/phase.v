@@ -36,7 +36,7 @@ pub fn (l PhaseLabel) name() string {
 // 1e-8 relative, plenty for a label.
 pub fn pip(m Model, t f64, v f64, n []f64) f64 {
 	d := pressure_derivs(m, t, v, n)
-	hv := 1e-5 * (v - m.min_volume(n))
+	hv := 1e-5 * (v - min_volume_at(m, t, n))
 	ht := 1e-5 * t
 	d2p_dv2 := (dp_dv_at(m, t, v + hv, n) - dp_dv_at(m, t, v - hv, n)) / (2.0 * hv)
 	d2p_dtdv := (dp_dv_at(m, t + ht, v, n) - dp_dv_at(m, t - ht, v, n)) / (2.0 * ht)
@@ -66,7 +66,7 @@ const vapour_volume = 4.0
 // through zero, puts Π below 1 for its liquid far from it, −7 at 300 K and
 // 1 bar. A cubic has no Branches, so its labels don't change.
 pub fn phase_label(m Model, st State) PhaseLabel {
-	if st.v > vapour_volume * m.min_volume(st.n) {
+	if st.v > vapour_volume * min_volume_at(m, st.t, st.n) {
 		return .vapor
 	}
 	if m is Branches {

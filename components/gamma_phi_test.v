@@ -1102,3 +1102,26 @@ fn test_ph_steps_back_inside_the_range() {
 	back := flash.ph(fl, 101325.0, h, z)!
 	assert math.abs(back.t / 266.0 - 1.0) <= 1e-10, '${back.t}'
 }
+
+// And a pure component's PH, whose search steps from Tsat by a factor of
+// 1.5 (flash's `single`): pure water's liquid at 330 K and at 266 K, 3 K
+// inside its vapour pressure's fit, at 1 atm. Its first step went to 249 K,
+// below the fit, and the flash failed until the fluid said where it has no
+// state (thermo.NoState, M7 step 7).
+fn test_pure_ph_steps_back_inside_the_range() {
+	db := components.load_default()!
+	fl := db.gamma_phi(['methanol', 'water'])!.fluid
+	z := [0.0, 1.0]
+	for t in [330.0, 266.0] {
+		r := flash.pt(fl.model, t, 101325.0, z)!
+		h := fl.props(r.phases[0].state).h
+		back := flash.ph(fl, 101325.0, h, z)!
+		assert math.abs(back.t / t - 1.0) <= 1e-10, '${t}: ${back.t}'
+		m := fl.model
+		if m is thermo.NoState {
+			assert m.no_state(262.0, 101325.0) && !m.no_state(t, 101325.0)
+		} else {
+			assert false, 'the γ–φ fluid is not thermo.NoState'
+		}
+	}
+}

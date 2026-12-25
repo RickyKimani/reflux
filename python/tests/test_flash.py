@@ -41,38 +41,37 @@ def test_the_splits_are_thermos(m3):
     # β and the compositions to 1e-8 and the phases' volumes to 1e-9, as
     # flash/thermo_test.v holds the V API to: all 83 of M3's PT states. A
     # split whose phases Π calls both liquid-like is liquid and liquid2 (M6's
-    # D9), which the layout can't hold until ABI 2, so the C API refuses it
-    # and says so (D14).
+    # D9), which the C API refused until ABI 2 (M6's D14) and gives since.
     worst_split, worst_v, splits, liquids = 0.0, 0.0, 0, 0
     for c in M3["pt"]:
         with m3_fluid(m3, c) as f:
             r = f.flash_pt(c["t"], c["p"], c["z"])
             why = "" if r.ok else r.reason(())
         at = f"{c['eos']} {c['components']} z {c['z']} at {c['t']} K, {c['p']} Pa"
-        if r.status == Status.MORE_PHASES and why.startswith("flash: liquid, liquid2 at "):
-            assert len(c["phases"]) == 2, at
-            liquids += 1
-            continue
         assert r.status == Status.OK, f"{at}: {why}"
         assert r.phases == len(c["phases"]), at
         if r.phases == 2:
             splits += 1
         # The fixture's phases are in order of mass density. A split's less
-        # dense phase is the vapour, whatever thermo labels it, and a single
-        # phase is in its label's place, as thermo labels it too.
-        if r.phases == 2:
+        # dense phase is the vapour, whatever thermo labels it, but where Π
+        # calls both liquid-like: then the denser is liquid2. A single phase
+        # is in its label's place, as thermo labels it too.
+        if r.phases == 2 and r.liquid2.present:
+            assert not r.vapor.present and r.beta == 0, at
+            liquids += 1
+            pairs = [(r.liquid, c["phases"][0]), (r.liquid2, c["phases"][1])]
+        elif r.phases == 2:
             pairs = [(r.vapor, c["phases"][0]), (r.liquid, c["phases"][1])]
         else:
             want = c["phases"][0]
             ph, other = (r.vapor, r.liquid) if want["label"] == "vapor" else (r.liquid, r.vapor)
-            assert ph.present and not other.present, at
+            assert ph.present and not other.present and not r.liquid2.present, at
             pairs = [(ph, want)]
         for ph, want in pairs:
             worst_split = max(worst_split, abs(ph.fraction - want["fraction"]),
                               *np.abs(ph.x - want["z"]))
             worst_v = max(worst_v, abs(ph.v - want["v"]) / want["v"])
-    assert splits + liquids == 39
-    print(f"{liquids} of thermo's 39 splits are two liquids")
+    assert splits == 39 and liquids == 1, (splits, liquids)
     assert worst_split <= 1e-8, worst_split
     assert worst_v <= 1e-9, worst_v
 
@@ -81,11 +80,11 @@ def test_a_grid_is_its_points_one_by_one(fl):
     T = np.array([250.0, 300.0, 350.0])[:, None]
     P = np.array([2e5, 20e5, 60e5])
     r = fl.flash_pt(T, P, [0.5, 0.5])
-    assert r.beta.shape == (3, 3) and r.x.shape == (3, 3, 2, 2)
+    assert r.beta.shape == (3, 3) and r.x.shape == (3, 3, 3, 2)
     for i in range(3):
         for j in range(3):
             one = fl.flash_pt(T[i, 0], P[j], [0.5, 0.5])
-            assert one.beta.shape == () and one.x.shape == (2, 2)
+            assert one.beta.shape == () and one.x.shape == (3, 2)
             for name in FLASH:
                 assert same(getattr(r, name)[i, j], getattr(one, name)), name
             assert same(r.x[i, j], one.x) and same(r.fraction[i, j], one.fraction)
@@ -161,22 +160,28 @@ def test_a_flash_that_fails_says_why(fl, db):
     r = fl.flash_pt([300.0, np.nan, 1e10], [20e5, 20e5, 1e5], [0.5, 0.5])
     assert r.status.tolist() == [Status.OK, Status.BAD_INPUT, Status.NOT_FINITE]
     assert r.phases.tolist() == [2, 0, 0] and np.all(np.isnan(r.x[1:]))
-    for ph in (r.liquid, r.vapor):
+    for ph in (r.liquid, r.vapor, r.liquid2):
         for values in (ph.fraction, ph.v, ph.h, ph.s):
             assert np.all(np.isnan(values[1:]))
-    assert not r.liquid.present[1:].any() and not r.vapor.present[1:].any()
+        assert not ph.present[1:].any()
+    assert not r.liquid2.present.any()
     assert r.reason(1) == "T = nan K: a temperature must be finite and above 0"
     assert r.reason(2).startswith("h is nan at T = 1e+10 K")
     # Water, n-decane and methane with a large water–hydrocarbon kᵢⱼ are a
     # vapour and two liquids at 350 K and 5 bar, which the layout of one
-    # liquid and one vapour can't hold until ABI 2 (M6's D14).
+    # liquid and one vapour couldn't hold until ABI 2 (M6's D14): each is in
+    # its place now, liquid2 the water, denser by mass than the decane.
     with db.fluid("PR", ["water", "n-decane", "methane"], kij=False,
                   overrides={("water", "n-decane"): 0.5, ("water", "methane"): 0.5,
                              ("n-decane", "methane"): 0.04}) as three:
         r3 = three.flash_pt(350.0, 5e5, [0.5, 0.3, 0.2])
-        assert r3.status == Status.MORE_PHASES
-        assert r3.reason(()) == ("flash: vapour, liquid, liquid2 at 350.0 K and 500000.0 Pa, and the C API "
-                                 "takes one liquid and one vapour until ABI 2")
+        assert r3.ok and r3.phases == 3 and r3.reason(()) == ""
+        views = (r3.liquid, r3.vapor, r3.liquid2)
+        assert all(ph.present for ph in views) and r3.beta == r3.vapor.fraction
+        assert abs(sum(ph.fraction for ph in views) - 1) <= 1e-15
+        assert r3.liquid2.x[0] > 0.99 and r3.liquid.x[1] > 0.9 and r3.vapor.x[2] > 0.9
+        density = [ph.x @ three.molar_mass / ph.v for ph in views]
+        assert density[1] < density[0] < density[2]
     st = fl.stability([300.0, -1.0], 1e5, [0.5, 0.5])
     assert st.status.tolist() == [Status.OK, Status.BAD_INPUT]
     assert not st.stable[1] and np.isnan(st.tm[1])

@@ -103,3 +103,38 @@ fn near(species []Species, name string) []string {
 	}
 	return quantity.closest(name, accepted)
 }
+
+// element_rows is what any reaction conserves: a row per element of the
+// species, and a row of its own for a species without a formula, which
+// can't react. Every reactor reports these, and a python unit that reacts (M10b), so a
+// flowsheet with them is checked on its elements.
+pub fn element_rows(species []Species) [][]f64 {
+	mut zs := []int{}
+	for sp in species {
+		f := sp.formula or { continue }
+		for c in f.counts {
+			if c.z !in zs {
+				zs << c.z
+			}
+		}
+	}
+	zs.sort()
+	mut rows := [][]f64{}
+	for z in zs {
+		mut row := []f64{len: species.len}
+		for i, sp in species {
+			if f := sp.formula {
+				row[i] = f64(f.count(z))
+			}
+		}
+		rows << row
+	}
+	for i, sp in species {
+		if sp.formula == none {
+			mut row := []f64{len: species.len}
+			row[i] = 1
+			rows << row
+		}
+	}
+	return rows
+}

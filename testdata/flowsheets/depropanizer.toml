@@ -1,0 +1,48 @@
+# M7's depropanizer (step 8): step 0's PR column, 20 stages with the feed on
+# stage 10, a total condenser and a partial reboiler, at a reflux ratio of
+# 2.5 and 60 mol/s of bottoms; and a shortcut column (D4) designing the same
+# split from the same feed, 98% of the propane and 2% of the n-butane
+# overhead at 1.3 times the minimum reflux.
+format = 6
+
+[components]
+names = ["ethane", "propane", "n-butane", "n-pentane"]
+
+[model]
+equation = "PR"
+
+[feed.feed]
+T = "320 K"
+P = "15 bar"
+flow = "100 mol/s"
+mole_fractions = { ethane = 0.1, propane = 0.3, n-butane = 0.5, n-pentane = 0.1 }
+
+[feed.design]
+T = "320 K"
+P = "15 bar"
+flow = "100 mol/s"
+mole_fractions = { ethane = 0.1, propane = 0.3, n-butane = 0.5, n-pentane = 0.1 }
+
+[unit.column]
+type = "column"
+stages = 20
+feeds = { feed = 10 }
+feed = "feed"
+distillate = "top"
+bottoms = "bottom"
+condenser = "total"
+reboiler = "partial"
+pressure = "15 bar"
+specs = ["reflux_ratio = 2.5", "bottoms.F = 60 mol/s"]
+
+[unit.shortcut]
+type = "shortcut_column"
+feed = "design"
+distillate = "design top"
+bottoms = "design bottom"
+light_key = "propane"
+heavy_key = "n-butane"
+recoveries = [0.98, 0.02]
+reflux_factor = 1.3
+pressure = "15 bar"
+condenser = "total"

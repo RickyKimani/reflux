@@ -13,8 +13,9 @@ import v.vmod
 // (M9) adds a reactor's profile to its unit, and a unit's warnings; format 3
 // (M8) adds the specs, and each block's; format 4 (M6) adds the model, and a
 // phase may be liquid2; format 5 (M5b) adds each phase's transport, and how
-// it was had.
-pub const report_format = 5
+// it was had; format 6 (M7) adds a column's stages, specs and solve, and a
+// shortcut column's design, to its unit.
+pub const report_format = 8
 
 // Report is a solve's results, or its failure: what the command line writes as
 // JSON and CSV, and prints as a stream table. Every number is SI, and every
@@ -37,6 +38,28 @@ pub:
 	balance    ?Balance @[json_null] // of the whole flowsheet
 	worst_unit ?Balance @[json_null] // the worst unit's, for each balance
 	specs      []SpecReport // each spec as met (format 3)
+	// The file's [model.NAME], each a unit's by name, and each stream that
+	// enters a unit of another model than its own (format 6, M7's D16).
+	models    []NamedModelReport
+	crossings []CrossingReport
+}
+
+// NamedModelReport is one of the file's [model.NAME].
+pub struct NamedModelReport {
+pub:
+	name  string
+	model ModelReport
+}
+
+// CrossingReport is a stream entering a unit of another model, flashed
+// again at its T and P in the unit's: its enthalpy's jump, W into the
+// flowsheet, which the whole balance counts.
+pub struct CrossingReport {
+pub:
+	stream string
+	from   string // the model it was made in, by name: "" for [model]
+	to     string // the model of the unit it enters
+	jump   f64
 }
 
 // SpecReport is a spec as met (format 3): the key it varied and the value
@@ -70,6 +93,30 @@ pub:
 	warnings []string // what the answers should be read with: a pair given none
 	// How each phase's transport is had (format 5, M5b's D16).
 	transport ?TransportReport @[json_null]
+	// How one of format 8's models was built (M12's D16): left out for the
+	// others, so their reports are as before.
+	eos ?EosReport
+}
+
+// EosReport is how one of M12's models was built (report format 8): a
+// cubic's EoS/Gᴱ rule, CPA's combining rule, each component's parameters
+// with their source, and each pair's kᵢⱼ or cross association with its
+// source (Wong–Sandler's kᵢⱼ for a cubic).
+pub struct EosReport {
+pub:
+	mixing     string // "HV", "MHV1", "MHV2", "WS", or ''
+	rule       string // CPA's "CR-1" or "ECR", or ''
+	components []EosComponentReport
+	pairs      []PairReport
+}
+
+// EosComponentReport is a component's parameters in one of M12's models,
+// as text, and where they came from.
+pub struct EosComponentReport {
+pub:
+	name       string
+	parameters string
+	source     string
 }
 
 // TransportReport is how a fluid's phases have their transport (format 5):
@@ -173,6 +220,88 @@ pub:
 	// warnings are what its results should be read with, though they stand,
 	// such as a conversion past equilibrium (format 2).
 	warnings []string
+	// column is a column's answer, and shortcut a shortcut column's design
+	// (format 6).
+	column   ?ColumnReport   @[json_null]
+	shortcut ?ShortcutReport @[json_null]
+	// exchanger is a heat exchanger's answer (format 6).
+	exchanger ?ExchangerReport @[json_null]
+}
+
+// ExchangerReport is a heat exchanger's answer (format 6, M7's D17).
+pub struct ExchangerReport {
+pub:
+	duty         f64 // W, from the hot side to the cold
+	ua           f64 @[json: 'UA'] // W/K, by zones along the curves
+	min_approach f64 // K, the least of hot less cold along the curves
+	approach_at  f64 // its place, as a fraction of the duty from the hot inlet
+	curves       []ExchangerPointReport
+}
+
+// ExchangerPointReport is a point along an exchanger's curves.
+pub struct ExchangerPointReport {
+pub:
+	duty   f64 // W exchanged from the hot inlet to here
+	t_hot  f64 @[json: 'T_hot'] // K
+	t_cold f64 @[json: 'T_cold']
+}
+
+// ColumnReport is a column's answer (format 6, M7's D15): each stage from
+// the top, each spec as met, and how it was solved.
+pub struct ColumnReport {
+pub:
+	stages     []StageReport
+	specs      []ColumnSpecReport
+	method     string // the method that finished it
+	iterations int    // its iterations
+	// the worst row over the size of its terms at each iteration, and at
+	// the end
+	residuals []f64
+	// inside-out's outer and inner iterations, 0 if it didn't run, and why
+	// it didn't give the start, if it didn't
+	outer    int
+	inner    int
+	fallback string
+}
+
+// StageReport is one stage of a column, from the top.
+pub struct StageReport {
+pub:
+	t        f64 @[json: 'T'] // K
+	p        f64 @[json: 'P'] // Pa
+	v        f64 @[json: 'V'] // the vapour leaving it, the draws apart, mol/s
+	l        f64 @[json: 'L'] // the liquid
+	x        []f64 // each component's mole fraction in the liquid
+	y        []f64 // in the vapour
+	k        []f64 @[json: 'K']        // y/x, 0 for a component in no feed
+	h_liquid f64   @[json: 'H_liquid'] // J/mol
+	h_vapour f64   @[json: 'H_vapour']
+}
+
+// ColumnSpecReport is a column's spec as met: its two sides in SI, and how
+// far apart they are over its scale.
+pub struct ColumnSpecReport {
+pub:
+	spec     string
+	lhs      f64
+	rhs      f64
+	residual f64
+}
+
+// ShortcutReport is a shortcut column's design (format 6, M7's D4).
+pub struct ShortcutReport {
+pub:
+	n_min      f64 @[json: 'N_min']
+	r_min      f64 @[json: 'R_min']
+	r          f64 @[json: 'R']
+	n          f64 @[json: 'N']            // equilibrium stages, a partial reboiler's among them
+	n_rect     f64 @[json: 'N_rectifying'] // Kirkbride's above the feed
+	n_strip    f64 @[json: 'N_stripping']
+	feed_stage int
+	alpha      []f64 // over the heavy key, each component's
+	q          f64   // the feed's liquid fraction
+	t_top      f64 @[json: 'T_top'] // K
+	t_bottom   f64 @[json: 'T_bottom']
 }
 
 // ProfileReport is a point of a reactor's profile.
@@ -228,23 +357,21 @@ pub fn version() string {
 
 // report is a solved flowsheet's report.
 pub fn (l Loaded) report(sol Solution) Report {
-	from, to := l.sheet.ends()
-	mut streams := []StreamReport{}
-	for name in l.sheet.stream_order() {
-		streams << stream_report(l.fluid, l.transport, name, sol.streams[name], end(from,
-			name), end(to, name))
-	}
+	streams := l.stream_reports(sol)
 	mut units := []UnitReport{}
 	for i, p in l.sheet.units {
 		units << UnitReport{
-			name:     p.unit.name
-			kind:     l.types[i] or { '' }
-			inlets:   p.inlets
-			outlets:  p.outlets
-			energy:   sol.units[i].energy
-			balance:  sol.units[i].balance()
-			profile:  profile_report(sol.units[i].profile)
-			warnings: sol.units[i].warnings
+			name:      p.unit.name
+			kind:      l.types[i] or { '' }
+			inlets:    p.inlets
+			outlets:   p.outlets
+			energy:    sol.units[i].energy
+			balance:   sol.units[i].balance()
+			profile:   profile_report(sol.units[i].profile)
+			warnings:  sol.units[i].warnings
+			column:    column_report(sol.units[i].column)
+			shortcut:  shortcut_report(sol.units[i].shortcut)
+			exchanger: exchanger_report(sol.units[i].exchanger)
 		}
 	}
 	return Report{
@@ -261,7 +388,89 @@ pub fn (l Loaded) report(sol Solution) Report {
 		balance:    sol.balance
 		worst_unit: sol.worst
 		specs:      l.spec_reports(sol)
+		models:     l.models.map(NamedModelReport{it.name, it.report})
+		crossings:  sol.crossings.map(CrossingReport{it.stream, it.from, it.to, it.jump})
 	}
+}
+
+// stream_reports is a solution's stream table, as its report has it: the
+// feeds, then each unit's outlets. The C API gives it alone, without the
+// rest of the report (M10b step 12's fallback).
+pub fn (l Loaded) stream_reports(sol Solution) []StreamReport {
+	from, to := l.sheet.ends()
+	mut streams := []StreamReport{}
+	for name in l.sheet.stream_order() {
+		streams << stream_report(l.stream_fluid(name), l.stream_transport(name), name, sol.streams[name],
+			end(from, name), end(to, name))
+	}
+	return streams
+}
+
+// StreamEnds is a stream's name and the units at its ends, as its report
+// gives them.
+pub struct StreamEnds {
+pub:
+	name string
+	from ?string @[json_null] // the unit it leaves, or none for a feed
+	to   ?string @[json_null] // the unit it enters, or none for a product
+}
+
+// Layout is the shape of a flowsheet's stream table, which no solve or
+// input changes: its compounds as the file names them, and its streams in
+// the report's order.
+pub struct Layout {
+pub:
+	components []string
+	streams    []StreamEnds
+}
+
+// layout is the flowsheet's stream table's shape.
+pub fn (l Loaded) layout() Layout {
+	from, to := l.sheet.ends()
+	return Layout{
+		components: l.component_reports().map(it.name)
+		streams:    l.sheet.stream_order().map(StreamEnds{it, end(from, it), end(to, it)})
+	}
+}
+
+// stream_fluid is the fluid a stream is in (M7's D16): its maker's model's,
+// or for a feed its taker's, or the flowsheet's own.
+pub fn (l Loaded) stream_fluid(name string) thermo.Fluid {
+	for p in l.sheet.units {
+		if name in p.outlets {
+			return p.fluid or { l.fluid }
+		}
+	}
+	return l.sheet.taker_fluid(name) or { l.fluid }
+}
+
+// stream_transport is what gives a stream's phases their transport: its
+// model's.
+fn (l Loaded) stream_transport(name string) ?transport.Model {
+	mut model := ''
+	for p in l.sheet.units {
+		if name in p.outlets {
+			model = p.model
+			break
+		}
+	}
+	if model == '' {
+		for p in l.sheet.units {
+			if name in p.inlets && l.sheet.feeds.any(it.name == name) {
+				model = p.model
+				break
+			}
+		}
+	}
+	if model == '' {
+		return l.transport
+	}
+	for m in l.models {
+		if m.name == model {
+			return m.transport
+		}
+	}
+	return l.transport
 }
 
 // spec_reports is each spec as the solution met it.
@@ -300,6 +509,66 @@ fn profile_report(p ?Profile) ?[]ProfileReport {
 		p:           it.p
 		molar_flows: it.flows
 	})
+}
+
+// column_report is a column's answer as the report gives it.
+fn column_report(c ?ColumnResult) ?ColumnReport {
+	r := c or { return none }
+	return ColumnReport{
+		stages:     r.stages.map(StageReport{
+			t:        it.t
+			p:        it.p
+			v:        it.v
+			l:        it.l
+			x:        it.x
+			y:        it.y
+			k:        it.k
+			h_liquid: it.h_liquid
+			h_vapour: it.h_vapour
+		})
+		specs:      r.specs.map(ColumnSpecReport{
+			spec:     it.text
+			lhs:      it.lhs
+			rhs:      it.rhs
+			residual: it.residual
+		})
+		method:     r.method
+		iterations: r.iterations
+		residuals:  r.norms
+		outer:      r.outer
+		inner:      r.inner
+		fallback:   r.fallback
+	}
+}
+
+// exchanger_report is a heat exchanger's answer as the report gives it.
+fn exchanger_report(x ?ExchangerResult) ?ExchangerReport {
+	r := x or { return none }
+	return ExchangerReport{
+		duty:         r.duty
+		ua:           r.ua
+		min_approach: r.min_approach
+		approach_at:  r.approach_at
+		curves:       r.points.map(ExchangerPointReport{it.duty, it.t_hot, it.t_cold})
+	}
+}
+
+// shortcut_report is a shortcut column's design as the report gives it.
+fn shortcut_report(c ?ShortcutResult) ?ShortcutReport {
+	r := c or { return none }
+	return ShortcutReport{
+		n_min:      r.n_min
+		r_min:      r.r_min
+		r:          r.r
+		n:          r.n
+		n_rect:     r.n_rect
+		n_strip:    r.n_strip
+		feed_stage: r.feed_stage
+		alpha:      r.alpha
+		q:          r.q
+		t_top:      r.t_top
+		t_bottom:   r.t_bottom
+	}
 }
 
 // failure is the report of a flowsheet that loaded and failed in solving: the
@@ -351,11 +620,12 @@ fn (l Loaded) solver_report() SolverReport {
 }
 
 // stream_order is every stream once: the feeds, then each unit's outlets, unit
-// by unit, which is the order a reader follows the process in.
+// by unit, which is the order a reader follows the process in. An open
+// outlet has no stream.
 fn (f Flowsheet) stream_order() []string {
 	mut out := f.feeds.map(it.name)
 	for p in f.units {
-		out << p.outlets
+		out << p.outlets.filter(it != '')
 	}
 	return out
 }

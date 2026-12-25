@@ -1,0 +1,69 @@
+source: feed
+inlet: feed
+stream: feed
+mix: mixer, splitter
+tee: mixer, splitter
+join: mixer
+combine: mixer
+split: mixer, splitter, component_separator
+purge: splitter
+recycle: splitter
+divide: splitter
+heat: heater, heat_exchanger
+cool: heater
+boiler: heater
+condenser: heater
+furnace: heater
+exchange: heat_exchanger
+shell: heat_exchanger
+tube: heat_exchanger
+recuperator: heat_exchanger
+throttle: valve
+letdown: valve
+let: feed, valve
+down: valve
+pressure: valve, pump, compressor, expander
+liquid: pump, flash_drum, decanter
+compress: compressor
+blower: compressor
+fan: compressor
+gas: compressor, expander
+expand: expander
+turboexpander: expander
+power: expander
+turbine: expander
+separator: flash_drum, decanter, component_separator
+vessel: flash_drum
+knockout: flash_drum
+vapour: flash_drum
+three: decanter
+phase: decanter
+settler: decanter
+splitter: splitter, component_separator
+membrane: component_separator, python
+separation: flash_drum, decanter, component_separator
+reaction: conversion_reactor, equilibrium_reactor, gibbs_reactor, cstr, pfr
+reformer: gibbs_reactor
+minimisation: gibbs_reactor
+stirred: cstr
+tank: cstr
+reactor: conversion_reactor, equilibrium_reactor, gibbs_reactor, cstr, pfr
+kinetic: cstr, pfr
+plug: pfr
+flow: pfr
+tubular: pfr
+packed: pfr
+bed: pfr
+catalyst: pfr
+distillation: column, shortcut_column
+tower: column
+absorber: column
+stripper: column
+rectifier: column
+fenske: shortcut_column
+underwood: shortcut_column
+gilliland: shortcut_column
+custom: python
+script: python
+own: valve, python
+class: python

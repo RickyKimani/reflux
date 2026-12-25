@@ -288,6 +288,29 @@ The plan went further than the exit:
 **Exit:** textbook column examples are reproduced, and results match DWSIM 9
 on a reference column. Robustness is reported across a set of specs.
 
+**M7 is done,** on its branch `m7-columns`, for the release 0.8.0 once it
+merges (its D22). Its plan, with its decisions and the criterion-by-criterion
+exit review, is in [m7-plan.md](m7-plan.md). The column is solved stage by
+stage on any phase model by Russell's inside-out method, then Naphtali and
+Sandholm's Newton on the exact Jacobian, block tridiagonal and bordered by
+the duties and ratios; its specs are equations over its names; where both
+fail from D8's start it continues in the stages, then tries a second start.
+Every answer is checked from scratch. It went further than the list above:
+- a heat exchanger (G2, its D17) and models per unit (its D16), for
+  flowsheets such as a PR reactor feeding an NRTL column;
+- 1,200 seeded columns against ChemSep LITE's outcomes on the same cases,
+  and ChemSep on reflux's models and 26 of its own examples, state by
+  state;
+- sparse linear algebra (B3) moved to M13 (its D6): a column's Jacobian is
+  block tridiagonal, which block Thomas solves exactly.
+Criteria 4, 5 and 7 are amended, approved on 2026-12-01: ChemSep's
+examples compared on K values alone and with matched data; Seader's 10.4
+and 10.8 wait for pseudo-components (D6); and the sweep's 48 unexplained
+failures held as a number that can't grow, since its two spec pairs are
+feasible by construction in their flows only. It found ChemSep's two gas
+constants, its split feeds, and DWSIM 9's sensitivity form unable to vary a
+column's spec and its column hanging in a loop of solves.
+
 ### M8 — Specifications, sensitivity analysis and optimisation
 **Done.** The detailed plan, with its decisions and the criterion-by-criterion
 exit review, is in [m8-plan.md](m8-plan.md), and its step 0's spike of
@@ -470,6 +493,30 @@ Results match the V API bit for bit.
 Python, sweeps one parameter, and gets the same numbers as the CLI. A unit
 written in Python converges inside a flowsheet.
 
+**M10b is done,** on its branch `m10b-python`, for the release 0.9.0 once
+it merges (its D12). Its plan, with its decisions and the
+criterion-by-criterion exit review, is in [m10b-plan.md](m10b-plan.md), and
+the guide is [python.md](python.md)'s chapter on flowsheets. A flowsheet
+crosses the C API as its file's text (its D2), read by the file's own
+reader with the command line's unit types, and comes back as the command
+line's report, so every unit, key and check the file has, Python has. It
+went further than the list above:
+- studies, optimisations and fits from Python, a file's own or a sweep
+  defined in the script, on the command line's workers;
+- ABI 2: γ–φ fluids, IAPWS-95 and IF97 water, and a flash's second liquid
+  in its own place, so M10a's 125 refused points of its natural gas's map
+  are answered;
+- every golden flowsheet, read from its file or built in Python, held
+  against the command line's report byte for byte, and its failures too;
+- seeded fuzzing of every flowsheet function and the callback, 8 threads on
+  their own flowsheets, and the heap flat over 10,000 loads and solves,
+  which found a closure leak in the tear search, a TOML key that hung V's
+  parser, and a feed with an infinite H passing the balances.
+A Python loop of warm solves over M4's reference flowsheet takes 1.07 times
+the built-in study, against criterion 5's 1.2 ([benchmarks.md](benchmarks.md));
+over a PFR, whose report carries its profile, 1.04 with `solve(report=False)`,
+the stream table without the report, and 1.75 with it.
+
 ### M11 — CAPE-OPEN and FMI
 - reflux as a CAPE-OPEN 1.1 property package, tested inside COCO and
   DWSIM (I3).
@@ -496,6 +543,16 @@ third-party FMI host.
 Lee–Kesler–Plöcker reproduces Lee and Kesler's published tables of Z and
 the departure functions; phase envelopes trace through the critical point.
 
+**M12 is done,** merged in PR #16 and released as 0.10.0 (its D18). Its
+plan, with its decisions and the criterion-by-criterion exit review, is in [m12-plan.md](m12-plan.md). Two
+of the entry above changed in planning: Lee–Kesler–Plöcker is Lee and
+Kesler's (T, P) form, a phase model rather than an F(T, V, n) (its D5: the
+Helmholtz form teqp and TREND use is another model); and CPC and PRBS
+weren't needed, CPA and PC-SAFT covering associating fluids (its D1). Its
+envelopes, critical points and binary diagrams (E5) are traced by
+arc-length continuation (B7), and M10b's carried flash, water–1-butanol's
+PH flash at 1 atm, converges.
+
 ### M13 — Equation-oriented solving and dynamics
 - Every unit operation exposes residuals and Jacobian contributions (J1).
   This is why G1 units should be designed with residuals in mind from the
@@ -517,6 +574,20 @@ golden flowsheet; a dynamic flash drum step test matches a reference.
 - Flowsheet editor, stream tables, plots (T–x–y, phase envelopes).
 
 **Exit:** everything the UI can do can also be done from a script.
+
+**M14 is done,** merged in PR #17 and released as 0.11.0 (its D21). Its
+plan, with its decisions and the criterion-by-criterion exit review, is in [m14-plan.md](m14-plan.md). Some
+of the entry above changed in planning: the service is `reflux serve`,
+JSON-RPC over stdio with the Language Server Protocol's editor methods,
+not HTTP (its D3 and D4); the window is Tauri 2's, with vulpi to follow
+once it's mature and V is upgraded (its D2); the text is the model, every
+change in the window an edit of the file's text that keeps every other
+byte (its D5), and the diagram's layout is in the file, format 9's
+`[diagram]` (its D6). Beside the editor, stream tables and plots it has
+the basis editors (components, models, reactions, units of measure; its
+D17) and installers for Windows and Linux (its D16). Its exit, everything
+from a script, is its criterion 2: `ui/parity.json`, each action's twin
+on the command line held byte for byte.
 
 ---
 
@@ -540,19 +611,20 @@ golden flowsheet; a dynamic flash drum step test matches a reference.
 |---|---|---|---|
 | B1 Dense linear solve | LU with partial pivoting | LAPACK (OpenBLAS), or `vsl` with `-d vsl_lapack_lapacke` | M1 |
 | B2 Nonlinear systems | Newton + line search / dogleg trust region; Brent in 1-D | KINSOL (SUNDIALS) for large systems | M3 |
-| B3 Sparse matrices | CSR/CSC, finite-difference Jacobians with column colouring | KLU (+ AMD/COLAMD, BTF) | M7 |
+| B3 Sparse matrices | CSR/CSC, finite-difference Jacobians with column colouring | KLU (+ AMD/COLAMD, BTF) | M13 (moved from M7 by its D6) |
 | B4 Graphs | Tarjan SCC, tear selection, block-triangular ordering | none needed | M4 |
 | B5 ODE / DAE | RK45, Rosenbrock for stiff PFRs | CVODE, IDA | M9, M13 |
 | B6 Optimisation | SQP (Han and Powell) on a dual active-set QP (Goldfarb and Idnani) for small dense problems; Levenberg–Marquardt for least squares | IPOPT (large NLP) | M8 (done, in V), M13 (IPOPT) |
-| B7 Continuation / homotopy | arc-length continuation | none needed | M12 |
+| B7 Continuation / homotopy | arc-length continuation | none needed | M12 (done) |
 
 ### C — Thermodynamics and properties
 - C1 `Model` contract: second derivatives; caloric properties; ideal-gas
   part. **M1**
 - C2 Cubic family: Twu, Mathias–Copeman, Boston–Mathias extrapolation above
   Tc, Péneloux, PR78. **M1**
-- C3 Mixing rules: vdW1 (done) → Huron–Vidal, MHV1/2, PSRK, Wong–Sandler. **M12**
-- C4 Association and SAFT: CPA, PC-SAFT, CPC, PRBS. **M12**
+- C3 Mixing rules: vdW1 (done) → Huron–Vidal, MHV1/2, PSRK, Wong–Sandler. **M12** (done)
+- C4 Association and SAFT: CPA, PC-SAFT, CPC, PRBS. **M12** (done: CPA and
+  PC-SAFT; CPC and PRBS not needed)
 - C5 Activity models: Wilson, NRTL, UNIQUAC, UNIFAC; γ–φ. **M6** (done,
   with Henry's law and UNIFAC's LLE table)
 - C6 Reference equations: IAPWS-95 as a `Model` and IAPWS-IF97 natively
@@ -568,8 +640,8 @@ golden flowsheet; a dynamic flash drum step test matches a reference.
   flowsheet. This is what CAPE-OPEN exposes. **M4** for the phase model and
   data (a flowsheet file names its model, compounds and kᵢⱼ), M5b for
   transport, and M11 for a package CAPE-OPEN can see.
-- C10 Corresponding states: Lee–Kesler–Plöcker, through the `Model`
-  contract. **M12**
+- C10 Corresponding states: Lee–Kesler–Plöcker, as a `PhaseModel` (Lee
+  and Kesler's (T, P) form, M12's D5). **M12** (done)
 
 ### D — Component data
 - D1 Component records with identifiers and per-value provenance. **M2**
@@ -579,7 +651,8 @@ golden flowsheet; a dynamic flash drum step test matches a reference.
   NRTL, UNIQUAC, Wilson and Henry's-law banks, each pair's source reported)
 - D5 UNIFAC group tables; Joback / Constantinou–Gani estimation. **M6** (the tables done;
   group-contribution estimation of pure properties later)
-- D6 Pseudo-components for petroleum fractions. **after M7**
+- D6 Pseudo-components for petroleum fractions. **after M7** (Seader's absorber
+  examples 10.4 and 10.8, on an absorbent oil, wait for it: M7's criterion 5)
 - D7 Cross-check fixtures from `thermo`, CoolProp and NIST, generated by
   `tools/` and stored in `testdata/`. **M1 onwards**
 
@@ -589,7 +662,7 @@ golden flowsheet; a dynamic flash drum step test matches a reference.
 - E3 PH, PS, TV, UV and vapour-fraction flashes; bubble and dew points. **M3**
 - E4 Three-phase and multiphase flash; free-water handling. **M6** (done:
   up to three phases for any model; free water as a phase like any other)
-- E5 Phase envelopes, critical points, azeotrope search. **M12**
+- E5 Phase envelopes, critical points, azeotrope search. **M12** (done)
 - E6 Chemical equilibrium by Gibbs minimisation. **M9** (done)
 
 ### F — Flowsheet core
@@ -604,13 +677,13 @@ golden flowsheet; a dynamic flash drum step test matches a reference.
 ### G — Unit operations
 - G1 Mixer, splitter, valve, heater/cooler, pump, compressor/expander,
   flash drum, component separator. **M4**
-- G2 Heat exchangers: two-stream, by duty, outlet T, UA or approach. **after M9**
-  (moved out of M9 by its D14)
+- G2 Heat exchangers: two-stream, by duty, outlet T, UA or approach. **M7**
+  (moved out of M9 by its D14; done in M7, its D17)
 - G3 Reactors: conversion, yield, Gibbs, CSTR, PFR, packed bed (using Track L
   kinetics). **M9** (done, with the equilibrium over chosen reactions, but
   for the yield reactor, which none of its decisions took up: later)
 - G4 Columns: shortcut, inside-out, Naphtali–Sandholm; absorbers and
-  strippers; three-phase and rate-based later. **M7**
+  strippers; three-phase and rate-based later. **M7** (done)
 - G5 Extractors and other separators. **after M7**
 - G6 User unit operations through the V interface, CAPE-OPEN or FMI. **M11**
 - G7 Python unit operations: a unit written in Python, with NumPy, SciPy
@@ -621,7 +694,8 @@ golden flowsheet; a dynamic flash drum step test matches a reference.
     with reflux taking finite-difference Jacobians. A unit that supplies
     its own residuals and Jacobian, from JAX for example, comes later.
   - It's meant for a few custom units, since each evaluation is a Python
-    call. **M10b**
+    call. **M10b** (done: a `reflux.Unit` subclass, a file's `type = "python"`
+    unit, its balances checked as any unit's)
 
 ### H — Analysis
 - H1 Sensitivity analysis: warm starts, parallel cases, derivatives by
@@ -638,13 +712,14 @@ golden flowsheet; a dynamic flash drum step test matches a reference.
 ### I — Interoperability
 - I1 C ABI shared library: zero-copy arrays, vectorised calls. **M10a** (done)
 - I2 Python package (`ctypes` first, wheels later); flowsheet objects. **M10a** (the
-  `ctypes` package, done), **M10b**
+  `ctypes` package, done), **M10b** (flowsheet objects, done); wheels later
 - I3 CAPE-OPEN 1.1 property package; then unit operations; then reflux
   as a host for other vendors' CAPE-OPEN components. **M11**
 - I4 FMI 3.0 export (co-simulation first, model exchange after M13). **M11**
 - I5 Data exchange: ThermoML import; AMPL `.nl` export of
   equation-oriented models; CSV stream tables. **M8 onwards**
-- I6 Service mode (JSON over stdio or HTTP). **M14**
+- I6 Service mode (JSON over stdio or HTTP). **M14** (done: JSON-RPC over
+  stdio, `reflux serve`)
 - I7 OPC UA for plant connectivity and digital twins. **later**
 
 ### J — Equation-oriented solving and dynamics
@@ -656,7 +731,7 @@ golden flowsheet; a dynamic flash drum step test matches a reference.
 - J4 FMI model-exchange export. **M13**
 
 ### K — UI
-- K1 Service API (I6), K2 flowsheet editor, K3 plots. **M14**
+- K1 Service API (I6), K2 flowsheet editor, K3 plots. **M14** (done)
 
 ### L — Reaction kinetics
 - L1 Rate-law building blocks: Arrhenius (centred on T_ref) and van 't Hoff

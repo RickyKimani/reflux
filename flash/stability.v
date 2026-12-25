@@ -40,6 +40,10 @@ pub:
 	// stopped is true when first_proof left trials unrun after the first that
 	// proved instability.
 	stopped bool
+	// absent counts the trials whose phase the model has no state for, at
+	// their start or on their way, with no proof of instability before:
+	// no such phase can form there, so they say nothing (M12 step 15).
+	absent int
 }
 
 // incipient returns the non-trivial trial with the lowest tm: for an
@@ -193,8 +197,15 @@ pub fn stability(model thermo.PhaseModel, t f64, p f64, z []f64, params Stabilit
 	mut stable := true
 	mut unconverged := 0
 	mut stopped := false
+	mut absent := 0
 	for j, s in starts {
-		tr := f.trial(s, params.max_steps)!
+		tr := f.trial(s, params.max_steps) or {
+			if err is FlashError && err.kind == .no_volume_root {
+				absent++
+				continue
+			}
+			return err
+		}
 		if !tr.trivial && tr.tm < -params.tol {
 			stable = false
 		}
@@ -214,6 +225,7 @@ pub fn stability(model thermo.PhaseModel, t f64, p f64, z []f64, params Stabilit
 		stable:  stable
 		trials:  trials
 		stopped: stopped
+		absent:  absent
 	}
 }
 
@@ -355,11 +367,26 @@ fn (f Feed) trial(s Start, max_steps int) !Trial {
 			if lambda > 0.0 && lambda < 1.0 {
 				jump := lambda / (1.0 - lambda)
 				acc_u := []f64{len: nc, init: next_u[index] + jump * step[index]}
-				next = f.at(acc_u) or { none }
+				// An extrapolation with no state is dropped. (Not `next =
+				// f.at(acc_u) or { none }`: V 0.5.2 compiles that into an
+				// Option holding an empty error, which `next or {...}` then
+				// returned for the whole test, and whose msg() panics.)
+				if q := f.at(acc_u) {
+					next = q
+				}
 			}
 		}
 		last_step = step.clone()
-		cur = next or { f.at(next_u)! }
+		cur = next or {
+			f.at(next_u) or {
+				// The trial has left the model's states. A negative tm on
+				// the way still proves instability; otherwise it's absent.
+				if best.tm < 0.0 && !f.trivial(best) {
+					return f.result(s.kind, best, false, tried_newton, iter)
+				}
+				return err
+			}
+		}
 		if cur.tm_star < best.tm_star {
 			best = cur
 		}

@@ -1,0 +1,14 @@
+{
+  "name": "m14-editor-spike",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5174 --strictPort"
+  },
+  "devDependencies": {
+    "vite": "^8.4.3"
+  },
+  "dependencies": {
+    "monaco-editor": "^0.58.0"
+  }
+}
