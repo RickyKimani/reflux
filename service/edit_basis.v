@@ -1,5 +1,6 @@
 module service
 
+import flowsheet
 import kinetics
 import json2
 
@@ -33,7 +34,7 @@ fn (mut s Server) op_compound(mut e Editing, op json2.Any) ! {
 		if at < 0 || at > listed.len {
 			return refuse('at is a place in the list, 0 to ${listed.len}')
 		}
-		e.change([insert_item(spans, c, at, toml_string(name))])
+		e.change([insert_item(spans, c, at, flowsheet.basic_string(name))])
 		return
 	}
 	if m := field(op, 'move') {
@@ -315,7 +316,7 @@ fn (mut s Server) op_pair(mut e Editing, op json2.Any) ! {
 		if values is json2.Null {
 			return refuse("there's no pair ${a}–${b} in ${path}")
 		}
-		mut items := ['a = ${toml_string(a)}', 'b = ${toml_string(b)}']
+		mut items := ['a = ${flowsheet.basic_string(a)}', 'b = ${flowsheet.basic_string(b)}']
 		for k, v in entries {
 			items << '${toml_key(k)} = ${toml_value(v)!}'
 		}
@@ -361,7 +362,7 @@ fn (mut s Server) op_pair(mut e Editing, op json2.Any) ! {
 	if values is json2.Null {
 		return refuse("there's no pair ${a}–${b} in [[${header_text(base)}]]")
 	}
-	mut lines := ['a = ${toml_string(a)}', 'b = ${toml_string(b)}']
+	mut lines := ['a = ${flowsheet.basic_string(a)}', 'b = ${flowsheet.basic_string(b)}']
 	for k, v in entries {
 		lines << '${toml_key(k)} = ${toml_value(v)!}'
 	}

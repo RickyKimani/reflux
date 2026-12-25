@@ -531,7 +531,7 @@ fn test_a_gamma_phi_fluid_is_the_v_apis() {
 		z := [0.4, 0.6]
 		a := got.fluid.model.phase(330.0, 1e5, z, .liquid)!
 		b := gc.want.fluid.model.phase(330.0, 1e5, z, .liquid)!
-		assert a.ln_phi == b.ln_phi && a.v == b.v
+		assert a.ln_phi.map(math.f64_bits(it)) == b.ln_phi.map(math.f64_bits(it)) && a.v == b.v
 		remove(fl)!
 	}
 	// What the setup says of a γ–φ fluid.

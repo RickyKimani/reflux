@@ -2,7 +2,8 @@
  * reflux.h: reflux's C API (M10a), ABI version 2 (M10b).
  *
  * The library is built from the V module `capi` by `v run tools/python.vsh
- * build`, with gcc, and exports exactly the functions declared here.
+ * build`, with gcc, and exports exactly the functions declared here (and,
+ * on Windows, V's own table `_v_interface_exports`, which isn't for callers).
  *
  * Conventions (docs/m10a-plan.md, D2):
  * - Every function returns an int32_t: REFLUX_OK, or a negative code for a

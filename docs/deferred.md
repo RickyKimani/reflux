@@ -11,19 +11,6 @@ Items marked "the owner's" wait for his decision.
 
 ## Toolchain and CI
 
-- **Update V: the owner's suggested changes have landed upstream** (the
-  owner, 2026-12-23; the update itself later, his word the same day). V is pinned to 0.5.2 (`eab77e7`, `.v-version`). The
-  update rebuilds CI's cached V from `vlang/vc`'s matching snapshot, as
-  `bdc1d88` does now, and vulpi (M14's later shell) wants V 0.5.3 or newer.
-  V's TOML parser has moved since the pin, so M14's criterion 4 test (the
-  spans against V's parser on every file and the fuzz) runs again: it now
-  reads `0e2`, and refuses an exponent with no digits or letters before
-  one, an offset on a local time, and nesting past 1,024 (with an error,
-  not a crash). Its `\u` escape near a string's end (`343b1feba`) and a
-  key of digits and a dash (`1d070e411`) are fixed, so `check_text`'s two
-  guards for them can go once the pin has both. One comma before an
-  array's first element is still read, and `token.Pos.pos` is unchanged
-  (V's `master`, 2026-12-23).
 - **CI's Ubuntu tcc job is too slow** (2026-12-15, after M12): cancelled at
   60 minutes on PR #16's run, limit raised to 90 for now. `eos/flash_test.v`
   takes 20 minutes or more there, its UV flashes on associating mixtures
@@ -100,6 +87,11 @@ Items marked "the owner's" wait for his decision.
   (`ui/e2e/app.test.ts`) timed out waiting for nothing to be chosen on the
   diagram. The run before passed with only `docs/deferred.md` changed. The
   cause isn't known.
+- **`docs/column-robustness.md` is out of date** (M15 step 2, 2026-12-25). It was
+  written in M7, and the sweep now writes four lines differently, on the old V
+  and the new alike: three counts of which method solved a case, and one refusal's
+  words. Every outcome is the same, 872 of 1,200 solved and 48 unexplained. Find
+  which change since M7 did it, then write it again (two hours, one thread).
 - **`flash.uv` on cold liquids at or below 100 K** fails in its TV flash
   (M4; still carried after M12). No unit uses UV yet: fix it before one
   does.
@@ -114,12 +106,6 @@ Items marked "the owner's" wait for his decision.
   hydrocarbons on (D, R) and (B, boil-up)); seven of them stop part-way and
   could go by pseudo-arclength, which `numeric.continuation` now allows.
 - **The stability test's extrapolation** is kept unjudged: to watch (M10a).
-- **`flowsheet.write` writes control characters raw** but \n, \r, \t, \f
-  and \b, and DEL: TOML refuses them in a string (`basic_string`, M10b's
-  `write()`). No file read today can hold one (the loader refuses `\u`
-  escapes, V's parser panicking on them), so nothing reaches it; the edits'
-  `toml_string` (M14 step 4) writes `\u00XX`. Share one writer when the
-  loader takes `\u`.
 - **A file's access list on Linux** (M14, PR #17, 2026-12-24): a save puts a
   new file in the old one's place where their modes and owners agree
   (`ui/src/lib/save.ts`), so a list given by `setfacl`, or extended
@@ -153,11 +139,11 @@ Items marked "the owner's" wait for his decision.
   envelopes, fitting the new models' parameters through `fit`.
 - **Wheels** for the Python package (I2, M10a).
 - **The committed figure** of M10a's exit script, drawn by hand.
-- **From "Not in M14":** vulpi (with the V update above), macOS, code
+- **From "Not in M14":** vulpi, macOS, code
   signing (the owner's), an updater.
 - **The vulpi probe** (M14 step 0): the stub application's frontend under
   vulpi with its sidecar plugin, in a folder of its own with its own V
-  (0.5.3 or newer, apart from reflux's pinned 0.5.2), to measure what the
+  (reflux's pinned 0.5.3, or newer), to measure what the
   move would cost. Put off by the owner on 2026-12-15: vulpi is still an
   early adopter's release (v0.16.9 when read on 2026-12-14). Look again
   in a few weeks, early January 2027. Nothing in M14 waits on it: only
@@ -284,8 +270,9 @@ Items marked "the owner's" wait for his decision.
 
 ## Reports to make upstream
 
-- **V:** the TOML parser's panic on a `\u` escape, and its endless loop on
-  a key like `1-b` with no `=` (both fixed on V's `master`, above); `os.get_raw_line` reading a byte a call
+- **V:** its TOML reading `1e5x` as 100000 and `1e` as 0, and refusing
+  `1x` and a whole number past 64 bits with no line (M15 step 2);
+  `os.get_raw_line` reading a byte a call
   on Windows, `io.BufferedReader.read_line` holding a line back until the
   next, TOML's `token.Pos.pos` one past its value (M14 step 0); the TOML parser's
   digit-and-dash key swallowing what follows up to an `=`, its errors with no

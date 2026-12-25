@@ -602,13 +602,68 @@ fn test_a_key_given_twice_is_refused() {
 	assert false, 'accepted'
 }
 
-fn test_what_would_bring_the_parser_down_is_refused_first() {
-	// V 0.5.2's toml checker runs off the end of a string with a \u escape the
-	// right distance from its end. It's a panic, which nothing can catch, so
-	// check_text refuses every \u before the parser sees it, valid or not.
-	refused('format = 1\na = "' + r'\u12recycle' + '"\n', 2, '', 'escape', '')
-	refused('format = 1\na = "' + r'\u00e9abcdefg' + '"\n', 2, '', 'escape', '')
-	refused('format = 1\n\n\na = """\n\n' + r'\U0001F600' + '"""\n', 6, '', 'escape', '')
+fn test_escapes_by_number_are_read() {
+	// V's checker ran off the end of a string with a \u escape the right
+	// distance from its end, a panic, so reflux refused them all until M15.
+	l := load(sub('out = "mixed"', r'out = "mix\u00e9d"').replace('in = "mixed"', r'in = "mix\U000000e9d"'))!
+	assert l.sheet.units.any('mixéd' in it.outlets)
+	// Written back as itself, and a control character as its escape.
+	assert l.write().contains('"mixéd"')
+	odd := load(sub('out = "mixed"', r'out = "mix\u0001\u007fd"').replace('in = "mixed"',
+		r'in = "mix\u0001\u007fd"'))!
+	assert odd.write().contains(r'"mix\u0001\u007fd"')
+	assert load(odd.write())!.sheet.units.map(it.outlets) == odd.sheet.units.map(it.outlets)
+	// One that names no character is refused at its line, V's words kept.
+	for bad in [r'\u12recycle', r'\u00', r'\u00e', r'\ud800', r'\U00110000'] {
+		refused('format = 1\na = "' + bad + '"\n', 2, '', 'escaped Unicode is invalid', '')
+	}
+}
+
+fn test_a_number_with_something_after_it_is_refused() {
+	// V reads 1e5x as 100000 and 1e as 0, and until 0.5.3 read 1x as 1.
+	for bad in ['1x', '1e5x', '1e', '1e+', '-1x', '+1x', '1_000x', '2.5x', '2.5e3x', '1.5e-3x',
+		'1.5.2', '1e5.2', '1kmol', '1e5-2', '1-x'] {
+		refused('format = 1\nb = 2\nc = ${bad}\nd = 4\n', 3, '', '`${bad}` is not a number', '')
+		refused('format = 1\nb = [\n  1,\n  ${bad}, 2]\n', 4, '', '`${bad}` is not a number', '')
+		refused('format = 1\nb = { c = 1, d = ${bad} }\n', 2, '', '`${bad}` is not a number', '')
+		refused('format = 1\nb = [[1, 2], [${bad}]]\n', 2, '', '`${bad}` is not a number', '')
+		refused('format = 1\nb = [1, ${bad}]\n', 2, '', '`${bad}` is not a number', '')
+	}
+	// In a setting of the flowsheet's own.
+	refused(sub('efficiency = 0.75', 'efficiency = 0.75x'), lined('efficiency = 0.75'), '',
+		'`0.75x` is not a number', '')
+	// A whole number past what V holds, with the way to write it.
+	for long in ['99999999999999999999', '18446744073709551616', '-9223372036854775809',
+		'100_000_000_000_000_000_000'] {
+		refused('format = 1\na = ${long}\n', 2, '', 'is too long for a whole number: write it as ${long}.0',
+			'')
+		flowsheet.check_text('format = 1\na = ${long}.0\n')!
+	}
+	// Numbers, dates, times and other bases are left alone, and so are keys, strings
+	// and comments that look like a bad number.
+	for good in ['1', '-1', '+1', '1e5', '1E5', '1e+5', '1.5e-3', '1_000', '0', '0.0', '-0.0',
+		'6.02e23', '0x1F', '0o17', '0b101', '18446744073709551615', '-9223372036854775808', '1979-05-27',
+		'1979-05-27T07:32:00Z', '1979-05-27 07:32:00.999-07:00', '07:32:00', '"1x"', "'1x'", '1 # 1x',
+		'[1, 2.5, 1e3]', '{ 1x = 1, 2-b = 2 }', '"""\n1x\n"""'] {
+		flowsheet.check_text('format = 1\na = ${good}\n') or { assert false, '${good}: ${err.msg()}' }
+	}
+	for key in ['1x = 1', '-1x = 1', 'a = { -1x = 1 }', '[1x]\na = 1', '[a.1x]', '1x.2y = 3', '[[1x]]'] {
+		flowsheet.check_text('format = 1\n${key}\n') or { assert false, '${key}: ${err.msg()}' }
+	}
+}
+
+fn test_infinity_and_nan_are_no_settings() {
+	for bad in ['inf', '-inf', 'nan'] {
+		load(sub('efficiency = 0.75', 'efficiency = ${bad}')) or {
+			// The pump's own check, at its table's line.
+			assert (err as FlowsheetError).unit == 'pump', err.msg()
+			continue
+		}
+		assert false, '${bad} accepted'
+	}
+}
+
+fn test_what_the_parser_misreads_is_refused_first() {
 	// Comments and literal strings don't count, so a Windows path is fine.
 	load(reference_text() + '\n# ' + r'"C:\users\me"' + '\n')!
 	load(sub('out = "mixed"', "out = '" + r'"\users' + "'").replace('in = "mixed"', "in = '" +
@@ -620,16 +675,16 @@ fn test_what_would_bring_the_parser_down_is_refused_first() {
 	deep := 'format = 1\na = ' + '['.repeat(100000)
 	refused(deep, 2, '', 'nests more than', '')
 	refused('format = 1\na = ' + '{ a = '.repeat(50000), 2, '', 'nests more than', '')
-	// V 0.5.2's parser reads a key of digits and a dash until an =, a . or a
-	// ], past the end of the text for ever (the fuzz's seed 2, a text cut
-	// after `1-butanol`). With neither = nor ] after it on its line, outside
-	// strings and comments, it's refused first.
+	// Until 0.5.3 V's parser read a key of digits and a dash until an =, a . or
+	// a ], past the end of the text for ever (M10b's fuzz, a text cut after
+	// `1-butanol`). Now it refuses them, most with no line. With neither = nor ]
+	// after it on its line, outside strings and comments, it's refused first.
 	for hangs in ['mole_fractions = { water = 0.75, 1-butanol', 'a = { 1-b }', '1-b', '12-b\n',
 		'1-', '1-2', '[1-b', '[t]\n  1-b', 'a.1-b', '1-b # = in a comment', '1-b "= in a string"'] {
 		refused('format = 1\n' + hangs, 2 + hangs.trim_right('\n').count('\n'), '', 'a key of digits and a dash needs its =',
 			'')
 	}
-	// With an = later on, V reads such a key up to it, whatever came
+	// With an = later on, V read such a key up to it, whatever came
 	// between, as one key (M14 step 2's fuzz): refused too.
 	for misread in [
 		'mole_fractions = { water = 0.75, 1-butanol  0.2, methanol = 0.05 }',

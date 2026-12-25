@@ -153,6 +153,9 @@ if p.tests.len > 0 {
 	if getenv('VJOBS') == '' {
 		setenv('VJOBS', '4', true)
 	}
+	if getenv('VTEST_TIMEOUT') == '' {
+		setenv('VTEST_TIMEOUT', '3600', true) // as check.vsh, which says why
+	}
 	mut test_args := ['-W', 'test']
 	test_args << p.tests.map(it.path)
 	run(vcc(cc, test_args))

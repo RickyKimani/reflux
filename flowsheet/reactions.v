@@ -180,7 +180,7 @@ fn read_reactions(mut top Section, species []kinetics.Species) !kinetics.Kinetic
 // ideal-gas data no K from the Gibbs energies: only a reaction that needs
 // them refuses.
 pub fn species_of(r components.Record) kinetics.Species {
-	// Each Option is made apart: V 0.5.2 accepts `r.formula() or { none }`
+	// Each Option is made apart: V 0.5.3 accepts `r.formula() or { none }`
 	// for an Option field and writes C that no compiler takes.
 	mut formula := ?chem.Formula(none)
 	if f := r.formula() {

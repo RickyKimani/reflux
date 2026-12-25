@@ -597,7 +597,7 @@ fn test_completion_inside_and_after_a_members_brackets() {
 	inside := item_labels(s.complete(uri, (text.index('syngas.n[CO]') or { 0 }) + 9))
 	assert 'carbon monoxide' in inside, '${inside}'
 	after := item_labels(s.complete(uri, (text.index('syngas.n[CO] -') or { 0 }) + 13))
-	assert 'exp' in after && 'carbon monoxide' !in after, '${after}'
+	assert 'carbon monoxide' !in after && 'exp' in after, '${after}'
 }
 
 // An estimate's header names a stream an outlet defines; a dotted scope in

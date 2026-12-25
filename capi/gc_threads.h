@@ -4,7 +4,7 @@
 // pause it during a collection. A thread created by Python is unknown to it,
 // and a collection started from one aborts with "Collecting from unknown
 // thread": on Linux (found by M1's spike in CI) and on Windows (found by
-// M10a's probes; V 0.5.2 builds the collector with GC_THREADS on both). V's
+// M10a's probes; V 0.5.3 builds the collector with GC_THREADS on both). V's
 // start-up calls GC_allow_register_threads(), so a thread may then register
 // itself. Without GC_THREADS these are no-ops.
 #ifndef REFLUX_GC_THREADS_H

@@ -1,7 +1,7 @@
 module service
 
+import flowsheet
 import json2
-import strings
 
 // TOML as the edits write it (M14 step 4): values from the request's JSON,
 // keys quoted where they must be, a new line in the file's own line ending.
@@ -11,37 +11,10 @@ fn eol(text string) string {
 	return if text.contains('\r\n') { '\r\n' } else { '\n' }
 }
 
-// toml_string is text as a TOML basic string, every control character
-// escaped (TOML refuses them raw).
-fn toml_string(text string) string {
-	mut b := strings.new_builder(text.len + 2)
-	b.write_u8(`"`)
-	for c in text {
-		match c {
-			`\\` { b.write_string(r'\\') }
-			`"` { b.write_string(r'\"') }
-			`\n` { b.write_string(r'\n') }
-			`\r` { b.write_string(r'\r') }
-			`\t` { b.write_string(r'\t') }
-			`\f` { b.write_string(r'\f') }
-			`\b` { b.write_string(r'\b') }
-			else {
-				if c < 0x20 || c == 0x7f {
-					b.write_string('\\u00${c.hex()}')
-				} else {
-					b.write_u8(c)
-				}
-			}
-		}
-	}
-	b.write_u8(`"`)
-	return b.str()
-}
-
 // toml_key is a key, bare where TOML allows it, else quoted.
 fn toml_key(key string) string {
 	bare := key != '' && key.bytes().all(it.is_letter() || it.is_digit() || it == `_` || it == `-`)
-	return if bare { key } else { toml_string(key) }
+	return if bare { key } else { flowsheet.basic_string(key) }
 }
 
 // toml_number is a double as TOML writes it: JSON's shortest form, which
@@ -61,12 +34,7 @@ fn toml_number(x f64) !string {
 fn toml_value(v json2.Any) !string {
 	match v {
 		string {
-			// reflux's reader refuses a \u escape (V's can crash on one), so a
-			// control character with no escape of its own can't be written.
-			if v.bytes().any(unescapable(it)) {
-				return refuse("a value has a control character a flowsheet file can't hold: ${v.bytes()}")
-			}
-			return toml_string(v)
+			return flowsheet.basic_string(v)
 		}
 		f64 {
 			return toml_number(v)!
@@ -95,11 +63,6 @@ fn toml_value(v json2.Any) !string {
 			return refuse('a value must be a string, number, boolean, array or object, not ${v.json_str()}')
 		}
 	}
-}
-
-// unescapable is a control character TOML has no escape of its own for.
-fn unescapable(c u8) bool {
-	return (c < 0x20 && c !in [`\t`, `\n`, `\r`, `\f`, `\b`]) || c == 0x7f
 }
 
 // expression_name is a unit's or stream's name as an expression writes it,
@@ -132,7 +95,7 @@ fn name_problem(name string) string {
 	}
 	for c in name {
 		if c < 0x20 || c == 0x7f || c in [`'`, `"`, `\\`, `.`] {
-			return 'a name has no quote, backslash, dot or control character: ${toml_string(name)}'
+			return 'a name has no quote, backslash, dot or control character: ${flowsheet.basic_string(name)}'
 		}
 	}
 	return ''

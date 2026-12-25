@@ -183,7 +183,7 @@ pub fn (c Correlations) get(key string) !CorrelationData {
 		$if f.typ is ?CorrelationData {
 			if f.name == key {
 				// Unwrapped in a typed function: inside `$for`, `if d := …` on
-				// an Option struct field leaves d an Option (a V 0.5.2 bug).
+				// an Option struct field leaves d an Option (V 0.5.3 too).
 				return present(c.$(f.name), key)
 			}
 		}

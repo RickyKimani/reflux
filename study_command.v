@@ -2,6 +2,7 @@ module main
 
 import flowsheet
 import quantity
+import runtime
 import study
 import time
 
@@ -19,7 +20,7 @@ struct Named {
 fn parse_named(command string, args []string, mut c Console) ?Named {
 	mut file_args := []string{}
 	mut name := ''
-	mut workers := cpus()
+	mut workers := runtime.nr_cpus()
 	mut positional := 0
 	mut i := 0
 	for i < args.len {

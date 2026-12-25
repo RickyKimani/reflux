@@ -121,7 +121,11 @@ fn test_every_point_is_the_v_apis() {
 	// One value for every point is the same as one per point.
 	short := call_flash(fl, flash_pt, 2, [300.0], [20e5, 40e5], [0.5, 0.5], 2)
 	long := call_flash(fl, flash_pt, 2, [300.0, 300.0], [20e5, 40e5], [0.5, 0.5, 0.5, 0.5], 2)
-	assert short.out == long.out && short.phase == long.phase && short.x == long.x
+	bits := fn (a []f64) []u64 {
+		return a.map(math.f64_bits(it))
+	}
+	assert bits(short.out) == bits(long.out) && bits(short.phase) == bits(long.phase)
+		&& bits(short.x) == bits(long.x)
 }
 
 fn test_a_splits_balances_close() {

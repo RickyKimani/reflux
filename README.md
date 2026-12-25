@@ -65,7 +65,7 @@ v run . demo 300 2.5  # T in K, P in bar
 ```
 
 ```bash
-v -W test .           # all tests, warnings treated as errors
+v -W test -timeout 3600 .   # all tests, warnings treated as errors; V stops one after 300 s otherwise
 ```
 
 ```bash

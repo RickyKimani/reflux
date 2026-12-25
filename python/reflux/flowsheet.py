@@ -115,9 +115,7 @@ def _key(k):
 
 
 def _string(s):
-    """Text as a TOML basic string. reflux's reader refuses a \\u escape, so a
-    control character other than those with their own escapes is refused
-    here."""
+    """Text as a TOML basic string, a control character as its escape."""
     out = []
     for ch in s:
         if ch == "\\":
@@ -127,7 +125,7 @@ def _string(s):
         elif ch in "\b\t\n\f\r":
             out.append({"\b": "\\b", "\t": "\\t", "\n": "\\n", "\f": "\\f", "\r": "\\r"}[ch])
         elif ord(ch) < 0x20 or ord(ch) == 0x7f:
-            raise ValueError(f"{s!r} has a control character, U+{ord(ch):04X}")
+            out.append(f"\\u{ord(ch):04x}")
         else:
             out.append(ch)
     return '"' + "".join(out) + '"'

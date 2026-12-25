@@ -12,7 +12,7 @@ import toml.ast
 // path and bytes; and each reads a file only if the other does.
 
 struct VScalar {
-	start int // V 0.5.2's token.Pos.pos is one byte past the value's start
+	start int // V's token.Pos.pos is one byte past the value's start
 	len   int
 }
 
@@ -47,8 +47,8 @@ struct Verdict {
 fn compare(text string) Verdict {
 	spans := scan(text) or { []Span{} }
 	scanned := if _ := scan(text) { true } else { false }
-	// What would bring V's parser down is refused before it (check_text):
-	// those texts are the scanner's alone, which must only not panic.
+	// What check_text refuses never reaches V's parser: those texts are the
+	// scanner's alone, which must only not panic.
 	flowsheet.check_text(text) or {
 		return Verdict{
 			refused: 'check_text'
@@ -200,7 +200,8 @@ fn test_the_scanner_refuses_with_its_place() {
 // escapes, numbers and comments' UTF-8; a bare word, a lone dot or a broken
 // date as a value; a key or table given twice.
 fn values_judged(why string) bool {
-	return why.contains('checker.Checker.check_') || why.contains('value expected')
+	return why.contains('checker.Checker.check_')
+		|| why.contains('value expected')
 		|| why.contains('is already initialized') || why.contains('is already declared')
 		|| why.contains('is immutable') || why.contains('expected token "colon"')
 		|| why.contains('expected token "minus"') || why.contains('expected token "number"')
@@ -263,7 +264,7 @@ fn test_the_scanner_agrees_with_v_on_fuzzed_files() {
 }
 
 fn test_the_scanner_reads_vs_leading_commas() {
-	// V 0.5.2 reads these, which TOML doesn't; a file that loads must have
+	// V reads these, which TOML doesn't; a file that loads must have
 	// its spans (step 2's fuzz found them).
 	for text in ['x = [,1]', 'x = [ , ]', 'x = [1,\n,2]', 'x = [1,\n\n,2]', 'x = [1, # c\n,2]',
 		'x = [1,\n,\n,2]', 'x = [1,\n,]', 'x = [\n,1]', 'x = {,a = 1}'] {
@@ -274,4 +275,19 @@ fn test_the_scanner_reads_vs_leading_commas() {
 	for text in ['x = [1,,2]', 'x = { , }', 'x = {a = 1,\n,b = 2}'] {
 		assert compare(text).refused == 'both', text
 	}
+}
+
+fn test_a_names_escapes_by_number_are_the_characters_vs() {
+	// Until M15 no file with one loaded; now its unit has to be found.
+	text := r'"\u00e9" = 1' + '\n' + r'[unit."a\U0001F600b"]' + '\n' + r'"x\u0001\u0041" = "\u00e9"' + '\n'
+	v := compare(text)
+	assert v.refused == '' && v.problems.len == 0 && v.same == 2, '${v}'
+	spans := scan(text) or { panic(err) }
+	assert (find(spans, 'unit.a😀b.x\x01A') or { panic('not found') }).kind == .entry
+	// One that names no character is kept as written, for V to refuse.
+	for bad in [r'\u12zz', r'\u00', r'\u00e', r'\ud800', r'\U00110000', r'\u'] {
+		assert unquote('"a${bad}"') == 'a${bad}', bad
+		assert compare('"a${bad}" = 1\n').refused == 'v', bad
+	}
+	assert unquote(r'"\u00E9\U0010ffff"') == 'é\U0010ffff'
 }

@@ -57,8 +57,7 @@ fn toml_json(a toml.Any) string {
 
 // values_of is a text's values as JSON, or none where it doesn't parse.
 fn values_of(text string) ?string {
-	// check_text first: V's parser can crash on a \u escape and spin on a
-	// key like 1-b (CLAUDE.md).
+	// check_text first, as load does: V's parser reads `1e5x` as 100000.
 	flowsheet.check_text(text) or { return none }
 	doc := toml.parse_text(text) or { return none }
 	return toml_json(doc.to_any())

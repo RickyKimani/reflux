@@ -110,7 +110,7 @@ fn count_tests(paths []string) int {
 	return n
 }
 
-// vcc is `v -cc <cc>` followed by args. With gcc, V 0.5.2's module cache
+// vcc is `v -cc <cc>` followed by args. With gcc, V's module cache
 // makes every build about three times slower: 40 s against 12 s for a small
 // test on Windows, most of it spent scanning cached objects' dependencies
 // and replaying a build that V's cached path gives up on. On Linux it does
@@ -160,14 +160,17 @@ tag := '${cc}_${getpid()}'
 exe := join_path(temp_dir(), 'reflux_check_${tag}${ext}')
 exe_prod := join_path(temp_dir(), 'reflux_check_${tag}_prod${ext}')
 
-// `v test` compiles each _test.v file into a program of its own, and its
-// runner allows one job per 8 GiB of RAM: one at a time on a 14 GiB
-// machine. A build peaks near 1 GB, so run 4, the runner's own cap. (Not
-// one per CPU: on Windows, `import runtime` defeats V 0.5.2's default
-// compiler, through tcc's psapi.h, and only its fallback builds the
-// script.) VJOBS set by hand still wins.
+// `v test` builds the tests of one folder into one program, up to 32 of them,
+// and runs them file by file if it fails. A build peaks near 1 GB, so run 4
+// at a time. It stops a program after 300 s unless told otherwise, and six of
+// reflux's tests take longer alone, eos/flash_test.v up to 51 minutes on a
+// busy laptop: an hour, so that a test that hangs is still named. VJOBS and
+// VTEST_TIMEOUT set by hand win.
 if getenv('VJOBS') == '' {
 	setenv('VJOBS', '4', true)
+}
+if getenv('VTEST_TIMEOUT') == '' {
+	setenv('VTEST_TIMEOUT', '3600', true)
 }
 sources := own_paths(false)
 tests := own_paths(true)

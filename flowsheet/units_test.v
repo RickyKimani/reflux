@@ -357,7 +357,7 @@ fn test_a_mixer_ignores_an_empty_inlet() {
 	s := run(fl, m, [a, empty])!.outlets[0]
 	assert s.p == 30e5
 	assert math.abs(s.t - a.t) <= 1e-8
-	assert s.flows == a.flows
+	assert s.flows.map(math.f64_bits(it)) == a.flows.map(math.f64_bits(it))
 	refused(fn [fl, m, empty] () ! {
 		_ := m.calculate(fl, [empty, empty])!
 	}, .bad_specification, 'M', 'no inlet has any flow')
@@ -1132,7 +1132,7 @@ fn test_a_component_separator_splits_by_component() {
 		p:         10e5
 	)!, [inlet])!
 	assert all.outlets[1].total() == 0.0 && all.outlets[1].t == 300.0
-	assert all.outlets[0].flows == inlet.flows
+	assert all.outlets[0].flows.map(math.f64_bits(it)) == inlet.flows.map(math.f64_bits(it))
 
 	// It keeps its own fractions: changing the array afterwards changes nothing.
 	mut given := [1.0, 1.0, 1.0, 1.0, 1.0]

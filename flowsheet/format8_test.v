@@ -5,10 +5,16 @@
 import components
 import eos
 import flowsheet { FlowsheetError, Loaded }
+import math
 import thermo
 import os
 
 const db = components.load_default() or { panic(err) }
+
+// bits is each number's own bits: == on arrays of floats takes 0.0 for -0.0.
+fn bits(a []f64) []u64 {
+	return a.map(math.f64_bits(it))
+}
 
 fn text_of(name string) string {
 	return os.read_file(os.join_path(@VMODROOT, 'testdata', 'flowsheets', '${name}.toml')) or {
@@ -72,7 +78,7 @@ fn test_each_model_is_the_databases() {
 			for root in [thermo.Root.liquid, .vapor] {
 				a := l.fluid.model.phase(t, 1e6, n, root) or { continue }
 				b := want.fluid.model.phase(t, 1e6, n, root)!
-				assert a.v == b.v && a.ln_phi == b.ln_phi, '${file} at ${t} K'
+				assert a.v == b.v && bits(a.ln_phi) == bits(b.ln_phi), '${file} at ${t} K'
 			}
 		}
 		e := l.model.eos or { panic('${file}: no model.eos') }
@@ -131,7 +137,7 @@ fn test_eos_pairs_replace_the_files() {
 	n := [0.45, 0.15, 0.40]
 	a := l.fluid.model.phase(300.0, 1e5, n, .liquid)!
 	b := want.fluid.model.phase(300.0, 1e5, n, .liquid)!
-	assert a.ln_phi == b.ln_phi
+	assert bits(a.ln_phi) == bits(b.ln_phi)
 	pc := '[model]\nequation = "PC-SAFT"\n\n[[model.eos_pairs]]\na = "water"\nb = "methanol"\nk = "0.01"\nepsilon = "2400 K"\nbeta = "0.03"\n'
 	p := load(with('cpa_decanter', '[model]\nequation = "CPA"\n', pc))!
 	pe := p.model.eos or { panic('no eos') }
@@ -270,7 +276,7 @@ fn test_cpa_rule_by_name() {
 		want := db.cpa(names, rule: rule)!
 		a := l.fluid.model.phase(300.0, 1e5, n, .liquid)!
 		b := want.fluid.model.phase(300.0, 1e5, n, .liquid)!
-		assert a.ln_phi == b.ln_phi, text
+		assert bits(a.ln_phi) == bits(b.ln_phi), text
 	}
 	cr1 := load(with('cpa_decanter', 'equation = "CPA"', 'equation = "CPA"\nrule = "CR-1"'))!.fluid.model.phase(300.0,
 		1e5, n, .liquid)!

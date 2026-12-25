@@ -330,27 +330,104 @@ file had filled, as CI's is:
 - **CI before the change:** the Ubuntu tcc job took 46, 49 and 57 minutes over
   the last three runs on `main`.
 
-### 2. The new V
+### 2. The new V — done
 The pin, whatever it breaks, and the workarounds it makes unnecessary, each
 taken out with its test still passing. Then the goldens, the sweeps, the Python
 tests and the benchmarks (criterion 1). `docs/v-for-go.md` corrected where V
 has changed.
 
-From step 0's trial:
-- It starts from `v-trial/reflux-fixes.patch`.
-- **A refusal of `1x` gives its line,** in reflux's words. `syntax_error`
-  (`flowsheet/file.v`) reads the old V's messages and finds none in the new one.
-- **Tests that say "to the bit" compare bits.** With `==` on arrays of floats,
-  0.0 now equals −0.0, so those tests are slightly looser than they were. They're
-  in `capi/database_test.v`, `capi/props_test.v`, `flowsheet/format8_test.v`,
-  `flowsheet/units_test.v` and `numeric/broyden_test.v`.
-- **Comments the new V makes wrong** go, such as `components/file.v`'s "no test
-  can reach this".
-- **"Exports exactly the header's functions" gains its one exception** on
-  Windows, in `capi/reflux.h`, `docs/design.md` and `docs/v-for-go.md` as well
-  as the test.
-- On Linux the library needs no such exception: it exports the header's 31
-  functions and nothing else (step 0).
+**Built on 2026-12-25.** `.v-version` is `c5e0272` (`weekly.2026.50`, which calls
+itself 0.5.3). CI builds V from `vlang/vc`'s snapshot of that commit, `7a010ae5`,
+with nothing else to change.
+
+**No answer moved.**
+- **Goldens:** all 19 written again with the new V are the same bytes as the old
+  V's, on Windows and on Linux (WSL), under tcc and under gcc.
+- **Sweeps:** the old V and the new write the same two documents to the byte. The
+  flash sweep's, 10,000 flashes, is the committed one. The column sweep's, 1,200
+  columns, differs from the committed one in four lines on either V: that document
+  dates from M7, and something since has changed which method solves a few columns.
+  Every outcome is the same. It's left as it was, and is in `docs/deferred.md`.
+- **Python:** all 260 tests pass on the library the new V builds, the ones that compare
+  the C API with the V API bit for bit among them.
+- **Tests:** all 218 test files pass on Windows under tcc: the 210 that the
+  changes reach, by `tools/affected.vsh`, in 69 minutes with other work running,
+  and the other eight by themselves. Formatting, vet, the build and the smoke runs
+  pass. The 15 files whose code or tests changed most pass on Linux too. The full check comes at the bundle's end (D17).
+- **Speed:** no published timing is more than 10% slower, and over 56 of them the new V
+  is 2.3% faster. Old and new took turns, ten rounds, both built `-prod` with gcc, and
+  every answer the programs check was the same. Four looked over 10% slower at first:
+  - a gas condensate's flash and M10b's study were noise, level over twenty rounds;
+  - M10b's solve is level over 1,200 solves (23.4 ms against 23.3 at the middle);
+  - a bubble point on NRTL is 17% slower in a run of 24 calls and 2% in one of 150.
+    The new V's first dozen calls, before the first garbage collection, take about
+    12% longer. `docs/benchmarks.md` has it from 200 rounds.
+
+  `docs/benchmarks.md` keeps its figures: writing it again needs DWSIM's runs too.
+
+**A number with something after it is refused, at its line.** V's TOML reads
+`1e5x` as 100000 and `1e` as 0, on both versions, and 0.5.2 took `1x` for 1. The
+new V refuses `1x`, but with no line. `check_text` (`flowsheet/file.v`), which
+runs before V's parser, now refuses all of them as "`1x` is not a number". A whole
+number past 64 bits, which 0.5.2 could read as 0 and the new V refuses in words
+about lossless representation, is refused with the way to write it: with `.0`.
+
+**`\u` escapes are read.** reflux refused every one, because V's checker could
+panic on it. Now a file may have them, and what followed from the refusal went
+too:
+- the service finds a unit whose name is written with one (`unquote` in
+  `service/spans.v`);
+- `flowsheet.write` escapes every control character, where it wrote most of them
+  raw. The service's edits use that writer, and Python's builder escapes them the
+  same way, where both refused them.
+
+**Workarounds.** Gone, their faults fixed:
+
+| Where | What it was |
+|---|---|
+| `flowsheet/file.v` | the refusal of `\u`; a mixture's transport copied field by field |
+| `quantity/quantity.v` | a unit's error copied field by field |
+| `cpus_windows.c.v`, `cpus_nix.c.v` | a count of the processors, now `runtime.nr_cpus()` |
+
+Kept, each comment saying why:
+- **Two refusals in `check_text`,** a key of digits and a dash with no `=`, and
+  nesting past 32. V now refuses both by itself, but with no line.
+- **The rest,** whose faults are still there: closures never freed, an Option set
+  from `f() or { none }`, `$for` over a field that's an Option of a struct, an
+  embedded interface's methods, `try_lock` on Windows, and TOML's rows of decimals
+  on lines of their own.
+
+**Tests that say "to the bit" compare bits,** in the five files step 0 named.
+
+**Found:**
+- **`v test` stops a test program after 300 seconds,** and calls it failed. Step 0
+  missed it, having built and run each test by itself. Six of reflux's tests take
+  longer alone, `eos/flash_test.v` 51 minutes on a busy laptop and 20 on CI's
+  Ubuntu. `check.vsh` and `affected.vsh` now allow an hour (`VTEST_TIMEOUT`).
+- **`v test` builds a folder's tests into one program,** and runs them file by file
+  if it fails. It's V's default, and it's kept: a failure planted at the end of
+  each file of one group was caught in all five, each blamed on its own file.
+  What it saves CI is step 3's to measure.
+- **`-cc tcc` falls back to gcc** when tcc refuses the C, with only a warning.
+- **`service/run_test.v`'s heap test failed once** in the touched tests, by 20 kB of
+  its 256. It failed so in CI on the old V too. The stricter form on branch
+  `bug-fixes`, which allows 128 kB, passes on the new V, so it's the test's noise and
+  not a leak. It comes with that branch.
+
+**Planted mistakes:** 37 in the new code (`check_text`'s numbers, the
+writer's escapes, `unquote`'s, a unit's error): 30 caught, 5 after tests were
+added (a bad number after a comma on the same line, a key that begins with a
+dash, `1.5e-3x`, whose dash is where a date's is, the delete character, an
+escape one digit short), 2 whose code went (the scan's care for a `:`, which
+changed nothing).
+
+**For 0.12.0's CHANGELOG:** `\u` escapes read; `1x`, `1e5x` and `1e` refused, where
+0.11.0 read 1, 100000 and 0; a whole number past 64 bits refused, where 0.11.0's V
+read 18446744073709551616 as 0; control characters written as escapes.
+
+**For the owner:** the V installed on this machine is still 0.5.2, and `bug-fixes`
+still pins it. Once `m15` merges, it needs updating to `c5e0272`; `check.vsh` says
+so when the two differ.
 
 ### 3. CI under its limit
 `eos/flash_test.v` split (D6). The cache measured again on the new V, for all

@@ -337,5 +337,7 @@ fn var_name(p flowsheet.FitParameter) string {
 		.dh { 'fit_${p.constant}_dH' }
 		.value { 'fit_${p.constant}' }
 		.kij { 'fit_kij_${p.i}_${p.j}' }
+		.pair_energy { 'fit_A_${p.i}_${p.j}' }
+		.alpha { 'fit_alpha_${p.i}_${p.j}' }
 	}
 }

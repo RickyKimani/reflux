@@ -32,7 +32,7 @@ pub fn write_toml(r Record) !string {
 		$if f.typ is ?CorrelationData {
 			key := 'correlations.${f.name}'
 			// Unwrapped in a typed function: inside `$for`, `if d := …` on an
-			// Option struct field leaves d an Option (a V 0.5.2 bug).
+			// Option struct field leaves d an Option (V 0.5.3 too).
 			lines := correlation_lines(r.correlations.$(f.name), r.sources[key] or { '' })!
 			if lines.len > 0 {
 				out << section(key, lines)
@@ -360,9 +360,7 @@ fn want_int(v toml.Any, what string) !int {
 
 fn want_number(v toml.Any, what string) !f64 {
 	if v is f64 {
-		// V 0.5.2's toml never hands back a non-finite f64 (it reads `nan` as
-		// a string and `inf` as an integer), so no test can reach this. It
-		// stays in case the parser is fixed to read them as floats.
+		// TOML has `inf` and `nan`, and V reads them as such.
 		if !math.is_finite(v) {
 			return error('`${what}` is not finite')
 		}

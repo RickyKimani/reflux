@@ -59,7 +59,9 @@ fn export_flags(names []string, dir string) ![]string {
 	$if windows {
 		path := join_path(dir, 'reflux.def')
 		write_file(path, 'EXPORTS\n' + names.map('    ${it}\n').join(''))!
-		return ['-ldflags', path]
+		// The V in .v-version has gcc export every symbol from a DLL
+		// (--export-all-symbols), whatever the .def file lists: this keeps to it.
+		return ['-ldflags', path, '-ldflags', '-Wl,--exclude-all-symbols']
 	} $else {
 		path := join_path(dir, 'reflux.map')
 		write_file(path, '{\n  global:\n' + names.map('    ${it};\n').join('') + '  local: *;\n};\n')!

@@ -770,7 +770,7 @@ fn test_below_the_floor() {
 // land where the model has no state: CPA's water, methanol and n-hexane at
 // 25 °C from [0.1, 0.6, 0.3], whose vapour-like trial jumps to nearly pure
 // hexane, which has no root there. The extrapolation is dropped and
-// substitution carries on (M12 step 14): before, V 0.5.2's `next = f() or
+// substitution carries on (M12 step 14): before, V's `next = f() or
 // { none }` made an empty error of it, which the flash returned and whose
 // msg() panicked (in Python, an exit with no traceback).
 fn test_a_trial_extrapolated_out_of_the_model() {

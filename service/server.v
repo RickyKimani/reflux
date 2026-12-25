@@ -404,7 +404,7 @@ pub mut:
 
 fn (mut s Server) open_db() {
 	if s.db == none {
-		// Not `s.db = open() or { ...; none }`: V 0.5.2 compiles an Option
+		// Not `s.db = open() or { ...; none }`: V 0.5.3 compiles an Option
 		// field so assigned to C that doesn't build (v-for-go).
 		if db := components.open(components.data_root(), []string{}) {
 			s.db = db

@@ -209,10 +209,14 @@ fn test_fit_prints_the_constants_and_writes_its_reports() {
 
 // The workers by default are the processors (M8's D8).
 fn test_the_processors() {
-	assert cpus() >= 1
+	mut c := Console{}
+	a := parse_named('study', ['study', 'a.toml'], mut c) or { panic('refused') }
+	assert a.workers >= 1
 	$if windows {
-		assert cpus() == os.getenv('NUMBER_OF_PROCESSORS').int()
+		assert a.workers == os.getenv('NUMBER_OF_PROCESSORS').int()
 	}
+	one := parse_named('study', ['study', 'a.toml', '--workers', '1'], mut c) or { panic('refused') }
+	assert one.workers == 1
 }
 
 // --trace prints each pass as it's made (M14's D14), so before the table:

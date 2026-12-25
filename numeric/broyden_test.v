@@ -287,7 +287,8 @@ fn test_the_last_iteration_can_converge() {
 	r := numeric.broyden(mut a, [0.5], ftol: 1e-14)!
 	mut b := Cosine{}
 	s := numeric.broyden(mut b, [0.5], ftol: 1e-14, max_iter: r.iterations)!
-	assert s.x == r.x && s.iterations == r.iterations
+	assert s.x.map(math.f64_bits(it)) == r.x.map(math.f64_bits(it))
+	assert s.iterations == r.iterations
 }
 
 // Plateau is flat up to 3, then 4 − x: its first steps teach it nothing.

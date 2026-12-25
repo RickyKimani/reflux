@@ -492,7 +492,7 @@ fn (mut s Server) op_connect(mut e Editing, op json2.Any) ! {
 			}
 		}
 	}
-	e.set_text(parts, toml_string(stream))!
+	e.set_text(parts, flowsheet.basic_string(stream))!
 }
 
 // move (unit or stream, at), flip (unit, flip) and bends (stream, bends):
@@ -555,7 +555,7 @@ fn (mut s Server) op_draw(mut e Editing, op json2.Any, kind string) ! {
 			if w == 'none' {
 				e.remove_key(path_text(key))!
 			} else {
-				e.set_text(key, toml_string(w))!
+				e.set_text(key, flowsheet.basic_string(w))!
 			}
 		}
 		else {

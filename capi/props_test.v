@@ -351,7 +351,8 @@ fn test_a_gamma_phi_fluids_phases() {
 		assert got.code == ok && got.status == [point_ok], got.reason
 		st := s.fluid.model.phase(350.0, 1e5, z, rt)!
 		pr := s.fluid.props(st)
-		assert got.ln_phi == st.ln_phi && got.out[1] == st.v && got.out[2] == pr.h
+		assert got.ln_phi.map(math.f64_bits(it)) == st.ln_phi.map(math.f64_bits(it))
+		assert got.out[1] == st.v && got.out[2] == pr.h
 		assert got.phase[0] == i32(place(s.fluid.model.phase_label(st)))
 		// The liquid has no Cv nor speed of sound; the vapour, PR's, has.
 		if rt == .liquid {
