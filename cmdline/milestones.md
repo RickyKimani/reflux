@@ -7,6 +7,11 @@ general-purpose framework before Reflux needs one.
 The migration is incremental: existing commands must remain usable after
 every milestone.
 
+**All of it is done** (C0 to C4 by 2026-11-19, C5 to C7 on 2026-12-25); the
+optional features are listed under C7. Each milestone below is the plan,
+then its status. The V in C1 to C4 is the plan's sketch: the module's own
+source is what each became.
+
 Framework experiments may use the ignored root `cli_test/` harness. It is for
 generic CLI behavior only; committed module tests belong in `cmdline/`, and
 application integration tests remain in the repository root or their owning
@@ -417,7 +422,7 @@ For each command:
 
 **Progress**
 
-- Help is migrated. `commands.v` holds reflux's whole tree, every command
+- Help was migrated first. `commands.v` holds reflux's whole tree, every command
   with its summary, description, usage, arguments, flags and examples, and
   `run()` renders help from it for `reflux help solve`, `reflux solve
   --help`, `reflux kinetics help` and the rest: in colour on a terminal,
@@ -438,6 +443,28 @@ For each command:
   takes the tree's names, so a command missing from the tree is never
   suggested, and a test runs every command in the tree to show `run` knows
   it.
+
+**Status — done** (2026-12-25), on `main` as of v0.11.0, which had brought
+`envelope` and `serve`:
+
+- Every command is parsed by `parse` against the tree, and its handler takes
+  the `Invocation`: `fn solve(inv cmdline.Invocation, mut c Console) !int`.
+  `commands.v`'s `handlers` map is each command's function by its path. A
+  function returns its exit status, or an error; `inv.refuse(message)` is
+  the error for a command line that fits the tree and still can't be run
+  (`--json a.toml would overwrite the flowsheet`).
+- `run()` is one place where statuses are decided: what the command says, 2
+  for a `ParseError`, 1 for any other error.
+- The hand-written parsers, their usage texts and their own "no
+  option" and "needs a value" messages are gone. `Command.help_word`,
+  `Argument.needs` and `noun`, and `Flag.needs` and `values` (`--binary A B`)
+  are what they said that the tree couldn't.
+- Tests: the tree and the handlers are one list; each usage line names each
+  of its command's options, and no other; every command's help comes three
+  ways; `main_test.v`'s 38 tests pass.
+- `main`'s program and this one were run on 101 command lines. Every command
+  that worked printed the same bytes and wrote the same JSON and CSV. What
+  changed is below, in "For the CHANGELOG".
 
 ## C6 — Diagnostics and polish
 
@@ -474,6 +501,29 @@ Current framework progress:
 - Diagnostics can include a command-specific usage line while remaining
   render-only and suitable for redirected output.
 
+**Status — done** (2026-12-25)
+
+- Every error is one `Diagnostic`: whose it is, what was wrong, then for a
+  wrong command where its help is and its own usage, not all of reflux's.
+
+  ```text
+  reflux solve: no option --jason (did you mean --json?)
+  Hint: reflux solve --help says more
+  Usage: reflux solve FILE [--json OUT] [--csv OUT] [--trace]
+  ```
+
+  In a terminal it starts with a red ` ERROR ` label; without colour the
+  words alone say it. A file's errors keep their file and line, `reflux:
+  plant.toml:26: ...`, which `reflux kinetics`' now have too.
+- A flag that belongs to one or two other commands says whose: `--trace is
+  solve's`.
+- Help is wrapped to a terminal narrower than it is. Usage lines, examples
+  and laid-out lines are to copy, and stay whole. At 80 columns, and in a
+  pipe or a file, each command's help is as it's written in `commands.v`.
+- Progress indicators, which the plan has as optional, aren't built:
+  `--trace` prints each pass as it's made, and no command has needed more
+  yet.
+
 **Exit criteria**
 
 - Invalid commands and flags provide useful suggestions.
@@ -495,8 +545,22 @@ Cover:
 - `--help` and `--version`;
 - redirected output without ANSI escapes.
 
-Optional later features:
+**Status — done** (2026-12-25)
 
+- `tools/executable.vsh REFLUX` runs a built reflux in a process of its own
+  and holds it to all of the list above, and to `NO_COLOR` and
+  `CLICOLOR_FORCE`, with a report written the same in colour or not.
+- `tools/check.vsh` and `tools/affected.vsh` run it on each reflux they
+  build, so CI does on Ubuntu and Windows, with tcc and gcc, and on gcc's
+  `-prod` build.
+
+- Planted mistakes, C5 to C7: 65 in the module, 48 caught, 16 after tests
+  were added and 1 whose code went; 29 in the program's files, 27 caught and
+  2 after tests were added.
+
+Optional later features, none built (`docs/deferred.md`):
+
+- progress indicators (C6);
 - shell completion;
 - generated Markdown or man-page help;
 - command groups;
@@ -544,6 +608,35 @@ cmdline/
 └── cmdline_test.v      # framework tests
 ```
 
+It has six more: `app.v` (`App.run`), `dispatch.v`, `outcome.v`,
+`diagnostic.v`, `validate.v`, and `help_command.v` (what asks for help, and
+whose).
+
 `Console` should remain in `main.v` until there is a demonstrated need for a
 shared terminal abstraction. If it later moves into `cmdline/`, make that a
 separate migration with tests rather than combining it with parser work.
+
+## For the CHANGELOG
+
+The command line's commands, options and exit statuses change only in a
+minor release before 1.0, so these go in the next one's entry. It isn't
+begun here, since an entry comes with its version in `v.mod`, the packages
+and every golden report.
+
+- Fixed: `reflux kinetics check FILE --json FILE`, `kinetics explain` and
+  `envelope` wrote their report over the file they had read. They refuse to,
+  as `solve` did, and exit 2.
+- Fixed: `reflux envelope FILE --json --stream` wrote a file called
+  `--stream`. It refuses a report's name that starts with a dash, as the
+  other commands did; `./-name` is still a file.
+- Added: help for each command, `reflux solve --help`, `-h` or `reflux help
+  solve`, with its arguments, options and examples. `reflux help solve`
+  printed every command's usage, and `--help` after a command was an unknown
+  option, exit 2; it exits 0.
+- Added: help and errors are in colour on a terminal. `NO_COLOR` turns it
+  off, and `CLICOLOR_FORCE` on into a pipe. No table or report has any.
+- Changed: `--trace`, `--workers`, `--if97` or `reflux kinetics`' `--json`
+  given twice, and an argument to `reflux version`, are wrong commands, exit
+  2; they were taken without a word.
+- Changed: a wrong command prints its own usage and where its help is, in
+  place of every command's usage, and many messages are reworded.

@@ -5,27 +5,18 @@
 //     reflux demo 300 2.5    # T in K, P in bar
 module main
 
+import cmdline
 import math
 import strconv
 import components
 import flash
 import thermo { CubicKind }
 
-fn demo(args []string, mut c Console) int {
-	if args.len > 2 {
-		c.complain('reflux demo: it takes T and P, not ${args.join(' ')}\n\n${usage}')
-		return 2
-	}
-	t := number(args, 0, 350.0) or {
-		c.complain('reflux demo: ${err}\n\n${usage}')
-		return 2
-	}
-	p := (number(args, 1, 9.4573) or {
-		c.complain('reflux demo: ${err}\n\n${usage}')
-		return 2
-	}) * 1e5
+fn demo(inv cmdline.Invocation, mut c Console) !int {
+	t := number(inv.arguments, 0, 350.0) or { return inv.refuse(err.msg()) }
+	p := (number(inv.arguments, 1, 9.4573) or { return inv.refuse(err.msg()) }) * 1e5
 	examples(t, p, mut c) or {
-		c.complain('reflux demo: ${err}')
+		c.fail(inv.name, err.msg())
 		return 1
 	}
 	return 0

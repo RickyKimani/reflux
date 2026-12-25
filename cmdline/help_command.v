@@ -3,10 +3,12 @@ module cmdline
 // wants_help is whether args ask for help: --help or -h anywhere before
 // `--`, or the word help where a command is expected, as in `reflux help
 // solve` or `reflux kinetics help`. Past a command that takes arguments,
-// help is an argument like any other.
+// help is an argument like any other, but straight after one with a
+// help_word, `reflux water help`.
 pub fn wants_help(root Command, args []string) bool {
 	mut command := root
 	mut in_group := root.commands.len > 0
+	mut help_next := false
 	for token in args {
 		if token == '--' {
 			return false
@@ -14,11 +16,12 @@ pub fn wants_help(root Command, args []string) bool {
 		if token == '--help' || token == '-h' {
 			return true
 		}
+		if token == 'help' && (in_group || help_next) {
+			return true
+		}
+		help_next = false
 		if !in_group {
 			continue
-		}
-		if token == 'help' {
-			return true
 		}
 		index := command_index(command.commands, token)
 		if index < 0 {
@@ -28,6 +31,7 @@ pub fn wants_help(root Command, args []string) bool {
 		}
 		command = command.commands[index]
 		in_group = command.commands.len > 0
+		help_next = command.help_word
 	}
 	return false
 }
@@ -40,6 +44,7 @@ pub fn wants_help(root Command, args []string) bool {
 pub fn (app App) help(args []string, style Style) !string {
 	app.validate()!
 	mut command := app.root
+	mut path := []string{}
 	mut skipped_help := false
 	for token in args {
 		if token.starts_with('-') || command.commands.len == 0 {
@@ -53,9 +58,10 @@ pub fn (app App) help(args []string, style Style) !string {
 		}
 		index := command_index(command.commands, token)
 		if index < 0 {
-			return parse_error('no command ${token}${command_suggestion(command.commands, token)}', command.usage)
+			return no_command(app.root, path, command, token)
 		}
 		command = command.commands[index]
+		path << command.name
 	}
 	return render_help(command, style)
 }

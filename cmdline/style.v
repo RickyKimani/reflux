@@ -15,7 +15,6 @@ pub:
 	error       string // the label on an error
 	warning     string // the label on a warning
 	info        string // the label on a note
-	success     string
 }
 
 // reflux_theme is reflux's palette, in the xterm 256 colours that every
@@ -36,7 +35,6 @@ pub const reflux_theme = Theme{
 	error:       '1;38;5;231;48;5;160' // white on red, #d70000
 	warning:     '1;38;5;232;48;5;178' // black on gold, #d7af00
 	info:        '1;38;5;232;48;5;37'  // black on teal
-	success:     '38;5;71'             // green, #5faf5f
 }
 
 // Style turns text into what a terminal shows: coloured when it can show
@@ -56,32 +54,34 @@ pub fn (s Style) heading(text string) string {
 	return s.apply(' ${text} ', s.theme.heading)
 }
 
+// program is the program's own name, first in a usage line or an example.
 pub fn (s Style) program(text string) string {
 	return s.apply(text, s.theme.program)
 }
 
+// command is a command, `solve` or `kinetics check`.
 pub fn (s Style) command(text string) string {
 	return s.apply(text, s.theme.command)
 }
 
+// flag is an option, `--json`.
 pub fn (s Style) flag(text string) string {
 	return s.apply(text, s.theme.flag)
 }
 
+// placeholder is what stands for a value, `FILE` or `NAME=y`.
 pub fn (s Style) placeholder(text string) string {
 	return s.apply(text, s.theme.placeholder)
 }
 
+// comment is an example's `# ...` line.
 pub fn (s Style) comment(text string) string {
 	return s.apply(text, s.theme.comment)
 }
 
+// muted is punctuation, and labels that matter less than what follows them.
 pub fn (s Style) muted(text string) string {
 	return s.apply(text, s.theme.muted)
-}
-
-pub fn (s Style) success(text string) string {
-	return s.apply(text, s.theme.success)
 }
 
 // label is a diagnostic's kind. In colour it is a label like a heading's,

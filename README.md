@@ -145,7 +145,8 @@ v.mod               module manifest (Go's go.mod), with reflux's version
 CHANGELOG.md        every release, what a version promises, how to make one
 main.v              the command line: reflux solve, study, optimize, fit,
                     kinetics, water, envelope, serve, demo, version, help
-commands.v          the command tree, which the help is rendered from
+commands.v          the command tree, which is parsed against and rendered as
+                    help, and each command's function
 kinetics_command.v  reflux kinetics check and explain
 water_command.v     reflux water (M5a): a state from two of T, P, h, s, x and
                     rho, by IAPWS-95 or IF97, and the ice that bounds it

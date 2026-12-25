@@ -7,11 +7,34 @@ import strings
 // application-specific values or side effects.
 pub struct Invocation {
 pub:
-	command []string
+	command []string // its path below the root, by its canonical names
+	name    string   // the command as typed, `reflux kinetics check`
+	usage   string   // the command's, for refuse
 pub mut:
 	arguments []string
-	values    map[string]string
+	values    map[string][]string // each flag's values, by its long name
 	switches  map[string]bool
+}
+
+// argument is the i-th positional argument, or '' if there are fewer.
+pub fn (i Invocation) argument(index int) string {
+	return i.arguments[index] or { '' }
+}
+
+// value is a flag's only value, or its first, or '' if it wasn't given.
+pub fn (i Invocation) value(flag string) string {
+	return i.values[flag][0] or { '' }
+}
+
+// refuse is the error for a command line that fits the tree and still can't
+// be run, such as two options that exclude each other: a wrong command, as
+// one the parser refuses is.
+pub fn (i Invocation) refuse(message string) IError {
+	return ParseError{
+		message: message
+		command: i.name
+		usage:   i.usage
+	}
 }
 
 // parse parses a command line against the command tree: its commands first,
@@ -25,23 +48,27 @@ pub fn parse(app Command, args []string) !Invocation {
 	mut index := 0
 	for command.commands.len > 0 {
 		if index >= args.len {
-			names := command.commands.map(it.name).join(', ')
-			return parse_error('${display_name(app, command_path)} needs a command: one of ${names}',
-				command.usage)
+			names := command.commands.map(it.name)
+			return ParseError{
+				message: 'it needs a command: ${listed(names, 'or')}'
+				command: typed(app, command_path)
+				usage:   command.usage
+			}
 		}
 		token := args[index]
 		child := command_index(command.commands, token)
 		if child < 0 {
-			return parse_error('no command ${token}${command_suggestion(command.commands, token)}', command.usage)
+			return no_command(app, command_path, command, token)
 		}
 		command = command.commands[child]
 		command_path << command.name
 		index++
 	}
-	name := display_name(app, command_path)
 
 	mut invocation := Invocation{
 		command: command_path
+		name:    typed(app, command_path)
+		usage:   command.usage
 	}
 	mut positional := []string{}
 	mut end_of_options := false
@@ -57,61 +84,115 @@ pub fn parse(app Command, args []string) !Invocation {
 			continue
 		}
 		flag := find_flag(command.flags, token) or {
-			return parse_error('no option ${token}${flag_suggestion(command.flags, token)}',
-				command.usage)
+			return invocation.refuse(no_flag(app, command, token))
 		}
 		long := '--${flag.name}'
 		inline := token.contains('=')
-		if flag.takes_value {
-			mut value := token.all_after_first('=')
-			if !inline {
-				// A flag after a flag is a value forgotten, not a value.
-				if index >= args.len || is_option(args[index]) {
-					return parse_error('${long} needs a value', command.usage)
-				}
-				value = args[index]
-				index++
-			}
-			if flag.name in invocation.values {
-				return parse_error('${long} is given twice', command.usage)
-			}
-			invocation.values[flag.name] = value
-		} else {
+		if flag.name in invocation.values || invocation.switches[flag.name] {
+			return invocation.refuse('${long} is given twice')
+		}
+		if !flag.takes_value {
 			if inline {
-				return parse_error('${long} does not take a value', command.usage)
-			}
-			if invocation.switches[flag.name] {
-				return parse_error('${long} is given twice', command.usage)
+				return invocation.refuse('${long} does not take a value')
 			}
 			invocation.switches[flag.name] = true
+			continue
 		}
+		if inline {
+			if flag.values > 1 {
+				return invocation.refuse('${long} needs ${flag.needed()}, each after a space')
+			}
+			invocation.values[flag.name] = [token.all_after_first('=')]
+			continue
+		}
+		mut values := []string{}
+		for _ in 0 .. flag.values {
+			// A flag after a flag is a value forgotten, not a value.
+			if index >= args.len || is_option(args[index]) {
+				return invocation.refuse('${long} needs ${flag.needed()}')
+			}
+			values << args[index]
+			index++
+		}
+		invocation.values[flag.name] = values
 	}
 
-	required := command.arguments.filter(it.required).len
-	variadic := command.arguments.len > 0 && command.arguments.last().variadic
-	if command.arguments.len == 0 && positional.len > 0 {
-		return parse_error('${name} takes no positional arguments', command.usage)
+	// An empty argument is a missing one: a script's variable that wasn't set.
+	for i, argument in command.arguments {
+		if argument.required && (positional[i] or { '' }) == '' {
+			return invocation.refuse('it needs ${argument.needed()}')
+		}
 	}
-	if positional.len < required {
-		return parse_error('${name} needs at least ${required} ${arguments_word(required)}',
-			command.usage)
-	}
-	if !variadic && positional.len > command.arguments.len {
-		return parse_error('${name} takes ${command.arguments.len} ${arguments_word(command.arguments.len)}, not ${positional.len}',
-			command.usage)
+	if positional.len > command.arguments.len
+		&& (command.arguments.len == 0 || !command.arguments.last().variadic) {
+		return invocation.refuse(too_many(command.arguments, positional))
 	}
 	invocation.arguments = positional
 	return invocation
 }
 
-// display_name is how an error names a command: its path below the root,
-// `kinetics check`, or the root's name.
-fn display_name(root Command, path []string) string {
-	return if path.len > 0 { path.join(' ') } else { root.name }
+// typed is a command as it's typed, the program and its commands: `reflux
+// kinetics check`.
+fn typed(root Command, path []string) string {
+	mut words := [root.name]
+	words << path
+	return words.join(' ')
 }
 
-fn arguments_word(n int) string {
-	return if n == 1 { 'argument' } else { 'arguments' }
+// too_many says what a command takes, given more than that.
+fn too_many(arguments []Argument, given []string) string {
+	if arguments.len == 0 {
+		return 'it takes no arguments, not ${given.join(' ')}'
+	}
+	last := arguments.last()
+	if last.noun != '' {
+		return 'one ${last.noun} at a time, not ${given[arguments.len - 1]} and ${given[arguments.len]}'
+	}
+	return 'it takes ${listed(arguments.map(it.name), 'and')}, not ${given.join(' ')}'
+}
+
+// listed is `a`, `a or b`, `a, b or c`.
+fn listed(names []string, last string) string {
+	if names.len < 2 {
+		return names.join('')
+	}
+	return '${names[..names.len - 1].join(', ')} ${last} ${names.last()}'
+}
+
+// no_command is a word where a command was expected that names none.
+fn no_command(root Command, path []string, group Command, token string) IError {
+	mut words := path.clone()
+	words << 'command'
+	return ParseError{
+		message: 'no ${words.join(' ')} ${token}${command_suggestion(group.commands, token)}'
+		command: typed(root, path)
+		usage:   group.usage
+	}
+}
+
+// no_flag is a flag the command hasn't got: whose it is, if one or two other
+// commands have it, `--trace is solve's`, or else the command's own near it.
+fn no_flag(root Command, command Command, token string) string {
+	name := token.all_before('=')
+	owners := flag_owners(root, []string{}, name)
+	if owners.len in [1, 2] {
+		return '${name} is ${listed(owners.map("${it}'s"), 'and')}'
+	}
+	return 'no option ${token}${flag_suggestion(command.flags, token)}'
+}
+
+// flag_owners is the commands that have a flag, by their paths.
+fn flag_owners(command Command, path []string, token string) []string {
+	mut owners := []string{}
+	if _ := find_flag(command.flags, token) {
+		owners << path.join(' ')
+	}
+	for child in command.commands {
+		mut below := path.clone()
+		below << child.name
+		owners << flag_owners(child, below, token)
+	}
+	return owners
 }
 
 // is_option is whether a token is a flag or `--`, rather than a value.

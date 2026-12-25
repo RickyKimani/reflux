@@ -5,12 +5,15 @@
 //     reflux optimize plant.toml [NAME] [--json optimum.json] [--csv iterations.csv] [--workers N]
 //     reflux fit reactions.toml [NAME] [--json fit.json] [--csv residuals.csv]
 //     reflux kinetics check FILE [T P NAME=y ...] [--json OUT]
-//     reflux kinetics explain FILE T P NAME=y ...
+//     reflux kinetics explain FILE [T P NAME=y ...] [--json OUT]
 //     reflux water SPEC SPEC [--if97] [--json OUT]
+//     reflux envelope FILE [--stream NAME | --binary A B --at AT] [--json OUT]
+//     reflux serve [--lsp]
 //     reflux demo [T P]
 //
-// From the source, `v run . solve testdata/flowsheets/reference.toml`. Its
-// help is commands.v's command tree, rendered by cmdline.
+// From the source, `v run . solve testdata/flowsheets/reference.toml`. The
+// commands, their arguments and their help are commands.v's tree, which
+// cmdline parses and renders; this file runs them.
 module main
 
 import cmdline
@@ -68,61 +71,40 @@ fn (mut c Console) complain(s string) {
 	}
 }
 
-// run runs the command in args, and returns its exit status. Help comes
-// from the command tree, for `reflux help solve`, `reflux solve --help` and
-// `reflux kinetics help` alike.
+// fail says on stderr what went wrong, after whose it is: `reflux: ...`, or
+// the command's name, `reflux water: ...`.
+fn (mut c Console) fail(source string, message string) {
+	c.diagnose(cmdline.Diagnostic{
+		kind:    .error
+		source:  source
+		message: message
+	})
+}
+
+fn (mut c Console) diagnose(d cmdline.Diagnostic) {
+	c.complain(d.render(c.err_style).trim_right('\n'))
+}
+
+// run runs the command in args, and returns its exit status: what the
+// command says, 2 for a wrong command, which the parser or the command
+// itself refuses, and 1 for any other error.
 fn run(args []string, mut c Console) int {
-	command := args[0] or { '' }
-	if command != '' && cmdline.wants_help(reflux_app().root, args) {
-		text := help_text(args, c.style) or {
-			c.complain('reflux: ${err.msg()}\n\n${usage}')
-			return 2
-		}
-		c.say(text)
-		return 0
+	if args.len == 0 {
+		c.complain(help_text([]string{}, c.err_style))
+		return 2
 	}
-	match command {
-		'solve' {
-			return solve(args[1..], mut c)
-		}
-		'study' {
-			return study_command(args[1..], mut c)
-		}
-		'optimize' {
-			return optimize_command(args[1..], mut c)
-		}
-		'fit' {
-			return fit_command(args[1..], mut c)
-		}
-		'demo' {
-			return demo(args[1..], mut c)
-		}
-		'kinetics' {
-			return kinetics_command(args[1..], mut c)
-		}
-		'water' {
-			return water_command(args[1..], mut c)
-		}
-		'envelope' {
-			return envelope_command(args[1..], mut c)
-		}
-		'serve' {
-			return serve_command(args[1..], mut c)
-		}
-		'version', '--version' {
-			c.say('reflux ${flowsheet.version()}')
-			return 0
-		}
-		'' {
-			c.complain(help_text([]string{}, c.err_style) or { usage })
+	outcome := reflux_app(mut c).run(args, c.style) or {
+		if err is cmdline.ParseError {
+			c.diagnose(err.diagnostic())
 			return 2
 		}
-		else {
-			hint := did_you_mean(command, reflux_app().root.commands.map(it.name))
-			c.complain('reflux: no command ${command}${hint}\n\n${usage}')
-			return 2
-		}
+		c.fail('reflux', err.msg())
+		return 1
 	}
+	if outcome.kind != .executed {
+		c.say(outcome.text.trim_right('\n'))
+	}
+	return outcome.code
 }
 
 fn did_you_mean(name string, accepted []string) string {
@@ -130,70 +112,50 @@ fn did_you_mean(name string, accepted []string) string {
 	return if close.len > 0 { ' (did you mean ${close.join(', ')}?)' } else { '' }
 }
 
-// Options are solve's.
+// Options are the file a command reads, and the reports it's asked for.
 struct Options {
-mut:
 	file  string
 	json  string
 	csv   string
 	trace bool
 }
 
-// options reads solve's arguments. An option's file can follow it, or an `=`.
-fn options(args []string) !Options {
-	mut o := Options{}
-	mut i := 0
-	for i < args.len {
-		arg := args[i]
-		i++
-		name := arg.all_before('=')
-		if name in ['--json', '--csv'] {
-			mut value := arg.all_after_first('=')
-			if !arg.contains('=') {
-				if i >= args.len || args[i].starts_with('-') {
-					return error('${name} needs a file name')
-				}
-				value = args[i]
-				i++
-			}
-			if value == '' {
-				return error('${name} needs a file name')
-			}
-			if (name == '--json' && o.json != '') || (name == '--csv' && o.csv != '') {
-				return error('${name} is given twice')
-			}
-			if name == '--json' {
-				o.json = value
-			} else {
-				o.csv = value
-			}
-		} else if arg == '--trace' {
-			o.trace = true
-		} else if arg.starts_with('-') {
-			return error('no option ${arg}${did_you_mean(name, ['--json', '--csv', '--trace'])}')
-		} else if o.file != '' {
-			return error('one flowsheet at a time, not ${o.file} and ${arg}')
-		} else {
-			o.file = arg
-		}
+// options is a command's file and reports, or a refusal of a report that
+// would be written over the file, or over the other report.
+fn options(inv cmdline.Invocation) !Options {
+	o := Options{
+		file:  inv.argument(0)
+		json:  report_path(inv, 'json')!
+		csv:   report_path(inv, 'csv')!
+		trace: inv.switches['trace']
 	}
-	if o.file == '' {
-		return error('it needs a flowsheet file')
-	}
-	// A report mustn't be written over the flowsheet, or over the other report.
 	for flag, path in {
 		'--json': o.json
 		'--csv':  o.csv
 	} {
 		if path != '' && same_file(path, o.file) {
-			return error('${flag} ${path} would overwrite the flowsheet')
+			return inv.refuse('${flag} ${path} would overwrite the flowsheet')
 		}
 	}
 	// os.real_path('') is '', so no file is the same as no --csv.
 	if o.json != '' && same_file(o.json, o.csv) {
-		return error('--json and --csv name the same file, ${o.json}')
+		return inv.refuse('--json and --csv name the same file, ${o.json}')
 	}
 	return o
+}
+
+// report_path is the file an option names for a report, or '' without the
+// option. A name that starts with a dash is a slip, `--json -`, more often
+// than a file, which ./-name still is.
+fn report_path(inv cmdline.Invocation, flag string) !string {
+	path := inv.value(flag)
+	if path == '' && flag in inv.values {
+		return inv.refuse('--${flag} needs a file name')
+	}
+	if path.starts_with('-') {
+		return inv.refuse('--${flag} needs a file name, not ${path}')
+	}
+	return path
 }
 
 // same_file is whether two paths name one file. On Windows names differ in
@@ -205,11 +167,8 @@ fn same_file(a string, b string) bool {
 
 // solve solves a flowsheet file and reports it (D11): a stream table on
 // stdout, and the JSON and CSV it's asked for.
-fn solve(args []string, mut c Console) int {
-	o := options(args) or {
-		c.complain('reflux solve: ${err.msg()}\n\n${usage}')
-		return 2
-	}
+fn solve(inv cmdline.Invocation, mut c Console) !int {
+	o := options(inv)!
 	loaded := flowsheet.load(o.file, makers: unit_makers()) or {
 		return failed(o, flowsheet.load_failure(err), false, mut c)
 	}
@@ -259,12 +218,12 @@ fn failed(o Options, report flowsheet.Report, traced bool, mut c Console) int {
 		c.say(r.trace())
 	}
 	e := r.error or { flowsheet.ErrorReport{} }
-	c.complain('reflux: ${located(o.file, e)}')
+	c.fail('reflux', located(o.file, e))
 	if !o.trace && r.blocks.any(it.residuals.len > 0) {
 		c.complain('(--trace shows every pass)')
 	}
 	if o.csv != '' && os.exists(o.csv) {
-		os.rm(o.csv) or { c.complain('reflux: ${o.csv}: ${err.msg()}') }
+		os.rm(o.csv) or { c.fail('reflux', '${o.csv}: ${err.msg()}') }
 	}
 	if o.json != '' {
 		write(o.json, r.json(), mut c)
@@ -294,7 +253,7 @@ fn located(file string, e flowsheet.ErrorReport) string {
 // write writes a report's file, and says so if it can't.
 fn write(path string, text string, mut c Console) bool {
 	os.write_file(path, text) or {
-		c.complain('reflux: ${path}: ${err.msg()}')
+		c.fail('reflux', '${path}: ${err.msg()}')
 		return false
 	}
 	return true

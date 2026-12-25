@@ -36,8 +36,8 @@ fn expect(cmd []string, want int) {
 
 // smoke runs a built reflux as someone would: the demo, the reference
 // flowsheet with both its reports, and a flowsheet that isn't there, which must
-// fail with exit status 1 (criterion 8); and M9's kinetics check and explain
-// on Xu and Froment's kinetics.
+// fail with exit status 1 (criterion 8); M9's kinetics check and explain on
+// Xu and Froment's kinetics; and executable.vsh's exit statuses and streams.
 fn smoke(exe string, reports string) {
 	run([exe, 'demo'])
 	run([exe, 'solve', 'testdata/flowsheets/reference.toml', '--json', '${reports}.json', '--csv',
@@ -47,6 +47,7 @@ fn smoke(exe string, reports string) {
 	run([exe, 'kinetics', 'explain', 'testdata/kinetics/xu_froment.toml', '900 K', '15 bar', 'CH4=0.2',
 		'H2O=0.45', 'H2=0.2', 'CO=0.1', 'CO2=0.05'])
 	serve_smoke(exe)
+	run(['v', 'run', 'tools/executable.vsh', exe])
 	rm('${reports}.json') or {}
 	rm('${reports}.csv') or {}
 }

@@ -9,27 +9,36 @@ pub enum DiagnosticKind {
 pub struct Diagnostic {
 pub:
 	kind    DiagnosticKind
+	source  string // whose it is, `reflux solve`, before the message
 	message string
 	hint    string
-	usage   string
+	usage   string // a line for each form
 }
 
 // render is the diagnostic as text, and writes it nowhere. Its kind is a
-// word as well as a colour, so it reads the same copied into an editor.
+// word as well as a colour, so it reads the same copied into an editor; an
+// error with a source needs none without colour, `reflux solve: ...`, as
+// every Unix program's.
 pub fn (d Diagnostic) render(style Style) string {
-	mut output := '${style.label(d.kind)} ${d.message}\n'
+	mut output := '${d.head(style)} ${d.message}\n'
 	if d.hint != '' {
 		output += '${style.muted('Hint:')} ${d.hint}\n'
 	}
-	if d.usage != '' {
-		output += '${style.muted('Usage:')} ${highlight(d.usage, true, style)}\n'
+	for i, form in d.usage.split('\n') {
+		if form != '' {
+			label := if i == 0 { style.muted('Usage:') } else { ' '.repeat('Usage:'.len) }
+			output += '${label} ${highlight(form, true, style)}\n'
+		}
 	}
 	return output
 }
 
-pub fn render_error(message string, style Style) string {
-	return Diagnostic{
-		kind:    .error
-		message: message
-	}.render(style)
+fn (d Diagnostic) head(style Style) string {
+	if d.source == '' {
+		return style.label(d.kind)
+	}
+	if style.terminal.color {
+		return '${style.label(d.kind)} ${d.source}:'
+	}
+	return if d.kind == .error { '${d.source}:' } else { '${d.source}: ${d.kind}:' }
 }

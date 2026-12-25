@@ -56,6 +56,7 @@ fn smoke(exe string, reports string) {
 	run([exe, 'kinetics', 'explain', 'testdata/kinetics/xu_froment.toml', '900 K', '15 bar', 'CH4=0.2',
 		'H2O=0.45', 'H2=0.2', 'CO=0.1', 'CO2=0.05'])
 	serve_smoke(exe)
+	run(['v', 'run', 'tools/executable.vsh', exe])
 	rm('${reports}.json') or {}
 	rm('${reports}.csv') or {}
 }

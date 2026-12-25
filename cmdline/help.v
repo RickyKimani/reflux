@@ -10,28 +10,32 @@ pub fn help(command Command) string {
 
 // render_help renders a command's help: its description, then its usage,
 // commands, arguments, options and examples, then its own sections, each
-// under a heading. It doesn't parse arguments or run anything.
+// under a heading. It doesn't parse arguments or run anything. In a terminal
+// too narrow for it, its prose is wrapped to the width; usage and examples
+// are lines to copy, and stay whole.
 pub fn render_help(command Command, style Style) string {
+	width := style.terminal.width
 	mut blocks := []string{}
 	if command.description != '' {
-		blocks << command.description
+		blocks << fitted(command.description, width).join('\n')
 	}
 	if command.usage != '' {
-		blocks << section('Usage', ['  ${highlight(command.usage, true, style)}'], style)
+		forms := command.usage.split('\n').map('  ${highlight(it, true, style)}')
+		blocks << section('Usage', forms, style)
 	}
 	if command.commands.len > 0 {
 		mut list := []Row{}
 		for child in command.commands {
 			list << command_row(child, style)
 		}
-		blocks << section('Commands', rows(list), style)
+		blocks << section('Commands', rows(list, width), style)
 	}
 	if command.arguments.len > 0 {
 		mut list := []Row{}
 		for argument in command.arguments {
 			list << argument_row(argument, style)
 		}
-		blocks << section('Arguments', rows(list), style)
+		blocks << section('Arguments', rows(list, width), style)
 	}
 	if command.flags.len > 0 {
 		mut alias_width := 0
@@ -44,7 +48,7 @@ pub fn render_help(command Command, style Style) string {
 		for flag in command.flags {
 			list << flag_row(flag, alias_width, style)
 		}
-		blocks << section('Options', rows(list), style)
+		blocks << section('Options', rows(list, width), style)
 	}
 	if command.examples.len > 0 {
 		mut lines := []string{}
@@ -55,7 +59,7 @@ pub fn render_help(command Command, style Style) string {
 	}
 	for s in command.sections {
 		mut lines := []string{}
-		for line in s.text.split('\n') {
+		for line in fitted(s.text, less(width, 2)) {
 			lines << if line == '' { '' } else { '  ${line}' }
 		}
 		blocks << section(s.title, lines, style)
@@ -67,6 +71,53 @@ fn section(title string, body []string, style Style) string {
 	return '${style.heading(title.to_upper())}\n\n${body.join('\n')}'
 }
 
+// less is a width with some of its columns taken, at least one left: 0, for
+// no limit, stays 0.
+fn less(width int, taken int) int {
+	return if width <= 0 { 0 } else { math.max(1, width - taken) }
+}
+
+// fitted is a text's lines as written where each fits in width columns, and
+// otherwise its paragraphs wrapped to it. A line that starts with a space is
+// laid out, not prose, and is kept as written. A width of 0 is no limit.
+fn fitted(text string, width int) []string {
+	lines := text.split('\n')
+	if width <= 0 || lines.all(utf8_str_visible_length(it) <= width) {
+		return lines
+	}
+	mut out := []string{}
+	mut words := []string{}
+	for line in lines {
+		if line == '' || line[0] == ` ` {
+			out << wrapped(words, width)
+			words = []string{}
+			out << line
+			continue
+		}
+		words << line.split(' ')
+	}
+	out << wrapped(words, width)
+	return out
+}
+
+// wrapped is words in lines of at most width columns, but for a word that
+// is wider alone.
+fn wrapped(words []string, width int) []string {
+	mut lines := []string{}
+	mut line := ''
+	for word in words {
+		if line != '' && utf8_str_visible_length(line) + 1 + utf8_str_visible_length(word) > width {
+			lines << line
+			line = ''
+		}
+		line += if line == '' { word } else { ' ${word}' }
+	}
+	if line != '' {
+		lines << line
+	}
+	return lines
+}
+
 // Row is a line of a two-column list: a label, and its text aligned after
 // the longest label. The width is the plain label's, which the escapes in
 // the styled one don't add to.
@@ -76,18 +127,32 @@ struct Row {
 	text   string
 }
 
-fn rows(list []Row) []string {
-	mut width := 0
+// narrowest is the fewest columns a row's text is wrapped to beside its
+// label; with fewer left, it goes below.
+const narrowest = 24
+
+fn rows(list []Row, width int) []string {
+	mut label := 0
 	for row in list {
-		width = math.max(width, utf8_str_visible_length(row.label))
+		label = math.max(label, utf8_str_visible_length(row.label))
 	}
+	below := width > 0 && width - label - 4 < narrowest
+	margin := if below { 6 } else { label + 4 }
 	mut lines := []string{}
 	for row in list {
-		text := row.text.split('\n')
-		pad := ' '.repeat(width - utf8_str_visible_length(row.label) + 2)
-		lines << '  ${row.styled}${pad}${text[0]}'.trim_right(' ')
-		for more in text[1..] {
-			lines << if more == '' { '' } else { '${' '.repeat(width + 4)}${more}' }
+		text := fitted(row.text, less(width, margin))
+		mut rest := text.clone()
+		if below {
+			lines << '  ${row.styled}'
+		} else {
+			pad := ' '.repeat(label - utf8_str_visible_length(row.label) + 2)
+			lines << '  ${row.styled}${pad}${text[0]}'.trim_right(' ')
+			rest = text[1..].clone()
+		}
+		for more in rest {
+			if more != '' || !below {
+				lines << if more == '' { '' } else { '${' '.repeat(margin)}${more}' }
+			}
 		}
 	}
 	return lines

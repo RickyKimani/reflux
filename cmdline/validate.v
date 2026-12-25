@@ -124,6 +124,9 @@ fn validate_flags(command Command, location string) ! {
 			return error('${location}: duplicate flag ${flag.name}')
 		}
 		names << flag.name
+		if flag.takes_value && flag.values < 1 {
+			return error('${location}: flag ${flag.name} takes ${flag.values} values')
+		}
 		if flag.alias != '' {
 			if flag.alias.starts_with('-') || flag.alias.contains('=') || flag.alias.contains(' ') {
 				return error('${location}: invalid flag alias ${flag.alias}')

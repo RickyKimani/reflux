@@ -3,6 +3,7 @@
 //     reflux water SPEC SPEC [--if97] [--json OUT]
 module main
 
+import cmdline
 import flash
 import flowsheet
 import math
@@ -40,13 +41,6 @@ struct Spec {
 	given Given
 	text  string
 	value f64
-}
-
-struct WaterOptions {
-mut:
-	specs []Spec
-	if97  bool
-	json  string
 }
 
 // WrongPair is a pair of SPECs that doesn't fix one state: a wrong command,
@@ -94,67 +88,36 @@ struct WaterState {
 }
 
 // water_command runs `reflux water`, and returns its exit status.
-fn water_command(args []string, mut c Console) int {
-	// --help and -h are run's, from the command tree (commands.v); help
-	// alone, where a SPEC would be, is water's own.
-	if args.len > 0 && args[0] == 'help' {
-		c.say(help_text(['water'], c.style) or { water_usage })
-		return 0
-	}
-	o := water_options(args) or {
-		c.complain('reflux water: ${err.msg()}\n\n${water_usage}')
-		return 2
-	}
-	st := steam(o.specs[0], o.specs[1], o.if97) or {
-		c.complain('reflux water: ${err.msg()}')
-		return if err is WrongPair { 2 } else { 1 }
+fn water_command(inv cmdline.Invocation, mut c Console) !int {
+	json := report_path(inv, 'json')!
+	specs := read_specs(inv.arguments) or { return inv.refuse(err.msg()) }
+	st := steam(specs[0], specs[1], inv.switches['if97']) or {
+		if err is WrongPair {
+			return inv.refuse(err.msg())
+		}
+		c.fail(inv.name, err.msg())
+		return 1
 	}
 	c.say(st.table())
-	if o.json != '' && !write(o.json, st.json(), mut c) {
+	if json != '' && !write(json, st.json(), mut c) {
 		return 1
 	}
 	return 0
 }
 
-fn water_options(args []string) !WaterOptions {
-	mut o := WaterOptions{}
-	mut i := 0
-	for i < args.len {
-		arg := args[i]
-		i++
-		name := arg.all_before('=')
-		if name == '--json' {
-			mut value := arg.all_after_first('=')
-			if !arg.contains('=') {
-				if i >= args.len || args[i].starts_with('-') {
-					return error('--json needs a file name')
-				}
-				value = args[i]
-				i++
-			}
-			if value == '' {
-				return error('--json needs a file name')
-			}
-			if o.json != '' {
-				return error('--json is given twice')
-			}
-			o.json = value
-		} else if arg == '--if97' {
-			o.if97 = true
-		} else if arg.starts_with('--') {
-			return error('no option ${arg}${did_you_mean(name, ['--json', '--if97'])}')
-		} else {
-			// A negative number's minus can't start a SPEC: each has its name.
-			o.specs << read_spec(arg)!
-		}
+// read_specs reads the two SPECs a state is asked by.
+fn read_specs(args []string) ![]Spec {
+	mut specs := []Spec{}
+	for arg in args {
+		specs << read_spec(arg)!
 	}
-	if o.specs.len != 2 {
-		return error('it needs two SPECs, not ${o.specs.len}')
+	if specs.len != 2 {
+		return error('it needs two SPECs, not ${specs.len}')
 	}
-	if o.specs[0].given == o.specs[1].given {
-		return error('${o.specs[0].given} is given twice')
+	if specs[0].given == specs[1].given {
+		return error('${specs[0].given} is given twice')
 	}
-	return o
+	return specs
 }
 
 // Each SPEC's dimensions, per kg and per mole.

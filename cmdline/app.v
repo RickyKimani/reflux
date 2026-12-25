@@ -9,30 +9,25 @@ pub:
 	version  string
 }
 
-pub fn (app App) execute(args []string) !int {
-	app.validate()!
-	invocation := parse(app.root, args)!
-	return dispatch(invocation, app.commands)
-}
-
-// run handles framework-owned help and returns presentation data without
-// writing to a stream. Application code remains responsible for printing it.
+// run parses a command line and runs its command. Help and the version it
+// returns as text, without writing to a stream: the application prints them.
+// A command line that doesn't fit the tree, or that its command refuses, is
+// a ParseError; any other error is the command's failure.
 pub fn (app App) run(args []string, style Style) !Outcome {
 	app.validate()!
-	if args.len == 1 && (args[0] == 'version' || args[0] == '--version') {
-		return Outcome{
-			kind: .version
-			text: app.version
-		}
-	}
 	if args.len == 0 || wants_help(app.root, args) {
 		return Outcome{
 			kind: .help
 			text: app.help(args, style)!
 		}
 	}
-
 	invocation := parse(app.root, args)!
+	if invocation.command == ['version'] {
+		return Outcome{
+			kind: .version
+			text: app.version
+		}
+	}
 	return Outcome{
 		kind: .executed
 		code: dispatch(invocation, app.commands)!
