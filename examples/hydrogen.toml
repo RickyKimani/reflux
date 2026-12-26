@@ -1,0 +1,44 @@
+# Make hydrogen out of steam
+#
+# Carbon monoxide and steam turn into carbon dioxide and hydrogen. The
+# reaction goes both ways, so it stops part of the way, at its equilibrium.
+# Where that is depends on the temperature.
+#
+# Look at how much carbon monoxide is left.
+#
+# Try: 200 degC, where the reaction goes further, and 800 degC, where it goes
+# less far. Real plants use two reactors, a hot one and a cool one.
+
+format = 9
+
+[components]
+names = ["carbon monoxide", "water", "carbon dioxide", "hydrogen"]
+
+[model]
+equation = "PR"
+
+[feed.gas]
+T = "350 degC"
+P = "1 bar"
+flow = "100 kmol/h"
+mole_fractions = { "carbon monoxide" = 0.5, water = 0.5 }
+
+# A reactor that takes the reaction to its equilibrium at this temperature.
+[unit.reactor1]
+type = "equilibrium_reactor"
+in = "gas"
+out = "shifted"
+T = "350 degC"
+
+# Only the equation is needed: reflux knows how far it goes.
+[reaction.r1]
+equation = "CO + H2O = CO2 + H2"
+
+[diagram.unit.reactor1]
+at = [18, 2]
+
+[diagram.stream.shifted]
+at = [33, 6]
+
+[diagram.stream.gas]
+at = [8, 6]

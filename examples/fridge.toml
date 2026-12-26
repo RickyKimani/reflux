@@ -1,0 +1,74 @@
+# Building a whole fridge
+#
+# The propane goes round four steps. The valve makes it cold. On the cold side
+# it takes heat from the food. The compressor squeezes it, which makes it hot.
+# On the warm side it gives the heat to the room and turns back to liquid.
+#
+# The stream called back is the same as the stream called liquid, so the
+# propane could go round for ever.
+#
+# Look at the heat taken in by heater1 and the power of the compressor. The
+# first is nearly three times the second, and that's why a fridge is worth
+# having.
+
+format = 9
+
+[components]
+names = ["propane"]
+
+[model]
+equation = "PR"
+
+[feed.liquid]
+T = "30 degC"
+P = "12 bar"
+flow = "100 kg/h"
+mole_fractions = { propane = 1 }
+
+# The valve: high pressure to low, and cold.
+[unit.valve1]
+type = "valve"
+in = "liquid"
+out = "valve1_out1"
+outlet_P = "2.5 bar"
+
+# The cold side. It boils the last of the liquid, and the heat for that comes
+# from the food.
+[unit.heater1]
+type = "heater"
+in = "valve1_out1"
+out = "heater1_out1"
+outlet_vapour_fraction = 1
+
+# The compressor, back up to 12 bar.
+[unit.compressor1]
+type = "compressor"
+in = "heater1_out1"
+out = "compressor1_out1"
+outlet_P = "12 bar"
+efficiency = 0.75
+
+# The warm side: the coils at the back of the fridge.
+[unit.heater2]
+type = "heater"
+in = "compressor1_out1"
+out = "back"
+outlet_T = "30 degC"
+
+[diagram.unit.valve1]
+at = [19, 3]
+
+[diagram.unit.heater1]
+at = [33, 2]
+
+[diagram.unit.compressor1]
+at = [47, 2]
+
+[diagram.unit.heater2]
+at = [61, 2]
+
+[diagram.stream.back]
+at = [75, 4]
+
+[diagram.stream.liquid]
+at = [9, 4]

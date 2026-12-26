@@ -1,0 +1,51 @@
+# Your first flash drum
+#
+# Propane and butane, liquid at 10 bar, go into a drum held at 5 bar. At the
+# lower pressure part of the liquid boils. The gas leaves at the top and the
+# liquid at the bottom, and more of the propane goes with the gas, because it
+# boils more easily.
+#
+# Look at the two streams that leave: how much of each there is, and how much
+# propane each one has.
+#
+# Try: a pressure of 3 bar in the drum, where all of it boils, and 8 bar,
+# where none of it does.
+
+format = 9
+
+# What the flowsheet is made of.
+[components]
+names = ["propane", "n-butane"]
+
+# How reflux works out their properties. PR is the Peng–Robinson equation, a
+# good first choice for oils and gases.
+[model]
+equation = "PR"
+
+# What comes in. The two fractions add up to 1.
+[feed.feed1]
+T = "25 degC"
+P = "10 bar"
+flow = "100 kmol/h"
+mole_fractions = { propane = 0.5, n-butane = 0.5 }
+
+# The drum: one stream in, a gas and a liquid out.
+[unit.drum1]
+type = "flash_drum"
+in = "feed1"
+vapour = "gas"
+liquid = "liquid"
+T = "25 degC"
+P = "5 bar"
+
+[diagram.unit.drum1]
+at = [18, 6]
+
+[diagram.stream.gas]
+at = [32, 3]
+
+[diagram.stream.liquid]
+at = [32, 19]
+
+[diagram.stream.feed1]
+at = [8, 11]

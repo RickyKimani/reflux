@@ -3,6 +3,7 @@
 // disk while it was open.
 
 import type { Diagnostic, DocumentSymbol } from './lsp';
+import type { LastResult } from './recent';
 import type { SolveSummary } from './tree';
 
 export interface Doc {
@@ -31,6 +32,8 @@ export interface Doc {
   /** Its streams by name, as its text last loaded. */
   streams: string[];
   solve: SolveSummary | null;
+  /** How the solve in `solve` went and each stream's phase in it, for the start page. */
+  result: Omit<LastResult, 'text'> | null;
   /** Its file changed or went on disk while it had unsaved changes. */
   outside: 'changed' | 'deleted' | null;
   /**
@@ -56,6 +59,7 @@ export function newDoc(uri: string, path: string | null, name: string, text: str
     model: '',
     streams: [],
     solve: null,
+    result: null,
     outside: null,
     before: [],
   };

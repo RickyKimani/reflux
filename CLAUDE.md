@@ -89,6 +89,29 @@ Keep this section current: update it whenever a step is committed.
       explained; Stryker 1,683, all but 5 caught.
     - Three V builds at once are the most this laptop's memory holds beside
       everything else (`VJOBS=3`).
+  - **Bundle D (steps 8 to 10: the examples, the start page, the themes) is done and
+    committed** (2026-12-26), its write-ups in the plan. Criterion 7 and D12 amended in step 8
+    (twenty-five examples, not eight), approved the same day.
+    - `examples/`: the owner's eighteen lessons and the approved eight, by level, each
+      with what it does, what to look at and what to try at its top.
+      `service/examples_test.v` solves each and writes `ui/src/lib/examples.json`, which
+      the start page draws from (`REFLUX_UI_UPDATE=1` after changing one).
+    - The start page: `lib/sketch.ts` and `Sketch` (a flowsheet drawn small),
+      `StartPage`, `ExamplesDoc` (Help › Examples). A recent file's last result is kept
+      with its text's fingerprint, and shown only while that's its text.
+    - Seven themes, the system's and six of our own: each an entry in `settings.ts`, the
+      six with 32 colours in `tokens.css`; `contrast.test.ts` reads the list. Plots export
+      in Light. Windows' own contrast themes: `app.css`'s `forced-colors` block, and
+      drawings in high contrast.
+    - Found: the start page drew its flowsheets before its window showed anything, 0.2 s
+      of the start (now after the first paint, `whenDrawn`; 1.81 s against M14's 1.76 in
+      turns, though `speed.test.ts`'s median of three isn't steady on a busy laptop: step 13);
+      a page whose scroll bar came and went for ever; a file's result lost when "found"
+      where it was; under forced colours nothing showed what was selected.
+    - Vitest 1,566, browser tests 69 (eighty pictures), 37 V test files by `affected.vsh`,
+      the shell test on the built application. Planted mistakes: V 15, all caught; Stryker
+      544, 31 through first, 3 explained; against the browser tests 37, 25 caught, 12 after
+      tests. A timeout isn't a catch: one got through when it was run again.
 - **Bugs from the worked examples** (2026-12-25, the owner's "fix/triage
   bugs"; branch `bug-fixes`, merged in PR #19, `2dc9865`): eleven of
   `docs/deferred.md`'s, found writing sixteen lessons in `reflux-extras`.

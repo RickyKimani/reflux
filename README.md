@@ -622,6 +622,11 @@ capi/               the C API (M10a): reflux.h, and the functions it declares,
   units.v           python units' callback (M10b): inlets in reflux_flash's
                     layout, outlets and text read back and checked
   gc_threads.h      registering a thread the collector doesn't know
+examples/           the flowsheets that ship (M15), from one flash drum to a
+                    fuel cell with its reformer: index.json, each one's title,
+                    level and what it shows, and a README by level. The
+                    application opens copies of them (service/examples_test.v
+                    solves each, and writes the drawings it shows)
 python/             the Python package over the C API (M10a): reflux/
                     (Database, Fluid, and points.py's results on NumPy arrays,
                     over _native's ctypes; flowsheet.py's Flowsheet, read or
@@ -641,7 +646,9 @@ ui/                 the application (M14), Svelte 5 and TypeScript in Tauri 2:
                     unit sets, the grammar and code colours (code.ts), text edits
                     (edits.ts), the basis editors' edits and tables (basis.ts),
                     a reaction's equation, table, type and uses (reaction.ts),
-                    the start page's recent flowsheets (recent.ts), runs and
+                    the start page's recent flowsheets (recent.ts), a flowsheet
+                    drawn small (sketch.ts), the examples (examples.ts, over
+                    examples.json), the themes (settings.ts), runs and
                     their results: convergence, progress, Auto-solve's rule,
                     the stream table, the clipboard's CSV cells (runs.ts);
                     the chart: scales, ticks, gaps, the nearest point, zoom,
@@ -669,7 +676,8 @@ ui/                 the application (M14), Svelte 5 and TypeScript in Tauri 2:
                     editor/, Monaco and its features over the service;
                     components/, the documents among them: the text, the
                     Simulation tab (Components, Models, Reactions, Units of
-                    measure), the start page, a study's, optimisation's or
+                    measure), the start page and the examples (StartPage,
+                    ExamplesDoc, over Sketch), a study's, optimisation's or
                     fit's run (RunDoc), the steam table (WaterDoc), a plot
                     (PlotDoc, over Chart), the diagram (DiagramDoc, its
                     toolbar, Palette, UnitForm over form/, FeedForm and
@@ -679,15 +687,15 @@ ui/                 the application (M14), Svelte 5 and TypeScript in Tauri 2:
                     (SymbolsDoc), New plot, and the results panes (Results,
                     Inspector);
                     tokens.css, the design
-                    system's tokens);
+                    system's tokens, and each theme's colours);
                     src-tauri/ (Tauri's template, the sidecar reflux serve,
                     the data root bundled as resources; NSIS, AppImage and
                     .deb);
                     tools/ (bridge.ts, the shell for a browser, its tap the
                     record of what the application sends; sidecar.mjs;
                     outline.mjs and sheets.mjs, the fixtures from the service);
-                    test/ (Vitest, contrast.test.ts every text colour on its
-                    grounds, version.test.ts the version v.mod's; fixtures/, the goldens: the tree's rows, the
+                    test/ (Vitest, contrast.test.ts every theme's text on its
+                    grounds and its phases apart, version.test.ts the version v.mod's; fixtures/, the goldens: the tree's rows, the
                     grammar's corpus and Monaco's tokens of it, the basis
                     editors' choices, every testdata flowsheet as the diagram
                     gets it (sheets.json), each laid out, routed and named
@@ -704,8 +712,9 @@ ui/                 the application (M14), Svelte 5 and TypeScript in Tauri 2:
                     the built application by driver.ts, over WebView2's port
                     or tauri-driver: shell.test.ts end to end, speed.test.ts
                     criterion 13's timings; screens/, the golden screenshots,
-                    each light and dark); stryker.config.mjs (planted mistakes in
-                    src/lib); parity.json, every action it takes through
+                    each light and dark, two in every theme);
+                    stryker.config.mjs (planted mistakes in src/lib);
+                    parity.json, every action it takes through
                     reflux serve and its twin on the command line (D19)
 docs/               roadmap, milestone plans, design notes, data format,
                     data-quality report, spike write-ups, V notes, the

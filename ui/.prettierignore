@@ -5,3 +5,4 @@ reports/
 .stryker-tmp/
 pnpm-lock.yaml
 test/fixtures/
+src/lib/examples.json

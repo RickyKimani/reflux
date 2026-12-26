@@ -1,0 +1,74 @@
+# A steam power cycle
+#
+# This is how most power stations work. A pump raises the water's pressure, a
+# boiler turns it to very hot steam, a turbine takes work out of the steam,
+# and a condenser turns it back to water.
+#
+# Look at the turbine's power beside the boiler's heat: about a third of the
+# heat becomes work. The pump takes very little of it back.
+#
+# Try: steam at 600 degC, or a boiler at 100 bar.
+
+format = 9
+
+[components]
+names = ["water"]
+
+# IAPWS-95 is the international standard for water and steam.
+[model]
+equation = "IAPWS-95"
+
+[feed.condensate]
+T = "45 degC"
+P = "0.1 bar"
+flow = "10000 kg/h"
+mole_fractions = { water = 1 }
+
+# The pump, up to the pressure of the boiler.
+[unit.pump1]
+type = "pump"
+in = "condensate"
+out = "pump1_out1"
+outlet_P = "60 bar"
+efficiency = 0.75
+
+# The boiler.
+[unit.heater1]
+type = "heater"
+in = "pump1_out1"
+out = "heater1_out1"
+outlet_T = "500 degC"
+
+# The turbine. An expander is a compressor the other way round: it lets the
+# pressure down and gives work.
+[unit.expander1]
+type = "expander"
+in = "heater1_out1"
+out = "expander1_out1"
+outlet_P = "0.1 bar"
+efficiency = 0.85
+
+# The condenser, back to the water we began with.
+[unit.heater2]
+type = "heater"
+in = "expander1_out1"
+out = "back"
+outlet_T = "45 degC"
+
+[diagram.unit.pump1]
+at = [22, 2]
+
+[diagram.unit.heater1]
+at = [36, 2]
+
+[diagram.unit.expander1]
+at = [50, 2]
+
+[diagram.unit.heater2]
+at = [64, 2]
+
+[diagram.stream.back]
+at = [78, 4]
+
+[diagram.stream.condensate]
+at = [12, 4]

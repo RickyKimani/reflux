@@ -1,0 +1,83 @@
+# Sending it round again
+#
+# Only a quarter of the nitrogen reacts each time it goes through the reactor.
+# The ammonia is cooled until it's liquid and taken out, and the rest of the
+# gas goes round again.
+#
+# A stream that goes back has to be guessed at first. reflux finds the loop,
+# guesses, and goes round until nothing changes. The Convergence tab shows
+# each pass.
+#
+# Look at the flow into the reactor beside the flow of fresh gas: about three
+# and a half times as much. The purge lets a little out, so that nothing can
+# build up in the loop.
+#
+# Try: a purge of 0.02 (and 0.98 for the rest).
+
+format = 9
+
+[components]
+names = ["nitrogen", "hydrogen", "ammonia"]
+
+[model]
+equation = "PR"
+
+[feed.fresh]
+T = "25 degC"
+P = "200 bar"
+flow = "100 kmol/h"
+mole_fractions = { nitrogen = 0.25, hydrogen = 0.75 }
+
+# The fresh gas joins what came back.
+[unit.mixer1]
+type = "mixer"
+in = ["splitter1_out11", "fresh"]
+out = "mixer1_out1"
+
+# A quarter of the nitrogen reacts.
+[unit.reactor1]
+type = "conversion_reactor"
+in = "mixer1_out1"
+out = "reactor1_out1"
+conversions = [{ reaction = "r1", key = "nitrogen", conversion = 0.25 }]
+T = "450 degC"
+
+# Cold enough that most of the ammonia is liquid.
+[unit.drum1]
+type = "flash_drum"
+in = "reactor1_out1"
+vapour = "drum1_vapour1"
+liquid = "product"
+T = "0 degC"
+
+# Most of the gas goes back, and a twentieth leaves as the purge.
+[unit.splitter1]
+type = "splitter"
+in = "drum1_vapour1"
+out = ["splitter1_out11", "purge"]
+fractions = [0.95, 0.05]
+
+# H3N is ammonia, as the component data writes it.
+[reaction.r1]
+equation = "N2 + 3 H2 = 2 H3N"
+
+[diagram.unit.mixer1]
+at = [11, 29]
+
+[diagram.unit.reactor1]
+at = [40, 27]
+
+[diagram.unit.drum1]
+at = [69, 26]
+
+[diagram.unit.splitter1]
+at = [91, 14]
+
+[diagram.stream.product]
+at = [98, 45]
+
+[diagram.stream.purge]
+at = [106, 17]
+
+[diagram.stream.fresh]
+at = [8, 32]

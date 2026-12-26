@@ -1,0 +1,50 @@
+# Let two liquids settle
+#
+# Shake water and butanol together, leave them, and two layers form. The
+# lighter one floats on top and holds most of the butanol. The heavier one is
+# nearly all water. A decanter is a tank where they have the time to settle.
+#
+# Look at what each layer is made of.
+#
+# Try: a feed of 0.99 water and 0.01 butanol. Does it still separate?
+
+format = 9
+
+[components]
+names = ["water", "1-Butanol"]
+
+# UNIFAC-LLE works out how the molecules get on from the groups of atoms they
+# are made of. This set of its numbers is for liquids in two layers.
+[model]
+liquid = "UNIFAC-LLE"
+
+[feed.feed1]
+T = "30 degC"
+P = "1 bar"
+flow = "100 kmol/h"
+mole_fractions = { water = 0.8, 1-Butanol = 0.2 }
+
+# light is the layer on top, and heavy the one below. Nothing boils here, so
+# the gas has no flow.
+[unit.decanter1]
+type = "decanter"
+in = "feed1"
+vapour = "gas"
+light = "top"
+heavy = "bottom"
+T = "30 degC"
+
+[diagram.unit.decanter1]
+at = [18, 9]
+
+[diagram.stream.gas]
+at = [38, 3]
+
+[diagram.stream.top]
+at = [38, 11]
+
+[diagram.stream.bottom]
+at = [38, 19]
+
+[diagram.stream.feed1]
+at = [8, 11]

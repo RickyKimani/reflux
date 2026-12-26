@@ -1,0 +1,41 @@
+# Compressing air
+#
+# Air at 1 bar is squeezed to 4 bar. The work goes into the gas, so the gas
+# comes out hot.
+#
+# Look at the compressor's power and the temperature of the air that leaves.
+#
+# Try: an outlet of 8 bar. Then open "Compressing air in two steps", which
+# gets there with less work.
+
+format = 9
+
+# Air, near enough: 79% nitrogen and 21% oxygen.
+[components]
+names = ["nitrogen", "oxygen"]
+
+[model]
+equation = "PR"
+
+[feed.air]
+T = "20 degC"
+P = "1 bar"
+flow = "100 kg/h"
+mole_fractions = { nitrogen = 0.79, oxygen = 0.21 }
+
+# The pressure to reach, and how close the machine comes to a perfect one.
+[unit.compressor1]
+type = "compressor"
+in = "air"
+out = "compressed"
+outlet_P = "4 bar"
+efficiency = 0.75
+
+[diagram.unit.compressor1]
+at = [18, 2]
+
+[diagram.stream.compressed]
+at = [32, 4]
+
+[diagram.stream.air]
+at = [8, 4]

@@ -42,6 +42,8 @@ export interface Shell {
   modified(path: string): Promise<number | null>;
   ask(message: string, buttons: { yes: string; no: string; cancel: string }): Promise<Answer>;
   setTitle(title: string): Promise<void>;
+  /** The title bar, light or dark, or the system's own (null). */
+  setWindowTheme(ground: 'light' | 'dark' | null): Promise<void>;
   /** The whole page drawn at `factor` of its size, as a browser's zoom does. */
   setZoom(factor: number): Promise<void>;
   /** A new window of the application, its page's query string `query`. */
@@ -146,6 +148,7 @@ async function tauriShell(): Promise<Shell> {
       return r === b.yes ? 'yes' : r === b.no ? 'no' : 'cancel';
     },
     setTitle: (title) => win.setTitle(title),
+    setWindowTheme: (ground) => win.setTheme(ground),
     setZoom: (factor) => getCurrentWebview().setZoom(factor),
     async openWindow(query) {
       const label = `w${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
@@ -173,11 +176,12 @@ interface Waiting {
   reject(e: Error): void;
 }
 
-/** The test harness's answers to dialogs, set by the browser tests, and the zoom last asked for, read by them. */
+/** The test harness's answers to dialogs, set by the browser tests, and the zoom and title bar last asked for, read by them. */
 interface Scripted {
   __refluxDialogs?: (string | null)[];
   __refluxAnswers?: Answer[];
   __refluxZoom?: number;
+  __refluxWindowTheme?: 'light' | 'dark' | null;
 }
 
 function browserShell(): Shell {
@@ -251,6 +255,7 @@ function browserShell(): Shell {
     setTitle: async (title) => void (document.title = title),
     // A page can't zoom its browser: the tests read what was asked for, and
     // the built application's test (shell.test.ts) sees it done.
+    setWindowTheme: async (ground) => void (scripted.__refluxWindowTheme = ground),
     setZoom: async (factor) => void (scripted.__refluxZoom = factor),
     openWindow: async (query) => void window.open(`/?${query}`, '_blank'),
     guardClose(unsaved) {

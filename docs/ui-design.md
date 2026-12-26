@@ -25,7 +25,10 @@ all day, so the screen is dense, calm and exact:
 
 - **Information first.** Every pixel shows the model, its numbers or what
   can be done to them. No hero areas, cards, illustrations or empty
-  states that are mostly picture.
+  states that are mostly picture. A small drawing of a flowsheet, on the
+  start page and among the examples, isn't an illustration: it's the
+  flowsheet, laid out as its file has it, its streams in the phases it was
+  last solved in (M15's step 9, amended with the approved mockup).
 - **Every number with its unit,** in tabular figures, right-aligned, the
   unit in its own column or after the field, never inside the number.
 - **Colour only for meaning:** selection, a state (solved, warning,
@@ -145,11 +148,11 @@ is:
 
 ## Colour
 
-Neutral greys on white, one accent, and colours that mean something. Both
-themes are the same tokens with other values; light is the default. The
-theme is the application's, chosen in Settings from a list (`settings.ts`'s
-`themes`), so another, a high-contrast one, is an entry there with its
-tokens and its editor theme (the owner's notes, 2026-12-23).
+Neutral greys on white, one accent, and colours that mean something. Every
+theme is the same 32 colours by name with other values, and nothing else;
+light is the default. The theme is the application's, chosen in Settings
+from a list (`settings.ts`'s `themes`; the owner's notes, 2026-12-23).
+"Themes" below has the seven, and what a new one needs.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
@@ -157,13 +160,13 @@ tokens and its editor theme (the owner's notes, 2026-12-23).
 | `--bg-chrome` | #f4f5f7 | #24272c | panel frames, toolbars, headers |
 | `--text` | #16181b | #e6e8eb | text |
 | `--text-2` | #4b5159 | #aeb4bc | labels, units, secondary text |
-| `--accent` | #0b57d9 | #78a9ff | selection, focus and a form's default action's edge and word (step 15), nothing else |
+| `--accent` | #0b57d9 | #78a9ff | selection, focus, a form's default action's edge and word (step 15), and words that are a button with nothing round them, All examples… and Find it… on the start page (M15's step 9); nothing else |
 | `--ok` | #17722f | #57c27a | solved, converged, complete |
 | `--warn` | #8a6100 | #e3b341 | a warning, a missing parameter |
 | `--error` | #c62828 | #ff7b72 | failed, an error |
 | `--vapour` | #b54708 | #f08c4a | the vapour phase |
-| `--liquid` | #0e6e78 | #4cc3cf | the liquid phase |
-| `--liquid2` | #6d3fc4 | #b49af0 | the second liquid |
+| `--liquid` | #0e6e78 | #4cc4c8 | the liquid phase |
+| `--liquid2` | #6d3fc4 | #b598f7 | the second liquid (Dark's two liquids moved apart in M15's step 10) |
 | `--push` | #ebedf0 | #2e3237 | a form's action, its ground (step 15); `--push-hover` #e3e6ea / #33373e, `--push-active` #dcdfe4 / #26292e, its lower edge `--push-edge` #7c838c / #0d0f12 |
 
 - **The editor's colours** (step 8): five more tokens, each a kind of
@@ -179,14 +182,45 @@ tokens and its editor theme (the owner's notes, 2026-12-23).
   italic, an input underlined. The editor's scrollbars are always shown,
   not faded in, so the screen is the same at every moment.
 - **Every text colour is at least 4.5:1** against every background it's
-  drawn on, both themes (step 0's `contrast.mjs`; `ui/test/contrast.test.ts`
-  since step 15, 156 pairs). The lowest is the vapour colour on a hovered
-  row, 4.59:1; on a push button, the accent pressed in light, 4.65:1.
+  drawn on, and 7:1 in a high contrast theme, in every theme listed (step
+  0's `contrast.mjs`; `ui/test/contrast.test.ts` since step 15, 78 pairs a
+  theme). Light's lowest is the vapour colour on a hovered row, 4.59:1; on a
+  push button, the accent pressed, 4.65:1.
 - **Phases are the same colour everywhere:** the stream table's swatches,
   plots' curves, the diagram's stream tags. A two-phase stream is shown
-  half and half.
+  half and half, and in a small drawing as the vapour's line with the
+  liquid's dashed over it. The three are at least 8 apart in every theme, in
+  OKLab ×100, to the usual eye and with protanopia, deuteranopia and
+  tritanopia (M15's step 10, in the same test).
 - **State is never colour alone:** a mark and a word (Solved, 2 warnings,
   Failed, Incomplete), so it reads in grey and to the colour-blind.
+
+### Themes
+
+Seven (M15's step 10, D13): **Same as the system, Light, Dark, High contrast
+light, High contrast dark, Catppuccin Mocha** and **Gruvbox Dark**. The
+palettes of the last two are their projects' own, MIT-licensed, with a few
+colours lightened to reach 4.5:1 and Gruvbox's purple moved away from its
+aqua, which it couldn't be told from with deuteranopia. `tokens.css` names
+each colour's origin.
+
+- **A theme changes colours alone,** and each keeps its meaning: orange is
+  still vapour in every one. Sizes, fonts and lines are the same.
+- **What a new one needs:** an entry in `settings.ts`'s `themes`, with the
+  ground it's on, light or dark, and its 32 colours in `tokens.css`. The
+  title bar, the logo and the editor go by the ground, and the contrast
+  test reads the list, so a theme that's missing a colour, or has one too
+  faint, fails.
+- **Same as the system** is Light or Dark, and follows as the system
+  changes.
+- **An exported plot is in Light** whatever is on the screen, since a figure
+  usually goes on white paper. Settings has the other choice, the theme
+  shown.
+- **Under a contrast theme of Windows',** the browser gives the page the
+  system's colours and leaves the drawings alone. So the drawings take the
+  high contrast theme of the same ground, whatever theme is chosen, and
+  what's selected or pressed is filled with the system's own selection
+  colour, since a ground of ours can't be seen there.
 
 ## Layout
 
@@ -448,13 +482,35 @@ are kept with the settings, in every window.
 
 ### A new flowsheet
 
-File › Start page shows New, Open and the recent flowsheets as a table:
-name, folder, when last opened (today, yesterday, days ago, then the
-date), and each one's model and counts of components, feeds and units,
-read by the service as the page shows (its reason where one doesn't read
-as a flowsheet). With it in front the tree, inspector and results are
-hidden, and the toolbar keeps open and save alone (the owner's notes,
-2026-12-21). "New flowsheet" writes the file's header and opens
+File › Start page (M15's step 9, the mockup the owner approved on
+2026-12-23) has a rail at the left, as wide as the tree: the logo, New
+flowsheet, Open…, and what needs no flowsheet (the steam table, the unit
+symbols, the shortcuts). Beside it:
+
+- **Recent,** the latest files drawn on one sheet, hairlines between them
+  and no gaps: as many across as fit at 320 px each, one to four, so the
+  row is always full. Each has its last result's mark and streams coloured
+  by phase, its name, when it was opened (today, yesterday, days ago, then
+  the date), its model and counts, and its folder's last two names. The
+  older ones are a table below.
+- **What a colour says is true of the file as it is.** A result is kept
+  with a fingerprint of the text it was solved from. A file that has
+  changed since is drawn in ink, with the mark for not solved.
+- **A file that has gone** says so where its drawing was, with Find it…
+  and Remove from list. One that can't be drawn says why, in a sentence.
+- **Examples,** one row, and All examples…. The first time, with no recent
+  files, they're all there is: up to eight to start from, in whole rows.
+
+Names are on a drawing only where they can be read. A drawing's lines keep
+their width and their arrowheads their size however small it's shown. In a
+split narrower than 640 px the rail is a row above. With the page in front
+the tree, inspector and results are hidden, and the toolbar keeps open and
+save alone (the owner's notes, 2026-12-21).
+
+**Help › Examples** has every example, a heading and a sheet of drawings to
+each level. Opening one makes a copy with no file, solved at once.
+
+"New flowsheet" writes the file's header and opens
 Components with the model's family above it: DWSIM's wizard's order
 (components, model, units), on the editors themselves rather than in a
 modal wizard. The diagram is next, empty, with its palette.

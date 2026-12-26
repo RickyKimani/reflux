@@ -1,0 +1,89 @@
+# A steam reformer
+#
+# Methane and steam react over a nickel catalyst to give hydrogen. Three
+# reactions go on at once, and how fast each one goes depends on everything in
+# the gas.
+#
+# The rates are the ones J. Xu and G. F. Froment measured and published in
+# AIChE Journal 35 (1989), pages 88 to 96. reflux follows the gas along the
+# bed and works out the rates and the pressure as it goes.
+#
+# Click the reactor and open the Plots tab to see the gas change along the
+# bed. Then choose Basis › Reactions, where each rate is written out as you
+# would on paper.
+
+format = 9
+
+[components]
+names = ["methane", "water", "hydrogen", "carbon monoxide", "carbon dioxide"]
+
+[model]
+equation = "PR"
+
+# A little hydrogen has to be there from the start, because the rates divide
+# by it.
+[feed.feed]
+T = "1000 K"
+P = "1 atm"
+molar_flows = { methane = "10 kmol/h", water = "10 kmol/h", hydrogen = "0.1 kmol/h", "carbon monoxide" = "0 kmol/h", "carbon dioxide" = "0 kmol/h" }
+
+# The bed: how large it is, how much catalyst it holds, and Ergun's equation
+# for the pressure lost along it. With no T given, it stays at its feed's
+# temperature, and its duty is the heat that takes.
+[unit.reformer]
+type = "pfr"
+in = "feed"
+out = "product"
+volume = "1 m^3"
+length = "1 m"
+catalyst = { loading = "0.386 kg/m^3", void_fraction = 0.4, particle_diameter = "2 mm" }
+pressure_drop = "ergun"
+
+[site.Ni]
+symbol = "DEN"
+terms = [
+  { name = "K_CO", K = { A = "8.23e-5 bar^-1", dH = "-70.65 kJ/mol" }, a = { CO = 1 } },
+  { name = "K_H2", K = { A = "6.12e-9 bar^-1", dH = "-82.90 kJ/mol" }, a = { H2 = 1 } },
+  { name = "K_CH4", K = { A = "6.65e-4 bar^-1", dH = "-38.28 kJ/mol" }, a = { CH4 = 1 } },
+  { name = "K_H2O", K = { A = "1.77e5", dH = "88.68 kJ/mol" }, a = { H2O = 1, H2 = -1 } },
+]
+
+# The three reactions. K is worked out from the Gibbs energies.
+[reaction.reforming]
+equation = "CH4 + H2O = CO + 3 H2"
+law = "lhhw"
+k = { A = "4.225e15 kmol*bar^0.5/(kg*h)", Ea = "240.1 kJ/mol" }
+orders = { CH4 = 1, H2O = 1, H2 = -2.5 }
+K = "gibbs"
+driving = "difference"
+site = "Ni"
+site_power = 2
+
+[reaction.shift]
+equation = "CO + H2O = CO2 + H2"
+law = "lhhw"
+k = { A = "1.955e6 kmol/(kg*h*bar)", Ea = "67.13 kJ/mol" }
+orders = { CO = 1, H2O = 1, H2 = -1 }
+K = "gibbs"
+driving = "difference"
+site = "Ni"
+site_power = 2
+
+[reaction.overall]
+equation = "CH4 + 2 H2O = CO2 + 4 H2"
+law = "lhhw"
+k = { A = "1.020e15 kmol*bar^0.5/(kg*h)", Ea = "243.9 kJ/mol" }
+orders = { CH4 = 1, H2O = 2, H2 = -3.5 }
+K = "gibbs"
+driving = "difference"
+site = "Ni"
+site_power = 2
+
+[diagram.unit.reformer]
+at = [18, 2]
+
+[diagram.stream.feed]
+at = [8, 4]
+
+[diagram.stream.product]
+at = [38, 4]

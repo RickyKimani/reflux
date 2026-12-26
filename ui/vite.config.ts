@@ -12,6 +12,8 @@ export default defineConfig({
     port: 1420,
     strictPort: true,
     host: '127.0.0.1',
+    // The examples that ship and the logo are the repository's, beside ui/.
+    fs: { allow: ['.', '../examples', '../brand'] },
     watch: { ignored: ['**/src-tauri/**', '**/e2e/out/**', '**/dist/**', '**/reports/**', '**/.stryker-tmp/**'] },
   },
   preview: { port: 1421, strictPort: true, host: '127.0.0.1' },

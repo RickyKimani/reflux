@@ -5152,6 +5152,37 @@ the outlet; to nothing, an outlet becomes a product.
   foot, runs a cell below the lower of the two, and comes up to each that's
   read; a stream between two units is reached at the middle of the longest
   piece of its line.
+- **A flowsheet drawn small** (M15's step 9, `lib/sketch.ts`, `Sketch.svelte`),
+  on the start page and among the examples. It's the diagram's own drawing: the
+  blocks where the file has them (or where the automatic layout puts them), the
+  router's lines, and unit names where `namesOf` puts them. It's fitted whole
+  into its cell, never larger than its own size. Lines keep their width
+  whatever the scale, and an arrowhead is drawn 6/s px long, s = min(300/w,
+  150/h, 1) being about the scale it's shown at, so heads look alike on every
+  drawing. Names are shown on a drawing of at most 380 × 160 px, its margins
+  left out of the height, in a cell wider than 372 px, where they're 9 px or
+  more. More than 150 units aren't drawn. They're drawn after the window's first
+  paint (`whenDrawn`), which they'd hold back. A stream's colour is by its flow F and
+  vapour fraction β: none where F isn't above 0, liquid at β ≤ 0, vapour at
+  β ≥ 1, else both. As many go across as fit at 320 px each, one to four.
+- **A recent file's last result** (`lib/recent.ts`) is its phases, how the
+  solve went and a fingerprint of its text (cyrb53: its length and 53 bits). It's
+  kept once the text solved is the text saved, whichever comes last, and shown
+  only while the file's text has that fingerprint. The start page reads a file
+  through the service, opened there and closed again, and reads it a second time
+  only if its time on the disk has changed.
+- **The examples** (M15's step 8). Their list, drawings and phases are in
+  `ui/src/lib/examples.json`, which `service/examples_test.v` writes from a
+  solve of each and holds to it, so showing them solves nothing. Their texts are
+  part of the application's own files, each fetched as it's opened.
+- **Themes** (M15's step 10). `themeDrawn` gives the one drawn: the one chosen, or
+  Light or Dark by the system's setting, or, under the system's own forced
+  colours, the high contrast theme of the same ground. Two colours' contrast
+  is WCAG's, (L₁ + 0.05)/(L₂ + 0.05), L the relative luminance of the
+  lighter and the darker. How far apart two phases look is 100 times their
+  distance in OKLab, taken for the usual eye and with Machado, Oliveira and
+  Fernandes' (2009) matrices for protanopia, deuteranopia and tritanopia at
+  full strength.
 - **Where it opens** (`lib/place.ts`): 8 px off its block, right, left,
   below or above, of the sides with room for it whole the one where it's
   over the fewest other blocks, ties in that order; with room on none, the

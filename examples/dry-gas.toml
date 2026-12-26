@@ -1,0 +1,48 @@
+# Keep a gas pipe dry
+#
+# Natural gas can turn partly to liquid in a cold pipeline, and the liquid
+# blocks it. So the gas is chilled first, the liquid is taken out in a drum,
+# and what is left stays a gas on its way.
+#
+# Look at the liquid that drops out: mostly pentane, though there was hardly
+# any in the feed.
+#
+# Then choose New plot… in the Plots tab, and draw the phase envelope of the
+# stream called gas, and of the one called dry. Inside its line a stream is
+# part liquid.
+
+format = 9
+
+[components]
+names = ["methane", "ethane", "n-pentane"]
+
+# LKP is the Lee–Kesler–Plöcker equation, a careful one for natural gases.
+[model]
+equation = "LKP"
+
+[feed.gas]
+T = "10 degC"
+P = "100 bar"
+flow = "1000 kmol/h"
+mole_fractions = { methane = 0.94085, ethane = 0.04468, n-pentane = 0.01447 }
+
+# Chilled to −20 degC, at half the pressure.
+[unit.drum1]
+type = "flash_drum"
+in = "gas"
+vapour = "dry"
+liquid = "drips"
+T = "-20 degC"
+P = "50 bar"
+
+[diagram.unit.drum1]
+at = [18, 6]
+
+[diagram.stream.dry]
+at = [32, 3]
+
+[diagram.stream.drips]
+at = [32, 19]
+
+[diagram.stream.gas]
+at = [8, 11]

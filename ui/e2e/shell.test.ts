@@ -120,6 +120,31 @@ it(
   },
 );
 
+// The title bar is the system's to draw, so only a real window has one to
+// ask, and only its capabilities say whether the page may set it. Then the
+// system's own look must be back: a window told light or dark tells its page
+// the same, and "Same as the system" would go by that.
+it("gives the title bar the theme's ground, and the system's own back (M15)", { skip, timeout: 60_000 }, async () => {
+  const bar = () => d.evaluate<string>(`window.__TAURI_INTERNALS__.invoke('plugin:window|theme', { label: 'main' })`);
+  const drawn = () => d.evaluate<string>('document.documentElement.dataset.theme');
+  const choose = (theme: string) => d.evaluate(`window.__reflux.setTheme(${JSON.stringify(theme)})`);
+  await choose('system');
+  await until('the system', async () => (await bar()) === (await drawn()));
+  const own = await bar();
+  for (const [theme, ground] of [
+    ['gruvbox-dark', 'dark'],
+    ['contrast-light', 'light'],
+    ['catppuccin-mocha', 'dark'],
+    ['light', 'light'],
+  ] as const) {
+    await choose(theme);
+    await until(`${theme}'s title bar`, async () => (await bar()) === ground, 5_000);
+    assert.equal(await drawn(), theme);
+    await choose('system');
+    await until(`the system's own after ${theme}`, async () => (await bar()) === own && (await drawn()) === own, 5_000);
+  }
+});
+
 it(
   'saves a file by another taking its name, whole, and refuses a read-only one',
   { skip, timeout: 60_000 },

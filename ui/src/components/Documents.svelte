@@ -16,6 +16,7 @@
   import WaterDoc from './WaterDoc.svelte';
   import PlotDoc from './PlotDoc.svelte';
   import SymbolsDoc from './SymbolsDoc.svelte';
+  import ExamplesDoc from './ExamplesDoc.svelte';
   import { plotRef, plotTitle } from '../lib/plots';
   import { runTitle } from '../lib/runs';
   let { app }: { app: App } = $props();
@@ -41,6 +42,7 @@
     diagram: 'Diagram',
     water: 'Steam table',
     symbols: 'Unit symbols',
+    examples: 'Examples',
   };
   const title = (t: Tab) => {
     const name = t.uri ? (app.doc(t.uri)?.name ?? t.uri) : '';
@@ -186,6 +188,7 @@
         {:else if t?.kind === 'units'}<UnitsDoc {app} />
         {:else if t?.kind === 'water'}<WaterDoc {app} />
         {:else if t?.kind === 'symbols'}<SymbolsDoc />
+        {:else if t?.kind === 'examples'}<ExamplesDoc {app} />
         {:else if (t?.kind === 'study' || t?.kind === 'optimize' || t?.kind === 'fit') && t.uri && t.name !== undefined}
           <!-- A study's or an optimisation's stays as it's renamed there: what's typed in it is by the edit. -->
           {#key t.kind === 'fit' ? keyOf(t) : app.plansOf(t.uri).of(t.kind, t.name)}

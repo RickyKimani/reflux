@@ -128,6 +128,12 @@ async function opened(page: Page, path: string, view: 'text' | 'diagram' = 'text
 const diagram = (page: Page) => page.getByRole('listbox', { name: /: the diagram$/ }).first();
 const noErrors = (page: Page) => assert.deepEqual((page as unknown as { errors: string[] }).errors, []);
 const press = (page: Page, key: string) => page.keyboard.press(key);
+/** Every flowsheet on the start page or among the examples drawn: they come just after the page itself. */
+const allDrawn = (page: Page) =>
+  page.waitForFunction(() => {
+    const papers = [...document.querySelectorAll('.drawings .paper:not(.why)')];
+    return papers.length > 0 && papers.every((p) => p.querySelector('svg.drawing'));
+  });
 /** The right pane: the last solve's results of what's chosen, or a basis editor's details. */
 const pane = (page: Page) => page.locator('aside.inspector');
 const row = (page: Page, id: string) => page.locator(`[role=treeitem][data-id="${id}"]`);
@@ -140,7 +146,7 @@ const section = async (page: Page, name: 'components' | 'models' | 'reactions' |
  * A theme chosen where it's set, Settings (Ctrl+,), then the tab that was in
  * front shown again (the owner's notes of 2026-12-23: not the status bar's).
  */
-async function chooseTheme(page: Page, theme: 'light' | 'dark') {
+async function chooseTheme(page: Page, theme: string) {
   const front = page.locator('.strip [role=tab][aria-selected=true]').first();
   const name = (await front.innerText()).trim();
   await press(page, 'Control+,');
@@ -595,6 +601,7 @@ describe('files', () => {
     const file = join(work, 'flowsheet.toml');
     copyFileSync(reference, file);
     const page = await open(undefined, '');
+    await allDrawn(page);
     await shot(page, 'start_page');
     await page.evaluate((f) => ((window as unknown as { __refluxDialogs: string[] }).__refluxDialogs = [f]), file);
     await press(page, 'Control+O');
@@ -615,14 +622,14 @@ describe('files', () => {
     await page.waitForFunction(() => document.title === 'flowsheet.toml — reflux');
     assert.equal(s.settings.recent[0]?.toLowerCase(), file.toLowerCase());
 
-    // The start page: the flowsheet's panes aside, the file summarised.
+    // The start page: the flowsheet's panes aside, the file drawn and summarised.
     await page.getByRole('button', { name: 'File' }).click();
     await page.getByRole('menuitem', { name: /^Start page/ }).click();
-    const recent = page.getByRole('table', { name: 'Recent flowsheets' }).locator('tbody tr').first();
+    const recent = page.locator('.drawings .cell').first();
     await recent.getByText('Peng–Robinson').waitFor();
     assert.match(
       (await recent.innerText()).replace(/\s+/g, ' ').trim(),
-      /^flowsheet\.toml .+ today, \d\d:\d\d Peng–Robinson 5 1 7$/,
+      /^flowsheet\.toml today, \d\d:\d\d Peng–Robinson, 5 components, 7 units ….+$/,
     );
     assert.equal(await page.getByRole('tree').count(), 0, 'no tree');
     assert.equal(await page.getByRole('button', { name: /^Solve/ }).count(), 0, 'no Solve');
@@ -4164,6 +4171,40 @@ describe('plots', () => {
     await bin.context().close();
   });
 
+  it("exports a plot in Light whatever the theme shown, unless the theme's is asked for (M15's D13)", async () => {
+    const page = await open(join(repo, 'testdata', 'flowsheets', 'lkp_gas.toml'));
+    await addPlot(page, 'Phase envelope', 'gas');
+    await page
+      .locator('.plotdoc [role=status]')
+      .filter({ hasText: /critical point/ })
+      .waitFor({ timeout: 60_000 });
+    await chooseTheme(page, 'dark');
+    await page.getByRole('tab', { name: /^Phase envelope/ }).click();
+    const ground = (svg: string) => /<rect width="100%" height="100%" fill="([^"]+)"/.exec(svg)?.[1];
+    // SVG's own black, on what has no colour of ours, aside.
+    const inks = (svg: string) =>
+      new Set([...svg.matchAll(/(?:fill|stroke):(rgb\((?!0, 0, 0)[^)]*\))/g)].map((m) => m[1]));
+    const light = (await exported(page, 'SVG', 'light.svg')).toString('utf8');
+    assert.equal(ground(light), '#ffffff');
+    assert.ok(inks(light).has('rgb(22, 24, 27)'), `Light's text: ${[...inks(light)].join(' ')}`);
+    assert.ok(!light.includes('data-theme'), 'the theme it wore stays behind');
+    const corner = PNG.sync.read(await exported(page, 'PNG', 'light.png')).data;
+    assert.deepEqual([corner[0], corner[1], corner[2]], [255, 255, 255]);
+    // What's on the screen stays dark throughout.
+    const shown = page.locator('.plotdoc figure svg[role=img]');
+    assert.equal(await shown.getAttribute('data-theme'), null);
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
+
+    await press(page, 'Control+,');
+    await page.getByLabel('Export plots in').selectOption({ label: 'The theme shown' });
+    await page.getByRole('tab', { name: /^Phase envelope/ }).click();
+    const dark = (await exported(page, 'SVG', 'dark.svg')).toString('utf8');
+    assert.equal(ground(dark), '#1b1d21');
+    assert.ok(![...inks(dark)].some((c) => inks(light).has(c)), 'none of its colours are Light’s');
+    noErrors(page);
+    await page.context().close();
+  });
+
   it('plots a PFR’s and a column’s profiles from the solve: the preview, the inspector’s link, the document', async () => {
     const path = join(repo, 'testdata', 'flowsheets', 'reformer.toml');
     const page = await open(path);
@@ -4285,6 +4326,549 @@ describe('plots', () => {
 // request, the same fields, so the service answers it as parity_test.v holds;
 // an edit is the table's operations, the same fields, applied by the service
 // as the table's are.
+describe('the start page (M15)', () => {
+  const flowsheets = join(repo, 'testdata', 'flowsheets');
+  const shipped = join(repo, 'examples');
+  const index = JSON.parse(readFileSync(join(shipped, 'index.json'), 'utf8')) as {
+    file: string;
+    title: string;
+    level: string;
+    about: string;
+  }[];
+  const cells = (page: Page) => page.locator('.drawings .cell');
+  const cellOf = (page: Page, title: string) => cells(page).filter({ has: page.getByText(title, { exact: true }) });
+  const words = async (l: ReturnType<Page['locator']>) => (await l.innerText()).replace(/\s+/g, ' ').trim();
+  /** A document once its own solve is done: the last solve said may be another's. */
+  async function solvedNow(page: Page, name: string) {
+    await page.waitForFunction(
+      (n) => {
+        const a = (
+          window as unknown as {
+            __reflux: { busy: boolean; docs: { name: string; solve: { status: string } | null }[] };
+          }
+        ).__reflux;
+        return !a.busy && a.docs.find((d) => d.name === n)?.solve?.status === 'solved';
+      },
+      name,
+      { timeout: 60_000 },
+    );
+    const d = (await state(page)).docs.find((x) => x.name === name);
+    assert.ok(d, `${name} is open`);
+    return d;
+  }
+  const recentPage = async (page: Page) => {
+    await page.getByRole('button', { name: 'File' }).click();
+    await page.getByRole('menuitem', { name: /^Start page/ }).click();
+  };
+
+  it('offers the examples the first time, each opened as a copy (criteria 5 and 7)', async () => {
+    const page = await open(undefined, '');
+    await page.getByRole('heading', { name: 'Start from an example' }).waitFor();
+    assert.equal(await cells(page).count(), 6, 'two whole rows of three');
+    await allDrawn(page);
+    // The page is painted before its drawings are begun, so they can't hold the window back.
+    await page.addInitScript(() => {
+      new MutationObserver((_, o) => {
+        if (!document.querySelector('.drawings svg.drawing')) return;
+        o.disconnect();
+        const painted = performance.getEntriesByName('first-contentful-paint').length > 0;
+        document.documentElement.dataset.drawn = painted ? 'after the page' : 'before the page';
+      }).observe(document, { childList: true, subtree: true });
+    });
+    await page.reload();
+    await allDrawn(page);
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.drawn), 'after the page');
+    // The logo for the ground it's on, by its colours: Vite writes the file into the page.
+    const inks = (svg: string) => [...new Set(svg.match(/#[0-9a-f]{6}\b/gi))].sort();
+    const logo = async () => inks(decodeURIComponent((await page.locator('img.logo').getAttribute('src')) ?? ''));
+    const inksOn = (ground: string) =>
+      inks(readFileSync(join(repo, 'brand', 'logo', 'svg', `reflux-horizontal-on-${ground}.svg`), 'utf8'));
+    assert.deepEqual(await logo(), inksOn('light'));
+    await chooseTheme(page, 'dark');
+    assert.deepEqual(await logo(), inksOn('dark'));
+    assert.notDeepEqual(inksOn('dark'), inksOn('light'));
+    await chooseTheme(page, 'light');
+    assert.equal(
+      await words(cells(page).first()),
+      'drum1 feed1 gas liquid ' +
+        'Your first flash drum Beginner Let the pressure off a liquid, and part of it boils away.',
+    );
+    // The phases it was solved in: the feed and the liquid, and the gas.
+    const strokes = await cells(page)
+      .first()
+      .locator('path.stream')
+      .evaluateAll((p) => p.map((x) => x.getAttribute('class')?.match(/vapour|liquid|both|none|unknown/)?.[0]).sort());
+    assert.deepEqual(strokes, ['liquid', 'liquid', 'vapour']);
+
+    const original = readFileSync(join(shipped, 'first-flash.toml'), 'utf8');
+    await cellOf(page, 'Your first flash drum').click();
+    let d = await solvedNow(page, 'first-flash.toml');
+    assert.deepEqual(
+      [d.path, d.text === original, d.saved === original],
+      [null, true, true],
+      'a copy, nothing unsaved',
+    );
+    assert.deepEqual((await state(page)).settings.recent, [], 'not a file yet');
+    await diagram(page).waitFor();
+
+    // Changed and saved: a new file, by the dialog; what ships is as it was.
+    await press(page, 'Control+E');
+    await clickText(page);
+    await press(page, 'Control+End');
+    await page.keyboard.type('# mine\n');
+    const mine = join(work, 'mine.toml');
+    await page.evaluate((f) => ((window as unknown as { __refluxDialogs: string[] }).__refluxDialogs = [f]), mine);
+    await press(page, 'Control+S');
+    await until(page, 'the copy saved', (s) => s.docs[0]?.path !== null && s.docs[0]?.text === s.docs[0]?.saved);
+    assert.match(readFileSync(mine, 'utf8'), /# mine\n$/);
+    assert.equal(readFileSync(join(shipped, 'first-flash.toml'), 'utf8'), original);
+    assert.equal((await state(page)).settings.recent.length, 1);
+
+    // The same one twice: two copies by two names, each closed with no question.
+    for (const name of ['fridge.toml', 'fridge-2.toml']) {
+      await page.getByRole('button', { name: 'Help' }).click();
+      await page.getByRole('menuitem', { name: /^Examples/ }).click();
+      await cellOf(page, 'Building a whole fridge').click();
+      d = await solvedNow(page, name);
+      assert.equal(d.path, null);
+    }
+    for (const left of [2, 1]) {
+      await press(page, 'Control+W');
+      await until(page, 'it closed, not asked about', (s) => s.docs.length === left);
+    }
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('opens every example from its page, by level, and each solves (criterion 7)', async () => {
+    const page = await open(undefined, '');
+    await page.getByRole('button', { name: 'All examples…' }).click();
+    await page.getByRole('heading', { name: 'Examples', exact: true }).waitFor();
+    assert.deepEqual(await page.locator('h2').allInnerTexts(), ['Beginner', 'Intermediate', 'Advanced', 'Expert']);
+    assert.equal(await cells(page).count(), index.length);
+    await allDrawn(page);
+    await shot(page, 'examples');
+    for (const e of index) {
+      await page.getByRole('tab', { name: /^Examples/ }).click();
+      const cell = cellOf(page, e.title);
+      assert.ok((await words(cell)).endsWith(`${e.title} ${e.about}`), e.file);
+      const drawn = await cell.locator('svg.drawing > g').count();
+      await cell.click();
+      const d = await solvedNow(page, e.file);
+      assert.equal(d.text, readFileSync(join(shipped, e.file), 'utf8'), e.file);
+      await page
+        .locator('.canvas [role=option]')
+        .nth(drawn - 1)
+        .waitFor();
+      assert.equal(
+        await page.locator('.canvas [role=option]').count(),
+        drawn,
+        `${e.file}: as many blocks as its drawing`,
+      );
+      await press(page, 'Control+W');
+      await until(page, `${e.file} closed`, (s) => s.docs.length === 0);
+    }
+    // Six opened at once: each waits for the solve before it, and none is forgotten.
+    await page.getByRole('tab', { name: /^Examples/ }).click();
+    await page.evaluate(() => {
+      const all = document.querySelectorAll<HTMLElement>('.drawings .cell');
+      for (const c of [...all].slice(0, 6)) c.click();
+    });
+    await page.waitForFunction(() => {
+      type A = { docs: { solve: { status: string } | null }[] };
+      const { docs } = (window as unknown as { __reflux: A }).__reflux;
+      return docs.length === 6 && docs.every((d) => d.solve?.status === 'solved');
+    });
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('draws the recent flowsheets with their phases and last results, and finds one that has gone (criterion 5)', async () => {
+    const folder = join(work, 'start');
+    rmSync(folder, { recursive: true, force: true });
+    mkdirSync(folder, { recursive: true });
+    const names = [
+      'reformer.toml',
+      'reference.toml',
+      'depropanizer.toml',
+      'methanol.toml',
+      'two_columns.toml',
+      'cat1.toml',
+    ];
+    for (const n of names) copyFileSync(join(flowsheets, n), join(folder, n));
+    copyFileSync(join(repo, 'testdata', 'kinetics', 'xu_froment.toml'), join(folder, 'rates.toml'));
+    writeFileSync(join(folder, 'broken.toml'), 'format = 9\n[components\n');
+    const all = [...names, 'rates.toml', 'broken.toml'];
+    const page = await open(undefined, '');
+    for (const n of all.toReversed()) {
+      await page.evaluate(
+        (f) => ((window as unknown as { __refluxDialogs: string[] }).__refluxDialogs = [f]),
+        join(folder, n),
+      );
+      await press(page, 'Control+O');
+      await until(page, n, (s) => s.docs.some((d) => d.name === n));
+      if (n === 'rates.toml' || n === 'broken.toml') continue;
+      await press(page, 'F5');
+      await solvedNow(page, n);
+    }
+    // Opened long ago, by the settings, so the dates are the same every day.
+    await page.evaluate(
+      (then) => {
+        const s = JSON.parse(localStorage['reflux.settings']) as { opened: Record<string, number> };
+        for (const p of Object.keys(s.opened)) s.opened[p] = then;
+        localStorage['reflux.settings'] = JSON.stringify(s);
+      },
+      new Date(2026, 0, 5, 12).getTime(),
+    );
+    /** The page once each file has been looked at, its long folders the same on every computer. */
+    const looked = async () => {
+      await page.waitForFunction(() => !/Reading…/.test(document.body.innerText));
+      await page.locator('td.folder').evaluateAll((all) => all.forEach((x) => (x.textContent = 'C:\\flowsheets')));
+    };
+    await page.goto(url);
+    await until(page, 'the service', (s) => s.serviceState === 'ready');
+    await looked();
+    await allDrawn(page);
+    assert.deepEqual(await page.getByRole('heading').allInnerTexts(), ['Recent', 'Examples']);
+    assert.match(
+      await words(cellOf(page, 'reference.toml')),
+      /^reference\.toml 2026-01-05 Peng–Robinson, 5 components, 7 units …[\\/]work[\\/]start$/,
+    );
+    assert.equal(await cellOf(page, 'reference.toml').getByRole('img', { name: 'Solved', exact: true }).count(), 1);
+    // Its streams as the report has them, by name.
+    const kinds = await cellOf(page, 'reference.toml')
+      .locator('path.stream:not(.over)')
+      .evaluateAll((p) => p.map((x) => x.getAttribute('class')?.match(/vapour|liquid|both|none|unknown/)?.[0]));
+    const tally = (k: string) => kinds.filter((x) => x === k).length;
+    assert.deepEqual([tally('vapour'), tally('liquid'), tally('both'), kinds.length], [2, 5, 4, 11]);
+    // Both phases: the liquid's colour in dashes over the vapour's.
+    const lines = (q: string) =>
+      cellOf(page, 'reference.toml')
+        .locator(q)
+        .evaluateAll((all) =>
+          all.map((x) => [x.getAttribute('d'), getComputedStyle(x).stroke, getComputedStyle(x).strokeDasharray]),
+        );
+    const [both, over] = [await lines('path.stream.both'), await lines('path.stream.over')];
+    const colour = async (q: string) => (await lines(q))[0]?.[1];
+    assert.deepEqual(
+      both,
+      both.map(([d]) => [d, both[0]?.[1], 'none']),
+    );
+    assert.equal(both[0]?.[1], await colour('path.stream.vapour'));
+    const liquid = await colour('path.stream.liquid');
+    assert.deepEqual(
+      over,
+      both.map(([d]) => [d, liquid, '5px, 5px']),
+    );
+    const older = page.getByRole('table', { name: 'Older files' }).locator('tbody tr');
+    assert.deepEqual(
+      (await older.allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim().replace('C:\\flowsheets ', '')),
+      [
+        'methanol.toml 2026-01-05 Peng–Robinson 3 1',
+        'two_columns.toml 2026-01-05 Peng–Robinson 5 3',
+        'cat1.toml 2026-01-05 Peng–Robinson 6 9',
+        'rates.toml 2026-01-05 No model 5 0',
+        "broken.toml 2026-01-05 It doesn't read as a flowsheet.",
+      ],
+    );
+    assert.deepEqual(
+      await older.locator('td:first-child svg').evaluateAll((all) => all.map((x) => x.getAttribute('aria-label'))),
+      ['Warning', 'Solved', 'Solved', 'Not solved', 'Not solved'],
+    );
+    await shot(page, 'start_recent');
+
+    // Changed outside since it was solved: drawn, in plain ink, not solved.
+    const reformer = join(folder, 'reformer.toml');
+    writeFileSync(reformer, `${readFileSync(reformer, 'utf8')}# changed outside\n`);
+    // Two gone while the window was elsewhere: seen when it comes back.
+    const moved = join(work, 'moved.toml');
+    copyFileSync(join(folder, 'reference.toml'), moved);
+    rmSync(join(folder, 'reference.toml'));
+    rmSync(join(folder, 'two_columns.toml'));
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await cellOf(page, 'reference.toml').getByText("This file isn't there any more.").waitFor();
+    await older.filter({ hasText: "It isn't there any more." }).waitFor();
+    await cellOf(page, 'reformer.toml').getByRole('img', { name: 'Not solved', exact: true }).waitFor();
+    assert.equal(await cellOf(page, 'reformer.toml').locator('path.stream.unknown').count(), 2);
+    await looked();
+    await shot(page, 'start_gone');
+    // Narrow, as in a split: the table with its gone files inside the page too.
+    await page.setViewportSize({ width: 600, height: 900 });
+    await page.locator('.start.narrow').waitFor();
+    const right = await page.locator('.start.narrow table').evaluate((t) => t.getBoundingClientRect().right);
+    assert.ok(right <= 600 - 16, `the older files end at ${right}`);
+    assert.equal(await page.locator('.folder:visible').count(), 0, 'their folders on hover alone');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.locator('.start:not(.narrow)').waitFor();
+
+    // Taken off the list, from the table; found again, in its place with its result.
+    await older.filter({ hasText: 'two_columns.toml' }).getByRole('button', { name: 'Remove from list' }).click();
+    const fewer = await until(page, 'one fewer', (s) => s.settings.recent.length === 7);
+    assert.ok(!fewer.settings.recent.some((p) => /two_columns\.toml$/.test(p)), 'that one');
+    await page.evaluate((f) => ((window as unknown as { __refluxDialogs: string[] }).__refluxDialogs = [f]), moved);
+    await cellOf(page, 'reference.toml').getByRole('button', { name: 'Find it…' }).click();
+    const s = await until(page, 'it open where it is now', (x) => x.docs.some((d) => d.name === 'moved.toml'));
+    assert.ok(!s.settings.recent.some((p) => /reference\.toml$/.test(p)), 'the old place forgotten');
+    await opened(page, moved, 'diagram');
+    await recentPage(page);
+    await cellOf(page, 'moved.toml').getByRole('img', { name: 'Solved', exact: true }).waitFor();
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it("keeps the last result of the file's own text, solved and then saved or saved and then solved", async () => {
+    const file = join(work, 'kept.toml');
+    copyFileSync(reference, file);
+    const page = await open(file, '', 'diagram');
+    type Kept = { text: string; state: string; phases: Record<string, string> };
+    const kept = () =>
+      page.evaluate(() => {
+        const s = JSON.parse(localStorage['reflux.settings']) as { results: Record<string, Kept> };
+        return Object.values(s.results)[0];
+      });
+    await press(page, 'F5');
+    await solvedNow(page, 'kept.toml');
+    const first = await kept();
+    assert.equal(first?.state, 'solved');
+    assert.equal(Object.keys(first.phases).length, 11, 'every stream');
+    // So hot that no liquid's left and the solve fails, and not saved: the file's own result stays.
+    const at = await page.getByRole('option', { name: 'unit cooler', exact: true }).locator('.hit').boundingBox();
+    assert.ok(at);
+    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+    const f = page.getByRole('dialog', { name: "cooler's settings", exact: true });
+    await f.getByRole('textbox', { name: 'Outlet temperature' }).fill('330');
+    await press(page, 'F5');
+    await page.waitForFunction(() => {
+      type A = {
+        busy: boolean;
+        solved: { version: number; status: string } | null;
+        docs: { version: number; text: string }[];
+      };
+      const a = (window as unknown as { __reflux: A }).__reflux;
+      const d = a.docs[0];
+      return !a.busy && /outlet_T = "330 K"/.test(d?.text ?? '') && a.solved?.version === d?.version;
+    });
+    assert.deepEqual(await kept(), first);
+    // Saved: the result is that text's now.
+    await press(page, 'Control+S');
+    await until(page, 'the save', (s) => s.docs[0]?.saved === s.docs[0]?.text);
+    const second = await kept();
+    assert.notEqual(second?.text, first?.text);
+    assert.equal(second?.state, 'failed');
+    await recentPage(page);
+    await cellOf(page, 'kept.toml').getByRole('img', { name: 'Failed', exact: true }).waitFor();
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('is worked by the keyboard, each control ringed, and fits a narrow window', async () => {
+    const page = await open(undefined, '');
+    await allDrawn(page);
+    await page.locator('.start').evaluate((s) => {
+      s.setAttribute('tabindex', '-1');
+      (s as HTMLElement).focus();
+    });
+    const reached: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      await press(page, 'Tab');
+      const at = await page.evaluate(() => {
+        const a = document.activeElement as HTMLElement;
+        const o = getComputedStyle(a);
+        return {
+          in: !!a.closest('.start'),
+          text: a.innerText.replace(/\s+/g, ' ').trim(),
+          ring: `${o.outlineStyle} ${o.outlineWidth}`,
+        };
+      });
+      if (!at.in) break;
+      assert.equal(at.ring, 'solid 2px', at.text);
+      reached.push(at.text);
+    }
+    assert.deepEqual(reached.slice(0, 5), [
+      'New flowsheet Ctrl+N',
+      'Open… Ctrl+O',
+      'Steam table',
+      'Unit symbols',
+      'Keyboard shortcuts',
+    ]);
+    assert.equal(reached.length, 12, 'six drawings and All examples… after them');
+    assert.equal(reached.at(-1), 'All examples…');
+    await cellOf(page, 'Cooling hot water with cold water').focus();
+    await press(page, 'Enter');
+    await solvedNow(page, 'heat-exchanger.toml');
+    await press(page, 'Control+W');
+
+    // Narrow, as in a split: the rail above, one drawing across, nothing past the edge.
+    await page.setViewportSize({ width: 600, height: 900 });
+    await page.locator('.start.narrow').waitFor();
+    const [rail, first, wide] = await page.evaluate(() => {
+      const box = (q: string) => (document.querySelector(q) as HTMLElement).getBoundingClientRect();
+      return [
+        box('.rail').bottom,
+        box('.drawings .cell'),
+        (document.querySelector('.start') as HTMLElement).scrollWidth,
+      ];
+    });
+    assert.ok(rail <= first.top, 'the rail is above the drawings');
+    assert.ok(
+      first.width > 500 && first.right <= 600 && wide <= 600,
+      `one across, inside: ${JSON.stringify(first)}, ${wide}`,
+    );
+    noErrors(page);
+    await page.context().close();
+  });
+});
+
+describe('the start page with its scroll bar (M15)', () => {
+  it('settles at sizes where four across is taller than three', async () => {
+    // A browser of its own: the tests' has its scroll bars hidden. At these
+    // widths four drawings fit without one and three with it (the second with the
+    // bar's room kept, the first without), and a line that wraps in the narrower
+    // cells is what calls for it.
+    const own = await chromium.launch({
+      channel: process.platform === 'win32' ? 'msedge' : 'chrome',
+      ignoreDefaultArgs: ['--hide-scrollbars'],
+    });
+    try {
+      const page = await (await own.newContext({ viewport: { width: 1562, height: 600 } })).newPage();
+      await page.goto(url);
+      await page.locator('.start .cell').first().waitFor();
+      const sizes = [1550, 1562].flatMap((width) =>
+        Array.from({ length: 13 }, (_, k) => ({ width, height: 600 + 10 * k })),
+      );
+      for (const size of sizes) {
+        await page.setViewportSize(size);
+        const changes = await page.evaluate(
+          () =>
+            new Promise<number>((ok) => {
+              const across = () =>
+                (document.querySelector('.start .drawings') as HTMLElement).style.gridTemplateColumns;
+              let [changed, last, frames] = [0, across(), 0];
+              const look = () => {
+                if (across() !== last) changed++;
+                last = across();
+                if (++frames < 12) requestAnimationFrame(look);
+                else ok(changed);
+              };
+              requestAnimationFrame(look);
+            }),
+        );
+        assert.ok(changes <= 1, `at ${size.width} × ${size.height}: ${changes} changes in 12 frames`);
+      }
+    } finally {
+      await own.close();
+    }
+  });
+});
+
+describe('the themes (M15)', () => {
+  const added = ['contrast-light', 'contrast-dark', 'catppuccin-mocha', 'gruvbox-dark'];
+  type Drawn = { __refluxWindowTheme?: string | null };
+  const drawn = (page: Page) =>
+    page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      bar: (window as unknown as Drawn).__refluxWindowTheme,
+      ground: getComputedStyle(document.body).backgroundColor,
+    }));
+
+  it('are each drawn in the main window and the diagram (criterion 6)', async () => {
+    const page = await open(reference);
+    await press(page, 'F5');
+    await until(page, 'the solve', (s) => s.solved?.status === 'solved');
+    await press(page, 'Control+,');
+    assert.deepEqual(await page.getByLabel('Theme', { exact: true }).locator('option').allInnerTexts(), [
+      'Same as the system',
+      'Light',
+      'Dark',
+      'High contrast light',
+      'High contrast dark',
+      'Catppuccin Mocha',
+      'Gruvbox Dark',
+    ]);
+    await page.getByRole('tab', { name: /^reference\.toml/ }).click();
+    for (const t of added) {
+      await chooseTheme(page, t);
+      const d = await drawn(page);
+      assert.deepEqual([d.theme, d.bar], [t, t === 'contrast-light' ? 'light' : 'dark'], 'its title bar on its ground');
+      await coloured(page);
+      await hold(page, `main_window_${t}`);
+      await press(page, 'Control+E');
+      await page.locator('.canvas [role=option]').first().waitFor();
+      await hold(page, `diagram_${t}`);
+      await press(page, 'Control+E');
+    }
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it("follows the system's as it changes, the title bar the system's own", async () => {
+    const page = await open(reference);
+    const editorDark = () => page.locator('.monaco-editor.vs-dark').count();
+    await page.emulateMedia({ colorScheme: 'dark' });
+    assert.equal((await drawn(page)).theme, 'light', 'Light stays Light');
+    await chooseTheme(page, 'system');
+    assert.deepEqual(await drawn(page), { theme: 'dark', bar: null, ground: 'rgb(36, 39, 44)' });
+    await page.locator('.monaco-editor.vs-dark').first().waitFor();
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
+    assert.equal(await editorDark(), 0);
+    // Kept, and right from the first paint after it starts again.
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.reload();
+    await until(page, 'the service', (s) => s.serviceState === 'ready');
+    assert.equal((await drawn(page)).theme, 'dark');
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it("goes with a contrast theme of the system's: what's chosen still shows", async () => {
+    const page = await open(reference, '', 'diagram');
+    await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' });
+    await page.waitForFunction(() => document.documentElement.dataset.theme === 'contrast-dark');
+    await row(page, 'unit.cooler').click();
+    const grounds = await page.evaluate(() => {
+      const p = document.createElement('span');
+      p.style.cssText = 'forced-color-adjust:none;background:Highlight;color:HighlightText';
+      document.body.append(p);
+      const want = [getComputedStyle(p).backgroundColor, getComputedStyle(p).color];
+      p.remove();
+      const of = (q: string) => {
+        const e = document.querySelector(q) as HTMLElement;
+        return [getComputedStyle(e).backgroundColor, getComputedStyle(e).color];
+      };
+      return {
+        want,
+        chosen: [
+          '[data-id="unit.cooler"]',
+          '[data-id="unit.cooler"] .text',
+          '.strip [aria-selected=true]',
+          '[aria-pressed=true]',
+        ].map(of),
+        other: of('[data-id="unit.drum"]'),
+      };
+    });
+    assert.deepEqual(
+      [grounds.chosen[0], grounds.chosen[2], grounds.chosen[3]],
+      [grounds.want, grounds.want, grounds.want],
+    );
+    assert.equal(grounds.chosen[1]?.[1], grounds.want[1], 'and the words on it');
+    assert.notDeepEqual(grounds.other, grounds.want);
+    // A button pressed that has nothing else to say so.
+    await section(page, 'units');
+    const pressed = await page
+      .getByRole('button', { name: 'SI', exact: true, pressed: true })
+      .evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color]);
+    assert.deepEqual(pressed, grounds.want);
+    // Turned off and on again by the system with the window open.
+    await page.emulateMedia({ forcedColors: 'none' });
+    await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.waitForFunction(() => document.documentElement.dataset.theme === 'contrast-dark');
+    noErrors(page);
+    await page.context().close();
+  });
+});
+
 describe('the parity table through the application (D19)', () => {
   type Sent = { method?: string; params?: Record<string, unknown> };
   type Op = Record<string, unknown> & { op: string };

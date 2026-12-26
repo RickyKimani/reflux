@@ -1,0 +1,62 @@
+# Compressing air in two steps
+#
+# The air is squeezed to a middle pressure, cooled, and squeezed again. A cool
+# gas is easier to squeeze than a hot one, so the two compressors together use
+# less power than one doing the whole job.
+#
+# Look at the power of each compressor. They're nearly the same, because the
+# middle pressure is the square root of 1 times 8.
+#
+# Try: a middle pressure of 4 bar. Does the total go up or down?
+
+format = 9
+
+[components]
+names = ["nitrogen", "oxygen"]
+
+[model]
+equation = "PR"
+
+[feed.air]
+T = "20 degC"
+P = "1 bar"
+flow = "100 kg/h"
+mole_fractions = { nitrogen = 0.79, oxygen = 0.21 }
+
+# The first step, from 1 bar to the middle pressure.
+[unit.compressor1]
+type = "compressor"
+in = "air"
+out = "compressor1_out1"
+outlet_P = "2.83 bar"
+efficiency = 0.75
+
+# A heater cools too: it only needs a lower temperature to reach.
+[unit.heater1]
+type = "heater"
+in = "compressor1_out1"
+out = "heater1_out1"
+outlet_T = "20 degC"
+
+# The second step, up to 8 bar.
+[unit.compressor2]
+type = "compressor"
+in = "heater1_out1"
+out = "compressed"
+outlet_P = "8 bar"
+efficiency = 0.75
+
+[diagram.unit.compressor1]
+at = [18, 2]
+
+[diagram.unit.heater1]
+at = [32, 2]
+
+[diagram.unit.compressor2]
+at = [46, 2]
+
+[diagram.stream.compressed]
+at = [60, 4]
+
+[diagram.stream.air]
+at = [8, 4]

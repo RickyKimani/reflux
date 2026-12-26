@@ -334,7 +334,7 @@
       {:else if own.length === 0}
         <tr class="divider">
           <td colspan={7 + constantColumns.length + coverageColumns.length}>
-            No components yet: type a name, a formula or a CAS number above.
+            {readAt < 0 ? 'Reading…' : 'No components yet: type a name, a formula or a CAS number above.'}
           </td>
         </tr>
       {/if}

@@ -140,6 +140,8 @@ async function webview2(): Promise<Driver> {
     app.kill();
     assert.fail('the application opened no window');
   }
+  // The system's own look: Playwright tells a page it's light.
+  await page.emulateMedia({ colorScheme: null });
   return {
     evaluate: <T>(expression: string) => page.evaluate(expression) as Promise<T>,
     press: (key) => page.keyboard.press(key),

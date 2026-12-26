@@ -1,11 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What every window of reflux may ask of the shell: its own service, the files the user opens, dialogs, its title, more windows (D2, D3).",
+  "description": "What every window of reflux may ask of the shell: its own service, the files the user opens, dialogs, its title and title bar, more windows (D2, D3).",
   "windows": ["*"],
   "permissions": [
     "core:default",
     "core:window:allow-set-title",
+    "core:window:allow-set-theme",
     "core:window:allow-destroy",
     "core:webview:allow-create-webview-window",
     "core:webview:allow-set-webview-zoom",

@@ -4,7 +4,6 @@
    test/tokens.test.ts); nothing outside this file names a colour or a size. */
 
 :root {
-  color-scheme: light;
   /* type */
   --font-ui: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', Consolas, monospace;
@@ -48,10 +47,23 @@
   --form-wide: 400px; /* a column's */
   --form-label: 160px; /* its fields' names */
   --overlay: 560px; /* Go to anything's and the commands' width */
-  --page: 720px; /* the start page's and settings' measure */
+  --page: 720px; /* the settings' measure */
+  --logo: 132px; /* the logo's width on the start page */
+  --paper: clamp(144px, 21vh, 280px); /* a small drawing's height, on the start page */
   --pane-min: 120px; /* the least a pane is dragged to */
   --document-min: 320px; /* the least the panes beside a document leave it, at any zoom */
   --splitter: 4px; /* the grip between panes */
+  --stroke-symbol: 1.25px;
+  --stroke-stream: 1px;
+}
+
+/* The themes (M15's step 10): each the same colours by name, with the same
+   meaning in every one, and nothing else. lib/settings.ts lists them, and
+   test/contrast.test.ts measures each. An element can carry one of its own,
+   as a plot exported in Light does. */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
 
   /* neutrals */
   --bg: #ffffff; /* content: tables, the diagram, the editor */
@@ -89,8 +101,6 @@
   --grid-minor: #f0f1f3;
   --grid-major: #e1e3e7;
   --ink: #16181b; /* symbols and streams */
-  --stroke-symbol: 1.25px;
-  --stroke-stream: 1px;
 
   /* the editor's text (step 8): structure in greys and weight, colour for
      what reflux reads in a value. Each at least 4.5:1 on --bg and --bg-hover. */
@@ -101,7 +111,7 @@
   --code-name: #7a4614; /* species, streams, variables, definitions, constants */
 }
 
-:root[data-theme='dark'] {
+[data-theme='dark'] {
   color-scheme: dark;
   --bg: #1b1d21;
   --bg-chrome: #24272c;
@@ -125,8 +135,8 @@
   --error-bg: #3d1f1f;
   --unsolved: #9aa0a8;
   --vapour: #f08c4a;
-  --liquid: #4cc3cf;
-  --liquid2: #b49af0;
+  --liquid: #4cc4c8;
+  --liquid2: #b598f7; /* apart from the liquid for deuteranopia too (M15's step 10) */
   --grid-minor: #23262b;
   --grid-major: #2d3036;
   --ink: #d9dce0;
@@ -135,4 +145,152 @@
   --code-number: #8db7ee;
   --code-unit: #e295d6;
   --code-name: #e0ad7a;
+}
+
+/* High contrast: text at least 7:1 on everything it's drawn on, and rules you
+   can see. The grid stays faint, since it's only a guide. */
+[data-theme='contrast-light'] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --bg-chrome: #ffffff;
+  --bg-hover: #f2f2f2;
+  --bg-sunken: #f7f7f7;
+  --rule: #6b6b6b;
+  --rule-strong: #000000;
+  --push: #f0f0f0;
+  --push-hover: #e6e6e6;
+  --push-active: #dcdcdc;
+  --push-edge: #000000;
+  --text: #000000;
+  --text-2: #262626;
+  --text-3: #3d3d3d;
+  --accent: #003a9e;
+  --accent-bg: #eaf2ff;
+  --ok: #0a4a1c;
+  --warn: #573b00;
+  --warn-bg: #fff1c2;
+  --error: #930000;
+  --error-bg: #ffe3e3;
+  --unsolved: #3d3d3d;
+  --vapour: #8a3700;
+  --liquid: #005965;
+  --liquid2: #691cc2;
+  --grid-minor: #ececec;
+  --grid-major: #d0d0d0;
+  --ink: #000000;
+  --code-comment: #3d3d3d;
+  --code-key: #262626;
+  --code-number: #003a9e;
+  --code-unit: #6f0f62;
+  --code-name: #633200;
+}
+
+[data-theme='contrast-dark'] {
+  color-scheme: dark;
+  --bg: #000000;
+  --bg-chrome: #000000;
+  --bg-hover: #2b2b2b;
+  --bg-sunken: #121212;
+  --rule: #8f8f8f;
+  --rule-strong: #ffffff;
+  --push: #1c1c1c;
+  --push-hover: #2b2b2b;
+  --push-active: #0d0d0d;
+  --push-edge: #ffffff;
+  --text: #ffffff;
+  --text-2: #e4e4e4;
+  --text-3: #c9c9c9;
+  --accent: #9cc3ff;
+  --accent-bg: #0f2a5c;
+  --ok: #6fe594;
+  --warn: #ffd24a;
+  --warn-bg: #2e2400;
+  --error: #ffa8a2;
+  --error-bg: #400c0c;
+  --unsolved: #c9c9c9;
+  --vapour: #ffa861;
+  --liquid: #7fe8dd;
+  --liquid2: #c7b0fe;
+  --grid-minor: #1c1c1c;
+  --grid-major: #333333;
+  --ink: #ffffff;
+  --code-comment: #c9c9c9;
+  --code-key: #e4e4e4;
+  --code-number: #9cc3ff;
+  --code-unit: #ffb0f2;
+  --code-name: #ffc68f;
+}
+
+/* Catppuccin Mocha (MIT, github.com/catppuccin/palette). */
+[data-theme='catppuccin-mocha'] {
+  color-scheme: dark;
+  --bg: #1e1e2e; /* base */
+  --bg-chrome: #181825; /* mantle */
+  --bg-hover: #313244; /* surface0 */
+  --bg-sunken: #181825; /* mantle */
+  --rule: #45475a; /* surface1 */
+  --rule-strong: #6c7086; /* overlay0 */
+  --push: #313244; /* surface0 */
+  --push-hover: #3a3b4f;
+  --push-active: #2a2b3c;
+  --push-edge: #11111b; /* crust */
+  --text: #cdd6f4; /* text */
+  --text-2: #bac2de; /* subtext1 */
+  --text-3: #a6adc8; /* subtext0 */
+  --accent: #89b4fa; /* blue */
+  --accent-bg: #2e3654;
+  --ok: #a6e3a1; /* green */
+  --warn: #f9e2af; /* yellow */
+  --warn-bg: #3b3740;
+  --error: #f38ba8; /* red */
+  --error-bg: #3e2a3d;
+  --unsolved: #a6adc8; /* subtext0 */
+  --vapour: #fab387; /* peach */
+  --liquid: #94e2d5; /* teal */
+  --liquid2: #cba6f7; /* mauve */
+  --grid-minor: #262637;
+  --grid-major: #313244; /* surface0 */
+  --ink: #cdd6f4; /* text */
+  --code-comment: #999fb5; /* overlay2, #9399b2, lightened */
+  --code-key: #bac2de; /* subtext1 */
+  --code-number: #89b4fa; /* blue */
+  --code-unit: #f5c2e7; /* pink */
+  --code-name: #fab387; /* peach */
+}
+
+/* Gruvbox Dark (MIT/X11, github.com/morhetz/gruvbox). */
+[data-theme='gruvbox-dark'] {
+  color-scheme: dark;
+  --bg: #282828; /* dark0 */
+  --bg-chrome: #1d2021; /* dark0_hard */
+  --bg-hover: #3c3836; /* dark1 */
+  --bg-sunken: #1d2021; /* dark0_hard */
+  --rule: #504945; /* dark2 */
+  --rule-strong: #7c6f64; /* dark4 */
+  --push: #3c3836; /* dark1 */
+  --push-hover: #45403d;
+  --push-active: #32302f; /* dark0_soft */
+  --push-edge: #141617;
+  --text: #ebdbb2; /* light1 */
+  --text-2: #d5c4a1; /* light2 */
+  --text-3: #bdae93; /* light3 */
+  --accent: #91b4a7; /* bright_blue, #83a598, lightened */
+  --accent-bg: #2b3a40;
+  --ok: #b8bb26; /* bright_green */
+  --warn: #fabd2f; /* bright_yellow */
+  --warn-bg: #3d3420;
+  --error: #fd7b67; /* bright_red, #fb4934, lightened */
+  --error-bg: #3e2624;
+  --unsolved: #bdae93; /* light3 */
+  --vapour: #fe8019; /* bright_orange */
+  --liquid: #8ec07c; /* bright_aqua */
+  --liquid2: #d48cae; /* bright_purple, #d3869b, moved away from the liquid for deuteranopia */
+  --grid-minor: #2f2e2d;
+  --grid-major: #3c3836; /* dark1 */
+  --ink: #ebdbb2; /* light1 */
+  --code-comment: #ad9e89; /* light4, #a89984, lightened */
+  --code-key: #d5c4a1; /* light2 */
+  --code-number: #87a79a; /* bright_blue, #83a598, lightened */
+  --code-unit: #d78a9f; /* bright_purple, #d3869b, lightened */
+  --code-name: #fabd2f; /* bright_yellow */
 }

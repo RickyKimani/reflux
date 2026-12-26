@@ -73,15 +73,32 @@ or in a message, and the others follow.
 
 ## Opening and starting a flowsheet
 
-The start page has the files you opened last, with where each is and when
-it changed. **New flowsheet** (Ctrl+N) begins an untitled one with its
+The first time, the start page offers examples: flowsheets that are
+already solved, from one flash drum to a fuel cell with its own reformer.
+Click one and a copy of it opens, so you can change anything and the
+example stays as it was; Save asks where to keep yours. At the top of each
+one's text (Ctrl+E) is what it does, what to look at and what to try.
+**All examples…**, and **Help › Examples**, has all twenty-five by level,
+the easiest first.
+
+![The start page, the first time](../ui/e2e/screens/start_page.png)
+
+After that it has the files you opened last, the latest ones drawn. Each
+stream is in the colour of what was in it at the last solve: vapour,
+liquid, both, or no flow. The mark beside a name says how that solve went.
+A file that has changed since then, in another program say, is drawn in
+plain ink and marked as not solved. Older files are in the table below, and
+a file that has gone says so, with **Find it…** for where it is now and
+**Remove from list**.
+
+![The start page](../ui/e2e/screens/start_recent.png)
+
+**New flowsheet** (Ctrl+N) begins an untitled one with its
 Components in front, as DWSIM's wizard begins, and Save asks where to keep
 it; **Open…** (Ctrl+O) opens any `.toml` reflux reads, flowsheets and files
 of reactions alike. A flowsheet with a unit opens in
 its diagram, any other file in its text; Ctrl+E switches, and each tab
 keeps the view you left it in.
-
-![The start page](../ui/e2e/screens/start_page.png)
 
 Saving writes the whole flowsheet to a new file beside the old one, which
 then takes its name, so if the application crashes or the power goes in the
@@ -415,10 +432,20 @@ Keyboard shortcuts** lists them all.
 
 ## Settings
 
-**File › Settings** (Ctrl+,) holds the application's own: the theme
-(light or dark), the zoom of the whole interface (67% to 200%, also
-Ctrl+Plus, Ctrl+Minus and Ctrl+0) and the figures numbers are shown to. The rest is set
-where it's used, each in one place: the unit set and your own sets in the
+**File › Settings** (Ctrl+,) holds the application's own:
+
+- **The theme:** the same as the system, light, dark, high contrast light
+  or dark, Catppuccin Mocha or Gruvbox Dark. The first follows the system
+  as it changes. If you use one of Windows' own contrast themes, reflux
+  takes its colours for the window and draws the diagram and plots in high
+  contrast, whatever is chosen here.
+- **What plots are exported in:** light, for white paper, or the theme
+  shown.
+- **The zoom** of the whole interface, 67% to 200% (also Ctrl+Plus,
+  Ctrl+Minus and Ctrl+0).
+- **The figures** numbers are shown to.
+
+The rest is set where it's used, each in one place: the unit set and your own sets in the
 Simulation tab's Units of measure, Auto-solve in the toolbar (and Run ›
 Auto-solve), the grid and snapping on the diagram's toolbar. All of it,
 with the stream table's groups, the panes' sizes and the files you opened

@@ -18,7 +18,8 @@ export type DocKind =
   | 'fit'
   | 'water'
   | 'plot'
-  | 'symbols';
+  | 'symbols'
+  | 'examples';
 
 /**
  * The Simulation tab's sections (the owner's notes, approved on 2026-12-21):

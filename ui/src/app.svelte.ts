@@ -4,13 +4,21 @@
 import {
   addRecent,
   defaults,
+  groundOf,
   keptFor,
+  movedRecent,
   openedAt,
   parse,
   samePath,
   storageKey,
+  themeDrawn,
+  withoutRecent,
   zoomStep,
+  type Ground,
+  type OwnTheme,
+  type PlotTheme,
   type Settings,
+  type SystemLook,
   type Theme,
 } from './lib/settings';
 import {
@@ -35,7 +43,7 @@ import {
 import { DiagramState } from './diagram.svelte';
 import { Plans } from './plans.svelte';
 import { planWords, type Input, type PlanKind } from './lib/planform';
-import { blockOfRow, opensAsDiagram, rowsOf, type Align } from './lib/diagram';
+import { blockOfRow, isLoaded, opensAsDiagram, rowsOf, type Align, type Sheet } from './lib/diagram';
 import { judge, modelName, newDoc, newFlowsheet, unsaved, windowTitle, type Doc, keepOutline } from './lib/documents';
 import { isUnfinished, type Diagnostic, type DocumentSymbol } from './lib/lsp';
 import { fromDiagnostics, fromReport, sorted, step, type Problem, type Severity } from './lib/problems';
@@ -47,7 +55,18 @@ import type { Inspected } from './lib/inspected';
 import { Service, type ServiceState, type UnitSet } from './lib/service';
 import { badName, freshName, serviceOption, setNamed, type Quantity } from './lib/units';
 import { buildTree, flatten, rowAt, type TreeInput, type TreeNode } from './lib/tree';
-import { summaryOf, type Summary } from './lib/recent';
+import {
+  badLook,
+  fingerprint,
+  goneLook,
+  summaryOf,
+  whyNotDrawn,
+  type LastResult,
+  type Look,
+  type Summary,
+} from './lib/recent';
+import { mostUnits, phaseOf } from './lib/sketch';
+import { copyName, textOf, type Example } from './lib/examples';
 import { baseName, uriOf, untitledUri } from './lib/uri';
 import { shortcutOf, belongsToText, webViewTakes, type KeyLike } from './lib/keys';
 import type { Shell } from './shell';
@@ -93,7 +112,7 @@ interface Report {
   status: string;
   error: { kind: string; unit: string; key: string; message: string; reason: string; line: number } | null;
   units: { name: string; type: string; inlets: string[]; outlets: string[]; warnings: string[] }[];
-  streams: { name: string }[];
+  streams: { name: string; molar_flow: number; vapour_fraction: number }[];
   solver?: { method: string };
   balance?: { component: number; energy: number };
 }
@@ -178,6 +197,14 @@ const windows = typeof navigator !== 'undefined' && /Win/i.test(navigator.platfo
 
 export class App {
   settings = $state<Settings>(structuredClone(defaults));
+  private system = $state.raw<SystemLook>({ dark: false, contrast: false });
+  /** The theme drawn, the system's worked out, and the ground it's on. */
+  get theme(): OwnTheme {
+    return themeDrawn(this.settings.theme, this.system);
+  }
+  get ground(): Ground {
+    return groundOf(this.theme);
+  }
   docs = $state<Doc[]>([]);
   area = $state<Area>(newArea());
   /** The service's own messages and the application's: crashes, restarts. */
@@ -207,10 +234,14 @@ export class App {
   service!: Service;
   /** Each flowsheet's Simulation tab's section, by its URI: Components first. */
   sections = $state<Record<string, Section>>({});
-  /** The recent files' summaries for the start page, by path: or why there's none. */
-  summaries = $state<Record<string, Summary | { why: string }>>({});
-  /** A recent file the service has open to summarise it, until it's closed again. */
+  /** The recent files as the start page last looked at them, by path. */
+  looks = $state.raw<Record<string, Look>>({});
+  /** A recent file being looked at, open in the service until it's closed again, by its URI. */
   private peeking: Record<string, Promise<void> | undefined> = {};
+  /** The files being opened, by their URI: not looked at meanwhile, which would close them in the service. */
+  private readonly opening: Record<string, boolean> = {};
+  /** The examples opened and not solved yet: each is solved once, when the service has checked it. */
+  private unsolvedExamples: string[] = [];
   /** What a basis editor shows in the inspector: its selection's details. */
   inspected = $state<Inspected | null>(null);
   /** The editor, once Monaco has loaded (src/editor/): null until then, and in tests. */
@@ -226,6 +257,13 @@ export class App {
       window.addEventListener('storage', (e) => {
         if (e.key === storageKey) this.settings = parse(e.newValue);
       });
+      // The system's look, followed as it changes.
+      const dark = window.matchMedia('(prefers-color-scheme: dark)');
+      const contrast = window.matchMedia('(forced-colors: active)');
+      const look = () => (this.system = { dark: dark.matches, contrast: contrast.matches });
+      dark.addEventListener('change', look);
+      contrast.addEventListener('change', look);
+      look();
     }
   }
 
@@ -372,6 +410,11 @@ export class App {
 
   setTheme(theme: Theme): void {
     this.settings.theme = theme;
+    this.save();
+  }
+
+  setPlotTheme(theme: PlotTheme): void {
+    this.settings.plotTheme = theme;
     this.save();
   }
 
@@ -525,54 +568,110 @@ export class App {
     if (p) await this.openPath(p);
   }
 
-  /** Whether the start page is in front: the flowsheet's panes and controls then hide. */
+  /** Whether the start page, or the examples, is in front: the flowsheet's panes and controls then hide. */
   get starting(): boolean {
-    return activeTab(this.area)?.kind === 'start';
+    const kind = activeTab(this.area)?.kind;
+    return kind === 'start' || kind === 'examples';
   }
 
   /**
-   * A recent file's summary, read once a session: an open document's from
-   * its own outline, another's by opening it in the service, asking, and
-   * closing it again.
+   * A recent file looked at for the start page: its model, counts and
+   * drawing. An open document's are its text's as it is, by its own URI;
+   * another file's are read by opening it in the service, asking, and closing
+   * it again, and only if it changed since the last look.
    */
-  async summarise(path: string): Promise<void> {
-    if (path in this.summaries || this.peeking[uriOf(path)] !== undefined || this.serviceState !== 'ready') return;
-    const open = this.docs.find((d) => d.path !== null && samePath(d.path, path, windows));
-    if (open) {
-      if (open.outlineText !== '') this.summaries[path] = summaryOf(open.outlineText, open.outline, open.model);
-      return;
-    }
+  look(path: string): Promise<void> {
     const uri = uriOf(path);
-    const done = (async () => {
-      let text: string;
-      try {
-        text = await this.shell.readText(path);
-      } catch (e) {
-        this.summaries[path] = { why: `it can't be read: ${e instanceof Error ? e.message : String(e)}` };
-        return;
-      }
-      this.service.notify('textDocument/didOpen', { textDocument: { uri, languageId: 'toml', version: 0, text } });
-      try {
-        const [outline, model] = await Promise.all([
-          this.service.request<DocumentSymbol[] | null>('textDocument/documentSymbol', { textDocument: { uri } })
-            .result,
-          this.service.request<{ model: { equation?: string; liquid?: string; vapour?: string } | null }>(
-            'reflux/model',
-            { textDocument: { uri } },
-          ).result,
-        ]);
-        this.summaries[path] = outline?.length
-          ? summaryOf(text, outline, modelName(model.model))
-          : { why: "it doesn't read as a flowsheet" };
-      } catch {
-        // A stopped service: asked again when the page next shows.
-      } finally {
-        this.service.notify('textDocument/didClose', { textDocument: { uri } });
-      }
-    })();
+    const under = this.peeking[uri];
+    if (under || this.opening[uri] || this.serviceState !== 'ready') return under ?? Promise.resolve();
+    const done = this.lookAt(path, uri)
+      .then((l) => {
+        if (l) this.looks = { ...this.looks, [path]: l };
+      })
+      .catch(() => {
+        // A stopped service: looked at again when the page next shows.
+      })
+      .finally(() => {
+        this.peeking[uri] = undefined;
+      });
     this.peeking[uri] = done;
-    await done;
-    this.peeking[uri] = undefined;
+    return done;
+  }
+
+  /** What a look finds, or null where the last one stands. */
+  private async lookAt(path: string, uri: string): Promise<Look | null> {
+    const open = this.docs.find((d) => d.path !== null && samePath(d.path, path, windows));
+    if (open) return this.lookIn(open.uri, open.text, null);
+    const modified = await this.shell.modified(path).catch(() => null);
+    if (modified === null) return goneLook;
+    if (this.looks[path]?.modified === modified) return null;
+    let text: string;
+    try {
+      text = await this.shell.readText(path);
+    } catch (e) {
+      return badLook(modified, '', `It can't be read: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    this.service.notify('textDocument/didOpen', { textDocument: { uri, languageId: 'toml', version: 0, text } });
+    try {
+      return await this.lookIn(uri, text, modified);
+    } finally {
+      this.service.notify('textDocument/didClose', { textDocument: { uri } });
+    }
+  }
+
+  /** The service asked about a text it has open: its model, counts and drawing. */
+  private async lookIn(uri: string, text: string, modified: number | null): Promise<Look> {
+    const of = { textDocument: { uri } };
+    const [outline, model] = await Promise.all([
+      this.service.request<DocumentSymbol[] | null>('textDocument/documentSymbol', of).result,
+      this.service.request<{ model: { equation?: string; liquid?: string; vapour?: string } | null }>(
+        'reflux/model',
+        of,
+      ).result,
+    ]);
+    const print = fingerprint(text);
+    if (!outline?.length) return badLook(modified, print, "It doesn't read as a flowsheet.");
+    const summary: Summary = summaryOf(text, outline, modelName(model.model));
+    const sheet =
+      summary.units > mostUnits ? null : await this.service.request<Sheet | null>('reflux/flowsheet', of).result;
+    const why = whyNotDrawn(summary, sheet);
+    return { modified, gone: false, text: print, summary, sheet: !why && isLoaded(sheet) ? sheet : null, why };
+  }
+
+  /** A recent file's last result, if its text is still the one that was solved. */
+  lastResult(path: string): LastResult | null {
+    const text = this.looks[path]?.text;
+    const d = this.docs.find((x) => x.path !== null && samePath(x.path, path, windows));
+    if (d?.result && d.solve && !d.solve.stale && text) return { ...d.result, text };
+    const kept = this.settings.results[path];
+    return kept && kept.text === text ? kept : null;
+  }
+
+  /** A file's result kept for the start page: once it's solved as it was saved, or saved as it was solved. */
+  private keepResult(d: Doc): void {
+    if (d.path === null || !d.result || !d.solve || d.solve.stale || d.text !== d.saved) return;
+    const { state, phases } = d.result;
+    this.settings.results = keptFor(this.settings.recent, {
+      ...this.settings.results,
+      // Too many to draw is too many to keep.
+      [d.path]: { text: fingerprint(d.saved), state, phases: d.solve.units.length > mostUnits ? {} : phases },
+    });
+    this.save();
+  }
+
+  /** A recent file that has moved: found by its user, and opened from where it is now. */
+  async findRecent(path: string): Promise<void> {
+    const to = await this.shell.openDialog();
+    if (!to) return;
+    Object.assign(this.settings, movedRecent(this.settings, path, to, windows));
+    this.save();
+    await this.openPath(to);
+  }
+
+  /** A file taken off the recent list; the file itself isn't touched. */
+  removeRecent(path: string): void {
+    Object.assign(this.settings, withoutRecent(this.settings, path));
+    this.save();
   }
 
   async openPath(path: string): Promise<void> {
@@ -581,29 +680,50 @@ export class App {
       this.show({ kind: 'text', uri: there.uri });
       return;
     }
-    // The service has it open for the start page's summary: closed first.
-    await this.peeking[uriOf(path)];
-    let text: string;
+    const uri = uriOf(path);
+    if (this.opening[uri]) return;
+    this.opening[uri] = true;
     try {
-      text = await this.shell.readText(path);
-    } catch (e) {
-      this.note('error', `${path} can't be read: ${e instanceof Error ? e.message : String(e)}`);
-      this.settings.recent = this.settings.recent.filter((p) => !samePath(p, path, windows));
-      this.save();
-      return;
+      // The service has it open for the start page's look: closed first.
+      await this.peeking[uri];
+      let text: string;
+      try {
+        text = await this.shell.readText(path);
+      } catch (e) {
+        this.note('error', `${path} can't be read: ${e instanceof Error ? e.message : String(e)}`);
+        return;
+      }
+      const modified = await this.shell.modified(path);
+      this.add(newDoc(uri, path, baseName(path), text, modified));
+      this.remember(path);
+      this.show({ kind: 'text', uri });
+    } finally {
+      this.opening[uri] = false;
     }
-    const modified = await this.shell.modified(path);
-    const d = newDoc(uriOf(path), path, baseName(path), text, modified);
+  }
+
+  /**
+   * An example opened: a copy of it with no file yet, which Save asks a place
+   * for, so the example itself is never written. Solved once by itself.
+   */
+  async openExample(e: Example): Promise<void> {
+    const text = await textOf(e);
+    const uri = untitledUri(++this.untitled);
+    const name = copyName(
+      e.file,
+      this.docs.map((d) => d.name),
+    );
+    const d = newDoc(uri, null, name, text, null);
+    // Nothing of its user's is in it yet: it closes with no question.
+    d.saved = text;
+    this.unsolvedExamples.push(uri);
     this.add(d);
-    this.remember(path);
-    this.show({ kind: 'text', uri: d.uri });
+    this.show({ kind: 'text', uri });
   }
 
   private remember(path: string): void {
     this.settings.recent = addRecent(this.settings.recent, path, windows);
     this.settings.opened = openedAt(this.settings.opened, this.settings.recent, path, Date.now());
-    // Its summary is read again when the start page next shows.
-    this.summaries = without(this.summaries, path);
     this.save();
   }
 
@@ -689,6 +809,7 @@ export class App {
       if (this.selected?.uri === old) this.selected = { ...this.selected, uri };
     }
     this.remember(path);
+    this.keepResult(d);
     this.title();
     return true;
   }
@@ -730,6 +851,7 @@ export class App {
     this.docs = this.docs.filter((x) => x !== d);
     this.service.notify('textDocument/didClose', { textDocument: { uri: d.uri } });
     this.host?.closed(d.uri);
+    this.unsolvedExamples = this.unsolvedExamples.filter((x) => x !== d.uri);
     if (this.selected?.uri === d.uri) this.selected = null;
     this.sections = without(this.sections, d.uri);
     this.planStates.delete(d.uri);
@@ -832,7 +954,17 @@ export class App {
     d.checked = p.version ?? d.version;
     this.host?.markers(d.uri, d.diagnostics);
     this.refresh(d.uri);
-    this.autoSolve(d);
+    if (this.unsolvedExamples.includes(d.uri)) this.solveExample();
+    else this.autoSolve(d);
+  }
+
+  /** An example just opened solved, once it's checked and nothing else runs, Auto-solve on or off. */
+  private solveExample(): void {
+    if (this.run) return;
+    const d = this.docs.find((x) => this.unsolvedExamples.includes(x.uri) && x.checked === x.version);
+    if (!d) return;
+    this.unsolvedExamples = this.unsolvedExamples.filter((x) => x !== d.uri);
+    void this.solve(d, true);
   }
 
   /** The outline and the model, asked for again once the text settles. */
@@ -1134,6 +1266,14 @@ export class App {
             error: report.error,
           }
         : null;
+      now.result =
+        report && status !== 'cancelled'
+          ? {
+              state: status === 'solved' && report.units.some((u) => u.warnings.length) ? 'warning' : status,
+              phases: Object.fromEntries(report.streams.map((s) => [s.name, phaseOf(s)])),
+            }
+          : null;
+      this.keepResult(now);
     }
     if (status !== 'solved' && !auto) this.results = 'messages';
     this.next();
@@ -1150,6 +1290,7 @@ export class App {
     this.queued = null;
     const d = uri === null ? undefined : this.doc(uri);
     if (d) void this.solve(d, true);
+    else this.solveExample();
   }
 
   /**
@@ -1296,10 +1437,11 @@ export class App {
     if (!svg && kind !== 'csv') return;
     const path = await this.shell.saveDialog(`${suggested}.${kind}`, kind);
     if (!path) return;
+    const theme = this.settings.plotTheme === 'shown' ? this.theme : this.settings.plotTheme;
     try {
       if (kind === 'csv') await this.shell.writeText(path, plotCsv(plot));
-      else if (svg && kind === 'svg') await this.shell.writeText(path, svgText(svg));
-      else if (svg) await this.shell.writeBytes(path, await pngBytes(svg));
+      else if (svg && kind === 'svg') await this.shell.writeText(path, svgText(svg, theme));
+      else if (svg) await this.shell.writeBytes(path, await pngBytes(svg, theme));
     } catch (e) {
       this.note('error', `Couldn't write ${path}: ${String(e)}`);
     }
@@ -1780,6 +1922,13 @@ export class App {
       menu: 'Help',
       group: 0,
       run: () => this.openOverlay('commands'),
+    },
+    {
+      id: 'help.examples',
+      title: 'Examples',
+      menu: 'Help',
+      group: 0,
+      run: () => this.show({ kind: 'examples', uri: null }),
     },
     {
       id: 'help.symbols',

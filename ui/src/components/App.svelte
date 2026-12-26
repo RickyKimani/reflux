@@ -18,7 +18,11 @@
   let { app }: { app: App } = $props();
 
   $effect(() => {
-    document.documentElement.dataset.theme = app.settings.theme;
+    document.documentElement.dataset.theme = app.theme;
+  });
+  // The title bar is the system's to draw: on the theme's ground, or its own with the system's theme.
+  $effect(() => {
+    void app.shell.setWindowTheme(app.settings.theme === 'system' ? null : app.ground);
   });
   $effect(() => {
     void app.shell.setZoom(app.settings.zoom);

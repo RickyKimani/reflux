@@ -149,8 +149,9 @@ From run 51547361677 (218 test files, four at a time), in seconds:
      of colour blindness.
    - The main window and the diagram have a reference screen in each.
    - The system's theme follows the system as it changes.
-7. **Eight examples ship.** A test loads, solves and draws each. Opening one
-   makes an unsaved copy, and nothing can write to the original.
+7. **The examples ship.** A test loads, solves and draws each. Opening one
+   makes an unsaved copy, and nothing can write to the original. **Amended in
+   step 8** (it said eight; there are twenty-five), approved on 2026-12-26.
 8. **`pip install` works with no compiler.** The wheel installs and solves the
    reference flowsheet in Windows Sandbox and in Ubuntu 22.04 and Debian 12
    containers, none of which has V, gcc or the repository.
@@ -175,7 +176,7 @@ From run 51547361677 (218 test files, four at a time), in seconds:
 | D9 | Writing an expression | Pick a stream or unit, then a property, then a component, and the name is put in for you. Typing still works, with completion. | Most targets are one variable and a number. The language stays there for the rest. |
 | D10 | Half-made forms | They wait in the form, as a column's specifications do. | The file format stays at 9. |
 | D11 | New service methods | `reflux/inputs` and `reflux/variables`, from the code the solver itself uses. The first's twin is Python's `inputs()`. **Amended in step 0:** a third, `reflux/expression`, for D19's present values. | The application never works out for itself what can be varied, or what an expression is worth. |
-| D12 | Examples | A folder of their own, `examples/`, begun from the test files, with an index of titles, levels and descriptions. | Test files change for the tests' reasons, and their comments talk to us, not to a newcomer. |
+| D12 | Examples | A folder of their own, `examples/`, begun from the test files, with an index of titles, levels and descriptions. **Amended in step 8:** begun from the owner's lessons too, so twenty-five and not eight; approved on 2026-12-26. | Test files change for the tests' reasons, and their comments talk to us, not to a newcomer. |
 | D13 | Themes | The five, and no more before 1.0. A theme changes colours alone, and each keeps its meaning. Exported plots are in Light unless you ask for the theme's. | Later milestones add colours (solids, power), and each has to be chosen again for every theme. A figure usually goes on white paper. |
 | D14 | Finding the data | `$REFLUX_DATA`, then `data/` beside the program, then the source tree. The Python package passes its own copy. | An unpacked folder just works, and nothing changes for developers. |
 | D15 | Linux builds | The wheel and the command line are built in `manylinux_2_28`. If V won't build there, `manylinux_2_34`. **Step 0:** it does, so the fallback isn't needed. | One build that runs on most distributions in use. |
@@ -663,20 +664,113 @@ unit the file has it in, as one `reflux/edit` and one undo.
 - **On the laptop** three V builds at once are the most that fit beside everything else:
   seven filled its memory and some of the builds failed.
 
-### 8. Examples
+### 8. Examples — done
 The eight files with comments for a newcomer, their index, their layouts, and
 the test that solves them all. Packed with the application and the command line.
 
-### 9. The start page
+**Built** (2026-12-26): `examples/`, twenty-five flowsheets, `index.json` and a README by
+level.
+
+- **Twenty-five, not eight** (criterion 7 and D12, amended). The owner already had eighteen
+  lessons, written for beginners and checked, so all of them are here, with the approved
+  eight, whose steam cycle is the lesson's. Twelve are for beginners, ten intermediate, two
+  advanced and one expert.
+- **Each file explains itself.** Its first line is its title. Under it are what it does, what
+  to look at and what to try, and each part of the file has a line on what it's for.
+- **`service/examples_test.v`** solves every one, with no warning allowed, and holds the
+  index, the folder and the README to each other. It also writes `ui/src/lib/examples.json`:
+  each example's drawing and its streams' phases. The start page draws from that, so it
+  needs no service and no solve before it can show.
+- **In the application** the files are part of the window itself, each one read only when
+  it's opened, so there's no original on the disk to write over. Packing them with the
+  command line is step 11's, which makes that download.
+
+### 9. The start page — done
 As in the mockup. Each stream's phase and the last result are kept with the
 recent files. `docs/ui-design.md`'s "no illustrations" rule amended to say that
 a drawing of your own flowsheet isn't one.
 
-### 10. Themes
+**Built** (2026-12-26): `StartPage`, over `Sketch`, a flowsheet drawn small.
+
+- **The drawing is the diagram's own:** the same symbols, routes and places for names, from
+  `reflux/flowsheet`. Its lines keep their width however small it is, and names are left out
+  where they couldn't be read. A file with no layout is laid out as the diagram would.
+- **A result is never shown for a text it isn't from.** What's kept with a recent file is its
+  phases, how the solve went and a fingerprint of the text. A file changed since then is
+  drawn in plain ink and marked as not solved.
+- **A file that has gone** has Find it…, which moves its entry with all it remembers, and
+  Remove from list.
+- **An example opens as a copy** with no file, and is solved at once. Save asks where.
+
+**Apart from the mockup:** "All examples…" is a page of its own, also at Help › Examples, with
+the twenty-five by level. The mockup had the button and not the page. The page uses the
+start page's own cells.
+
+**Bugs found:**
+
+- At some window sizes the page never settled. Four drawings across fit without a scroll bar,
+  one line wrapped in the narrower cells and called for the bar, the bar left room for three,
+  and three needed no bar. The bar's room is now always kept, and a browser test with its
+  scroll bars shown (the others hide theirs) looks at those sizes.
+- A recent file "found again" at the path it already had lost its last result.
+- Components said "No components yet" while it was still reading a flowsheet that has some.
+- The window opened about 0.2 s later than M14's, because the small flowsheets were drawn before
+  it showed anything. They're now drawn just after its first paint, with a browser test on the
+  order.
+
+**Opening time** (criterion 5: M14's two seconds), on the release build. M14's own application
+was timed beside it, the two taking turns, as the laptop was in use:
+
+| The start page with | M14 | This one | Starts of each |
+| --- | --- | --- | --- |
+| one recent file, opened, solved and closed at once, as `speed.test.ts` does | 1.76 s | 1.81 s | 12 |
+| one recent file | 1.84 s | 1.89 s | 12 |
+| no recent files | 1.55 s | 1.71 s | 8 |
+
+Each is a median. Single starts of either ran from 1.3 to 2.9 s, so `speed.test.ts`, which takes
+the median of three, isn't settled here: of its last five runs two passed (1.91 and 1.83 s) and
+three didn't (2.56, 2.80 and 2.09 s). Its other targets were met in the last two full runs. Step 13
+times it again on a quiet laptop. What's left of the difference is more to load, 816 kB of script
+against 675 kB, bundle C's forms among it, and a fuller page to lay out.
+
+### 10. Themes — done
 Room for them first: each theme says whether it's light or dark, the contrast
 test reads the list, the title bar follows the theme, and plots export in Light
 (D13). Then the five, with Dark's two liquids changed as above. How reflux looks
 under Windows' own contrast themes is looked at too.
+
+**Built** (2026-12-26): seven to choose from, the system's and six with the same 32 colours by
+name.
+
+- **A theme is an entry in `settings.ts`** with its ground, light or dark, and a block in
+  `tokens.css`. The title bar, the logo and the editor go by the ground.
+- **The contrast test reads the list:** every text on every ground it's drawn on, 4.5:1 or
+  7:1; the phases 8 apart, to the usual eye and with three colour blindnesses; and a theme
+  listed with no colours, or the other way round, fails.
+- **Same as the system** follows the system as it changes, with the window open.
+- **Plots export in Light,** and Settings can have them in the theme shown.
+- **Under Windows' contrast themes** what was selected, pressed or in front couldn't be told
+  from the rest, since the browser drops our grounds. Those are now filled with the system's
+  own selection colour, and the drawings take the high contrast theme of the same ground.
+
+**Bundle D's checks:**
+
+- **Planted mistakes, V:** 15, in the examples, their index, README and drawings, all caught.
+- **Planted mistakes, the application's logic** (Stryker, on `sketch`, `examples`, `recent` and
+  `settings`): 544, of which 31 got through the first time. After tests and simpler code, what
+  had changed was run again: 147, all caught but 4, and one of those was code since removed. Two
+  are the words above the examples, which the browser tests' screens hold, and one is an
+  example's path, which only the browser tests can follow.
+- **Planted mistakes, what only a window shows** (its state, styles and components, against the
+  browser tests): 37, of which 25 were caught and 12 after tests were added or put right. One
+  "caught" by a timeout got through when it was run again, so every timeout was run
+  twice, and the three that didn't say what they waited for once more by themselves.
+- **Tests:** `tools/affected.vsh`, 37 V test files with tcc in 17 minutes (no V source changed but
+  a test); Vitest 1,566 (1,084 before); the browser tests 69 (59); fourteen new pictures, so
+  eighty: thirty-six screens light and dark, and the main window and the diagram in each of the
+  four themes with new colours. The built Windows application's own test passes, with a new one
+  for its title bar.
+- **Not settled:** `speed.test.ts`'s start, in step 9's Opening time.
 
 ### 11. The command line's download
 The data beside the program (D14), a zip for Windows and a `.tar.gz` for

@@ -25,6 +25,7 @@ import {
 import { hexColour, minimalEdit } from '../lib/edits';
 import type { Diagnostic, Position, Range } from '../lib/lsp';
 import type { EditorHost, EditorView, HostApp } from '../lib/host';
+import { groundOf } from '../lib/settings';
 import { nameOf } from '../lib/uri';
 
 (self as unknown as { MonacoEnvironment: monaco.Environment }).MonacoEnvironment = {
@@ -57,7 +58,7 @@ export function createHost(app: HostApp): EditorHost {
   monaco.languages.setLanguageConfiguration(expressionLanguageId, expressionConfiguration);
 
   const theme = () => {
-    const dark = document.documentElement.dataset.theme === 'dark';
+    const dark = groundOf(document.documentElement.dataset.theme) === 'dark';
     monaco.editor.defineTheme('reflux', themeFrom(colours(), dark));
     monaco.editor.setTheme('reflux');
   };

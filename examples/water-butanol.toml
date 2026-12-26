@@ -1,0 +1,103 @@
+# Splitting water and butanol
+#
+# Water and butanol have an azeotrope, so no single column can separate them.
+# But they also form two layers, one on each side of the azeotrope.
+#
+# So a decanter splits them into two layers, and each layer goes to a column
+# of its own. One gives butanol at the bottom, and the other gives water. The
+# vapours from the tops are condensed and go back to the decanter.
+#
+# Look at how pure the two products are.
+#
+# The arrangement is from W. L. Luyben, Energy & Fuels 22 (2008). The numbers
+# are our own.
+
+format = 9
+
+[components]
+names = ["water", "1-butanol"]
+
+# UNIFAC-LLE suits liquids that form two layers.
+[model]
+liquid = "UNIFAC-LLE"
+
+[feed.feed]
+T = "320 K"
+P = "1 atm"
+flow = "100 mol/s"
+mole_fractions = { water = 0.75, 1-butanol = 0.25 }
+
+# The feed and what comes back settle into two layers.
+[unit.decanter]
+type = "decanter"
+in = ["feed", "condensate"]
+vapour = "vent"
+light = "organic"
+heavy = "aqueous"
+T = "320 K"
+
+# The upper layer: butanol leaves at the bottom. There is no condenser of its
+# own, so a single specification is enough.
+[unit."butanol column"]
+type = "column"
+stages = 10
+feeds = { organic = 1 }
+organic = "organic"
+vapour = "butanol overhead"
+bottoms = "butanol"
+condenser = "none"
+reboiler = "partial"
+pressure = "1 atm"
+specs = ["boilup_ratio = 3"]
+
+# The lower layer: water leaves at the bottom.
+[unit."water column"]
+type = "column"
+stages = 8
+feeds = { aqueous = 1 }
+aqueous = "aqueous"
+vapour = "water overhead"
+bottoms = "water"
+condenser = "none"
+reboiler = "partial"
+pressure = "1 atm"
+specs = ["boilup_ratio = 0.5"]
+
+# The vapours of both columns are condensed together and go back.
+[unit.overheads]
+type = "mixer"
+in = ["butanol overhead", "water overhead"]
+out = "vapours"
+
+[unit.condenser]
+type = "heater"
+in = "vapours"
+out = "condensate"
+outlet_T = "320 K"
+
+[diagram.unit.decanter]
+at = [18, 18]
+
+[diagram.unit."butanol column"]
+at = [38, 10]
+
+[diagram.unit."water column"]
+at = [38, 37]
+
+[diagram.unit.overheads]
+at = [52, 31]
+
+[diagram.unit.condenser]
+at = [66, 31]
+
+[diagram.stream.feed]
+at = [8, 15]
+
+[diagram.stream.vent]
+at = [66, 6]
+
+[diagram.stream.butanol]
+at = [66, 52]
+
+[diagram.stream.water]
+at = [66, 60]

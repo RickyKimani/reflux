@@ -1,0 +1,51 @@
+# Mixing hot and cold water
+#
+# One part of hot water meets two parts of cold. Nothing is lost on the way,
+# so the energy that comes in is the energy that goes out, and that sets the
+# temperature of the mixture.
+#
+# Look at the temperature of the stream called warm. It's nearer to the cold
+# water's than to the hot water's, because there is more of the cold.
+#
+# Try: the same flow of each. What temperature do you expect?
+
+format = 9
+
+[components]
+names = ["water"]
+
+# IAPWS-95 is the international standard for water and steam. It works for
+# pure water and nothing else.
+[model]
+equation = "IAPWS-95"
+
+# The two streams that come in.
+[feed.hot]
+T = "80 degC"
+P = "1 bar"
+flow = "100 kg/h"
+mole_fractions = { water = 1 }
+
+[feed.cold]
+T = "15 degC"
+P = "1 bar"
+flow = "200 kg/h"
+mole_fractions = { water = 1 }
+
+# A mixer takes any number of streams and gives one.
+[unit.mixer1]
+type = "mixer"
+in = ["hot", "cold"]
+out = "warm"
+
+[diagram.unit.mixer1]
+at = [18, 2]
+
+[diagram.stream.warm]
+at = [32, 4]
+
+[diagram.stream.hot]
+at = [8, 3]
+
+[diagram.stream.cold]
+at = [8, 11]
