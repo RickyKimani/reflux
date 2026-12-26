@@ -2,13 +2,14 @@ module main
 
 import cmdline
 import flowsheet
+import runtime
 import study
 import time
 
 // workers is --workers, or the processors without it (M8's D8).
 fn workers(inv cmdline.Invocation) !int {
 	if 'workers' !in inv.values {
-		return cpus()
+		return runtime.nr_cpus()
 	}
 	value := inv.value('workers')
 	n := value.int()

@@ -111,17 +111,15 @@ fn count_tests(paths []string) int {
 	return n
 }
 
-// vcc is `v -cc <cc>` followed by args. With gcc, V 0.5.2's module cache
-// makes every build about three times slower: 40 s against 12 s for a small
-// test on Windows, most of it spent scanning cached objects' dependencies
-// and replaying a build that V's cached path gives up on. So gcc builds get
-// -nocache; tcc is as fast either way. V has no `+` for arrays: `<<` appends
-// one element, or every element of another array, like Go's append(a, b...).
+// vcc is `v -cc <cc> -nocache` followed by args. V's module cache makes
+// Linux's builds slower, with gcc and tcc alike: about twice the time on an
+// empty cache, as each CI job starts with, and a sixth more once it's filled,
+// with more memory (M15's step 3, on V 0.5.3). On Windows V has no module
+// cache for either compiler, so the flag changes nothing there.
+// V has no `+` for arrays: `<<` appends one element, or every element of
+// another array, like Go's append(a, b...).
 fn vcc(cc string, args []string) []string {
-	mut cmd := ['v', '-cc', cc]
-	if cc != 'tcc' {
-		cmd << '-nocache'
-	}
+	mut cmd := ['v', '-cc', cc, '-nocache']
 	cmd << args
 	return cmd
 }
@@ -158,14 +156,17 @@ tag := '${cc}_${getpid()}'
 exe := join_path(temp_dir(), 'reflux_check_${tag}${ext}')
 exe_prod := join_path(temp_dir(), 'reflux_check_${tag}_prod${ext}')
 
-// `v test` compiles each _test.v file into a program of its own, and its
-// runner allows one job per 8 GiB of RAM: one at a time on a 14 GiB
-// machine. A build peaks near 1 GB, so run 4, the runner's own cap. (Not
-// one per CPU: on Windows, `import runtime` defeats V 0.5.2's default
-// compiler, through tcc's psapi.h, and only its fallback builds the
-// script.) VJOBS set by hand still wins.
+// `v test` builds the tests of one folder into one program, up to 32 of them,
+// and runs them file by file if it fails. A build peaks near 1 GB, so run 4
+// at a time. It stops a program after 300 s unless told otherwise, and then
+// runs its files one by one. eos's program takes 47 minutes on the laptop, so
+// 90, and a test that hangs is still named. CI sets 40, inside its jobs' 60
+// (ci.yml). VJOBS and VTEST_TIMEOUT set by hand win.
 if getenv('VJOBS') == '' {
 	setenv('VJOBS', '4', true)
+}
+if getenv('VTEST_TIMEOUT') == '' {
+	setenv('VTEST_TIMEOUT', '5400', true)
 }
 sources := own_paths(false)
 tests := own_paths(true)

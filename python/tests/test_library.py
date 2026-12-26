@@ -94,8 +94,13 @@ def test_the_codes_are_the_headers():
 
 def test_the_library_exports_exactly_the_header():
     # Not the collector's internals, which gcc would export on Windows (M1's
-    # spike found 1,600 of them), and not a function the header lacks.
-    assert exported(_native.library_path()) == set(header_functions())
+    # spike found 1,600 of them), and not a function the header lacks. On
+    # Windows V adds one of its own to every library, a table for V programs
+    # that load it, and has no way to leave it out.
+    ours = exported(_native.library_path())
+    if sys.platform == "win32":
+        ours.discard("_v_interface_exports")
+    assert ours == set(header_functions())
     assert set(_native.FUNCTIONS) == set(header_functions())
 
 

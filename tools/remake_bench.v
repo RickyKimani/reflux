@@ -76,7 +76,7 @@ fn main() {
 		'reference.toml':  os.read_file(os.join_path(root, 'testdata', 'flowsheets', 'reference.toml'))!
 		'chain':           chain + kinetics[kinetics.index('[site.Ni]') or { 0 }..]
 	}
-	println('${'unit':10} ${'type':20} ${'key':34} ${'remake, µs':>11} ${'calculate, µs':>14}')
+	println('${'unit':10} ${'type':20} ${'key':34} ${'remake, µs':11} ${'calculate, µs':14}')
 	mut seen := []string{}
 	for _, text in files {
 		l := flowsheet.load_text(text, makers: reactors.makers())!
@@ -114,7 +114,7 @@ fn main() {
 			for _ in 0 .. reps {
 				l.with([input], [input.value])!
 			}
-			println('${name:10} ${'feed':20} ${input.key:34} ${us_since(t0) / f64(reps):11.1f} ${'(a flash)':>14}')
+			println('${name:10} ${'feed':20} ${input.key:34} ${us_since(t0) / f64(reps):11.1f} ${'(a flash)':14}')
 		}
 	}
 }

@@ -728,7 +728,7 @@ def psrk(clap, by_cas, by_name):
     lines += table("subgroups", [dict(id=s["id"], name=s["name"], main=s["main"], r=s["r"], q=s["q"])
                                   for s in t["subgroups"]])
     lines += table("mains", [dict(id=m["id"], name=m["name"]) for m in t["mains"]])
-    # One table a pair: V 0.5.2's TOML parser refuses a multi-line array
+    # One table a pair: V's TOML parser refuses a multi-line array
     # whose rows hold floats (docs/v-for-go.md).
     lines += table("interactions", [dict(m=int(r[0]), n=int(r[1]), a=r[2], b=r[3], c=r[4])
                                     for r in t["interactions"]])

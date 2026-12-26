@@ -232,11 +232,8 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 		given_pairs = read_transport(mut ts, component_names)!
 		if given_pairs.len > 0 {
 			if modelled.transport is transport.Mixture {
-				// Named, not spread: `...` on a smart-cast interface copies nothing
-				// (docs/v-for-go.md).
-				base := modelled.transport as transport.Mixture
 				transported = transport.Mixture{
-					pures: base.pures
+					...modelled.transport
 					pairs: given_pairs.map(it.pair)
 				}
 			} else {
@@ -451,18 +448,21 @@ fn located_plan(err IError, mut units Section, mut top Section) IError {
 	return top.located(err)
 }
 
-// check_text refuses what would bring V's parser down, which nothing can catch:
-// a \u escape, whose check runs off the end of its string when it's the right
-// distance from it (a bug in V 0.5.2's toml.checker); nesting deep enough
-// to overflow the stack; and a key of digits and a dash that isn't a bare
-// key with its = (or its . or a header's ]) right after it. V 0.5.2's
-// toml.parser reads such a key up to the next =, . or ], so with none it
-// reads past the end of the text for ever, and with one it makes a key of
-// whatever came between: `1-butanol  0.2, methanol = 0.05` read as one key,
-// `1-butanol0.2,methanol` (M14 step 2's fuzz). It walks strings and
-// comments as TOML has them, so that a Windows path in a 'literal string' is
-// left alone, and knows where a key may start: a line's start outside any
-// brackets, after { or , in an inline table, and in a header.
+// check_text refuses, each at its line, what V's parser misreads or refuses
+// with no line of its own (M15 step 2, for V 0.5.3):
+//   - a number with something after it, or an exponent with no digits. V reads
+//     `1e5x` as 100000 and `1e` as 0, without a word, and until 0.5.3 read `1x`
+//     as 1. A whole number past 64 bits, which V refuses, has the way to
+//     write it;
+//   - a key of digits and a dash that isn't a bare key with its = (or its . or
+//     a header's ]) right after it, as `1-butanol  0.2`. Until 0.5.3 V read
+//     such a key up to the next =, or past the end of the text for ever; now
+//     it refuses most of them, but with no line, in its parser's own words;
+//   - nesting past max_nesting. V stops at 1024, with no line.
+// It walks strings and comments as TOML has them, and knows where a key may
+// start: a line's start outside any brackets, after { or , in an inline
+// table, and in a header. Until M15 it refused every \u escape too, which
+// could bring V's checker down.
 pub fn check_text(text string) ! {
 	mut line := 1
 	mut i := 0
@@ -492,7 +492,7 @@ pub fn check_text(text string) ! {
 				prev = c
 			}
 			`"` {
-				i, line = skip_basic(text, i, line)!
+				i, line = skip_basic(text, i, line)
 				prev = c
 			}
 			`[`, `{` {
@@ -549,6 +549,21 @@ pub fn check_text(text string) ! {
 					i = j
 					continue
 				}
+				if !keying && prev in [u8(0), `=`, `[`, `,`] && (c.is_digit()
+					|| (c in [`+`, `-`] && i + 1 < text.len && text[i + 1].is_digit())) {
+					mut j := i + 1
+					for j < text.len && (text[j].is_letter() || text[j].is_digit()
+						|| text[j] in [`_`, `.`, `+`, `-`]) {
+						j++
+					}
+					why := number_fault(text[i..j])
+					if why != '' {
+						return file_error(line, '', why, [])
+					}
+					prev = text[j - 1]
+					i = j
+					continue
+				}
 				if c != ` ` && c != `\t` && c != `\r` {
 					prev = c
 				}
@@ -556,6 +571,57 @@ pub fn check_text(text string) ! {
 			}
 		}
 	}
+}
+
+// number_fault is why a bare value that begins like a number isn't one, or ''.
+// A date, a time and a hexadecimal, octal or binary number are V's to judge,
+// and so is what V refuses with an excerpt, which has its line: `01`, `1.`.
+fn number_fault(t string) string {
+	if t.len > 4 && t[4] == `-` && t[..4].bytes().all(it.is_digit()) {
+		return ''
+	}
+	body := if t[0] in [`+`, `-`] { t[1..] } else { t }
+	if body.len > 1 && body[0] == `0` && body[1] in [`x`, `o`, `b`] {
+		return ''
+	}
+	plain := body.replace('_', '')
+	if plain.bytes().all(it.is_digit()) {
+		// i64's least below zero, u64's greatest above it: what V reads.
+		most := if t[0] == `-` { '9223372036854775808' } else { '18446744073709551615' }
+		if plain.len > most.len || (plain.len == most.len && plain > most) {
+			return '`${t}` is too long for a whole number: write it as ${t}.0'
+		}
+		return ''
+	}
+	return if decimal(plain) { '' } else { '`${t}` is not a number' }
+}
+
+// decimal is whether s is digits, with a point or an exponent of digits.
+fn decimal(s string) bool {
+	mut i := past_digits(s, 0)
+	if i < s.len && s[i] == `.` {
+		i = past_digits(s, i + 1)
+	}
+	if i < s.len && s[i] in [`e`, `E`] {
+		i++
+		if i < s.len && s[i] in [`+`, `-`] {
+			i++
+		}
+		first := i
+		i = past_digits(s, i)
+		if i == first {
+			return false
+		}
+	}
+	return i == s.len
+}
+
+fn past_digits(s string, from int) int {
+	mut i := from
+	for i < s.len && s[i].is_digit() {
+		i++
+	}
+	return i
 }
 
 // skip_literal is past a literal string, single or triple quoted.
@@ -582,16 +648,13 @@ fn skip_literal(text string, start int, first int) (int, int) {
 }
 
 // skip_basic is past a basic string, single or triple quoted.
-fn skip_basic(text string, start int, first int) !(int, int) {
+fn skip_basic(text string, start int, first int) (int, int) {
 	mut line := first
 	triple := starts_at(text, start, '"""')
 	mut i := start + if triple { 3 } else { 1 }
 	for i < text.len {
 		c := text[i]
 		if c == `\\` {
-			if i + 1 < text.len && text[i + 1] in [`u`, `U`] {
-				return file_error(line, '', r'a \u escape: write the character itself', [])
-			}
 			i += 2
 			continue
 		}
@@ -613,7 +676,7 @@ fn skip_basic(text string, start int, first int) !(int, int) {
 }
 
 // syntax_error is the line and reason in an error from V's parser or
-// checker. V 0.5.2's look like `checker.Checker.check_number numbers like
+// checker. Most look like `checker.Checker.check_number numbers like
 // "01" can not start with a zero in ... = 2\nc = 01...`: no line, but an
 // excerpt, the text 10 bytes either side of the token's position (its
 // scanner's excerpt(pos, 10)), newlines written \n. Found once in the text,

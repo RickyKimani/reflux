@@ -972,10 +972,7 @@ it may have meant, and so is `at` on a stream that runs between two units.
 
 ## What it refuses that TOML allows
 
-- **A `\u` escape.** Write the character itself. V 0.5.2's TOML reader can crash
-  on one, and nothing can catch that, so reflux refuses them first.
-- **Nesting past 32 levels.** No flowsheet comes near it, and it's what would
-  overflow the stack.
+- **Nesting past 32 levels.** No flowsheet comes near it.
 - **An escaped quote in a quoted table name,** such as `[unit."a\"b"]`: V's reader
   refuses that.
 

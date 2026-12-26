@@ -351,7 +351,7 @@ fn (mut s Scanner) value(kind SpanKind, path string, keys []KeyPart, line int) !
 
 fn (mut s Scanner) array(path string) ! {
 	s.i++
-	// V 0.5.2 reads one comma before an array's first element, [,1] and
+	// V reads one comma before an array's first element, [,1] and
 	// [ , ], and any comma with a newline before it, [1,\n,2] and [1,\n,],
 	// which TOML doesn't: the scanner reads what V reads (step 2), so that a
 	// file that loads has its spans.
@@ -578,6 +578,17 @@ fn unquote(q string) string {
 			`r` { out << `\r` }
 			`b` { out << 8 }
 			`f` { out << 12 }
+			`u`, `U` {
+				// \u00e9 or \U0001F600: four or eight hexadecimal digits.
+				n := if e == `u` { 4 } else { 8 }
+				if code := code_point(inner, i + 2, n) {
+					out << utf32_to_str(code).bytes()
+					i += 2 + n
+					continue
+				}
+				out << c
+				out << e
+			}
 			else {
 				out << c
 				out << e
@@ -586,6 +597,26 @@ fn unquote(q string) string {
 		i += 2
 	}
 	return out.bytestr()
+}
+
+// code_point is the character n hexadecimal digits at i name, or none if
+// they aren't there or name none: past 10FFFF, or half a surrogate pair.
+fn code_point(s string, i int, n int) ?u32 {
+	if i + n > s.len {
+		return none
+	}
+	mut code := u32(0)
+	for k in i .. i + n {
+		if !s[k].is_hex_digit() {
+			return none
+		}
+		digit := if s[k].is_digit() { s[k] - `0` } else { (s[k] | 0x20) - `a` + 10 }
+		code = code * 16 + digit
+	}
+	if code > 0x10ffff || (code >= 0xd800 && code < 0xe000) {
+		return none
+	}
+	return code
 }
 
 // Lookups.

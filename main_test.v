@@ -211,10 +211,17 @@ fn test_fit_prints_the_constants_and_writes_its_reports() {
 
 // The workers by default are the processors (M8's D8).
 fn test_the_processors() {
-	assert cpus() >= 1
+	n := workers(cmdline.Invocation{}) or { panic('refused') }
+	assert n >= 1
 	$if windows {
-		assert cpus() == os.getenv('NUMBER_OF_PROCESSORS').int()
+		assert n == os.getenv('NUMBER_OF_PROCESSORS').int()
 	}
+	one := workers(cmdline.Invocation{
+		values: {
+			'workers': ['1']
+		}
+	}) or { panic('refused') }
+	assert one == 1
 }
 
 // --trace prints each pass as it's made (M14's D14), so before the table:

@@ -95,7 +95,7 @@ pub:
 
 // VolumeFunction is F at a fixed T and n, as a function of V. It's an
 // interface, implemented by a small struct per model, rather than a struct
-// of closures: V 0.5.2 never frees a closure, and the volume solver makes
+// of closures: V never frees a closure, and the volume solver makes
 // one of these for every root it finds (see docs/v-for-go.md).
 pub interface VolumeFunction {
 	// at is F, F_V and F_VV at V: what the volume solver needs.

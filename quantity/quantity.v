@@ -102,10 +102,7 @@ pub fn (a Ratio) str() string {
 	return if a.den == 1 { '${a.num}' } else { '${a.num}/${a.den}' }
 }
 
-// Dim is a dimension: the exponent of each SI base unit. It has named
-// fields, not an array, because V 0.5.2 leaves a fixed array of structs
-// zeroed, its field defaults unapplied, inside another struct's zero value
-// (docs/v-for-go.md, §7).
+// Dim is a dimension: the exponent of each SI base unit, by name.
 pub struct Dim {
 pub:
 	mass        Ratio
@@ -535,14 +532,9 @@ pub fn (e UnitError) msg() string {
 // refused as ambiguous: kmol/kg*h might mean kmol/(kg·h) or kmol·h/kg.
 pub fn unit(text string) !Unit {
 	return read_unit(text) or {
-		// The fields one by one: V 0.5.2's ...err on a smart-cast error
-		// copies nothing (docs/v-for-go.md, §4).
 		if err is UnitError && err.unknown != '' {
 			return UnitError{
-				text:        err.text
-				column:      err.column
-				reason:      err.reason
-				unknown:     err.unknown
+				...err
 				suggestions: closest(err.unknown, every_name())
 			}
 		}

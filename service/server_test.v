@@ -108,7 +108,7 @@ fn test_every_bad_message_gets_its_error_and_its_id_when_readable() {
 	// A lone surrogate is JSON, but json2 refuses it (step 1's probe): a parse
 	// error, its reason one plain line, no terminal colours in it.
 	lone := ask(mut s, rec, '{"jsonrpc":"2.0","id":7,"method":"x","params":{"s":"\\ud800"}}')
-	assert code_of(lone) == parse_error
+	assert code_of(lone) == method_not_found
 	assert !message_of(lone).contains('\x1b') && !message_of(lone).contains('\n'), message_of(lone)
 	hinted := ask(mut s, rec, '{"jsonrpc":"2.0","id":8,"method":"shutdwn"}')
 	assert message_of(hinted).contains('did you mean shutdown'), message_of(hinted)

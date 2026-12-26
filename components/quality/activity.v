@@ -276,7 +276,7 @@ fn activity_lines(db components.Database) ![]string {
 		for e in db.list() {
 			r := db.find(e.cas)!
 			g := match v {
-				.original { r.groups.unifac_vle }
+				.original, .psrk { r.groups.unifac_vle }
 				.lle { r.groups.unifac_lle }
 				.dortmund { r.groups.modified_unifac }
 			}

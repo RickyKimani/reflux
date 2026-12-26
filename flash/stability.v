@@ -368,7 +368,7 @@ fn (f Feed) trial(s Start, max_steps int) !Trial {
 				jump := lambda / (1.0 - lambda)
 				acc_u := []f64{len: nc, init: next_u[index] + jump * step[index]}
 				// An extrapolation with no state is dropped. (Not `next =
-				// f.at(acc_u) or { none }`: V 0.5.2 compiles that into an
+				// f.at(acc_u) or { none }`: V 0.5.3 compiles that into an
 				// Option holding an empty error, which `next or {...}` then
 				// returned for the whole test, and whose msg() panics.)
 				if q := f.at(acc_u) {

@@ -49,9 +49,10 @@ fn write_table(mut b strings.Builder, header string, table map[string]ast.Value)
 	}
 }
 
-// basic_string is text as a TOML basic string. V's parser hands strings over
-// decoded, so what it undid has to be done again.
-fn basic_string(text string) string {
+// basic_string is text as a TOML basic string, every control character
+// escaped (TOML refuses them raw). V's parser hands strings over decoded, so
+// what it undid has to be done again. The service's edits write theirs so too.
+pub fn basic_string(text string) string {
 	mut b := strings.new_builder(text.len + 2)
 	b.write_u8(`"`)
 	for c in text {
@@ -63,7 +64,13 @@ fn basic_string(text string) string {
 			`\t` { b.write_string(r'\t') }
 			`\f` { b.write_string(r'\f') }
 			`\b` { b.write_string(r'\b') }
-			else { b.write_u8(c) }
+			else {
+				if c < 0x20 || c == 0x7f {
+					b.write_string('\\u00${c.hex()}')
+				} else {
+					b.write_u8(c)
+				}
+			}
 		}
 	}
 	b.write_u8(`"`)

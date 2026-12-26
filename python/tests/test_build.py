@@ -108,16 +108,16 @@ def test_values_and_keys_are_written_as_the_file_takes_them():
     with pytest.raises(reflux.LoadError) as e:
         reflux.read_text(text.replace('flow = "100 mol/s"', "flow = 100"))
     assert e.value.key == "feed.hot feed.flow" and "needs a unit" in e.value.reason
-    # A name with a backslash and a quote in it survives the trip.
+    # A name with a backslash, quotes and control characters in it survives
+    # the trip.
     odd = reflux.Flowsheet(["methane"], model="PR")
-    name = 'c:\\a "b"'
+    name = 'c:\\a "b"\x01\x1f\x7f'
     odd.feed(name, T="300 K", P="1 bar", flow="1 mol/s", mole_fractions={"methane": 1})
     odd.add("valve", "v", in_=name, out="low", outlet_P="0.5 bar")
     assert odd.solve().streams.names == [name, "low"]
     # A list of numbers is a list.
     assert "[1.0, 2.5]" in reflux.Flowsheet().solver(tears=np.array([1, 2.5])).to_toml()
-    with pytest.raises(ValueError):
-        fs.add("valve", "x", note="a\x01b").to_toml()
+    assert r'note = "a\u0001b\u007f"' in fs.add("valve", "x", note="a\x01b\x7f").to_toml()
     with pytest.raises(TypeError):
         reflux.Flowsheet(["methane"]).feed("f", T=object()).to_toml()
     with pytest.raises(ValueError):

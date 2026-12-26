@@ -67,7 +67,7 @@ fn missing(id i64) string {
 // claim is a flowsheet's state, marked busy for the calling thread (M10b's
 // D4): a flowsheet is used by one thread at a time, and another thread's
 // call while it's busy is refused, never a race. The flag is the registry's
-// lock's to guard, which is held only to look and mark: V 0.5.2's
+// lock's to guard, which is held only to look and mark: V 0.5.3's
 // Mutex.try_lock always fails on Windows unless built with -d windows_7.
 fn claim(id i64) !&FlowsheetState {
 	registry.mu.lock()

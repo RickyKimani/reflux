@@ -341,7 +341,7 @@ Each model writes its derivatives analytically. The tests make that safe:
 - Σ nᵢ ln φᵢ = Gʳ/RT.
 
 **Why not automatic differentiation?** It's the modern choice (teqp and
-Clapeyron.jl use it), but in V 0.5 operator overloading only works between
+Clapeyron.jl use it), but in V operator overloading only works between
 operands of the same type, so `2.0 * x` doesn't compile when `x` is a dual
 number. Model code written over a generic number type would be cluttered with
 conversions. If V lifts that restriction this is worth revisiting.
@@ -3623,7 +3623,9 @@ language, so its conventions are the same for every function (M10a's D2):
   like any other. Windows drops an exited thread itself.
 - **Exports** are exactly the header's functions: a `.def` file on Windows and
   a linker version script on Linux, both written from the header by
-  [tools/python.vsh](../tools/python.vsh). On Windows the header is compiled
+  [tools/python.vsh](../tools/python.vsh). Windows' has one name more, V's own
+  table `_v_interface_exports`, which V puts in every library it builds there
+  and nothing here reads. On Windows the header is compiled
   with the module, so a declaration that disagrees with the code fails the
   build. That's also why the header has no `const`: V can't write it, so
   the definitions it generates take `char *`, and a `const char *` in the
@@ -5151,7 +5153,7 @@ These notes respond to the slow solves and slow sensitivity runs in DWSIM.
     faster for 2, 5 and 10 components, and the reference flowsheet's solve 2.5
     times. In the benchmark, beside DWSIM: PH in 1.6, 4.0 and 5.9 ms against
     DWSIM's 3.5, 4.8 and 5.2, and the flowsheet in 26 ms against 559.
-- **No closures in the solvers.** V 0.5.2 never frees a closure. When the
+- **No closures in the solvers.** V never frees a closure. When the
   solvers took function values, every PH flash leaked 18 KB and every
   bubble point 3 KB, a few closures each, which a sensitivity study would
   have turned into gigabytes. `numeric`'s solvers take interfaces

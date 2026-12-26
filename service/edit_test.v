@@ -257,14 +257,8 @@ fn test_fold_keeps_edits_on_the_original() {
 }
 
 fn test_values_are_written_as_toml_reads_them() {
-	// A control character with no escape of its own: refused, since the
-	// reader refuses \u.
-	toml_value(json2.Any('a\x01b')) or {
-		assert err.msg().contains("a control character a flowsheet file can't hold")
-	}
-	if _ := toml_value(json2.Any('a\x01b')) {
-		assert false, 'a control character written'
-	}
+	// A control character with no escape of its own, by its number.
+	assert toml_value(json2.Any('a\x01b\x1f\x7f'))! == r'"a\u0001b\u001f\u007f"'
 	assert toml_value(json2.Any('a\tb'))! == '"a\\tb"'
 	cases := ['"300 K"', '0.7', '24', '-3', '1e-20', 'true', '[24, 10]', '[[30, 10], [30, 14]]',
 		'{"a":"methane","b":"ethane","k":0.01}', '"tab\\there \\"q\\" back\\\\slash é"']
@@ -535,7 +529,6 @@ fn test_every_kind_of_edit_on_every_golden_flowsheet() {
 		// Add a feed with a unit to take it (a feed alone goes to no inlet,
 		// refused before format 9), and take both out.
 		first := base.names[0]
-		// (Not `x := f() or { stmt; value }`: V 0.5.2 makes C that doesn't build.)
 		if _ := step(mut s, mut d, '[{"op":"add","table":["feed","extra"],"values":{"T":"300 K","P":"2 bar","flow":"1 mol/s","mole_fractions":{${str_json(first)}:1}}},{"op":"add","table":["unit","warmer"],"values":{"type":"heater","in":"extra","out":"warm extra","outlet_T":"310 K"}}]') {
 			assert load(d.text)!.sheet.feeds.len == base.sheet.feeds.len + 1
 			step(mut s, mut d, '[{"op":"remove","key":["unit","warmer"]},{"op":"remove","key":["feed","extra"]}]')!

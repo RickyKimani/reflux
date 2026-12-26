@@ -24,10 +24,56 @@ Keep this section current: update it whenever a step is committed.
   and merged into `main` (PRs #1 to #8, #10, #11 with #12 for M5b, #14
   for M7, #15 for M10b, #16 for M12 and #17 for M14), with one fix after M6
   (PR #9, below) and CI's 60-minute limit for every job (PR #13), raised to
-  90 after M12 (below). By the roadmap, M11 or M13 is next, the owner's to
-  choose.
+  90 after M12 and back to 60 in M15's step 3 (below). M15 is under way; M11
+  and M13 come after it.
+- **M15 is planned and approved** (2026-12-24): `docs/m15-plan.md`, on branch
+  `m15` (from `main` at `8d6f71d`), ending in v0.12.0. V upgraded, CI's slow
+  jobs, forms for specs, studies and optimisations, the start page of
+  drawings, five themes, and Python wheels with the command line as a
+  download. Criteria 1–11, decisions D1–D19, steps 0–14 in bundles A (0), B
+  (1–3, CI and V, with a full check and a pull request of its own), C (4–7,
+  the forms), D (8–10), E (11–14).
+  - **Step 0 is done** (2026-12-25), criterion 1 amended and approved. The
+    new V, `weekly.2026.50` (`c5e0272`), moves no golden report on Windows or
+    Linux; its patch is `reflux-extras/v-trial/reflux-fixes.patch`, for step
+    2. V, the library and the command line build in `manylinux_2_28` and need
+    only glibc 2.17.
+  - **Step 1, the cache fix, is built and committed** (2026-12-25):
+    `check.vsh` and `affected.vsh` pass `-nocache` to every build but Windows'
+    tcc's. CI's run on it passed (51767010117): Ubuntu's tcc job 36.5 minutes,
+    its compiling 55 where a run without the fix took 209. Left for step 3:
+    Ubuntu's gcc 49, Windows' tcc 48 and gcc 73, against criterion 2's 45.
+  - **Step 2, the new V, is built, committed and pushed** (2026-12-25): `.v-version` is
+    `c5e0272` (0.5.3), and no answer moved: the goldens and both sweeps to the
+    byte, 218 test files, 260 Python tests, no timing more than 10% slower.
+    `check_text` refuses a number with something after it (`1x`, `1e5x`) at its
+    line; `\u` escapes are read, and every writer escapes control characters;
+    four workarounds gone. `v test` now stops a program after 300 s
+    (`VTEST_TIMEOUT`) and builds a folder's tests into one. Planted mistakes
+    37: 30 caught, 5 after tests were added, 2 whose code went. CI's first run
+    on it (51804571221): every job under 45 minutes (Ubuntu 27 and 33, Windows
+    27 and 39), one failure, `service/run_test.v`'s unsteady heap test, now in
+    `bug-fixes`' form. Its second (51813799820) failed on a browser test's
+    race ("a feed from the palette"), fixed in the test. Its third (51822666445)
+    passed every job, the longest 33 minutes: three runs in a row under 45. The
+    owner's installed V is still 0.5.2: to update once `m15` merges.
+  - **Step 3, CI under its limit, is done and committed** (2026-12-25). D6
+    amended, approved the same day: `eos/flash_test.v` isn't split, since the
+    new V builds a module's test files into one program. V's module cache still
+    slows Linux's builds and doesn't exist on Windows, so every build passes
+    `-nocache`. The jobs' limit is 60 minutes again, a test program's 40 on CI
+    and 90 in `check.vsh` and `affected.vsh`. Bundle B's full tcc check passed
+    on the new V: 218 test files, 56 minutes, `eos`'s program 47 of them. CI's
+    run on it passed (51839092138), the longest job 36 minutes: criterion 2 is
+    met.
+  - **`main` at `2dc9865` is merged into `m15`** (2026-12-25; PRs #18 and #19,
+    written on the old V): conflicts in `study_command.v`,
+    `service/edit_ops.v` and the notes, and `main_test.v`'s processors test
+    put right. The full tcc check passed on the two together (219 test files),
+    as did the Python tests (260), Vitest (952) and the browser tests (52). Next: bundle
+    B's pull request, when the owner asks.
 - **Bugs from the worked examples** (2026-12-25, the owner's "fix/triage
-  bugs"; branch `bug-fixes`, from `main` at `8d6f71d`): eleven of
+  bugs"; branch `bug-fixes`, merged in PR #19, `2dc9865`): eleven of
   `docs/deferred.md`'s, found writing sixteen lessons in `reflux-extras`.
   - V: the whole's balance allowed row by row what the tears leave open (an
     element's row Σ|cᵢ|·gapᵢ: an ammonia loop's converged answers were
@@ -375,8 +421,8 @@ Keep this section current: update it whenever a step is committed.
       tests `cargo test -p reflux-disk`. Found: `ReplaceFileW` leaves
       moments with no file under the name. And a list that opened
       under a still mouse took its row for the choice (`lib/pointer.ts`).
-- **The command line's framework is done** (2026-12-25, branch `cli`, `main`
-  at v0.11.0 merged into it): `cmdline`, C0 to C7 of
+- **The command line's framework is done** (2026-12-25, merged in PR #18,
+  `2738f84`): `cmdline`, C0 to C7 of
   `cmdline/milestones.md`, which has each one's status.
   - Every command is in `commands.v`'s tree, parsed by `cmdline.parse`, and
     run by its function in `handlers`, which takes the `Invocation`; the
@@ -395,7 +441,7 @@ Keep this section current: update it whenever a step is committed.
 - **CI's Ubuntu tcc job is too slow** (2026-12-15): on PR #16's run it was
   cancelled at the 60-minute limit with no test failing (47 minutes on the
   push run). The owner merged without rerunning it and raised the limit to
-  90 for now; the triage is to come. From the logs: `eos/flash_test.v`
+  90 for now; M15's steps 1 to 3 put it right (22 minutes). From the logs: `eos/flash_test.v`
   runs 20 minutes or more under Ubuntu's tcc (15 Windows' tcc, 3 Ubuntu's
   gcc), its UV flashes on associating mixtures stepping back through TV
   flashes that fail slowly (step 15's start; 553 s before it here), and
@@ -1789,8 +1835,8 @@ v run . envelope FILE --binary A B --at "1 atm"                  # a binary's T�
 v run . demo                     # the demo; `v run . demo 300 2.5` sets T (K) and P (bar)
 v run tools/release.vsh          # the release gate: why this commit can't be tagged, or the tag commands
 v run tools/python.vsh test      # the C API's library (gcc), then the Python tests (uv, pytest)
-REFLUX_FUZZ_SEED=3 REFLUX_FUZZ_CALLS=20000 v -cc gcc -cflags -O2 test capi/fuzz_test.v   # a longer fuzz (never -prod: it drops asserts)
-REFLUX_EOS_SWEEP=1 v -cc gcc -cflags -O2 -W -stats test eos/flash_test.v   # M12's models through every flash, every grid state
+REFLUX_FUZZ_SEED=3 REFLUX_FUZZ_CALLS=20000 v -cc gcc -cflags -O2 test -timeout 3600 capi/fuzz_test.v   # a longer fuzz (never -prod: it drops asserts)
+REFLUX_EOS_SWEEP=1 v -cc gcc -cflags -O2 -W -stats test -timeout 3600 eos/flash_test.v   # M12's models through every flash, every grid state
 ```
 
 - **`check.vsh`** runs `v fmt -verify`, `v vet` and `v -cc <cc> -W test` on
@@ -1807,18 +1853,23 @@ REFLUX_EOS_SWEEP=1 v -cc gcc -cflags -O2 -W -stats test eos/flash_test.v   # M12
   or naming a changed data file, fmt and vet on the changed files, `v
   -check` on changed scripts, and the build and smoke runs if `main` is
   reached. It isn't a full check; CI runs one at every push.
-- **Test builds are the slow part:** each `_test.v` file is compiled into a
-  program of its own. `check.vsh` runs up to 4 at once (V's runner would
-  allow one per 8 GiB of RAM: one here), and builds with `-nocache` under
-  gcc, where V 0.5.2's module cache made each build about three times
-  slower: about an hour on this laptop by M6. Run any full check in the
-  background, and don't edit or regenerate anything it compiles or reads
-  until it finishes.
+- **`v test` stops a test program after 300 s** since V 0.5.3, and calls it
+  failed. Six of reflux's tests take longer, so `check.vsh` and
+  `affected.vsh` set `VTEST_TIMEOUT` to 5400, and CI 2400. By hand,
+  `-timeout 3600`.
+- **Test builds are the slow part.** `v test` compiles the tests of one
+  folder into one program, and runs them file by file if it fails.
+  `check.vsh` runs up to 4 at once, and builds with `-nocache`: V's module
+  cache makes Linux's builds slower, and on Windows there is none. A full
+  check takes about an hour on this laptop: run it in the background, and
+  don't edit or regenerate anything it compiles or reads until it finishes.
 - **WSL:** the owner's machine has Ubuntu 26.04.1 under WSL 2 (since
   2026-12-03), the release CI's `ubuntu-latest` runs, gcc 15.2 as CI's, and
   Linux's 8 MB stack: Linux-only failures reproduce there (it overflowed V's
   compiler on bundle B's `as` cast as CI did). Run from the Windows tree:
   `wsl -e bash -lc 'cd /mnt/c/Users/Ricky/dev/reflux && v -W test …'`.
+  - The new V, `c5e0272`, is in `~/linux-trial/native-v`; put it first on
+    PATH for a tree that pins it (M15's step 2).
   - V 0.5.2 `eab77e7` is in `~/vlang`, on PATH by `~/.local/bin/v`. V's
     `make` pulls the newest `vlang/vc` bootstrap C, which no longer builds
     the pinned V (its `v1` calls a `string__split_next` the old vlib lacks),
@@ -1836,7 +1887,8 @@ REFLUX_EOS_SWEEP=1 v -cc gcc -cflags -O2 -W -stats test eos/flash_test.v   # M12
     reading 640 component files over WSL's file bridge.
 - **CI** (`.github/workflows/ci.yml`) runs `check.vsh` on Ubuntu and Windows
   with both tcc and gcc. The gcc jobs also run `tools/python.vsh test`. V is
-  pinned to the commit in `.v-version` (0.5.2, eab77e7).
+  pinned to the commit in `.v-version` (0.5.3, c5e0272, `weekly.2026.50`,
+  since M15's step 2).
   - V is cached by OS, commit and build recipe (`-vc`). On a miss CI builds
     it from `vlang/vc`'s snapshot of that commit, the one whose message
     names it, without pulling: `make fresh_tcc` then `make local=1` on
@@ -2208,7 +2260,7 @@ over the rest, built into a shared library for the Python package in
   conditions hold, and `least_squares` (`Residuals`, `LeastSquaresError`) a
   minimum only once its gradient test does. They take what they solve as an interface
   (`Function`, `FallibleFunction`, `System`, `Equations`, `Objective`), never
-  a closure: V 0.5.2 never frees a closure, and one per flash leaked kilobytes.
+  a closure: V never frees a closure, and one per flash leaked kilobytes.
 - **`components`** runs the data pipeline: ChemSep XML, a strict importer,
   one TOML file per compound in `data/components/`, then the database API.
   The API yields `thermo.Component`, `IdealGas` and kᵢⱼ matrices from the
@@ -2390,11 +2442,13 @@ or a test:
   `assert` ("0 asserts"). For an optimised test, `-cc gcc -cflags -O2`.
 - **`v vet` doesn't type-check**, so compile what you change, `.vsh`
   scripts included.
-- **On Windows, `import runtime` defeats V's default compiler** (tcc can't
-  parse `psapi.h`). Only the fallback compiler builds such a program.
-- **V reports its own failed builds** to bugs.vlang.io when its fallback
-  compiler succeeds: build options and C errors, with local paths. Set
+- **V reports its own failed builds** to bugs.vlang.io when the C it wrote
+  doesn't compile: its version, the OS and the C compiler's error. Set
   `V_C_ERROR_BUG_REPORT_DISABLED=1` when probing V's edges.
+- **`-cc tcc` falls back to gcc** when tcc refuses the C, with only a
+  warning, so look for it before saying tcc builds something.
+- **`==` on arrays of floats compares numbers:** 0.0 equals −0.0, and a NaN
+  nothing. For "the same bits", map both by `math.f64_bits`.
 - **Structs:** a struct field of function type needs `@[required]` or a
   default. Writing `= false` on a `bool` field is an error, because fields
   are zeroed already.
@@ -2415,9 +2469,9 @@ or a test:
   A test may hold an upper bound or "nothing allocated" (tcc's build
   catches it), never a count of work. Count the work itself.
 - **A panic can't be caught.** There's no `recover`, so what a library might
-  panic on must be kept from it: `toml.parse_text` on a `\u` escape, for one.
-  It hangs for ever on a key of digits and a dash with no `=` after it
-  (`1-b`): `flowsheet.check_text` refuses both first.
+  panic on must be kept from it. V's `toml` has got better at this, but still
+  reads `1e5x` as 100000, and refuses some things with no line:
+  `flowsheet.check_text` refuses those first, so call it before any parse.
 - **Module `main`'s functions keep their C names,** unprefixed: one named
   like a C library function (`finite`, in MinGW's `math.h`) builds under
   tcc and fails under Windows' gcc. Build `main` with gcc when you add one.
@@ -2431,20 +2485,15 @@ or a test:
   It's the owner's security setting: don't work around it. See
   `docs/v-for-go.md`, §1.
 - **`json2`** leaves a `none` field out unless it has `@[json_null]`, and
-  writes a map's keys sorted, so anything ordered goes in an array. In
-  0.5.2 `Any.arr()` is deprecated, an error under `-W`: use `as_array()`.
+  writes a map's keys sorted, so anything ordered goes in an array. `Any.arr()`
+  is deprecated, an error under `-W`: use `as_array()`.
   It knows a type by its short name: a struct named like another module's
   type that it decodes breaks the decode (M5b's `transport.MethodUsed`).
 - **A `!` in a test function that doesn't return a Result** can turn a typed
   error into a `V panic` with no FAIL line, so a panic in a test's output
   isn't always a panic in the code.
 - **Inside `or {}`, `err` is the error,** even where a parameter is called
-  `err`: name a C buffer parameter `buf`. And `T{...err, …}` on a smart-cast
-  `err` copies nothing: cast with `as` first, or name the fields. A
-  smart-cast interface value spread straight into an interface variable
-  (`m = T{...x, …}`) copies garbage: into a local first, or name them.
-- **A fixed array of structs inside another struct's zero value** skips the
-  element type's field defaults. Named struct fields keep theirs.
+  `err`: name a C buffer parameter `buf`.
 - **`v fmt -w` rewrites a file that doesn't parse,** and can drop lines.
   Compile first; mind an apostrophe in a single-quoted string.
 - **`@[has_globals]`** allows `__global` in the file it heads, not its whole

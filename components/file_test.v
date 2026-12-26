@@ -197,11 +197,10 @@ fn test_numbers_are_checked() {
 	// An integer is fine where a float is expected…
 	r := parse_toml(minimal_text + '\n[constants]\ntc = 425\n', '106-97-8.toml')!
 	assert r.constants.tc or { 0.0 } == 425.0
-	// …unless it's too big to be exact. V's toml reads `inf` as such an
-	// integer, and `nan` as a string; both are refused.
+	// …unless it's too big to be exact. TOML's `inf` and `nan` are refused.
 	refused(minimal_text + '\n[constants]\ntc = 9007199254740993\n', 'too large to be exact')
-	refused(minimal_text + '\n[constants]\ntc = inf\n', 'too large to be exact')
-	refused(minimal_text + '\n[constants]\ntc = nan\n', 'should be a number, not a string')
+	refused(minimal_text + '\n[constants]\ntc = inf\n', 'is not finite')
+	refused(minimal_text + '\n[constants]\ntc = nan\n', 'is not finite')
 }
 
 fn test_required_keys() {

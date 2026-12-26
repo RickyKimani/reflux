@@ -82,12 +82,10 @@ fn serve_smoke(exe string) {
 	}
 }
 
-// vcc is `v -cc <cc>`, with -nocache for gcc, as check.vsh's.
+// vcc is `v -cc <cc> -nocache` followed by args, as check.vsh's, which
+// says why.
 fn vcc(cc string, args []string) []string {
-	mut cmd := ['v', '-cc', cc]
-	if cc != 'tcc' {
-		cmd << '-nocache'
-	}
+	mut cmd := ['v', '-cc', cc, '-nocache']
 	cmd << args
 	return cmd
 }
@@ -152,6 +150,9 @@ for program in p.programs {
 if p.tests.len > 0 {
 	if getenv('VJOBS') == '' {
 		setenv('VJOBS', '4', true)
+	}
+	if getenv('VTEST_TIMEOUT') == '' {
+		setenv('VTEST_TIMEOUT', '5400', true) // as check.vsh, which says why
 	}
 	mut test_args := ['-W', 'test']
 	test_args << p.tests.map(it.path)

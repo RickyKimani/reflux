@@ -1,9 +1,10 @@
 # V for Go programmers, as used in this repo
 
 Each section shows Go first, then V, and names the file in this repo where
-the V version appears. Written against **V 0.5.2**. V is pre-1.0 and
-changes between releases, so if something here stops compiling, check
-`v version` first.
+the V version appears. Written against **V 0.5.3** (`c5e0272`, the commit in
+[.v-version](../.v-version)). V is pre-1.0 and changes between releases, so if
+something here stops compiling, check `v version` first. A note that names
+V 0.5.2 was probed on it and gives the same on 0.5.3, unless it says otherwise.
 
 ---
 
@@ -64,7 +65,7 @@ evaluations for a binary flash). Two catches:
   whether the heap keeps growing.
 
 **Facts about the build** come from compile-time values: `@VCURRENTHASH`
-is V's commit (`eab77e7` here, as `.v-version` pins), while `@VHASH` is
+is V's commit (`c5e0272` here, as `.v-version` pins), while `@VHASH` is
 something else. `$if gcc { … } $else $if tinyc { … }` and `$if prod { … }`
 say how the program was built; [benchmarks/benchmarks.v](../benchmarks/benchmarks.v)
 puts both in the report.
@@ -84,29 +85,44 @@ resolves the bare name, so the module is now `benchmarks`.
 `-W` turns warnings into errors. Use it for tests and CI (see §4 for why).
 
 **`v test` is slower than `go test`, and two settings matter.** Go compiles
-each package once and links its tests. V compiles every `_test.v` file into
-a program of its own, with all of `vlib` it uses: 63 C compilations for
-reflux's 63 test files at the end of M10a, against 58 at the end of M4 and 45
-at the end of M3.
-- **Jobs:** the runner allows one job per 8 GiB of RAM, at most 4, so a
-  14 GiB machine runs them one at a time. A build peaks near 1 GB, so
-  `VJOBS=4` is safe there, and [tools/check.vsh](../tools/check.vsh) sets it.
+each package once and links its tests. V compiles all of `vlib` that a test
+uses with it. Each `_test.v` file was a program of its own until 0.5.3, whose
+`v test` builds those of one folder and module into one, up to 16, or 32 if
+they're the module's own (its name at their top). If that program fails, it
+runs them again file by file. A file that sets an environment variable, calls
+`exit` or reads `os.args` still runs alone. `VTEST_NO_BATCH=1` turns the
+grouping off, and so does `-stats`.
+- **Time limit:** since 0.5.3 a test program is stopped after 300 s, grouped or
+  not, and reported as failed. `VTEST_TIMEOUT`, or `v test -timeout`, sets
+  another in seconds, and 0 is none. A group that's stopped is run again file by
+  file. reflux's longest group takes 47 minutes on the laptop, so
+  [tools/check.vsh](../tools/check.vsh) sets 5400, and CI 2400. Go's limit is
+  ten minutes a package.
+- **Jobs:** a build peaks near 1 GB, so `VJOBS=4` is safe on a 14 GiB machine,
+  and check.vsh sets it.
 - **gcc and the module cache:** with gcc, V 0.5.2's module cache made each
   build about three times slower on Windows: 40 s against 12 s with
   `-nocache` for a small test. Most of the time goes on scanning cached
   objects' dependencies, plus replaying a build the cached path gives up on.
-  tcc is as fast either way.
+  On Linux it slowed tcc too: 144 s of processor time against 50 s for
+  `flowsheet/units_test.v`, and 3.7 GB of memory against 0.5. V 0.5.3's still
+  costs twice the time on an empty cache there, and a sixth more on a filled
+  one. On Windows it keeps no module cache, for tcc or for MSYS2's gcc:
+  `V3_CACHE_TRACE=1` prints why. So check.vsh passes `-nocache` everywhere.
 
 Together they took the gcc check from about 30 minutes to about 6 (382 s,
 257 s of it the tests), and the tcc check from about 5 minutes to 2.
 
-**This V reports its own build failures.** V 0.5.2 at eab77e7 carries two
-compilers. When the new default one fails to build a program's C and the
-old one, kept as a fallback, succeeds, V sends a "metadata-only" report to
-bugs.vlang.io. The report holds the V version, the OS, the C compiler, the
-build command and up to 64 KB of the C compiler's errors, so it includes
-your paths, but no source. It's off under GitHub Actions, and
-`V_C_ERROR_BUG_REPORT_DISABLED=1` turns it off anywhere.
+**This V reports its own build failures.** When the C it wrote doesn't
+compile, V sends a report to bugs.vlang.io: its version, the OS, the C
+compiler's name and that compiler's error, with no source. It sends none for a
+test or under GitHub Actions, and `V_C_ERROR_BUG_REPORT_DISABLED=1` turns it
+off anywhere.
+
+**`-cc tcc` isn't a promise.** When tcc can't build the C, V 0.5.3 warns
+("tcc compilation failed (…), falling back to …") and builds it again with gcc,
+even when `-cc tcc` was asked for by name. So a check that's meant to show that
+something builds under tcc has to look for that warning.
 
 **Gotcha: `v fmt -w` rewrites a file that doesn't parse.** `gofmt` refuses
 one. A single quote in `'a code the test doesn't know'` ended the string
@@ -279,7 +295,7 @@ f()                               // 1.0, not 5.0
 [numeric/integrate_test.v](../numeric/integrate_test.v) passes closures
 like this to the quadrature.
 
-**A closure is never freed.** Go's closures are ordinary garbage. V 0.5.2's
+**A closure is never freed.** Go's closures are ordinary garbage. V's
 aren't: each one keeps a few hundred bytes for the life of the program. A
 probe made 2 million closures in a loop, and the heap grew by 660 MiB per
 2 million. The same values boxed as an interface stayed at the same size,
@@ -432,7 +448,7 @@ p := thermo.saturation_pressure(eos, 350.0) or {       // handle it; `err` is in
 
 - **You can't silently drop a Result.** Using the value of a `!` function
   without `!` or `or {}` is a compile error. Calling one as a bare statement,
-  `f()`, is only a *warning* in V 0.5.2. Build and test with `-W`, which
+  `f()`, is only a *warning*. Build and test with `-W`, which
   turns warnings into errors. Go lets you write `p, _ := …` without any
   complaint.
 - `!` with no type (`fn check() !`) is Go's `func check() error`. See
@@ -530,21 +546,13 @@ rec := db.find('watr') or {
 }
 ```
 
-- **But don't spread that `err` into a copy.** Inside `if err is UnitError`,
-  `UnitError{...err, suggestions: s}` compiles and copies nothing: in a
-  probe the copy came out empty, and even `suggestions`, set beside the
-  spread, was lost. Cast first, `e := err as UnitError`, and `...e` works;
-  or name the fields, as `unit` in [quantity/quantity.v](../quantity/quantity.v)
-  does.
-
-- **Nor a smart-cast value straight into an interface variable.** With
-  `mut m := s.model` of an interface type and `base` smart-cast to `Mix`
-  by `if base is Mix`, `m = Mix{...base, pairs: p}` compiled and gave
-  `m` a `Mix` whose `pures` had 3,163,839,489 elements. The same literal
-  into a local first, `y := Mix{...base, pairs: p}`, then `m = y`, was
-  right, and so was naming the fields (probed in V 0.5.2). M5b's file
-  reader met it adding a file's pairs to a mixture's transport
-  ([flowsheet/file.v](../flowsheet/file.v)), and names the fields.
+- **Spreading a smart-cast value works since V 0.5.3.** Inside `if err is
+  UnitError`, `UnitError{...err, suggestions: s}` is a copy with new
+  suggestions, as `unit` in [quantity/quantity.v](../quantity/quantity.v)
+  writes it. V 0.5.2 compiled it and copied nothing. It also filled an
+  interface variable with garbage from `m = Mix{...base, pairs: p}`, which M5b's
+  file reader met ([flowsheet/file.v](../flowsheet/file.v)), and which is right
+  now.
 
 - **Wrapping** (Go's `fmt.Errorf("…: %w", err)`):
   `f() or { return error('loading ${path}: ${err}') }`. See `number` in
@@ -807,21 +815,13 @@ and a call through it allocates nothing (probed: 0 bytes in 10,000 calls).
 Methods on `Cubic` itself would have boxed a `Cubic` as a `Model` in every
 call, to pass it on to `solve_tp`.
 
-**A type assertion to a type that can't be in the interface is caught only
-by `is`.** Go refuses to compile both `x.(Cubic)` and `case Cubic:` where
-`Cubic` hasn't x's methods. V 0.5.2 refuses one form of three, so changing
-a field's interface type doesn't show every downcast of it (found in M6
-step 4, when `Fluid.model` became a `PhaseModel`):
-
-| Written, with `p` a `Phases` that a `Cubic` can't be | What V does |
-|---|---|
-| `p is Cubic`, `p !is Cubic` | a compile error |
-| `p as Cubic` | compiles, and returns a zero `Cubic`, with no panic |
-| `?Model(p)`, to another interface | passes `v -check`, then fails in C |
-
-An `as` between a type and an interface it does have panics properly when
-it's wrong. So after such a change, search for `as` by hand, and build the
-tests: `v -check` isn't enough.
+**A type assertion to a type that can't be in the interface is refused,** as
+Go refuses both `x.(Cubic)` and `case Cubic:` where `Cubic` hasn't x's methods.
+V 0.5.2 let `p as Cubic` through, and it returned a zero `Cubic` with no panic
+(found in M6 step 4, when `Fluid.model` became a `PhaseModel`); 0.5.3 makes
+that a compile error, as `p is Cubic` was. After changing a field's interface
+type, still build the tests: M6 met a conversion to another interface that
+passed `v -check` and failed in C.
 
 **A method with a value receiver can still count its calls,** through a
 pointer field. `numeric.Function` is `at(x f64) f64`, with no `mut`, so a
@@ -943,14 +943,11 @@ const ln_gamma_only = unsafe { Want(0) }` in
   Go would give you `Tc = 0` without complaint. Every field of `Component`
   is required. See [thermo/component.v](../thermo/component.v).
 - **Defaults:** `tol f64 = 1e-10` in the struct definition.
-- **A fixed array of structs can miss its defaults.** With `struct Ratio {
-  num i64 den i64 = 1 }` and `struct Dim { e [6]Ratio }`, `Dim{}` gets
-  `den = 1` in every element, and so does `[]Part{len: 2}`. But `Part{}`,
-  a struct holding a `Dim`, gets `den = 0`: the array inside another
-  struct's zero value is left zeroed. Named fields of struct type keep their
-  defaults at any depth, so `quantity`'s `Dim` has six named `Ratio` fields,
-  not an array ([quantity/quantity.v](../quantity/quantity.v); a probe, V
-  0.5.2).
+- **A fixed array of structs keeps its elements' defaults** since V 0.5.3.
+  Before, with `struct Ratio { num i64 den i64 = 1 }` and `struct Dim { e
+  [6]Ratio }`, a struct holding a `Dim` was made with `den = 0`. `quantity`'s
+  `Dim` has six named `Ratio` fields for that reason, and keeps them, since
+  names read better than indices ([quantity/quantity.v](../quantity/quantity.v)).
 - **`@[params]` structs** give you named, optional arguments, which Go
   doesn't have. `new_cubic` takes a `CubicOptions`:
 
@@ -1136,11 +1133,11 @@ which they are by name. In V:
 **Multi-line text: a plain literal, never `'''`.** Go writes multi-line text
 in backquotes. V's `'...'`, `"..."` and raw `r'...'` may all run over
 lines, the newlines kept, and the first two still interpolate. There are no
-triple quotes, and V 0.5.2 doesn't refuse them: `t := '''x'''` compiles under
-`-W`, and `t` is `''`, the `x` dropped without a word (probed). A Python
-habit turns a whole block of text into nothing, so a test of text built so
-should check what it holds, as `benchmarks/m10b_test.v` checks the study's
-text.
+triple quotes: `'''x'''` is an empty string, then `x`, then another empty one.
+Probes of it are refused under `-W` ("expression evaluated but not used"), but
+M10b met one that compiled to `''`, the text dropped without a word. A test of
+text built so should check what it holds, as `benchmarks/m10b_test.v` checks
+the study's text.
 
 **`strings.levenshtein_distance(a, b)`** is in V's standard library, while
 Go's has no edit distance. It counts bytes, not runes, so dropping the
@@ -1170,8 +1167,7 @@ formula and gas data.
 `return parse(s) or { fail(err.msg(), []) }`, with `fail` taking a
 `[]string`, passes V's checker, and V 0.5.2 writes C naming an array it
 never declared (`'__arr_lit_2' undeclared`), which neither tcc nor gcc
-compiles; its fallback compiler then fails on something else entirely.
-Probed alone. Go's `nil` slice has no such step to get wrong. Give the type,
+compiles. Probed alone. Go's `nil` slice has no such step to get wrong. Give the type,
 `[]string{}`, or return from inside the block:
 `x := parse(s) or { return fail(err.msg(), []string{}) }`, as
 [flowsheet/spec.v](../flowsheet/spec.v) does for a spec's bounds.
@@ -1212,29 +1208,30 @@ that. Found in the M2 data-format spike, with V `eab77e7`.
 **A panic can't be caught.** Go has `recover`, so a library's panic can be
 stopped at a boundary. V has nothing like it: a panic ends the program, whoever
 it came from. So anything a library might panic on has to be kept from reaching
-it. V 0.5.2's `toml` can panic on a `\u` escape, in a slice that's off by one,
-and [flowsheet/file.v](../flowsheet/file.v) scans a file for those first. Fuzz a
-library you hand user input to.
+it. Until 0.5.3, V's `toml` could panic on a `\u` escape, in a slice that's off
+by one, so reflux refused every such escape before parsing. Fuzz a library you
+hand user input to.
 
-A hang is as bad, and the fuzz found one (M10b step 9). V 0.5.2's
-`toml.parse_text` never returns on a key of digits and a dash with no `=`
-after it: `1-b`, `1-`, `a = { 1-b }`, a text cut after `1-butanol`. Its
-`Parser.key()` reads tokens until an `=`, a `.` or a `]`, and at the end of
-the text the next token is always `eof`, so it spins. A probe of
-`toml.parse_text('1-b')` under a 5 s timeout never returned, where `x-b`,
-`1b` and `1-b = 2` were refused or read at once. `check_text` refused such a
-key unless an `=` or a `]` followed on its line, outside strings and comments.
-M14's span scanner found that not enough (step 2): the key is read up to the
-next `=`, `.` or `]` wherever it is, swallowing what comes between, so
-`{ 1-butanol  0.2, methanol = 0.05 }` read as one key, `1-butanol0.2,methanol`,
-and was accepted. `check_text` now refuses a key of digits and a dash unless
-it's bare characters, blanks, then `=` (or `.`, or `]` in a header).
+A hang is as bad, and the fuzz found one (M10b step 9): V 0.5.2's
+`toml.parse_text` never returned on a key of digits and a dash with no `=`
+after it, `1-b`, or a text cut after `1-butanol`. Where an `=` came later, it
+read everything up to it as the key: `{ 1-butanol  0.2, methanol = 0.05 }` was
+one key, `1-butanol0.2,methanol`. V 0.5.3 refuses both, but mostly with no line
+("bare key expected .bare, .minus, … but got "eof""), so `check_text` in
+[flowsheet/file.v](../flowsheet/file.v) still refuses them first, with one.
+
+**V's `toml` still misreads a bad number.** `1e5x` is 100000 and `1e` is 0,
+without a word, on 0.5.2 and 0.5.3. 0.5.2 also took `1x` for 1, and
+`99999999999999999999`, too long for 64 bits, for a whole number; 0.5.3 refuses
+those two ("cannot be represented losslessly"), with no line. `check_text` refuses
+them all, each at its line.
+
 To find where a fuzz hangs, have it print each call to stderr before making
 it, and build the test as a program (`v -o fz.exe capi/fuzz_test.v`): `v
 test` keeps a test's output until it ends.
 
 **An array of arrays can't break its lines before a decimal** (M12 step
-12). V 0.5.2's `toml` refuses an inner array that begins after a newline
+12). V's `toml` refuses an inner array that begins after a newline
 inside its outer array if it holds a number with a decimal point: `a = [\n
 [0.5],\n]` and `a = [[1], \n[0.5]]` give "expected token "comma" but found
 "period"", where `a = [[1, 2, 0.5], [3, 4, 1.5]]` on one line, `[\n [1e3],\n]`,
@@ -1579,9 +1576,12 @@ What M1's spike and M10a learned, in V terms:
 - **tcc can't build usable shared libraries** on Windows or Linux; use gcc.
 - **gcc exports every symbol from a Windows DLL** unless told otherwise: 1,600
   of them, the collector's included. A `.def` file listing the exports
-  (`-ldflags reflux.def`) gives exactly those; on Linux a linker version
-  script does the same, since `-fvisibility=hidden` can't hide symbols from
-  objects compiled before ([tools/python.vsh](../tools/python.vsh)).
+  (`-ldflags reflux.def`) used to give exactly those. V 0.5.3 asks gcc for them
+  all, whatever the file lists, so it takes `-Wl,--exclude-all-symbols` too. One
+  name stays, `_v_interface_exports`, V's own table, which it marks for export
+  itself. On Linux a linker version script leaves the header's alone, since
+  `-fvisibility=hidden` can't hide symbols from objects compiled before
+  ([tools/python.vsh](../tools/python.vsh)).
 
 For dense linear algebra beyond the built-in LU, the
 [`vsl`](https://github.com/vlang/vsl) package wraps BLAS and LAPACK, with
@@ -1798,7 +1798,7 @@ Where it differs from Go's `encoding/json`:
 
 To read JSON with no struct, decode into `json2.Any`, then use `.as_map()`,
 `.as_array()`, `.f64()`, `.str()` and `x is json2.Null`. In V 0.5.2 `.arr()` is
-deprecated, which `-W` makes an error, and so is `json2.raw_decode(text)`:
+deprecated, which `-W` makes an error, and 0.5.3 has no `json2.raw_decode(text)`:
 write `json2.decode[json2.Any](text)` ([water/if97/iapws_test.v](../water/if97/iapws_test.v)). [flowsheet/report_test.v](../flowsheet/report_test.v)
 checks the report that way, so that a key on the wrong field can't hide
 behind the struct that wrote it and read it back.
@@ -1860,7 +1860,7 @@ Two limits of `$for`, both met in the component-file writer
 ([components/file.v](../components/file.v)):
 - `s.$(f.name)` can't go inside a string interpolation. Assign it to a
   variable first.
-- In V 0.5.2, `if d := s.$(f.name) { … }` unwraps an Option *float* field,
+- `if d := s.$(f.name) { … }` unwraps an Option *float* field,
   but leaves an Option *struct* field (`?CorrelationData`) still an Option
   inside the block. Pass the Option to an ordinary typed function and
   unwrap it there.
@@ -1893,7 +1893,7 @@ interface, once one of `Item`'s types held a whole `flowsheet.Loaded`. CI's
 Ubuntu jobs both failed on `capi/capi_test.v`; the smart cast,
 `if item is Thing { item.n }`, compiles. To reproduce it on Windows, copy
 `v.exe` with its PE header's stack reserve set to 8 MiB, beside a
-`<copy>.vroot` file naming V's folder (how V's own `v1_fallback.exe` finds
+`<copy>.vroot` file naming V's folder (how V 0.5.2's `v1_fallback.exe` found
 its root): the copy overflowed where Linux did, and bisecting the test
 under it found the cast. Go's goroutine stacks grow, so Go has no such
 limit.
@@ -1970,8 +1970,7 @@ are not allowed").
 **A smart-cast interface's field inside `${}` doesn't compile.** After
 `if m is thermo.Cubic { … }`, `m.kij[i]` works, but `println('${m.kij}')`
 makes C that casts through `_object` twice, and both tcc and gcc refuse it
-("has no member named `_object`"). V 0.5.2 then retries with its fallback
-compiler, which fails on something else. Take the field into a local first,
+("has no member named `_object`"). Take the field into a local first,
 `kij := m.kij`, and interpolate that. A report to make upstream.
 
 **Nor a smart-cast sum-type parameter inside an `or` block's `${}`.**
@@ -1984,15 +1983,13 @@ building after ten minutes. `pick(a)` outside the `or` block is fine. Take it in
 first, `name := a`, and use `name` in both places: a probe built under
 tcc both ways, the first refused and the second printing `no two` (M14
 step 8, `service/units.v`'s `unit_set_from`). A slow test build may be
-this fallback: `-cc tcc` shows the C error that V otherwise hides.
+this: V's warning names tcc's error.
 
-**On Windows, `import runtime` breaks the default build.** Even a
-three-line program that prints `runtime.nr_cpus()` fails: tcc can't parse
-the `psapi.h` that `runtime` includes, and V's gcc retry fails in its
-module cache. Only the fallback compiler builds it, slowly, and it files a
-report (above). [tools/check.vsh](../tools/check.vsh) sets its job count
-to a constant instead. `v vet` wouldn't have warned about either this or
-`a + b` on arrays: it checks style, not types, so build what you change.
+**`import runtime` builds on Windows since V 0.5.3.** With 0.5.2, tcc couldn't
+parse the `psapi.h` it includes, so reflux counted the processors with a C call
+of its own until M15; `reflux study` now asks `runtime.nr_cpus()`.
+`v vet` checks style, not types, so it wouldn't have warned about that or
+about `a + b` on arrays: build what you change.
 
 **`v -check` type-checks without building,** as `go vet` does with types
 or `go build` with no output: `v -W -check tools/check.vsh` scans, parses
@@ -2068,7 +2065,7 @@ on a 1,050-unit flowsheet (1.5 ms compared in place).
 `db ?Db` a field and `f` returning `!Db`, `s.db = f() or { log(err); none
 }` type-checks, and V 0.5.2 writes C that assigns an option to the plain
 struct: tcc refuses it, then gcc (`incompatible types when assigning to type
-'main__Db' from type '__v_option'`), and V's fallback compiler with them.
+'main__Db' from type '__v_option'`).
 An if-guard builds: `if db := f() { s.db = db } else { log(err) }` (probed
 2026-12-15; found in M14 step 2's server).
 
@@ -2094,16 +2091,16 @@ parser also reads one comma before an array's first element and any comma
 after a newline inside one (`[,1]`, `[1,\n,2]`), and one before an inline
 table's first key (`{,a = 1}`), which TOML refuses.
 
-**Each `_test.v` file is a program of its own,** even inside a module (`module
-service` at its top): a helper in `server_test.v` isn't seen from
-`diagnostics_test.v`. Go compiles a package's test files together. Put
-shared helpers in the module's own code, or repeat them.
+**A `_test.v` file can't count on another's helpers,** even inside a module
+(`module service` at its top): a helper in `server_test.v` isn't seen from
+`diagnostics_test.v`, though `v test` may build the two into one program
+(§1). Go compiles a package's test files together. Put shared helpers in the
+module's own code, or repeat them.
 
 **An `or` block whose value is an error built with `[]` breaks tcc.**
 `return opt() or { fail('why', []) }`, the error the block's value, makes C
 that uses an array literal's temporary before declaring it: tcc refuses it
-(`'__arr_lit_2' undeclared`), and V quietly builds the program again with
-its fallback compiler, minutes later. Write `or { return fail('why', []) }`:
+(`'__arr_lit_2' undeclared`), and gcc after it. Write `or { return fail('why', []) }`:
 the same in V, and C that builds (`.claude/probes/arrlit`, M14 step 4). An
 array literal inside `.any()` or an `if` expression's arms is fine. Go has
 no hidden temporaries to misplace.
@@ -2117,3 +2114,21 @@ cancel flag reaches a study's every worker and every solve inside it
 (`.claude/probes/watcher`, M14 step 5: three calls in the loop and one
 through a second copy, and the caller's count was 4). Give it a pointer
 (`&Counter{}`, or a `@[heap]` struct), so there's one object to share.
+
+**`==` on arrays of floats compares numbers, not bits,** since V 0.5.3, as Go's
+`slices.Equal` does: `[0.0] == [-0.0]` is true, and an array with a NaN isn't
+equal to itself. V 0.5.2 compared the memory, so the first was false and the
+second true. A test that means "the same bits" says so:
+`a.map(math.f64_bits(it)) == b.map(math.f64_bits(it))`
+([flowsheet/format8_test.v](../flowsheet/format8_test.v), M15 step 2).
+
+**`match` on an enum must name every case or have an `else`,** which Go's
+`switch` never asks. V 0.5.2 let some through, and the case left out gave `''`
+or zero without a word (probed); 0.5.3 refuses them ("match must be
+exhaustive"). It found three in reflux ([fit/rates.v](../fit/rates.v) had one,
+M15 step 2).
+
+**A string of several words right after `&& … in` can be misread.**
+`cond && 'two words' !in xs` is refused in V 0.5.3 ("only `c`, `r`, `js` are
+recognized string prefixes"). Swap the halves, or put the test in brackets. It's
+fixed on V's `master` (`c6ab515bf`, 2026-12-16), after the commit reflux pins.

@@ -16,7 +16,7 @@ pub interface Warm {
 // starts only from a neighbouring point's. A unit whose solve is costly and
 // converged to its own solver's tolerance takes it: M4's units and the
 // reactors don't, so their answers keep their bits. (Its own method, not
-// Warm's embedded: V 0.5.2 calls an embedded method through a smart cast as
+// Warm's embedded: V 0.5.3 calls an embedded method through a smart cast as
 // a C function that doesn't exist.)
 pub interface Resumes {
 	resume(fl thermo.Fluid, inlets []Stream, last UnitResult) !Outcome

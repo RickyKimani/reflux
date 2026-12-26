@@ -3,7 +3,7 @@ module numeric
 // The solvers take what they work on as an interface: a small struct of the
 // caller's that carries its own data, with one method. A Go solver would
 // take a function value, and callers would pass closures over their state.
-// But V 0.5.2 never frees a closure, and a flash that made one on every
+// But V never frees a closure, and a flash that made one on every
 // call would leak a few hundred bytes each time, gigabytes over a
 // sensitivity study (see docs/v-for-go.md).
 
