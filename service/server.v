@@ -184,8 +184,7 @@ pub fn (mut s Server) handle(text string) {
 		s.enqueue(m)
 	} else if m.is_request() {
 		answer := s.request(m) or {
-			code := if err is RpcError { err.code } else { request_failed }
-			s.out.send(error_response(m.id, code, err.msg()))
+			s.out.send(failed_response(m.id, err))
 			return
 		}
 		s.out.send(result(m.id, answer))

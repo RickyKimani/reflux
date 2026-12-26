@@ -632,56 +632,77 @@ describe('the edits', () => {
   });
 });
 
-describe('a refusal beside its field', () => {
-  const at = (kind: PlanKind, t: Table, why: string) => refusedAt(readDraft(kind, 'x', t), 'x', why);
+describe('a refusal, taken to its field', () => {
+  // As the service sends them (service/forms_test.v): the setting apart from
+  // the words, which name it only where the table lacks it.
   test.each([
-    ['spec', 'spec.x.between: its least value must be below its most', 'lo', 'its least value must be below its most'],
-    ['spec', 'spec.x.between[1]: no unit', 'lo', '[1]: no unit'],
-    ['spec', 'spec.x.until: no stream b', 'until', 'no stream b'],
-    ['spec', 'spec.x.vary: no unit b', 'vary', 'no unit b'],
-    ['spec', 'spec.x.odd: no key odd here', '', 'odd: no key odd here'],
-    ['spec', 'spec.y.until: another', '', 'spec.y.until: another'],
-    ['study', 'study.x.vary[1].values: it needs a value', 'vary.1.list', 'it needs a value'],
-    ['study', 'study.x.vary[0].from: that is not a temperature', 'vary.0.from', 'that is not a temperature'],
-    ['study', 'study.x.vary[0].to: no', 'vary.0.to', 'no'],
-    ['study', 'study.x.vary[0].points: no', 'vary.0.points', 'no'],
-    ['study', 'study.x.vary[1]: no', 'vary.1', 'no'],
-    ['study', 'study.x.vary[1].key: no unit b', 'vary.1', 'no unit b'],
-    ['study', 'study.x.vary: one or two', 'vary.0', 'one or two'],
-    ['study', 'study.x.report.methane: no stream gas', 'report.1.text', 'no stream gas'],
-    ['study', 'study.x.report: none', 'report.0.text', 'none'],
-    ['study', 'study.x.sensitivities.outputs: no', 'of', 'no'],
-    ['study', 'study.x.sensitivities.inputs: no', 'by', 'no'],
-    ['study', 'study.x.sensitivities: no', 'of', 'no'],
-    ['study', 'study.x.chunk: at least 1', 'chunk', 'at least 1'],
-    ['study', 'study.x.odd: no', '', 'odd: no'],
-    ['optimize', 'optimize.x.vary[1].between: no', 'vary.1.lo', 'no'],
-    ['optimize', 'optimize.x.vary[0].start: no', 'vary.0.start', 'no'],
-    ['optimize', 'optimize.x.maximize: no stream', 'text', 'no stream'],
-    [
-      'optimize',
-      'optimize.x.subject_to: "(gas.T in degC) <= 25", column 2: no stream gas',
-      'under.1.text',
-      'column 2: no stream gas',
-    ],
-    ['optimize', 'optimize.x.subject_to: it needs one', 'under.0.text', 'it needs one'],
-    ['optimize', 'optimize.x.odd: no', '', 'odd: no'],
-  ] as const)('%s %s', (kind, why, where, said) => {
-    expect(at(kind, { spec, study, optimize: best }[kind], why)).toEqual({ at: where, why: said });
+    ['spec', 'spec.x.between', 'its least value must be below its most', 'lo'],
+    ['spec', 'spec.x.between[1]', 'no unit', 'lo'],
+    ['spec', 'spec.x.between', 'not as between: is meant', 'lo'],
+    ['spec', 'spec.x.until', 'column 13: no stream b', 'until'],
+    ['spec', 'spec.x.vary', 'no unit b', 'vary'],
+    ['study', 'study.x.vary[1].values', 'it needs a value', 'vary.1.list'],
+    ['study', 'study.x.vary[1].values[2]', 'no unit', 'vary.1.list'],
+    ['study', 'study.x.vary[0].from', 'that is not a temperature', 'vary.0.from'],
+    ['study', 'study.x.vary[0].to', 'no', 'vary.0.to'],
+    ['study', 'study.x.vary[0].points', 'no', 'vary.0.points'],
+    ['study', 'study.x.vary[1]', 'no', 'vary.1'],
+    ['study', 'study.x.vary[1].key', 'no unit b', 'vary.1'],
+    ['study', 'study.x.vary', 'one or two', 'vary.0'],
+    ['study', 'study.x.report.methane', 'column 1: no stream gas', 'report.1.text'],
+    ['study', 'study.x.report', 'none', 'report.0.text'],
+    ['study', 'study.x.report.odd', 'no', 'report.0.text'],
+    // An output may be called what an input's row is.
+    ['study', 'study.x.report.vary[1]', 'no', 'report.0.text'],
+    ['study', 'study.x.sensitivities.outputs', 'no', 'of'],
+    ['study', 'study.x.sensitivities.inputs[1]', 'no', 'by'],
+    ['study', 'study.x.sensitivities', 'no', 'of'],
+    ['study', 'study.x.chunk', 'at least 1', 'chunk'],
+    ['optimize', 'optimize.x.vary[1].between', 'no', 'vary.1.lo'],
+    ['optimize', 'optimize.x.vary[0].start', 'no', 'vary.0.start'],
+    ['optimize', 'optimize.x.vary[10].start', 'no', 'vary.10.start'],
+    ['optimize', 'optimize.x.maximize', 'column 1: no stream', 'text'],
+    ['optimize', 'optimize.x.subject_to', 'it needs one', 'under.0.text'],
+  ] as const)('%s: %s', (kind, key, why, at) => {
+    const d = readDraft(kind, 'x', { spec, study, optimize: best }[kind]);
+    expect(refusedAt(d, 'x', { key, why })).toEqual({ at, why });
   });
-});
-
-describe('a refusal of a draft not tidied yet', () => {
-  test("is still taken to its field: a name's spaces, a tenth row, a word like a field's", () => {
-    const s = readDraft('study', 'x', study) as StudyDraft;
-    const spaced = { ...s, report: [{ name: ' duty ', text: 'a.F' }] };
-    expect(refusedAt(spaced, 'x', 'study.x.report.duty: no stream a')).toEqual({
-      at: 'report.0.text',
-      why: 'no stream a',
+  test('a constraint is the one quoted, its own line without the quote', () => {
+    const why = '"(gas.T in degC) <= 25", column 2: no stream gas';
+    expect(refusedAt(readDraft('optimize', 'x', best), 'x', { key: 'optimize.x.subject_to', why })).toEqual({
+      at: 'under.1.text',
+      why: 'column 2: no stream gas',
     });
+  });
+  test("one of none of its fields is said whole at its foot, its setting's name once", () => {
+    const s = readDraft('study', 'x', study);
+    const said = (key: string, why: string) => refusedAt(s, 'x', { key, why });
+    expect(said('study.x.odd', 'no key odd here')).toEqual({ at: '', why: 'study.x.odd: no key odd here' });
+    expect(said('study.y.chunk', 'at least 1')).toEqual({ at: '', why: 'study.y.chunk: at least 1' });
+    expect(said('study.x', 'report is missing')).toEqual({ at: '', why: 'study.x: report is missing' });
+    expect(said('unit.a.duty', 'duty: no')).toEqual({ at: '', why: 'unit.a.duty: no' });
+    expect(said('unit.a.duty', 'heat: no')).toEqual({ at: '', why: 'unit.a.duty: heat: no' });
+    expect(said('', 'The document is closed.')).toEqual({ at: '', why: 'The document is closed.' });
     const b = readDraft('optimize', 'x', best);
-    expect(refusedAt(b, 'x', 'optimize.x.vary[10].start: no')).toEqual({ at: 'vary.10.start', why: 'no' });
-    expect(refusedAt(s, 'x', 'study.x.sensitivities: as vary[1]: no').at).toBe('of');
+    expect(refusedAt(b, 'x', { key: 'optimize.x.odd', why: 'no' }).at).toBe('');
+    expect(refusedAt(b, 'x', { key: 'optimize.x.varying', why: 'no' }).at).toBe('');
+    expect(refusedAt(readDraft('spec', 'x', spec), 'x', { key: 'spec.x.odd', why: 'no' }).at).toBe('');
+  });
+  test('one not tidied or renamed yet is still taken to its field', () => {
+    const s = readDraft('study', 'x', study) as StudyDraft;
+    const spaced = {
+      ...s,
+      name: ' y ',
+      report: [s.report[0] as (typeof s.report)[0], { name: ' heat ', text: 'a.F' }],
+    };
+    const why = 'no stream a';
+    expect(refusedAt(spaced, 'x', { key: 'study.y.report.heat', why })).toEqual({ at: 'report.1.text', why });
+    expect(refusedAt(spaced, 'x', { key: 'study.x.report.heat', why })).toEqual({ at: 'report.1.text', why });
+    // A setting the table lacks, named in the words: not said twice.
+    expect(refusedAt(s, 'x', { key: 'study.x.chunk', why: 'chunk: at least 1' })).toEqual({
+      at: 'chunk',
+      why: 'at least 1',
+    });
   });
 });
 

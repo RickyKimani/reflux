@@ -100,6 +100,40 @@ async function open(
   if (path) await opened(page, path, view);
   return page;
 }
+/** Each solve's answer alone a while late, as a slow solve's: for `open`'s `first`. */
+const slowSolves = (ms: number) => (page: Page) =>
+  page.routeWebSocket(/\/shell$/, (ws) => {
+    const server = ws.connectToServer();
+    const idOf = (m: string | Buffer, solve: boolean) => {
+      const said = JSON.parse(String(m)) as { text?: string };
+      if (!said.text?.startsWith('{')) return null;
+      const r = JSON.parse(said.text) as { id?: number; method?: string };
+      return !solve || r.method === 'reflux/solve' ? (r.id ?? null) : null;
+    };
+    const solves = new Set<number>();
+    ws.onMessage((m) => {
+      const id = idOf(m, true);
+      if (id !== null) solves.add(id);
+      server.send(m);
+    });
+    server.onMessage((m) => {
+      const id = idOf(m, false);
+      setTimeout(() => ws.send(m), id !== null && solves.delete(id) ? ms : 0);
+    });
+  });
+/** Every change on its way to the file made, or refused. */
+const changesMade = (page: Page) =>
+  page.waitForFunction(() => {
+    const { making } = (window as unknown as { __reflux: { making: Record<string, unknown[]> } }).__reflux;
+    return Object.values(making).every((m) => !m.length);
+  });
+/** Every answer of the service's a while late, as on a slower machine: for `open`'s `first`. */
+const late = (ms: number) => (page: Page) =>
+  page.routeWebSocket(/\/shell$/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((m) => server.send(m));
+    server.onMessage((m) => setTimeout(() => ws.send(m), ms));
+  });
 /**
  * A file just opened: a flowsheet with a unit in its diagram (the owner's
  * note of 2026-12-22), held so, then switched to its text unless the
@@ -632,7 +666,7 @@ describe('files', () => {
       /^flowsheet\.toml today, \d\d:\d\d Peng–Robinson, 5 components, 7 units ….+$/,
     );
     assert.equal(await page.getByRole('tree').count(), 0, 'no tree');
-    assert.equal(await page.getByRole('button', { name: /^Solve/ }).count(), 0, 'no Solve');
+    assert.equal(await page.getByRole('button', { name: /^Solve\b/ }).count(), 0, 'no Solve');
     assert.equal(await page.locator('.results').count(), 0, 'no results');
     assert.deepEqual(
       await page
@@ -3459,6 +3493,80 @@ subject_to = ["cooler.duty >= -650 kW", "gas.y[CH4] >= 0.9"]
     await page.context().close();
   });
 
+  it("takes Enter in the variables' list before the service has given it, by what's typed when it does", async () => {
+    // Typed on after Enter, that Enter was for the old words: nothing's chosen till the next.
+    for (const on of [false, true]) {
+      const page = await open(fileOf('late.toml', plant), '', 'diagram', late(400));
+      await solve(page);
+      await row(page, 'flowsheet.specs').getByRole('button', { name: 'New specification…' }).click();
+      await specForm(page, 'spec1').getByRole('button', { name: 'Choose a variable' }).click();
+      const picker = page.getByRole('dialog', { name: 'Choose a variable' });
+      const chosen = picker.getByRole('listbox', { name: 'Streams and units' }).getByRole('option', { selected: true });
+      await picker.getByText('Reading…').waitFor();
+      await page.keyboard.type('pro');
+      await press(page, 'Enter');
+      if (on) await page.keyboard.type('d');
+      // Before there's a list, an arrow stays at its head.
+      await press(page, 'ArrowDown');
+      await picker.getByText('Reading…').waitFor();
+      if (on) {
+        await chosen.filter({ hasText: 'product' }).waitFor();
+        await page.waitForTimeout(600);
+        await picker.getByText('Choose a stream or a unit.').waitFor();
+        await press(page, 'Enter');
+      }
+      await picker.getByRole('option', { name: /mole fraction/ }).waitFor();
+      noErrors(page);
+      await page.context().close();
+    }
+  });
+  it("adds a feed by Enter pressed before the file's compounds are known", async () => {
+    const text = '# One feed to come.\nformat = 9\n\n[components]\nnames = ["methane"]\n\n[model]\nequation = "PR"\n';
+    const page = await open(fileOf('feed.toml', text), '', 'diagram', late(1500));
+    await press(page, 'Control+E');
+    await page.locator('.canvas text.empty').waitFor();
+    await page.getByRole('toolbar', { name: 'Units' }).getByRole('button', { name: 'Feed', exact: true }).focus();
+    await press(page, 'Enter');
+    const form = page.getByRole('dialog', { name: 'New feed' });
+    const fill = async (what: string, value: string, unit: string) => {
+      await form.getByLabel(what, { exact: true }).fill(value);
+      await form.getByLabel(`${what}'s unit`).selectOption(unit);
+    };
+    await fill('Temperature', '320', 'K');
+    await fill('Pressure', '2', 'bar');
+    await fill('Flow', '1', 'mol/s');
+    assert.equal(await form.getByLabel('methane').count(), 0, 'not known yet');
+    await press(page, 'Enter');
+    await form.waitFor({ state: 'detached' });
+    await untilText(page, 'the feed', (x) => /\[feed\.feed1\]\nT = "320 K"\nP = "2 bar"\n/.test(x));
+    noErrors(page);
+    await page.context().close();
+  });
+  it('asks of each expression once, however slow the answers', async () => {
+    const page = await open(fileOf('slow.toml', plant + best), '', 'diagram', late(150));
+    await solve(page);
+    const asked = () => {
+      const times: Record<string, number> = {};
+      for (const m of sentLog.slice(from) as { method?: string; params?: { text?: string; equation?: boolean } }[])
+        if (m.method === 'reflux/expression') {
+          const of = `${m.params?.equation ? '= ' : ''}${m.params?.text}`;
+          times[of] = (times[of] ?? 0) + 1;
+        }
+      return times;
+    };
+    const from = sentLog.length;
+    await group(page, 'analysis.optimisations');
+    await row(page, 'optimize.recovery').click();
+    await setup(page)
+      .getByText(/−696330 W, not met/)
+      .waitFor();
+    await page.waitForTimeout(500);
+    // The goal and each constraint's own side, then both constraints whole: none again as another's answer comes.
+    const each = ['product.n[C3H8]', 'cooler.duty', 'gas.y[CH4]', '= cooler.duty >= -650 kW', '= gas.y[CH4] >= 0.9'];
+    assert.deepEqual(asked(), Object.fromEntries(each.map((e) => [e, 1])));
+    noErrors(page);
+    await page.context().close();
+  });
   it("begins a study from a unit's own setting, and runs it once nothing's still needed", async () => {
     const file = fileOf('study.toml', plant);
     const page = await open(file, '', 'diagram');
@@ -3485,7 +3593,13 @@ subject_to = ["cooler.duty >= -650 kW", "gas.y[CH4] >= 0.9"]
     assert.equal(await textOf(page), plant);
     // What can't be read says why under it, and isn't written.
     await give(at(page, 'report.0.text'), 'product.n[C3H8] / fed.n[C3H8]');
-    await setup(page).getByRole('alert').filter({ hasText: /fed/ }).waitFor();
+    // Refused by the file too, and said once: under its field, not at the foot as well.
+    await setup(page)
+      .getByRole('alert')
+      .filter({ hasText: /^no stream or unit fed here$/ })
+      .waitFor();
+    await changesMade(page);
+    assert.deepEqual(await setup(page).getByRole('alert').allInnerTexts(), ['no stream or unit fed here']);
     await at(page, 'report.0.text').fill('product.n[C3H8] / feed.n[C3H8]');
     // Run at once: what's typed is written first, then run.
     await press(page, 'Control+F5');
@@ -3505,6 +3619,148 @@ report = { recovery = "product.n[C3H8] / feed.n[C3H8]" }
     await page.context().close();
   });
 
+  it('keeps its results when saved under another name, and solves what was changed just before', async () => {
+    const page = await open(fileOf('before.toml', plant + study), '', 'diagram');
+    await solve(page);
+    await group(page, 'analysis.studies');
+    await row(page, 'study.cooler').click();
+    await setup(page).waitFor();
+    for (const n of ['7', '6']) {
+      await give(at(page, 'vary.0.points'), n);
+      await untilText(page, 'the points', (t) => t.includes(`points = ${n}`));
+    }
+    // Solved as it is now: Auto-solve leaves a file alone while its study runs.
+    await page.waitForFunction(() => {
+      type A = {
+        busy: boolean;
+        docs: { uri: string; version: number }[];
+        lastSolve: Record<string, { version: number }>;
+      };
+      const a = (window as unknown as { __reflux: A }).__reflux;
+      return !a.busy && a.docs[0] && a.lastSolve[a.docs[0].uri]?.version === a.docs[0].version;
+    });
+    await run(page).click();
+    const done = said(page).filter({ hasText: /points: \d+ solved/ });
+    await done.waitFor({ timeout: 60_000 });
+    const saveAs = async (name: string) => {
+      const to = join(work, name);
+      await page.evaluate((f) => ((window as unknown as { __refluxDialogs: string[] }).__refluxDialogs = [f]), to);
+      await press(page, 'Control+Shift+S');
+      await until(page, 'the save', (s) => s.docs[0]?.path === to.replaceAll('\\', '/') || s.docs[0]?.path === to);
+    };
+    const words = await done.innerText();
+    await page.evaluate(() => {
+      const a = (window as unknown as { __reflux: { docs: { uri: string }[]; shownStreams: Record<string, string[]> } })
+        .__reflux;
+      a.shownStreams = { [a.docs[0]?.uri ?? '']: ['gas'] };
+    });
+    await saveAs('after.toml');
+    await page.waitForTimeout(500);
+    assert.equal(await said(page).innerText(), words, "the study's");
+    assert.match(await page.locator('footer').innerText(), /Solved in/, "the solve's");
+    const chosen = await page.evaluate(() => {
+      const a = (window as unknown as { __reflux: { docs: { uri: string }[]; shownStreams: Record<string, string[]> } })
+        .__reflux;
+      return [Object.keys(a.shownStreams).length, a.shownStreams[a.docs[0]?.uri ?? '']];
+    });
+    assert.deepEqual(chosen, [1, ['gas']], 'the streams chosen for the table');
+    // Its setup still follows the text.
+    await page.evaluate(() => {
+      type A = { docs: { uri: string; text: string }[]; change(uri: string, text: string): void };
+      const a = (window as unknown as { __reflux: A }).__reflux;
+      const d = a.docs[0];
+      if (d) a.change(d.uri, d.text.replace('points = 6', 'points = 5'));
+    });
+    await page.waitForFunction(
+      () => document.querySelector<HTMLInputElement>('[data-at="vary.0.points"]')?.value === '5',
+    );
+    noErrors(page);
+    await page.context().close();
+
+    // Changed, and saved before Auto-solve's moment has passed: solved all the same, and nothing's left waiting.
+    // One drum, which any machine solves within Auto-solve's second.
+    const flash = readFileSync(join(repo, 'examples', 'first-flash.toml'), 'utf8');
+    const small = await open(fileOf('drum.toml', flash), '', 'diagram');
+    await solve(small);
+    await small.evaluate(
+      async (to) => {
+        type A = {
+          autoTimers: object;
+          docs: { uri: string; text: string; version: number; checked: number }[];
+          change(uri: string, text: string): void;
+          saveDoc(d: unknown, as: boolean): Promise<boolean>;
+        };
+        const w = window as unknown as { __reflux: A; __refluxDialogs: string[] };
+        const d = w.__reflux.docs[0];
+        if (!d) throw new Error('no document');
+        w.__refluxDialogs = [to];
+        w.__reflux.change(d.uri, d.text.replace('"5 bar"', '"4 bar"'));
+        while (!Object.keys(w.__reflux.autoTimers).length) await new Promise((r) => setTimeout(r, 1));
+        await w.__reflux.saveDoc(d, true);
+      },
+      join(work, 'quick.toml'),
+    );
+    await small.waitForFunction(() => {
+      type A = {
+        busy: boolean;
+        solved: { uri: string; version: number } | null;
+        docs: { uri: string; version: number }[];
+      };
+      const a = (window as unknown as { __reflux: A }).__reflux;
+      const d = a.docs[0];
+      return !a.busy && !!d?.uri.endsWith('quick.toml') && a.solved?.uri === d.uri && a.solved.version === d.version;
+    });
+    noErrors(small);
+    await small.context().close();
+  });
+  it("lets another flowsheet's solve finish before Auto-solve's own, and stops its own older one", async () => {
+    const flash = readFileSync(join(repo, 'examples', 'first-flash.toml'), 'utf8');
+    const page = await open(fileOf('one.toml', flash), '', 'diagram', slowSolves(500));
+    await solve(page);
+    await page.evaluate(
+      (f) => (window as unknown as { __reflux: { openPath(p: string): Promise<void> } }).__reflux.openPath(f),
+      fileOf('two.toml', flash),
+    );
+    await page.waitForFunction(() => {
+      type A = { docs: { version: number; checked: number }[] };
+      const { docs } = (window as unknown as { __reflux: A }).__reflux;
+      return docs.length === 2 && docs.every((d) => d.checked === d.version);
+    });
+    const stops = () => sentLog.filter((m) => (m as { method?: string }).method === '$/cancelRequest').length;
+    // One is changed while a solve is under way, and how each stands once all are over.
+    const during = (what: 'other' | 'own') =>
+      page.evaluate(async (which) => {
+        type D = { uri: string; text: string; version: number; solve: { status: string; stale: boolean } | null };
+        type A = {
+          autoTimers: object;
+          busy: boolean;
+          run: object | null;
+          docs: D[];
+          change(uri: string, text: string): void;
+          solve(d: D): Promise<void>;
+        };
+        const a = (window as unknown as { __reflux: A }).__reflux;
+        const [one, two] = a.docs as [D, D];
+        const change = async (d: D, to: string) => {
+          a.change(d.uri, d.text.replace(/^P = "\d bar"/m, `P = "${to} bar"`));
+          while (!Object.keys(a.autoTimers).length) await new Promise((r) => setTimeout(r, 1));
+        };
+        await change(one, which === 'other' ? '4' : '3');
+        void a.solve(which === 'other' ? two : one);
+        // Begun before the text moves on.
+        while (!a.run) await new Promise((r) => setTimeout(r, 1));
+        if (which === 'own') await change(one, '2');
+        while (a.busy) await new Promise((r) => setTimeout(r, 5));
+        return [one, two].map((d) => `${d.solve?.status}${d.solve?.stale ? ', of an older text' : ''}`);
+      }, what);
+    const before = stops();
+    assert.deepEqual(await during('other'), ['solved', 'solved']);
+    assert.equal(stops() - before, 0, 'the other left to finish');
+    assert.deepEqual(await during('own'), ['solved', 'solved']);
+    assert.equal(stops() - before, 1, 'its own older one stopped');
+    noErrors(page);
+    await page.context().close();
+  });
   it("changes a study's every part in its document, each point the command's, and plots it", async () => {
     const page = await open(fileOf('parts.toml', plant + study), '', 'diagram');
     await solve(page);
@@ -4424,6 +4680,14 @@ describe('the start page (M15)', () => {
     assert.equal(readFileSync(join(shipped, 'first-flash.toml'), 'utf8'), original);
     assert.equal((await state(page)).settings.recent.length, 1);
 
+    // Written on after its first save, the caret where it was: heard, and saved.
+    await page.getByRole('textbox', { name: 'mine.toml: the text' }).waitFor({ state: 'attached' });
+    await page.keyboard.type('# and more\n');
+    await until(page, 'what was typed', (s) => /# mine\n# and more\n$/.test(s.docs[0]?.text ?? ''));
+    await press(page, 'Control+S');
+    await until(page, 'it saved', (s) => s.docs[0]?.text === s.docs[0]?.saved);
+    assert.match(readFileSync(mine, 'utf8'), /# mine\n# and more\n$/);
+
     // The same one twice: two copies by two names, each closed with no question.
     for (const name of ['fridge.toml', 'fridge-2.toml']) {
       await page.getByRole('button', { name: 'Help' }).click();
@@ -4651,10 +4915,11 @@ describe('the start page (M15)', () => {
     assert.deepEqual(await kept(), first);
     // Saved: the result is that text's now.
     await press(page, 'Control+S');
-    await until(page, 'the save', (s) => s.docs[0]?.saved === s.docs[0]?.text);
-    const second = await kept();
-    assert.notEqual(second?.text, first?.text);
-    assert.equal(second?.state, 'failed');
+    await page.waitForFunction((was) => {
+      const s = JSON.parse(localStorage['reflux.settings']) as { results: Record<string, Kept> };
+      return Object.values(s.results)[0]?.text !== was;
+    }, first.text);
+    assert.equal((await kept())?.state, 'failed');
     await recentPage(page);
     await cellOf(page, 'kept.toml').getByRole('img', { name: 'Failed', exact: true }).waitFor();
     noErrors(page);

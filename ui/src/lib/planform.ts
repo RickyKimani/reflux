@@ -575,51 +575,49 @@ export const useOps = (inputs: readonly { key: string; value: number }[]): Opera
 
 // --- Where a refusal is shown ---
 
+/** Why a change was refused, and the setting it's of as the file names it, '' for none. */
+export interface Refusal {
+  why: string;
+  key: string;
+}
+
 /**
- * A refusal in reflux's words, taken to the field it's of: `spec.stable.between:
- * its least value must be below its most` is the range's. `at` is '' for one
- * that names none of the form's fields, shown at its foot.
+ * A refusal taken to the field it's of: `spec.stable.between`'s is the range's.
+ * `at` is '' for one that's of none of the form's fields, shown at its foot
+ * with the setting named. The table may have been renamed in the same change.
  */
-export function refusedAt(d: Draft, name: string, why: string): { at: string; why: string } {
-  const own = `${d.kind}.${name}.`;
-  const i = why.indexOf(own);
-  if (i < 0) return { at: '', why };
-  const rest = why.slice(i + own.length);
-  const say = (at: string, key: string) => ({ at, why: rest.slice(key.length).replace(/^: /, '') });
-  const starts = (key: string) => rest.startsWith(`${key}: `) || rest.startsWith(`${key}[`);
-  if (d.kind === 'spec') {
-    if (starts('between')) return say('lo', 'between');
-    if (starts('until')) return say('until', 'until');
-    return starts('vary') ? say('vary', 'vary') : { at: '', why: rest };
-  }
-  const row = /^vary\[(\d+)\](?:\.(\w+))?: /.exec(rest);
+export function refusedAt(d: Draft, name: string, { why, key }: Refusal): { at: string; why: string } {
+  const own = [d.name.trim(), name].map((n) => `${d.kind}.${n}.`).find((o) => key.startsWith(o));
+  const at = own ? fieldOf(d, key.slice(own.length), why) : '';
+  // A setting the table lacks is named in the words too: said once.
+  const lead = /^(\S+): /.exec(why);
+  const bare = lead && `.${key}`.endsWith(`.${lead[1]}`) ? why.slice(lead[0].length) : why;
+  if (!at) return { at, why: key ? `${key}: ${bare}` : why };
+  // A constraint is quoted, since they share one setting: its own line has it.
+  const quoted = d.kind === 'optimize' && d.under.map((e) => `"${joinEquation(e)}", `).find((q) => bare.startsWith(q));
+  return { at, why: quoted ? bare.slice(quoted.length) : bare };
+}
+
+/** The field a setting of the table is, by its name within it; '' for none. */
+function fieldOf(d: Draft, key: string, why: string): string {
+  const of = (setting: string) => key === setting || key.startsWith(`${setting}[`) || key.startsWith(`${setting}.`);
+  if (d.kind === 'spec') return of('between') ? 'lo' : of('until') ? 'until' : of('vary') ? 'vary' : '';
+  const row = /^vary\[(\d+)\](?:\.(\w+))?/.exec(key);
   if (row) {
-    const [all, n, key] = row;
     const field = { between: '.lo', values: '.list', from: '.from', to: '.to', points: '.points', start: '.start' };
-    return { at: `vary.${n}${field[key as 'from'] ?? ''}`, why: rest.slice(all.length) };
+    return `vary.${row[1]}${field[row[2] as 'from'] ?? ''}`;
   }
-  if (starts('vary')) return say('vary.0', 'vary');
+  if (of('vary')) return 'vary.0';
   if (d.kind === 'study') {
-    for (const [i, r] of d.report.entries()) {
-      const key = `report.${r.name.trim()}`;
-      if (rest.startsWith(`${key}: `)) return say(`report.${i}.text`, key);
-    }
-    if (starts('report')) return say('report.0.text', 'report');
-    if (starts('sensitivities.outputs')) return say('of', 'sensitivities.outputs');
-    if (starts('sensitivities.inputs')) return say('by', 'sensitivities.inputs');
-    if (starts('sensitivities')) return say('of', 'sensitivities');
-    return starts('chunk') ? say('chunk', 'chunk') : { at: '', why: rest };
+    const i = d.report.findIndex((r) => key === `report.${r.name.trim()}`);
+    if (of('report')) return `report.${Math.max(i, 0)}.text`;
+    if (of('sensitivities.inputs')) return 'by';
+    return of('sensitivities') ? 'of' : of('chunk') ? 'chunk' : '';
   }
-  if (starts(d.goal)) return say('text', d.goal);
-  if (starts('subject_to')) {
-    const said = say('under.0.text', 'subject_to');
-    for (const [i, e] of d.under.entries()) {
-      const one = `"${joinEquation(e)}", `;
-      if (said.why.startsWith(one)) return { at: `under.${i}.text`, why: said.why.slice(one.length) };
-    }
-    return said;
-  }
-  return { at: '', why: rest };
+  if (of(d.goal)) return 'text';
+  if (!of('subject_to')) return '';
+  const i = d.under.findIndex((e) => why.startsWith(`"${joinEquation(e)}", `));
+  return `under.${Math.max(i, 0)}.text`;
 }
 
 // --- A form's own words ---

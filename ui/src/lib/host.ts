@@ -21,6 +21,8 @@ export interface HostApp {
 export interface EditorView {
   reveal(p: Position): void;
   focus(): void;
+  /** What a screen reader calls it: the document's name changes as it's saved under another. */
+  label(text: string): void;
   position(): Position | null;
   dispose(): void;
 }
@@ -59,6 +61,6 @@ export interface EditorHost {
     text: string,
     events: { label: string; commit(text: string): void },
   ): { set(text: string): void; dispose(): void };
-  /** An editor in `el` on the document's model. */
-  mount(el: HTMLElement, uri: string, events: { label: string; moved(line: number): void }): EditorView;
+  /** An editor in `el` on the document's model; `moved` hears its caret's line. */
+  mount(el: HTMLElement, uri: string, moved: (line: number) => void): EditorView;
 }

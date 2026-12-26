@@ -14,22 +14,24 @@
 
   // One editor for this pane, on whichever document it shows: made again
   // only when the host, the element or the document does, never as the text
-  // changes (a keystroke would make a new editor, and lose the focus).
+  // changes or it's saved under another name (a new editor would lose the
+  // caret and the keys).
   $effect(() => {
     const host = app.host;
-    const uri = doc.uri;
-    if (!host || !el) return;
-    host.opened(
-      uri,
-      untrack(() => doc.text),
-    );
-    const v = host.mount(el, uri, { label: `${doc.name}: the text`, moved: (line) => app.moved(uri, line) });
+    const [d, to] = [doc, el];
+    if (!host || !to) return;
+    const v = untrack(() => {
+      host.opened(d.uri, d.text);
+      return host.mount(to, d.uri, (line) => app.moved(d.uri, line));
+    });
     view = v;
     return () => {
       v.dispose();
       if (view === v) view = undefined;
     };
   });
+
+  $effect(() => view?.label(`${doc.name}: the text`));
 
   // A change of text made elsewhere (another pane's editor shares the model;
   // a basis editor goes through app.change): only a text the model doesn't

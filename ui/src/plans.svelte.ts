@@ -6,7 +6,7 @@
 // Held by the App, one per document, so a form closed half-filled is as it
 // was when it's opened again.
 import type { App } from './app.svelte';
-import { reason } from './diagram.svelte';
+import { unwrapped } from './diagram.svelte';
 import { componentNames, tableAt, type Operation, type Table } from './lib/basis';
 import {
   clash,
@@ -19,12 +19,14 @@ import {
   planWords,
   readDraft,
   refusedAt,
+  type Refusal,
   type DraftOf,
   type Input,
   type Inputs,
   type PlanKind,
 } from './lib/planform';
 import type { Scope, Variable } from './lib/naming';
+import { sentence } from './lib/diagram';
 import { pointer } from './lib/pointer';
 import { tables, type Waiting } from './lib/tree';
 import { setNamed, type Units } from './lib/units';
@@ -157,9 +159,13 @@ export class PlanEdit<K extends PlanKind = PlanKind> {
     }
     this.sending++;
     try {
-      const why = await this.plans.edit(ops);
-      await this.say(d, why === null ? null : refusedAt(d, this.name, why));
-      if (why !== null) return false;
+      const no = await this.plans.edit(ops);
+      if (no) {
+        const { at, why } = refusedAt(d, this.name, no);
+        await this.say(d, { at, why: sentence(why) });
+        return false;
+      }
+      await this.say(d, null);
       this.isNew = false;
       this.plans.renamed(this as unknown as PlanEdit, d.name.trim());
       await this.plans.settled();
@@ -187,9 +193,9 @@ export class PlanEdit<K extends PlanKind = PlanKind> {
       return true;
     }
     return this.plans.queue(async () => {
-      const why = await this.plans.edit([{ op: 'remove', key: [this.kind, this.name] }]);
-      if (why !== null) {
-        this.refused = { at: '', why };
+      const no = await this.plans.edit([{ op: 'remove', key: [this.kind, this.name] }]);
+      if (no) {
+        this.refused = { at: '', why: sentence(no.key ? `${no.key}: ${no.why}` : no.why) };
         return false;
       }
       this.plans.drop(this.kind, this.name);
@@ -219,8 +225,8 @@ export class Plans {
   /** The state the values and inputs were last asked in, and the answer on its way. */
   private asked = '';
   private asking: Promise<void> = Promise.resolve();
-  /** What the service said of each expression, and of what state it was. */
-  private readings = $state.raw<Record<string, { at: string; answer: Reading | EquationReading }>>({});
+  /** What the service last said of each expression. */
+  private readings = $state.raw<Record<string, Reading | EquationReading>>({});
   private chain: Promise<unknown> = Promise.resolve();
 
   constructor(app: App, uri: string) {
@@ -374,9 +380,9 @@ export class Plans {
   }
 
   /** An edit of the file: null once made, else why not. */
-  async edit(ops: Operation[]): Promise<string | null> {
+  async edit(ops: Operation[]): Promise<Refusal | null> {
     const r = await this.app.editText(this.uri, ops);
-    return r.ok ? null : reason(r.why);
+    return r.ok ? null : { why: unwrapped(r.why), key: r.key ?? '' };
   }
 
   // --- expressions ---
@@ -399,28 +405,27 @@ export class Plans {
 
   /** What was last said of an expression, though the text has moved on since; null before anything was. */
   reading(text: string): Reading | null {
-    return (this.readings[this.key(text, false)]?.answer as Reading | undefined) ?? null;
+    return (this.readings[this.key(text, false)] as Reading | undefined) ?? null;
   }
   equation(text: string): EquationReading | null {
-    return (this.readings[this.key(text, true)]?.answer as EquationReading | undefined) ?? null;
+    return (this.readings[this.key(text, true)] as EquationReading | undefined) ?? null;
   }
 
-  /** The service asked of an expression, unless it has said already of the state as it is. */
+  /** The service asked of an expression, once for each state of the file. */
   async ask(text: string, equation = false): Promise<Reading | EquationReading | null> {
-    const at = this.state;
     const key = this.key(text, equation);
-    const had = this.readings[key];
-    if (had?.at === at) return had.answer;
-    if (this.app.serviceState !== 'ready') return null;
     try {
-      const answer = await this.app.service.request<Reading | EquationReading>('reflux/expression', {
-        textDocument: { uri: this.uri },
-        text,
-        ...(equation ? { equation: true } : {}),
-      }).result;
-      await pointer.released();
-      this.readings = { ...this.readings, [key]: { at, answer } };
-      return answer;
+      return await this.once(key, async () => {
+        if (this.app.serviceState !== 'ready') throw new Error('The service is stopped.');
+        const answer = await this.app.service.request<Reading | EquationReading>('reflux/expression', {
+          textDocument: { uri: this.uri },
+          text,
+          ...(equation ? { equation: true } : {}),
+        }).result;
+        await pointer.released();
+        this.readings = { ...this.readings, [key]: answer };
+        return answer;
+      });
     } catch {
       return null;
     }
@@ -437,20 +442,31 @@ export class Plans {
       families: r.families,
     }));
   }
-  /** Each answer of theirs, by what it was asked of, and the state it's of. */
+  private named<A, T>(of: string, take: (a: A) => T): Promise<T> {
+    return this.once(`of ${of}`, () =>
+      this.app.service
+        .request<A>('reflux/variables', { textDocument: { uri: this.uri }, ...(of ? { of } : {}) })
+        .result.then(take),
+    );
+  }
+
+  /**
+   * Each question asked, by its name, with the state it was asked in and its
+   * answer, come or on its way. Every line of a form asks again as any answer
+   * comes: were those on their way asked for anew, a slow service would be
+   * asked thousands of times.
+   */
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing shown is read from it
   private readonly answers = new Map<string, { at: string; answer: Promise<unknown> }>();
-  private named<A, T>(of: string, take: (a: A) => T): Promise<T> {
+  private once<T>(name: string, ask: () => Promise<T>): Promise<T> {
     const at = this.state;
-    const had = this.answers.get(of);
+    const had = this.answers.get(name);
     if (had?.at === at) return had.answer as Promise<T>;
-    const answer = this.app.service
-      .request<A>('reflux/variables', { textDocument: { uri: this.uri }, ...(of ? { of } : {}) })
-      .result.then(take);
-    this.answers.set(of, { at, answer });
+    const answer = ask();
+    this.answers.set(name, { at, answer });
     // A stopped service: asked again when it's next wanted.
     answer.catch(() => {
-      if (this.answers.get(of)?.answer === answer) this.answers.delete(of);
+      if (this.answers.get(name)?.answer === answer) this.answers.delete(name);
     });
     return answer;
   }

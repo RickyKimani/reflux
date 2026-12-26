@@ -394,7 +394,9 @@ them: comments, key order, blank lines, quoting.
   diagram, a feed's fractions scaled to sum to 1.
 - **Refused** (RequestFailed) with why: an operation that can't be made, or
   operations that would leave a file that loaded not loading (the first
-  problem's line and reason). Nothing is changed.
+  problem's line and reason). Nothing is changed. Where that problem is of
+  one setting, the error's `data` is `{"key"}`, the setting as reflux's
+  errors name it: `"study.recovery.vary[0].points"`.
 
 A key or table is a list of names and indexes:
 `["unit", "cooler", "outlet_T"]`, `["model", "pairs", 1, "alpha"]`. A value

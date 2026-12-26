@@ -112,6 +112,14 @@ Keep this section current: update it whenever a step is committed.
       the shell test on the built application. Planted mistakes: V 15, all caught; Stryker
       544, 31 through first, 3 explained; against the browser tests 37, 25 caught, 12 after
       tests. A timeout isn't a catch: one got through when it was run again.
+    - Then what CI found in C and D (runs 51938582210 and 51961857740; "What CI found" in the
+      plan). The worst is in v0.11.0 too: after a new flowsheet's first save, or a Save as,
+      the editor reported its changes under the old address, so nothing written after was
+      heard, solved or saved (`editor/host.ts`, `App.moveRuns`, `TextDoc`). A refused edit's
+      error now has `data: {"key"}`, by which the forms place it. The browser tests can slow the
+      service down (`late`, `slowSolves`), as CI's machines do. The whole suite run so found
+      two more: a setup's lines asking of their expressions thousands of times
+      (`Plans.once`), and Enter in a new feed's form lost before the compounds were known.
 - **Bugs from the worked examples** (2026-12-25, the owner's "fix/triage
   bugs"; branch `bug-fixes`, merged in PR #19, `2dc9865`): eleven of
   `docs/deferred.md`'s, found writing sixteen lessons in `reflux-extras`.

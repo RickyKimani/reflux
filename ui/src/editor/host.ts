@@ -212,10 +212,11 @@ export function createHost(app: HostApp): EditorHost {
       uriOf.set(m, uri);
       // The service has heard of these already.
       for (const t of [...before.slice(1), text]) step(m, t);
-      // Typing, undo and the basis editors' edits alike: the service hears.
+      // Typing, undo and the basis editors' edits alike: the service hears. By
+      // the name it has now: it may have been saved under another since.
       m.onDidChangeContent((e) =>
         app.edited(
-          uri,
+          uriOf.get(m) ?? uri,
           m.getValue(),
           e.changes.map((c) => ({
             range: {
@@ -325,7 +326,7 @@ export function createHost(app: HostApp): EditorHost {
         },
       };
     },
-    mount(el, uri, events) {
+    mount(el, uri, moved) {
       const m = model(uri);
       if (!m) throw new Error(`${uri} has no model`);
       const ed = monaco.editor.create(el, {
@@ -356,7 +357,6 @@ export function createHost(app: HostApp): EditorHost {
         contextmenu: true,
         unicodeHighlight: { ambiguousCharacters: false },
         bracketPairColorization: { enabled: false },
-        ariaLabel: events.label,
       });
       // The tree follows the user's caret, not a place shown from the tree
       // (a group's row would give way to its first child's).
@@ -364,7 +364,7 @@ export function createHost(app: HostApp): EditorHost {
       ed.onDidChangeCursorPosition((e) => {
         // An edit made elsewhere (the diagram, a form) carries the caret along
         // with the text: nobody moved it, and it chooses nothing.
-        if (!revealing && (ed.hasWidgetFocus() || e.source === 'mouse')) events.moved(e.position.lineNumber - 1);
+        if (!revealing && (ed.hasWidgetFocus() || e.source === 'mouse')) moved(e.position.lineNumber - 1);
       });
       const view: EditorView = {
         reveal(p: Position) {
@@ -379,6 +379,7 @@ export function createHost(app: HostApp): EditorHost {
           ed.focus();
         },
         focus: () => ed.focus(),
+        label: (text) => ed.updateOptions({ ariaLabel: text }),
         position: () => {
           const p = ed.getPosition();
           return p ? fromMonacoPosition(p) : null;

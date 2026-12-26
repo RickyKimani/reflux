@@ -138,11 +138,13 @@ fn (mut e Editing) fold(x TextEdit) {
 	e.done = kept
 }
 
-// EditError is an operation that can't be made, and why.
+// EditError is an operation that can't be made, and why. `at` is the setting
+// it's of where the file wouldn't load after it, as Diagnostic's.
 pub struct EditError {
 	Error
 pub:
 	reason string
+	at     string
 }
 
 // msg is why.
@@ -175,6 +177,13 @@ fn (mut s Server) edit_request(params json2.Any) !string {
 	got := s.edit(uri, list) or {
 		if err is RpcError {
 			return err
+		}
+		if err is EditError && err.at != '' {
+			return RpcError{
+				code:   request_failed
+				reason: err.reason
+				data:   '{"key":${str_json(err.at)}}'
+			}
 		}
 		return rpc_error(request_failed, err.msg())
 	}
@@ -231,7 +240,10 @@ pub fn (mut s Server) edit(uri string, ops []json2.Any) !Edited {
 			return Edited{newer.done, newer.notes}
 		}
 		line := e.text[..d.start].count('\n') + 1
-		return refuse('it would leave the file not loading: line ${line}: ${d.message}')
+		return EditError{
+			reason: 'it would leave the file not loading: line ${line}: ${d.message}'
+			at:     d.at
+		}
 	}
 	return Edited{e.done, e.notes}
 }

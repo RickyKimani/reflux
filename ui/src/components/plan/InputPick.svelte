@@ -75,7 +75,7 @@
     if (i.key !== key) onpick(i);
   }
   function keys(e: KeyboardEvent) {
-    if (e.key === 'ArrowDown') row = Math.min(row + 1, free.length - 1);
+    if (e.key === 'ArrowDown') row = Math.min(row + 1, Math.max(free.length - 1, 0));
     else if (e.key === 'ArrowUp') row = Math.max(row - 1, 0);
     else if (e.key === 'Enter') pick(free[row]?.i);
     else return;

@@ -772,6 +772,41 @@ name.
   for its title bar.
 - **Not settled:** `speed.test.ts`'s start, in step 9's Opening time.
 
+**What CI found in bundles C and D** (2026-12-26, runs 51938582210 and 51961857740). Its
+machines are slower than the laptop, and answer in another order:
+
+- **Work lost after a first save, in v0.11.0 too.** The text's editor went on reporting its
+  changes under the address the document had before it was saved under another name, so
+  nothing written after a new flowsheet's first save, or a Save as, was heard, solved or
+  saved. Saving also took its results away ("Not solved"), made the editor anew (the caret
+  and the keys lost), counted its versions from 1 again, so that a study's setup stopped
+  following the text, and could leave the application thinking it was busy for good. A
+  document now keeps its editor and version, and takes its results and runs with it
+  (`App.moveRuns`).
+- **A refusal said twice, and not at its field** (step 5). The service's words leave out the
+  setting where it can point at the text, so the forms never knew it. A refused edit's error
+  now carries `data: {"key"}` (`docs/service.md`), and `refusedAt` goes by that.
+- **Enter lost in the variables' list** when pressed before the service had given it: now
+  done once it has.
+- **Auto-solve stopped another flowsheet's solve,** which then never ran: it waits for it.
+- **Two more, found by running the whole browser suite with every answer 150 ms late:**
+  - A setup's lines each asked about their expression again as any other's answer came,
+    those still on their way included: 8,532 questions in 25 seconds, where 75 do, enough to
+    stop the page. Each is now asked once for each state of the file (`Plans.once`).
+  - Enter in a new feed's form did nothing until the file's compounds were known: Add feed
+    was off till then. It now waits for them.
+- **In the tests:** a fraction compared to the bit with the report's, which each compiler
+  rounds its own way (now within 1e-15 of it); a file's result read before it was kept; a
+  start page's cell marked "Solved" taken for the Solve button.
+- **Tests:** five new browser tests, and the examples' now writes on after its first save;
+  four slow the service down (`late`, `slowSolves`), as CI's machines do.
+- **Planted mistakes:** V 6, 5 caught, 1 after a test was added; Stryker on the refusals' code
+  160, 158 caught, 2 after tests; the application's fixes undone one at a time against the
+  browser tests, 13, 9 caught, 4 after the tests were sharpened.
+- **Run:** `tools/affected.vsh` with tcc; `service/forms_test.v` with gcc too, on Windows and
+  in WSL; Vitest 1,568; the browser tests 74, every picture the same, and all 74 again with
+  every answer 150 ms late; the built Windows application's own test.
+
 ### 11. The command line's download
 The data beside the program (D14), a zip for Windows and a `.tar.gz` for
 Linux, built and tried in CI.

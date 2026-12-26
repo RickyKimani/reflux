@@ -121,11 +121,15 @@
 
   // The file's compounds as it names them; one alone is the whole feed.
   let names = $state<string[]>([]);
+  /** Their coming, which Add feed pressed before it waits for, and whether they have. */
+  let coming = Promise.resolve();
+  let known = $state(false);
   $effect(() => {
-    app.service
+    coming = app.service
       .request<{ values: Table | null }>('reflux/values', { textDocument: { uri } })
       .result.then((r) => {
         names = componentNames(r.values);
+        known = true;
         if (!has && names.length === 1 && names[0] !== undefined && !entry.fractions[names[0]])
           opened.fractions[names[0]] = entry.fractions[names[0]] = '1';
       })
@@ -146,14 +150,16 @@
   const typed = () => feedTyped(entry, opened, names);
 
   async function send(): Promise<boolean> {
-    tried = true;
     why = '';
+    busy = true;
+    await coming;
+    tried = true;
     if (hasProblems(problems)) {
+      busy = false;
       await tick();
       form?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
       return false;
     }
-    busy = true;
     why = (await onsubmit(entry, names, was)) ?? '';
     busy = false;
     return why === '';
@@ -372,7 +378,7 @@
       {#if said}<p class="said" role="status">{said}</p>{/if}
       <div class="actions">
         <button type="button" class="push" onclick={oncancel}>Cancel</button>
-        <button type="submit" class="push default" disabled={busy || !names.length}>
+        <button type="submit" class="push default" disabled={busy || (known && !names.length)}>
           {has ? 'Apply' : 'Add feed'}
         </button>
       </div>

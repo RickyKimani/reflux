@@ -49,8 +49,10 @@ const empty: Drawing = { nodes: [], wires: [] };
  * A refusal in a form's terms: the service's says where in the file the
  * trouble would be, which someone filling in a form has no use for.
  */
-export const reason = (why: string): string =>
-  sentence(why.replace(/^it would leave the file not loading: (?:line \d+(?:, column \d+)?: )?/, ''));
+export const reason = (why: string): string => sentence(unwrapped(why));
+/** What's wrong itself, without what it would do to the file and where. */
+export const unwrapped = (why: string): string =>
+  why.replace(/^it would leave the file not loading: (?:line \d+(?:, column \d+)?: )?/, '');
 
 /** The flowsheet's shape apart from the places: what the automatic layout depends on. */
 const shapeOf = (s: Sheet): string =>

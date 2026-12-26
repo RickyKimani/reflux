@@ -32,9 +32,14 @@
   let col = $state(0);
   let rows = $state([0, 0, 0]);
   let failed = $state('');
+  /** Enter pressed before there was a list to choose from: done once there is. */
+  let due = false;
   untrack(() => {
     plans.scopes().then(
-      (s) => (scopes = s),
+      (s) => {
+        scopes = s;
+        if (due) void enter(0, 0, true);
+      },
       () => (failed = plans.inputsWhy || 'The service has stopped.'),
     );
   });
@@ -68,6 +73,7 @@
   $effect(() => {
     void q;
     untrack(() => {
+      due = false;
       asked++;
       col = 0;
       rows = [0, 0, 0];
@@ -100,13 +106,14 @@
     }
   }
   function keys(e: KeyboardEvent) {
-    const last = (columns[col]?.length ?? 1) - 1;
+    const last = Math.max((columns[col]?.length ?? 0) - 1, 0);
     const search = e.target instanceof HTMLInputElement ? e.target : null;
     if (e.key === 'ArrowDown') rows[col] = Math.min((rows[col] ?? 0) + 1, last);
     else if (e.key === 'ArrowUp') rows[col] = Math.max((rows[col] ?? 0) - 1, 0);
     else if (e.key === 'ArrowRight' && now?.kind !== 'one' && (!search || search.selectionEnd === search.value.length))
       void enter(col, rows[col] ?? 0, true);
     else if (e.key === 'ArrowLeft' && col > 0) col--;
+    else if (e.key === 'Enter' && !scopes) due = true;
     else if (e.key === 'Enter') void enter(col, rows[col] ?? 0, true);
     else return;
     e.preventDefault();

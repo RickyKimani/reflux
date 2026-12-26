@@ -432,7 +432,10 @@ fn test_an_expression_is_what_it_reads_as() {
 	assert texts(pick(t, 'names', 'streams')) == ['let down'] && texts(pick(t, 'names', 'units')) == []
 	y := f.expression('product.y[CH4]', false)
 	assert pick(y, 'words').str() == 'the mole fraction of methane in product'
-	assert pick(y, 'value').f64() == pick(product, 'mole_fractions').as_array()[0].f64()
+	// The report's is the flash's own, the expression's its flow over the
+	// total, summed again: a few roundings apart, which way by the compiler.
+	want := pick(product, 'mole_fractions').as_array()[0].f64()
+	assert math.abs(pick(y, 'value').f64() - want) <= 1e-15 * want
 	assert texts(pick(y, 'units')) == ['', '%'] && pick(y, 'shown', 'unit').str() == ''
 	duty := f.expression('cooler.duty', false)
 	assert pick(duty, 'words').str() == 'the heat added in cooler'
@@ -724,6 +727,54 @@ fn fixture(name string, got string) ! {
 // A file written by hand may have a study's rows as tables of their own,
 // [[study.s.vary]], its outputs under [study.s.report] or as dotted keys,
 // and no [study.s] at all: the forms' edits are the same, in its own form.
+// A form takes a refusal to its field by the setting it's of, sent as the
+// error's data: the words don't name it where the text can be pointed at.
+fn test_a_refused_edit_names_the_setting_its_of() {
+	mut f := forms_of('reference.toml', reference(), 'SI')
+	vary := '"vary":[{"key":"unit.cooler.outlet_T","from":"225 K","to":"260 K","points":8}]'
+	between := '"vary":[{"key":"unit.cooler.outlet_T","between":["225 K","260 K"]}]'
+	cooler := '"vary":"unit.cooler.outlet_T"'
+	for c in [
+		['study', '{${vary},"report":{"T":"product.T","r":"fed.T"}}', 'study.s.report.r',
+			'column 1: no stream or unit fed here'],
+		['study', '{${vary.replace('8', '1')},"report":{"T":"product.T"}}', 'study.s.vary[0].points',
+			''],
+		['study', '{${vary.replace('225 K', '225 bar')},"report":{"T":"product.T"}}',
+			'study.s.vary[0].from', ''],
+		['study', '{${vary},"report":{"T":"product.T"},"sensitivities":{"outputs":["U"]}}',
+			'study.s.sensitivities.outputs', ''],
+		['study', '{${vary}}', 'study.s', 'report is missing'],
+		['spec', '{${cooler},"between":["260 K","225 K"],"until":"product.T = 240 K"}', 'spec.s.between',
+			'its least value must be below its most'],
+		['spec', '{${cooler},"between":["225 K","260 K"],"until":"product.T = fed.T"}', 'spec.s.until',
+			'column 13: no stream or unit fed here'],
+		['spec',
+			'{"vary":"unit.cooled.outlet_T","between":["225 K","260 K"],"until":"product.T = 240 K"}',
+			'spec.s.vary', ''],
+		['optimize', '{${between},"minimize":"fed.T"}', 'optimize.s.minimize',
+			'column 1: no stream or unit fed here'],
+		['optimize', '{${between},"minimize":"product.T","subject_to":["product.T <= fed.T"]}',
+			'optimize.s.subject_to', '"product.T <= fed.T", column 14'],
+	] {
+		a := f.reply('reflux/edit', ',"operations":[{"op":"set","key":["${c[0]}","s"],"value":${c[1]}}]')
+		assert pick(a, 'error', 'code').int() == request_failed, c.str()
+		assert pick(a, 'error', 'data', 'key').str() == c[2], '${a}'
+		why := pick(a, 'error', 'message').str()
+		assert why.starts_with('it would leave the file not loading: line '), why
+		assert why.contains(': ${c[3]}'), why
+	}
+	// What a table with a header of its own would lack.
+	mut own := forms_of('reference.toml', reference() +
+		'\n[study.s]\nvary = [{ key = "unit.cooler.outlet_T", from = "225 K", to = "260 K", points = 3 }]\nreport = { T = "product.T" }\n',
+		'SI')
+	lacks := own.reply('reflux/edit', ',"operations":[{"op":"remove","key":["study","s","report"]}]')
+	assert pick(lacks, 'error', 'data', 'key').str() == 'study.s', '${lacks}'
+	assert pick(lacks, 'error', 'message').str().ends_with(': report is missing'), '${lacks}'
+	// One that never was an edit is of no setting.
+	a := f.reply('reflux/edit', ',"operations":[{"op":"remove","key":["study","none"]}]')
+	assert pick(a, 'error', 'code').int() == request_failed && 'data' !in pick(a, 'error').as_map()
+}
+
 fn test_the_three_tables_written_as_tables_of_their_own() {
 	base := sheet_text('reference.toml').replace('format = 1', 'format = 9')
 	apart := base + '\n[[study.s.vary]] # the first\nkey = "unit.cooler.outlet_T"\nfrom = "220 K"\nto = "240 K"\npoints = 3\n\n[study.s.report]\ngas = "gas.F" # how much\n\n[optimize.best]\nmaximize = "gas.F"\n\n[[optimize.best.vary]]\nkey = "unit.cooler.outlet_T"\nbetween = ["200 K", "260 K"]\n'
