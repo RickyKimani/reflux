@@ -190,11 +190,11 @@ fn phases_of(s flowsheet.StreamReport) []string {
 // optimize_tables are an optimisation's inputs (their bounds, start and
 // value at the optimum), its objective there, each constraint's two sides,
 // and its iterates: each a column, in its unit.
-fn optimize_tables(r study.OptimizeReport, set UnitSet) []string {
-	inputs := r.inputs.map(col(it.key, it.unit))
+fn optimize_tables(r study.OptimizeReport, plan flowsheet.OptimizePlan, set UnitSet) []string {
+	inputs := plan.vary.map(input_column(it.input))
 	bounds := [r.inputs.map(it.lower), r.inputs.map(it.upper), r.inputs.map(it.start),
 		r.inputs.map(it.value)]
-	objective := col(r.objective.expression, r.objective.unit)
+	objective := expression_column(r.objective.expression, plan.objective.expr)
 	value := r.objective.value or { math.nan() }
 	mut iterates := [][]f64{}
 	for step in r.iterations {
@@ -204,12 +204,15 @@ fn optimize_tables(r study.OptimizeReport, set UnitSet) []string {
 	}
 	mut iterate_cols := inputs.clone()
 	iterate_cols << [objective, col('violation', ''), col('stationarity', ''), col('step', '')]
+	mut constraints := []Column{}
+	for k, c in r.constraints {
+		constraints << expression_column(c.equation, plan.constraints[k].lhs)
+	}
 	return [
 		table_json('inputs', 'input', inputs, ['lower', 'upper', 'start', 'optimum'], bounds,
 			set),
 		table_json('objective', 'objective', [objective], ['optimum'], [[value]], set),
-		table_json('constraints', 'side', r.constraints.map(col(it.equation, it.unit)), ['lhs',
-			'rhs'], [r.constraints.map(it.lhs or { math.nan() }),
+		table_json('constraints', 'side', constraints, ['lhs', 'rhs'], [r.constraints.map(it.lhs or { math.nan() }),
 			r.constraints.map(it.rhs or { math.nan() })], set),
 		table_json('iterations', 'iteration', iterate_cols, []string{len: iterates.len, init: index.str()},
 			iterates, set),
@@ -237,14 +240,46 @@ fn fit_tables(r fit.Report, set UnitSet) []string {
 	]
 }
 
-// study_table is a study's points: each input's value, then each output's.
-fn study_table(r study.Report, set UnitSet) string {
-	mut cols := r.inputs.map(col(it.key, it.unit))
-	cols << r.outputs.map(col(it.name, it.unit))
+// input_column is a column for an input's values, as its reader reads it: a
+// temperature difference isn't a temperature, though both are in K.
+fn input_column(i flowsheet.Input) Column {
+	si := if i.dim.is_dimensionless() { '' } else { flowsheet.si_text(i.dim) }
+	named := i.named or {
+		return Column{
+			name: i.key
+			si:   si
+		}
+	}
+	// A pure number stays one, as every table's do.
+	if named == .fraction {
+		return Column{
+			name: i.key
+		}
+	}
+	return Column{
+		name: i.key
+		dim:  named
+		si:   si
+	}
+}
+
+// study_table is a study's points: each input's value, then each output's,
+// then each derivative it was asked for, in SI (M15 step 4).
+fn study_table(r study.Report, plan flowsheet.StudyPlan, set UnitSet) string {
+	mut cols := plan.axes.map(input_column(it.input))
+	cols << plan.outputs.map(expression_column(it.name, it.expr))
+	cols << r.sensitivities.map(Column{
+		name: 'd(${it.output})/d(${it.input})'
+		si:   it.unit
+	})
 	mut rows := [][]f64{}
 	for p in r.points {
 		mut row := p.inputs.clone()
 		row << p.outputs.map(it.value or { math.nan() })
+		for k in 0 .. r.sensitivities.len {
+			d := p.derivatives[k] or { study.DerivativeReport{} }
+			row << d.value or { math.nan() }
+		}
 		rows << row
 	}
 	return table_json('points', 'point', cols, r.points.map(it.index.str()), rows, set)

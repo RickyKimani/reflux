@@ -70,8 +70,25 @@ Keep this section current: update it whenever a step is committed.
     written on the old V): conflicts in `study_command.v`,
     `service/edit_ops.v` and the notes, and `main_test.v`'s processors test
     put right. The full tcc check passed on the two together (219 test files),
-    as did the Python tests (260), Vitest (952) and the browser tests (52). Next: bundle
-    B's pull request, when the owner asks.
+    as did the Python tests (260), Vitest (952) and the browser tests (52).
+    Merged in PR #20 (`23e1d90`, 2026-12-26).
+  - **Bundle C (steps 4 to 7, the forms) is done and committed** (2026-12-26), its
+    write-ups in the plan: specifications, studies and optimisations added,
+    changed, run, renamed and removed without the text.
+    - V: `service/forms.v` (`reflux/inputs`, `/variables`, `/expression`);
+      `reflux/edit`'s `input` and `rename` for the three tables and a study's
+      outputs; `Loaded.takes`, `inputs_of`, `Input.text_at`; a spec's messages
+      in the units its range was given in.
+    - UI: `components/plan/`, `VaryThis`, `plans.svelte.ts`, `lib/planform.ts`,
+      `naming.ts`, `marks.ts`, `typing.ts`, `goto.ts`. A half-made one waits in the
+      application, never in the file.
+    - Found: a rename missed an optimisation's constraints and a study's
+      sensitivities; V's TOML refuses a table after its own sub-tables
+      (v-for-go).
+    - Planted mistakes: V 80, 47 caught, 24 after tests, 8 whose code went, 1
+      explained; Stryker 1,683, all but 5 caught.
+    - Three V builds at once are the most this laptop's memory holds beside
+      everything else (`VJOBS=3`).
 - **Bugs from the worked examples** (2026-12-25, the owner's "fix/triage
   bugs"; branch `bug-fixes`, merged in PR #19, `2dc9865`): eleven of
   `docs/deferred.md`'s, found writing sixteen lessons in `reflux-extras`.

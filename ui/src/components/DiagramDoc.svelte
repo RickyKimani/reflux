@@ -30,6 +30,7 @@
   import { words } from './Mark.svelte';
   import FeedForm from './FeedForm.svelte';
   import UnitForm from './UnitForm.svelte';
+  import SpecForm from './plan/SpecForm.svelte';
   import Palette from './Palette.svelte';
   import ContextMenu from './ContextMenu.svelte';
   import {
@@ -45,6 +46,7 @@
     type Node,
     type SheetPort,
   } from '../lib/diagram';
+  import { linkLines, specMarks } from '../lib/marks';
   import { feedEnd, feedKeyPlace, openInlet, type FeedEntry, type Inlet } from '../lib/feed';
   import type { Table } from '../lib/basis';
   import type { ContextMenu as Menu } from '../lib/menu';
@@ -377,7 +379,13 @@
       return n ? { l: n.x - 1, r: n.x + n.d.w + 1, t: n.y - 1, b: n.y + n.d.h + 2 } : null;
     };
     let c: Rect;
-    if (f.kind === 'unit' || f.has) c = block(`${f.kind}:${f.name}`) ?? { l: 0, r: 0, t: 0, b: 0 };
+    // A specification's, by the block it varied as it opened (it stays put as
+    // another is chosen in it); for one that varied none yet, at the corner.
+    if (f.kind === 'spec') {
+      const own = specAt?.opened === f.opened && block(specAt.varied);
+      if (!own) return { l: 0, r: 8, t: 0, b: 0 };
+      c = own;
+    } else if (f.kind === 'unit' || f.has) c = block(`${f.kind}:${f.name}`) ?? { l: 0, r: 0, t: 0, b: 0 };
     else {
       c = { l: f.at.x - tagOf(f.name, 'feed').w, r: f.at.x, t: f.at.y - 1, b: f.at.y + 1 };
       const u = f.inlet && block(`unit:${f.inlet.unit}`);
@@ -387,7 +395,9 @@
   });
   /** Dragged by its head: where it was put, until another opens. */
   let put0 = $state.raw<{ of: string; x: number; y: number } | null>(null);
-  const formId = $derived(st.form ? `${st.form.kind}:${st.form.name}` : '');
+  const formId = $derived(
+    !st.form ? '' : st.form.kind === 'spec' ? `spec:${st.form.opened}` : `${st.form.kind}:${st.form.name}`,
+  );
   const formAt = $derived.by(() => {
     if (put0?.of === formId) return put0;
     const feed = st.form?.kind === 'feed';
@@ -649,6 +659,24 @@
     });
   });
 
+  /** What an open specification varies and reads, marked on the drawing (M15's D19). */
+  const marked = $derived.by(() => {
+    if (st.form?.kind !== 'spec') return null;
+    const plans = app.plansOf(doc.uri);
+    const d = plans.find('spec', st.form.name)?.shown;
+    if (!d) return null;
+    const r = plans.reading(d.until.text);
+    return specMarks(shown, plans.inputs, d.vary, r?.reads ? r.names : null);
+  });
+  /** What an open specification varied as it opened, once the file has been asked. */
+  let specAt = $state.raw<{ opened: number; varied: string } | null>(null);
+  $effect(() => {
+    const f = st.form;
+    if (f?.kind !== 'spec' || !marked || untrack(() => specAt?.opened) === f.opened) return;
+    if (marked.varied || app.plansOf(doc.uri).fresh) specAt = { opened: f.opened, varied: marked.varied };
+  });
+  const joins = $derived(marked ? linkLines(shown, lines, marked) : []);
+
   /** Each unit's state, as the tree has it. */
   const states = $derived(blockStates(flatten(app.tree(doc))));
   /** The open ports, each `node port`: drawn always, as hollow rings (the owner's notes of 2026-12-23). */
@@ -704,6 +732,8 @@
     } else {
       const p = at(e);
       if (!e.shiftKey) st.select([]);
+      // As a unit's form goes once its unit isn't chosen; what's typed in it is kept.
+      if (st.form?.kind === 'spec') st.closeForm();
       drag = { kind: 'band', a: p, b: p, add: e.shiftKey };
     }
     (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
@@ -1011,7 +1041,8 @@
     {/if}
     {#if st.form && isLoaded(st.sheet)}
       {@const f = st.form}
-      {#key `${f.kind}:${f.name}`}
+      <!-- A specification's keeps its form as it's renamed there. -->
+      {#key f.kind === 'spec' ? app.plansOf(doc.uri).of('spec', f.name) : `${f.kind}:${f.name}`}
         {#if f.kind === 'feed'}
           <FeedForm
             {app}
@@ -1029,6 +1060,20 @@
             onmove={moveForm}
             onsubmit={sendFeed}
             oncancel={closeForm}
+          />
+        {:else if f.kind === 'spec'}
+          <SpecForm
+            {app}
+            {doc}
+            name={f.name}
+            focus={f.focus}
+            x={formAt.x}
+            y={formAt.y}
+            room={Math.max(st.size.h - 16, 120)}
+            bind:w={formW}
+            bind:h={formH}
+            onmove={moveForm}
+            onclose={closeForm}
           />
         {:else}
           <UnitForm
@@ -1133,11 +1178,18 @@
                 <text class="tag" x={px(n.x) + n.d.label.x} y={px(n.y) + n.d.label.y}>{n.name}</text>
               {/if}
               {@render mark(n)}
-              {#if st.selection.has(n.id)}
+              {#if st.selection.has(n.id) || (marked && (marked.varied === n.id || marked.read.includes(n.id)))}
                 <rect class="selected" x={px(n.x) - 6} y={px(n.y) - 6} width={px(n.d.w) + 12} height={px(n.d.h) + 12} />
               {/if}
             </g>
           {/each}
+          {#if marked}
+            {#each marked.lines as id (id)}
+              {@const l = lines.find((m) => m.id === id)}
+              {#if l}<path class="read" d={pathOfLine(l.points)} />{/if}
+            {/each}
+            {#each joins as pts, i (i)}<path class="link" d={pathOfLine(pts)} />{/each}
+          {/if}
           {#if feeding}
             {@const d = tagOf(feeding.name, 'feed')}
             {@const e0 = d.ports[0]}
@@ -1381,6 +1433,19 @@
   }
   .canvas.placing {
     cursor: copy;
+  }
+  /* What an open specification reads, where that's a stream, and what joins it to what it varies (D19). */
+  .read,
+  .link {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1;
+    stroke-dasharray: 3 2;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+  }
+  .read {
+    stroke-width: 2;
   }
   /* The stream chosen: its line in the accent, as a block's box is. */
   .chosen {

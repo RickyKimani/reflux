@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Pointer } from '../src/lib/pointer';
 
 const at = (clientX: number, clientY: number) => ({ clientX, clientY });
@@ -28,5 +28,39 @@ describe('a pointer entering a row', () => {
   });
   it("hasn't moved if it was never seen", () => {
     expect(new Pointer().moved(at(3, 4))).toBe(false);
+  });
+});
+
+describe('what waits for a button to come up', () => {
+  it('goes at once with none down', async () => {
+    let gone = false;
+    void new Pointer().released().then(() => (gone = true));
+    await Promise.resolve();
+    expect(gone).toBe(true);
+  });
+  it('goes after the click the press makes, all of it, once', async () => {
+    vi.useFakeTimers();
+    const p = new Pointer();
+    const said: string[] = [];
+    p.pressed(true);
+    void p.released().then(() => said.push('a'));
+    void p.released().then(() => said.push('b'));
+    await vi.runAllTimersAsync();
+    expect(said).toEqual([]);
+    p.pressed(false);
+    await Promise.resolve();
+    said.push('click');
+    await vi.runAllTimersAsync();
+    expect(said).toEqual(['click', 'a', 'b']);
+    p.pressed(true);
+    p.pressed(false);
+    expect(vi.getTimerCount()).toBe(0);
+    // A second button pressed while one is down is no button up.
+    p.pressed(true);
+    void p.released().then(() => said.push('c'));
+    p.pressed(true);
+    await vi.runAllTimersAsync();
+    expect(said).toHaveLength(3);
+    vi.useRealTimers();
   });
 });

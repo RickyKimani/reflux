@@ -49,8 +49,10 @@ pub mut:
 	list []Read
 	// one_of are the keys of each choice a probe met (keys.v).
 	one_of [][]string
-	// asked are the keys a probe was asked whether it has.
-	asked []string
+	// asked are the keys a probe was asked whether it has; with asking, the
+	// keys a file was, there or not: every optional key its readers know.
+	asked  []string
+	asking bool
 	// index is each key's last read in list, kept as it's recorded, so a
 	// lookup copies nothing (the editor asks on every keystroke).
 	index map[string]int

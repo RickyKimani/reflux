@@ -579,13 +579,17 @@ service/            reflux serve (M14): the application's engine, JSON-RPC 2.0
                     components, units by dimension, after in by the name's
   navigate.v        definitions, references, the outline as the model tree
   requests.v        the language methods' requests and answers
+  forms.v           reflux/inputs, reflux/variables and reflux/expression:
+                    what the forms for specs, studies and optimisations ask,
+                    at each document's last solve (M15)
   basis.v           reflux/compounds (the catalogue, or a document's own with
                     their constants and files), reflux/model, reflux/reaction
   values.v          reflux/values: a document's TOML as JSON, the last good
                     values while it doesn't parse
   edit.v            reflux/edit: operations as text edits on the original,
                     folded, checked as a keystroke is
-  edit_ops.v        add, remove, set, rename, connect, move, flip, bends
+  edit_ops.v        add, remove, set, input, rename, connect, move, flip,
+                    bends
   edit_basis.v      compounds added, moved, removed with their uses; pairs
   toml_text.v       JSON values, keys and names as the file writes them
   units.v           the session's unit sets (D12): reflux's three and the
@@ -652,9 +656,16 @@ ui/                 the application (M14), Svelte 5 and TypeScript in Tauri 2:
                     (feed.ts), where a form or menu opens (place.ts), the
                     menus' items (menu.ts), the right pane's results
                     (unitresults.ts), the details of a basis row
-                    (inspected.ts); diagram.svelte.ts, a document's diagram:
-                    its view, selection and edits; unitedit.svelte.ts, a
-                    unit's settings read and edited;
+                    (inspected.ts); the forms for specs, studies and
+                    optimisations (M15): each a draft, what it still needs and
+                    the edit it makes (planform.ts), a variable named as it's
+                    typed (naming.ts), what a spec marks on the diagram
+                    (marks.ts), Esc in a field (typing.ts), the field a refusal
+                    is taken to (goto.ts); diagram.svelte.ts, a document's
+                    diagram: its view, selection and edits; unitedit.svelte.ts,
+                    a unit's settings read and edited; plans.svelte.ts, a
+                    document's specs, studies and optimisations, those not in
+                    the file yet among them;
                     editor/, Monaco and its features over the service;
                     components/, the documents among them: the text, the
                     Simulation tab (Components, Models, Reactions, Units of
@@ -662,7 +673,9 @@ ui/                 the application (M14), Svelte 5 and TypeScript in Tauri 2:
                     fit's run (RunDoc), the steam table (WaterDoc), a plot
                     (PlotDoc, over Chart), the diagram (DiagramDoc, its
                     toolbar, Palette, UnitForm over form/, FeedForm and
-                    ContextMenu, over Symbol), the symbols' sheet
+                    ContextMenu, over Symbol), plan/ (SpecForm on the diagram,
+                    a study's and an optimisation's setup in RunDoc, and the
+                    pickers they share), the symbols' sheet
                     (SymbolsDoc), New plot, and the results panes (Results,
                     Inspector);
                     tokens.css, the design
@@ -682,7 +695,11 @@ ui/                 the application (M14), Svelte 5 and TypeScript in Tauri 2:
                     symbol as data (symbols.txt), and every key each unit
                     type reads, with a choice's words (unit_keys.json, by
                     service/unit_keys_test.v, which the forms must all have),
-                    and the forms row by row (forms.txt));
+                    and the forms row by row (forms.txt), and by
+                    service/forms_test.v every key the readers know of a spec,
+                    study or optimisation (plan_keys.json), every flowsheet's
+                    inputs (inputs.json) and equations taken apart
+                    (equations.json));
                     e2e/ (the application in Edge or Chrome against reflux serve;
                     the built application by driver.ts, over WebView2's port
                     or tauri-driver: shell.test.ts end to end, speed.test.ts

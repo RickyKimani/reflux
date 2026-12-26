@@ -117,7 +117,7 @@
 {#each rows as r, i (i)}
   {@const s = r.spec}
   {@const id = s ? choiceId(s) : ''}
-  <FormRow {edit} at="spec.{i}" need={(need && r.file < 0) || i >= takes}>
+  <FormRow {edit} at="spec.{i}" path={r.file < 0 ? '' : `specs[${r.file}]`} need={(need && r.file < 0) || i >= takes}>
     {#snippet head()}
       <select value={id} aria-label="Specification {i + 1}" onchange={(e) => choose(i, e.currentTarget.value)}>
         {#if !s}<option value="">Choose…</option>{/if}

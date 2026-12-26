@@ -11,6 +11,9 @@ pub enum NameKind {
 	unit
 	definition
 	reaction
+	spec
+	study
+	optimize
 }
 
 // Occurrence is a name written at bytes of the document, and whether it's
@@ -53,16 +56,22 @@ pub fn occurrences(text string, st &State) []Occurrence {
 				out << Occurrence{kind, key.name, key.start, key.end, false}
 				continue
 			}
-			if sp.keys[0].name !in ['feed', 'estimate', 'unit', 'reaction'] {
+			if sp.keys[0].name !in ['feed', 'estimate', 'unit', 'reaction', 'spec', 'study', 'optimize'] {
 				continue
 			}
 			key := sp.keys[1]
 			kind := match sp.keys[0].name {
 				'feed', 'estimate' { NameKind.stream }
 				'unit' { NameKind.unit }
+				'spec' { NameKind.spec }
+				'study' { NameKind.study }
+				'optimize' { NameKind.optimize }
 				else { NameKind.reaction }
 			}
-			out << Occurrence{kind, key.name, key.start, key.end, sp.keys[0].name != 'estimate'}
+			// [study.NAME.report] names the study [study.NAME] defines.
+			whole := sp.keys.len == 2 || kind !in [.spec, .study, .optimize]
+			out << Occurrence{kind, key.name, key.start, key.end, whole
+				&& sp.keys[0].name != 'estimate'}
 			continue
 		}
 		if sp.kind == .entry && sp.depth == 0 && sp.path.starts_with('definitions.')

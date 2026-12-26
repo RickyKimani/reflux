@@ -3,6 +3,8 @@
 
 export interface MenuItem {
   label: string;
+  /** What it does, in words under it. */
+  about?: string;
   /** Its key, as the menu bar writes it. */
   key?: string;
   /** On or off, for a setting; none for an action. */

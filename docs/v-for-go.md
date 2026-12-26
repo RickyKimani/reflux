@@ -2091,6 +2091,13 @@ parser also reads one comma before an array's first element and any comma
 after a newline inside one (`[,1]`, `[1,\n,2]`), and one before an inline
 table's first key (`{,a = 1}`), which TOML refuses.
 
+**V's TOML wants a table before its own sub-tables,** when its name has two
+parts or more: `[study.s.report]` and then `[study.s]` is refused, "key
+`study.s` is already declared", and so is `[study.s]` after `[[study.s.vary]]`.
+TOML allows both, and Python's `tomllib` reads them. `[a]`
+after `[a.b]` is taken (0.5.3, a probe, M15 step 4). So `reflux/edit` puts a new
+table above the first of its own sub-tables (`table_place`).
+
 **A `_test.v` file can't count on another's helpers,** even inside a module
 (`module service` at its top): a helper in `server_test.v` isn't seen from
 `diagnostics_test.v`, though `v test` may build the two into one program

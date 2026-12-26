@@ -381,7 +381,7 @@ between = ["-1 MW", "1 MW"]
 until = "(f.n[methane] - out.n[methane]) / (out.n[methane] - f.n[methane]) = 1"
 '))!
 	l.solve() or {
-		assert err.msg().contains('spec.x: at unit.heat.duty = -1000000 W'), err.msg()
+		assert err.msg().contains('spec.x: at unit.heat.duty = -1 MW'), err.msg()
 		assert err.msg().contains('its equation has no value: it divides by out.n[CH4] - f.n[CH4], which is zero here'), err.msg()
 		return
 	}
@@ -443,6 +443,49 @@ until = "gas.F = 200 mol/s"
 		return
 	}
 	assert false
+}
+
+// What a spec varied, and what its target reached, are said in the units the
+// file gives them in, not SI's (M15 step 5).
+fn test_a_specs_messages_are_in_the_units_it_was_given_in() {
+	for between, want in {
+		'["1 bar", "20 bar"]':     'with unit.valve.outlet_P from 1 bar to 20 bar, '
+		'["100 kPa", "290 psi"]':  'with unit.valve.outlet_P from 100 kPa to 290 psi, '
+		'["0.2 barg", "19 barg"]': 'with unit.valve.outlet_P from 0.2 barg to 19 barg, '
+	} {
+		l := load(with_spec('
+[spec.stable]
+vary = "unit.valve.outlet_P"
+between = ${between}
+until = "product.F = 720 kmol/h"
+'))!
+		l.solve() or {
+			assert err is FlowsheetError
+			e := err as FlowsheetError
+			assert e.reason.contains(want), e.reason
+			reached := e.reason.all_after('product.F goes from ').all_before(' (at')
+			assert reached.ends_with(', never 720 kmol/h') && reached.count('kmol/h') == 3, e.reason
+			assert reached.f64() > 1.0 && reached.f64() < 720.0, e.reason
+			continue
+		}
+		assert false, between
+	}
+	// One value of what it varies, in its range's unit: an offset's too.
+	l := load(with_spec('
+[spec.t]
+vary = "unit.cooler.outlet_T"
+between = ["-60 degC", "-20 degC"]
+until = "gas.F - 60 mol/s = 0 mol/s"
+'))!
+	spec := l.specs[0]
+	assert spec.shown(230.0) == '-43.15 degC' && spec.target_unit() == 'mol/s'
+	cooling := load(with_spec('
+[spec.t]
+vary = "unit.cooler.outlet_T"
+between = ["220 K", "260 K"]
+until = "cooler.duty = -650 kW"
+'))!
+	assert cooling.specs[0].target_unit() == 'kW'
 }
 
 fn test_specs_refused() {

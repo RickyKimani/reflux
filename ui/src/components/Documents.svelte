@@ -187,7 +187,10 @@
         {:else if t?.kind === 'water'}<WaterDoc {app} />
         {:else if t?.kind === 'symbols'}<SymbolsDoc />
         {:else if (t?.kind === 'study' || t?.kind === 'optimize' || t?.kind === 'fit') && t.uri && t.name !== undefined}
-          {#key keyOf(t)}<RunDoc {app} kind={t.kind} uri={t.uri} name={t.name} />{/key}
+          <!-- A study's or an optimisation's stays as it's renamed there: what's typed in it is by the edit. -->
+          {#key t.kind === 'fit' ? keyOf(t) : app.plansOf(t.uri).of(t.kind, t.name)}
+            <RunDoc {app} kind={t.kind} uri={t.uri} name={t.name} />
+          {/key}
         {:else if t?.kind === 'plot' && t.uri && t.name !== undefined}
           {@const r = plotRef(t.name)}
           {#if r}{#key keyOf(t)}<PlotDoc {app} uri={t.uri} {r} />{/key}{/if}

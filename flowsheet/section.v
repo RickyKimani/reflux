@@ -93,6 +93,9 @@ pub fn (s Section) has(key string) bool {
 		s.reads.ask(full)
 		return full in s.probe.present
 	}
+	if s.reads.asking {
+		s.reads.ask(s.full(key))
+	}
 	return key in s.table
 }
 

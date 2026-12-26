@@ -127,7 +127,10 @@ fn read_studies(mut studies Section, l Loaded) ![]StudyPlan {
 				}
 				of << k
 			}
-			for key in d.strings('inputs')! {
+			keys := d.strings('inputs')!
+			// After strings, which marks it a list: each is a key of the file.
+			d.mark('inputs', .input)
+			for key in keys {
 				input := l.input(key) or { return at_key(err, d.line('inputs'), d.full('inputs')) }
 				for spec in l.specs {
 					if spec.input.key == key {

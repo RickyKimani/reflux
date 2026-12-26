@@ -67,7 +67,15 @@
 </script>
 
 <!-- As the move comes up to the window, after the row it was on has judged it. -->
-<svelte:window onkeydown={keys} oncontextmenu={menu} onpointermove={(e) => pointer.saw(e)} />
+<svelte:window
+  onkeydown={keys}
+  oncontextmenu={menu}
+  onpointermove={(e) => pointer.saw(e)}
+  onpointerdowncapture={() => pointer.pressed(true)}
+  onpointerupcapture={() => pointer.pressed(false)}
+  onpointercancelcapture={() => pointer.pressed(false)}
+  onblur={() => pointer.pressed(false)}
+/>
 
 <div
   class="window"

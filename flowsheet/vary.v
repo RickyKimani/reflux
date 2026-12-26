@@ -105,43 +105,20 @@ pub fn (l Loaded) with(inputs []Input, values []f64) !Loaded {
 			continue
 		}
 		done << whose
-		mut tree := ast.Value(l.table_of(input.table, input.name))
-		for j in i .. inputs.len {
-			other := inputs[j]
-			if other.table == input.table && other.name == input.name {
-				old := value_at(tree, steps(other.path)) or {
-					return file_error(0, other.key, 'it is not in the file', [])
-				}
-				tree = replaced(tree, steps(other.path), written(old, values[j], other.dim))!
-			}
-		}
-		table := tree as map[string]ast.Value
-		mut s := l.section(input.table, input.name, table)
+		got := l.remade(input, inputs[i..], values[i..])!
 		if input.table == 'feed' {
-			stream := read_stream(mut s, l.sheet.taker_fluid(input.name) or { l.fluid }, '', unkept()) or {
-				return s.located(err)
-			}
-			sheet.feeds[input.index] = Feed{input.name, stream}
+			sheet.feeds[input.index] = Feed{input.name, got.stream}
 		} else {
-			made := make_unit(mut s, input.name, l.makers)!
+			made := got.made or { return bad_spec(input.name, '${input.key} made no unit') }
 			sheet.units[input.index] = Placed{
 				...sheet.units[input.index]
 				unit:  made.unit
 				lacks: made.lacks
 			}
 		}
-		for j in i .. inputs.len {
-			other := inputs[j]
-			if other.table == input.table && other.name == input.name {
-				got := s.log.list.filter(it.key == other.key)
-				if got.len == 0 || got.any(it.value != values[j]) {
-					return bad_spec(input.name, '${other.key} was made ${got.map(it.value)} from ${values[j]}')
-				}
-			}
-		}
 		mut all := (root[input.table] or { ast.Value(map[string]ast.Value{}) }) as map[string]ast.Value
 		all = all.clone()
-		all[input.name] = ast.Value(table)
+		all[input.name] = ast.Value(got.table)
 		root[input.table] = ast.Value(all)
 	}
 	return Loaded{
@@ -149,6 +126,55 @@ pub fn (l Loaded) with(inputs []Input, values []f64) !Loaded {
 		root:  root
 		sheet: sheet
 	}
+}
+
+// takes is whether an input can be this value with every other as it is: its
+// maker's refusal if not, as `with` gives it. It remakes that one feed or
+// unit and copies nothing else, so a form can ask it of every input there is.
+pub fn (l Loaded) takes(input Input, value f64) ! {
+	l.remade(input, [input], [value])!
+}
+
+// Remade is a feed or a unit read again at other values: its table, and the
+// stream or the unit it gives.
+struct Remade {
+	table  map[string]ast.Value
+	stream Stream
+	made   ?Made
+}
+
+// remade reads whose feed or unit again, with the values of those of inputs
+// that are its own.
+fn (l Loaded) remade(whose Input, inputs []Input, values []f64) !Remade {
+	mut tree := ast.Value(l.table_of(whose.table, whose.name))
+	for j, other in inputs {
+		if other.table == whose.table && other.name == whose.name {
+			old := value_at(tree, steps(other.path)) or {
+				return file_error(0, other.key, 'it is not in the file', [])
+			}
+			tree = replaced(tree, steps(other.path), written(old, values[j], other.dim))!
+		}
+	}
+	table := tree as map[string]ast.Value
+	mut s := l.section(whose.table, whose.name, table)
+	mut stream := Stream{}
+	mut made := ?Made(none)
+	if whose.table == 'feed' {
+		stream = read_stream(mut s, l.sheet.taker_fluid(whose.name) or { l.fluid }, '', unkept()) or {
+			return s.located(err)
+		}
+	} else {
+		made = make_unit(mut s, whose.name, l.makers)!
+	}
+	for j, other in inputs {
+		if other.table == whose.table && other.name == whose.name {
+			got := s.log.list.filter(it.key == other.key)
+			if got.len == 0 || got.any(it.value != values[j]) {
+				return bad_spec(whose.name, '${other.key} was made ${got.map(it.value)} from ${values[j]}')
+			}
+		}
+	}
+	return Remade{table, stream, made}
 }
 
 // table_of is a feed's or unit's table in the file.
@@ -303,6 +329,51 @@ fn written(old ast.Value, value f64, d quantity.Dim) ast.Value {
 	}
 }
 
+// text_at is how the file would write this input at a value, in SI: in the
+// unit it's written in now and to ten figures, "31 bar" for 3.1e6 Pa where
+// the file has "30 bar", so an optimum can be put back as its user would have
+// typed it. An equation (a column's spec) keeps its left side.
+pub fn (i Input) text_at(value f64) string {
+	lead := if i.text.contains('=') { i.text.all_before('=').trim_space() + ' = ' } else { '' }
+	unit := unit_after(i.text.all_after('='))
+	if unit != '' {
+		if d := i.named {
+			if x := quantity.to_unit(value, unit, d) {
+				return '${lead}${to_figures(x, 10)} ${unit}'
+			}
+		} else if u := quantity.unit(unit) {
+			if u.dim.eq(i.dim) && u.pre == 0.0 && u.post == 0.0 {
+				return '${lead}${to_figures(value / u.scale, 10)} ${unit}'
+			}
+		}
+	}
+	si := if i.dim.is_dimensionless() { '' } else { ' ${si_text(i.dim)}' }
+	return '${lead}${to_figures(value, 10)}${si}'
+}
+
+// unit_after is what follows the number a text begins with, "K" of "230 K":
+// no unit at all where the text is more than a number and its unit.
+fn unit_after(text string) string {
+	t := text.trim_space()
+	mut n := 0
+	for n < t.len && (t[n].is_digit() || t[n] == `.` || (n == 0 && t[n] in [`+`, `-`])) {
+		n++
+	}
+	if n + 1 < t.len && t[n] in [`e`, `E`] {
+		mut m := n + 1
+		if t[m] in [`+`, `-`] {
+			m++
+		}
+		if m < t.len && t[m].is_digit() {
+			for m < t.len && t[m].is_digit() {
+				m++
+			}
+			n = m
+		}
+	}
+	return t[n..].trim_space()
+}
+
 // si_text is a dimension's unit in SI, as a file writes it, scale 1: a
 // named dimension's own (K, Pa, mol/s, W, J/mol), or else its base units,
 // kg/m^3.
@@ -371,14 +442,25 @@ pub fn (l Loaded) readings_of(table string, name string) []Reading {
 pub fn (l Loaded) inputs() []Input {
 	mut out := []Input{}
 	for f in l.sheet.feeds {
-		for r in l.readings_of('feed', f.name) {
-			out << l.input(r.key) or { continue }
-		}
+		out << l.inputs_in('feed', f.name)
 	}
 	for p in l.sheet.units {
-		for r in l.readings_of('unit', p.unit.name) {
-			out << l.input(r.key) or { continue }
-		}
+		out << l.inputs_in('unit', p.unit.name)
+	}
+	return out
+}
+
+// inputs_of is the inputs of one feed or unit, by its name; none for a name
+// that's neither.
+pub fn (l Loaded) inputs_of(name string) []Input {
+	table := if l.sheet.feeds.any(it.name == name) { 'feed' } else { 'unit' }
+	return l.inputs_in(table, name)
+}
+
+fn (l Loaded) inputs_in(table string, name string) []Input {
+	mut out := []Input{}
+	for r in l.readings_of(table, name) {
+		out << l.input(r.key) or { continue }
 	}
 	return out
 }

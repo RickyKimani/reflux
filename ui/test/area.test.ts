@@ -12,6 +12,7 @@ import {
   pin,
   pinned,
   rename,
+  renameRun,
   split,
   uris,
   viewed,
@@ -286,6 +287,19 @@ describe("a run's tab", () => {
   it('is known by its kind, file and name', () => {
     expect(keyOf({ kind: 'study', uri: 'file:///a.toml', name: 't' })).toBe('study:file:///a.toml#t');
     expect(keyOf({ kind: 'study', uri: 'file:///a.toml' })).toBe('study:file:///a.toml');
+  });
+  it('follows it renamed in the file, in every group, and no other', () => {
+    const run = (kind: 'study' | 'optimize', uri: string, name: string): Tab => ({ kind, uri, name });
+    let a = [run('study', 'a', 's'), run('optimize', 'a', 's'), run('study', 'b', 's'), run('study', 'a', 't')].reduce(
+      (x, t) => open(x, t),
+      newArea(),
+    );
+    a = split(activate(a, 1, 0), 1);
+    const before = shape(a);
+    const b = renameRun(a, { kind: 'study', uri: 'a', name: 's' }, 'n');
+    expect(shape(b)).toEqual(before.map((g) => g.replace('study:a#s', 'study:a#n')));
+    expect(shape(b).filter((g) => g.includes('study:a#n'))).toHaveLength(2);
+    expect(shape(a)).toEqual(before);
   });
 });
 

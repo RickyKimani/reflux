@@ -102,6 +102,10 @@ struct Job {
 	name    string // the study's, optimisation's or fit's
 	workers int = 1 // a study's or optimisation's
 	args    []string // the envelope's stream; the binary's two and at; water's two and IF97; a kinetics state
+	// the document's, for keeping what its solve gave (M15 step 4)
+	uri     string
+	version int
+	solves  &Solves = &Solves{}
 	// a drain's: no run, only its turn in the queue
 	drained ?chan bool
 }
@@ -218,12 +222,15 @@ fn (mut s Server) job(m Message) !&Job {
 	doc := s.docs[uri] or { return rpc_error(invalid_params, '${uri} is not open') }
 	doc_file := uri_path(uri) or { uri }
 	mut j := &Job{
-		id:     m.id
-		method: m.method
-		units:  s.units
-		file:   doc_file
-		dir:    file_dir(uri)
-		text:   doc.text
+		id:      m.id
+		method:  m.method
+		units:   s.units
+		file:    doc_file
+		dir:     file_dir(uri)
+		text:    doc.text
+		uri:     uri
+		version: doc.version
+		solves:  s.solves
 	}
 	if m.method in ['reflux/fit', 'reflux/kinetics', 'reflux/rates'] {
 		// Neither is a flowsheet: each is read on the worker from its text.
@@ -423,6 +430,12 @@ fn run_job(j &Job, mut out Sink, tools Tools) string {
 	}
 }
 
+// kept keeps what a document's solve gave, for its expressions' values.
+fn (j &Job) kept(v &Solved) {
+	mut solves := unsafe { j.solves }
+	solves.keep(j.uri, v)
+}
+
 fn run_solve(j &Job, mut prog Progress) string {
 	l := j.loaded or { return error_response(j.id, internal_error, 'no flowsheet') }
 	sol := l.solve_watched(mut prog) or {
@@ -433,9 +446,22 @@ fn run_solve(j &Job, mut prog Progress) string {
 		if err is flowsheet.FlowsheetError && err.kind == .cancelled {
 			return cancelled_answer(j.id, err.reason, r.json(), [], none)
 		}
+		j.kept(&Solved{ version: j.version, failed: true })
 		// A failed solve writes no CSV: the command takes away its file.
 		return answered(j.id, r.json(), [], none)
 	}
+	x, why := l.variables.values(sol)
+	mut found := map[string]f64{}
+	for spec in sol.specs {
+		found[spec.key] = spec.value
+	}
+	j.kept(&Solved{
+		version: j.version
+		loaded:  l
+		x:       x
+		why:     why
+		found:   found
+	})
 	r := flowsheet.Report{
 		...l.report(sol)
 		file: j.file
@@ -453,7 +479,7 @@ fn run_study(j &Job, mut prog Progress) string {
 	prog.total = study.order(plan).len
 	res := study.run(l, plan, workers: j.workers, watch: prog)
 	r := res.report(j.file, l.specs.map(it.name))
-	tables := [study_table(r, j.units)]
+	tables := [study_table(r, plan, j.units)]
 	if res.cancelled {
 		n := res.points.filter(it.cancelled).len
 		return cancelled_answer(j.id, 'cancelled, ${n} of ${res.points.len} points not solved',
@@ -470,7 +496,7 @@ fn run_optimize(j &Job, mut prog Progress) string {
 	}
 	o := study.optimize(l, plan, workers: j.workers, watch: prog)
 	r := o.report(j.file, l.specs.map(it.name))
-	tables := optimize_tables(r, j.units)
+	tables := optimize_tables(r, plan, j.units)
 	if o.cancelled {
 		return cancelled_answer(j.id, 'cancelled', r.json(), tables, r.csv())
 	}

@@ -104,7 +104,9 @@
           <span class="check">
             {#if i.checked}<Icon name="check" />{/if}
           </span>
-          <span class="title">{i.label}</span>
+          <span class="title">
+            {i.label}{#if i.about}<span class="secondary about">{i.about}</span>{/if}
+          </span>
           {#if i.key}<span class="secondary">{i.key}</span>{/if}
         </button>
       {/each}
@@ -144,7 +146,8 @@
   .item {
     display: flex; /* inline, each group's would make the menu as wide as all of them side by side */
     width: 100%;
-    height: var(--row);
+    height: auto;
+    min-height: var(--row);
     border-radius: 0;
     justify-content: flex-start;
     padding: 0 var(--s3) 0 0;
@@ -165,6 +168,10 @@
     text-align: left;
     padding-right: var(--s6);
     white-space: nowrap;
+  }
+  .about {
+    display: block;
+    padding-bottom: var(--s1);
   }
   .rule {
     height: var(--line);

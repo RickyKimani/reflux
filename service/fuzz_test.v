@@ -13,7 +13,24 @@ import rand
 
 const fuzz_methods = ['initialize', 'shutdown', 'textDocument/didOpen', 'textDocument/didChange',
 	'textDocument/didClose', '$/cancelRequest', 'initialized', 'reflux/solve', '', 'x',
-	'textDocument/hover', 'reflux/study', 'reflux/water']
+	'textDocument/hover', 'reflux/study', 'reflux/water', 'reflux/inputs', 'reflux/variables',
+	'reflux/expression', 'reflux/edit']
+
+// fuzz_sheet loads and solves, so that what's asked of a flowsheet is
+// answered from one now and then.
+const fuzz_sheet = 'format = 9\n[components]\nnames = ["methane"]\n[model]\nequation = "PR"\n[feed.a]\nT = "300 K"\nP = "20 bar"\nmole_fractions = { methane = 1 }\nmolar_flow = "1 mol/s"\n[unit.h]\ntype = "heater"\noutlet_T = "310 K"\nin = "a"\nout = "b"\n[study.s]\nvary = [{ key = "unit.h.outlet_T", values = ["310 K", "320 K"] }]\nreport = { q = "h.duty" }\n'
+
+// fuzz_words are the pieces its expressions are made of.
+const fuzz_words = ['a', 'b', 'h', '.', 'T', 'P', 'duty', 'y', '[', ']', 'methane', 'CH4', '(',
+	')', ' in ', 'degC', ' ', '=', '<=', '>', '300 K', '5', '1e999', '-', '+', '*', '/', '^', "'",
+	'é', '·', 'b.T', 'h.duty', 'b.y[CH4]', 'ln(', '\n']
+
+// fuzz_keys are the edits' keys on it, right and wrong.
+const fuzz_keys = ['["unit","h","outlet_T"]', '["study","s"]', '["study","s","vary"]',
+	'["study","s","vary",0]', '["study","s","vary",1]', '["study","s","vary",0,"values",2]',
+	'["study","s","report"]', '["study","s","report","q"]', '["study","s","sensitivities"]',
+	'["study","s","chunk"]', '["spec","p"]', '["spec","p","between",0]', '["optimize","o"]',
+	'["optimize","o","subject_to",0]', '["feed","a","P"]', '[]', '["study"]', '[0]', '3']
 
 fn pick[T](xs []T) T {
 	return xs[rand.intn(xs.len) or { 0 }]
@@ -27,7 +44,7 @@ fn random_string() string {
 	return match rand.intn(6) or { 0 } {
 		0 { '' }
 		1 { 'file:///a.toml' }
-		2 { 'format = 1\n[components]\nnames = ["methane"]\n' }
+		2 { pick(['format = 1\n[components]\nnames = ["methane"]\n', fuzz_sheet]) }
 		3 { 'é😀\r\n\t"\\' }
 		4 { 'x'.repeat(rand.intn(300) or { 0 }) }
 		else { rand.string(rand.intn(20) or { 0 }) }
@@ -59,6 +76,49 @@ fn random_object(d int) string {
 	return '{' + parts.join(',') + '}'
 }
 
+// random_operation is one of the forms' edits, most of them well formed.
+fn random_operation() string {
+	name := json2.encode(pick(['s', 'h', 'p', 'q', 'o', 'b', '', 'a b', 'x.y']))
+	value := match rand.intn(7) or { 0 } {
+		0 { '"${rand.intn(400) or { 0 }} K"' }
+		1 { '{"key":"unit.h.outlet_T","values":["300 K","305 K"]}' }
+		2 { '{"key":"feed.a.P","from":"1 bar","to":"2 bar","points":2}' }
+		3 { '{"vary":"unit.h.outlet_T","between":["300 K","320 K"],"until":"h.duty = 100 W"}' }
+		4 { '{"outputs":["q"],"inputs":["unit.h.outlet_T"]}' }
+		5 { 'null' }
+		else { random_json(2) }
+	}
+	return match rand.intn(6) or { 0 } {
+		0, 1 {
+			'{"op":"set","key":${pick(fuzz_keys)},"value":${value}}'
+		}
+		2 {
+			'{"op":"remove","key":${pick(fuzz_keys)}}'
+		}
+		3 {
+			'{"op":"add","table":["${pick(['spec', 'study', 'optimize'])}",${name}],"values":${value}}'
+		}
+		4 {
+			'{"op":"rename","kind":"${pick(['spec', 'study', 'optimize', 'output', 'unit'])}","study":"s","from":${name},"to":${json2.encode(pick([
+				's',
+				'n',
+				'',
+				'é',
+			]))}}'
+		}
+		else {
+			'{"op":"input","key":"${pick(['unit.h.outlet_T', 'feed.a.P', 'feed.a.x', '', 'unit.h.'])}","value":${pick([
+				'300',
+				'-1',
+				'0',
+				'1e308',
+				'"x"',
+				'null',
+			])}}'
+		}
+	}
+}
+
 // plausible params: mostly the right shape, with wrong values in places.
 fn plausible(method string, versions map[string]int) string {
 	uri := pick(['file:///a.toml', 'file:///b.toml', 'file:///c.toml'])
@@ -87,6 +147,27 @@ fn plausible(method string, versions map[string]int) string {
 		}
 		'reflux/solve', 'reflux/study' {
 			'{"textDocument":{"uri":"${uri}"},"workers":${rand.intn(3) or { 0 }}}'
+		}
+		'reflux/inputs' {
+			'{"textDocument":{"uri":"${uri}"}}'
+		}
+		'reflux/variables' {
+			'{"textDocument":{"uri":"${uri}"}${pick(['', ',"of":"b"', ',"of":"h"', ',"of":"x"',
+				',"of":3'])}}'
+		}
+		'reflux/expression' {
+			mut text := ''
+			for _ in 0 .. rand.intn(7) or { 0 } {
+				text += pick(fuzz_words)
+			}
+			'{"textDocument":{"uri":"${uri}"},"text":${json2.encode(text)},"equation":${chance(0.5)}}'
+		}
+		'reflux/edit' {
+			mut ops := []string{}
+			for _ in 0 .. 1 + rand.intn(3) or { 0 } {
+				ops << random_operation()
+			}
+			'{"textDocument":{"uri":"${uri}"},"operations":[${ops.join(',')}]}'
 		}
 		'reflux/water' {
 			pick(['{"a":"T=450degC","b":"P=40bar"}', '{"a":1}'])

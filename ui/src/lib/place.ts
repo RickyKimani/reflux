@@ -78,3 +78,23 @@ export const atPointer = (
   x: p.x + box.w <= view.w ? p.x : Math.max(0, p.x - box.w),
   y: Math.max(0, Math.min(p.y, view.h - box.h)),
 });
+
+/** The least a list opens below its field with, px: with less, it opens above. */
+const enough = 200;
+
+/**
+ * A list opened from a field, by the window: under it, or over it where
+ * there's more room and too little under. `h` is what it wants; it's never
+ * taller than its side has, nor off the window's right.
+ */
+export function dropped(
+  of: Rect,
+  box: { w: number; h: number },
+  view: { w: number; h: number },
+): { x: number; y: number; h: number; up: boolean } {
+  const under = view.h - of.b - gap;
+  const over = of.t - gap;
+  const up = under < Math.min(box.h, enough) && over > under;
+  const h = Math.max(0, Math.min(box.h, up ? over : under));
+  return { x: Math.max(0, Math.min(of.l, view.w - box.w - gap)), y: up ? of.t - h : of.b, h, up };
+}

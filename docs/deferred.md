@@ -211,7 +211,9 @@ Items marked "the owner's" wait for his decision.
 ## Reports to make upstream
 
 - **V:** its TOML reading `1e5x` as 100000 and `1e` as 0, and refusing
-  `1x` and a whole number past 64 bits with no line (M15 step 2);
+  `1x` and a whole number past 64 bits with no line (M15 step 2); its
+  TOML refusing `[study.s]` after `[study.s.report]` ("already declared"),
+  which TOML 1.0 allows, though it takes `[a]` after `[a.b]` (M15 step 4);
   `os.get_raw_line` reading a byte a call
   on Windows, `io.BufferedReader.read_line` holding a line back until the
   next, TOML's `token.Pos.pos` one past its value (M14 step 0); the TOML parser's

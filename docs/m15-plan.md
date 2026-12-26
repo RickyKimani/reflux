@@ -539,7 +539,7 @@ so criterion 2 is met.
   `tools/executable.vsh`), 260 Python tests, Vitest's 952, svelte-check, ESLint,
   Prettier and the 52 browser tests. Linux is CI's to show.
 
-### 4. What the forms ask
+### 4. What the forms ask — done
 `reflux/inputs`, `reflux/variables` and `reflux/expression` (D11), documented,
 fuzzed and in the parity table. `rename` for specs, studies and optimisations,
 and the edits tested on every key of all three.
@@ -551,7 +551,36 @@ and the edits tested on every key of all three.
   and gives its value at the last solve, its unit, its words and its typeset
   form, or why it doesn't read.
 
-### 5. Specs
+**Built** (2026-12-26): `service/forms.v`, the three requests, each answered from the
+text's last load, and with a value from the document's last solve.
+
+- **`reflux/inputs`** is `Loaded.inputs`, so it's Python's `inputs()` key for key and to
+  the bit. What can't vary alone is found by asking: each feed or unit is read again with
+  the value a thousandth either side (`Loaded.takes`), and only what's refused both ways is
+  said to be fixed. Checked on every golden flowsheet: each input said to be free is taken
+  at another value by a study's own `Loaded.with`, and each said to be fixed is refused.
+- **`reflux/expression`** gives an equation's two sides, its limit's number and unit, and
+  whether it holds at the last solve. `(product.T in degC) = 25` is taken apart as
+  `product.T`, 25 and °C, since an equation takes no other unit with an offset.
+- **The edits:** `rename` for the three tables and for a study's output, wherever the file
+  uses it; and `input`, a number put back in the unit the file has it in, to ten figures,
+  which "Use these values" is made of. A flowsheet in an older format moves to 9 by itself
+  when its first spec, study or optimisation needs it.
+- **Held to the readers:** `flowsheet`'s readers list every key they know, and
+  `ui/test/fixtures/plan_keys.json` holds the forms to that list, so a new key fails a test
+  until a form has it. Two more fixtures hold the application's reading of an input and of
+  an equation to the service's.
+- **The parity table** has fourteen new actions: each of the three added, changed, renamed
+  and removed, a study's output renamed, and an optimum put in the flowsheet. Each leaves
+  the text its operations say, solved the same by the command line. The three requests are
+  listed as reading only. All of it is in `docs/service.md` and the fuzz test.
+
+**Bugs found:** a renamed stream wasn't renamed inside an optimisation's constraints, nor a
+unit in a study's sensitivities, since both lists were marked as plain text after they were
+marked as names. V's TOML refuses `[study.s]` after `[study.s.report]`, which TOML allows
+(`docs/v-for-go.md`), so an edit puts a table before its own sub-tables.
+
+### 5. Specs — done
 The form, "Vary this…" (D8), the expression picker (D9), and the tree's "New
 specification…". After a solve it shows the value found.
 
@@ -561,7 +590,28 @@ specification…". After a solve it shows the value found.
   uses ("from 100000 Pa to 2000000 Pa"). It should use the units the range was
   given in.
 
-### 6. Studies
+**Built** (2026-12-26): `SpecForm`, on the diagram where a unit's form is.
+
+- **What to vary** (`InputPick`) is a list by feed and by unit, each number with its
+  present value, searched by typing. One that can't vary alone is there with its reason.
+- **What to meet** (`ExpressionField`) is picked a step at a time or typed, with completion,
+  and under it is how it reads and what it's worth at the last solve. An offset unit is
+  offered for a stream's own temperature or pressure alone, as the language has it.
+- **"Vary this…"** is a ↔ beside each number of a unit's form: a specification, a study or an
+  optimisation begun with that input. A feed's form has none, as it's sent whole (D8 says a
+  unit's own field), and a number that a specification varies names it instead.
+- **On the diagram,** what the open form varies and reads is boxed, with a dashed line
+  between them. A product that's read has its tag boxed.
+- **Out of reach** is said in the range's own units, "from 1 bar to 20 bar", and the target
+  in its own.
+- A form still missing something waits in the application (D10): its row in the tree has a
+  hollow ring, and the file is as it was. Once whole, each field is one `reflux/edit` as it's
+  left, and one undo.
+
+**Apart from the mockup:** changing the expression to one of another dimension empties its
+limit, since "0.02" of a mole fraction means nothing for a flow.
+
+### 6. Studies — done
 One input or two, each a range or a list; what to report; sensitivities. Run
 from the form, and a Plot button (D19).
 
@@ -571,10 +621,47 @@ from the form, and a Plot button (D19).
   still needed. Greyed, it was a dead button to anyone who typed the last value
   and went straight to it. An optimisation's is the same.
 
-### 7. Optimisations
+**Built** (2026-12-26): `StudySetup`, at the top of the study's document, folding to one line
+once there are results.
+
+- **Each input** is evenly spaced or a list. Evenly spaced says its step ("every 5 K"). Both
+  ends have one unit, and a file that gives them in two shows both and keeps them.
+- **Each output** has a name and an expression, with its value at the last solve. Renaming
+  one renames it in the sensitivities too.
+- **Sensitivities and "Solving"** (`chunk`) are folded, each saying what it holds.
+- **Run** goes to the first field still needed, and Plot is in the document's own bar.
+- **The tables** now show a difference of temperatures as a difference, where a study of
+  one in °C had 273.15 taken off it, and they give the sensitivities' columns.
+
+### 7. Optimisations — done
 Inputs with their bounds and starts, what to minimise or maximise, and the
 constraints. Run from the form. "Use these values" (D19) puts the optimum in the
 flowsheet as one `reflux/edit` and one undo.
+
+**Built** (2026-12-26): `BestSetup`, in the optimisation's document. Each constraint says at the
+last solve whether it's met. "Use these values" writes every input at its optimum in the
+unit the file has it in, as one `reflux/edit` and one undo.
+
+**Bundle C's checks:**
+
+- **Planted mistakes, V:** 80, one at a time in scratch copies: 47 caught, 24 after tests
+  were added, 8 whose code went, 1 explained (a check, moved here, that a maker reads back
+  the number it was given, which every maker does).
+- **Planted mistakes, the application's logic** (Stryker): the first run planted 1,884, of which
+  196 got through. After tests and simpler code, 1,683, all caught but 5: a guard only
+  the types ask for, three on two drafts being of one kind, which they always are, and one
+  of M14's.
+- **Tests:** `tools/affected.vsh`, 100 V test files with tcc, its build and smoke runs, in
+  about 40 minutes; Vitest 1,084 (952 before); the browser tests 59 (52), seven of them the
+  forms', each kind of edit taken from its control and held to the parity table; seven new
+  screens, light and dark, so thirty-three; `tools/python.vsh test`, 260. The built
+  Windows application's own test wasn't run here: CI's package job does, at the push.
+- **Found by the checks:** a column's temperature specification was offered °C, which an
+  equation can't take (now only units whose zero is zero); and a saved screen held a stale
+  solve, taken while the laptop was so busy that Auto-solve had stopped by itself, so that
+  test now solves before its picture.
+- **On the laptop** three V builds at once are the most that fit beside everything else:
+  seven filled its memory and some of the builds failed.
 
 ### 8. Examples
 The eight files with comments for a newcomer, their index, their layouts, and

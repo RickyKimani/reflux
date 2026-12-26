@@ -34,6 +34,7 @@ const tree = (f: Fixture, solve: SolveSummary | null = null, streams: string[] =
     streams,
     units: 'SI',
     model: 'Peng–Robinson',
+    waiting: [],
     ...(f.plots ? { plots: f.plots } : {}),
   });
 const find = (nodes: TreeNode[], id: string) => {
@@ -212,6 +213,123 @@ describe('the model tree', () => {
     expect(find(tree(study), 'analysis.studies').children.map((c) => c.label)).toEqual(['temperature']);
     expect(find(tree(series), 'analysis.optimisations').children.length).toBeGreaterThan(0);
   });
+  it('begins another of a kind from its own group', () => {
+    const t = tree(reference);
+    expect(flatten(t).flatMap((r) => (r.add ? [[r.id, r.add]] : []))).toEqual([
+      ['flowsheet.specs', 'spec'],
+      ['analysis.studies', 'study'],
+      ['analysis.optimisations', 'optimize'],
+    ]);
+  });
+  it('lists one not in the file yet, by the name it has now, and marks one with a change that is not', () => {
+    const wait = (kind: 'spec' | 'study' | 'optimize', name: string, isNew: boolean, title = name) => ({
+      kind,
+      name,
+      isNew,
+      title,
+    });
+    const with_ = (f: Fixture, waiting: ReturnType<typeof wait>[], solve: SolveSummary | null = null) =>
+      buildTree({
+        text: f.text,
+        outline: f.outline,
+        diagnostics: f.diagnostics,
+        solve,
+        streams: [],
+        units: 'SI',
+        model: '',
+        waiting,
+      });
+    const t = with_(study, [
+      wait('study', 'study1', true, 'mine'),
+      wait('study', 'temperature', false),
+      wait('spec', 'spec1', true),
+    ]);
+    expect(find(t, 'analysis.studies').children).toMatchObject([
+      {
+        id: 'study.temperature',
+        label: 'temperature',
+        state: 'incomplete',
+        why: "A change to it isn't in the file yet",
+      },
+      {
+        id: 'study.study1',
+        label: 'mine',
+        state: 'incomplete',
+        why: "It isn't in the file yet: it still needs something",
+        target: { run: 'study', name: 'study1', line: null },
+      },
+    ]);
+    expect(find(t, 'flowsheet.specs').children).toMatchObject([{ target: { spec: 'spec1', line: null } }]);
+    expect(find(t, 'analysis.optimisations').children).toEqual([]);
+    expect(find(t, 'analysis.studies').children[1]?.detail).toBe('');
+    // Its own row alone: not one a new one happens to share a name with, nor another's.
+    for (const w of [wait('study', 'temperature', true), wait('study', 'other', false)])
+      expect(find(with_(study, [w]), 'study.temperature').why).not.toMatch(/change/);
+    // Another of the same name and another kind changes nothing of this one.
+    const u = with_(study, [wait('optimize', 'temperature', false)]);
+    expect(find(u, 'study.temperature').state).not.toBe('incomplete');
+    // A specification not in the file leaves the flowsheet as its solve left it.
+    const f = with_(reference, [wait('spec', 'spec1', true)], solved);
+    expect(find(f, 'flowsheet').state).toBe('solved');
+    expect(find(f, 'flowsheet.specs').state).toBe('incomplete');
+    // And no line of the text is its row's.
+    expect(rowAt(f, 9999)).not.toBe('spec.spec1');
+  });
+  it('marks a specification as the last solve left it: met, not met with why, or not solved', () => {
+    const built = (solve: SolveSummary | null) =>
+      buildTree({
+        text: '[spec.stable]\nvary = "x"\n[spec.other]\nvary = "y"\n',
+        outline: [
+          {
+            name: 'Flowsheet',
+            children: ['stable', 'other'].map((name, i) => {
+              const at = { start: { line: 2 * i, character: 0 }, end: { line: 2 * i + 1, character: 9 } };
+              return { name, kind: 19, range: at, selectionRange: at, children: [] };
+            }),
+          } as unknown as DocumentSymbol,
+        ],
+        diagnostics: [],
+        solve,
+        streams: [],
+        units: 'SI',
+        model: '',
+        waiting: [],
+      });
+    const of = (solve: SolveSummary | null) =>
+      find(built(solve), 'flowsheet.specs').children.map((c) => [c.label, c.state, c.why]);
+    expect(of(null)).toEqual([
+      ['stable', 'unsolved', 'Not solved yet'],
+      ['other', 'unsolved', 'Not solved yet'],
+    ]);
+    expect(of(solved).map((r) => r.slice(1))).toEqual([
+      ['solved', ''],
+      ['solved', ''],
+    ]);
+    const failed: SolveSummary = {
+      ...solved,
+      status: 'failed',
+      error: { unit: '', key: 'spec.stable', message: 'flowsheet: out of reach', reason: 'out of reach' },
+    };
+    expect(of(failed)).toEqual([
+      ['stable', 'failed', 'out of reach'],
+      ['other', 'unsolved', 'The solve failed'],
+    ]);
+    // The group's and the flowsheet's, by the worst of them.
+    expect([find(built(failed), 'flowsheet.specs').state, find(built(failed), 'flowsheet').state]).toEqual([
+      'failed',
+      'failed',
+    ]);
+    expect(of({ ...failed, error: { unit: '', key: 'spec.stable', message: 'the whole of it' } })[0]).toEqual([
+      'stable',
+      'failed',
+      'the whole of it',
+    ]);
+    const old = 'The text changed since the last solve';
+    expect(of({ ...failed, stale: true }).map((r) => r.slice(1))).toEqual([
+      ['unsolved', old],
+      ['unsolved', old],
+    ]);
+  });
   it("lists the flowsheet's streams, solved or not", () => {
     const rows = (t: TreeNode[]) => find(t, 'flowsheet.streams').children.map((c) => [c.label, c.state]);
     expect(rows(tree(reference, solved))).toEqual([
@@ -382,6 +500,7 @@ describe('the pieces', () => {
       streams: [],
       units: 'SI',
       model: '',
+      waiting: [],
     });
     const ms = performance.now() - t0;
     expect(find(t, 'unit.u2999').label).toBe('u2999');
@@ -403,6 +522,7 @@ describe('the pieces', () => {
       streams: [],
       units: 'SI',
       model: '',
+      waiting: [],
     });
     const ids = flatten(t).map((n) => n.id);
     expect(new Set(ids).size).toBe(ids.length);
@@ -448,6 +568,7 @@ describe('the pieces', () => {
           streams: [],
           units: 'engineering',
           model: 'Peng–Robinson',
+          waiting: [],
         }),
       ],
       [
@@ -460,6 +581,7 @@ describe('the pieces', () => {
           streams: [],
           units: 'field',
           model: '',
+          waiting: [],
         }),
       ],
       [
@@ -472,6 +594,7 @@ describe('the pieces', () => {
           streams: [],
           units: 'imperial',
           model: '',
+          waiting: [],
         }),
       ],
       [
@@ -482,11 +605,21 @@ describe('the pieces', () => {
           streams: [],
           units: 'SI',
           model: 'NRTL',
+          waiting: [],
         }),
       ],
       [
         'an empty text',
-        buildTree({ text: '', outline: [], diagnostics: [], solve: null, streams: [], units: 'SI', model: '' }),
+        buildTree({
+          text: '',
+          outline: [],
+          diagnostics: [],
+          solve: null,
+          streams: [],
+          units: 'SI',
+          model: '',
+          waiting: [],
+        }),
       ],
       [
         'every kind of table, failed with no error',
@@ -497,6 +630,7 @@ describe('the pieces', () => {
           streams: [],
           units: 'SI',
           model: 'NRTL',
+          waiting: [],
         }),
       ],
     ];

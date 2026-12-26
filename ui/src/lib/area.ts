@@ -233,6 +233,14 @@ export function rename(area: Area, from: string, to: string): Area {
   return a;
 }
 
+/** A file's run renamed in it: its tabs follow it. */
+export function renameRun(area: Area, of: Pick<Tab, 'kind' | 'uri' | 'name'>, to: string): Area {
+  const a = copy(area);
+  const is = (t: Tab) => t.kind === of.kind && t.uri === of.uri && t.name === of.name;
+  for (const g of a.groups) g.tabs = g.tabs.map((t) => (is(t) ? { ...t, name: to } : t));
+  return a;
+}
+
 /** Every document's URI shown in a tab, each once. */
 export function uris(area: Area): string[] {
   const out: string[] = [];

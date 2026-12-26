@@ -259,14 +259,79 @@ left, and Solve shows the list in Messages instead of running.
 
 ![Convergence](../ui/e2e/screens/convergence.png)
 
+## Specifications
+
+A specification finds a number for you: it varies one that the flowsheet
+gives, between a least and a most, until something you name is what you want.
+Begin one with the **+** beside Specifications in the tree, from **Run › New
+specification…**, or from a unit's own form, by the **↔** beside a number. Its
+form opens on the diagram.
+
+![A specification's form](../ui/e2e/screens/spec_form.png)
+
+- **Vary** lists every number the file gives, by feed and by unit, each with
+  its present value. One that can't change alone says why: a feed's mole
+  fractions have to sum to 1, so one of them can't move by itself.
+
+  ![Choosing what to vary](../ui/e2e/screens/choose_input.png)
+
+- **Until** is what it has to meet. The button beside the field picks a stream
+  or a unit, then what to read of it, then a component if there is one. Or type
+  it: the names are offered as you go, and an expression may be anything the
+  file can hold, `product.n[CH4] / feed.n[CH4]`. Under it is what it reads as,
+  and what it's worth at the last solve.
+
+  ![Choosing a variable](../ui/e2e/screens/choose_variable.png)
+
+- **It goes in the file once nothing is missing.** Till then a hollow ring marks
+  what's still needed, and the file is as it was. After that each field is
+  written as you leave it, one step of undo, as a unit's are.
+- **After a solve** the form says whether it's met, the value it found, and what
+  that gives. One that can't be met says how near it came, in the units you
+  gave its range in.
+
+  ![A target out of reach](../ui/e2e/screens/spec_unreached.png)
+
+- **While the form is open** the diagram boxes what it varies and what it reads,
+  with a dashed line between them.
+
+The unit whose number it varies says so in its own form, and a click there
+opens the specification.
+
+![Vary this, beside a unit's own number](../ui/e2e/screens/vary_menu.png)
+
 ## Studies, optimisations and fits
 
-Each opens from its row in the tree as a document of its own: Run
-(Ctrl+F5) or Stop, what its last run did and how long it took, its tables
-in the session's units, Copy and Export CSV… (the command's own `--csv`),
-and Show in text. A study's point with no value says why on hover.
+Each opens from its row in the tree as a document of its own: its setup at the
+top, Run (Ctrl+F5) or Stop, what its last run did and how long it took, its
+tables in the session's units, Copy and Export CSV… (the command's own
+`--csv`), and Show in text. A study's point with no value says why on hover.
+Begin a new one as you would a specification: the **+** in the tree, the Run
+menu, or the **↔** beside a unit's number.
 
 ![A study](../ui/e2e/screens/study.png)
+
+**A study's setup** varies one input or two, each evenly spaced between two
+ends or a list of values, and reports as many expressions as you like, each by
+a name of yours. Folded under them:
+
+- **Sensitivities,** the derivatives of what you tick with respect to the inputs
+  you choose, at every point;
+- **Solving,** how many points go from one cold start.
+
+**Plot**, beside its results, draws them.
+
+![A study's setup](../ui/e2e/screens/study_form.png)
+
+**An optimisation's setup** varies as many inputs as you like, each between its
+bounds and from a start of your choice, to minimise or maximise an expression,
+subject to any constraints. **Use these values** puts the optimum in the
+flowsheet, every input at once and one step of undo.
+
+![An optimisation's setup](../ui/e2e/screens/optimisation_form.png)
+
+**Run is always there.** If something is still needed it takes you to it. A setup
+folds away to a line, so the results have the room.
 
 ![An optimisation](../ui/e2e/screens/optimisation.png)
 

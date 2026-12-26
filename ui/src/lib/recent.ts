@@ -14,7 +14,16 @@ export interface Summary {
 
 /** A flowsheet's model and counts, as the tree and the toolbar's chip count them. */
 export function summaryOf(text: string, outline: readonly DocumentSymbol[], model: string): Summary {
-  const tree = buildTree({ text, outline, diagnostics: [], solve: null, streams: [], units: 'SI', model });
+  const tree = buildTree({
+    text,
+    outline,
+    diagnostics: [],
+    solve: null,
+    streams: [],
+    units: 'SI',
+    model,
+    waiting: [],
+  });
   const sheet = tree.find((s) => s.id === 'flowsheet')?.children ?? [];
   const count = (id: string) => sheet.find((c) => c.id === id)?.count ?? 0;
   return {

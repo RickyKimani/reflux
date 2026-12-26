@@ -304,6 +304,78 @@ A document that has never loaded answers `{"units": null, "why"}`, `why`
 its first error's message (`the file has not loaded yet: a flowsheet
 needs at least one component`).
 
+## The forms for specs, studies and optimisations
+
+What the application's forms for `[spec]`, `[study]` and `[optimize]` tables
+ask, from the code the solver itself uses. Each answers from the text's last
+load, `stale` true when the text no longer loads, and one that has never
+loaded says why in `why`. A value is the document's last solve's, which its
+`solve` describes: `"none"` (not solved since it was opened), `"solved"`,
+`"stale"` (the text has changed since) or `"failed"`. A cancelled solve
+leaves the one before it.
+
+### `reflux/inputs`
+
+`{"textDocument"}` → `{"feeds": [{"name", "inputs"}], "units": [{"name",
+"type", "inputs"}], "stale"}`: every number the file gives a feed or a unit,
+in the file's order, which a spec, a study or an optimisation may vary.
+They're Python's `inputs()`. Each is `{"key", "path", "text", "value", "unit",
+"quantity", "shown": {"value", "unit"}, "why", "spec", "found"}`. With
+`"of": "NAME"` it's that feed's or unit's alone, which a large flowsheet
+answers sooner. Of an input:
+
+- `key` is what `vary` takes (`unit.cooler.outlet_T`), `path` the same without
+  its table and name;
+- `text` is the value as the file writes it (`"230 K"`; the number's side of a
+  column's specification), `value` and `unit` it in SI, `quantity` what a unit
+  set calls it (`""` for a dimension no set names), and `shown` it in the
+  session's units;
+- `why` is `""`, or why it can't be varied: another specification varies it
+  (`spec` names it), or it can't change alone, as one of a feed's mole
+  fractions can't, since they must sum to 1. reflux finds the second by
+  reading the unit again with a value a little either side;
+- `found` is what the last solve found it to be, as `shown` is, where a
+  specification varies it, or `null`.
+
+### `reflux/variables`
+
+`{"textDocument"}` → `{"scopes": [{"name", "what", "type"}], "components",
+"solve", "stale"}`: the streams and the units an expression may name
+(`what` is `"stream"` or `"unit"`, `type` a unit's), a unit with no heat or
+work left out, and the components as the file names them.
+
+With `"of": "NAME"` → `{"of", "variables", "families": [{"name",
+"members"}], "solve", "stale"}`, one stream's or unit's own: `T`, `P`, `F`,
+`h` and `vf`, and the families `n` and `y` with a member for each
+component; or a unit's `duty`, `work` and the rest. Each is `{"name",
+"component", "text", "words", "quantity", "value", "unit", "shown", "why"}`:
+`text` names it in an expression (`'let down'.T`), `words` says it (`"the
+temperature of let down"`), and `value` is `null` with `why` where it has
+none.
+
+### `reflux/expression`
+
+`{"textDocument", "text"}` → what an expression is, though the file needn't
+have it yet: `{"reads": true, "text", "variable", "words", "latex",
+"quantity", "units", "names": {"streams", "units"}, "value", "unit",
+"shown", "why", "solve"}`. `variable` is true for one name alone, and `words`
+is then its words; `units` are those a number compared with it may be typed
+in, the session's first, `degC` and the like among them only for a stream's
+own T or P; `names` are the streams and units it reads. A temperature or
+pressure worked out from others is a difference: it's shown in K, or without
+a gauge.
+
+`{"textDocument", "text", "equation": true}` → an equation or a constraint:
+`{"reads": true, "relation": "=" | "<=" | ">=", "left", "right", "target",
+"latex", "met", "solve"}`, its sides as above. `target` is `{"text",
+"number", "unit"}` where its right side is a number, `null` where it's an
+expression; `(product.T in degC) = 25` is `product.T`, `25`, `degC`, which
+is how an equation takes a unit with an offset. `met` is whether it holds at
+the last solve, to six figures, or `null`.
+
+One that doesn't read → `{"reads": false, "why", "column", "suggestions"}`,
+in the words the solver would refuse it with.
+
 ## Edits
 
 ### `reflux/edit`
@@ -350,11 +422,20 @@ one past an array's end appends; `null` takes the key out. With
 taken out (a model's family changed, its old options go), never a key this
 request set.
 
+#### `input`
+
+`{"op": "input", "key", "value"}`: one of `reflux/inputs`' numbers at another
+value, in SI, written where the file has it, in the unit the file has it in
+and to ten figures (`"31 bar"` for 3100000 where it was `"30 bar"`). An
+optimum put in the flowsheet is one of these for each input it varied.
+
 #### `rename`
 
-`{"op": "rename", "kind", "from", "to"}`: a `unit`, `stream`, `definition`
-or `reaction` renamed at every use, its headers, strings and expressions,
-quoted where it needs to be. A unit and a stream can't share a name.
+`{"op": "rename", "kind", "from", "to"}`: a `unit`, `stream`, `definition`,
+`reaction`, `spec`, `study` or `optimize` table renamed at every use, its
+headers, strings and expressions, quoted where it needs to be. A unit and a
+stream can't share a name. With `"kind": "output"` and `"study": "NAME"`, one
+of that study's reported outputs, in `report` and in its sensitivities.
 
 #### `connect`
 
@@ -452,7 +533,8 @@ the least of each, and its end temperatures.
 
 `{"textDocument", "name", "workers"}` → `reflux study FILE NAME --json`'s
 report and its points (any number of workers from 1 to 64 gives the same
-bytes; 1 by default).
+bytes; 1 by default). The points' columns are the inputs, the outputs, then
+each derivative the study asks for, `d(OUTPUT)/d(INPUT)`, in SI.
 
 ### `reflux/optimize`
 
@@ -540,6 +622,8 @@ or is already answered, is ignored.
 | `textDocument/didOpen`, `didChange`, `didClose` | notification | the file's text |
 | `textDocument/semanticTokens/full`, `hover`, `completion`, `definition`, `references`, `documentSymbol` | request | reads |
 | `reflux/compounds`, `reflux/model`, `reflux/reaction`, `reflux/values` | request | reads for the basis editors |
+| `reflux/flowsheet` | request | reads for the diagram |
+| `reflux/inputs`, `reflux/variables`, `reflux/expression` | request | reads for the forms; `inputs` is Python's `inputs()` |
 | `reflux/edit` | request | the edited text |
 | `reflux/solve`, `study`, `optimize`, `fit`, `envelope`, `binary`, `water`, `kinetics`, `rates` | request, on the worker | the command line's `--json` |
 | `$/cancelRequest` | notification | stopping the command |

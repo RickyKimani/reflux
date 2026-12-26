@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { atPointer, beside, broughtIn, type Rect } from '../src/lib/place';
+import { atPointer, beside, broughtIn, dropped, type Rect } from '../src/lib/place';
 
 // Where a unit's form and a menu open (the owner's review of 2026-12-23):
 // beside the block and whole in view, hiding as little as they can.
@@ -92,5 +92,45 @@ describe('a menu at the pointer', () => {
     expect(atPointer({ x: 800, y: 700 }, menu, view)).toEqual({ x: 800, y: 700 });
     expect(atPointer({ x: 801, y: 701 }, menu, view)).toEqual({ x: 601, y: 700 });
     expect(atPointer({ x: 150, y: 50 }, menu, { w: 160, h: 80 })).toEqual({ x: 0, y: 0 });
+  });
+});
+
+describe('a list opened from its field', () => {
+  const field = (t: number, l = 100): Rect => ({ l, t, r: l + 120, b: t + 22 });
+  const list = { w: 344, h: 400 };
+  it('is under it, as tall as it wants or as there is room for', () => {
+    expect(dropped(field(100), list, view)).toEqual({ x: 100, y: 122, h: 400, up: false });
+    const low = dropped(field(400), list, view);
+    expect(low).toMatchObject({ y: 422, up: false });
+    expect(low.h).toBeGreaterThan(200);
+    expect(low.h).toBeLessThan(800 - 422);
+  });
+  it('is over it with too little room under and more above', () => {
+    const up = dropped(field(600), list, view);
+    expect(up).toEqual({ x: 100, y: 200, h: 400, up: true });
+    // A short list still fits under.
+    expect(dropped(field(600), { w: 344, h: 100 }, view)).toMatchObject({ y: 622, h: 100, up: false });
+    // More room above only counts where there's too little under.
+    expect(dropped(field(550), list, view).up).toBe(false);
+    // As much as it wants, or as is enough, is enough; as much above as under is no more.
+    expect([570, 571].map((t) => dropped(field(t), list, view).up)).toEqual([false, true]);
+    expect([222, 221].map((h) => dropped(field(100), list, { w: 1000, h }).up)).toEqual([false, true]);
+    // And too little under only where there's more above.
+    expect(dropped(field(100), list, { w: 1000, h: 280 }).up).toBe(false);
+    const tall = dropped(field(300), list, { w: 1000, h: 330 });
+    expect(tall.up).toBe(true);
+    expect(tall.y + tall.h).toBe(300);
+    expect(tall.y).toBeGreaterThan(0);
+  });
+  it("keeps off the window's right, and never past its left", () => {
+    const x = dropped(field(100, 900), list, view).x;
+    expect(x + list.w).toBeLessThan(1000);
+    expect(x + list.w).toBeGreaterThan(980);
+    expect(dropped(field(100, 50), list, { w: 300, h: 800 }).x).toBe(0);
+    // A window with no room under at all.
+    const none = dropped(field(100), list, { w: 1000, h: 110 });
+    expect(none.up).toBe(true);
+    expect(none.y + none.h).toBe(100);
+    expect(dropped({ l: 0, t: 0, r: 9, b: 22 }, list, { w: 1000, h: 20 }).h).toBe(0);
   });
 });

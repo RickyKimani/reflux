@@ -102,6 +102,9 @@ mut:
 	jobs    chan &Job = chan &Job{cap: 256}
 	working bool
 	runs    &Runs = &Runs{}
+	// solves are each open document's last solve, for what an expression is
+	// worth there (M15 step 4).
+	solves &Solves = &Solves{}
 pub mut:
 	// exited and exit_code are set by the exit notification: 0 after a
 	// shutdown, 1 without one, as LSP says.
@@ -253,6 +256,15 @@ fn (mut s Server) request(m Message) !string {
 		'reflux/flowsheet' {
 			s.flowsheet_request(m.params)!
 		}
+		'reflux/inputs' {
+			s.inputs_request(m.params)!
+		}
+		'reflux/variables' {
+			s.variables_request(m.params)!
+		}
+		'reflux/expression' {
+			s.expression_request(m.params)!
+		}
 		'reflux/edit' {
 			s.edit_request(m.params)!
 		}
@@ -336,6 +348,7 @@ fn (mut s Server) did_open(params json2.Any) ! {
 	version := need_int(td, 'textDocument.', 'version')!
 	text := need_string(td, 'textDocument.', 'text')!
 	s.docs[uri] = new_document(uri, version, text)
+	s.solves.begin(uri)
 	s.publish(uri)
 }
 
@@ -380,6 +393,7 @@ fn (mut s Server) did_close(params json2.Any) ! {
 	s.flashes.delete(uri)
 	s.states.delete(uri)
 	s.good_values.delete(uri)
+	s.solves.forget(uri)
 	if s.diagnosing {
 		// What was published stays shown until it's replaced: by nothing.
 		s.out.send(notification('textDocument/publishDiagnostics', '{"uri":${str_json(uri)},"diagnostics":[]}'))
@@ -500,8 +514,9 @@ pub const methods = ['initialize', 'shutdown', 'exit', 'initialized', 'textDocum
 	'textDocument/semanticTokens/full', 'textDocument/hover', 'textDocument/completion',
 	'textDocument/definition', 'textDocument/references', 'textDocument/documentSymbol',
 	'reflux/compounds', 'reflux/model', 'reflux/reaction', 'reflux/values', 'reflux/flowsheet',
-	'reflux/edit', 'reflux/solve', 'reflux/study', 'reflux/optimize', 'reflux/fit', 'reflux/envelope',
-	'reflux/binary', 'reflux/water', 'reflux/kinetics', 'reflux/rates']
+	'reflux/inputs', 'reflux/variables', 'reflux/expression', 'reflux/edit', 'reflux/solve',
+	'reflux/study', 'reflux/optimize', 'reflux/fit', 'reflux/envelope', 'reflux/binary', 'reflux/water',
+	'reflux/kinetics', 'reflux/rates']
 
 fn hint(method string) string {
 	close := quantity.closest(method, methods)

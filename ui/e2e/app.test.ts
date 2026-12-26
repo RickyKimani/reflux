@@ -372,7 +372,7 @@ describe('the window', () => {
     assert.equal(await page.locator('[role=treeitem][data-id^="basis"]').count(), 0);
     for (const id of ['flowsheet.units', 'flowsheet.feeds']) {
       const r = row(page, id);
-      if ((await r.getAttribute('aria-expanded')) === 'false') await r.getByRole('button').click();
+      if ((await r.getAttribute('aria-expanded')) === 'false') await r.locator('.chev').click();
     }
     const rows = page.getByRole('treeitem');
     const n = await rows.count();
@@ -2074,7 +2074,7 @@ describe('the diagram', () => {
     assert.equal(await r.getByRole('checkbox', { checked: true }).count(), 3);
     assert.equal(await r.locator('.equation math').count(), 3);
     // What it holds is open, not folded away.
-    assert.equal(await r.getByRole('button', { name: 'Catalyst' }).getAttribute('aria-expanded'), 'true');
+    assert.equal(await r.getByRole('button', { name: 'Catalyst', exact: true }).getAttribute('aria-expanded'), 'true');
     await shot(pfr, 'reactor_form');
     noErrors(pfr);
     await pfr.context().close();
@@ -2932,7 +2932,7 @@ equation = "2 C2H6 + 7 O2 = 4 CO2 + 6 H2O"
     await T.press('Tab');
     await when("Auto-solve's solve", (x) => x.auto === true && /353 K/.test(x.text));
     const group = page.locator('[role=treeitem][data-id="analysis.studies"][aria-expanded]');
-    if ((await group.getAttribute('aria-expanded')) === 'false') await group.getByRole('button').click();
+    if ((await group.getAttribute('aria-expanded')) === 'false') await group.locator('.chev').click();
     await page.evaluate(() => {
       const a = (window as unknown as { __reflux: { docs: { uri: string }[]; showPlot(uri: string, r: object): void } })
         .__reflux;
@@ -3217,6 +3217,512 @@ equation = "2 C2H6 + 7 O2 = 4 CO2 + 6 H2O"
   });
 });
 
+// The forms for specifications, studies and optimisations (M15's steps 5 to
+// 7): each added, changed, run, renamed and removed without the text, each
+// change one step of undo that keeps every other byte (criteria 3 and 4).
+describe('specifications, studies and optimisations (M15)', () => {
+  const plant = readFileSync(reference, 'utf8').replace(/\r\n/g, '\n').replace('format = 1', 'format = 9');
+  const spec = `
+[spec.stable]
+vary = "unit.valve.outlet_P"
+between = ["1 bar", "20 bar"]
+until = "product.y[CH4] = 0.02"
+`;
+  const study = `
+[study.cooler]
+vary = [{ key = "unit.cooler.outlet_T", from = "225 K", to = "260 K", points = 8 }]
+report = { gas_methane = "gas.y[CH4]", recovery = "product.n[C3H8] / feed.n[C3H8]" }
+`;
+  const best = `
+[optimize.recovery]
+vary = [
+    { key = "unit.cooler.outlet_T", between = ["225 K", "260 K"] },
+    { key = "feed.feed.P", between = ["25 bar", "31 bar"] },
+]
+maximize = "product.n[C3H8]"
+subject_to = ["cooler.duty >= -650 kW", "gas.y[CH4] >= 0.9"]
+`;
+  const fileOf = (name: string, text: string) => {
+    const file = join(work, name);
+    writeFileSync(file, text);
+    return file;
+  };
+  const textOf = async (page: Page) => (await state(page)).docs[0]?.text ?? '';
+  const untilText = (page: Page, what: string, ok: (text: string) => boolean) =>
+    until(page, what, (s) => ok(s.docs[0]?.text ?? ''));
+  /** The last solve is of the text as it is, and nothing's running. */
+  async function solvedNow(page: Page, status = 'solved') {
+    await page.waitForFunction(
+      (want) => {
+        const a = (
+          window as unknown as {
+            __reflux: {
+              busy: boolean;
+              solved: { version: number; status: string } | null;
+              docs: { version: number }[];
+            };
+          }
+        ).__reflux;
+        return !a.busy && a.solved?.status === want && a.solved.version === a.docs[0]?.version;
+      },
+      status,
+      { timeout: 30_000 },
+    );
+  }
+  /** By F5: Auto-solve leaves a solve that takes over a second, as on a busy machine, to it. */
+  const solve = async (page: Page, status = 'solved') => {
+    await press(page, 'F5');
+    await solvedNow(page, status);
+  };
+  /** A group of the tree opened. */
+  async function group(page: Page, id: string) {
+    const g = page.locator(`[role=treeitem][data-id="${id}"][aria-expanded]`);
+    await g.waitFor();
+    if ((await g.getAttribute('aria-expanded')) === 'false') await g.locator('.chev').click();
+  }
+  /** A field's text, given and left by Tab. */
+  async function give(l: ReturnType<Page['locator']>, text: string) {
+    await l.fill(text);
+    await l.press('Tab');
+  }
+  const at = (l: ReturnType<Page['locator']> | Page, id: string) => l.locator(`[data-at="${id}"]`);
+  const undo = (page: Page) => page.getByRole('button', { name: 'Undo', exact: true }).click();
+  const specForm = (page: Page, name: string) =>
+    page.getByRole('dialog', { name: `${name}, a specification`, exact: true });
+  /** A unit chosen by a click on its symbol, which is over its box. */
+  async function chooseUnit(page: Page, name: string) {
+    const b = await page
+      .getByRole('option', { name: `unit ${name}`, exact: true })
+      .locator('.hit')
+      .boundingBox();
+    assert.ok(b);
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  }
+  const setup = (page: Page) => page.locator('.setup');
+  const said = (page: Page) => page.locator('.run .status');
+  const run = (page: Page) => page.locator('.run').getByRole('button', { name: 'Run', exact: true });
+  it('adds a specification on the diagram, marks what it varies and reads, and says what it found', async () => {
+    const page = await open(fileOf('spec.toml', plant), '', 'diagram');
+    await solve(page);
+    // Begun from the tree: its form on the diagram, nothing in the file.
+    await row(page, 'flowsheet.specs').getByRole('button', { name: 'New specification…' }).click();
+    const form = specForm(page, 'spec1');
+    await form.waitFor();
+    assert.equal(await textOf(page), plant);
+    assert.match(await row(page, 'spec.spec1').innerText(), /spec1/);
+    assert.match(await form.getByRole('status').innerText(), /Needed before it goes in the file/);
+    // What it varies, by typing: the list has the keys at once.
+    await at(form, 'vary').click();
+    await page.keyboard.type('valve: pres');
+    await press(page, 'Enter');
+    assert.match(await at(form, 'vary').innerText(), /valve: outlet pressure/);
+    assert.match(await form.innerText(), /It starts from the 5 bar in the file\./);
+    await give(at(form, 'lo'), '1');
+    await give(at(form, 'hi'), '20');
+    // What it meets, from the picker: a stream, its fractions, a compound.
+    await form.getByRole('button', { name: 'Choose a variable' }).click();
+    await page.keyboard.type('prod');
+    await press(page, 'Enter');
+    await page
+      .getByRole('option', { name: /mole fraction/ })
+      .first()
+      .click();
+    await shot(page, 'choose_variable');
+    await page
+      .getByRole('listbox', { name: 'Of which component' })
+      .getByRole('option', { name: /^methane/ })
+      .click();
+    assert.equal(await at(form, 'until').inputValue(), 'product.y[CH4]');
+    await form.getByText('The mole fraction of methane in product.').waitFor();
+    assert.equal(await textOf(page), plant, 'nothing half made is written');
+    await give(at(form, 'equals'), '0.02');
+    // The last field written, the whole goes in the file, every byte before it kept.
+    await untilText(page, 'the specification', (t) => t.includes('[spec.spec1]'));
+    assert.equal(await textOf(page), plant + spec.replace('stable', 'spec1'));
+    await solve(page);
+    await form.getByRole('img', { name: 'Met', exact: true }).waitFor();
+    assert.match(await form.innerText(), /140130\s*Pa/);
+    // What it reads (a product: its tag boxed, no line of it marked) joined to what it varies.
+    await page.locator('.canvas .link').waitFor({ state: 'attached' });
+    assert.equal(await page.locator('.canvas .read').count(), 0);
+    await shot(page, 'spec_form');
+    // One step back is as it was; the form goes with it.
+    await press(page, 'Escape');
+    await form.waitFor({ state: 'detached' });
+    assert.equal(await page.locator('.canvas .link').count(), 0);
+    await undo(page);
+    await untilText(page, 'the undo', (t) => t === plant);
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it("shows a specification's refusal at its field and an unreachable target in its form, and renames and removes it", async () => {
+    const page = await open(fileOf('refused.toml', plant + spec), '', 'diagram');
+    await solve(page);
+    await group(page, 'flowsheet.specs');
+    await row(page, 'spec.stable').click();
+    const form = specForm(page, 'stable');
+    await form.waitFor();
+    // Refused in reflux's own words, under the range; the file as it was.
+    await give(at(form, 'hi'), '0.5');
+    await form.getByRole('alert').filter({ hasText: 'Its least value must be below its most.' }).waitFor();
+    assert.equal(await textOf(page), plant + spec);
+    assert.match(await form.getByRole('status').innerText(), /The file is as it was/);
+    await form.getByRole('button', { name: 'Put back the file’s' }).click();
+    assert.equal(await at(form, 'hi').inputValue(), '20');
+    // Esc in a field puts back what it held, and keeps the form.
+    await at(form, 'hi').fill('7');
+    await press(page, 'Escape');
+    assert.equal(await at(form, 'hi').inputValue(), '20');
+    assert.match(await form.getByRole('status').innerText(), /“7” wasn't kept/);
+    // A target out of reach: the reason in the range's own units.
+    await give(at(form, 'equals'), '0.5');
+    await solve(page, 'failed');
+    await form.getByText(/^Its target is out of reach: with unit\.valve\.outlet_P from 1 bar to 20 bar, /).waitFor();
+    await row(page, 'spec.stable').getByRole('img', { name: 'Failed' }).waitFor();
+    assert.match((await row(page, 'spec.stable').getAttribute('title')) ?? '', /^its target is out of reach/);
+    await shot(page, 'spec_unreached');
+    await give(at(form, 'equals'), '0.02');
+    await solve(page);
+    // Renamed: the same form, the same place, its row and its table.
+    await give(at(form, 'name'), 'light ends');
+    await untilText(page, 'the new name', (t) => t === plant + spec.replace('stable', '"light ends"'));
+    await specForm(page, 'light ends').waitFor();
+    await row(page, 'spec.light ends').waitFor();
+    // The unit it varies says so, and leads back to it.
+    await specForm(page, 'light ends').getByRole('button', { name: 'Close', exact: true }).click();
+    await chooseUnit(page, 'valve');
+    const valve = page.getByRole('dialog', { name: "valve's settings", exact: true });
+    await valve.getByText(/varies this, and found 140130 Pa\. It starts from here\./).waitFor();
+    await valve.getByRole('button', { name: 'light ends', exact: true }).click();
+    await specForm(page, 'light ends').waitFor();
+    // Removed, then put back by one undo.
+    await specForm(page, 'light ends').getByRole('button', { name: 'Remove', exact: true }).click();
+    await untilText(page, 'the removal', (t) => t.trimEnd() === plant.trimEnd());
+    await specForm(page, 'light ends').waitFor({ state: 'detached' });
+    await undo(page);
+    await untilText(page, 'the undo', (t) => t.includes('[spec."light ends"]'));
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('makes a specification by the keyboard alone', async () => {
+    const page = await open(fileOf('keys.toml', plant), '', 'diagram');
+    await solve(page);
+    // The Run menu's: the tree's + is a pointer's.
+    await press(page, 'F10');
+    for (let i = 0; i < 9 && !(await page.getByRole('menu', { name: 'Run' }).count()); i++)
+      await press(page, 'ArrowRight');
+    const chosen = () => page.locator('[role=menuitem].at').innerText();
+    for (let i = 0; i < 20 && !/New specification/.test(await chosen()); i++) await press(page, 'ArrowDown');
+    await press(page, 'Enter');
+    const form = specForm(page, 'spec1');
+    await form.waitFor();
+    const on = () => page.evaluate(() => document.activeElement?.getAttribute('data-at') ?? '');
+    for (let i = 0; i < 3 && (await on()) !== 'vary'; i++) await press(page, 'Tab');
+    assert.equal(await on(), 'vary');
+    await press(page, 'Enter');
+    await page.keyboard.type('valve');
+    await page.getByRole('option', { name: /^Outlet pressure/ }).waitFor();
+    await press(page, 'ArrowUp');
+    await press(page, 'Enter');
+    assert.equal(await on(), 'vary', 'the keys back on the field');
+    const to = async (field: string) => {
+      for (let i = 0; i < 6 && (await on()) !== field; i++) await press(page, 'Tab');
+      assert.equal(await on(), field);
+    };
+    await to('lo');
+    await page.keyboard.type('1');
+    await to('hi');
+    await page.keyboard.type('20');
+    await to('until');
+    // Finished as it's typed: the stream, then its variable.
+    await page.keyboard.type('prod');
+    await page.getByRole('option', { name: /^product\./ }).waitFor();
+    await press(page, 'Enter');
+    await page.keyboard.type('y[CH');
+    await page.getByRole('option', { name: /^product\.y\[CH4\]/ }).waitFor();
+    await press(page, 'Enter');
+    assert.equal(await at(form, 'until').inputValue(), 'product.y[CH4]');
+    await to('equals');
+    await page.keyboard.type('0.02');
+    await press(page, 'Enter');
+    await untilText(page, 'the specification', (t) => t === plant + spec.replace('stable', 'spec1'));
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it("begins a study from a unit's own setting, and runs it once nothing's still needed", async () => {
+    const file = fileOf('study.toml', plant);
+    const page = await open(file, '', 'diagram');
+    await solve(page);
+    await chooseUnit(page, 'cooler');
+    const cooler = page.getByRole('dialog', { name: "cooler's settings", exact: true });
+    await cooler.getByRole('button', { name: 'Vary the outlet temperature' }).click();
+    await shot(page, 'vary_menu');
+    await page.getByRole('menuitem', { name: /^New study…/ }).click();
+    // Its document, the input chosen, the keys at the first field needed.
+    await setup(page).waitFor();
+    await at(page, 'vary.0').filter({ hasText: 'cooler: outlet temperature' }).waitFor();
+    await page.waitForFunction(() => document.activeElement?.getAttribute('data-at') === 'vary.0.from');
+    assert.match(await said(page).innerText(), /Needed before it can run\. It isn’t in the file yet\./);
+    await give(at(page, 'vary.0.from'), '225');
+    await give(at(page, 'vary.0.to'), '260 K');
+    await give(at(page, 'vary.0.points'), '8');
+    assert.match(await setup(page).innerText(), /every 5 K/);
+    await give(at(page, 'report.0.name'), 'recovery');
+    // Run goes to what's still needed, never greyed out for it.
+    assert.equal(await run(page).isEnabled(), true);
+    await run(page).click();
+    await page.waitForFunction(() => document.activeElement?.getAttribute('data-at') === 'report.0.text');
+    assert.equal(await textOf(page), plant);
+    // What can't be read says why under it, and isn't written.
+    await give(at(page, 'report.0.text'), 'product.n[C3H8] / fed.n[C3H8]');
+    await setup(page).getByRole('alert').filter({ hasText: /fed/ }).waitFor();
+    await at(page, 'report.0.text').fill('product.n[C3H8] / feed.n[C3H8]');
+    // Run at once: what's typed is written first, then run.
+    await press(page, 'Control+F5');
+    await said(page).filter({ hasText: '8 points: 8 solved' }).waitFor({ timeout: 60_000 });
+    const table = `
+[study.study1]
+vary = [{ key = "unit.cooler.outlet_T", from = "225 K", to = "260 K", points = 8 }]
+report = { recovery = "product.n[C3H8] / feed.n[C3H8]" }
+`;
+    assert.equal(await textOf(page), plant + table);
+    // Undone in one step, its document with it; done again, it's back.
+    await undo(page);
+    await untilText(page, 'the undo', (t) => t === plant);
+    await page.getByRole('button', { name: 'Redo', exact: true }).click();
+    await untilText(page, 'the redo', (t) => t === plant + table);
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it("changes a study's every part in its document, each point the command's, and plots it", async () => {
+    const page = await open(fileOf('parts.toml', plant + study), '', 'diagram');
+    await solve(page);
+    await group(page, 'analysis.studies');
+    await row(page, 'study.cooler').click();
+    await setup(page).waitFor();
+    const written = (what: string, want: string) =>
+      untilText(page, what, (t) => t === plant + want).catch(async (e: unknown) => {
+        assert.equal(await textOf(page), plant + want, what);
+        throw e;
+      });
+    // A second input, as a list.
+    await setup(page).getByRole('button', { name: 'Add a second input' }).click();
+    await at(page, 'vary.1').click();
+    await page.keyboard.type('feed: pres');
+    await press(page, 'Enter');
+    await setup(page).getByLabel('Its values').nth(1).selectOption({ label: 'A list' });
+    await give(at(page, 'vary.1.list'), '25, 28, 31');
+    const two = study.replace(
+      'points = 8 }]',
+      'points = 8 }, { key = "feed.feed.P", values = ["25 bar", "28 bar", "31 bar"] }]',
+    );
+    await written('the second input', two);
+    assert.match(await setup(page).innerText(), /8 × 3 = 24 points/);
+    // Solved here: Auto-solve doesn't when the last solve took over a second.
+    await solve(page);
+    // One already varied can't be again: it says so in the list.
+    await at(page, 'vary.1').click();
+    assert.match(await page.getByRole('option', { name: /the other input/ }).innerText(), /Outlet temperature/);
+    await shot(page, 'choose_input');
+    await press(page, 'Escape');
+    // Sensitivities: of an output, with respect to an input; then the points a cold start.
+    await setup(page)
+      .getByRole('button', { name: /^Sensitivities/ })
+      .click();
+    await setup(page).getByRole('checkbox', { name: 'recovery' }).check();
+    assert.equal(await textOf(page), plant + two, 'half of it is not written');
+    await setup(page).getByRole('button', { name: 'Add an input', exact: true }).click();
+    await page.keyboard.type('cooler');
+    await press(page, 'Enter');
+    const sens = `${two}sensitivities = { outputs = ["recovery"], inputs = ["unit.cooler.outlet_T"] }\n`;
+    await written('the sensitivities', sens);
+    await setup(page)
+      .getByRole('button', { name: /^Solving/ })
+      .click();
+    await give(at(page, 'chunk'), '4');
+    await written('the chunk', `${sens}chunk = 4\n`);
+    await solve(page);
+    await at(page, 'report.1.text').focus();
+    await setup(page).locator('math').waitFor();
+    await shot(page, 'study_form');
+    // An output renamed keeps its place and its derivatives.
+    await give(at(page, 'report.1.name'), 'X');
+    const named = `${sens}chunk = 4\n`.replace('recovery =', 'X =').replace('"recovery"', '"X"');
+    await written("the output's name", named);
+    // The study renamed: its tab, its row and what's typed in it stay.
+    await give(at(page, 'name'), 'both');
+    const both = named.replace('study.cooler', 'study.both');
+    await written("the study's name", both);
+    await page.getByRole('tab', { name: /^Study both(?! plot)/ }).waitFor();
+    await row(page, 'study.both').waitFor();
+    // Fewer points, then run: each point the command's.
+    await give(at(page, 'vary.0.points'), '2');
+    await give(at(page, 'vary.1.list'), '25; 31');
+    const small = both
+      .replace('points = 8', 'points = 2')
+      .replace('"25 bar", "28 bar", "31 bar"', '"25 bar", "31 bar"');
+    await written('the shorter list', small);
+    await run(page).click();
+    await said(page).filter({ hasText: '4 points: 4 solved' }).waitFor({ timeout: 60_000 });
+    const points = page.getByRole('table', { name: 'points' });
+    assert.match(await points.locator('thead').innerText(), /d\(X\)\/d\(unit\.cooler\.outlet_T\)/);
+    // Its plot, from its own button; run again there.
+    await page.locator('.run').getByRole('button', { name: 'Plot', exact: true }).click();
+    await page.locator('.plotdoc svg').first().waitFor();
+    await page
+      .locator('.plotdoc label')
+      .filter({ hasText: /^\s*Plot/ })
+      .locator('select')
+      .selectOption({ label: 'd(X)/d(unit.cooler.outlet_T)' });
+    await page.locator('.plotdoc svg').first().waitFor();
+    await page.getByRole('tab', { name: /^Study both(?! plot)/ }).click();
+    // Folded away, a line says what it is.
+    await setup(page)
+      .getByRole('button', { name: /^Setup/ })
+      .click();
+    assert.match(
+      await setup(page).innerText(),
+      /varies cooler: outlet temperature and feed: pressure · 2 × 2 points · reports 2/,
+    );
+    await setup(page)
+      .getByRole('button', { name: /^Setup/ })
+      .click();
+    // Out: its document and its plot's go with it.
+    await setup(page).getByRole('button', { name: 'Remove', exact: true }).click();
+    await untilText(page, 'the removal', (t) => t.trimEnd() === plant.trimEnd());
+    await page.getByRole('tab', { name: /^Study both(?! plot)/ }).waitFor({ state: 'detached' });
+    assert.equal(await page.locator('.plotdoc').count(), 0);
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('sets an optimisation up, runs it, and puts its optimum in the flowsheet in one step', async () => {
+    const page = await open(fileOf('best.toml', plant + best), '', 'diagram');
+    await solve(page);
+    await group(page, 'analysis.optimisations');
+    await row(page, 'optimize.recovery').click();
+    await setup(page).waitFor();
+    // Each constraint as the last solve leaves it.
+    await setup(page)
+      .getByText(/−696330 W, not met/)
+      .waitFor();
+    assert.match(await setup(page).innerText(), /0\.92048, met/);
+    // One more, taken out again; a start given, then left to the file's.
+    await setup(page).getByRole('button', { name: 'Add a constraint' }).click();
+    await give(at(page, 'under.2.text'), 'gas.T');
+    await setup(page).getByLabel('Held').nth(2).selectOption('>=');
+    await give(at(page, 'under.2.limit'), '220 K');
+    const three = best.replace('0.9"]', '0.9", "gas.T >= 220 K"]');
+    await untilText(page, 'the constraint', (t) => t === plant + three);
+    await setup(page).getByRole('button', { name: 'Take this constraint out' }).nth(2).click();
+    await untilText(page, 'the constraint out', (t) => t === plant + best);
+    await give(at(page, 'vary.0.start'), '232');
+    await untilText(page, 'the start', (t) => t.includes('between = ["225 K", "260 K"], start = "232 K" }'));
+    await give(at(page, 'vary.0.start'), '');
+    await untilText(page, 'no start', (t) => t === plant + best);
+    // The goal turned round, and back.
+    await setup(page).getByLabel('Goal', { exact: true }).selectOption({ label: 'Minimise' });
+    await untilText(page, 'the goal', (t) => t.includes('minimize = "product.n[C3H8]"') && !t.includes('maximize'));
+    await undo(page);
+    await untilText(page, 'the goal back', (t) => t === plant + best);
+    await run(page).click();
+    await said(page)
+      .filter({ hasText: /Optimal after/ })
+      .waitFor({ timeout: 60_000 });
+    await solve(page);
+    await shot(page, 'optimisation_form');
+    // Its optimum, in the units the file has, and nothing else moved.
+    await page.getByRole('button', { name: 'Use these values' }).click();
+    const s = await untilText(page, 'the optimum', (t) => !t.includes('outlet_T = "230 K"'));
+    const text = s.docs[0]?.text ?? '';
+    const T = /outlet_T = "([\d.]+) K"/.exec(text)?.[1] ?? '';
+    assert.ok(Math.abs(Number(T) - 234.734) < 0.01, T);
+    assert.equal(
+      text,
+      (plant + best).replace('outlet_T = "230 K"', `outlet_T = "${T} K"`).replace('P = "30 bar"', 'P = "31 bar"'),
+    );
+    await page.getByText(/The flowsheet has them: 234\.73 K and/).waitFor();
+    await undo(page);
+    await untilText(page, 'the undo', (t) => t === plant + best);
+    // Renamed and removed, as a study is; a new one from its +.
+    await give(at(page, 'name'), 'most');
+    await untilText(page, 'the name', (t) => t === plant + best.replace('recovery', 'most'));
+    await setup(page).getByRole('button', { name: 'Remove', exact: true }).click();
+    await untilText(page, 'the removal', (t) => t.trimEnd() === plant.trimEnd());
+    await row(page, 'analysis.optimisations').getByRole('button', { name: 'New optimisation…' }).click();
+    await at(page, 'vary.0').click();
+    await page.keyboard.type('cooler');
+    await press(page, 'Enter');
+    await give(at(page, 'vary.0.lo'), '225');
+    await give(at(page, 'vary.0.hi'), '260');
+    await give(at(page, 'text'), 'product.n[C3H8]');
+    await untilText(page, 'the new one', (t) => t.includes('[optimize.'));
+    assert.equal(
+      (await textOf(page)).trimEnd(),
+      `${plant.trimEnd()}\n\n[optimize.optimisation1]\nvary = [{ key = "unit.cooler.outlet_T", between = ["225 K", "260 K"] }]\nmaximize = "product.n[C3H8]"`,
+    );
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('reaches every control of a study and an optimisation by keyboard, each ringed', async () => {
+    const page = await open(fileOf('tabs.toml', plant + study + best), '', 'diagram');
+    await solve(page);
+    for (const [g, id] of [
+      ['analysis.studies', 'study.cooler'],
+      ['analysis.optimisations', 'optimize.recovery'],
+    ] as const) {
+      await group(page, g);
+      await row(page, id).click();
+      await setup(page).waitFor();
+      if (id.startsWith('study')) {
+        await setup(page)
+          .getByRole('button', { name: /^Sensitivities/ })
+          .click();
+        await setup(page)
+          .getByRole('button', { name: /^Solving/ })
+          .click();
+      }
+      const all = await setup(page).evaluate((s) => {
+        const of = [...s.querySelectorAll<HTMLElement>('input,select,button')].filter((e) => !e.closest(':disabled'));
+        of.forEach((e, i) => (e.dataset.n = String(i)));
+        return of.length;
+      });
+      assert.ok(all > 15, `${id}: ${all} controls`);
+      await setup(page).locator('[data-n="0"]').focus();
+      const met = new Set<string>();
+      for (let i = 0; i < all + 5; i++) {
+        met.add(
+          await page.evaluate(() => {
+            const a = document.activeElement as HTMLElement;
+            const o = getComputedStyle(a);
+            return a.dataset.n !== undefined && o.outlineStyle === 'solid' && o.outlineWidth === '2px'
+              ? a.dataset.n
+              : '';
+          }),
+        );
+        await press(page, 'Tab');
+      }
+      met.delete('');
+      const missed = await setup(page).evaluate(
+        (s, seen) =>
+          [...s.querySelectorAll<HTMLElement>('[data-n]')]
+            .filter((e) => !seen.includes(e.dataset.n ?? ''))
+            .map((e) => e.outerHTML.slice(0, 120)),
+        [...met],
+      );
+      // The first was focused by the test, with no key pressed.
+      assert.deepEqual(missed.slice(met.has('0') ? 0 : 1), [], id);
+    }
+    noErrors(page);
+    await page.context().close();
+  });
+});
+
 describe('documents', () => {
   it('splits a document beside itself and moves one to a window of its own, its unsaved text with it', async () => {
     const page = await open(reference);
@@ -3307,7 +3813,7 @@ describe('results', () => {
       // Once it has rows: before the outline it has none, and no state open or closed.
       const g = page.locator(`[role=treeitem][data-id="${group}"][aria-expanded]`);
       await g.waitFor();
-      if ((await g.getAttribute('aria-expanded')) === 'false') await g.getByRole('button').click();
+      if ((await g.getAttribute('aria-expanded')) === 'false') await g.locator('.chev').click();
     }
     await row(page, id).waitFor();
     return page;
@@ -3390,13 +3896,13 @@ describe('results', () => {
     const page = await openFile(path, 'study.temperature');
     await row(page, 'study.temperature').click();
     assert.equal(await page.getByRole('tab', { name: 'Study temperature' }).getAttribute('aria-selected'), 'true');
-    assert.match(await page.locator('.run [role=status]').innerText(), /Not run yet/);
+    assert.match(await page.locator('.run .status').innerText(), /Not run yet/);
     await page.locator('.run').getByRole('button', { name: 'Run', exact: true }).click();
     await page
-      .locator('.run [role=status]')
+      .locator('.run .status')
       .filter({ hasText: /points:/ })
       .waitFor({ timeout: 60_000 });
-    const status = await page.locator('.run [role=status]').innerText();
+    const status = await page.locator('.run .status').innerText();
     assert.match(status, /^\S*\s*\d+ points: \d+ solved/);
     const points = page.getByRole('table', { name: 'points' });
     assert.ok((await points.locator('tbody tr').count()) > 1);
@@ -3411,7 +3917,7 @@ describe('results', () => {
     await press(page, 'Control+End');
     await page.keyboard.insertText('\n# an edit\n');
     await page.getByRole('tab', { name: 'Study temperature' }).click();
-    await page.locator('.run [role=status]').filter({ hasText: 'stale' }).waitFor();
+    await page.locator('.run .status').filter({ hasText: 'stale' }).waitFor();
     assert.ok((await points.locator('tbody tr').count()) > 1, 'still shown');
     // The edit's Auto-solve, done before the screen, so it's one screen.
     await until(page, 'the auto-solve', (s) => s.solved !== null && s.run === null);
@@ -3425,7 +3931,7 @@ describe('results', () => {
     await row(page, 'optimize.best').click();
     await page.locator('.run').getByRole('button', { name: 'Run', exact: true }).click();
     await page
-      .locator('.run [role=status]')
+      .locator('.run .status')
       .filter({ hasText: /^\S*\s*Optimal after/ })
       .waitFor({ timeout: 60_000 });
     for (const t of ['inputs', 'objective', 'iterations'])
@@ -3434,7 +3940,7 @@ describe('results', () => {
     await row(page, 'optimize.impossible').click();
     await page.locator('.run').getByRole('button', { name: 'Run', exact: true }).click();
     await page
-      .locator('.run [role=status]')
+      .locator('.run .status')
       .filter({ hasText: /Failed/ })
       .waitFor({ timeout: 60_000 });
     noErrors(page);
@@ -3444,7 +3950,7 @@ describe('results', () => {
     await row(fit, 'fit.kij').click();
     await fit.locator('.run').getByRole('button', { name: 'Run', exact: true }).click();
     await fit
-      .locator('.run [role=status]')
+      .locator('.run .status')
       .filter({ hasText: /Fitted on \d+ measurements/ })
       .waitFor({ timeout: 60_000 });
     const params = await fit.getByRole('table', { name: 'parameters' }).locator('tbody tr').allInnerTexts();

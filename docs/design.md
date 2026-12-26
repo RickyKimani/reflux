@@ -4786,6 +4786,32 @@ comes whole at `initialize`, is checked there (each unit among
 `quantity`'s common ones for its quantity), and the answer gives the set
 back with every quantity's choices.
 
+**What the forms ask** (M15 step 4, `service/forms.v`). Three reads, so that
+the application never works out for itself what can be varied or what an
+expression is worth.
+- *`reflux/inputs`* is `Loaded.inputs`, the readings of each feed's and unit's
+  maker. Whether one can change alone is asked of the maker itself: the feed or
+  unit is remade at v ± 10⁻³|v| (± 10⁻³ about zero), and if it takes neither,
+  that input is fixed. `Loaded.takes` remakes that one table and copies nothing
+  else. Where the fixed one and its neighbours (the same list or table) sum to 1
+  within 10⁻⁶, the reason given is that they must.
+- *`reflux/variables` and `reflux/expression`* answer at the document's last
+  solve. The worker keeps it when it's done (`Solves`, behind a lock, by URI and
+  version): the flowsheet as it was solved and each variable's value there. An
+  expression is read again against that flowsheet, not today's, since the text
+  and so the order of the variables may have changed; the answer is then marked
+  stale. An equation is met within 10⁻⁶ of its larger side.
+- *A temperature or pressure worked out from others is a difference,* whatever
+  its dimension says: only a stream's own T or P is shown on a scale with an
+  offset. So a study's outputs are too (`expression_column`), and an input by
+  what its reader takes it for (`input_column`).
+
+**The input edit** writes a value given in SI in the unit the file has that
+number in, to ten figures: v/s for a unit of scale s, or through the named
+dimension for one with an offset. An equation, a column's specification, keeps
+its left side. Ten figures lose at most 5·10⁻¹⁰ of the value, and read as a
+person would type them.
+
 ## The application (M14)
 
 `ui/` is the application: Svelte 5 in TypeScript (strict), built by Vite,
@@ -5104,6 +5130,28 @@ the outlet; to nothing, an outlet becomes a product.
   emptied field its key taken out, or `""` where something in a list has to
   keep its place. A name for a new unit is its type's one word and the
   first free number (`drum1`).
+- **The forms for specifications, studies and optimisations** (M15,
+  `lib/planform.ts`, `plans.svelte.ts`, `components/plan/`). The file's table is
+  read into a draft, whose fields are what's typed; `tableOf` is the table a
+  draft would be, and an unedited one gives its own table back. `needs` lists
+  what's still missing, in the form's order. While it's empty each change is
+  sent at once as one `reflux/edit`: the difference between the two tables
+  (`diffOps`), a key set or taken out, a row of a list changed in place, taken
+  out from the last back, or put after the last; a list that grows in its middle
+  is set whole, since rows can only be added at the end. A changed name is a
+  rename, an output's first and the table's last. While something is missing
+  the draft waits in the application (D10), and it goes if the file's table
+  changes under it. `test/planform.test.ts` holds the operations to a model of
+  what the service does with them, on a thousand seeded pairs of drafts.
+- **An equation in a form** is its text, its relation and its limit: split at
+  the first `=`, `<=` or `>=` outside quotes, as the service splits it
+  (`equations.json`). A limit in a unit whose zero isn't zero is written on that
+  unit's scale, `(product.T in degC) = 25`, and read back so.
+- **What a specification marks** (`lib/marks.ts`): what it varies and reads, by
+  the names `reflux/expression` gives. The line leaves the one varied at its
+  foot, runs a cell below the lower of the two, and comes up to each that's
+  read; a stream between two units is reached at the middle of the longest
+  piece of its line.
 - **Where it opens** (`lib/place.ts`): 8 px off its block, right, left,
   below or above, of the sides with room for it whole the one where it's
   over the fewest other blocks, ties in that order; with room on none, the

@@ -221,7 +221,11 @@ are open together.
     optimisation's inputs, objective, constraints and iterations; a fit's
     parameters with their errors and intervals, its residuals and the
     constants as the file writes them, to copy), Copy and Export CSV…
-    (the command's own `--csv`), and Show in text.
+    (the command's own `--csv`), and Show in text. A study's and an
+    optimisation's setup is at its top, above the results (M15's D7), since
+    it's something you run and read: a line for each thing it varies, reports
+    or holds, folding away to one line that says it whole ("varies cooler and
+    valve · 5 × 3 points · reports 2").
   - *Tools › Steam table:* water at two of T, P, h, s, x and ρ, each typed
     with its unit, by IAPWS-95 or IF97, as `reflux water` gives it. A document has its own
   toolbar: the diagram's holds the grid, snap, align (six), distribute
@@ -261,6 +265,23 @@ are open together.
   field: a default is said in the empty field, greyed ("lowest inlet"). It
   goes where it covers neither its block nor, if it can, the streams, and
   is never wider than the canvas.
+- **A specification's form** (M15's D7) is on the diagram too, beside what it
+  varies, a unit's form in its look and its keys: what it varies and between
+  what, what that has to meet, and *Found*, what the last solve gave. While
+  it's open the diagram boxes what it varies and what it reads, a dashed line
+  between them (D19).
+- **A form that can't be half in the file waits** (M15's D10): a new
+  specification, study or optimisation, or one with a field emptied. Its
+  rings are what's still needed, its row in the tree has one too, and its foot
+  says which it is ("Needed before it goes in the file"), with *Discard*, or
+  *Put back the file's*. A number beside an expression is its worth at the last
+  solve, in the secondary colour, since nobody typed it.
+- **Vary this…** (M15's D8): ↔ at the end of a unit's own number opens a menu,
+  a specification, a study or an optimisation of it, in the place a ring would
+  have: a number still needed has none to vary. One a specification varies
+  has no ↔ either; under it is whose it is.
+- **A button that can't do its work yet says why** instead of greying: Run goes
+  to the first field still needed.
 - **Right, the results** (288 px), there once there's a solve: the
   selection's heat or work in words that carry its direction ("Heat
   removed 696330 W", "Power produced"), its streams in and out side by

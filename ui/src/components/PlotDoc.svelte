@@ -112,7 +112,8 @@
   });
   const ready = $derived(app.serviceState === 'ready' && !app.running);
   const go = () => {
-    if (run && run.name) void app.runNamed(run.kind, uri, run.name);
+    if (run?.kind === 'study') void app.runPlan('study', uri, run.name);
+    else if (run && run.name) void app.runNamed(run.kind, uri, run.name);
   };
   // An envelope or a binary diagram is traced when first shown: milliseconds.
   $effect(() => {

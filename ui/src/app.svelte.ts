@@ -23,6 +23,7 @@ import {
   pin,
   pinned,
   rename,
+  renameRun,
   split,
   uris,
   viewed,
@@ -32,6 +33,8 @@ import {
   type Tab,
 } from './lib/area';
 import { DiagramState } from './diagram.svelte';
+import { Plans } from './plans.svelte';
+import { planWords, type Input, type PlanKind } from './lib/planform';
 import { blockOfRow, opensAsDiagram, rowsOf, type Align } from './lib/diagram';
 import { judge, modelName, newDoc, newFlowsheet, unsaved, windowTitle, type Doc, keepOutline } from './lib/documents';
 import { isUnfinished, type Diagnostic, type DocumentSymbol } from './lib/lsp';
@@ -88,7 +91,7 @@ export interface Command {
 
 interface Report {
   status: string;
-  error: { kind: string; unit: string; message: string; line: number } | null;
+  error: { kind: string; unit: string; key: string; message: string; reason: string; line: number } | null;
   units: { name: string; type: string; inlets: string[]; outlets: string[]; warnings: string[] }[];
   streams: { name: string }[];
   solver?: { method: string };
@@ -673,6 +676,12 @@ export class App {
       const section = this.sections[old];
       this.sections = without(this.sections, old);
       if (section) this.sections[uri] = section;
+      const plans = this.planStates.get(old);
+      this.planStates.delete(old);
+      if (plans) {
+        plans.uri = uri;
+        this.planStates.set(uri, plans);
+      }
       const plots = this.chosenPlots[old];
       this.chosenPlots = without(this.chosenPlots, old);
       if (plots?.length) this.keepPlots(uri, plots);
@@ -723,6 +732,7 @@ export class App {
     this.host?.closed(d.uri);
     if (this.selected?.uri === d.uri) this.selected = null;
     this.sections = without(this.sections, d.uri);
+    this.planStates.delete(d.uri);
   }
 
   /** Before the window closes: every unsaved document saved or let go. */
@@ -873,6 +883,7 @@ export class App {
       units: this.settings.units,
       model: d.model,
       plots: this.plotNames(d.uri),
+      waiting: this.plansOf(d.uri).waiting,
     };
     // One tree for each change of what it's built from, however many views
     // ask (a dozen at a keystroke: 100 ms on 1,050 units, step 17). A solve
@@ -984,6 +995,7 @@ export class App {
     const t = node.target;
     if (!t) return;
     if ('run' in t) this.show({ kind: t.run, uri: d.uri, name: t.name });
+    else if ('spec' in t) this.openPlan(d.uri, 'spec', t.spec, false);
     else if ('plot' in t) this.showPlot(d.uri, { kind: t.plot, name: t.name });
     else if ('line' in t) {
       this.show({ kind: 'text', uri: d.uri });
@@ -1119,7 +1131,7 @@ export class App {
             stale: now.version !== version,
             units: report.units.map((u) => ({ name: u.name, warnings: u.warnings })),
             streams: report.streams.map((s) => s.name),
-            error: report.error ? { unit: report.error.unit, message: report.error.message } : null,
+            error: report.error,
           }
         : null;
     }
@@ -1301,8 +1313,26 @@ export class App {
   /** The study, optimisation or fit a tab shows, run. */
   runShown(): void {
     const t = activeTab(this.area);
-    if (t && t.uri && t.name !== undefined && (t.kind === 'study' || t.kind === 'optimize' || t.kind === 'fit'))
-      void this.runNamed(t.kind, t.uri, t.name);
+    if (!t?.uri || t.name === undefined) return;
+    if (t.kind === 'fit') void this.runNamed(t.kind, t.uri, t.name);
+    else if (t.kind === 'study' || t.kind === 'optimize') void this.runPlan(t.kind, t.uri, t.name);
+  }
+
+  /**
+   * A study or an optimisation run once what's typed of it is in the file. One
+   * that still needs something isn't: its first field that does is gone to.
+   */
+  async runPlan(kind: 'study' | 'optimize', uri: string, name: string): Promise<void> {
+    const e = this.plansOf(uri).of(kind, name);
+    if (!(await this.written(uri))) return;
+    const at = e.wanting;
+    if (at !== null) {
+      // From its plot, or its row in the tree: its document, then the field.
+      this.show({ kind, uri, name: e.name });
+      e.goTo(at);
+    }
+    // Its name is as it was made just now.
+    else await this.runNamed(kind, uri, e.name);
   }
 
   stop(): void {
@@ -1721,7 +1751,15 @@ export class App {
         return !this.running && !!t && (t.kind === 'study' || t.kind === 'optimize' || t.kind === 'fit');
       },
     },
-    { id: 'run.restart', title: 'Restart the service', menu: 'Run', group: 1, run: () => this.service.restart() },
+    ...(['spec', 'study', 'optimize'] as const).map((kind): Command => ({
+      id: `run.new.${kind}`,
+      title: `New ${planWords[kind].one.toLowerCase()}…`,
+      menu: 'Run',
+      group: 1,
+      run: () => this.newPlan(kind),
+      enabled: () => !!this.current,
+    })),
+    { id: 'run.restart', title: 'Restart the service', menu: 'Run', group: 2, run: () => this.service.restart() },
     {
       id: 'tools.water',
       title: 'Steam table',
@@ -1871,6 +1909,85 @@ export class App {
     return d;
   }
 
+  // --- specifications, studies and optimisations (M15) -----------------------
+
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a cache, as the diagrams' is
+  private planStates = new Map<string, Plans>();
+
+  /** A document's specifications, studies and optimisations: the file's, and what's being typed of them. */
+  plansOf(uri: string): Plans {
+    let p = this.planStates.get(uri);
+    if (!p) {
+      p = new Plans(this, uri);
+      this.planStates.set(uri, p);
+    }
+    return p;
+  }
+
+  /** One begun in the current flowsheet, varying an input if it was begun from it, its form open at its first field. */
+  newPlan(kind: PlanKind, of?: Input): void {
+    const d = this.current;
+    if (d) this.openPlan(d.uri, kind, this.plansOf(d.uri).begin(kind, of).name, true);
+  }
+
+  /** A specification's form on the diagram, a study's or an optimisation's document. */
+  openPlan(uri: string, kind: PlanKind, name: string, focus: boolean): void {
+    if (kind === 'spec') {
+      this.showView('diagram');
+      this.diagramOf(uri).openSpec(name, focus);
+    } else {
+      this.show({ kind, uri, name });
+      if (focus) this.plansOf(uri).of(kind, name).goTo('');
+    }
+    this.selected = { uri, id: `${kind}.${name}` };
+  }
+
+  /** One taken out: its form or its tab goes, and its last run. */
+  planGone(uri: string, kind: PlanKind, name: string): void {
+    if (kind === 'spec') this.diagramOf(uri).closeSpec(name);
+    else {
+      this.area = closeEvery(this.area, (t) => t.kind === kind && t.uri === uri && t.name === name);
+      this.outcomes = without(this.outcomes, outcomeKey(kind, uri, name));
+      if (kind === 'study') this.plotsOf(uri, name, null);
+      this.title();
+    }
+    if (this.selected?.uri === uri && this.selected.id === `${kind}.${name}`) this.selected = null;
+  }
+
+  /** One renamed: its form or its tab follows it, and its last run. */
+  planRenamed(uri: string, kind: PlanKind, from: string, to: string): void {
+    if (kind === 'spec') this.diagramOf(uri).specRenamed(from, to);
+    else {
+      this.area = renameRun(this.area, { kind, uri, name: from }, to);
+      const last = this.outcomes[outcomeKey(kind, uri, from)];
+      if (last)
+        this.outcomes = {
+          ...without(this.outcomes, outcomeKey(kind, uri, from)),
+          [outcomeKey(kind, uri, to)]: { ...last, name: to },
+        };
+      if (kind === 'study') this.plotsOf(uri, from, to);
+      this.title();
+    }
+    if (this.selected?.uri === uri && this.selected.id === `${kind}.${from}`)
+      this.selected = { uri, id: `${kind}.${to}` };
+  }
+
+  /** A study's plot gone with it (`to` null), or following its new name. */
+  private plotsOf(uri: string, name: string, to: string | null): void {
+    const own = plotName({ kind: 'study', name });
+    const next = to === null ? null : plotName({ kind: 'study', name: to });
+    this.area =
+      next === null
+        ? closeEvery(this.area, (t) => t.kind === 'plot' && t.uri === uri && t.name === own)
+        : renameRun(this.area, { kind: 'plot', uri, name: own }, next);
+    const now = this.plotNames(uri);
+    if (now.includes(own))
+      this.keepPlots(
+        uri,
+        now.flatMap((n) => (n !== own ? [n] : next === null ? [] : [next])),
+      );
+  }
+
   /** The diagram in front: the focused group's flowsheet tab showing it. */
   get diagram(): DiagramState | null {
     const t = activeTab(this.area);
@@ -1889,7 +2006,7 @@ export class App {
     if (view === 'text' && this.selected?.uri === d.uri) {
       const node = flatten(this.tree(d)).find((n) => n.id === this.selected?.id);
       const t = node?.target;
-      if (t && 'line' in t) this.revealAt(d.uri, t.line, 0);
+      if (t && 'line' in t && t.line !== null) this.revealAt(d.uri, t.line, 0);
     }
   }
 

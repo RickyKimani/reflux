@@ -16,6 +16,9 @@ pub:
 	input Input
 	lo    f64 // the least the input may take, SI
 	hi    f64 // the most
+	// ends are the two as the file writes them, "1 bar" and "20 bar", for
+	// messages: what a spec varies is said in the unit its range is in.
+	ends  []string
 	until expr.Equation
 	line  int // its table's line in the file
 }
@@ -84,6 +87,7 @@ fn read_specs(mut specs Section, l Loaded) ![]Spec {
 			input: input
 			lo:    lo
 			hi:    hi
+			ends:  [text_of(pair[0]), text_of(pair[1])]
 			until: q
 			line:  specs.line_of_root('spec.${name}')
 		}
@@ -343,7 +347,7 @@ fn (mut s Solver) residual(k int) !(f64, f64, f64) {
 fn (s Solver) no_value(spec Spec, err IError) IError {
 	return FlowsheetError{
 		kind:   .spec_not_met
-		reason: 'at ${spec.input.key} = ${shown(s.values[s.index_of(spec)], spec.input.dim)}, its equation has no value: ${reason_of(err)}'
+		reason: 'at ${spec.input.key} = ${spec.shown(s.values[s.index_of(spec)])}, its equation has no value: ${reason_of(err)}'
 		line:   spec.line
 		key:    'spec.${spec.name}'
 	}
@@ -442,7 +446,7 @@ fn (mut s Solver) spec_brent(k int) ! {
 	r := numeric.brent(root, a, b, ftol: s.params.tol, max_iter: s.params.max_iterations) or {
 		return FlowsheetError{
 			kind:   .spec_not_met
-			reason: 'Brent within [${shown(a, spec.input.dim)}, ${shown(b, spec.input.dim)}]: ${err.msg()}'
+			reason: 'Brent within [${spec.shown(a)}, ${spec.shown(b)}]: ${err.msg()}'
 			line:   spec.line
 			key:    'spec.${spec.name}'
 		}
@@ -538,7 +542,7 @@ fn (mut s Solver) brent_in(root SpecRoot, spec Spec, a f64, b f64) ! {
 	r := numeric.brent(root, a, b, ftol: s.params.tol, max_iter: s.params.max_iterations) or {
 		return FlowsheetError{
 			kind:   .spec_not_met
-			reason: 'Brent within [${shown(a, spec.input.dim)}, ${shown(b, spec.input.dim)}]: ${err.msg()}'
+			reason: 'Brent within [${spec.shown(a)}, ${spec.shown(b)}]: ${err.msg()}'
 			line:   spec.line
 			key:    'spec.${spec.name}'
 		}
@@ -554,9 +558,9 @@ fn (mut s Solver) brent_in(root SpecRoot, spec Spec, a f64, b f64) ! {
 fn (s Solver) out_of_reach(spec Spec) IError {
 	mut samples := s.samples.clone()
 	samples.sort(a.value < b.value)
-	lo, hi := shown(spec.lo, spec.input.dim), shown(spec.hi, spec.input.dim)
 	rhs_fixed := samples.all(it.rhs == samples[0].rhs)
 	d := spec.until.lhs.dim
+	unit := spec.target_unit()
 	mut least, mut most := math.inf(1), math.inf(-1)
 	for x in samples {
 		y := if rhs_fixed { x.lhs } else { x.lhs - x.rhs }
@@ -564,28 +568,81 @@ fn (s Solver) out_of_reach(spec Spec) IError {
 		most = math.max(most, y)
 	}
 	what := if rhs_fixed {
-		'${spec.until.lhs.plain()} goes from ${shown(least, d)} to ${shown(most, d)}, never ${shown(samples[0].rhs, d)}'
+		'${spec.until.lhs.plain()} goes from ${shown_in(least, d, unit)} to ${shown_in(most, d, unit)}, never ${shown_in(samples[0].rhs, d, unit)}'
 	} else {
-		'its left side less its right goes from ${shown(least, d)} to ${shown(most, d)}, never 0'
+		'its left side less its right goes from ${shown_in(least, d, unit)} to ${shown_in(most, d, unit)}, never 0'
 	}
 	return FlowsheetError{
 		kind:   .spec_not_met
-		reason: 'its target is out of reach: with ${spec.input.key} from ${lo} to ${hi}, ${what} (at ${samples.len} values)'
+		reason: 'its target is out of reach: with ${spec.input.key} from ${spec.ends[0] or { spec.shown(spec.lo) }} to ${spec.ends[1] or { spec.shown(spec.hi) }}, ${what} (at ${samples.len} values)'
 		line:   spec.line
 		key:    'spec.${spec.name}'
 	}
 }
 
-// shown is a value for a message, to six figures, with its SI unit.
+// shown is a value of what the spec varies, for a message: in the unit its
+// range's least value is written in, "1 bar", as the user gave it.
+fn (spec Spec) shown(x f64) string {
+	parts := (spec.ends[0] or { '' }).fields()
+	if parts.len == 2 {
+		unit := parts[1]
+		if d := spec.input.named {
+			if v := quantity.to_unit(x, unit, d) {
+				return '${six_figures(v)} ${unit}'
+			}
+		}
+		return shown_in(x, spec.input.dim, unit)
+	}
+	return shown(x, spec.input.dim)
+}
+
+// target_unit is the unit a spec's equation is written in: that of the side
+// that's a number, "60 mol/s" or "-650 kW", or '' where neither is one.
+fn (spec Spec) target_unit() string {
+	for e in [spec.until.rhs, spec.until.lhs] {
+		mut n := e.nodes[e.root] or { continue }
+		if n.kind == .neg {
+			n = e.nodes[n.a]
+		}
+		if n.kind == .num && n.unit != '' {
+			return n.unit
+		}
+	}
+	return ''
+}
+
+// shown_in is a value for a message in a unit of its dimension with no
+// offset, or in SI's where that's not one.
+fn shown_in(x f64, d quantity.Dim, unit string) string {
+	if unit != '' {
+		if u := quantity.unit(unit) {
+			if u.dim.eq(d) && u.pre == 0.0 && u.post == 0.0 {
+				return '${six_figures(x / u.scale)} ${unit}'
+			}
+		}
+	}
+	return shown(x, d)
+}
+
+// shown is a value for a message, with its SI unit.
 fn shown(x f64, d quantity.Dim) string {
+	unit := if d.is_dimensionless() { '' } else { ' ${si_text(d)}' }
+	return six_figures(x) + unit
+}
+
+// six_figures is a number for a message.
+fn six_figures(x f64) string {
+	return to_figures(x, 6)
+}
+
+// to_figures is a number to n figures, as a file writes it.
+fn to_figures(x f64, n int) string {
 	mut v := x
 	if x != 0.0 && math.is_finite(x) {
-		m := math.pow(10.0, 5.0 - math.floor(math.log10(math.abs(x))))
+		m := math.pow(10.0, f64(n - 1) - math.floor(math.log10(math.abs(x))))
 		v = math.round(x * m) / m
 	}
-	unit := if d.is_dimensionless() { '' } else { ' ${si_text(d)}' }
-	number := if v == math.trunc(v) && math.abs(v) < 1e15 { i64(v).str() } else { v.str() }
-	return number + unit
+	return if v == math.trunc(v) && math.abs(v) < 1e15 { i64(v).str() } else { v.str() }
 }
 
 // Specs is a block's specs' values as Broyden's unknowns, each evaluation
@@ -666,7 +723,7 @@ fn (mut s Solver) spec_jacobian(base []f64, f0 []f64, start []Stream) ![]f64 {
 	stuck := FlowsheetError{
 		kind:   .spec_not_met
 		reason: if n == 1 {
-			'${first.until.plain()} does not move with ${first.input.key} at ${shown(base[0], first.input.dim)}'
+			'${first.until.plain()} does not move with ${first.input.key} at ${first.shown(base[0])}'
 		} else {
 			"the targets of specs ${specs.map(l.specs[it].name).join(', ')} don't move independently with what they vary, so they can't be met together from here"
 		}
@@ -797,7 +854,7 @@ fn (s Solver) spec_results(sol Solution) ![]SpecResult {
 		if !(math.abs(r) <= s.params.tol) || !(v >= spec.lo && v <= spec.hi) {
 			return FlowsheetError{
 				kind:    .spec_not_met
-				reason:  'at ${spec.input.key} = ${shown(v, spec.input.dim)}, ${spec.until.plain()} is off by ${r} of its scale'
+				reason:  'at ${spec.input.key} = ${spec.shown(v)}, ${spec.until.plain()} is off by ${r} of its scale'
 				line:    spec.line
 				key:     'spec.${spec.name}'
 				history: s.history

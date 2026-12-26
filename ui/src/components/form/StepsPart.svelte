@@ -68,7 +68,14 @@
           </option>{/each}
       </select>
     </FormRow>
-    <FormRow {edit} at="step.{i}.conversion" label="Conversion" id="{uid}-c{i}" need={text(s.conversion) === ''}>
+    <FormRow
+      {edit}
+      at="step.{i}.conversion"
+      path="conversions[{i}].conversion"
+      label="Conversion"
+      id="{uid}-c{i}"
+      need={text(s.conversion) === ''}
+    >
       <input
         id="{uid}-c{i}"
         class="mono"

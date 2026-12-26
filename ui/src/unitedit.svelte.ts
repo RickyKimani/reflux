@@ -10,6 +10,7 @@ import type { App } from './app.svelte';
 import { componentNames, tableAt, type Compound, type Operation, type Table, type Unknown } from './lib/basis';
 import { reason } from './diagram.svelte';
 import { isLoaded, type LoadedSheet, type SheetUnit } from './lib/diagram';
+import type { Input } from './lib/planform';
 import type { Lack } from './lib/unitform';
 import { setNamed, type Units } from './lib/units';
 
@@ -21,6 +22,8 @@ export class UnitEdit {
   values = $state.raw<Table | null>(null);
   private valuesAt = $state(-1);
   compounds = $state.raw<(Compound | Unknown)[]>([]);
+  /** Its numbers that may vary, and what varies them (M15's D8). */
+  inputs = $state.raw<Input[]>([]);
   /** The last change refused: the field it was of, and why. */
   refused = $state.raw<{ at: string; why: string } | null>(null);
   /** Its form has closed: a change refused after that is said in a note. */

@@ -1,0 +1,5 @@
+{
+	"spec": ["between", "until", "vary"],
+	"study": ["chunk", "report", "report.x", "sensitivities", "sensitivities.inputs", "sensitivities.outputs", "vary[].from", "vary[].key", "vary[].points", "vary[].to", "vary[].values"],
+	"optimize": ["maximize", "minimize", "subject_to", "vary[].between", "vary[].key", "vary[].start"]
+}

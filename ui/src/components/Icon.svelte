@@ -25,6 +25,8 @@
     'chevrons-up': 'M4 12.5l4-4 4 4 M4 7.5l4-4 4 4',
     check: 'M3 8.5l3 3 7-7',
     add: 'M8 3v10 M3 8h10',
+    // Vary this: a number moved either way.
+    vary: 'M1.5 8h4.5 M10 8h4.5 M4 5.5L1.5 8 4 10.5 M12 5.5L14.5 8 12 10.5 M8 6a2 2 0 1 1 0 4a2 2 0 1 1 0-4z',
     // A flowsheet's two views (note 5): its text, its diagram.
     code: 'M5.5 4l-4 4 4 4 M10.5 4l4 4-4 4',
     diagram: 'M1.5 5.5h4v5h-4z M10.5 5.5h4v5h-4z M5.5 8h5',

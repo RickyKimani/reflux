@@ -59,12 +59,15 @@ const shapeOf = (s: Sheet): string =>
 /**
  * The form open beside a block (the owner's review of 2026-12-23): a unit's,
  * at every click on it, or a feed's, a new one's (`has` false) or one the
- * file has. `focus`: opened from the keyboard or by a drop, so its first
+ * file has; or a specification's, of no block of its own (M15's D7), beside
+ * the unit it varies. `focus`: opened from the keyboard or by a drop, so its first
  * field takes the keys (`key` its setting, where Messages asks for one).
  */
 export type OpenForm =
   | { kind: 'unit'; name: string; focus: boolean; key: string }
-  | { kind: 'feed'; name: string; has: boolean; at: Cell; inlet: Inlet | null; focus: boolean };
+  | { kind: 'feed'; name: string; has: boolean; at: Cell; inlet: Inlet | null; focus: boolean }
+  /** `opened` counts them: one renamed is the same one still. */
+  | { kind: 'spec'; name: string; focus: boolean; opened: number };
 
 export class DiagramState {
   readonly uri: string;
@@ -298,6 +301,21 @@ export class DiagramState {
     this.form = null;
   }
 
+  private opened = 0;
+  /** A specification's form: no block is chosen with it, and it marks its own (M15's D19). */
+  openSpec(name: string, focus: boolean): void {
+    this.select([]);
+    // Made here, where state may be written: the marks look for it in a derived.
+    this.app.plansOf(this.uri).of('spec', name);
+    this.form = { kind: 'spec', name, focus, opened: ++this.opened };
+  }
+  closeSpec(name: string): void {
+    if (this.form?.kind === 'spec' && this.form.name === name) this.form = null;
+  }
+  specRenamed(from: string, to: string): void {
+    if (this.form?.kind === 'spec' && this.form.name === from) this.form = { ...this.form, name: to };
+  }
+
   /** A feed of the file changed by its form: null once it is, else why not. */
   async changeFeed(name: string, table: Table, e: FeedEntry, names: readonly string[]): Promise<string | null> {
     const ops = feedChanges(name, table, e, names);
@@ -397,7 +415,8 @@ export class DiagramState {
   select(ids: Iterable<string>): void {
     this.selection = selectionOf(ids);
     const f = this.form;
-    if (f && (f.kind === 'unit' || f.has) && !this.selection.has(`${f.kind}:${f.name}`)) this.form = null;
+    if (f && f.kind !== 'spec' && (f.kind === 'unit' || f.has) && !this.selection.has(`${f.kind}:${f.name}`))
+      this.form = null;
   }
 
   /** Zoomed by `f` about a point of the element (its centre by default). */

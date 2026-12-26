@@ -66,7 +66,7 @@
           <option value="vapour">Vapour</option>
         </select>
       </FormRow>
-      <FormRow {edit} at="{what}.{i}.rate" label="Flow" need={r.rate === ''}>
+      <FormRow {edit} at="{what}.{i}.rate" path="{what}[{i}].rate" label="Flow" need={r.rate === ''}>
         <QuantityInput
           {edit}
           value={r.rate}
@@ -78,7 +78,7 @@
         />
       </FormRow>
     {:else}
-      <FormRow {edit} at="{what}.{i}.duty" label="Heat added" need={text(r.duty) === ''}>
+      <FormRow {edit} at="{what}.{i}.duty" path="{what}[{i}].duty" label="Heat added" need={text(r.duty) === ''}>
         <QuantityInput
           {edit}
           value={r.duty}

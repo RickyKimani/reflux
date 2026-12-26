@@ -211,19 +211,25 @@ pub fn (mut s Server) edit(uri string, ops []json2.Any) !Edited {
 	after := s.state_of(mut e)
 	if before.checked.clean && !after.checked.clean {
 		// An older file's unit with a setting or a port still to be given
-		// loads in format 9 alone: the file moves there, as it does for a
-		// layout, if that's all that stops it.
+		// loads in format 9 alone, and its first spec, study or optimisation
+		// in 3 or later: the file moves to 9, as it does for a layout, if
+		// that's all that stops it.
+		d := after.checked.diagnostics[0] or { Diagnostic{} }
+		what := if d.message.contains('need format') {
+			'since ${d.message.all_after_last(': ')}'
+		} else {
+			'for what is still to do'
+		}
 		mut newer := Editing{
 			...e
 			done:  e.done.clone()
 			notes: e.notes.clone()
 			state: none
 		}
-		newer.to_format_9('for what is still to do') or {}
+		newer.to_format_9(what) or {}
 		if newer.text != e.text && s.state_of(mut newer).checked.clean {
 			return Edited{newer.done, newer.notes}
 		}
-		d := after.checked.diagnostics[0] or { Diagnostic{} }
 		line := e.text[..d.start].count('\n') + 1
 		return refuse('it would leave the file not loading: line ${line}: ${d.message}')
 	}
@@ -327,6 +333,7 @@ fn (mut s Server) operate(mut e Editing, op json2.Any) ! {
 		'add' { s.op_add(mut e, op)! }
 		'remove' { s.op_remove(mut e, op)! }
 		'set' { s.op_set(mut e, op)! }
+		'input' { s.op_input(mut e, op)! }
 		'rename' { s.op_rename(mut e, op)! }
 		'connect' { s.op_connect(mut e, op)! }
 		'move', 'flip', 'bends' { s.op_draw(mut e, op, kind)! }
@@ -337,8 +344,8 @@ fn (mut s Server) operate(mut e Editing, op json2.Any) ! {
 }
 
 // operations are reflux/edit's, each in the parity table (D19).
-pub const operations = ['add', 'remove', 'set', 'rename', 'connect', 'move', 'flip', 'bends', 'compound',
-	'pair']
+pub const operations = ['add', 'remove', 'set', 'input', 'rename', 'connect', 'move', 'flip', 'bends',
+	'compound', 'pair']
 
 fn suggest(name string, among []string) string {
 	close := quantity.closest(name, among)
