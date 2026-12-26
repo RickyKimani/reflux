@@ -14,6 +14,7 @@ import { PNG } from 'pngjs';
 import { createServer, type ViteDevServer } from 'vite';
 import { execFileSync } from 'node:child_process';
 import { serviceExe } from '../tools/bridge.ts';
+import { uriOf } from '../src/lib/uri.ts';
 
 const ui = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repo = resolve(ui, '..');
@@ -744,6 +745,400 @@ describe('files', () => {
     await page.getByRole('tab', { name: /^Simulation/ }).click();
     await press(page, 'Control+W');
     assert.equal(await page.getByRole('tab', { name: /^Simulation/ }).count(), 1, 'pinned');
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('hears, solves and saves what is typed after a first save and after a Save as', async () => {
+    const page = await open(undefined, '');
+    await press(page, 'Control+N');
+    await until(page, 'the new flowsheet', (x) => x.docs.length === 1);
+    await page.getByRole('tab', { name: /^flowsheet-1\.toml/ }).click();
+    // Its caret is put at the components' line as it's first shown: not after the keys below.
+    await untilCaret(page, 5);
+    const original = readFileSync(reference, 'utf8').replaceAll('\r\n', '\n');
+    await page.evaluate((text) => {
+      type A = { docs: { uri: string }[]; change(uri: string, text: string): void };
+      const a = (window as unknown as { __reflux: A }).__reflux;
+      a.change(a.docs[0]?.uri ?? '', text);
+    }, original);
+    await clickText(page);
+    await press(page, 'Control+End');
+    // Asked for: Auto-solve leaves a flowsheet alone that takes a slow machine over a second.
+    const solve = async () => {
+      await press(page, 'F5');
+      await page.waitForFunction(() => {
+        type A = {
+          busy: boolean;
+          docs: { uri: string; version: number }[];
+          solved: { uri: string; version: number; status: string } | null;
+        };
+        const { busy, docs, solved } = (window as unknown as { __reflux: A }).__reflux;
+        const d = docs[0];
+        return !busy && solved?.status === 'solved' && solved.uri === d?.uri && solved.version === d.version;
+      });
+    };
+    await solve();
+    const results = async () => [
+      await page.locator('footer [role=status], footer .item').allInnerTexts(),
+      await page.locator('.results table').innerText({ timeout: 5000 }),
+    ];
+
+    let text = original;
+    let before = '';
+    for (const [key, name] of [
+      ['Control+S', 'first.toml'],
+      ['Control+Shift+S', 'second.toml'],
+    ] as const) {
+      const file = join(work, name);
+      rmSync(file, { force: true });
+      const shown = await results();
+      assert.match(String(shown[0]), /Solved in/);
+      await page.evaluate((f) => ((window as unknown as { __refluxDialogs: string[] }).__refluxDialogs = [f]), file);
+      await press(page, key);
+      await until(page, `${name} saved`, (s) => s.docs[0]?.name === name && s.docs[0].text === s.docs[0].saved);
+      assert.equal(readFileSync(file, 'utf8'), text);
+      // The same text under another name: its results stay, and it isn't solved again.
+      assert.deepEqual(await results(), shown, 'the results kept');
+      await page.waitForTimeout(400);
+      assert.deepEqual(await results(), shown, 'and still');
+
+      // Typed on where the caret was, with no click: heard, unsaved, solved, saved.
+      await page.keyboard.type(`# after ${name}\n`);
+      text += `# after ${name}\n`;
+      await until(page, 'what was typed', (s) => s.docs[0]?.text === text);
+      await page.waitForFunction((t) => document.title === t, `${name} ● — reflux`);
+      await solve();
+      await press(page, 'Control+S');
+      await until(page, 'its save', (s) => s.docs[0]?.saved === text);
+      assert.equal(readFileSync(file, 'utf8'), text);
+      if (before) assert.doesNotMatch(readFileSync(before, 'utf8'), /# after second/, 'the first file left alone');
+      before = file;
+
+      // The editor goes by the new name, and the tree still follows its caret.
+      await page.getByRole('textbox', { name: `${name}: the text`, exact: true }).waitFor({ state: 'attached' });
+      const unit = name === 'first.toml' ? 'mixer' : 'cooler';
+      await press(page, 'Control+Home');
+      const line = text.split('\n').indexOf(`[unit.${unit}]`);
+      for (let i = 0; i < line; i++) await press(page, 'ArrowDown');
+      await page.locator(`[role=treeitem][data-id="unit.${unit}"][aria-selected=true]`).waitFor();
+      await press(page, 'Control+End');
+    }
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('a Save as takes along the results, the runs under way and the edits on their way', async () => {
+    const file = join(work, 'runs.toml');
+    copyFileSync(join(repo, 'testdata', 'flowsheets', 'methanol_study.toml'), file);
+    const page = await open(file);
+    interface W {
+      __reflux: {
+        docs: { uri: string; name: string; text: string; version: number }[];
+        busy: boolean;
+        run: { uri: string; kind: string } | null;
+        queued: string | null;
+        solved: { uri: string; version: number; status: string } | null;
+        outcomes: Record<string, { uri: string; status: string }>;
+        shownStreams: Record<string, string[]>;
+        lastSolve: Record<string, { version: number; ms: number }>;
+        autoTimers: object;
+        shell: { writeText(p: string, t: string): Promise<void> };
+        service: { request: (m: string, ...rest: unknown[]) => { result: Promise<unknown>; cancel(): void } };
+        change(uri: string, text: string): void;
+        openPath(p: string): Promise<void>;
+        solve(): Promise<void>;
+        runNamed(kind: string, uri: string, name: string): Promise<void>;
+        editText(uri: string, ops: object[]): Promise<{ ok: boolean }>;
+        saveDoc(d: unknown, as: boolean): Promise<boolean>;
+      };
+      __refluxDialogs: string[];
+      /** The method whose answers wait, for as long as it's named. */
+      __held: string;
+    }
+    await page.evaluate(() => {
+      const w = window as unknown as W;
+      w.__held = '';
+      const { service } = w.__reflux;
+      const ask = service.request.bind(service);
+      service.request = (m, ...rest) => {
+        const r = ask(m, ...rest);
+        const wait = async () => {
+          while (w.__held === m) await new Promise((go) => setTimeout(go, 5));
+        };
+        return { result: r.result.finally(wait), cancel: () => r.cancel() };
+      };
+    });
+    const now = () =>
+      page.evaluate(() => {
+        const a = (window as unknown as W).__reflux;
+        const d = a.docs[0];
+        // Each by its document's address: 'here' is the one it has now.
+        const of = (uri: string | undefined | null) => (uri === d?.uri ? 'here' : (uri ?? ''));
+        return {
+          name: d?.name ?? '',
+          text: d?.text ?? '',
+          busy: a.busy,
+          run: a.run && [a.run.kind, of(a.run.uri)],
+          queued: of(a.queued),
+          solved: a.solved && [of(a.solved.uri), a.solved.status, a.solved.version === d?.version],
+          outcomes: Object.entries(a.outcomes).map(([k, o]) => [
+            k === `study:${d?.uri}#temperature`,
+            of(o.uri),
+            o.status,
+          ]),
+          streams: Object.entries(a.shownStreams).map(([k, s]) => [of(k), ...s]),
+          last: Object.keys(a.lastSolve).map(of),
+        };
+      });
+    type Now = Awaited<ReturnType<typeof now>>;
+    const when = async (what: string, ok: (s: Now) => boolean) => {
+      const end = Date.now() + 30_000;
+      for (;;) {
+        const s = await now();
+        if (ok(s)) return s;
+        if (Date.now() > end) assert.fail(`timed out waiting for ${what}: ${JSON.stringify({ ...s, text: '' })}`);
+        await page.waitForTimeout(20);
+      }
+    };
+    const hold = (method: string) => page.evaluate((m) => void ((window as unknown as W).__held = m), method);
+    /** Saved as `name`, by the dialog. */
+    const saveAs = async (name: string) => {
+      await page.evaluate(
+        (to) => {
+          const w = window as unknown as W;
+          w.__refluxDialogs = [to];
+          return w.__reflux.saveDoc(w.__reflux.docs[0], true);
+        },
+        join(work, name),
+      );
+      assert.equal((await now()).name, name);
+    };
+    /** A line added, which Auto-solve solves: the last solve taken to have been quick. */
+    const edit = (doc = 0) =>
+      page.evaluate((i) => {
+        const a = (window as unknown as W).__reflux;
+        for (const x of Object.values(a.lastSolve)) x.ms = 1;
+        const d = a.docs[i];
+        if (d) a.change(d.uri, `${d.text}# edited\n`);
+      }, doc);
+
+    // A solve's results, a study's and the streams chosen, all shown as they were.
+    await press(page, 'F5');
+    await when('the solve', (s) => s.solved?.[1] === 'solved' && !s.busy);
+    await page.evaluate(() => {
+      const a = (window as unknown as W).__reflux;
+      const uri = a.docs[0]?.uri ?? '';
+      a.shownStreams = { [uri]: ['product'] };
+      return a.runNamed('study', uri, 'temperature');
+    });
+    await page.locator('[role=treeitem][data-id="analysis.studies"][aria-expanded]').waitFor();
+    const group = page.locator('[role=treeitem][data-id="analysis.studies"]');
+    if ((await group.getAttribute('aria-expanded')) === 'false') await group.getByRole('button').click();
+    await row(page, 'study.temperature').click();
+    const said = page.locator('.run [role=status]');
+    await said.filter({ hasText: /points: \d+ solved/ }).waitFor();
+    const words = await said.innerText();
+    await saveAs('runs1.toml');
+    let s = await now();
+    assert.deepEqual(
+      [s.solved, s.outcomes, s.streams, s.last],
+      [['here', 'solved', true], [[true, 'here', 'done']], [['here', 'product']], ['here']],
+    );
+    assert.equal(await said.innerText(), words, "the study's");
+    assert.match(await page.locator('footer').innerText(), /Solved in [^·]*\n/, "the solve's, not stale");
+
+    // Saved while its study runs: it's still this one's, and so is its answer.
+    await hold('reflux/study');
+    await page.evaluate(() => {
+      const a = (window as unknown as W).__reflux;
+      void a.runNamed('study', a.docs[0]?.uri ?? '', 'temperature');
+    });
+    await when('the study', (x) => x.run?.[0] === 'study');
+    await saveAs('runs2.toml');
+    assert.deepEqual((await now()).run, ['study', 'here']);
+    await page.locator('.run').getByRole('button', { name: 'Stop', exact: true }).waitFor();
+    await hold('');
+    s = await when('its answer', (x) => !x.busy);
+    assert.deepEqual(s.outcomes, [[true, 'here', 'done']]);
+
+    // Edited, and saved before Auto-solve's moment has passed: solved, and nothing's left waiting.
+    await page.evaluate(
+      (to) => {
+        const w = window as unknown as W;
+        const a = w.__reflux;
+        for (const x of Object.values(a.lastSolve)) x.ms = 1;
+        const d = a.docs[0];
+        if (!d) throw new Error('no document');
+        w.__refluxDialogs = [to];
+        a.change(d.uri, `${d.text}# edited\n`);
+        return new Promise<boolean>((done) => {
+          const t = setInterval(() => {
+            if (!Object.keys(a.autoTimers).length) return;
+            clearInterval(t);
+            done(a.saveDoc(d, true));
+          }, 1);
+        });
+      },
+      join(work, 'runs3.toml'),
+    );
+    s = await when('its solve', (x) => x.solved?.[2] === true && !x.busy);
+    assert.deepEqual([s.solved, s.last], [['here', 'solved', true], ['here']]);
+
+    // Saved while a solve of older text is being stopped for the one to come: that one is solved.
+    await hold('reflux/solve');
+    await edit();
+    await when("Auto-solve's solve", (x) => x.run?.[0] === 'solve');
+    await edit();
+    await when('the next one queued', (x) => x.queued === 'here');
+    await saveAs('runs4.toml');
+    assert.equal((await now()).queued, 'here');
+    await hold('');
+    s = await when('its solve', (x) => x.solved?.[2] === true && !x.busy);
+    assert.deepEqual(s.solved, ['here', 'solved', true]);
+
+    // A form's edit asked for while the file is being written, answered once it has its new name.
+    await hold('reflux/edit');
+    const { ok, text } = await page.evaluate(
+      async (to) => {
+        const w = window as unknown as W;
+        const a = w.__reflux;
+        const d = a.docs[0];
+        if (!d) throw new Error('no document');
+        const write = a.shell.writeText.bind(a.shell);
+        let done: Promise<{ ok: boolean }> | undefined;
+        a.shell.writeText = async (p, t) => {
+          done = a.editText(d.uri, [{ op: 'set', key: ['unit', 'reactor', 'pressure_drop'], value: '2 bar' }]);
+          await write(p, t);
+        };
+        w.__refluxDialogs = [to];
+        await a.saveDoc(d, true);
+        a.shell.writeText = write;
+        w.__held = '';
+        return { ...(await done), text: d.text };
+      },
+      join(work, 'runs5.toml'),
+    );
+    assert.equal(ok, true);
+    assert.match(text, /pressure_drop = "2 bar"/, 'an edit said to be made is made');
+    // And one asked for after it: the service has the same version of it.
+    const after = await page.evaluate(() => {
+      const a = (window as unknown as W).__reflux;
+      return a.editText(a.docs[0]?.uri ?? '', [
+        { op: 'set', key: ['unit', 'reactor', 'pressure_drop'], value: '3 bar' },
+      ]);
+    });
+    assert.deepEqual(after, { ok: true, notes: [] });
+    await when('its solve', (x) => x.solved?.[2] === true && !x.busy);
+
+    // Another flowsheet's results and runs aren't taken along with this one's.
+    const other = join(work, 'other.toml');
+    copyFileSync(file, other);
+    await page.evaluate(async (p) => {
+      const a = (window as unknown as W).__reflux;
+      await a.openPath(p);
+      await a.runNamed('study', a.docs[1]?.uri ?? '', 'temperature');
+      await a.solve();
+    }, other);
+    await hold('reflux/solve');
+    await edit(1);
+    await when("Auto-solve's solve", (x) => x.run?.[0] === 'solve');
+    await edit(1);
+    await when('the next one queued', (x) => x.queued !== '');
+    await saveAs('runs6.toml');
+    s = await now();
+    const its = uriOf(other);
+    assert.deepEqual(
+      [s.run, s.queued, s.solved?.[0], s.outcomes.map((o) => o[1]), s.last.sort()],
+      [['solve', its], its, its, ['here', its], [its, 'here']],
+    );
+    await hold('');
+    await when('its solve', (x) => !x.busy);
+    noErrors(page);
+    await page.context().close();
+  });
+
+  /** Files with no unit, each opened by the dialog into a tab of its text. */
+  async function openTexts(names: string[]) {
+    const page = await open(undefined, '');
+    const files = names.map((n) => join(work, n));
+    const dialog = async (key: string, file: string) => {
+      await page.evaluate((f) => ((window as unknown as { __refluxDialogs: string[] }).__refluxDialogs = [f]), file);
+      await press(page, key);
+    };
+    const openFile = async (file: string) => {
+      const n = (await state(page)).docs.length;
+      await dialog('Control+O', file);
+      await until(page, `${file} open`, (s) => s.docs.length === n + 1);
+    };
+    for (const [i, f] of files.entries()) {
+      writeFileSync(f, `# ${names[i]}\nformat = 9\n\n[components]\nnames = ["methane"]\n`);
+      await openFile(f);
+    }
+    /** Each document's text and file: its outline comes later. */
+    const texts = (s: Probe) => s.docs.map(({ name, path, text, saved }) => ({ name, path, text, saved }));
+    /** Typed at the end of a tab's text: heard by its document alone. */
+    const type = async (name: string, line: string) => {
+      const others = texts(await state(page)).filter((d) => d.name !== name);
+      await page.getByRole('tab', { name: new RegExp(`^${name.replace('.', '\\.')}`) }).click();
+      await page.getByRole('textbox', { name: `${name}: the text`, exact: true }).waitFor({ state: 'attached' });
+      await clickText(page);
+      await press(page, 'Control+End');
+      await page.keyboard.type(`${line}\n`);
+      const s = await until(page, `${line} in ${name}`, (x) =>
+        x.docs.some((d) => d.name === name && d.text.endsWith(`"]\n${line}\n`)),
+      );
+      assert.deepEqual(
+        texts(s).filter((d) => d.name !== name),
+        others,
+        `${line} in ${name} alone`,
+      );
+    };
+    return { page, files, dialog, openFile, type, texts };
+  }
+
+  it('opens a file again after it was saved under another name', async () => {
+    const { page, files, dialog, openFile, type } = await openTexts(['one.toml', 'two.toml']);
+    const three = join(work, 'three.toml');
+    rmSync(three, { force: true });
+    await dialog('Control+Shift+S', three);
+    await until(page, 'the save', (s) => s.docs[1]?.name === 'three.toml');
+    await page.getByRole('tab', { name: /^one\.toml/ }).click();
+    await press(page, 'Control+W');
+    await until(page, 'the close', (s) => s.docs.length === 1);
+    await openFile(files[1] ?? '');
+    // Two documents, each with its own text and editor.
+    await type('two.toml', '# in two');
+    await type('three.toml', '# in three');
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('saves over no file that is open in another tab, and says so', async () => {
+    const { page, files, dialog, type, texts } = await openTexts(['mine.toml', 'yours.toml']);
+    const [mine = '', yours = ''] = files;
+    await type('yours.toml', '# not saved');
+    await type('mine.toml', '# written');
+    const before = texts(await state(page));
+    // Said even where the bottom pane was hidden.
+    await press(page, 'Control+J');
+    await page.locator('.bottom').waitFor({ state: 'detached' });
+    // On Windows by a name in other letters: the same file there.
+    await dialog('Control+Shift+S', process.platform === 'win32' ? yours.toUpperCase() : yours);
+    await page.getByText(/yours\.toml is open in another tab/).waitFor();
+    assert.deepEqual(texts(await state(page)), before, 'neither document changed');
+    // Saved as itself, and as the other once its tab is closed.
+    await dialog('Control+Shift+S', mine);
+    await until(page, 'its own save', (s) => s.docs[0]?.text === s.docs[0]?.saved);
+    assert.match(readFileSync(mine, 'utf8'), /# written\n$/);
+    assert.doesNotMatch(readFileSync(yours, 'utf8'), /# written/, 'nor the file, saves being in order');
+    await page.getByRole('tab', { name: /^yours\.toml/ }).click();
+    await page.evaluate(() => ((window as unknown as { __refluxAnswers: string[] }).__refluxAnswers = ['no']));
+    await press(page, 'Control+W');
+    await until(page, 'the close', (s) => s.docs.length === 1);
+    await dialog('Control+Shift+S', yours);
+    await until(page, 'the save', (s) => s.docs[0]?.name === 'yours.toml');
+    assert.match(readFileSync(yours, 'utf8'), /^# mine\.toml\n[^]*# written\n$/);
     noErrors(page);
     await page.context().close();
   });

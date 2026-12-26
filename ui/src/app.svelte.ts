@@ -328,7 +328,8 @@ export class App {
       }).result;
       // The text moved on while it was asked: the edits are for the old one.
       if (d.version !== version) return { ok: false, why: 'The text changed meanwhile: try again.' };
-      this.change(uri, applyEdits(text, r.edits));
+      // By the name it has now: it may have been saved under another since.
+      this.change(d.uri, applyEdits(text, r.edits));
       const notes = r.notes ?? [];
       for (const n of notes) this.note('info', n);
       return { ok: true, notes };
@@ -639,8 +640,19 @@ export class App {
     await this.written(d.uri);
     let path = d.path;
     if (as || path === null) {
-      path = await this.shell.saveDialog(d.path ?? d.name);
-      if (!path) return false;
+      const chosen = await this.shell.saveDialog(d.path ?? d.name);
+      if (!chosen) return false;
+      // Two documents on one file would each take the other's changes for its own.
+      const there = this.docs.find((x) => x !== d && x.path !== null && samePath(x.path, chosen, windows));
+      if (there) {
+        this.note(
+          'error',
+          `${d.name} wasn't saved: ${there.name} is open in another tab. Close it, or choose another name.`,
+        );
+        this.showResults('messages');
+        return false;
+      }
+      path = chosen;
     }
     const text = d.text;
     const to = path;
@@ -658,18 +670,19 @@ export class App {
       return false;
     }
     if (d.path === null || !samePath(d.path, path, windows)) {
-      // Under another name: the service closes the old URI and opens the new.
+      // Under another name: the service closes the old URI and opens the new. It's
+      // the same text at the same version, so what's known of it stays known.
       const old = d.uri;
       const uri = uriOf(path);
       this.service.notify('textDocument/didClose', { textDocument: { uri: old } });
       d.uri = uri;
       d.path = path;
       d.name = baseName(path);
-      d.version = 1;
       this.service.notify('textDocument/didOpen', {
-        textDocument: { uri, languageId: 'toml', version: 1, text: d.text },
+        textDocument: { uri, languageId: 'toml', version: d.version, text: d.text },
       });
       this.area = rename(this.area, old, uri);
+      this.moveRuns(old, uri);
       const section = this.sections[old];
       this.sections = without(this.sections, old);
       if (section) this.sections[uri] = section;
@@ -682,6 +695,24 @@ export class App {
     this.remember(path);
     this.title();
     return true;
+  }
+
+  /** A document's results, and the runs of it under way or to come, taken with it to its new name. */
+  private moveRuns(old: string, uri: string): void {
+    if (this.solved?.uri === old) this.solved = { ...this.solved, uri };
+    this.outcomes = Object.fromEntries(
+      Object.entries(this.outcomes).map(([key, o]) =>
+        o.uri === old ? [outcomeKey(o.kind, uri, o.name), { ...o, uri }] : [key, o],
+      ),
+    );
+    const last = this.lastSolve[old];
+    this.lastSolve = without(this.lastSolve, old);
+    if (last) this.lastSolve[uri] = last;
+    const shown = this.shownStreams[old];
+    this.shownStreams = without(this.shownStreams, old);
+    if (shown) this.shownStreams[uri] = shown;
+    if (this.run?.uri === old) this.run.uri = uri;
+    if (this.queued === old) this.queued = uri;
   }
 
   /** Whether a document may go: saved, or its changes saved or let go. */
@@ -1157,9 +1188,10 @@ export class App {
     });
     if (!due) return;
     clearTimeout(this.autoTimers[d.uri]);
-    const version = d.version;
-    this.autoTimers[d.uri] = setTimeout(() => {
-      this.autoTimers = without(this.autoTimers, d.uri);
+    const { uri, version } = d;
+    this.autoTimers[uri] = setTimeout(() => {
+      // By the name it had: it may have been saved under another since.
+      this.autoTimers = without(this.autoTimers, uri);
       // Changed or closed since, or solved: F5 was pressed.
       if (d.version !== version || this.doc(d.uri) !== d || this.lastSolve[d.uri]?.version === version) return;
       if (!this.run) void this.solve(d, true);
@@ -1216,8 +1248,8 @@ export class App {
     const failed = !report || report.status === 'failed';
     this.outcomes = {
       ...this.outcomes,
-      [outcomeKey(kind, uri, name)]: {
-        uri,
+      [outcomeKey(kind, d.uri, name)]: {
+        uri: d.uri,
         kind,
         name,
         version,
