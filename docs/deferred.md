@@ -183,8 +183,19 @@ Items marked "the owner's" wait for his decision.
 - **A boiling diagram's line shows its corners** (the worked examples,
   2026-12-25): the plot joins the traced points by straight lines
   (`chart.ts`), and ethanol–water's 45 at 1 bar are too few for how sharply
-  the bubble line bends near pure water. The numbers are right. Trace that
-  part finer, or draw a curve through the points.
+  the bubble line bends near pure water. A gas's phase envelope shows them
+  too, where its dew line turns back (2026-12-26). The numbers are right.
+  Trace that part finer, or draw a curve through the points.
+- **A refusal's numbers are in SI, whatever units are chosen** (the worked
+  examples, 2026-12-26): with bar chosen, a drum at 110 bar on a feed at 100
+  says "an outlet at 1.1e+07 Pa is above the lowest inlet, 1e+07 Pa". The
+  units write their numbers into the message (`flowsheet/mixer.v` and the
+  others), so neither the window nor the command line can change them: the
+  error could carry them with their dimensions instead.
+- **A whole phase envelope sounds cut short** (the worked examples,
+  2026-12-26): its plot says "ended: P back below the start's"
+  (`ui/src/lib/runs.ts`, from `envelope/envelope.v`), which is how a complete
+  one ends. The report has `complete`: give the reason only when it's false.
 - **The router's jog at an inlet** (M14 step 13): a line sometimes steps
   aside a cell just before its inlet where a straight run was free; the
   bend's cost doesn't see it. Cosmetic.
