@@ -16,12 +16,12 @@ built. Each has its dark twin beside it (`_dark.png`).
 
 ## Installing
 
-- **Windows 10 and 11:** `reflux_0.11.0_x64-setup.exe` installs for you
+- **Windows 10 and 11:** `reflux_0.12.0_x64-setup.exe` installs for you
   alone, in `%LOCALAPPDATA%\reflux`, with no administrator's rights. It
   needs Microsoft's WebView2, which Windows 11 has; on Windows 10 the
   installer fetches it if it's missing. The installer isn't signed, so
   Windows' SmartScreen asks before it runs.
-- **Linux:** the `.deb` (`sudo apt install ./reflux_0.11.0_amd64.deb`) or
+- **Linux:** the `.deb` (`sudo apt install ./reflux_0.12.0_amd64.deb`) or
   the AppImage. Both need WebKitGTK 4.1. The `.deb` also needs glibc 2.38
   or later (Ubuntu 24.04, Debian 13) and the AppImage glibc 2.43 (Ubuntu
   26.04), so neither runs on Ubuntu 22.04. The window draws with WebKitGTK

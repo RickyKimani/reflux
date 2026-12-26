@@ -72,6 +72,8 @@ v -W test -timeout 3600 .   # all tests, warnings treated as errors; V stops one
 v run tools/python.vsh build   # the C API's library, for reflux from Python: docs/python.md
 ```
 
+- [docs/install.md](docs/install.md) is how to get reflux without building it:
+  the application, the command line and the Python package.
 - [docs/roadmap.md](docs/roadmap.md) is what gets built, in what order, and
   how each piece is tested. [docs/m1-plan.md](docs/m1-plan.md) is M1's
   plan, step by step, with its exit review at the end. The same goes for
@@ -745,9 +747,16 @@ tools/              check.vsh (the CI checks), affected.vsh (the checks a
                     gen_m14_dwsim.py and watch_dwsim.ps1 (the reference
                     flowsheet saved as DWSIM builds it, and DWSIM's
                     application timed by its windows' titles),
-                    sandbox/ (the Windows installer on a clean, offline
-                    Windows Sandbox: check.ps1 starts it, run.ps1 installs,
-                    solves and drives the application inside),
+                    downloads/ (M15: the command line's archives and the
+                    Python wheels: build.vsh compiles what they hold, pack.py
+                    packs it with the data and the licences and refuses what
+                    a plain machine couldn't run, try.sh, try.ps1 and try.py
+                    install and use each where there's nothing else),
+                    sandbox/ (on a clean, offline Windows Sandbox: check.ps1
+                    starts the installer's trial, run.ps1 installs, solves and
+                    drives the application inside, downloads.ps1 runs
+                    downloads/try.ps1, and allow.ps1 lets unsigned programs
+                    run in there),
                     gen_m10b_bench.py and bench_m10b.v (a flowsheet's solve
                     and study from Python, and a Python unit's cost),
                     gen_m9_fixtures.py and expr_render.v (expressions against
@@ -863,7 +872,8 @@ at the edges, i.e. input files and printed output.
 optimisation and fitting), M6 (activity models and liquid–liquid
 equilibrium), M5a (water and steam), M5b (transport of mixtures, and
 IF97 behind the flash), M7 (columns), M10b (flowsheets from Python), M12
-(advanced thermodynamics) and M14 (the application) are done.** The exit
+(advanced thermodynamics), M14 (the application) and M15 (forms, examples and
+downloads) are done.** The exit
 reviews are at the ends of
 [docs/m1-plan.md](docs/m1-plan.md), [docs/m2-plan.md](docs/m2-plan.md),
 [docs/m3-plan.md](docs/m3-plan.md), [docs/m4-plan.md](docs/m4-plan.md),
@@ -871,7 +881,8 @@ reviews are at the ends of
 [docs/m8-plan.md](docs/m8-plan.md), [docs/m6-plan.md](docs/m6-plan.md),
 [docs/m5-plan.md](docs/m5-plan.md), [docs/m5b-plan.md](docs/m5b-plan.md),
 [docs/m7-plan.md](docs/m7-plan.md), [docs/m10b-plan.md](docs/m10b-plan.md),
-[docs/m12-plan.md](docs/m12-plan.md) and [docs/m14-plan.md](docs/m14-plan.md).
+[docs/m12-plan.md](docs/m12-plan.md), [docs/m14-plan.md](docs/m14-plan.md) and
+[docs/m15-plan.md](docs/m15-plan.md).
 What exists now:
 
 - [x] Model contract built on the residual Helmholtz energy F(T, V, n), with
@@ -1217,11 +1228,22 @@ And from M14, the application ([docs/ui.md](docs/ui.md)):
       same laptop ([docs/benchmarks.md](docs/benchmarks.md)).
 - [x] An eleventh release, v0.11.0 ([CHANGELOG.md](CHANGELOG.md)).
 
-Next is M15: a newer V, forms for specifications, studies and
-optimisations, a start page with examples, more themes, and downloads for
-Python and the command line ([docs/m15-plan.md](docs/m15-plan.md)). M11
-(CAPE-OPEN and FMI) and M13 (equation-oriented solving and dynamics) come
-after it.
+And from M15:
+
+- [x] Forms for specifications, studies and optimisations: what to vary
+      chosen from the file's own numbers, what to meet or report picked or
+      typed, with its value at the last solve.
+- [x] A start page with the recent flowsheets drawn, twenty-five worked
+      examples ([examples/](examples/README.md)), and six themes, two of them
+      high contrast.
+- [x] The command line as a download that runs from its own folder, and wheels
+      for Python with the data inside, each built and tried in CI on machines
+      without reflux, V or a C compiler ([docs/install.md](docs/install.md)).
+- [x] V at 0.5.3, no answer moved by it, and every CI job under 45 minutes.
+- [x] A twelfth release, v0.12.0 ([CHANGELOG.md](CHANGELOG.md)).
+
+M11 (CAPE-OPEN and FMI) and M13 (equation-oriented solving and dynamics) come
+next.
 
 ## Roadmap
 
@@ -1235,9 +1257,9 @@ how they get replaced, and CAPE-OPEN / FMI interop. The critical path:
 reactors ✓, **M8** specifications, studies and optimisation ✓, **M6**
 activity models and liquid–liquid equilibrium ✓, **M5a** water and steam ✓,
 **M5b** transport of mixtures ✓, **M7** columns ✓ and **M10b** flowsheets
-from Python ✓ build on M4, **M12** advanced thermodynamics ✓ on M3, and
-**M14** the application ✓ on M10b. **M11** CAPE-OPEN and FMI and **M13**
-equation-oriented solving follow.
+from Python ✓ build on M4, **M12** advanced thermodynamics ✓ on M3,
+**M14** the application ✓ on M10b, and **M15** forms, examples and downloads ✓
+on M14. **M11** CAPE-OPEN and FMI and **M13** equation-oriented solving follow.
 
 ## Development
 
@@ -1261,9 +1283,12 @@ put the new commit there so CI and your machine stay on the same V. Its
 `ui` job checks the application's frontend, and its `package` job runs
 the browser tests, builds the installers (NSIS on Windows, an AppImage and
 a `.deb` on Linux), and installs each where reflux never was, solving the
-reference flowsheet with what it installed.
+reference flowsheet with what it installed. Its `downloads` jobs do the same for
+the command line's archives and the Python wheels, Linux's built in PyPA's
+manylinux image.
 
-Releases are tags on `main`, `vX.Y.Z`, as source: build one with
+Releases are tags on `main`, `vX.Y.Z`, with their downloads on GitHub
+([docs/install.md](docs/install.md)); from the source, build one with
 `v -prod -cc gcc -o reflux .`. [CHANGELOG.md](CHANGELOG.md) has each release,
 what the version numbers promise, and how a release is made:
 `v run tools/release.vsh` refuses until everything holds, then prints the tag

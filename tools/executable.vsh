@@ -1,7 +1,8 @@
 #!/usr/bin/env -S v
 
 // executable.vsh holds a built reflux to what only a process can show: its
-// exit status, stdout apart from stderr, and no colour in a pipe or a file.
+// exit status, stdout apart from stderr, no colour in a pipe or a file, and
+// where it finds its data.
 //
 //     v run tools/executable.vsh path/to/reflux
 //
@@ -67,6 +68,7 @@ if !is_file(exe) {
 // The caller's own colour settings, which a run would inherit.
 unsetenv('NO_COLOR')
 unsetenv('CLICOLOR_FORCE')
+unsetenv('REFLUX_DATA')
 
 // 0: the version and the help, asked for either way.
 version := reflux(exe, ['--version'])
@@ -118,4 +120,33 @@ setenv('NO_COLOR', '1', true)
 still := reflux(exe, ['--help'])
 still.must(still == help, 'NO_COLOR turns it off again')
 reflux(exe, ['solv']).fails(2, 'reflux: no command solv')
-println("${exe}: its exit statuses, streams and colours are the command line's contract")
+unsetenv('NO_COLOR')
+unsetenv('CLICOLOR_FORCE')
+
+// Its data (M15's D14): $REFLUX_DATA, then the data folder beside the program,
+// then the source tree's. The data beside this copy of it has methane alone,
+// so which one a run used shows in whether it knows water.
+tree := join_path(dir(dir(real_path(@FILE))))
+source := join_path(tree, 'data')
+folder := join_path(temp_dir(), 'reflux_executable_${getpid()}')
+beside := join_path(folder, 'data')
+mkdir_all(join_path(beside, 'components'))!
+defer {
+	rmdir_all(folder) or {}
+}
+moved := join_path(folder, file_name(exe))
+cp(exe, moved)!
+chmod(moved, 0o755)!
+cp(join_path(source, 'components', '74-82-8.toml'), join_path(beside, 'components', '74-82-8.toml'))!
+water := ['solve', join_path(tree, 'examples', 'mixing-water.toml')]
+// A folder called data that isn't a data root is somebody else's.
+tree_s := reflux(moved, water)
+tree_s.answers()
+mkdir_all(join_path(beside, 'vendor', 'chemsep'))!
+own := reflux(moved, water)
+own.must(own.code == 1 && own.err.contains('no compound water'), 'it should use the data beside it')
+setenv('REFLUX_DATA', source, true)
+named := reflux(moved, water)
+named.must(named == tree_s, 'REFLUX_DATA goes before the data beside it')
+unsetenv('REFLUX_DATA')
+println("${exe}: its exit statuses, streams, colours and data are the command line's contract")

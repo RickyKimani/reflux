@@ -18,7 +18,8 @@
   const ground = 2 * cell; // the paper's grid, px, whatever the drawing's scale
   const uid = $props.id();
   // Drawn once the window has: with its drawings the start page's first paint
-  // came 50 ms later warm, 200 ms on a cold start (M15's step 9).
+  // came 50 ms later warm, 200 ms on a cold start (M15's step 9). Its paper's grid
+  // waits too: a pattern is work of its own for the graphics process (step 13).
   let begun = $state(false);
   $effect(() => whenDrawn(() => (begun = true)));
   // A file with no places of its own is laid out first, as the diagram does it.
@@ -43,12 +44,14 @@
 <span class="paper" class:why={!!why}>
   {#if why}<span>{why}</span>
   {:else}
-    <svg class="ground" aria-hidden="true">
-      <pattern id="{uid}-ground" width={ground} height={ground} patternUnits="userSpaceOnUse">
-        <path d="M0 0.5H{ground} M0.5 0V{ground}" />
-      </pattern>
-      <rect width="100%" height="100%" fill="url(#{uid}-ground)" />
-    </svg>
+    {#if begun}
+      <svg class="ground" aria-hidden="true">
+        <pattern id="{uid}-ground" width={ground} height={ground} patternUnits="userSpaceOnUse">
+          <path d="M0 0.5H{ground} M0.5 0V{ground}" />
+        </pattern>
+        <rect width="100%" height="100%" fill="url(#{uid}-ground)" />
+      </svg>
+    {/if}
     {#if drawn}
       <svg
         class="pfd drawing"

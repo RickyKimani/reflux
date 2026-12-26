@@ -180,7 +180,7 @@ From run 51547361677 (218 test files, four at a time), in seconds:
 | D13 | Themes | The five, and no more before 1.0. A theme changes colours alone, and each keeps its meaning. Exported plots are in Light unless you ask for the theme's. | Later milestones add colours (solids, power), and each has to be chosen again for every theme. A figure usually goes on white paper. |
 | D14 | Finding the data | `$REFLUX_DATA`, then `data/` beside the program, then the source tree. The Python package passes its own copy. | An unpacked folder just works, and nothing changes for developers. |
 | D15 | Linux builds | The wheel and the command line are built in `manylinux_2_28`. If V won't build there, `manylinux_2_34`. **Step 0:** it does, so the fallback isn't needed. | One build that runs on most distributions in use. |
-| D16 | Where downloads go | On the GitHub release, beside the installers. PyPI too, once the owner has an account and the name is settled. | Publishing under a name is the owner's to do. |
+| D16 | Where downloads go | On the GitHub release, beside the installers. PyPI too, once the owner has an account and the name is settled. **Settled in step 12** (the owner, 2026-12-26): `reflux-sim`, still `import reflux`, since `reflux` there is another project's. | Publishing under a name is the owner's to do. |
 | D17 | Checks | `tools/affected.vsh` inside a bundle; a full tcc check at the end of B and of E. | V touches everything, so B has to have one. |
 | D18 | Version | v0.12.0. File format 9, report format 8 and ABI 2 stay. | Nothing here changes what a file or a caller means. |
 | D19 | What the mockups added | Five things: "Use these values" on an optimum, a study's Plot button, the diagram marking what an open spec varies and reads, the present value beside each expression, and one unit for both ends of a range. **Added in step 0,** approved on 2026-12-24. | Each came from drawing the forms on a real flowsheet. |
@@ -807,20 +807,150 @@ machines are slower than the laptop, and answer in another order:
   in WSL; Vitest 1,568; the browser tests 74, every picture the same, and all 74 again with
   every answer 150 ms late; the built Windows application's own test.
 
-### 11. The command line's download
+### 11. The command line's download — done
 The data beside the program (D14), a zip for Windows and a `.tar.gz` for
 Linux, built and tried in CI.
 
-### 12. Wheels
+**Built** (2026-12-26): one folder that works where it's unpacked.
+
+- **The data** (`components/database.v`): `$REFLUX_DATA`, then the `data` folder beside the
+  program, then the source tree's. The folder has to be a data root, so one of your own called
+  `data` isn't taken for reflux's. A link to the program finds the program's data. A program
+  taken out of its folder says what it's missing, and not a path on the machine it was built on.
+- **The Windows installer's copy gains by it:** its `reflux.exe` has the data beside it, so it
+  runs from a terminal with nothing set. The `.deb`'s doesn't (`docs/deferred.md`).
+- **`tools/downloads/`:** `build.vsh` compiles the command line and the library, the two at once;
+  `pack.py` packs them with the data, the 25 examples, a `README.txt`, the licence and
+  `NOTICES.txt`, whose text covers what is built in (V, its collector, MinGW-w64's runtime).
+  It refuses a program that loads anything but Windows' own DLLs, or glibc's libraries at 2.28
+  or older. The same files make the same bytes.
+- **CI:** a `downloads` job for each OS, Linux's inside `manylinux_2_28` with a V built there,
+  and a `try-downloads` job on machines that have none of it (`try.sh`, `try.ps1`): the reference
+  flowsheet, every example, a run from another folder, and the refusal without the data.
+- **`docs/install.md`** says which download is for whom.
+
+**Tried** (2026-12-26), by the scripts CI runs:
+
+- **Linux:** in unpacked images of Debian 12 and Ubuntu 22.04 with no V, compiler or source tree, the
+  reference flowsheet and all 25 examples solve in under four seconds, and it runs by a link from another
+  folder. All 26 solve on glibc 2.28 too, with no network.
+- **Windows:** `try.ps1` passes on the laptop, under Windows' own PowerShell 5.1, but for the
+  refusal without its data, which the source tree there hides.
+- **Windows Sandbox** (2026-12-27, `tools/sandbox/downloads.ps1`): on a Windows with no network and nothing
+  of reflux's, the command line solves the reference flowsheet and all 25 examples, and refuses
+  without its data. The Sandbox's Windows starts with Smart App Control on, which with no network blocks
+  every unsigned program, Python too. So the check turns it off first, inside the Sandbox alone, as
+  the owner allowed (`allow.ps1`, which refuses to run anywhere else). `docs/install.md` tells the reader
+  what the setting does.
+- **The sizes:** 3.9 MiB for Windows and 3.3 for Linux. Neither asks for a newer processor than x86-64's
+  first.
+- **Planted mistakes, V:** 3 in where the data are looked for, all caught.
+
+### 12. Wheels — done
 Windows and Linux, the data and its licences inside, tried in CI on machines
 with nothing else (criterion 8). `docs/python.md` begins with `pip install`.
 
-### 13. End to end
+**Built** (2026-12-26): one wheel for each OS and any Python from 3.11.
+
+- **The data are the package's to find** (`reflux/data/`), since the library can't know where it
+  was loaded from. A flowsheet given no database takes the package's too, unless `REFLUX_DATA`
+  is set. A source tree's package has no such folder, and uses the tree's as before.
+- **`setup.py`** gives the wheel its name, `py3-none-win_amd64` or
+  `py3-none-manylinux_2_28_x86_64`: the library is one system's, and `ctypes` loads it from any
+  Python.
+- **`python/README.md`** is the package's page on PyPI. Its examples run with `docs/python.md`'s.
+- **`.github/workflows/pypi.yml`** uploads the wheels of a CI run that passed on a tagged commit.
+  It's started by hand and holds no token: PyPI trusts it by name, once the owner has said so there.
+- **The package is `reflux-sim`** (the owner's choice, 2026-12-26), since `reflux` on PyPI is another
+  project's. It's still `import reflux`. A test holds the wheel's name and what the docs tell people to type.
+
+**Tried** (2026-12-26), beside step 11's: in the same two Linux images, with NumPy as the only other
+package, the wheel solves the reference flowsheet on its own data, its report byte for byte the command
+line's; and on the laptop, and in Windows Sandbox, the same. Each wheel is about 4 MiB.
+
+**Found:** a planted mistake made the new test write its altered coefficient into this source tree's
+`pr.ipd`, because the test asked the package where its data were. It was put back at once, and what had been
+packed didn't have it. The test now writes only the installed copy, checked to be inside its own
+environment, and as a new file, since uv may link an installed file to its cache.
+
+**Planted mistakes, Python:** 22, in the package's choice of data, its name, its settings and the packer: 17
+caught, 4 after tests were added, 1 whose code went. Two of the four showed a gap older than this milestone: no
+test had a flowsheet use a `database` it was given.
+
+### 13. End to end — done
 Screens, contrast, keyboard and parity for everything new, and the application's
 speed against M14's targets.
 
-### 14. Release, docs and the review
+**Looked over** (2026-12-26), each new part against what holds it. Steps 5 to 10 had
+already given each its own tests, so this step was to find what they'd missed:
+
+| Part | Screens, light and dark | By keyboard alone |
+|---|---|---|
+| A specification's form | the form, "Vary this…", choosing, out of reach | made from nothing |
+| A study's and an optimisation's setup | both, choosing an input and a variable | every control, each ringed |
+| The start page and the examples | first run, recent files, one gone, all examples | every control, each ringed |
+| The themes | the main window and the diagram in each new one | from Settings, as every field there |
+
+- **Contrast** is measured from the list of themes, for all of them (step 10).
+- **Parity:** the browser tests end by checking that every action in `ui/parity.json` was
+  taken from the window's own controls and sent as the table says.
+- **Missing: the built application.** Only its title bar was tested of what M15 added. Its own
+  test now opens the start page, sees all twenty-five examples drawn, opens one and has it
+  solved, and runs a study from its document, all under the application's security policy,
+  which the browser tests don't have.
+- **The service is built as the command line's download is** (`ui/tools/sidecar.mjs`): without
+  multiply-adds fused, so that the two agree to the last digit whichever gcc builds them.
+
+**Run** (2026-12-26), on the 0.12.0 service and the release build:
+
+- **Browser tests:** 74, all passing, the parity table and every picture among them. Two of
+  them failed at first, one because the service was still 0.11.0's, and one timing out while gcc
+  built beside it; both pass on the right service, run alone.
+- **The built application's test:** 4 of 4.
+- **Vitest:** 1,568; svelte-check, ESLint and Prettier clean.
+
+**The start had slowed, and why.** `speed.test.ts` missed its two seconds, at 2.06 and 2.35 s, where the
+two builds taking turns gave this one 1.92 s and M14's 1.81 (medians of 12). Traces of cold
+starts showed the page's own work to be the same. What differed:
+
+- **The graphics process,** 70 ms more in the first frame against 18: likely the blank cells' grids, SVG
+  patterns. They now wait for the first paint, as the drawings on them already did.
+- **Eight of Tauri's modules, asked for one after another,** about 40 ms before anything is drawn. They're
+  now asked for together (`shell.ts`).
+
+**Timed again** (2026-12-27), on the laptop with nothing else running:
+
+- **In turns with M14's build,** medians: 2.53 s before the two changes, 2.14 after them and 1.99 for M14's
+  (8 starts each), then 1.94 and M14's 1.93 (12 each). The first paint comes 562 ms into the page,
+  M14's 536.
+- **By `speed.test.ts`,** four runs, each after a minute's rest: 2.03, 1.83, 1.85 and 1.90 s, and 1.90 over
+  the twelve starts. Three more, straight after dozens of starts, gave 2.34, 2.44 and 2.38. So the two
+  seconds hold on a rested laptop, and narrowly. M14's record is 1.78.
+
+**The other targets are met,** on the final build's two full runs:
+
+| | Target | Measured | M14's record |
+|---|---|---|---|
+| Open a flowsheet, to its diagram | 300 ms | 163 and 204 ms | 276 ms |
+| First solve | | 139 and 131 ms | 146 ms |
+| The stream table after a solve | 100 ms | 52 ms at most | 38 ms at most |
+| A keystroke at 1,050 units | 150 ms | 121 and 105 ms | 135 ms |
+| Frames a second: pan, zoom, move | 60, held at 55 | 60 | 56 |
+
+### 14. Release, docs and the review — done
 0.12.0, the CHANGELOG, README, roadmap and exit review.
+
+- **0.12.0** in `v.mod`, the Python package and the application, and the CHANGELOG's entry, which
+  covers all that has changed since 0.11.0, the pull requests between among it. It's dated at the release.
+- **The nineteen golden reports** were written again: only the version moved in each.
+- **`.github/workflows/pypi.yml`,** and "Making a release" in the CHANGELOG with the two steps
+  after the tag.
+- **README, roadmap, `docs/install.md`, `docs/python.md`** and what's left over in `docs/deferred.md`.
+
+**The full check** (2026-12-27, D17) passed with tcc: 222 test files, format, vet, the build, the smoke
+runs and the command line's contract, in 92 minutes with other work beside it. The Python tests passed too:
+271 in full, and those that install the package again under its new name. `tools/release.vsh` refuses for
+three reasons only: the tree isn't committed, the branch isn't `main`, and the CHANGELOG's entry has no date.
 
 ## Not in M15
 
@@ -831,8 +961,7 @@ speed against M14's targets.
 - **Themes you write yourself.**
 - **Forms for `[estimate]`, `[solver]` and fits.**
 - **The vulpi probe.** It needs V 0.5.3 or later, so step 2 makes it possible.
-- **The application's Linux packages on older distributions:** to be added to
-  `docs/deferred.md`.
+- **The application's Linux packages on older distributions:** in `docs/deferred.md`.
 - **The Typst documents** that go with the examples.
 
 ## What the owner can give
@@ -840,8 +969,8 @@ speed against M14's targets.
 - **A word with ChemSep's authors.** `NOTICE.md` says the parameter files name
   no licence, and that reflux assumes they share the compound data's. 0.11's
   installers already carry them, and wheels would spread them further.
-- A PyPI account, and the package's name there. Whether `reflux` is free hasn't
-  been checked.
+- PyPI's word to trust `pypi.yml`, for `reflux-sim` (the account is made and the name
+  chosen, 2026-12-26).
 - What the first users of 0.11 get stuck on.
 
 ## Risks
@@ -855,3 +984,38 @@ speed against M14's targets.
   byte, and only glibc 2.28 didn't. `docs/python.md` should say so.
 - **The forms grow.** They cover what the file format has today and add nothing
   to it.
+
+## Exit review
+
+Each criterion against what was built and measured. Amended on the way, each
+approved: criterion 1 (step 0), D6 (step 3), D7 (step 0), and criterion 7 with D12 (step 8).
+
+1. **V is upgraded and no answer moved: met** (step 2). All nineteen golden reports are the
+   same bytes from both Vs, on both OSes and with both compilers. So are the two sweeps' documents.
+   The 260 Python tests of the time passed, and no timing is more than 10% slower. Four
+   workarounds went, and each one kept says why.
+2. **CI is quicker with nothing dropped: met** (steps 1 to 3). Every job finished within 45
+   minutes on four runs in a row, the longest 43.5, and the limit is back at 60. The Ubuntu tcc job took 46 to 57
+   minutes before, and takes 22 to 27.
+3. **Specs, studies and optimisations need no text: met** (steps 4 to 7). Each is added, changed, run,
+   renamed and removed in the window, each change one `reflux/edit` and one undo, with its row in the
+   parity table. Every key the readers know is in a form (`plan_keys.json`).
+4. **A form explains itself: met** (steps 5 to 7, and CI's finds after them). A refusal is
+   at its field in reflux's words, by the key a refused edit now carries, and a form still
+   missing something isn't in the file.
+5. **The start page is the approved one: met, its two seconds narrowly** (steps 9 and 13). Every part of it
+   is as the mockup was, with a test for each. The window opens in 1.90 s, the median of twelve starts on a
+   rested laptop; straight after heavy work it took 2.4.
+6. **Seven themes to choose from: met** (step 10). The contrast test reads the list, the phases
+   are 8 apart in each, and the main window and the diagram have a screen in each.
+7. **The examples ship: met** (step 8), twenty-five of them. Each is loaded, solved with no
+   warning and drawn by a test, and opens as a copy.
+8. **`pip install` works with no compiler: met** (step 12). The wheel solves the reference flowsheet in
+   Windows Sandbox and in Debian 12 and Ubuntu 22.04 images, with none of the tools. The command
+   `pip install reflux-sim` waits for the upload to PyPI; the file installs by its path.
+9. **The command line works from its folder: met** (step 11), in the same three. In the Sandbox, both needed
+   Smart App Control off, which someone who has it on can't do so lightly: `docs/deferred.md` has signing.
+10. **It looks and works like the rest: met** (steps 5 to 10 and 13). Mockups approved first,
+    screens in light and dark, contrast measured, and every new control reached by keyboard.
+11. **Released as v0.12.0: the release is the owner's.** All it needs is here but the date, the tag,
+    the GitHub release and PyPI.

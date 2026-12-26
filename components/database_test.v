@@ -227,6 +227,25 @@ fn test_a_copy_of_the_data_is_used_whole() {
 	assert moved.count() == 2
 }
 
+fn test_the_data_beside_a_program() {
+	// D14 (M15): the data folder in the program's own is used, and one that
+	// isn't a data root is left alone. tools/executable.vsh runs a program that
+	// has one, and holds the order: $REFLUX_DATA, beside it, the source tree's.
+	dir := user_dir('beside', map[string]string{})
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	program := os.join_path(dir, 'reflux.exe')
+	root := os.join_path(dir, 'data')
+	for part in ['', 'components', os.join_path('vendor', 'chemsep')] {
+		assert data_beside(program) == none, part
+		os.mkdir_all(os.join_path(root, part))!
+	}
+	assert data_beside(program)? == root
+	os.rmdir(os.join_path(root, 'components'))!
+	assert data_beside(program) == none
+}
+
 fn test_n_butane_as_thermo_sees_it() {
 	r := builtin.find('n-butane')!
 	c := r.component()!

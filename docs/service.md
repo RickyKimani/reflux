@@ -88,7 +88,7 @@ dropped).
   and the session isn't begun.
 - **Result:** `{"capabilities": {...}, "reflux": {"units": {...},
   "unitChoices": {...}}, "serverInfo": {"name": "reflux", "version":
-  "0.11.0"}}`, the capabilities being the position encoding chosen,
+  "0.12.0"}}`, the capabilities being the position encoding chosen,
   `textDocumentSync` (open and close, changes by range: 2), semantic tokens
   in full with their legend, hover, completion (triggered by `"`, space,
   `.` and `[`), definition, references and document symbols; `reflux.units`

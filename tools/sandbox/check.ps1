@@ -21,7 +21,7 @@ if (Get-Process vmmemWindowsSandbox -ErrorAction SilentlyContinue) { throw 'a Sa
 if (-not $Out) { $Out = Join-Path ([IO.Path]::GetTempPath()) "reflux-sandbox-$(Get-Date -Format yyyyMMdd-HHmmss)" }
 New-Item -ItemType Directory -Force (Join-Path $Out 'installer') | Out-Null
 Copy-Item $Installer (Join-Path $Out 'installer')
-Copy-Item (Join-Path $PSScriptRoot 'run.ps1') $Out
+Copy-Item (Join-Path $PSScriptRoot 'run.ps1'), (Join-Path $PSScriptRoot 'allow.ps1') $Out
 Copy-Item (Join-Path $repo 'testdata\flowsheets\reference.toml') $Out
 
 # The host's WebView2 runtime, lent read-only: the Sandbox has none it can

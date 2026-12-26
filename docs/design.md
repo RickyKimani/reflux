@@ -3797,13 +3797,24 @@ Mathias–Copeman constants (`mc-PR.lib`). `components.open(root, extra)` opens
 one, with directories of the caller's own compounds after its own, and the
 `Database` it returns keeps its root's `vendor/chemsep/`, so a fluid's kᵢⱼ and
 α come from the same copy of the data as its compounds (M10a's D9). The
-default root, `components.data_root()`, is `$REFLUX_DATA` if that's set, and
-otherwise the source tree's `data/`, whose path V fills in when it compiles
-(`@VMODROOT`). So a library or a binary built from the source tree finds the
-data wherever it's moved to, as long as the tree stays, and a copy of the
-data can go anywhere with `REFLUX_DATA` pointing at it. Before M10a,
-`REFLUX_DATA` named the compounds' directory alone, and the kᵢⱼ always came
-from the source tree.
+default root, `components.data_root()`, is the first there is of three (M15's
+D14):
+
+1. `$REFLUX_DATA`, if that's set.
+2. The `data` folder beside the program, if it's a data root. A downloaded
+   reflux has one, so it works from wherever it's unpacked, and so does a
+   symbolic link to it.
+3. The source tree's `data/`, whose path V fills in when it compiles
+   (`@VMODROOT`). So a library or a binary built from the source tree finds the
+   data wherever it's moved to, as long as the tree stays.
+
+The Python package looks inside itself in place of the second: a wheel has a data
+root in `reflux/data/`, and the package opens it and passes the library its
+handle.
+
+A copy of the data can go anywhere with `REFLUX_DATA` pointing at it. Before
+M10a, that named the compounds' directory alone, and the kᵢⱼ always came from
+the source tree.
 
 ## Columns
 

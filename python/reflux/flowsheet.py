@@ -27,6 +27,7 @@ import weakref
 import numpy as np
 
 from . import _native, units as _units
+from .database import handle_of
 from .results import FitResult, Input, OptimizeResult, Solution, Streams, StudyResult
 
 __all__ = ["FORMAT", "Flowsheet", "LoadError", "SolveError", "fit", "read", "read_text"]
@@ -53,10 +54,6 @@ def _code_error(code, reason, report, cls=_native.FlowsheetError):
         return cls(code, reason, json.loads(report) if report else None)
     return _native._ERRORS.get(code, _native.RefluxError)(code, reason or
                                                           f"reflux failed with code {code}")
-
-
-def _database_handle(database):
-    return 0 if database is None else database.handle
 
 
 def read(path, *, database=None, units=None):
@@ -95,7 +92,7 @@ def fit(path, name=None, *, database=None):
 
 def _fit(text, dir, file, name, database):
     code, out, reason = _native.text_or_failure(
-        _native.lib.reflux_fit, _database_handle(database), _native.text_in(text, "text"),
+        _native.lib.reflux_fit, handle_of(database), _native.text_in(text, "text"),
         _native.text_in(dir or "", "dir"), _native.text_in(file or "", "file"),
         _native.text_in(name or "", "name"))
     if code != _native.OK:
@@ -389,7 +386,7 @@ class Flowsheet:
         fn, names, contexts, n, ids = _units.register(self.units)
         code, report, reason = _native.text_or_failure(
             lambda *rest: _native.lib.reflux_flowsheet_load(
-                _database_handle(self.database), _native.text_in(text, "text"),
+                handle_of(self.database), _native.text_in(text, "text"),
                 _native.text_in(self.dir, "dir"), _native.text_in(self.file, "file"),
                 fn, names, contexts, n, ctypes.byref(handle), *rest))
         if code != _native.OK:

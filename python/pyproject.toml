@@ -1,9 +1,14 @@
 # The reflux Python package (M10a): thermodynamics and flashes on NumPy arrays,
-# through reflux's C API (capi/reflux.h). Build its library first, with
-# `v run tools/python.vsh build`, which puts it in reflux/_lib/, then install
-# the package: `pip install -e python`, or `uv pip install -e python`. The
+# through reflux's C API (capi/reflux.h). From the source tree, build its library
+# first, with `v run tools/python.vsh build`, which puts it in reflux/_lib/, then
+# install the package: `pip install -e python`, or `uv pip install -e python`. The
 # library finds its data in the source tree it was built from, wherever the
 # package goes, unless REFLUX_DATA names another data root.
+#
+# The wheels people install are tools/downloads/pack.py's (M15), which builds
+# them from a copy of this folder with the data in reflux/data/. There's no
+# source distribution: building the library needs the whole repository, V and
+# gcc.
 [build-system]
 # 77 reads `license` as an SPDX expression.
 requires = ["setuptools>=77"]
@@ -13,16 +18,37 @@ build-backend = "setuptools.build_meta"
 packages = ["reflux"]
 
 [tool.setuptools.package-data]
-reflux = ["_lib/*.dll", "_lib/*.so"]
+reflux = ["_lib/*.dll", "_lib/*.so", "data/**/*"]
 
 [project]
-name = "reflux"
+# What it's called on PyPI, where `reflux` is another project's. It's still
+# `import reflux`.
+name = "reflux-sim"
 # v.mod's, which python/tests/test_library.py checks.
-version = "0.11.0"
+version = "0.12.0"
 description = "A steady-state chemical process simulator: thermodynamics and flashes from Python, on NumPy arrays"
-license = "MIT"
+readme = "README.md"
+# reflux's own is MIT. A wheel also holds ChemSep's compound data and what reflux
+# makes of them (Artistic-2.0) and FeOS's parameters (Apache-2.0), each with its
+# licence beside it in reflux/data/; NOTICES.txt has the licences of what is
+# built into the library.
+license = "MIT AND Artistic-2.0 AND Apache-2.0"
 requires-python = ">=3.11"
 dependencies = ["numpy>=2,<3"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Education",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Chemistry",
+]
+
+[project.urls]
+Documentation = "https://github.com/RickyKimani/reflux/blob/main/docs/python.md"
+Source = "https://github.com/RickyKimani/reflux"
+Changelog = "https://github.com/RickyKimani/reflux/blob/main/CHANGELOG.md"
 
 [tool.pytest.ini_options]
 # Import the package from this directory, built library and all, without

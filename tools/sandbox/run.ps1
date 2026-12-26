@@ -15,6 +15,7 @@ function WebView2 {
   if ($v) { $v } else { 'none' }
 }
 Set-Content -Path $log -Value "started $(Get-Date -Format o)"
+Say (& (Join-Path $share 'allow.ps1'))
 
 $setup = Get-ChildItem (Join-Path $share 'installer\*-setup.exe') | Select-Object -First 1
 Say "installer: $($setup.Name), $($setup.Length) bytes"

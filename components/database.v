@@ -3,14 +3,15 @@ module components
 import os
 import strings
 
-// default_root is the data reflux comes with: this repository's data/.
-// @VMODROOT is the directory holding v.mod, filled in when reflux is
-// compiled, so this works for anything built from the repository, the C
-// API's library among them. A data root holds:
+// default_root is the data of the source tree reflux was built from, its
+// data/. @VMODROOT is the directory holding v.mod, filled in when reflux is
+// compiled, so this works for anything built from the repository and run on
+// the same machine, the C API's library among them. A data root holds:
 // - components/, the compounds: ChemSep converted, one file each;
 // - vendor/chemsep/, ChemSep's kᵢⱼ banks (pr.ipd, srk.ipd) and
-//   Mathias–Copeman constants (mc-PR.lib).
-// Set REFLUX_DATA to a root elsewhere, a copy of this one for instance.
+//   Mathias–Copeman constants (mc-PR.lib);
+// - parameters/, the equations of state's (M12).
+// data_root says which root is used: a downloaded reflux has its own.
 pub const default_root = os.join_path(@VMODROOT, 'data')
 
 // default_dir is the default root's compounds.
@@ -35,10 +36,27 @@ struct Entry {
 	path string // the component file
 }
 
-// data_root is where a database opens unless told otherwise: $REFLUX_DATA if
-// that's set, and default_root if not.
+// data_root is where a database opens unless told otherwise (M15's D14):
+// $REFLUX_DATA if that's set; else the data folder beside the program, which a
+// downloaded reflux has; else default_root, the source tree's.
 pub fn data_root() string {
-	return os.getenv_opt('REFLUX_DATA') or { default_root }
+	return os.getenv_opt('REFLUX_DATA') or {
+		// os.executable follows a symbolic link, so a link to a downloaded
+		// reflux from a folder on the PATH finds the download's data.
+		data_beside(os.executable()) or { default_root }
+	}
+}
+
+// data_beside is the data root beside a program: the `data` folder in the
+// program's own. None unless it is one, so that a `data` folder of the user's,
+// beside a program put among their files, isn't taken for reflux's.
+fn data_beside(program string) ?string {
+	root := os.join_path(os.dir(program), 'data')
+	if os.is_dir(os.join_path(root, 'components'))
+		&& os.is_dir(os.join_path(root, 'vendor', 'chemsep')) {
+		return root
+	}
+	return none
 }
 
 // load_default opens data_root().
@@ -54,6 +72,11 @@ pub fn open(root string, extra []string) !Database {
 	comps := os.join_path(root, 'components')
 	vendor := os.join_path(root, 'vendor', 'chemsep')
 	if !os.is_dir(comps) {
+		if root == default_root {
+			// Only a reflux with no data beside it looks here, and the folder it
+			// was built in is on somebody else's machine.
+			return error("reflux's data isn't beside it: there's no data folder in ${os.dir(os.executable())}, nor in the source tree it was built from (${root}). Put back the folder it came with, or set REFLUX_DATA to a data root")
+		}
 		hint := if os.exists(os.join_path(root, 'index.toml')) {
 			'; it looks like a components directory itself, so its parent is the root'
 		} else {

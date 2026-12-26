@@ -24,7 +24,7 @@ Keep this section current: update it whenever a step is committed.
   and merged into `main` (PRs #1 to #8, #10, #11 with #12 for M5b, #14
   for M7, #15 for M10b, #16 for M12 and #17 for M14), with one fix after M6
   (PR #9, below) and CI's 60-minute limit for every job (PR #13), raised to
-  90 after M12 and back to 60 in M15's step 3 (below). M15 is under way; M11
+  90 after M12 and back to 60 in M15's step 3 (below). M15 is built, not released; M11
   and M13 come after it.
 - **M15 is planned and approved** (2026-12-24): `docs/m15-plan.md`, on branch
   `m15` (from `main` at `8d6f71d`), ending in v0.12.0. V upgraded, CI's slow
@@ -120,6 +120,30 @@ Keep this section current: update it whenever a step is committed.
       service down (`late`, `slowSolves`), as CI's machines do. The whole suite run so found
       two more: a setup's lines asking of their expressions thousands of times
       (`Plans.once`), and Enter in a new feed's form lost before the compounds were known.
+  - **Bundle E (steps 11 to 14: the downloads, the wheels, the checks, 0.12.0) is done**
+    (2026-12-26), its write-ups and the exit review in the plan.
+    - The data: `$REFLUX_DATA`, then `data` beside the program, then the source tree's
+      (`components.data_root`); a wheel's are in `reflux/data/`, the Python package's to find.
+    - `tools/downloads/`: `build.vsh` (gcc `-prod`, never fused; ten minutes), `pack.py` (the
+      zip or `.tar.gz`, and the wheel), `try.sh` and `try.ps1` (on a machine with nothing else).
+      CI's `downloads` and `try-downloads` jobs run them. `docs/install.md` is for the reader.
+    - `.github/workflows/pypi.yml` uploads a tagged commit's wheels, started by hand, with no
+      token: the owner sets up Trusted Publishing on PyPI first. The package is
+      `reflux-sim` there (the owner's choice, 2026-12-26: `reflux` is taken), and still
+      `import reflux`.
+    - Windows Sandbox now starts with Smart App Control on, which offline blocks every unsigned
+      program, reflux and Python too. `tools/sandbox/allow.ps1` turns it off inside the Sandbox
+      alone (the owner's word, 2026-12-26); then the installer, the command line and the wheel all pass
+      there. This app keeps its own copy of `AppData\Roaming`, which the Sandbox can't see: give
+      `downloads.ps1` Python's real folder, under `AppData\Local\Packages\Claude_…\LocalCache\Roaming`.
+    - The first paint is all the start waits for: what the start page draws besides words waits for
+      it (`whenDrawn`), and Tauri's modules are asked for at once. A cold start is told apart from
+      a warm one only by a trace from the browser's own start (`--trace-startup`).
+    - Checked: the full tcc check (222 test files, 92 minutes), Python 271, Vitest 1,568, the browser
+      tests 74, the built application's 4. The window opens in 1.90 s on a rested laptop, 2.4
+      straight after heavy work, against 2 (M14's build, in turns: the same). Planted mistakes 25: 20
+      caught, 4 after tests were added, 1 whose code went.
+    - Left: the pull request, the merge, the release and the first upload to PyPI, all the owner's.
 - **Bugs from the worked examples** (2026-12-25, the owner's "fix/triage
   bugs"; branch `bug-fixes`, merged in PR #19, `2dc9865`): eleven of
   `docs/deferred.md`'s, found writing sixteen lessons in `reflux-extras`.

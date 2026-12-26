@@ -89,6 +89,25 @@ def test_a_flowsheet_that_doesnt_load_is_a_load_error():
         reflux.read(FLOWSHEETS / "nowhere.toml")
 
 
+def test_a_flowsheet_uses_the_database_its_given(tmp_path):
+    # Methane with another Tc replaces the root's, and the let-down gas is then
+    # at another temperature.
+    methane = (ROOT / "data" / "components" / "74-82-8.toml").read_text("utf-8")
+    assert methane.count("tc = 190.56\n") == 1
+    (tmp_path / "74-82-8.toml").write_text(methane.replace("tc = 190.56\n", "tc = 200.0\n"), "utf-8")
+
+    def let_down(database):
+        fs = reflux.Flowsheet(["methane", "n-butane"], "PR", database=database)
+        fs.feed("feed", T="300 K", P="20 bar", flow="1 mol/s",
+                mole_fractions={"methane": 0.9, "n-butane": 0.1})
+        fs.add("valve", "valve", {"in": "feed", "outlet_P": "2 bar", "out": "gas"})
+        return fs.solve().streams["gas"].T
+
+    with reflux.Database(extra=[tmp_path]) as mine, reflux.Database() as its_own:
+        assert let_down(None) == let_down(its_own)
+        assert abs(let_down(mine) - let_down(None)) > 0.1
+
+
 def test_a_solve_that_fails_is_a_solve_error_with_its_report():
     fs = reflux.read_text(REFERENCE.replace('method = "wegstein"', 'method = "direct"\nmax_iterations = 3'),
                           dir=FLOWSHEETS)

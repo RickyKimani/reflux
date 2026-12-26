@@ -69,14 +69,27 @@ export async function shell(): Promise<Shell> {
 }
 
 async function tauriShell(): Promise<Shell> {
-  const { Command } = await import('@tauri-apps/plugin-shell');
-  const dialog = await import('@tauri-apps/plugin-dialog');
-  const fs = await import('@tauri-apps/plugin-fs');
-  const { getCurrentWindow } = await import('@tauri-apps/api/window');
-  const { getCurrentWebview } = await import('@tauri-apps/api/webview');
-  const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow');
-  const { resolveResource } = await import('@tauri-apps/api/path');
-  const { invoke } = await import('@tauri-apps/api/core');
+  // Asked for together: nothing is drawn until they've come, and one after
+  // another they took 40 ms of the start (M15's step 13).
+  const [
+    { Command },
+    dialog,
+    fs,
+    { getCurrentWindow },
+    { getCurrentWebview },
+    { WebviewWindow },
+    { resolveResource },
+    { invoke },
+  ] = await Promise.all([
+    import('@tauri-apps/plugin-shell'),
+    import('@tauri-apps/plugin-dialog'),
+    import('@tauri-apps/plugin-fs'),
+    import('@tauri-apps/api/window'),
+    import('@tauri-apps/api/webview'),
+    import('@tauri-apps/api/webviewWindow'),
+    import('@tauri-apps/api/path'),
+    import('@tauri-apps/api/core'),
+  ]);
   const win = getCurrentWindow();
   const filters = [{ name: 'reflux flowsheet', extensions: ['toml'] }];
   const files: Files = {

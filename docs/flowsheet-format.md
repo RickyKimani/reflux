@@ -100,7 +100,7 @@ to migrate.
 | Key | |
 |---|---|
 | `names` | Required. A list of compounds, by name, alias or CAS number. |
-| `data` | A list of directories of your own component files, which are read after the data root's compounds and override them. A relative path is from the flowsheet file. The data root is `$REFLUX_DATA`, or the source tree's `data/` ([data-format.md](data-format.md#your-own-components)). |
+| `data` | A list of directories of your own component files, which are read after the data root's compounds and override them. A relative path is from the flowsheet file. The data root is `$REFLUX_DATA`, or the `data` folder reflux came with ([data-format.md](data-format.md#your-own-components)). |
 
 [data-format.md](data-format.md) describes a component file.
 

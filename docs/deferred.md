@@ -81,7 +81,6 @@ Items marked "the owner's" wait for his decision.
   application gives one: its regression fits nothing from a script (M8).
 - **From "Not in M12":** polar PC-SAFT, electrolytes, three-phase
   envelopes, fitting the new models' parameters through `fit`.
-- **Wheels** for the Python package (I2, M10a).
 - **The committed figure** of M10a's exit script, drawn by hand.
 - **From "Not in M14":** vulpi, macOS, code
   signing (the owner's), an updater.
@@ -192,6 +191,21 @@ Items marked "the owner's" wait for his decision.
   C7): shell completion, Markdown or man pages made from the command tree,
   defaults from the environment, flags every command takes, and progress
   indicators. None is needed by what the commands do now.
+- **The application's Linux packages on older distributions** (M15's plan): the `.deb`
+  needs glibc 2.38 and the AppImage 2.43, where the command line and the wheel,
+  built in `manylinux_2_28`, need 2.17. Its service could be built there too;
+  the window's own part, over WebKitGTK, is untried.
+- **The `.deb`'s `reflux` has no data of its own to find** (M15 step 11): it's in
+  `/usr/bin` and its data in `/usr/lib/reflux`, so it runs in a terminal only
+  with `REFLUX_DATA` set. Windows' installed copy needs nothing.
+- **Smart App Control blocks what isn't signed** (M15 step 11): in Windows Sandbox, a
+  fresh Windows with it on and no network, neither the command line nor Python itself
+  would run, and both did once it was off. Whoever has it on may not be able to run reflux at all, which signing
+  the releases would settle (the owner's, as above).
+- **The installers carry the data's licences and no others** (M15 step 11): not
+  reflux's own, nor those of what the window is built from (V and its
+  collector, Tauri, Svelte, Monaco, elkjs and the rest). The command line's
+  downloads and the wheels have theirs (`tools/downloads/NOTICES.txt`).
 
 ## Data
 

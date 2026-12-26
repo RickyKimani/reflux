@@ -26,6 +26,11 @@ A `.vsh` file is a V script. Top-level statements run in order, and the
 need no prefix. It's how reflux avoids a Makefile that wouldn't work in
 nushell or PowerShell. See [tools/check.vsh](../tools/check.vsh).
 
+A script has `os`'s functions without a prefix (`exists`, `new_process`), but not
+its types: `struct Job { p &Process }` is "unknown type `Process`". Write `import os`
+and `&os.Process`, which works beside the bare functions, or leave the type to be
+inferred (`mut jobs := [new_process('v')]`).
+
 A `.vsh` file always runs when V compiles it: `v -o sweep.exe
 tools/flash_sweep.vsh` builds `sweep.exe`, runs it once with no arguments,
 and keeps it, so `sweep.exe 1000` works afterwards. `go build` never runs
