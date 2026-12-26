@@ -47,6 +47,8 @@ function colours(): Record<CodeToken, string> {
 export function createHost(app: HostApp): EditorHost {
   const models = new Map<string, monaco.editor.ITextModel>();
   const uriOf = new WeakMap<monaco.editor.ITextModel, string>();
+  /** How many models there have been: each one's address has its number, so none is had twice. */
+  let made = 0;
   const tokensChanged = new monaco.Emitter<void>();
 
   monaco.languages.register({ id: languageId, extensions: ['.toml'], aliases: ['reflux flowsheet'] });
@@ -199,22 +201,24 @@ export function createHost(app: HostApp): EditorHost {
     opened(uri, text, before = []) {
       if (model(uri)) return;
       // Monaco's URI rewrites a file URI (its drive letter, its colon), so
-      // the model's is its own, and the map knows ours. It ends in the file's
-      // name: Monaco heads the problem F8 opens with it.
+      // the model's is its own, and the map knows ours. It keeps it when it's
+      // saved under another name. It ends in the file's name: Monaco heads the
+      // problem F8 opens with it.
       const m = monaco.editor.createModel(
         before[0] ?? text,
         languageId,
-        monaco.Uri.from({ scheme: 'reflux', path: `/${models.size}/${encodeURIComponent(uri)}/${nameOf(uri)}` }),
+        monaco.Uri.from({ scheme: 'reflux', path: `/${made++}/${encodeURIComponent(uri)}/${nameOf(uri)}` }),
       );
       m.updateOptions({ tabSize: 4, insertSpaces: true, trimAutoWhitespace: true });
       models.set(uri, m);
       uriOf.set(m, uri);
       // The service has heard of these already.
       for (const t of [...before.slice(1), text]) step(m, t);
-      // Typing, undo and the basis editors' edits alike: the service hears.
+      // Typing, undo and the basis editors' edits alike: the service hears. By
+      // the name it has now: it may have been saved under another since.
       m.onDidChangeContent((e) =>
         app.edited(
-          uri,
+          uriOf.get(m) ?? uri,
           m.getValue(),
           e.changes.map((c) => ({
             range: {
@@ -324,7 +328,7 @@ export function createHost(app: HostApp): EditorHost {
         },
       };
     },
-    mount(el, uri, events) {
+    mount(el, uri, moved) {
       const m = model(uri);
       if (!m) throw new Error(`${uri} has no model`);
       const ed = monaco.editor.create(el, {
@@ -355,7 +359,6 @@ export function createHost(app: HostApp): EditorHost {
         contextmenu: true,
         unicodeHighlight: { ambiguousCharacters: false },
         bracketPairColorization: { enabled: false },
-        ariaLabel: events.label,
       });
       // The tree follows the user's caret, not a place shown from the tree
       // (a group's row would give way to its first child's).
@@ -363,7 +366,7 @@ export function createHost(app: HostApp): EditorHost {
       ed.onDidChangeCursorPosition((e) => {
         // An edit made elsewhere (the diagram, a form) carries the caret along
         // with the text: nobody moved it, and it chooses nothing.
-        if (!revealing && (ed.hasWidgetFocus() || e.source === 'mouse')) events.moved(e.position.lineNumber - 1);
+        if (!revealing && (ed.hasWidgetFocus() || e.source === 'mouse')) moved(e.position.lineNumber - 1);
       });
       const view: EditorView = {
         reveal(p: Position) {
@@ -378,6 +381,7 @@ export function createHost(app: HostApp): EditorHost {
           ed.focus();
         },
         focus: () => ed.focus(),
+        label: (text) => ed.updateOptions({ ariaLabel: text }),
         position: () => {
           const p = ed.getPosition();
           return p ? fromMonacoPosition(p) : null;

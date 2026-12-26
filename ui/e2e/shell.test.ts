@@ -24,7 +24,7 @@ interface Probe {
   solve(): Promise<void>;
   settings: { autoSolve: boolean };
   run: { passes: number } | null;
-  service: { kill(): Promise<void> };
+  service: { kill(): Promise<void>; restart(): Promise<void> };
   setZoom(zoom: number): void;
 }
 let d: Driver;
@@ -103,12 +103,19 @@ it(
       await until('the service again', async () => (await probe((a) => a.serviceState)) === 'ready');
       failure = await probe(async (a) => {
         const tick = () => new Promise((r) => setTimeout(r, 0));
-        void a.solve();
-        while (a.run && a.run.passes < 1) await tick();
-        if (!a.run) return '';
+        // Its run isn't there at once: what's being typed is written first.
+        let ended = false;
+        void a.solve().finally(() => (ended = true));
+        while (!ended && (a.run?.passes ?? 0) < 1) await tick();
+        if (ended) return '';
         await a.service.kill();
-        while (a.run) await tick();
-        return a.solved?.status === 'solved' ? '' : (a.solved?.message ?? 'no solve');
+        while (!ended) await tick();
+        if (a.solved?.status !== 'solved') return a.solved?.message ?? 'no solve';
+        // The solve ended first. Started again as Run › Restart the service does,
+        // which forgets the crash: one that stops four times in 30 s isn't
+        // started again, and these are the test's own doing.
+        void a.service.restart();
+        return '';
       });
     }
     assert.match(failure, /^The service stopped/);
