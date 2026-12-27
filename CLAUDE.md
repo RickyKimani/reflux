@@ -143,7 +143,17 @@ Keep this section current: update it whenever a step is committed.
       tests 74, the built application's 4. The window opens in 1.90 s on a rested laptop, 2.4
       straight after heavy work, against 2 (M14's build, in turns: the same). Planted mistakes 25: 20
       caught, 4 after tests were added, 1 whose code went.
-    - Left: the pull request, the merge, the release and the first upload to PyPI, all the owner's.
+    - Committed and pushed at `4edb5da` (2026-12-27). CI's run on it passed (52019803073), all twelve
+      jobs, the longest 34 minutes: the `downloads` jobs' first, both downloads tried on
+      machines that have nothing else.
+  - **`main` at `10d686d` is merged into `m15`** (2026-12-27; PR #21, the edits lost after a first
+    save in v0.11.0, which m15 had fixed its own way too, and two more faults of Save as): one conflict,
+    `App.moveRuns`, m15's side kept. Only the UI changed, so its tests ran and not the tcc check:
+    Vitest 1,568, browser tests 78, the built application's 4. Four browser tests raced the clock and
+    two failed on a busy laptop: Auto-solve sets no timer for a file whose last solve took over a
+    second (a test sets `lastSolve`'s `ms` first), and `holding()` keeps the service's answers back
+    till a test lets them go, where `late(ms)` guessed.
+    Left: steps 4 to 14's pull request, then the release and the first upload to PyPI, the owner's.
 - **Bugs from the worked examples** (2026-12-25, the owner's "fix/triage
   bugs"; branch `bug-fixes`, merged in PR #19, `2dc9865`): eleven of
   `docs/deferred.md`'s, found writing sixteen lessons in `reflux-extras`.

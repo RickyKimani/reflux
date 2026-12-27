@@ -129,6 +129,9 @@ the C API's are as they were, and no golden report's numbers moved.
 - **In the application, work was lost after a new flowsheet's first save,** or a
   Save as: nothing written in its text after that was heard, solved or saved, and
   its results went. It keeps its results, its undo steps and its place.
+- **Two more faults of Save as.** A file saved under another name might not open
+  again after a tab was closed. And saving over a file open in another tab left
+  the two taking each other's changes: it's refused, and Messages says why.
 - **In the application, what was typed last could be lost** by pressing F5 or
   Ctrl+S, or by closing a form or a file, before leaving the field, and a solve
   or a study asked for during one of Auto-solve's was dropped. A column's two

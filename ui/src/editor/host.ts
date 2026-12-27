@@ -48,6 +48,8 @@ function colours(): Record<CodeToken, string> {
 export function createHost(app: HostApp): EditorHost {
   const models = new Map<string, monaco.editor.ITextModel>();
   const uriOf = new WeakMap<monaco.editor.ITextModel, string>();
+  /** How many models there have been: each one's address has its number, so none is had twice. */
+  let made = 0;
   const tokensChanged = new monaco.Emitter<void>();
 
   monaco.languages.register({ id: languageId, extensions: ['.toml'], aliases: ['reflux flowsheet'] });
@@ -200,12 +202,13 @@ export function createHost(app: HostApp): EditorHost {
     opened(uri, text, before = []) {
       if (model(uri)) return;
       // Monaco's URI rewrites a file URI (its drive letter, its colon), so
-      // the model's is its own, and the map knows ours. It ends in the file's
-      // name: Monaco heads the problem F8 opens with it.
+      // the model's is its own, and the map knows ours. It keeps it when it's
+      // saved under another name. It ends in the file's name: Monaco heads the
+      // problem F8 opens with it.
       const m = monaco.editor.createModel(
         before[0] ?? text,
         languageId,
-        monaco.Uri.from({ scheme: 'reflux', path: `/${models.size}/${encodeURIComponent(uri)}/${nameOf(uri)}` }),
+        monaco.Uri.from({ scheme: 'reflux', path: `/${made++}/${encodeURIComponent(uri)}/${nameOf(uri)}` }),
       );
       m.updateOptions({ tabSize: 4, insertSpaces: true, trimAutoWhitespace: true });
       models.set(uri, m);

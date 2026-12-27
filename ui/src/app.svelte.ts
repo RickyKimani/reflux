@@ -369,7 +369,8 @@ export class App {
       }).result;
       // The text moved on while it was asked: the edits are for the old one.
       if (d.version !== version) return { ok: false, why: 'The text changed meanwhile: try again.' };
-      this.change(uri, applyEdits(text, r.edits));
+      // By the name it has now: it may have been saved under another since.
+      this.change(d.uri, applyEdits(text, r.edits));
       const notes = r.notes ?? [];
       for (const n of notes) this.note('info', n);
       return { ok: true, notes };
@@ -763,8 +764,19 @@ export class App {
     await this.written(d.uri);
     let path = d.path;
     if (as || path === null) {
-      path = await this.shell.saveDialog(d.path ?? d.name);
-      if (!path) return false;
+      const chosen = await this.shell.saveDialog(d.path ?? d.name);
+      if (!chosen) return false;
+      // Two documents on one file would each take the other's changes for its own.
+      const there = this.docs.find((x) => x !== d && x.path !== null && samePath(x.path, chosen, windows));
+      if (there) {
+        this.note(
+          'error',
+          `${d.name} wasn't saved: ${there.name} is open in another tab. Close it, or choose another name.`,
+        );
+        this.showResults('messages');
+        return false;
+      }
+      path = chosen;
     }
     const text = d.text;
     const to = path;

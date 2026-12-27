@@ -1011,9 +1011,9 @@ approved: criterion 1 (step 0), D6 (step 3), D7 (step 0), and criterion 7 with D
 7. **The examples ship: met** (step 8), twenty-five of them. Each is loaded, solved with no
    warning and drawn by a test, and opens as a copy.
 8. **`pip install` works with no compiler: met** (step 12). The wheel solves the reference flowsheet in
-   Windows Sandbox and in Debian 12 and Ubuntu 22.04 images, with none of the tools. The command
+   Windows Sandbox, in Debian 12 and Ubuntu 22.04 images and on CI's machines, with none of the tools. The command
    `pip install reflux-sim` waits for the upload to PyPI; the file installs by its path.
-9. **The command line works from its folder: met** (step 11), in the same three. In the Sandbox, both needed
+9. **The command line works from its folder: met** (step 11), in the same places. In the Sandbox, both needed
    Smart App Control off, which someone who has it on can't do so lightly: `docs/deferred.md` has signing.
 10. **It looks and works like the rest: met** (steps 5 to 10 and 13). Mockups approved first,
     screens in light and dark, contrast measured, and every new control reached by keyboard.
