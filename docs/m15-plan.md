@@ -1017,5 +1017,5 @@ approved: criterion 1 (step 0), D6 (step 3), D7 (step 0), and criterion 7 with D
    Smart App Control off, which someone who has it on can't do so lightly: `docs/deferred.md` has signing.
 10. **It looks and works like the rest: met** (steps 5 to 10 and 13). Mockups approved first,
     screens in light and dark, contrast measured, and every new control reached by keyboard.
-11. **Released as v0.12.0: the release is the owner's.** All it needs is here but the date, the tag,
-    the GitHub release and PyPI.
+11. **Released as v0.12.0:** dated 2026-12-27 and tagged on `main`, at the owner's word. The GitHub
+    release and PyPI's upload come after, from what CI builds of that commit.

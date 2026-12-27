@@ -20,14 +20,15 @@ before they're written. He works on Windows with nushell. His Go package
 
 Keep this section current: update it whenever a step is committed.
 
-- **M0 to M4, M10a, M9, M8, M6, M5a, M5b, M7, M10b, M12 and M14 are done**
+- **M0 to M4, M10a, M9, M8, M6, M5a, M5b, M7, M10b, M12, M14 and M15 are done**
   and merged into `main` (PRs #1 to #8, #10, #11 with #12 for M5b, #14
-  for M7, #15 for M10b, #16 for M12 and #17 for M14), with one fix after M6
+  for M7, #15 for M10b, #16 for M12, #17 for M14, #20 and #22 for M15), with one fix after M6
   (PR #9, below) and CI's 60-minute limit for every job (PR #13), raised to
-  90 after M12 and back to 60 in M15's step 3 (below). M15 is built, not released; M11
-  and M13 come after it.
-- **M15 is planned and approved** (2026-12-24): `docs/m15-plan.md`, on branch
-  `m15` (from `main` at `8d6f71d`), ending in v0.12.0. V upgraded, CI's slow
+  90 after M12 and back to 60 in M15's step 3 (below). M11 and
+  M13 are left.
+- **M15 is done,** merged in PRs #20 (`23e1d90`) and #22 (`cc7a5df`), 0.12.0's entry dated
+  2026-12-27. Its plan, `docs/m15-plan.md`, was approved on 2026-12-24, on branch
+  `m15` (from `main` at `8d6f71d`). V upgraded, CI's slow
   jobs, forms for specs, studies and optimisations, the start page of
   drawings, five themes, and Python wheels with the command line as a
   download. Criteria 1–11, decisions D1–D19, steps 0–14 in bundles A (0), B
@@ -56,7 +57,7 @@ Keep this section current: update it whenever a step is committed.
     `bug-fixes`' form. Its second (51813799820) failed on a browser test's
     race ("a feed from the palette"), fixed in the test. Its third (51822666445)
     passed every job, the longest 33 minutes: three runs in a row under 45. The
-    owner's installed V is still 0.5.2: to update once `m15` merges.
+    owner's installed V is the same one since 2026-12-27.
   - **Step 3, CI under its limit, is done and committed** (2026-12-25). D6
     amended, approved the same day: `eos/flash_test.v` isn't split, since the
     new V builds a module's test files into one program. V's module cache still
@@ -153,7 +154,8 @@ Keep this section current: update it whenever a step is committed.
     two failed on a busy laptop: Auto-solve sets no timer for a file whose last solve took over a
     second (a test sets `lastSolve`'s `ms` first), and `holding()` keeps the service's answers back
     till a test lets them go, where `late(ms)` guessed.
-    Left: steps 4 to 14's pull request, then the release and the first upload to PyPI, the owner's.
+    Merged with steps 4 to 14 in PR #22. Left: the GitHub release of v0.12.0 and the first
+    upload to PyPI, each at the owner's word.
 - **Bugs from the worked examples** (2026-12-25, the owner's "fix/triage
   bugs"; branch `bug-fixes`, merged in PR #19, `2dc9865`): eleven of
   `docs/deferred.md`'s, found writing sixteen lessons in `reflux-extras`.
@@ -1414,8 +1416,8 @@ Keep this section current: update it whenever a step is committed.
   on 2026-11-25 at `862cd2c`, v0.6.0 (M5a), tagged on 2026-11-27, and
   v0.7.0 (M5b) and v0.8.0 (M7), both tagged on 2026-12-01, and v0.9.0
   (M10b), tagged on 2026-12-08 at `42caf80`, v0.10.0 (M12), tagged on
-  2026-12-15 at `ad86a9e`, and v0.11.0 (M14), dated 2026-12-24, all on
-  `main`:
+  2026-12-15 at `ad86a9e`, v0.11.0 (M14), dated 2026-12-24, and v0.12.0 (M15),
+  dated 2026-12-27, all on `main`:
   source releases, annotated tags, pushed. v0.7.0 came after M7 had moved
   `main` to 0.8.0, so its entry was dated on a commit on top of `main`'s
   last 0.7.0 commit (`90b169d`), tagged there (`b3a1ba3`, the owner's

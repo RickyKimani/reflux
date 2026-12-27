@@ -42,7 +42,7 @@ From 0.2.0 on:
    (`downloads-Windows`, `downloads-Linux`).
 5. Run the **PyPI** workflow with that run's number, which uploads its two wheels.
 
-## [0.12.0] — unreleased
+## [0.12.0] — 2026-12-27
 
 Easier to start with, and easier to get: the roadmap's M15. Specifications,
 studies and optimisations are set up in the application without writing the
