@@ -6,6 +6,7 @@
   import type { App } from '../app.svelte';
   import { tick, untrack } from 'svelte';
   import { groupsOf, type TreeNode } from '../lib/tree';
+  import { planWords } from '../lib/planform';
   import Icon from './Icon.svelte';
   import Mark from './Mark.svelte';
   let { app }: { app: App } = $props();
@@ -109,6 +110,23 @@
             <span class="text">{r.node.label}</span>
             {#if r.node.detail}<span class="secondary detail">{r.node.detail.replace(/_/g, ' ')}</span>{/if}
             <span class="grow"></span>
+            {#if r.node.add}
+              {@const kind = r.node.add}
+              {@const words = `New ${planWords[kind].one.toLowerCase()}…`}
+              <!-- By the keyboard it's the Run menu's: the tree has one Tab stop. -->
+              <button
+                class="add"
+                tabindex="-1"
+                title={words}
+                aria-label={words}
+                onclick={(e) => {
+                  e.stopPropagation();
+                  app.newPlan(kind);
+                }}
+              >
+                <Icon name="add" />
+              </button>
+            {/if}
             {#if r.node.count !== null}<span class="secondary count">{r.node.count}</span>{/if}
           </div>
         {/each}
@@ -177,6 +195,17 @@
   }
   .chev:hover {
     background: transparent;
+  }
+  .add {
+    width: var(--icon);
+    height: var(--icon);
+    padding: 0;
+    flex: none;
+    margin-right: var(--s1);
+    color: var(--text-2);
+  }
+  .add:hover {
+    color: var(--text);
   }
   .text {
     overflow: hidden;

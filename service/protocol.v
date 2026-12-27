@@ -22,12 +22,14 @@ pub const request_failed = -32803
 // message passes 8, and it keeps json2's recursion off the stack's end.
 pub const max_depth = 64
 
-// RpcError is a request's failure: its code, and why, in words.
+// RpcError is a request's failure: its code, and why, in words. `data` is
+// what else the client is told, as JSON, or '' for nothing.
 pub struct RpcError {
 	Error
 pub:
 	code   int
 	reason string
+	data   string
 }
 
 // msg is why the request failed.
@@ -217,6 +219,16 @@ pub fn result(id string, json string) string {
 pub fn error_response(id string, code int, reason string) string {
 	i := if id == '' { 'null' } else { id }
 	return '{"jsonrpc":"2.0","id":${i},"error":{"code":${code},"message":${json2.encode(reason)}}}'
+}
+
+// failed_response is a request's failure as its response: an RpcError's code
+// and data, and RequestFailed for any other error.
+fn failed_response(id string, err IError) string {
+	if err is RpcError {
+		data := if err.data == '' { '' } else { ',"data":${err.data}' }
+		return '{"jsonrpc":"2.0","id":${id},"error":{"code":${err.code},"message":${str_json(err.reason)}${data}}}'
+	}
+	return error_response(id, request_failed, err.msg())
 }
 
 // notification is a message from the server that wants no answer.

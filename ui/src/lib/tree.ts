@@ -33,7 +33,8 @@ const stateOf = (ds: readonly Diagnostic[]): State => worst(ds.map((d) => (isUnf
 export type Target =
   | { line: number }
   | { doc: 'settings' | 'units' | 'diagram' | 'components' | 'models' | 'reactions' }
-  | { run: 'study' | 'optimize' | 'fit'; name: string; line: number }
+  | { run: 'study' | 'optimize' | 'fit'; name: string; line: number | null }
+  | { spec: string; line: number | null }
   | { plot: PlotKind; name: string }
   | null;
 
@@ -48,6 +49,8 @@ export interface TreeNode {
   why: string;
   target: Target;
   children: TreeNode[];
+  /** What its + begins another of: a group's own kind. */
+  add?: 'spec' | 'study' | 'optimize';
 }
 
 /** What the last solve said, for the rows' states. */
@@ -57,7 +60,8 @@ export interface SolveSummary {
   stale: boolean;
   units: { name: string; warnings: string[] }[];
   streams: string[];
-  error: { unit: string; message: string } | null;
+  /** Where it failed: a unit, or a key of the file (`spec.stable`), and why, its place left out of `reason`. */
+  error: { unit: string; message: string; key?: string; reason?: string } | null;
 }
 
 /** A table of the text: its top key, its name below that, its line. */
@@ -135,6 +139,18 @@ export interface TreeInput {
   model: string;
   /** The plots its user has chosen, by name (lib/plots.ts's plotName). */
   plots?: readonly string[];
+  /** The specifications, studies and optimisations with something the file hasn't yet. */
+  waiting: readonly Waiting[];
+}
+
+/** One still being filled in: new, or the file's own with a change it still needs something for. */
+export interface Waiting {
+  kind: 'spec' | 'study' | 'optimize';
+  /** Its name in the file; a new one's, as it was begun. */
+  name: string;
+  isNew: boolean;
+  /** As it's named now. */
+  title: string;
 }
 
 /** The rows a row is under, the outermost first; none for a row not there. */
@@ -182,8 +198,34 @@ export function buildTree(input: TreeInput): TreeNode[] {
       children: [],
     };
   };
-  const run = (kind: 'study' | 'optimize' | 'fit') =>
-    of(kind).map((t) => row(t, { target: { run: kind, name: t.name, line: t.line } }));
+  /** A group's rows: the file's, a ring on one with a change it hasn't, and the ones not in it yet. */
+  const plans = (kind: 'spec' | 'study' | 'optimize' | 'fit') => {
+    const to = (name: string, line: number | null): Target =>
+      kind === 'spec' ? { spec: name, line } : { run: kind, name, line };
+    const waits = input.waiting.filter((w) => w.kind === kind);
+    const held = (name: string) => waits.some((w) => !w.isNew && w.name === name);
+    return {
+      filed: of(kind).map((t) =>
+        row(t, {
+          ...(kind === 'spec' ? specState(t.name) : {}),
+          target: to(t.name, t.line),
+          ...(held(t.name) ? { state: 'incomplete', why: "A change to it isn't in the file yet" } : {}),
+        }),
+      ),
+      begun: waits
+        .filter((w) => w.isNew)
+        .map((w): TreeNode => ({
+          id: `${kind}.${w.name}`,
+          label: w.title,
+          detail: '',
+          count: null,
+          state: 'incomplete',
+          why: "It isn't in the file yet: it still needs something",
+          target: to(w.name, null),
+          children: [],
+        })),
+    };
+  };
 
   const group = (id: string, label: string, rows: TreeNode[], more: Partial<TreeNode> = {}): TreeNode => ({
     id,
@@ -197,7 +239,7 @@ export function buildTree(input: TreeInput): TreeNode[] {
     ...more,
   });
 
-  const unitState = (name: string): { state: State; why: string } => {
+  const unitState = (name: string | null): { state: State; why: string } => {
     if (!solve) return { state: 'unsolved', why: 'Not solved yet' };
     if (solve.stale) return { state: 'unsolved', why: 'The text changed since the last solve' };
     if (solve.error && solve.error.unit === name) return { state: 'failed', why: solve.error.message };
@@ -211,6 +253,12 @@ export function buildTree(input: TreeInput): TreeNode[] {
       };
     return { state: 'solved', why: '' };
   };
+
+  /** A specification's, as the last solve left it: met, or not. */
+  const specState = (name: string): { state: State; why: string } =>
+    solve && !solve.stale && solve.error?.key === `spec.${name}`
+      ? { state: 'failed', why: solve.error.reason || solve.error.message }
+      : unitState(null);
 
   // Basis
   // One table (TOML refuses a second); its row is the Components row itself.
@@ -274,11 +322,10 @@ export function buildTree(input: TreeInput): TreeNode[] {
         }) satisfies TreeNode,
     ),
   );
-  const specs = group(
-    'flowsheet.specs',
-    'Specifications',
-    of('spec').map((t) => row(t)),
-  );
+  const planned = plans('spec');
+  const specs = group('flowsheet.specs', 'Specifications', [...planned.filed, ...planned.begun], { add: 'spec' });
+  /** The flowsheet's own: one that isn't in the file yet says nothing of it. */
+  const inFile = worst(planned.filed.map((r) => r.state));
   const diagram: TreeNode = {
     id: 'flowsheet.diagram',
     label: 'Diagram',
@@ -291,9 +338,13 @@ export function buildTree(input: TreeInput): TreeNode[] {
   };
 
   // Analysis
-  const studies = group('analysis.studies', 'Studies', run('study'));
-  const optimisations = group('analysis.optimisations', 'Optimisations', run('optimize'));
-  const fits = group('analysis.fits', 'Fits', run('fit'));
+  const runs = (kind: 'study' | 'optimize' | 'fit') => {
+    const { filed, begun } = plans(kind);
+    return [...filed, ...begun];
+  };
+  const studies = group('analysis.studies', 'Studies', runs('study'), { add: 'study' });
+  const optimisations = group('analysis.optimisations', 'Optimisations', runs('optimize'), { add: 'optimize' });
+  const fits = group('analysis.fits', 'Fits', runs('fit'));
   const plotRows = (input.plots ?? [])
     .flatMap((n) => {
       const r = plotRef(n);
@@ -319,7 +370,7 @@ export function buildTree(input: TreeInput): TreeNode[] {
     label,
     detail: '',
     count: null,
-    state: worst([...rows.map((r) => r.state), stateOf(extra)]),
+    state: worst([...rows.map((r) => (r === specs ? inFile : r.state)), stateOf(extra)]),
     why: extra.map((d) => d.message).join('\n'),
     target: null,
     children: rows,
@@ -344,6 +395,7 @@ export function rowAt(nodes: readonly TreeNode[], line: number): string | null {
     if (
       n.target &&
       'line' in n.target &&
+      n.target.line !== null &&
       n.target.line <= line &&
       n.target.line > bestLine &&
       n.children.length === 0

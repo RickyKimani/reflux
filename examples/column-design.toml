@@ -1,0 +1,50 @@
+# Design your own column
+#
+# Before a column can be solved, someone has to choose its stages and its
+# reflux. A shortcut column does that from what you want: here 99% of the
+# propane at the top and only 1% of the butane.
+#
+# Look at the unit's results: the fewest stages that could do it, the least
+# reflux, and the number of stages at the reflux you chose.
+#
+# Try: recoveries of 0.999 and 0.001. How many more stages does that take?
+
+format = 9
+
+[components]
+names = ["propane", "n-butane"]
+
+[model]
+equation = "PR"
+
+[feed.feed1]
+T = "25 degC"
+P = "10 bar"
+flow = "100 kmol/h"
+mole_fractions = { propane = 0.5, n-butane = 0.5 }
+
+# The two keys are the compounds to separate. reflux_factor is how far above
+# the least reflux to run: 1.2 to 1.5 is usual.
+[unit.shortcut1]
+type = "shortcut_column"
+feed = "feed1"
+distillate = "top"
+bottoms = "bottom"
+light_key = "propane"
+heavy_key = "n-butane"
+recoveries = [0.99, 0.01]
+reflux_factor = 1.3
+condenser = "total"
+pressure = "10 bar"
+
+[diagram.unit.shortcut1]
+at = [18, 2]
+
+[diagram.stream.top]
+at = [32, 4]
+
+[diagram.stream.bottom]
+at = [32, 14]
+
+[diagram.stream.feed1]
+at = [8, 9]

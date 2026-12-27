@@ -18,7 +18,11 @@
   let { app }: { app: App } = $props();
 
   $effect(() => {
-    document.documentElement.dataset.theme = app.settings.theme;
+    document.documentElement.dataset.theme = app.theme;
+  });
+  // The title bar is the system's to draw: on the theme's ground, or its own with the system's theme.
+  $effect(() => {
+    void app.shell.setWindowTheme(app.settings.theme === 'system' ? null : app.ground);
   });
   $effect(() => {
     void app.shell.setZoom(app.settings.zoom);
@@ -67,7 +71,15 @@
 </script>
 
 <!-- As the move comes up to the window, after the row it was on has judged it. -->
-<svelte:window onkeydown={keys} oncontextmenu={menu} onpointermove={(e) => pointer.saw(e)} />
+<svelte:window
+  onkeydown={keys}
+  oncontextmenu={menu}
+  onpointermove={(e) => pointer.saw(e)}
+  onpointerdowncapture={() => pointer.pressed(true)}
+  onpointerupcapture={() => pointer.pressed(false)}
+  onpointercancelcapture={() => pointer.pressed(false)}
+  onblur={() => pointer.pressed(false)}
+/>
 
 <div
   class="window"

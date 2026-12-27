@@ -1,0 +1,64 @@
+# Washing CO₂ out of a gas
+#
+# Carbon dioxide dissolves in cold methanol far better than methane does. Mix
+# the gas with cold methanol, let the two separate again, and much of the
+# carbon dioxide stays in the liquid.
+#
+# Look at the carbon dioxide in the clean gas beside what came in, and at how
+# much of the methane is lost to the methanol.
+#
+# Try: twice the methanol, or a drum at 220 K.
+
+format = 9
+
+[components]
+names = ["methane", "carbon dioxide", "methanol"]
+
+# PSRK puts a cubic equation and a model for liquids together, so it can deal
+# with gases dissolved in a liquid.
+[model]
+equation = "PSRK"
+
+# The gas to clean, then the cold methanol.
+[feed.gas]
+T = "300 K"
+P = "30 bar"
+flow = "10 mol/s"
+mole_fractions = { methane = 0.7, "carbon dioxide" = 0.3, methanol = 0.0 }
+
+[feed.solvent]
+T = "240 K"
+P = "30 bar"
+flow = "20 mol/s"
+mole_fractions = { methane = 0.0, "carbon dioxide" = 0.0, methanol = 1.0 }
+
+# The two meet, and then settle in a drum: a wash with a single stage.
+[unit.mixer]
+type = "mixer"
+in = ["gas", "solvent"]
+out = "mixed"
+
+[unit.drum]
+type = "flash_drum"
+in = "mixed"
+vapour = "clean_gas"
+liquid = "rich_solvent"
+T = "240 K"
+
+[diagram.unit.mixer]
+at = [20, 9]
+
+[diagram.unit.drum]
+at = [34, 6]
+
+[diagram.stream.gas]
+at = [10, 10]
+
+[diagram.stream.solvent]
+at = [10, 18]
+
+[diagram.stream.clean_gas]
+at = [48, 3]
+
+[diagram.stream.rich_solvent]
+at = [48, 19]

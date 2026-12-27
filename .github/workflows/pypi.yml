@@ -1,0 +1,60 @@
+# Puts a release's wheels on PyPI (M15's D16). Started by hand, from the Actions
+# tab, once the release is tagged: "Making a release" in CHANGELOG.md says when.
+# It uploads the very files CI built and tried on that commit, and builds nothing.
+#
+# PyPI trusts this workflow by name (its "trusted publishing"), so there's no
+# token to keep: the settings there of `reflux-sim`, the package's name, give this
+# repository, `pypi.yml` and the environment `pypi`.
+name: PyPI
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: The CI run on the release's commit, by the number in its address
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: pypi
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: ${{ inputs.run }}
+    steps:
+      - name: The run passed, and its commit is a release's
+        run: |
+          case "$RUN" in *[!0-9]* | '') echo "a run's number, not '$RUN'"; exit 1 ;; esac
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" > run.json
+          jq -e '.name == "CI" and .conclusion == "success"' run.json
+          sha=$(jq -r .head_sha run.json)
+          gh api "repos/$GITHUB_REPOSITORY/tags" --paginate --jq ".[] | select(.commit.sha == \"$sha\") | .name" > tag.txt
+          grep -xE 'v[0-9]+\.[0-9]+\.[0-9]+' tag.txt
+          echo "TAG=$(head -n 1 tag.txt)" >> "$GITHUB_ENV"
+
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: downloads-*
+          merge-multiple: true
+          path: downloads
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+
+      - name: Its two wheels, at the release's version
+        run: |
+          mkdir wheels
+          mv downloads/reflux_sim-"${TAG#v}"-py3-none-win_amd64.whl wheels/
+          mv downloads/reflux_sim-"${TAG#v}"-py3-none-manylinux_2_28_x86_64.whl wheels/
+          sha256sum wheels/*
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: wheels

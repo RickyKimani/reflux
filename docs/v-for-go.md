@@ -26,6 +26,11 @@ A `.vsh` file is a V script. Top-level statements run in order, and the
 need no prefix. It's how reflux avoids a Makefile that wouldn't work in
 nushell or PowerShell. See [tools/check.vsh](../tools/check.vsh).
 
+A script has `os`'s functions without a prefix (`exists`, `new_process`), but not
+its types: `struct Job { p &Process }` is "unknown type `Process`". Write `import os`
+and `&os.Process`, which works beside the bare functions, or leave the type to be
+inferred (`mut jobs := [new_process('v')]`).
+
 A `.vsh` file always runs when V compiles it: `v -o sweep.exe
 tools/flash_sweep.vsh` builds `sweep.exe`, runs it once with no arguments,
 and keeps it, so `sweep.exe 1000` works afterwards. `go build` never runs
@@ -2090,6 +2095,13 @@ gives the line; before M14 step 2 an escape's error was put on line 1. The
 parser also reads one comma before an array's first element and any comma
 after a newline inside one (`[,1]`, `[1,\n,2]`), and one before an inline
 table's first key (`{,a = 1}`), which TOML refuses.
+
+**V's TOML wants a table before its own sub-tables,** when its name has two
+parts or more: `[study.s.report]` and then `[study.s]` is refused, "key
+`study.s` is already declared", and so is `[study.s]` after `[[study.s.vary]]`.
+TOML allows both, and Python's `tomllib` reads them. `[a]`
+after `[a.b]` is taken (0.5.3, a probe, M15 step 4). So `reflux/edit` puts a new
+table above the first of its own sub-tables (`table_place`).
 
 **A `_test.v` file can't count on another's helpers,** even inside a module
 (`module service` at its top): a helper in `server_test.v` isn't seen from

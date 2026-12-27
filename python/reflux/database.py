@@ -3,6 +3,8 @@ compounds, and fluids built from them (docs/m10a-plan.md, D8 and D9)."""
 
 import ctypes
 import os
+import pathlib
+import threading
 import tomllib
 import weakref
 
@@ -12,12 +14,43 @@ from .fluid import Fluid
 __all__ = ["Database", "data_root"]
 
 
+# The data root a wheel carries (M15's D14). A source tree's package has none,
+# and uses the tree's.
+_PACKAGED = pathlib.Path(__file__).parent / "data"
+_packaged = None  # the Database on it, once a flowsheet has needed it
+_opening = threading.Lock()
+
+
+def _own_data():
+    """Whether the package's own data root is the one to use. $REFLUX_DATA goes
+    before it, and is the library's to read."""
+    return "REFLUX_DATA" not in os.environ and _PACKAGED.is_dir()
+
+
 def data_root():
     """The data root a Database opens when given none: $REFLUX_DATA if that's
-    set, or else the data/ directory of the source tree the library was built
-    from. A data root holds components/, a file per compound, and
-    vendor/chemsep/, ChemSep's kᵢⱼ banks and Mathias–Copeman constants."""
+    set; else the package's own, which a wheel has; else the data/ directory of
+    the source tree the library was built from. A data root holds components/, a
+    file per compound; vendor/chemsep/, ChemSep's kᵢⱼ banks and Mathias–Copeman
+    constants; and parameters/, the equations of state's."""
+    if _own_data():
+        return str(_PACKAGED)
     return _native.text_out(_native.lib.reflux_data_root, reason=False)
+
+
+def handle_of(database):
+    """The library's handle of a Database, or of the one a flowsheet uses when
+    given none. That's 0, by which the library opens its own data root, unless
+    the data are the package's: the library doesn't know where that is."""
+    global _packaged
+    if database is not None:
+        return database.handle
+    if not _own_data():
+        return 0
+    with _opening:
+        if _packaged is None:
+            _packaged = Database(_PACKAGED)
+    return _packaged.handle
 
 
 class Database:

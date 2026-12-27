@@ -100,7 +100,7 @@ to migrate.
 | Key | |
 |---|---|
 | `names` | Required. A list of compounds, by name, alias or CAS number. |
-| `data` | A list of directories of your own component files, which are read after the data root's compounds and override them. A relative path is from the flowsheet file. The data root is `$REFLUX_DATA`, or the source tree's `data/` ([data-format.md](data-format.md#your-own-components)). |
+| `data` | A list of directories of your own component files, which are read after the data root's compounds and override them. A relative path is from the flowsheet file. The data root is `$REFLUX_DATA`, or the `data` folder reflux came with ([data-format.md](data-format.md#your-own-components)). |
 
 [data-format.md](data-format.md) describes a component file.
 
@@ -800,7 +800,7 @@ until = "gas.F = 60 mol/s"
 `reflux solve` meets every spec, and the report gives each one's value, its
 equation's two sides, and how far apart they are
 ([report-format.md](report-format.md)). A target its bounds can't reach is
-refused with what they do reach:
+refused with what they do reach, in the units the file gives them in:
 
 ```
 reflux: plant.toml:65: spec.vapour: its target is out of reach: with unit.cooler.outlet_T from 200 K to 260 K, gas.F goes from 41.9919 mol/s to 76.6534 mol/s, never 200 mol/s (at 10 values)

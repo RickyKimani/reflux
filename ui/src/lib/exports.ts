@@ -1,6 +1,9 @@
 // A drawn chart as a file (D13): its SVG with each element's computed style
 // written in, so it reads the same outside the application, on the page's
-// background; and a PNG of that at twice its size. The browser draws both.
+// background; and a PNG of that at twice its size. The browser draws both, in
+// the theme asked for, whichever is shown (M15's D13).
+
+import type { OwnTheme } from './settings';
 
 const styled = [
   'fill',
@@ -15,8 +18,19 @@ const styled = [
   'font-variant-numeric',
 ] as const;
 
-/** The chart as a standalone SVG document. */
-export function svgText(svg: SVGSVGElement): string {
+/** The chart as a standalone SVG document, in a theme's colours. */
+export function svgText(svg: SVGSVGElement, theme: OwnTheme): string {
+  // The chart itself wears the theme while its styles are read, all before
+  // the page is drawn again, so nothing on the screen changes.
+  svg.dataset.theme = theme;
+  try {
+    return written(svg);
+  } finally {
+    delete svg.dataset.theme;
+  }
+}
+
+function written(svg: SVGSVGElement): string {
   const copy = svg.cloneNode(true) as SVGSVGElement;
   const from = [svg, ...svg.querySelectorAll('*')];
   const to = [copy, ...copy.querySelectorAll('*')];
@@ -30,6 +44,7 @@ export function svgText(svg: SVGSVGElement): string {
     c.setAttribute('style', styled.map((p) => `${p}:${cs.getPropertyValue(p)}`).join(';'));
   });
   copy.removeAttribute('role');
+  delete copy.dataset.theme;
   copy.setAttribute('style', '');
   const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
   bg.setAttribute('width', '100%');
@@ -40,11 +55,11 @@ export function svgText(svg: SVGSVGElement): string {
 }
 
 /** The chart as PNG bytes, drawn from its SVG at `scale` times its size. */
-export async function pngBytes(svg: SVGSVGElement, scale = 2): Promise<Uint8Array> {
+export async function pngBytes(svg: SVGSVGElement, theme: OwnTheme, scale = 2): Promise<Uint8Array> {
   const w = svg.width.baseVal.value;
   const h = svg.height.baseVal.value;
   const img = new Image();
-  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgText(svg))}`;
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgText(svg, theme))}`;
   await img.decode();
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(w * scale);

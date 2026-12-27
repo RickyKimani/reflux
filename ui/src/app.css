@@ -143,6 +143,75 @@ select {
   background: transparent;
 }
 
+/* Drawings on one sheet (the start page and the examples, M15's step 9):
+   hairlines between them, no gaps, nothing raised. */
+.drawings {
+  display: grid;
+  border: solid var(--rule);
+  border-width: var(--line) 0 0 var(--line);
+}
+.drawings .cell {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+  border: solid var(--rule);
+  border-width: 0 var(--line) var(--line) 0;
+  border-radius: 0;
+}
+.drawings button.cell:hover {
+  background: none;
+}
+.drawings button.cell:hover .words {
+  background: var(--bg-hover);
+}
+.drawings .words {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: calc(var(--s1) / 2);
+  padding: var(--s2) var(--s3);
+  background: var(--bg-chrome);
+  border-top: var(--line) solid var(--rule);
+}
+.drawings .words > span {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  white-space: nowrap;
+}
+.drawings .words b {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.drawings .words .end {
+  margin-left: auto;
+  color: var(--text-2);
+}
+.drawings .words .dim {
+  display: block;
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* What an example shows is read whole, on a second line where its cell is narrow. */
+.drawings .words .about {
+  white-space: normal;
+}
+/* Words that do something beside a title or under a drawing. */
+button.words-only {
+  height: var(--row);
+  padding: 0 var(--s2);
+  color: var(--accent);
+}
+
 /* The diagram's drawing (step 11, ui-design.md's The diagram): symbols in one
    stroke, closed shapes on the ground, a reactor's letter, a tag's name. */
 .pfd .outline {
@@ -166,4 +235,31 @@ select {
 .pfd .tag {
   font: var(--text-xs) var(--font-ui);
   fill: var(--text);
+}
+
+/* Under a contrast theme of Windows' the browser gives the page the system's
+   colours, and leaves the drawings the high contrast theme's (lib/settings.ts,
+   themeDrawn). A ground of ours is lost there, and so is what it says: what's
+   chosen is filled with the system's own selection, and a row's edge, clear
+   until it's chosen, stays clear. */
+@media (forced-colors: active) {
+  :is(
+    [aria-selected='true'],
+    [aria-pressed='true'],
+    [role='radio'][aria-checked='true'],
+    [aria-current='true'],
+    .active,
+    .sel,
+    .on
+  ):not(svg, svg *) {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    color: HighlightText !important;
+    & :not(svg *) {
+      color: inherit !important;
+    }
+  }
+  [role='treeitem'] {
+    border-color: Canvas !important;
+  }
 }

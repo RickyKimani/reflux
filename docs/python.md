@@ -20,9 +20,31 @@ under each one is exactly what it prints.
 
 ## Installing
 
+```bash
+pip install reflux-sim
+```
+
+The package is `reflux-sim`, since `reflux` on PyPI is another project, and what you
+import is `reflux`. That's all: the library and the data for its compounds are inside the package. It
+needs Python 3.11 or later, and 64-bit Windows 10 or 11, or 64-bit Linux with
+glibc 2.28 or later. It's tried on Debian 12 and on Ubuntu 22.04, whose own Python
+is 3.10, so install a newer one beside it there.
+
+- **Without PyPI:** each [release](https://github.com/RickyKimani/reflux/releases)
+  has the same wheels to download. Give `pip install` the file's path.
+- **To use other data,** set `REFLUX_DATA` to a data root, or pass one to
+  `reflux.Database` ([data-format.md](data-format.md#your-own-components)).
+- **The last digits of an answer** can differ from one Linux distribution to
+  another, since the library uses each system's own maths library. On Debian 12,
+  Ubuntu 22.04 and Ubuntu 26.04 twenty-one reports were the same to the byte. On
+  glibc 2.28 itself they moved by at most 2e-13 of each number, but for where a
+  plug-flow reactor's integrator put its steps (5e-8).
+
+### From the source tree
+
 You need V at the commit in `.v-version`, gcc (on Windows, MSYS2's UCRT64),
-and Python 3.11 or later with NumPy 2. From the source tree, build the library
-into the package, then install the package:
+and Python 3.11 or later with NumPy 2. Build the library into the package, then
+install the package:
 
 ```bash
 v run tools/python.vsh build
@@ -34,12 +56,8 @@ uv pip install -e python
 
 Plain `pip install -e python` works too, and so does an install that isn't
 editable: the library travels with the package as package data. Only gcc can
-build it, since tcc's Windows DLLs export nothing.
-
-The library finds its data in the source tree it was built from, wherever the
-package is installed: the compound files in `data/components/`, and ChemSep's
-kᵢⱼ banks and Mathias–Copeman constants in `data/vendor/chemsep/`. To use
-another data root, set `REFLUX_DATA`, or pass one to `reflux.Database`.
+build it, since tcc's Windows DLLs export nothing. A package installed so finds
+its data in the source tree its library was built from, wherever the package is.
 
 ## A first flash
 

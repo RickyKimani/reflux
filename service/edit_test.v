@@ -365,7 +365,7 @@ fn test_edits_where_the_goldens_have_no_such_place() {
 	// A new array table goes after the last of its own, not after the
 	// last of its parent's.
 	m := '[model]\nequation = "PR"\n\n[[model.pairs]]\na = 1\n\n[model.cold]\nequation = "SRK"\n\n[unit.a]\ntype = "pump"\n'
-	at := table_place(m, scan(m)!, names_parts('model', 'pairs'))
+	at := table_place(m, scan(m)!, names_parts('model', 'pairs'), true)
 	assert at > m.index('a = 1') or { 0 } && at <= m.index('[model.cold]') or { 0 }, '${at}'
 	// A table taken out goes with its sub-tables.
 	r := '[a]\nx = 1\n\n[a.b]\ny = 2\n\n[[a.c]]\nz = 3\n\n[d]\nw = 4\n'

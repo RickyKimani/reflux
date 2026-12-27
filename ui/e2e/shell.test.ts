@@ -127,6 +127,68 @@ it(
   },
 );
 
+// The title bar is the system's to draw, so only a real window has one to
+// ask, and only its capabilities say whether the page may set it. Then the
+// system's own look must be back: a window told light or dark tells its page
+// the same, and "Same as the system" would go by that.
+it("gives the title bar the theme's ground, and the system's own back (M15)", { skip, timeout: 60_000 }, async () => {
+  const bar = () => d.evaluate<string>(`window.__TAURI_INTERNALS__.invoke('plugin:window|theme', { label: 'main' })`);
+  const drawn = () => d.evaluate<string>('document.documentElement.dataset.theme');
+  const choose = (theme: string) => d.evaluate(`window.__reflux.setTheme(${JSON.stringify(theme)})`);
+  await choose('system');
+  await until('the system', async () => (await bar()) === (await drawn()));
+  const own = await bar();
+  for (const [theme, ground] of [
+    ['gruvbox-dark', 'dark'],
+    ['contrast-light', 'light'],
+    ['catppuccin-mocha', 'dark'],
+    ['light', 'light'],
+  ] as const) {
+    await choose(theme);
+    await until(`${theme}'s title bar`, async () => (await bar()) === ground, 5_000);
+    assert.equal(await drawn(), theme);
+    await choose('system');
+    await until(`the system's own after ${theme}`, async () => (await bar()) === own && (await drawn()) === own, 5_000);
+  }
+});
+
+// What M15 added, in the page as it's built and under the application's own
+// security policy, neither of which the browser tests have.
+it('draws and opens its examples, and runs a study from its document (M15)', { skip, timeout: 120_000 }, async () => {
+  const command = (id: string) =>
+    d.evaluate(`void window.__reflux.runCommand(window.__reflux.command(${JSON.stringify(id)}))`);
+  const shown = (what: string, expression: string, ms?: number) =>
+    until(what, () => d.evaluate<boolean>(`!!(${expression})`), ms);
+  await command('file.start');
+  await shown('the start page', `document.querySelector('.start img.logo')?.naturalWidth > 0`);
+  await command('help.examples');
+  const shipped = readdirSync(join(ui, '..', 'examples')).filter((f) => f.endsWith('.toml')).length;
+  await shown('every example drawn', `document.querySelectorAll('.drawings svg.drawing').length === ${shipped}`);
+  await d.screenshot(join(ui, 'e2e', 'out', windows ? 'shell_examples.png' : 'shell_linux_examples.png'));
+  await d.evaluate(
+    `[...document.querySelectorAll('.drawings .cell')].find((c) => c.innerText.includes('Your first flash drum')).click()`,
+  );
+  const example = `window.__reflux.docs.find((x) => x.name === 'first-flash.toml')`;
+  await shown('the example solved', `${example}?.solve?.status === 'solved'`);
+  assert.equal(await d.evaluate(`${example}.path`), null, 'a copy, under no name yet');
+
+  const study = join(ui, '..', 'testdata', 'flowsheets', 'methanol_study.toml');
+  await d.evaluate(`window.__reflux.openPath(${JSON.stringify(study)})`);
+  // A group with nothing in it has no aria-expanded, as the example's is until this file is in front.
+  const studies = `document.querySelector('[role=treeitem][data-id="analysis.studies"][aria-expanded]')`;
+  await shown('the studies', studies);
+  await d.evaluate(
+    `${studies}.getAttribute('aria-expanded') === 'true' || void ${studies}.querySelector('.chev').click()`,
+  );
+  await shown('its row', `document.querySelector('[data-id="study.temperature"]')`);
+  await d.evaluate(`document.querySelector('[data-id="study.temperature"]').click()`);
+  await shown('its setup', `document.querySelector('.setup [data-at="vary.0"]')`);
+  assert.equal(await d.evaluate(`document.querySelectorAll('.run table tbody tr').length`), 0);
+  await d.evaluate(`[...document.querySelectorAll('.run button')].find((b) => b.innerText.trim() === 'Run').click()`);
+  // Four temperatures: a header and four rows.
+  await shown('its points', `document.querySelectorAll('.run table tbody tr').length >= 4`, 60_000);
+});
+
 it(
   'saves a file by another taking its name, whole, and refuses a read-only one',
   { skip, timeout: 60_000 },
@@ -142,7 +204,7 @@ it(
     const rights = windows ? icacls() : '';
     await d.evaluate(`window.__reflux.openPath(${JSON.stringify(file)})`);
     // The document's own row, by its name: the reference flowsheet is open too.
-    const doc = `window.__reflux.docs.find((x) => x.path.endsWith('saved.toml'))`;
+    const doc = `window.__reflux.docs.find((x) => x.path?.endsWith('saved.toml'))`;
     await until('the file to save', async () => d.evaluate<boolean>(`${doc} !== undefined`));
     const type = (line: string) =>
       d.evaluate(`window.__reflux.edited(${doc}.uri, ${doc}.text + ${JSON.stringify(line)})`);

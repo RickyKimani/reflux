@@ -146,10 +146,12 @@ int32_t reflux_collect(int64_t *live_bytes);
 /* ---- Component data (docs/data-format.md) ---- */
 
 /* reflux_data_root writes the data root a database opens when given none:
-   $REFLUX_DATA if that's set, or else the data directory of the source tree
-   the library was built from. A data root holds components/, a file per
-   compound, and vendor/chemsep/, ChemSep's kij banks and Mathias–Copeman
-   constants. */
+   $REFLUX_DATA if that's set; else the data folder beside the program that
+   loaded the library, if that's a data root; else the source tree's the library
+   was built from. A data root holds components/, a file per compound,
+   vendor/chemsep/, ChemSep's kij banks and Mathias–Copeman constants, and
+   parameters/, the equations of state's. A caller that keeps its data
+   elsewhere passes it to reflux_database_open, as the Python package does. */
 int32_t reflux_data_root(char *buf, int32_t len, int32_t *needed);
 
 /* reflux_database_open opens a data root, or the default one if root is NULL

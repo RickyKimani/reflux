@@ -1,0 +1,22 @@
+[
+	{ "equation": "gas.F = 60 mol/s", "reads": true, "relation": "=", "left": "gas.F", "right": "60 mol/s", "target": { "text": "gas.F", "number": "60", "unit": "mol/s" } },
+	{ "equation": "gas.F=60 mol/s", "reads": true, "relation": "=", "left": "gas.F", "right": "60 mol/s", "target": { "text": "gas.F", "number": "60", "unit": "mol/s" } },
+	{ "equation": "cooler.duty >= -650 kW", "reads": true, "relation": ">=", "left": "cooler.duty", "right": "-650 kW", "target": { "text": "cooler.duty", "number": "-650", "unit": "kW" } },
+	{ "equation": "product.y[CH4]  =  5 %", "reads": true, "relation": "=", "left": "product.y[CH4]", "right": "5 %", "target": { "text": "product.y[CH4]", "number": "5", "unit": "%" } },
+	{ "equation": "product.y[CH4] ≤ 0.02", "reads": true, "relation": "<=", "left": "product.y[CH4]", "right": "0.02", "target": { "text": "product.y[CH4]", "number": "0.02", "unit": "" } },
+	{ "equation": "gas.y[CH4] ≥ 9e-1", "reads": true, "relation": ">=", "left": "gas.y[CH4]", "right": "9e-1", "target": { "text": "gas.y[CH4]", "number": "9e-1", "unit": "" } },
+	{ "equation": "(product.T in degC) = 25", "reads": true, "relation": "=", "left": "(product.T in degC)", "right": "25", "target": { "text": "product.T", "number": "25", "unit": "degC" } },
+	{ "equation": "('let down'.P in barg) <= -0.5", "reads": true, "relation": "<=", "left": "('let down'.P in barg)", "right": "-0.5", "target": { "text": "'let down'.P", "number": "-0.5", "unit": "barg" } },
+	{ "equation": "(product.P in bar) = 5", "reads": true, "relation": "=", "left": "(product.P in bar)", "right": "5", "target": { "text": "(product.P in bar)", "number": "5", "unit": "" } },
+	{ "equation": "gas.n[CH4] / feed.n[CH4] = 0.9", "reads": true, "relation": "=", "left": "gas.n[CH4] / feed.n[CH4]", "right": "0.9", "target": { "text": "gas.n[CH4] / feed.n[CH4]", "number": "0.9", "unit": "" } },
+	{ "equation": "product.T = gas.T + 5 K", "reads": true, "relation": "=", "left": "product.T", "right": "gas.T + 5 K", "target": null },
+	{ "equation": "(gas.T in degF) >= -40.5", "reads": true, "relation": ">=", "left": "(gas.T in degF)", "right": "-40.5", "target": { "text": "gas.T", "number": "-40.5", "unit": "degF" } },
+	{ "equation": "product.T = (300 K)", "reads": true, "relation": "=", "left": "product.T", "right": "(300 K)", "target": { "text": "product.T", "number": "300", "unit": "K" } },
+	{ "equation": "gas.P = 0.5*feed.P", "reads": true, "relation": "=", "left": "gas.P", "right": "0.5*feed.P", "target": null },
+	{ "equation": "-cooler.duty <= 1.5e3 kW", "reads": true, "relation": "<=", "left": "-cooler.duty", "right": "1.5e3 kW", "target": { "text": "-cooler.duty", "number": "1.5e3", "unit": "kW" } },
+	{ "equation": "(gas.T in degC) = (feed.T in degC)", "reads": true, "relation": "=", "left": "(gas.T in degC)", "right": "(feed.T in degC)", "target": null },
+	{ "equation": "(gas.T - feed.T in K) = 5", "reads": false },
+	{ "equation": "gas.F = +60 mol/s", "reads": true, "relation": "=", "left": "gas.F", "right": "+60 mol/s", "target": { "text": "gas.F", "number": "60", "unit": "mol/s" } },
+	{ "equation": "cooler.duty / gas.F = -5 kJ/mol", "reads": true, "relation": "=", "left": "cooler.duty / gas.F", "right": "-5 kJ/mol", "target": { "text": "cooler.duty / gas.F", "number": "-5", "unit": "kJ/mol" } },
+	{ "equation": "(gas.T in 'degC') = 5", "reads": false }
+]

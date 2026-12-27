@@ -66,7 +66,7 @@
     />
   </FormRow>
 {:else if f.kind === 'oneof'}
-  <FormRow {edit} at={f.label} {need}>
+  <FormRow {edit} at={f.label} path={option?.key ?? ''} {need}>
     {#snippet head()}
       <select
         value={String(shown)}

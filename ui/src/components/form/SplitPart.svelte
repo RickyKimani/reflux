@@ -61,7 +61,7 @@
   </FormRow>
 {/if}
 {#if byFlow}
-  <FormRow {edit} at="flow" {need}>
+  <FormRow {edit} at="flow" path="flows.{of}" {need}>
     {#snippet head()}
       <select
         value={of}
@@ -94,6 +94,7 @@
     <FormRow
       {edit}
       at="split.{i}"
+      path="fractions[{i}]"
       label={p.stream || portLabel(p.name)}
       id="{uid}-{i}"
       need={edit.lacks.some((l) => lacksKey(l, 'fractions')) && text(list[i]) === ''}

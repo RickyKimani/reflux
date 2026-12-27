@@ -1,0 +1,56 @@
+# Cooling hot water with cold water
+#
+# Hot water that would go to waste warms fresh water that has to be heated
+# anyway. The two never touch: the heat goes through the metal between them,
+# and what one loses the other gains.
+#
+# Look at the temperature the fresh water reaches, and at the heat that
+# passes.
+#
+# Try: cooling the waste water to 25 degC. The closer the two streams get, the
+# larger the exchanger has to be.
+
+format = 9
+
+[components]
+names = ["water"]
+
+[model]
+equation = "IAPWS-95"
+
+# The hot stream, then the cold one.
+[feed.waste]
+T = "90 degC"
+P = "1 bar"
+flow = "1000 kg/h"
+mole_fractions = { water = 1 }
+
+[feed.fresh]
+T = "20 degC"
+P = "1 bar"
+flow = "2000 kg/h"
+mole_fractions = { water = 1 }
+
+# Give one outlet temperature, and reflux finds the other from the heat.
+[unit.exchanger1]
+type = "heat_exchanger"
+hot_in = "waste"
+cold_in = "fresh"
+hot_out = "cooled"
+cold_out = "warmed"
+hot_outlet_T = "40 degC"
+
+[diagram.unit.exchanger1]
+at = [18, 9]
+
+[diagram.stream.cooled]
+at = [32, 11]
+
+[diagram.stream.warmed]
+at = [32, 3]
+
+[diagram.stream.waste]
+at = [8, 11]
+
+[diagram.stream.fresh]
+at = [8, 19]

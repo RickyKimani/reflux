@@ -10,6 +10,7 @@
   import type { SheetPort } from '../lib/diagram';
   import { isFieldsKey } from '../lib/keys';
   import { typeNames } from '../lib/symbols';
+  import { Typing } from '../lib/typing';
   import { forms, holds, modelNames, needed, setOps, type FormSection } from '../lib/unitform';
   import { freedoms, specsOf } from '../lib/columnform';
   import { text } from '../lib/basis';
@@ -66,6 +67,16 @@
     return () => clearTimeout(t);
   });
 
+  const plans = $derived(app.plansOf(doc.uri));
+  $effect(() => {
+    void plans.state;
+    const t = setTimeout(
+      () => void plans.inputsOf(name).then((i) => (edit.inputs = i)),
+      untrack(() => edit.inputs.length) ? 60 : 0,
+    );
+    return () => clearTimeout(t);
+  });
+
   const uid = $props.id();
   const type = $derived(edit.unit?.type ?? '');
   const sections = $derived(forms[type] ?? []);
@@ -103,14 +114,12 @@
     f?.focus();
   }
 
-  /** The field being typed in, and what it held before: what Esc puts back. */
-  let typing: { field: HTMLInputElement; before: string } | null = null;
+  const typing = new Typing();
   /** What Esc put back, said until something else is typed (the owner, 2026-12-25). */
   let said = $state('');
   function types(e: InputEvent) {
     said = '';
-    const f = e.target;
-    if (f instanceof HTMLInputElement && !typing) typing = { field: f, before: f.value };
+    typing.begins(e);
   }
 
   function keys(e: KeyboardEvent) {
@@ -118,12 +127,9 @@
     if (e.key === 'Escape') {
       e.preventDefault();
       // In a field with something typed Esc drops that, and says so; in any other it closes the form.
-      if (typing && typing.field.value !== typing.before) {
-        const lost = typing.field.value.trim();
-        typing.field.value = typing.before;
-        typing.field.dispatchEvent(new Event('input', { bubbles: true }));
-        said = `${lost ? `“${lost}”` : 'The change'} wasn't kept: Esc puts back what was there.`;
-      } else onclose();
+      const back = typing.back();
+      if (back) said = back;
+      else onclose();
     }
   }
 
@@ -155,8 +161,8 @@
     bind:offsetHeight={h}
     onkeydown={keys}
     onbeforeinput={types}
-    onchange={() => (typing = null)}
-    onfocusin={() => (typing = null)}
+    onchange={() => typing.over()}
+    onfocusin={() => typing.over()}
     onpointerdown={(e) => e.stopPropagation()}
     onpointerup={(e) => e.stopPropagation()}
     onwheel={(e) => e.stopPropagation()}

@@ -72,6 +72,8 @@ v -W test -timeout 3600 .   # all tests, warnings treated as errors; V stops one
 v run tools/python.vsh build   # the C API's library, for reflux from Python: docs/python.md
 ```
 
+- [docs/install.md](docs/install.md) is how to get reflux without building it:
+  the application, the command line and the Python package.
 - [docs/roadmap.md](docs/roadmap.md) is what gets built, in what order, and
   how each piece is tested. [docs/m1-plan.md](docs/m1-plan.md) is M1's
   plan, step by step, with its exit review at the end. The same goes for
@@ -579,13 +581,17 @@ service/            reflux serve (M14): the application's engine, JSON-RPC 2.0
                     components, units by dimension, after in by the name's
   navigate.v        definitions, references, the outline as the model tree
   requests.v        the language methods' requests and answers
+  forms.v           reflux/inputs, reflux/variables and reflux/expression:
+                    what the forms for specs, studies and optimisations ask,
+                    at each document's last solve (M15)
   basis.v           reflux/compounds (the catalogue, or a document's own with
                     their constants and files), reflux/model, reflux/reaction
   values.v          reflux/values: a document's TOML as JSON, the last good
                     values while it doesn't parse
   edit.v            reflux/edit: operations as text edits on the original,
                     folded, checked as a keystroke is
-  edit_ops.v        add, remove, set, rename, connect, move, flip, bends
+  edit_ops.v        add, remove, set, input, rename, connect, move, flip,
+                    bends
   edit_basis.v      compounds added, moved, removed with their uses; pairs
   toml_text.v       JSON values, keys and names as the file writes them
   units.v           the session's unit sets (D12): reflux's three and the
@@ -618,6 +624,11 @@ capi/               the C API (M10a): reflux.h, and the functions it declares,
   units.v           python units' callback (M10b): inlets in reflux_flash's
                     layout, outlets and text read back and checked
   gc_threads.h      registering a thread the collector doesn't know
+examples/           the flowsheets that ship (M15), from one flash drum to a
+                    fuel cell with its reformer: index.json, each one's title,
+                    level and what it shows, and a README by level. The
+                    application opens copies of them (service/examples_test.v
+                    solves each, and writes the drawings it shows)
 python/             the Python package over the C API (M10a): reflux/
                     (Database, Fluid, and points.py's results on NumPy arrays,
                     over _native's ctypes; flowsheet.py's Flowsheet, read or
@@ -637,7 +648,9 @@ ui/                 the application (M14), Svelte 5 and TypeScript in Tauri 2:
                     unit sets, the grammar and code colours (code.ts), text edits
                     (edits.ts), the basis editors' edits and tables (basis.ts),
                     a reaction's equation, table, type and uses (reaction.ts),
-                    the start page's recent flowsheets (recent.ts), runs and
+                    the start page's recent flowsheets (recent.ts), a flowsheet
+                    drawn small (sketch.ts), the examples (examples.ts, over
+                    examples.json), the themes (settings.ts), runs and
                     their results: convergence, progress, Auto-solve's rule,
                     the stream table, the clipboard's CSV cells (runs.ts);
                     the chart: scales, ticks, gaps, the nearest point, zoom,
@@ -652,29 +665,39 @@ ui/                 the application (M14), Svelte 5 and TypeScript in Tauri 2:
                     (feed.ts), where a form or menu opens (place.ts), the
                     menus' items (menu.ts), the right pane's results
                     (unitresults.ts), the details of a basis row
-                    (inspected.ts); diagram.svelte.ts, a document's diagram:
-                    its view, selection and edits; unitedit.svelte.ts, a
-                    unit's settings read and edited;
+                    (inspected.ts); the forms for specs, studies and
+                    optimisations (M15): each a draft, what it still needs and
+                    the edit it makes (planform.ts), a variable named as it's
+                    typed (naming.ts), what a spec marks on the diagram
+                    (marks.ts), Esc in a field (typing.ts), the field a refusal
+                    is taken to (goto.ts); diagram.svelte.ts, a document's
+                    diagram: its view, selection and edits; unitedit.svelte.ts,
+                    a unit's settings read and edited; plans.svelte.ts, a
+                    document's specs, studies and optimisations, those not in
+                    the file yet among them;
                     editor/, Monaco and its features over the service;
                     components/, the documents among them: the text, the
                     Simulation tab (Components, Models, Reactions, Units of
-                    measure), the start page, a study's, optimisation's or
+                    measure), the start page and the examples (StartPage,
+                    ExamplesDoc, over Sketch), a study's, optimisation's or
                     fit's run (RunDoc), the steam table (WaterDoc), a plot
                     (PlotDoc, over Chart), the diagram (DiagramDoc, its
                     toolbar, Palette, UnitForm over form/, FeedForm and
-                    ContextMenu, over Symbol), the symbols' sheet
+                    ContextMenu, over Symbol), plan/ (SpecForm on the diagram,
+                    a study's and an optimisation's setup in RunDoc, and the
+                    pickers they share), the symbols' sheet
                     (SymbolsDoc), New plot, and the results panes (Results,
                     Inspector);
                     tokens.css, the design
-                    system's tokens);
+                    system's tokens, and each theme's colours);
                     src-tauri/ (Tauri's template, the sidecar reflux serve,
                     the data root bundled as resources; NSIS, AppImage and
                     .deb);
                     tools/ (bridge.ts, the shell for a browser, its tap the
                     record of what the application sends; sidecar.mjs;
                     outline.mjs and sheets.mjs, the fixtures from the service);
-                    test/ (Vitest, contrast.test.ts every text colour on its
-                    grounds, version.test.ts the version v.mod's; fixtures/, the goldens: the tree's rows, the
+                    test/ (Vitest, contrast.test.ts every theme's text on its
+                    grounds and its phases apart, version.test.ts the version v.mod's; fixtures/, the goldens: the tree's rows, the
                     grammar's corpus and Monaco's tokens of it, the basis
                     editors' choices, every testdata flowsheet as the diagram
                     gets it (sheets.json), each laid out, routed and named
@@ -682,13 +705,18 @@ ui/                 the application (M14), Svelte 5 and TypeScript in Tauri 2:
                     symbol as data (symbols.txt), and every key each unit
                     type reads, with a choice's words (unit_keys.json, by
                     service/unit_keys_test.v, which the forms must all have),
-                    and the forms row by row (forms.txt));
+                    and the forms row by row (forms.txt), and by
+                    service/forms_test.v every key the readers know of a spec,
+                    study or optimisation (plan_keys.json), every flowsheet's
+                    inputs (inputs.json) and equations taken apart
+                    (equations.json));
                     e2e/ (the application in Edge or Chrome against reflux serve;
                     the built application by driver.ts, over WebView2's port
                     or tauri-driver: shell.test.ts end to end, speed.test.ts
                     criterion 13's timings; screens/, the golden screenshots,
-                    each light and dark); stryker.config.mjs (planted mistakes in
-                    src/lib); parity.json, every action it takes through
+                    each light and dark, two in every theme);
+                    stryker.config.mjs (planted mistakes in src/lib);
+                    parity.json, every action it takes through
                     reflux serve and its twin on the command line (D19)
 docs/               roadmap, milestone plans, design notes, data format,
                     data-quality report, spike write-ups, V notes, the
@@ -719,9 +747,16 @@ tools/              check.vsh (the CI checks), affected.vsh (the checks a
                     gen_m14_dwsim.py and watch_dwsim.ps1 (the reference
                     flowsheet saved as DWSIM builds it, and DWSIM's
                     application timed by its windows' titles),
-                    sandbox/ (the Windows installer on a clean, offline
-                    Windows Sandbox: check.ps1 starts it, run.ps1 installs,
-                    solves and drives the application inside),
+                    downloads/ (M15: the command line's archives and the
+                    Python wheels: build.vsh compiles what they hold, pack.py
+                    packs it with the data and the licences and refuses what
+                    a plain machine couldn't run, try.sh, try.ps1 and try.py
+                    install and use each where there's nothing else),
+                    sandbox/ (on a clean, offline Windows Sandbox: check.ps1
+                    starts the installer's trial, run.ps1 installs, solves and
+                    drives the application inside, downloads.ps1 runs
+                    downloads/try.ps1, and allow.ps1 lets unsigned programs
+                    run in there),
                     gen_m10b_bench.py and bench_m10b.v (a flowsheet's solve
                     and study from Python, and a Python unit's cost),
                     gen_m9_fixtures.py and expr_render.v (expressions against
@@ -837,7 +872,8 @@ at the edges, i.e. input files and printed output.
 optimisation and fitting), M6 (activity models and liquid–liquid
 equilibrium), M5a (water and steam), M5b (transport of mixtures, and
 IF97 behind the flash), M7 (columns), M10b (flowsheets from Python), M12
-(advanced thermodynamics) and M14 (the application) are done.** The exit
+(advanced thermodynamics), M14 (the application) and M15 (forms, examples and
+downloads) are done.** The exit
 reviews are at the ends of
 [docs/m1-plan.md](docs/m1-plan.md), [docs/m2-plan.md](docs/m2-plan.md),
 [docs/m3-plan.md](docs/m3-plan.md), [docs/m4-plan.md](docs/m4-plan.md),
@@ -845,7 +881,8 @@ reviews are at the ends of
 [docs/m8-plan.md](docs/m8-plan.md), [docs/m6-plan.md](docs/m6-plan.md),
 [docs/m5-plan.md](docs/m5-plan.md), [docs/m5b-plan.md](docs/m5b-plan.md),
 [docs/m7-plan.md](docs/m7-plan.md), [docs/m10b-plan.md](docs/m10b-plan.md),
-[docs/m12-plan.md](docs/m12-plan.md) and [docs/m14-plan.md](docs/m14-plan.md).
+[docs/m12-plan.md](docs/m12-plan.md), [docs/m14-plan.md](docs/m14-plan.md) and
+[docs/m15-plan.md](docs/m15-plan.md).
 What exists now:
 
 - [x] Model contract built on the residual Helmholtz energy F(T, V, n), with
@@ -1191,11 +1228,22 @@ And from M14, the application ([docs/ui.md](docs/ui.md)):
       same laptop ([docs/benchmarks.md](docs/benchmarks.md)).
 - [x] An eleventh release, v0.11.0 ([CHANGELOG.md](CHANGELOG.md)).
 
-Next is M15: a newer V, forms for specifications, studies and
-optimisations, a start page with examples, more themes, and downloads for
-Python and the command line ([docs/m15-plan.md](docs/m15-plan.md)). M11
-(CAPE-OPEN and FMI) and M13 (equation-oriented solving and dynamics) come
-after it.
+And from M15:
+
+- [x] Forms for specifications, studies and optimisations: what to vary
+      chosen from the file's own numbers, what to meet or report picked or
+      typed, with its value at the last solve.
+- [x] A start page with the recent flowsheets drawn, twenty-five worked
+      examples ([examples/](examples/README.md)), and six themes, two of them
+      high contrast.
+- [x] The command line as a download that runs from its own folder, and wheels
+      for Python with the data inside, each built and tried in CI on machines
+      without reflux, V or a C compiler ([docs/install.md](docs/install.md)).
+- [x] V at 0.5.3, no answer moved by it, and every CI job under 45 minutes.
+- [x] A twelfth release, v0.12.0 ([CHANGELOG.md](CHANGELOG.md)).
+
+M11 (CAPE-OPEN and FMI) and M13 (equation-oriented solving and dynamics) come
+next.
 
 ## Roadmap
 
@@ -1209,9 +1257,9 @@ how they get replaced, and CAPE-OPEN / FMI interop. The critical path:
 reactors ✓, **M8** specifications, studies and optimisation ✓, **M6**
 activity models and liquid–liquid equilibrium ✓, **M5a** water and steam ✓,
 **M5b** transport of mixtures ✓, **M7** columns ✓ and **M10b** flowsheets
-from Python ✓ build on M4, **M12** advanced thermodynamics ✓ on M3, and
-**M14** the application ✓ on M10b. **M11** CAPE-OPEN and FMI and **M13**
-equation-oriented solving follow.
+from Python ✓ build on M4, **M12** advanced thermodynamics ✓ on M3,
+**M14** the application ✓ on M10b, and **M15** forms, examples and downloads ✓
+on M14. **M11** CAPE-OPEN and FMI and **M13** equation-oriented solving follow.
 
 ## Development
 
@@ -1235,9 +1283,12 @@ put the new commit there so CI and your machine stay on the same V. Its
 `ui` job checks the application's frontend, and its `package` job runs
 the browser tests, builds the installers (NSIS on Windows, an AppImage and
 a `.deb` on Linux), and installs each where reflux never was, solving the
-reference flowsheet with what it installed.
+reference flowsheet with what it installed. Its `downloads` jobs do the same for
+the command line's archives and the Python wheels, Linux's built in PyPA's
+manylinux image.
 
-Releases are tags on `main`, `vX.Y.Z`, as source: build one with
+Releases are tags on `main`, `vX.Y.Z`, with their downloads on GitHub
+([docs/install.md](docs/install.md)); from the source, build one with
 `v -prod -cc gcc -o reflux .`. [CHANGELOG.md](CHANGELOG.md) has each release,
 what the version numbers promise, and how a release is made:
 `v run tools/release.vsh` refuses until everything holds, then prints the tag

@@ -232,8 +232,8 @@ flowsheet | Flowsheet |  | - | error | format 9 is new / a header unclosed | nul
   flowsheet.units | Units |  | 1 | unsolved |  | {"line":14}
     unit.mix | mix |  | - | unsolved | The solve failed | {"line":14}
   flowsheet.streams | Streams |  | 0 | complete |  | null
-  flowsheet.specs | Specifications |  | 1 | complete |  | {"line":16}
-    spec.purity | purity |  | - | complete |  | {"line":16}
+  flowsheet.specs | Specifications |  | 1 | unsolved |  | {"spec":"purity","line":16}
+    spec.purity | purity |  | - | unsolved | The solve failed | {"spec":"purity","line":16}
 analysis | Analysis |  | - | complete |  | null
   analysis.studies | Studies |  | 0 | complete |  | null
   analysis.optimisations | Optimisations |  | 0 | complete |  | null
@@ -276,8 +276,8 @@ flowsheet | Flowsheet |  | - | unsolved |  | null
   flowsheet.units | Units |  | 1 | unsolved |  | {"line":14}
     unit.mix | mix |  | - | unsolved | The solve failed | {"line":14}
   flowsheet.streams | Streams |  | 0 | complete |  | null
-  flowsheet.specs | Specifications |  | 1 | complete |  | {"line":16}
-    spec.purity | purity |  | - | complete |  | {"line":16}
+  flowsheet.specs | Specifications |  | 1 | unsolved |  | {"spec":"purity","line":16}
+    spec.purity | purity |  | - | unsolved | The solve failed | {"spec":"purity","line":16}
 analysis | Analysis |  | - | complete |  | null
   analysis.studies | Studies |  | 0 | complete |  | null
   analysis.optimisations | Optimisations |  | 0 | complete |  | null

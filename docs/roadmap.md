@@ -75,6 +75,7 @@ flowchart LR
   M7 --> M13[M13 Equation-oriented, dynamics]
   M8 --> M13
   M10b --> M14[M14 UI]
+  M14 --> M15[M15 Easier to start with]
 ```
 
 ### M0 — Foundations
@@ -589,6 +590,20 @@ D17) and installers for Windows and Linux (its D16). Its exit, everything
 from a script, is its criterion 2: `ui/parity.json`, each action's twin
 on the command line held byte for byte.
 
+### M15 — Easier to start with, and to get
+- V moved to a newer release, and CI's jobs under 45 minutes.
+- Forms for specifications, studies and optimisations.
+- A start page: recent flowsheets drawn, and worked examples.
+- Themes.
+- The command line and the Python package as downloads.
+
+**Exit:** someone who has never seen a flowsheet file can set up and run a
+study, and `pip install` and the command line's download work on a machine
+with no compiler.
+
+**M15 is done,** released as 0.12.0. Its plan, with its decisions and the
+exit review, is in [m15-plan.md](m15-plan.md).
+
 ---
 
 ## Tracks
@@ -712,7 +727,7 @@ on the command line held byte for byte.
 ### I — Interoperability
 - I1 C ABI shared library: zero-copy arrays, vectorised calls. **M10a** (done)
 - I2 Python package (`ctypes` first, wheels later); flowsheet objects. **M10a** (the
-  `ctypes` package, done), **M10b** (flowsheet objects, done); wheels later
+  `ctypes` package, done), **M10b** (flowsheet objects, done), **M15** (wheels, done)
 - I3 CAPE-OPEN 1.1 property package; then unit operations; then reflux
   as a host for other vendors' CAPE-OPEN components. **M11**
 - I4 FMI 3.0 export (co-simulation first, model exchange after M13). **M11**

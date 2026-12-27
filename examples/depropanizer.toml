@@ -1,0 +1,83 @@
+# A depropanizer
+#
+# The same feed goes to two columns. The shortcut column estimates how many
+# stages and how much reflux the job needs. The other column is worked out
+# properly, with its balances and its equilibrium on every stage.
+#
+# The estimate is about 20 stages at a reflux ratio of 1.65. The real column
+# has 20 stages and a ratio of 2.5, so its top is purer.
+#
+# Try: the estimate's own ratio, 1.65, in the real column. Is it as pure as
+# the estimate said?
+
+format = 9
+
+[components]
+names = ["ethane", "propane", "n-butane", "n-pentane"]
+
+[model]
+equation = "PR"
+
+# The feed, twice over: once for each column.
+[feed.feed]
+T = "320 K"
+P = "15 bar"
+flow = "100 mol/s"
+mole_fractions = { ethane = 0.1, propane = 0.3, n-butane = 0.5, n-pentane = 0.1 }
+
+[feed.design]
+T = "320 K"
+P = "15 bar"
+flow = "100 mol/s"
+mole_fractions = { ethane = 0.1, propane = 0.3, n-butane = 0.5, n-pentane = 0.1 }
+
+# The real column. Its two specifications are the reflux ratio and how much
+# leaves at the bottom.
+[unit.column]
+type = "column"
+stages = 20
+feeds = { feed = 10 }
+feed = "feed"
+distillate = "top"
+bottoms = "bottom"
+condenser = "total"
+reboiler = "partial"
+pressure = "15 bar"
+specs = ["reflux_ratio = 2.5", "bottoms.F = 60 mol/s"]
+
+# The estimate: 98% of the propane and 2% of the butane go to the top.
+[unit.shortcut]
+type = "shortcut_column"
+feed = "design"
+distillate = "design top"
+bottoms = "design bottom"
+light_key = "propane"
+heavy_key = "n-butane"
+recoveries = [0.98, 0.02]
+reflux_factor = 1.3
+pressure = "15 bar"
+condenser = "total"
+
+[diagram.unit.column]
+at = [18, 19]
+
+[diagram.unit.shortcut]
+at = [19, 2]
+
+[diagram.stream.feed]
+at = [8, 29]
+
+[diagram.stream.design]
+at = [9, 9]
+
+[diagram.stream.top]
+at = [32, 21]
+
+[diagram.stream.bottom]
+at = [32, 42]
+
+[diagram.stream."design top"]
+at = [33, 4]
+
+[diagram.stream."design bottom"]
+at = [33, 14]

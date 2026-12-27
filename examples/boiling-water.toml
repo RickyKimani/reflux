@@ -1,0 +1,42 @@
+# Heating water until it boils
+#
+# Cold water goes through a heater of 40 kW. The first part of the heat warms
+# it to its boiling point. The rest turns some of it to steam, and while it
+# boils its temperature stays where it is.
+#
+# Look at the stream called boiling: its temperature, and how much of it is
+# vapour.
+#
+# Try: 5 kW, which only warms it, and 100 kW, which boils all of it.
+
+format = 9
+
+[components]
+names = ["water"]
+
+# IAPWS-95 is the international standard for water and steam.
+[model]
+equation = "IAPWS-95"
+
+[feed.cold]
+T = "20 degC"
+P = "1 bar"
+flow = "100 kg/h"
+mole_fractions = { water = 1 }
+
+# A heater with its heat given. You can give the temperature it reaches
+# instead, as outlet_T, and reflux finds the heat.
+[unit.heater1]
+type = "heater"
+in = "cold"
+out = "boiling"
+duty = "40 kW"
+
+[diagram.unit.heater1]
+at = [18, 2]
+
+[diagram.stream.boiling]
+at = [32, 4]
+
+[diagram.stream.cold]
+at = [8, 4]

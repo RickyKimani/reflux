@@ -1,10 +1,10 @@
 <script lang="ts">
-  // Settings: the application's own, the theme, its size and the figures shown, each
+  // Settings: the application's own, the theme, an exported plot's, the size and the figures shown, each
   // kept between sessions and shared by every window. Each control has one
   // home (the owner's notes of 2026-12-23): the unit set is the simulation's,
   // in its Units of measure, and Auto-solve the toolbar's, beside Solve.
   import type { App } from '../app.svelte';
-  import { figuresRange, themes, zoomLevels, type Theme } from '../lib/settings';
+  import { figuresRange, plotThemes, themes, zoomLevels, type PlotTheme, type Theme } from '../lib/settings';
   import { formatNumber } from '../lib/format';
   let { app }: { app: App } = $props();
   const sample = [101325, 0.0123456, -87666.0985, 3.41e-12];
@@ -31,6 +31,17 @@
       onchange={(e) => app.setZoom(Number((e.currentTarget as HTMLSelectElement).value))}
     >
       {#each zoomLevels as z (z)}<option value={z}>{Math.round(z * 100)}%</option>{/each}
+    </select>
+  </div>
+  <div class="field">
+    <label for="s-plots">Export plots in</label>
+    <select
+      id="s-plots"
+      value={app.settings.plotTheme}
+      title="An exported plot usually goes on white paper"
+      onchange={(e) => app.setPlotTheme((e.currentTarget as HTMLSelectElement).value as PlotTheme)}
+    >
+      {#each plotThemes as t (t.id)}<option value={t.id}>{t.label}</option>{/each}
     </select>
   </div>
   <div class="label">Numbers</div>
@@ -73,7 +84,9 @@
     width: var(--inspector);
     color: var(--text-2);
   }
-  select,
+  select {
+    width: var(--sections);
+  }
   input[type='number'] {
     width: var(--field);
   }

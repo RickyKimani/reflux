@@ -1,0 +1,41 @@
+# Pumping water up to a tank
+#
+# A pump raises the pressure of the water by 2 bar, enough to lift it about 20
+# metres. A real pump loses some of its power on the way, so it's given an
+# efficiency.
+#
+# Look at the pump's power, and at how little the water warms up.
+#
+# Try: an efficiency of 1, which is a perfect pump, or twice the flow.
+
+format = 9
+
+[components]
+names = ["water"]
+
+# IAPWS-95 is the international standard for water and steam.
+[model]
+equation = "IAPWS-95"
+
+[feed.supply]
+T = "20 degC"
+P = "1 bar"
+flow = "10000 kg/h"
+mole_fractions = { water = 1 }
+
+# The rise in pressure, and the part of the power that reaches the water.
+[unit.pump1]
+type = "pump"
+in = "supply"
+out = "pumped"
+delta_P = "2 bar"
+efficiency = 0.7
+
+[diagram.unit.pump1]
+at = [19, 2]
+
+[diagram.stream.pumped]
+at = [33, 4]
+
+[diagram.stream.supply]
+at = [9, 4]

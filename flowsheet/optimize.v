@@ -111,8 +111,11 @@ fn read_optimizations(mut tables Section, l Loaded) ![]OptimizePlan {
 		}
 		mut constraints := []expr.Equation{}
 		if t.has('subject_to') {
+			listed := t.strings('subject_to')!
+			// After strings, which marks it a list: a key is what it was last
+			// read as, and a constraint's names are renamed with the rest.
 			t.mark('subject_to', .equation)
-			for c in t.strings('subject_to')! {
+			for c in listed {
 				q := expr.equation(l.variables.context, &no_definitions, c) or {
 					if err is expr.ExprError {
 						e := err as expr.ExprError

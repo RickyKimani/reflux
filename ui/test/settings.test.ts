@@ -2,12 +2,18 @@ import { describe, expect, it } from 'vitest';
 import {
   addRecent,
   defaults,
+  groundOf,
   keptFor,
   maxRecent,
+  movedRecent,
   openedAt,
   parse,
+  plotThemes,
   samePath,
   storageKey,
+  themeDrawn,
+  themes,
+  withoutRecent,
   zoomLevels,
   zoomStep,
 } from '../src/lib/settings';
@@ -98,6 +104,7 @@ describe('recent files', () => {
     expect(storageKey).toBe('reflux.settings');
     expect(parse(null)).toEqual({
       theme: 'light',
+      plotTheme: 'light',
       zoom: 1,
       units: 'SI',
       unitSets: [],
@@ -110,6 +117,7 @@ describe('recent files', () => {
       recent: [],
       opened: {},
       plots: {},
+      results: {},
     });
   });
   it("keep the stream table's groups, each once, and nothing but names", () => {
@@ -188,5 +196,105 @@ describe("the diagram's settings", () => {
     expect([defaults.grid, defaults.snap]).toEqual([true, true]);
     expect(parse(JSON.stringify({ grid: false, snap: false }))).toMatchObject({ grid: false, snap: false });
     expect(parse(JSON.stringify({ grid: 'no', snap: 0 }))).toMatchObject({ grid: true, snap: true });
+  });
+});
+
+describe('the themes', () => {
+  it('are the seven approved, in Settings’ order, each on its ground', () => {
+    expect(themes.map((t) => [t.id, t.label, t.ground])).toEqual([
+      ['system', 'Same as the system', null],
+      ['light', 'Light', 'light'],
+      ['dark', 'Dark', 'dark'],
+      ['contrast-light', 'High contrast light', 'light'],
+      ['contrast-dark', 'High contrast dark', 'dark'],
+      ['catppuccin-mocha', 'Catppuccin Mocha', 'dark'],
+      ['gruvbox-dark', 'Gruvbox Dark', 'dark'],
+    ]);
+  });
+  it('are kept by name, and Light for a name not known', () => {
+    for (const t of themes) expect(parse(JSON.stringify({ theme: t.id })).theme).toBe(t.id);
+    expect(parse('{"theme": "solarized"}').theme).toBe('light');
+  });
+  it("follow the system where that's chosen, and only there", () => {
+    const usual = { dark: false, contrast: false };
+    const dark = { dark: true, contrast: false };
+    expect(themeDrawn('system', usual)).toBe('light');
+    expect(themeDrawn('system', dark)).toBe('dark');
+    for (const t of themes)
+      if (t.id !== 'system') for (const s of [usual, dark]) expect(themeDrawn(t.id, s), t.id).toBe(t.id);
+  });
+  it("are high contrast under a contrast theme of the system's, whatever is chosen", () => {
+    for (const t of themes) {
+      expect(themeDrawn(t.id, { dark: false, contrast: true }), t.id).toBe('contrast-light');
+      expect(themeDrawn(t.id, { dark: true, contrast: true }), t.id).toBe('contrast-dark');
+    }
+  });
+  it('say their ground, light for one not known', () => {
+    for (const t of themes) expect(groundOf(t.id)).toBe(t.ground ?? 'light');
+    expect(groundOf('gruvbox-dark')).toBe('dark');
+    expect(groundOf(undefined)).toBe('light');
+  });
+  it('for an exported plot are Light, or the one shown when asked', () => {
+    expect(plotThemes.map((t) => [t.id, t.label])).toEqual([
+      ['light', 'Light'],
+      ['shown', 'The theme shown'],
+    ]);
+    expect(parse('{"plotTheme": "shown"}').plotTheme).toBe('shown');
+    expect(parse('{"plotTheme": "dark"}').plotTheme).toBe('light');
+  });
+});
+
+describe("recent files' last results", () => {
+  const solved = { text: '3.a', state: 'solved' as const, phases: { feed: 'vapour' as const } };
+  it('are kept for the recent files alone, and only as one is', () => {
+    const s = parse(
+      JSON.stringify({ recent: ['a', 'b', 'c'], results: { a: solved, b: { state: 'solved' }, c: 7, gone: solved } }),
+    );
+    expect(s.results).toStrictEqual({ a: solved });
+    for (const results of [null, 3, 'x', [solved]]) expect(parse(JSON.stringify({ results })).results).toEqual({});
+  });
+});
+
+describe('a recent file', () => {
+  const plot = 'profile of reactor1';
+  const of = (state: 'solved' | 'failed') => ({ text: '1.a', state, phases: {} });
+  const s = {
+    recent: ['C:\\a.toml', 'C:\\b.toml', 'C:\\c.toml'],
+    opened: { 'C:\\a.toml': 1, 'C:\\b.toml': 2, 'C:\\c.toml': 3 },
+    plots: { 'C:\\b.toml': [plot] },
+    results: { 'C:\\b.toml': of('solved'), 'C:\\c.toml': of('failed') },
+  };
+  it('found somewhere else keeps its place and what was kept for it', () => {
+    expect(movedRecent(s, 'C:\\b.toml', 'D:\\new\\b.toml', true)).toStrictEqual({
+      recent: ['C:\\a.toml', 'D:\\new\\b.toml', 'C:\\c.toml'],
+      opened: { 'C:\\a.toml': 1, 'D:\\new\\b.toml': 2, 'C:\\c.toml': 3 },
+      plots: { 'D:\\new\\b.toml': [plot] },
+      results: { 'D:\\new\\b.toml': of('solved'), 'C:\\c.toml': of('failed') },
+    });
+  });
+  it("found at one the list has takes its place, that one's own things kept", () => {
+    expect(movedRecent(s, 'C:\\b.toml', 'C:\\c.toml', true)).toStrictEqual({
+      recent: ['C:\\a.toml', 'C:\\c.toml'],
+      opened: { 'C:\\a.toml': 1, 'C:\\c.toml': 3 },
+      plots: { 'C:\\c.toml': [plot] },
+      results: { 'C:\\c.toml': of('failed') },
+    });
+    // The same file by another case, on Windows.
+    expect(movedRecent(s, 'C:\\b.toml', 'c:/C.toml', true).recent).toEqual(['C:\\a.toml', 'c:/C.toml']);
+    expect(movedRecent(s, 'C:\\b.toml', 'c:/C.toml', false).recent).toEqual(['C:\\a.toml', 'c:/C.toml', 'C:\\c.toml']);
+  });
+  it('found where it was changes nothing', () => {
+    expect(movedRecent(s, 'C:\\b.toml', 'C:\\b.toml', true)).toStrictEqual(s);
+    // The same file, its name written another way: still in the list.
+    expect(movedRecent(s, 'C:\\b.toml', 'C:\\B.toml', true).recent).toEqual(['C:\\a.toml', 'C:\\B.toml', 'C:\\c.toml']);
+  });
+  it('taken off the list takes what was kept for it', () => {
+    expect(withoutRecent(s, 'C:\\b.toml')).toStrictEqual({
+      recent: ['C:\\a.toml', 'C:\\c.toml'],
+      opened: { 'C:\\a.toml': 1, 'C:\\c.toml': 3 },
+      plots: {},
+      results: { 'C:\\c.toml': of('failed') },
+    });
+    expect(withoutRecent(s, 'C:\\nowhere.toml')).toStrictEqual(s);
   });
 });

@@ -1,0 +1,63 @@
+# How hot is a flame?
+#
+# Methane is burnt in a little more air than it needs. No heat gets out, so
+# all of it goes into hot gas, and that sets the temperature of the flame.
+#
+# Look at the temperature of the stream called flame. A real one is a little
+# cooler, because it shines some of its heat away and because at this heat
+# some of the products fall apart again.
+#
+# Try: twice the air. The extra nitrogen has to be heated too.
+
+format = 9
+
+[components]
+names = ["methane", "oxygen", "nitrogen", "carbon dioxide", "water"]
+
+[model]
+equation = "PR"
+
+[feed.fuel]
+T = "25 degC"
+P = "1 bar"
+flow = "1 kmol/h"
+mole_fractions = { methane = 1 }
+
+[feed.air]
+T = "25 degC"
+P = "1 bar"
+flow = "10 kmol/h"
+mole_fractions = { oxygen = 0.21, nitrogen = 0.79 }
+
+[unit.mixer1]
+type = "mixer"
+in = ["fuel", "air"]
+out = "mixer1_out1"
+
+# A reactor where you say how far the reaction goes: here all the way.
+# adiabatic means that no heat gets in or out.
+[unit.reactor1]
+type = "conversion_reactor"
+in = "mixer1_out1"
+out = "flame"
+conversions = [{ reaction = "r1", key = "methane", conversion = 1 }]
+adiabatic = true
+
+# The reaction, balanced.
+[reaction.r1]
+equation = "CH4 + 2 O2 = CO2 + 2 H2O"
+
+[diagram.unit.mixer1]
+at = [18, 4]
+
+[diagram.unit.reactor1]
+at = [32, 2]
+
+[diagram.stream.flame]
+at = [47, 6]
+
+[diagram.stream.fuel]
+at = [8, 5]
+
+[diagram.stream.air]
+at = [8, 13]

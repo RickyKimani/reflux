@@ -1,0 +1,156 @@
+# Steam reforming with a fuel cell
+#
+# Methane and steam make hydrogen in a reformer. The hydrogen goes to a solid
+# oxide fuel cell, which uses three quarters of it. What is left is burnt, and
+# the steam that all of this makes is taken out and sent back to the start.
+#
+# Look at the heat the reformer needs beside the heat the fuel cell and the
+# afterburner give: together they give more than enough. In a real cell, a
+# good part of the cell's share comes out as electricity.
+#
+# Try: a conversion of 0.5 in the fuel cell. The afterburner then burns what
+# the cell leaves.
+
+format = 9
+
+[components]
+names = ["methane", "water", "hydrogen", "carbon monoxide", "carbon dioxide", "oxygen"]
+
+[model]
+equation = "PR"
+
+[feed.methane]
+T = "298.15 K"
+P = "1 atm"
+flow = "1 mol/s"
+mole_fractions = { methane = 1, water = 0, hydrogen = 0, "carbon monoxide" = 0, "carbon dioxide" = 0, oxygen = 0 }
+
+[feed.oxygen]
+T = "298.15 K"
+P = "1 atm"
+flow = "2 mol/s"
+mole_fractions = { methane = 0, water = 0, hydrogen = 0, "carbon monoxide" = 0, "carbon dioxide" = 0, oxygen = 1 }
+
+# The steam goes round a loop, so the first pass needs a guess of it. reflux
+# usually finds one on its own. Here it can't: the splitter has to have
+# 3 mol/s to send back from the start.
+[estimate.steam]
+T = "800 degC"
+P = "1 atm"
+flow = "3 mol/s"
+mole_fractions = { methane = 0, water = 1, hydrogen = 0, "carbon monoxide" = 0, "carbon dioxide" = 0, oxygen = 0 }
+
+[unit.mix]
+type = "mixer"
+in = ["methane", "steam"]
+out = "reformer feed"
+
+[unit.preheater]
+type = "heater"
+in = "reformer feed"
+out = "hot feed"
+outlet_T = "800 degC"
+
+# A Gibbs reactor needs no reactions: it finds the most stable mixture its
+# elements allow. The oxygen isn't there yet, so it takes no part.
+[unit.reformer]
+type = "gibbs_reactor"
+in = "hot feed"
+out = "syngas"
+T = "800 degC"
+inert = ["oxygen"]
+
+[unit."oxygen heater"]
+type = "heater"
+in = "oxygen"
+out = "hot oxygen"
+outlet_T = "800 degC"
+
+[unit."anode mix"]
+type = "mixer"
+in = ["hot oxygen", "syngas"]
+out = "anode feed"
+
+# Three quarters of the hydrogen reacts here.
+[unit."fuel cell"]
+type = "conversion_reactor"
+in = "anode feed"
+out = "exhaust"
+T = "800 degC"
+conversions = [{ reaction = "hydrogen", key = "hydrogen", conversion = 0.75 }]
+
+# Everything that still burns is burnt.
+[unit.afterburner]
+type = "conversion_reactor"
+in = "exhaust"
+out = "flue"
+T = "800 degC"
+conversions = [{ reaction = "methane", key = "methane", conversion = 1 },
+	{ reaction = "carbon monoxide", key = "carbon monoxide", conversion = 1 },
+	{ reaction = "hydrogen", key = "hydrogen", conversion = 1 }]
+
+[unit.separator]
+type = "component_separator"
+in = "flue"
+out = ["water", "gas"]
+fractions = { water = 1 }
+T = "800 degC"
+P = "1 atm"
+
+# As much steam goes back as the reformer needs, and the rest leaves.
+[unit.splitter]
+type = "splitter"
+in = "water"
+out = ["steam", "purge"]
+flows = { steam = "3 mol/s" }
+
+# The three reactions of the fuel cell and the afterburner.
+[reaction.hydrogen]
+equation = "2 H2 + O2 = 2 H2O"
+
+[reaction.methane]
+equation = "CH4 + 2 O2 = CO2 + 2 H2O"
+
+[reaction."carbon monoxide"]
+equation = "2 CO + O2 = 2 CO2"
+
+[diagram.unit.mix]
+at = [14, 14]
+
+[diagram.unit.preheater]
+at = [26, 14]
+
+[diagram.unit.reformer]
+at = [38, 12]
+
+[diagram.unit."oxygen heater"]
+at = [38, 1]
+
+[diagram.unit."anode mix"]
+at = [52, 13]
+
+[diagram.unit."fuel cell"]
+at = [65, 11]
+
+[diagram.unit.afterburner]
+at = [79, 11]
+
+[diagram.unit.separator]
+at = [93, 12]
+flip = "vertical"
+
+[diagram.unit.splitter]
+at = [92, 25]
+flip = "horizontal"
+
+[diagram.stream.methane]
+at = [8, 15]
+
+[diagram.stream.oxygen]
+at = [8, 3]
+
+[diagram.stream.gas]
+at = [108, 14]
+
+[diagram.stream.purge]
+at = [108, 33]

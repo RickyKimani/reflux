@@ -277,3 +277,117 @@ jobs:
             REFLUX_DATA=${data%/components} /tmp/squashfs-root/usr/bin/reflux solve testdata/flowsheets/reference.toml --json /tmp/appimage.json
             cmp /tmp/deb.json /tmp/appimage.json
             echo "the .deb and the AppImage solved the reference flowsheet alike"'
+
+  # M15 steps 11 and 12 (D14 to D16, criteria 8 and 9): the command line's
+  # download, a .zip or a .tar.gz with its data and examples, and the Python
+  # package's wheel. The Linux two are built in PyPA's manylinux_2_28 image,
+  # whose glibc is as old as the tag says, so that they run on the distributions
+  # in use and not only on this runner's (D15); pack.py refuses them if they ask
+  # for more.
+  downloads:
+    name: ${{ matrix.os }} / downloads
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      # 2026.12's, pinned. M15 step 0 built and tried reflux in it.
+      MANYLINUX: quay.io/pypa/manylinux_2_28_x86_64@sha256:bebc4d849e2a03ded5255f6ab2bc20accf34e892eb2f2e5d9d8341acf8836058
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-v
+        with:
+          image: ${{ runner.os == 'Linux' && env.MANYLINUX || '' }}
+
+      - name: Install gcc (Windows)
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          release: false
+          install: mingw-w64-ucrt-x86_64-gcc
+
+      - name: Put gcc on PATH (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: echo 'C:\msys64\ucrt64\bin' >> "$GITHUB_PATH"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.3.2
+
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        run: v run tools/downloads/build.vsh
+
+      - name: Build (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$RUNNER_TEMP/vlang:/v" -v "$PWD:/reflux" \
+            -w /reflux "$MANYLINUX" bash -euc 'PATH=/v:$PATH v run tools/downloads/build.vsh'
+
+      - name: Pack
+        run: uv run --no-project --python 3.13 python tools/downloads/pack.py
+
+      - name: Keep the downloads
+        uses: actions/upload-artifact@v5
+        with:
+          name: downloads-${{ runner.os }}
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+            dist/*.whl
+          if-no-files-found: error
+
+  # Each download on a machine that has only itself: no V, no gcc on Linux, and
+  # no more of the repository than the reference flowsheet and the scripts. The
+  # programs hold the path of the data they were built beside, so this has to be
+  # another machine, where there's nothing at that path.
+  try-downloads:
+    name: ${{ matrix.os }} / downloads tried
+    needs: downloads
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            tools/downloads
+            testdata/flowsheets
+
+      - uses: actions/download-artifact@v6
+        with:
+          name: downloads-${{ runner.os }}
+          path: dist
+
+      - uses: actions/setup-python@v6
+        if: runner.os == 'Windows'
+        with:
+          python-version: '3.13'
+
+      - name: Try (Windows)
+        if: runner.os == 'Windows'
+        run: tools/downloads/try.ps1 -Downloads dist -Flowsheets testdata/flowsheets
+
+      # Debian 12's own Python is 3.11, and Ubuntu 22.04's is 3.10, which is too
+      # old for the package, with 3.11 beside it in its archive.
+      - name: Try (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          try() { # IMAGE PYTHON
+            echo "::group::$1"
+            docker run --rm -v "$PWD:/w:ro" "$1" sh -euc "
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends $2 $2-venv ca-certificates > /dev/null
+              PYTHON=$2 sh /w/tools/downloads/try.sh /w/dist /w/testdata/flowsheets"
+            echo '::endgroup::'
+          }
+          try debian:12-slim python3
+          try ubuntu:22.04 python3.11

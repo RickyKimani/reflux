@@ -207,10 +207,20 @@ fn table_group(parts []Part) string {
 	return parts[0].name
 }
 
-// table_place is where a new table goes: after the last of its own (an
-// array table's own, or its parent's), else of its group, else before the
-// first of a later group, else at the end.
-fn table_place(text string, spans []Span, parts []Part) int {
+// table_place is where a new table goes: before the first of its own
+// sub-tables ([study.s] before [study.s.report], since V's parser refuses
+// it after), else after the last of its own (an array table's own, or its
+// parent's), else of its group, else before the first of a later group,
+// else at the end.
+fn table_place(text string, spans []Span, parts []Part, array bool) int {
+	if !array {
+		own := path_text(parts) + '.'
+		for sp in spans {
+			if sp.kind in [.table, .array_table] && sp.path.starts_with(own) {
+				return sp.whole_start
+			}
+		}
+	}
 	mut wants := []string{}
 	if parts.len > 1 {
 		wants << path_text(parts.filter(it.index < 0))
@@ -247,7 +257,7 @@ fn new_table(text string, spans []Span, parts []Part, array bool, entries []stri
 	for x in entries {
 		body += x + nl
 	}
-	at := table_place(text, spans, parts)
+	at := table_place(text, spans, parts, array)
 	if at < text.len {
 		return TextEdit{at, at, body + nl}
 	}
@@ -317,7 +327,16 @@ fn (mut e Editing) set_text(parts []Part, value string) ! {
 		up := path_text(parts[..j])
 		if h := header_span(spans, up) {
 			at := entry_place(e.text, spans, h)
-			line := nested(parts[j..], value)!
+			rest := parts[j..]
+			// Beside dotted keys of the same table (report.gas), one more.
+			own := path_text(parts[..j + 1]) + '.'
+			dotted := rest.all(it.index < 0)
+				&& spans.any(it.kind == .entry && it.depth == 0 && it.path.starts_with(own))
+			line := if dotted {
+				'${rest.map(toml_key(it.name)).join('.')} = ${value}'
+			} else {
+				nested(rest, value)!
+			}
 			e.change([insert_lines(e.text, at, line + eol(e.text))])
 			return
 		}
@@ -338,6 +357,32 @@ fn (mut e Editing) set_text(parts []Part, value string) ! {
 		return refuse('the file has no ${path_text(parts[..d])}')
 	}
 	e.change([new_table(e.text, spans, parts[..d], false, [nested(parts[d..], value)!])])
+}
+
+// next_table puts a row after the last of a list written as tables of its
+// own ([[study.s.vary]]), as one more of them. It says whether the list is
+// written so.
+fn (mut e Editing) next_table(parts []Part, row map[string]json2.Any) !bool {
+	at := parts.last().index
+	if at < 0 {
+		return false
+	}
+	spans := scan(e.text) or { return refuse("the file doesn't scan: ${err.msg()}") }
+	list := parts[..parts.len - 1]
+	path := path_text(list)
+	n := spans.filter(it.kind == .array_table && it.path.starts_with(path + '[')).len
+	if n == 0 || at < n {
+		return false
+	}
+	if at > n {
+		return refuse('${path} has ${n} elements: ${at} is past the next')
+	}
+	mut entries := []string{cap: row.len}
+	for k, x in row {
+		entries << '${toml_key(k)} = ${toml_value(x)!}'
+	}
+	e.change([new_table(e.text, spans, list, true, entries)])
+	return true
 }
 
 // remove_key takes a key out: a table with its sub-tables, or an entry or
@@ -447,7 +492,10 @@ fn (mut s Server) op_set(mut e Editing, op json2.Any) ! {
 	if v is json2.Null {
 		e.remove_key(path_text(parts))!
 	} else {
-		e.set_text(parts, toml_value(v)!)!
+		apart := if v is map[string]json2.Any { e.next_table(parts, v)! } else { false }
+		if !apart {
+			e.set_text(parts, toml_value(v)!)!
+		}
 		e.set << path_text(parts)
 	}
 	if p := field(op, 'prune') {
@@ -455,6 +503,39 @@ fn (mut s Server) op_set(mut e Editing, op json2.Any) ! {
 			e.prune << path_text(parts[..parts.len - 1])
 		}
 	}
+}
+
+// input: key, one of `reflux/inputs`' (unit.valve.outlet_P), and value, in
+// SI: its number written where the file has it, in the unit the file writes
+// it in. An optimum put in the flowsheet is one of these for each input
+// (M15's D19).
+fn (mut s Server) op_input(mut e Editing, op json2.Any) ! {
+	key := need_string(op, '', 'key') or { return refuse(err.msg()) }
+	given_ := given(op, 'value') or { return refuse('value is missing') }
+	value := if given_ is f64 {
+		given_
+	} else {
+		return refuse('value is a number, in SI')
+	}
+	st := s.state_of(mut e)
+	l := st.loaded or { return refuse(not_loaded(st)) }
+	i := l.input(key) or {
+		return refuse(if err is flowsheet.FlowsheetError { err.reason } else { err.msg() })
+	}
+	mut parts := names_parts(i.table, i.name)
+	for step in i.path.split('.') {
+		parts << Part{
+			name: step.all_before('[')
+		}
+		if step.contains('[') {
+			parts << Part{
+				index: step.all_after('[').all_before(']').int()
+			}
+		}
+	}
+	text := i.text_at(value)
+	pure := text.bytes().all(it.is_digit() || it in [`+`, `-`, `.`, `e`])
+	e.set_text(parts, if pure { text } else { flowsheet.basic_string(text) })!
 }
 
 // connect: unit, port, stream, and index for a port written as a list (in
@@ -590,33 +671,56 @@ fn (mut e Editing) to_format_9(what string) ! {
 	}
 }
 
-// rename: kind (unit, stream, definition or reaction), from and to, at
-// every place the file writes it (occurrences, step 3).
+// rename_kinds are the kinds rename takes, by the words it takes them in: a
+// spec's, study's and optimisation's its table's (M15 step 4).
+const rename_kinds = {
+	'unit':       NameKind.unit
+	'stream':     .stream
+	'definition': .definition
+	'reaction':   .reaction
+	'spec':       .spec
+	'study':      .study
+	'optimize':   .optimize
+}
+
+// kind_word is a kind for a message.
+fn kind_word(k NameKind) string {
+	return match k {
+		.spec { 'specification' }
+		.optimize { 'optimisation' }
+		else { k.str() }
+	}
+}
+
+// rename: kind (unit, stream, definition, reaction, spec, study or
+// optimize), from and to, at every place the file writes it (occurrences,
+// step 3); or a study's output, by kind output and its study.
 fn (mut s Server) op_rename(mut e Editing, op json2.Any) ! {
 	kind_text := need_string(op, '', 'kind') or { return refuse(err.msg()) }
 	from := need_string(op, '', 'from') or { return refuse(err.msg()) }
 	to := need_string(op, '', 'to') or { return refuse(err.msg()) }
-	kind := match kind_text {
-		'unit' { NameKind.unit }
-		'stream' { NameKind.stream }
-		'definition' { NameKind.definition }
-		'reaction' { NameKind.reaction }
-		else { return refuse('kind is unit, stream, definition or reaction, not ${kind_text}') }
-	}
 	why := name_problem(to)
 	if why != '' {
 		return refuse(why)
+	}
+	if kind_text == 'output' {
+		study := need_string(op, '', 'study') or { return refuse(err.msg()) }
+		return e.rename_output(study, from, to)
+	}
+	kind := rename_kinds[kind_text] or {
+		return refuse('kind is ${rename_kinds.keys().join(', ')} or output, not ${kind_text}')
 	}
 	st := s.state_of(mut e)
 	all := occurrences(e.text, st)
 	these := all.filter(it.kind == kind && it.name == from)
 	if these.len == 0 {
-		return refuse("there's no ${kind_text} ${from}${suggest(from, all.filter(it.kind == kind).map(it.name))}")
+		return refuse("there's no ${kind_word(kind)} ${from}${suggest(from, all.filter(it.kind == kind).map(it.name))}")
 	}
 	// Units and streams share expressions' names (cooler.duty, gas.F).
 	clash := if kind in [.unit, .stream] { [NameKind.unit, .stream] } else { [kind] }
 	if other := all.filter(it.kind in clash && it.name == to)[0] {
-		return refuse("there's already a ${other.kind} ${to}")
+		a := if other.kind == .optimize { 'an' } else { 'a' }
+		return refuse("there's already ${a} ${kind_word(other.kind)} ${to}")
 	}
 	spans := st.checked.spans
 	mut keys := map[int]bool{}
@@ -637,6 +741,29 @@ fn (mut s Server) op_rename(mut e Editing, op json2.Any) ! {
 			to
 		}
 		edits << TextEdit{o.start, o.end, text}
+	}
+	e.change(edits)
+}
+
+// rename_output renames one of a study's outputs, in place: its key in
+// report, and its name among the sensitivities' outputs.
+fn (mut e Editing) rename_output(study string, from string, to string) ! {
+	spans := scan(e.text) or { return refuse("the file doesn't scan: ${err.msg()}") }
+	report := 'study.${study}.report'
+	sp := value_span(spans, '${report}.${from}') or {
+		return refuse('study ${study} reports no ${from}')
+	}
+	if _ := value_span(spans, '${report}.${to}') {
+		return refuse('study ${study} already reports ${to}')
+	}
+	key := sp.keys.last()
+	mut edits := [TextEdit{key.start, key.end, toml_key(to)}]
+	for other in spans {
+		if other.kind == .element && other.value == .text
+			&& other.path.starts_with('study.${study}.sensitivities.outputs[')
+			&& content(e.text, other).str() == from {
+			edits << TextEdit{other.start, other.end, toml_value(json2.Any(to))!}
+		}
 	}
 	e.change(edits)
 }

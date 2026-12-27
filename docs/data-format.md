@@ -208,9 +208,12 @@ constants come from, and whose `nrtl.ipd`, `uniquac.ipd`, `wilson.ipd`,
 `henrys_law.ipd` and UNIFAC tables (`*.gct`) an activity model's pairs,
 groups and Henry's constants (M6). A gas in water that IAPWS's guideline
 G7-04 covers takes IAPWS's constants, which are in the code
-([components/gamma_phi.v](../components/gamma_phi.v)), not the data root. `data_root()` is `$REFLUX_DATA` if that's set, and the
-source tree's `data/` otherwise. To use a copy of the data elsewhere, copy
-both directories and point `REFLUX_DATA` at the copy.
+([components/gamma_phi.v](../components/gamma_phi.v)), not the data root. Its
+`parameters/` has the equations of state's own (M12). `data_root()` is
+`$REFLUX_DATA` if that's set, then the `data` folder beside the program, which a
+downloaded reflux has, then the source tree's `data/`
+([design.md](design.md#where-the-data-comes-from)). To use a copy of the data
+elsewhere, copy all three directories and point `REFLUX_DATA` at the copy.
 
 - A directory without an `index.toml` has every `*.toml` file in it read.
 - A compound whose CAS number is already in an earlier directory replaces

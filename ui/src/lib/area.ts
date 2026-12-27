@@ -18,7 +18,8 @@ export type DocKind =
   | 'fit'
   | 'water'
   | 'plot'
-  | 'symbols';
+  | 'symbols'
+  | 'examples';
 
 /**
  * The Simulation tab's sections (the owner's notes, approved on 2026-12-21):
@@ -230,6 +231,14 @@ export function pin(area: Area, tab: Tab): Area {
 export function rename(area: Area, from: string, to: string): Area {
   const a = copy(area);
   for (const g of a.groups) g.tabs = g.tabs.map((t) => (t.uri === from ? { ...t, uri: to } : t));
+  return a;
+}
+
+/** A file's run renamed in it: its tabs follow it. */
+export function renameRun(area: Area, of: Pick<Tab, 'kind' | 'uri' | 'name'>, to: string): Area {
+  const a = copy(area);
+  const is = (t: Tab) => t.kind === of.kind && t.uri === of.uri && t.name === of.name;
+  for (const g of a.groups) g.tabs = g.tabs.map((t) => (is(t) ? { ...t, name: to } : t));
   return a;
 }
 

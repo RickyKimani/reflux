@@ -36,6 +36,9 @@ pub:
 	unit   string
 	key    string
 	one_of []string
+	// at is the setting an error is of, as the file names it:
+	// study.s.vary[0].points. '' where it's of none.
+	at string
 }
 
 // Checker is what diagnose needs beyond the text: the component data, opened
@@ -291,6 +294,7 @@ fn place(text string, spans []Span, err IError) Diagnostic {
 						end:     b
 						code:    code
 						message: message
+						at:      err.key
 					}
 				}
 				// A key that's missing: its table's name in the header, and
@@ -306,6 +310,7 @@ fn place(text string, spans []Span, err IError) Diagnostic {
 					} else {
 						message
 					}
+					at:      err.key
 				}
 			}
 		}
@@ -317,6 +322,7 @@ fn place(text string, spans []Span, err IError) Diagnostic {
 				end:     b
 				code:    code
 				message: what + message
+				at:      err.key
 			}
 		}
 		// No place at all: the file's first line, so it's seen.
@@ -326,6 +332,7 @@ fn place(text string, spans []Span, err IError) Diagnostic {
 			end:     b
 			code:    code
 			message: if err.key != '' { '${err.key}: ${message}' } else { message }
+			at:      err.key
 		}
 	}
 	a, b := line_bytes(text, 0)

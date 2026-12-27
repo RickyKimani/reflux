@@ -36,6 +36,118 @@ From 0.2.0 on:
    the last release, every golden result changed since that release is named in
    the entry, and the full check passes. Then it prints the tag command.
 3. Tag on `main`, and push the tag.
+4. When CI has passed on that commit, make the GitHub release from the tag, and
+   give it what that run built and tried: the application's installers
+   (`installers-Windows`, `installers-Linux`) and the command line and the wheels
+   (`downloads-Windows`, `downloads-Linux`).
+5. Run the **PyPI** workflow with that run's number, which uploads its two wheels.
+
+## [0.12.0] — unreleased
+
+Easier to start with, and easier to get: the roadmap's M15. Specifications,
+studies and optimisations are set up in the application without writing the
+file. It opens on a page of your recent flowsheets, drawn, and has
+twenty-five worked examples and six themes. The command line is a download
+that runs from its own folder, and the Python package a wheel with its data
+inside ([install.md](docs/install.md)). The file's format, the report's and
+the C API's are as they were, and no golden report's numbers moved.
+
+### Added
+
+- **Forms for specifications, studies and optimisations.** A specification's
+  is on the diagram, as a unit's is, with what it varies and what it reads
+  marked there. A study's or an optimisation's is at the top of its own
+  document, above its results. What to vary is chosen from a list of the
+  file's numbers, each with its present value, or by "Vary this…" beside a
+  unit's own field. What to meet or report is picked a step at a time or
+  typed, with its value at the last solve. "Use these values" puts an
+  optimum in the flowsheet as one change ([ui.md](docs/ui.md)).
+- **The start page:** the recent flowsheets drawn, with their streams' phases
+  and how the last solve went, and the examples. A file that has moved can be
+  found again from there.
+- **Twenty-five worked examples** (`examples/`), from a first flash drum to a
+  fuel cell, by level, each explained in its own file. The application opens
+  a copy of one, so that nothing writes over the original.
+- **Themes:** the system's own, High contrast light and dark, Catppuccin Mocha
+  and Gruvbox Dark, beside Light and Dark. Plots are exported in Light
+  whatever the theme, unless Settings says otherwise. Under one of Windows'
+  own contrast themes, what's selected shows.
+- **The command line as a download,** a `.zip` for Windows and a `.tar.gz` for
+  Linux with glibc 2.28 or later, with its data, the examples and the licences
+  of all that's in it. The data are now looked for in `REFLUX_DATA`, then in a
+  `data` folder beside the program, then in the source tree.
+- **Wheels for the Python package,** for the same systems and Python 3.11 or
+  later, with the library and the data inside. The package uses its own data
+  unless `REFLUX_DATA` is set, or a `Database` is given another folder.
+- **The package is `reflux-sim`** (`pip install reflux-sim`), since `reflux` on
+  PyPI is another project. It's still `import reflux`. If you installed it from
+  the source tree before, run `pip uninstall reflux` first.
+- **Three requests of `reflux serve`:** `reflux/inputs`, the numbers that may be
+  varied, and why one can't be alone; `reflux/variables`, what an expression may
+  name; and `reflux/expression`, how one reads and what it's worth.
+  `reflux/edit` renames a specification, study, optimisation or a study's
+  output everywhere it's used, and has `input`, which writes a number in the
+  unit the file has it in. A refused edit's error says which key it's about
+  ([service.md](docs/service.md)).
+- **Help for each command:** `reflux solve --help`, `-h` or `reflux help solve`,
+  with its arguments, options and examples. `reflux help solve` printed every
+  command's usage, and `--help` after a command was an unknown option, exit 2;
+  it exits 0.
+- **Colour in the command line's help and errors,** on a terminal alone.
+  `NO_COLOR` turns it off, and `CLICOLOR_FORCE` on into a pipe. No table or
+  report has any.
+- **`\u` escapes in a flowsheet file.** Every one was refused.
+
+### Changed
+
+- **A number with something after it is refused, at its line.** `1x`, `1e5x` and
+  `1e` were read as 1, 100000 and 0, and a whole number past 64 bits could be
+  read as 0: written with `.0`, it's read as it is.
+- **Wegstein's method hands over to Broyden's** halfway through its passes, if it
+  has 40 or more, when it won't finish in them. A loop that solved before takes
+  the same passes to the bit.
+- **Wrong commands:** `--trace`, `--workers`, `--if97` or `reflux kinetics`'
+  `--json` given twice, and an argument to `reflux version`, are refused with
+  exit 2; they were taken without a word. A wrong command prints its own usage
+  and where its help is, in place of every command's, and many messages are
+  reworded.
+- **Control characters** in a name are written as escapes, in the files reflux
+  writes and in Python's.
+- **V** is pinned at `c5e0272` (0.5.3).
+- **The golden flowsheets' reports** were written again, all nineteen
+  (`reference.json`, `every_unit.json`, `no_recycle.json`,
+  `interlocking.json`, `saturated_loop.json`, `decanter.json`,
+  `rankine.json`, `rankine_if97.json`, `lkp_gas.json`,
+  `cpa_decanter.json`, `mhv2_nrtl.json`, `psrk_absorber.json`,
+  `reactors/reformer.json`, `reactors/methanol.json`,
+  `reactors/cat1.json`, `columns/depropanizer.json`,
+  `columns/two_columns.json`, `columns/butanol.json`,
+  `columns/methanol_column.json`): only reflux's version moved, to 0.12.0.
+
+### Fixed
+
+- **In the application, work was lost after a new flowsheet's first save,** or a
+  Save as: nothing written in its text after that was heard, solved or saved, and
+  its results went. It keeps its results, its undo steps and its place.
+- **Two more faults of Save as.** A file saved under another name might not open
+  again after a tab was closed. And saving over a file open in another tab left
+  the two taking each other's changes: it's refused, and Messages says why.
+- **In the application, what was typed last could be lost** by pressing F5 or
+  Ctrl+S, or by closing a form or a file, before leaving the field, and a solve
+  or a study asked for during one of Auto-solve's was dropped. A column's two
+  specifications changed at once kept only the second.
+- **`reflux kinetics check FILE --json FILE`,** `kinetics explain` and `envelope`
+  wrote their report over the file they had read. They refuse to, as `solve` did,
+  and exit 2.
+- **`reflux envelope FILE --json --stream`** wrote a file called `--stream`. A
+  report's name that starts with a dash is refused, as by the other commands;
+  `./-name` is still a file.
+- **A converged loop could be refused** for a balance no better than its tears
+  leave it, an ammonia loop's for one.
+- **A stream renamed in the application** is renamed in an optimisation's
+  constraints too, and a unit in a study's sensitivities.
+- **A study of a temperature difference** showed it in °C with 273.15 taken off.
+- **A specification out of reach** says so in its range's own units, not in Pa.
 
 ## [0.11.0] — 2026-12-24
 

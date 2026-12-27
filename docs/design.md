@@ -3797,13 +3797,24 @@ Mathias–Copeman constants (`mc-PR.lib`). `components.open(root, extra)` opens
 one, with directories of the caller's own compounds after its own, and the
 `Database` it returns keeps its root's `vendor/chemsep/`, so a fluid's kᵢⱼ and
 α come from the same copy of the data as its compounds (M10a's D9). The
-default root, `components.data_root()`, is `$REFLUX_DATA` if that's set, and
-otherwise the source tree's `data/`, whose path V fills in when it compiles
-(`@VMODROOT`). So a library or a binary built from the source tree finds the
-data wherever it's moved to, as long as the tree stays, and a copy of the
-data can go anywhere with `REFLUX_DATA` pointing at it. Before M10a,
-`REFLUX_DATA` named the compounds' directory alone, and the kᵢⱼ always came
-from the source tree.
+default root, `components.data_root()`, is the first there is of three (M15's
+D14):
+
+1. `$REFLUX_DATA`, if that's set.
+2. The `data` folder beside the program, if it's a data root. A downloaded
+   reflux has one, so it works from wherever it's unpacked, and so does a
+   symbolic link to it.
+3. The source tree's `data/`, whose path V fills in when it compiles
+   (`@VMODROOT`). So a library or a binary built from the source tree finds the
+   data wherever it's moved to, as long as the tree stays.
+
+The Python package looks inside itself in place of the second: a wheel has a data
+root in `reflux/data/`, and the package opens it and passes the library its
+handle.
+
+A copy of the data can go anywhere with `REFLUX_DATA` pointing at it. Before
+M10a, that named the compounds' directory alone, and the kᵢⱼ always came from
+the source tree.
 
 ## Columns
 
@@ -4786,6 +4797,32 @@ comes whole at `initialize`, is checked there (each unit among
 `quantity`'s common ones for its quantity), and the answer gives the set
 back with every quantity's choices.
 
+**What the forms ask** (M15 step 4, `service/forms.v`). Three reads, so that
+the application never works out for itself what can be varied or what an
+expression is worth.
+- *`reflux/inputs`* is `Loaded.inputs`, the readings of each feed's and unit's
+  maker. Whether one can change alone is asked of the maker itself: the feed or
+  unit is remade at v ± 10⁻³|v| (± 10⁻³ about zero), and if it takes neither,
+  that input is fixed. `Loaded.takes` remakes that one table and copies nothing
+  else. Where the fixed one and its neighbours (the same list or table) sum to 1
+  within 10⁻⁶, the reason given is that they must.
+- *`reflux/variables` and `reflux/expression`* answer at the document's last
+  solve. The worker keeps it when it's done (`Solves`, behind a lock, by URI and
+  version): the flowsheet as it was solved and each variable's value there. An
+  expression is read again against that flowsheet, not today's, since the text
+  and so the order of the variables may have changed; the answer is then marked
+  stale. An equation is met within 10⁻⁶ of its larger side.
+- *A temperature or pressure worked out from others is a difference,* whatever
+  its dimension says: only a stream's own T or P is shown on a scale with an
+  offset. So a study's outputs are too (`expression_column`), and an input by
+  what its reader takes it for (`input_column`).
+
+**The input edit** writes a value given in SI in the unit the file has that
+number in, to ten figures: v/s for a unit of scale s, or through the named
+dimension for one with an offset. An equation, a column's specification, keeps
+its left side. Ten figures lose at most 5·10⁻¹⁰ of the value, and read as a
+person would type them.
+
 ## The application (M14)
 
 `ui/` is the application: Svelte 5 in TypeScript (strict), built by Vite,
@@ -5104,6 +5141,59 @@ the outlet; to nothing, an outlet becomes a product.
   emptied field its key taken out, or `""` where something in a list has to
   keep its place. A name for a new unit is its type's one word and the
   first free number (`drum1`).
+- **The forms for specifications, studies and optimisations** (M15,
+  `lib/planform.ts`, `plans.svelte.ts`, `components/plan/`). The file's table is
+  read into a draft, whose fields are what's typed; `tableOf` is the table a
+  draft would be, and an unedited one gives its own table back. `needs` lists
+  what's still missing, in the form's order. While it's empty each change is
+  sent at once as one `reflux/edit`: the difference between the two tables
+  (`diffOps`), a key set or taken out, a row of a list changed in place, taken
+  out from the last back, or put after the last; a list that grows in its middle
+  is set whole, since rows can only be added at the end. A changed name is a
+  rename, an output's first and the table's last. While something is missing
+  the draft waits in the application (D10), and it goes if the file's table
+  changes under it. `test/planform.test.ts` holds the operations to a model of
+  what the service does with them, on a thousand seeded pairs of drafts.
+- **An equation in a form** is its text, its relation and its limit: split at
+  the first `=`, `<=` or `>=` outside quotes, as the service splits it
+  (`equations.json`). A limit in a unit whose zero isn't zero is written on that
+  unit's scale, `(product.T in degC) = 25`, and read back so.
+- **What a specification marks** (`lib/marks.ts`): what it varies and reads, by
+  the names `reflux/expression` gives. The line leaves the one varied at its
+  foot, runs a cell below the lower of the two, and comes up to each that's
+  read; a stream between two units is reached at the middle of the longest
+  piece of its line.
+- **A flowsheet drawn small** (M15's step 9, `lib/sketch.ts`, `Sketch.svelte`),
+  on the start page and among the examples. It's the diagram's own drawing: the
+  blocks where the file has them (or where the automatic layout puts them), the
+  router's lines, and unit names where `namesOf` puts them. It's fitted whole
+  into its cell, never larger than its own size. Lines keep their width
+  whatever the scale, and an arrowhead is drawn 6/s px long, s = min(300/w,
+  150/h, 1) being about the scale it's shown at, so heads look alike on every
+  drawing. Names are shown on a drawing of at most 380 × 160 px, its margins
+  left out of the height, in a cell wider than 372 px, where they're 9 px or
+  more. More than 150 units aren't drawn. They're drawn after the window's first
+  paint (`whenDrawn`), which they'd hold back. A stream's colour is by its flow F and
+  vapour fraction β: none where F isn't above 0, liquid at β ≤ 0, vapour at
+  β ≥ 1, else both. As many go across as fit at 320 px each, one to four.
+- **A recent file's last result** (`lib/recent.ts`) is its phases, how the
+  solve went and a fingerprint of its text (cyrb53: its length and 53 bits). It's
+  kept once the text solved is the text saved, whichever comes last, and shown
+  only while the file's text has that fingerprint. The start page reads a file
+  through the service, opened there and closed again, and reads it a second time
+  only if its time on the disk has changed.
+- **The examples** (M15's step 8). Their list, drawings and phases are in
+  `ui/src/lib/examples.json`, which `service/examples_test.v` writes from a
+  solve of each and holds to it, so showing them solves nothing. Their texts are
+  part of the application's own files, each fetched as it's opened.
+- **Themes** (M15's step 10). `themeDrawn` gives the one drawn: the one chosen, or
+  Light or Dark by the system's setting, or, under the system's own forced
+  colours, the high contrast theme of the same ground. Two colours' contrast
+  is WCAG's, (L₁ + 0.05)/(L₂ + 0.05), L the relative luminance of the
+  lighter and the darker. How far apart two phases look is 100 times their
+  distance in OKLab, taken for the usual eye and with Machado, Oliveira and
+  Fernandes' (2009) matrices for protanopia, deuteranopia and tritanopia at
+  full strength.
 - **Where it opens** (`lib/place.ts`): 8 px off its block, right, left,
   below or above, of the sides with room for it whole the one where it's
   over the fewest other blocks, ties in that order; with room on none, the

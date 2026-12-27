@@ -189,11 +189,12 @@ fn test_every_method_and_operation_has_its_row() {
 		assert m in listed, '${m} has no row in ui/parity.json: an action with its twin, a read or the protocol'
 	}
 	// Every run method is an action, never a read. The reads change nothing
-	// and answer what the application shows: the basis's, the values' and
-	// the diagram's (M14 step 12: its units, ports and layout).
+	// and answer what the application shows: the basis's, the values', the
+	// diagram's (M14 step 12: its units, ports and layout) and what the forms
+	// for specs, studies and optimisations ask (M15 step 4).
 	for m in service.methods.filter(it.starts_with('reflux/')) {
 		if m !in ['reflux/compounds', 'reflux/model', 'reflux/reaction', 'reflux/values',
-			'reflux/flowsheet'] {
+			'reflux/flowsheet', 'reflux/inputs', 'reflux/variables', 'reflux/expression'] {
 			assert listed[m] == 'actions', '${m} runs or edits: it needs a twin'
 		}
 	}
@@ -292,7 +293,7 @@ fn test_each_run_is_its_command_byte_for_byte() {
 fn test_each_edit_is_its_text_byte_for_byte() {
 	os.mkdir_all(parity_scratch)!
 	out := os.join_path(parity_scratch, 'edit.json')
-	mut edits := 0
+	mut edits, mut runs := 0, 0
 	for row in (parity_rows()['actions'] or { panic('') }).as_array() {
 		r := row.as_map()
 		if (r['method'] or { panic('') }).str() != 'reflux/edit' {
@@ -324,7 +325,19 @@ fn test_each_edit_is_its_text_byte_for_byte() {
 			// And it solved: an edit's twin is a flowsheet, not a failure.
 			assert got.contains('"status":"solved"'), '${action}: ${got#[..400]}'
 			edits++
+			// A study or an optimisation it wrote runs as the command runs it.
+			run := (r['run'] or { continue }).as_map()
+			ran := p.ask((run['method'] or { panic(action) }).str(), params_with(run['params'] or {
+				panic(action)
+			}, uri))
+			run_got := p.answer(ran)
+			run_want := command_json(filled((run['command'] or { panic(action) }).as_array(),
+				file), out)
+			run_head := '{"jsonrpc":"2.0","id":${ran},"result":{"report":${service.compact(run_want)},"tables":['
+			assert run_got.starts_with(run_head), '${action} on ${f}, run: the service answered\n${run_got#[..400]}\nand the command wrote\n${service.compact(run_want)#[..400]}'
+			assert run_got.contains('"status":"ran"') || run_got.contains('"status":"optimal"'), '${action}, run: ${run_got#[..400]}'
+			runs++
 		}
 	}
-	assert edits == 13
+	assert edits == 27 && runs == 6
 }

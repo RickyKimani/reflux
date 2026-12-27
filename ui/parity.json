@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "about": "M14's D19 and criterion 2: every action the application takes through reflux serve, and its twin on the command line or in Python. parity_test.v runs each pair: a run's service answer holds the command's --json with the whitespace outside its strings dropped, byte for byte; a run with a --csv twin (solve, study, optimize, fit) holds the command's CSV byte for byte in its csv, and one without has none; an edit's twin is its text, so the edited document solved by the service is the edited file solved by the command line. Every method docs/service.md lists, and every reflux/edit operation, is here: an action with its twin, a read, or the protocol's. A method or operation missing from this file fails the test. {file} is the flowsheet's path as the service names it, from its file:// URI.",
+  "about": "M14's D19 and criterion 2: every action the application takes through reflux serve, and its twin on the command line or in Python. parity_test.v runs each pair: a run's service answer holds the command's --json with the whitespace outside its strings dropped, byte for byte; a run with a --csv twin (solve, study, optimize, fit) holds the command's CSV byte for byte in its csv, and one without has none; an edit's twin is its text, so the edited document solved by the service is the edited file solved by the command line, and where the row has a run, so is that. Every method docs/service.md lists, and every reflux/edit operation, is here: an action with its twin, a read, or the protocol's. A method or operation missing from this file fails the test. {file} is the flowsheet's path as the service names it, from its file:// URI.",
   "actions": [
     {
       "action": "Solve, and Auto-solve",
@@ -276,6 +276,195 @@
       "twin": "text",
       "command": ["solve", "{file}"],
       "on": ["testdata/flowsheets/mhv2_nrtl.toml"]
+    },
+    {
+      "action": "Add a specification",
+      "method": "reflux/edit",
+      "operations": [
+        {
+          "op": "add",
+          "table": ["spec", "stable"],
+          "values": { "vary": "unit.valve.outlet_P", "between": ["1 bar", "20 bar"], "until": "product.y[CH4] = 0.02" }
+        }
+      ],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "on": ["testdata/flowsheets/reference.toml"]
+    },
+    {
+      "action": "Change a specification",
+      "method": "reflux/edit",
+      "operations": [
+        {
+          "op": "add",
+          "table": ["spec", "stable"],
+          "values": { "vary": "unit.valve.outlet_P", "between": ["1 bar", "20 bar"], "until": "product.y[CH4] = 0.02" }
+        },
+        { "op": "set", "key": ["spec", "stable", "between", 1], "value": "15 bar" },
+        { "op": "set", "key": ["spec", "stable", "until"], "value": "product.y[CH4] = 0.03" }
+      ],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "on": ["testdata/flowsheets/reference.toml"]
+    },
+    {
+      "action": "Rename a specification",
+      "method": "reflux/edit",
+      "operations": [
+        {
+          "op": "add",
+          "table": ["spec", "stable"],
+          "values": { "vary": "unit.valve.outlet_P", "between": ["1 bar", "20 bar"], "until": "product.y[CH4] = 0.02" }
+        },
+        { "op": "rename", "kind": "spec", "from": "stable", "to": "vapour pressure" }
+      ],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "on": ["testdata/flowsheets/reference.toml"]
+    },
+    {
+      "action": "Remove a specification",
+      "method": "reflux/edit",
+      "operations": [
+        {
+          "op": "add",
+          "table": ["spec", "stable"],
+          "values": { "vary": "unit.valve.outlet_P", "between": ["1 bar", "20 bar"], "until": "product.y[CH4] = 0.02" }
+        },
+        { "op": "remove", "key": ["spec", "stable"] }
+      ],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "on": ["testdata/flowsheets/reference.toml"]
+    },
+    {
+      "action": "Add a study",
+      "method": "reflux/edit",
+      "operations": [
+        {
+          "op": "add",
+          "table": ["study", "pressure"],
+          "values": {
+            "vary": [{ "key": "feed.syngas.P", "from": "20 bar", "to": "40 bar", "points": 3 }],
+            "report": { "T_out": "product.T" }
+          }
+        }
+      ],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "run": { "method": "reflux/study", "params": { "name": "pressure" }, "command": ["study", "{file}", "pressure"] },
+      "on": ["testdata/flowsheets/methanol_study.toml"]
+    },
+    {
+      "action": "Change a study",
+      "method": "reflux/edit",
+      "operations": [
+        { "op": "set", "key": ["study", "temperature", "vary", 0, "values", 3], "value": "300 degC" },
+        { "op": "set", "key": ["study", "temperature", "chunk"], "value": 2 }
+      ],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "run": {
+        "method": "reflux/study",
+        "params": { "name": "temperature" },
+        "command": ["study", "{file}", "temperature"]
+      },
+      "on": ["testdata/flowsheets/methanol_study.toml"]
+    },
+    {
+      "action": "Rename a study",
+      "method": "reflux/edit",
+      "operations": [{ "op": "rename", "kind": "study", "from": "temperature", "to": "by temperature" }],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "run": {
+        "method": "reflux/study",
+        "params": { "name": "by temperature" },
+        "command": ["study", "{file}", "by temperature"]
+      },
+      "on": ["testdata/flowsheets/methanol_study.toml"]
+    },
+    {
+      "action": "Rename a study's output",
+      "method": "reflux/edit",
+      "operations": [{ "op": "rename", "kind": "output", "study": "temperature", "from": "CO_conversion", "to": "X" }],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "run": {
+        "method": "reflux/study",
+        "params": { "name": "temperature" },
+        "command": ["study", "{file}", "temperature"]
+      },
+      "on": ["testdata/flowsheets/methanol_study.toml"]
+    },
+    {
+      "action": "Remove a study",
+      "method": "reflux/edit",
+      "operations": [{ "op": "remove", "key": ["study", "temperature"] }],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "on": ["testdata/flowsheets/methanol_study.toml"]
+    },
+    {
+      "action": "Add an optimisation",
+      "method": "reflux/edit",
+      "operations": [
+        {
+          "op": "add",
+          "table": ["optimize", "warmest"],
+          "values": {
+            "vary": [{ "key": "feed.f.T", "between": ["380 K", "420 K"] }],
+            "maximize": "product.n[isopentane]"
+          }
+        }
+      ],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "run": {
+        "method": "reflux/optimize",
+        "params": { "name": "warmest" },
+        "command": ["optimize", "{file}", "warmest"]
+      },
+      "on": ["testdata/flowsheets/series.toml"]
+    },
+    {
+      "action": "Change an optimisation",
+      "method": "reflux/edit",
+      "operations": [
+        { "op": "set", "key": ["optimize", "best", "subject_to", 0], "value": "product.n[neopentane] <= 0.25 mol/s" },
+        { "op": "set", "key": ["optimize", "best", "vary", 1, "start"], "value": "410 K" }
+      ],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "run": { "method": "reflux/optimize", "params": { "name": "best" }, "command": ["optimize", "{file}", "best"] },
+      "on": ["testdata/flowsheets/series.toml"]
+    },
+    {
+      "action": "Rename an optimisation",
+      "method": "reflux/edit",
+      "operations": [{ "op": "rename", "kind": "optimize", "from": "best", "to": "most isopentane" }],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "on": ["testdata/flowsheets/series.toml"]
+    },
+    {
+      "action": "Remove an optimisation",
+      "method": "reflux/edit",
+      "operations": [{ "op": "remove", "key": ["optimize", "impossible"] }],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "on": ["testdata/flowsheets/series.toml"]
+    },
+    {
+      "action": "Put an optimum in the flowsheet",
+      "method": "reflux/edit",
+      "operations": [
+        { "op": "input", "key": "unit.tube.volume", "value": 0.75 },
+        { "op": "input", "key": "feed.f.T", "value": 412.5 }
+      ],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "on": ["testdata/flowsheets/series.toml"]
     }
   ],
   "reads": [
@@ -298,6 +487,18 @@
     {
       "method": "reflux/flowsheet",
       "why": "the diagram's units, ports and layout: a change is an edit"
+    },
+    {
+      "method": "reflux/inputs",
+      "why": "the numbers a spec, study or optimisation may vary, Python's inputs(): choosing one is an edit"
+    },
+    {
+      "method": "reflux/variables",
+      "why": "what an expression over the flowsheet may name, at the last solve: choosing one is an edit"
+    },
+    {
+      "method": "reflux/expression",
+      "why": "what an expression or equation is as it's typed, at the last solve: keeping it is an edit"
     }
   ],
   "protocol": [

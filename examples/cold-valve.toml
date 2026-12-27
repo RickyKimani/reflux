@@ -1,0 +1,40 @@
+# How a fridge gets cold
+#
+# Liquid propane goes through a valve from 12 bar to 2.5 bar. At the lower
+# pressure some of it boils. Boiling needs heat, and the only place to take it
+# from is the propane itself, so it turns cold.
+#
+# Look at the temperature of the stream called cold, and how much of it has
+# boiled.
+#
+# Try: an outlet of 1 bar.
+
+format = 9
+
+[components]
+names = ["propane"]
+
+[model]
+equation = "PR"
+
+[feed.liquid]
+T = "30 degC"
+P = "12 bar"
+flow = "100 kg/h"
+mole_fractions = { propane = 1 }
+
+# A valve adds no heat and takes no work out. It only lets the pressure down.
+[unit.valve1]
+type = "valve"
+in = "liquid"
+out = "cold"
+outlet_P = "2.5 bar"
+
+[diagram.unit.valve1]
+at = [19, 2]
+
+[diagram.stream.cold]
+at = [33, 3]
+
+[diagram.stream.liquid]
+at = [9, 3]

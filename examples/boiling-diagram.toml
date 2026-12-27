@@ -1,0 +1,50 @@
+# Why distilling gets stuck
+#
+# Boiling a weak wine gives a much stronger vapour. Do it again and it gets
+# stronger still, but never pure: at about 87% ethanol the vapour is the same
+# as the liquid, and boiling changes nothing. That mixture is called an
+# azeotrope.
+#
+# Look at the ethanol in the stream called spirit. Then choose New plot… in
+# the Plots tab, and draw the diagram of ethanol and water. The two curves
+# meet at the azeotrope.
+#
+# Try: a feed of 0.2 ethanol, as if you boiled the spirit again, and a drum at
+# 84 degC.
+
+format = 9
+
+[components]
+names = ["ethanol", "water"]
+
+# NRTL is a model for liquids whose molecules don't get on with each other. An
+# equation such as PR is made for oils and gases, not for these.
+[model]
+liquid = "NRTL"
+
+[feed.wine]
+T = "25 degC"
+P = "1 bar"
+flow = "100 kmol/h"
+mole_fractions = { ethanol = 0.04, water = 0.96 }
+
+# One boiling, at one temperature.
+[unit.drum1]
+type = "flash_drum"
+in = "wine"
+vapour = "spirit"
+liquid = "left"
+T = "94 degC"
+P = "1 bar"
+
+[diagram.unit.drum1]
+at = [18, 6]
+
+[diagram.stream.spirit]
+at = [32, 3]
+
+[diagram.stream.left]
+at = [32, 19]
+
+[diagram.stream.wine]
+at = [8, 11]

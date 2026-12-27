@@ -1,0 +1,52 @@
+# Your first distillation column
+#
+# A flash drum separates propane and butane only in part. A column does it
+# again and again: the gas rises, the liquid falls, and on each stage more of
+# the propane goes up and more of the butane goes down.
+#
+# Look at how much propane is in each product. Then click the column and open
+# the Plots tab, which shows what is on each stage.
+#
+# Try: a reflux ratio of 4. The products are purer, and the condenser and the
+# reboiler both work harder.
+
+format = 9
+
+[components]
+names = ["propane", "n-butane"]
+
+[model]
+equation = "PR"
+
+[feed.feed1]
+T = "25 degC"
+P = "10 bar"
+flow = "100 kmol/h"
+mole_fractions = { propane = 0.5, n-butane = 0.5 }
+
+# Twenty stages, counted from the top, with the feed on the tenth. A column
+# with a condenser and a reboiler needs two specifications. Here they are how
+# much liquid goes back at the top, and how much leaves there.
+[unit.column1]
+type = "column"
+feed = "feed1"
+distillate = "top"
+bottoms = "bottom"
+feeds = { feed = 10 }
+stages = 20
+condenser = "total"
+reboiler = "partial"
+pressure = "10 bar"
+specs = ["reflux_ratio = 2", "distillate.F = 50 kmol/h"]
+
+[diagram.unit.column1]
+at = [18, 2]
+
+[diagram.stream.top]
+at = [32, 4]
+
+[diagram.stream.bottom]
+at = [32, 25]
+
+[diagram.stream.feed1]
+at = [8, 12]

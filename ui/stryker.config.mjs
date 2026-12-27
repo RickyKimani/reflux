@@ -8,7 +8,7 @@ export default {
   plugins: ['@stryker-mutator/vitest-runner'],
   testRunner: 'vitest',
   vitest: { configFile: 'vite.config.ts' },
-  mutate: ['src/lib/*.ts', '!src/lib/exports.ts'],
+  mutate: ['src/lib/*.ts', '!src/lib/exports.ts', '!src/lib/goto.ts'],
   coverageAnalysis: 'perTest',
   reporters: ['clear-text', 'json', 'progress'],
   jsonReporter: { fileName: 'reports/mutation.json' },

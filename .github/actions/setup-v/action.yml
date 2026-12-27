@@ -5,6 +5,13 @@
 # one commit.
 name: Set up V
 description: Builds the pinned V (.v-version) from its own bootstrap C, cached, and puts it on PATH.
+inputs:
+  # M15 step 11: the Linux downloads are built inside an older system's image, so
+  # that they run on older systems, and V has to be built there too. It's then in
+  # $RUNNER_TEMP/vlang for `docker run` to mount, not on PATH.
+  image:
+    description: A Linux image to build V in, by its digest. None builds it on the runner.
+    default: ''
 runs:
   using: composite
   steps:
@@ -20,7 +27,7 @@ runs:
       uses: actions/cache@v6
       with:
         path: ${{ runner.temp }}/vlang
-        key: v-${{ runner.os }}-${{ env.V_REF }}-vc
+        key: v-${{ runner.os }}-${{ env.V_REF }}-vc${{ inputs.image && '-' }}${{ inputs.image }}
 
     - name: Fetch V ${{ env.V_REF }}
       if: steps.cache-v.outputs.cache-hit != 'true'
@@ -55,8 +62,17 @@ runs:
         git -C vc checkout --quiet --detach "$vc_ref"
         git -C vc log -1 --format='vc %h: %s'
 
+    - name: Build V in ${{ inputs.image || 'no image' }}
+      if: steps.cache-v.outputs.cache-hit != 'true' && inputs.image != ''
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+      run: |
+        docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$RUNNER_TEMP/vlang:/v" -w /v \
+          "$IMAGE" bash -euc 'make fresh_tcc && make local=1'
+
     - name: Build V (Linux)
-      if: steps.cache-v.outputs.cache-hit != 'true' && runner.os == 'Linux'
+      if: steps.cache-v.outputs.cache-hit != 'true' && runner.os == 'Linux' && inputs.image == ''
       shell: bash
       working-directory: ${{ runner.temp }}/vlang
       run: |
@@ -76,5 +92,6 @@ runs:
         call .\makev.bat -tcc --local || exit /b 1
 
     - name: Put V on PATH
+      if: inputs.image == ''
       shell: bash
       run: echo "$RUNNER_TEMP/vlang" >> "$GITHUB_PATH"

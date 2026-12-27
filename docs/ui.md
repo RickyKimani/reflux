@@ -16,12 +16,12 @@ built. Each has its dark twin beside it (`_dark.png`).
 
 ## Installing
 
-- **Windows 10 and 11:** `reflux_0.11.0_x64-setup.exe` installs for you
+- **Windows 10 and 11:** `reflux_0.12.0_x64-setup.exe` installs for you
   alone, in `%LOCALAPPDATA%\reflux`, with no administrator's rights. It
   needs Microsoft's WebView2, which Windows 11 has; on Windows 10 the
   installer fetches it if it's missing. The installer isn't signed, so
   Windows' SmartScreen asks before it runs.
-- **Linux:** the `.deb` (`sudo apt install ./reflux_0.11.0_amd64.deb`) or
+- **Linux:** the `.deb` (`sudo apt install ./reflux_0.12.0_amd64.deb`) or
   the AppImage. Both need WebKitGTK 4.1. The `.deb` also needs glibc 2.38
   or later (Ubuntu 24.04, Debian 13) and the AppImage glibc 2.43 (Ubuntu
   26.04), so neither runs on Ubuntu 22.04. The window draws with WebKitGTK
@@ -73,15 +73,32 @@ or in a message, and the others follow.
 
 ## Opening and starting a flowsheet
 
-The start page has the files you opened last, with where each is and when
-it changed. **New flowsheet** (Ctrl+N) begins an untitled one with its
+The first time, the start page offers examples: flowsheets that are
+already solved, from one flash drum to a fuel cell with its own reformer.
+Click one and a copy of it opens, so you can change anything and the
+example stays as it was; Save asks where to keep yours. At the top of each
+one's text (Ctrl+E) is what it does, what to look at and what to try.
+**All examples…**, and **Help › Examples**, has all twenty-five by level,
+the easiest first.
+
+![The start page, the first time](../ui/e2e/screens/start_page.png)
+
+After that it has the files you opened last, the latest ones drawn. Each
+stream is in the colour of what was in it at the last solve: vapour,
+liquid, both, or no flow. The mark beside a name says how that solve went.
+A file that has changed since then, in another program say, is drawn in
+plain ink and marked as not solved. Older files are in the table below, and
+a file that has gone says so, with **Find it…** for where it is now and
+**Remove from list**.
+
+![The start page](../ui/e2e/screens/start_recent.png)
+
+**New flowsheet** (Ctrl+N) begins an untitled one with its
 Components in front, as DWSIM's wizard begins, and Save asks where to keep
 it; **Open…** (Ctrl+O) opens any `.toml` reflux reads, flowsheets and files
 of reactions alike. A flowsheet with a unit opens in
 its diagram, any other file in its text; Ctrl+E switches, and each tab
 keeps the view you left it in.
-
-![The start page](../ui/e2e/screens/start_page.png)
 
 Saving writes the whole flowsheet to a new file beside the old one, which
 then takes its name, so if the application crashes or the power goes in the
@@ -259,14 +276,79 @@ left, and Solve shows the list in Messages instead of running.
 
 ![Convergence](../ui/e2e/screens/convergence.png)
 
+## Specifications
+
+A specification finds a number for you: it varies one that the flowsheet
+gives, between a least and a most, until something you name is what you want.
+Begin one with the **+** beside Specifications in the tree, from **Run › New
+specification…**, or from a unit's own form, by the **↔** beside a number. Its
+form opens on the diagram.
+
+![A specification's form](../ui/e2e/screens/spec_form.png)
+
+- **Vary** lists every number the file gives, by feed and by unit, each with
+  its present value. One that can't change alone says why: a feed's mole
+  fractions have to sum to 1, so one of them can't move by itself.
+
+  ![Choosing what to vary](../ui/e2e/screens/choose_input.png)
+
+- **Until** is what it has to meet. The button beside the field picks a stream
+  or a unit, then what to read of it, then a component if there is one. Or type
+  it: the names are offered as you go, and an expression may be anything the
+  file can hold, `product.n[CH4] / feed.n[CH4]`. Under it is what it reads as,
+  and what it's worth at the last solve.
+
+  ![Choosing a variable](../ui/e2e/screens/choose_variable.png)
+
+- **It goes in the file once nothing is missing.** Till then a hollow ring marks
+  what's still needed, and the file is as it was. After that each field is
+  written as you leave it, one step of undo, as a unit's are.
+- **After a solve** the form says whether it's met, the value it found, and what
+  that gives. One that can't be met says how near it came, in the units you
+  gave its range in.
+
+  ![A target out of reach](../ui/e2e/screens/spec_unreached.png)
+
+- **While the form is open** the diagram boxes what it varies and what it reads,
+  with a dashed line between them.
+
+The unit whose number it varies says so in its own form, and a click there
+opens the specification.
+
+![Vary this, beside a unit's own number](../ui/e2e/screens/vary_menu.png)
+
 ## Studies, optimisations and fits
 
-Each opens from its row in the tree as a document of its own: Run
-(Ctrl+F5) or Stop, what its last run did and how long it took, its tables
-in the session's units, Copy and Export CSV… (the command's own `--csv`),
-and Show in text. A study's point with no value says why on hover.
+Each opens from its row in the tree as a document of its own: its setup at the
+top, Run (Ctrl+F5) or Stop, what its last run did and how long it took, its
+tables in the session's units, Copy and Export CSV… (the command's own
+`--csv`), and Show in text. A study's point with no value says why on hover.
+Begin a new one as you would a specification: the **+** in the tree, the Run
+menu, or the **↔** beside a unit's number.
 
 ![A study](../ui/e2e/screens/study.png)
+
+**A study's setup** varies one input or two, each evenly spaced between two
+ends or a list of values, and reports as many expressions as you like, each by
+a name of yours. Folded under them:
+
+- **Sensitivities,** the derivatives of what you tick with respect to the inputs
+  you choose, at every point;
+- **Solving,** how many points go from one cold start.
+
+**Plot**, beside its results, draws them.
+
+![A study's setup](../ui/e2e/screens/study_form.png)
+
+**An optimisation's setup** varies as many inputs as you like, each between its
+bounds and from a start of your choice, to minimise or maximise an expression,
+subject to any constraints. **Use these values** puts the optimum in the
+flowsheet, every input at once and one step of undo.
+
+![An optimisation's setup](../ui/e2e/screens/optimisation_form.png)
+
+**Run is always there.** If something is still needed it takes you to it. A setup
+folds away to a line, so the results have the room.
 
 ![An optimisation](../ui/e2e/screens/optimisation.png)
 
@@ -350,10 +432,20 @@ Keyboard shortcuts** lists them all.
 
 ## Settings
 
-**File › Settings** (Ctrl+,) holds the application's own: the theme
-(light or dark), the zoom of the whole interface (67% to 200%, also
-Ctrl+Plus, Ctrl+Minus and Ctrl+0) and the figures numbers are shown to. The rest is set
-where it's used, each in one place: the unit set and your own sets in the
+**File › Settings** (Ctrl+,) holds the application's own:
+
+- **The theme:** the same as the system, light, dark, high contrast light
+  or dark, Catppuccin Mocha or Gruvbox Dark. The first follows the system
+  as it changes. If you use one of Windows' own contrast themes, reflux
+  takes its colours for the window and draws the diagram and plots in high
+  contrast, whatever is chosen here.
+- **What plots are exported in:** light, for white paper, or the theme
+  shown.
+- **The zoom** of the whole interface, 67% to 200% (also Ctrl+Plus,
+  Ctrl+Minus and Ctrl+0).
+- **The figures** numbers are shown to.
+
+The rest is set where it's used, each in one place: the unit set and your own sets in the
 Simulation tab's Units of measure, Auto-solve in the toolbar (and Run ›
 Auto-solve), the grid and snapping on the diagram's toolbar. All of it,
 with the stream table's groups, the panes' sizes and the files you opened
