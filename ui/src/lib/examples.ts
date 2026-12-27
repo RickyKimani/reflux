@@ -5,6 +5,7 @@
 
 import type { LoadedSheet } from './diagram';
 import type { Phases } from './sketch';
+import { version } from '../../package.json';
 import list from './examples.json';
 
 export type Level = 'Beginner' | 'Intermediate' | 'Advanced' | 'Expert';
@@ -14,6 +15,8 @@ export interface Example {
   title: string;
   level: Level;
   about: string;
+  /** There's a lesson on it: examples/lessons/ has its PDF. */
+  lesson: boolean;
   sheet: LoadedSheet;
   phases: Phases;
 }
@@ -52,6 +55,10 @@ export function byLevel(): { level: Level; examples: Example[] }[] {
   }
   return out;
 }
+
+/** An example's lesson, as this version of reflux has it: a PDF, which GitHub shows. */
+export const lessonOf = (e: Example): string =>
+  `https://github.com/RickyKimani/reflux/blob/v${version}/examples/lessons/${e.file.slice(0, -'.toml'.length)}.pdf`;
 
 /** How many of `n` fill whole rows of `across`, one row at least. */
 export const wholeRows = (n: number, across: number): number => Math.max(across, Math.floor(n / across) * across);

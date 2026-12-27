@@ -1,8 +1,8 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { boxOf, drawingOf, linesOf, namesOf, placedWhole, touching } from '../src/lib/diagram';
-import { besideRecent, byLevel, copyName, examples, starters, wholeRows } from '../src/lib/examples';
+import { besideRecent, byLevel, copyName, examples, lessonOf, starters, wholeRows } from '../src/lib/examples';
 import { phases } from '../src/lib/sketch';
 import { clashes, faults, untoldOf } from './drawn';
 import { root } from './root';
@@ -54,6 +54,52 @@ describe('the examples', () => {
     expect(new Set(starters).size).toBe(8);
     expect(starters.slice(0, 4).map((e) => e.level)).toEqual(Array(4).fill('Beginner'));
     expect(besideRecent.map((e) => e.level)).toEqual(['Beginner', 'Intermediate', 'Advanced', 'Expert']);
+  });
+});
+
+describe('the lessons', () => {
+  const version = /^\s*version:\s*'([^']+)'/m.exec(readFileSync(join(root, 'v.mod'), 'utf8'))?.[1];
+  const base = `https://github.com/RickyKimani/reflux/blob/v${version}/`;
+
+  it('are said of the examples that have one, each by the address of its own PDF, in this version of reflux', () => {
+    const pdfs = readdirSync(join(root, 'examples', 'lessons')).filter((f) => f.endsWith('.pdf'));
+    expect(pdfs.length).toBeGreaterThan(0);
+    const taught = examples.filter((e) => e.lesson);
+    expect(taught.map((e) => e.file.replace(/\.toml$/, '.pdf')).toSorted()).toEqual(pdfs.toSorted());
+    for (const e of taught) {
+      expect(lessonOf(e).startsWith(base), lessonOf(e)).toBe(true);
+      expect(existsSync(join(root, lessonOf(e).slice(base.length))), lessonOf(e)).toBe(true);
+    }
+  });
+
+  it('are all the application may open in a browser', () => {
+    type Entry = { url: string };
+    type Permission = string | { identifier: string; allow?: Entry[]; deny?: Entry[] };
+    const { permissions } = JSON.parse(
+      readFileSync(join(root, 'ui', 'src-tauri', 'capabilities', 'default.json'), 'utf8'),
+    ) as { permissions: Permission[] };
+    const opener = permissions.filter((p) => (typeof p === 'string' ? p : p.identifier).startsWith('opener:'));
+    expect(opener.length).toBe(1);
+    const p = opener[0] as { identifier: string; allow: Entry[]; deny: Entry[] };
+    expect(p.identifier).toBe('opener:allow-open-url');
+    // As Rust's glob reads a pattern: * is any text, a / in it too, and [0-9] one digit.
+    const matches = (e: Entry, url: string) =>
+      new RegExp(`^${e.url.replace(/[.?+^$(){}|\\]/g, '\\$&').replaceAll('*', '.*')}$`, 's').test(url);
+    const may = (url: string) => p.allow.some((e) => matches(e, url)) && !p.deny.some((e) => matches(e, url));
+    for (const e of examples) expect(may(lessonOf(e)), lessonOf(e)).toBe(true);
+    for (const url of [
+      'https://example.com/',
+      'https://example.com/examples/lessons/fridge.pdf',
+      `http${base.slice('https'.length)}examples/lessons/fridge.pdf`,
+      `${base}examples/lessons/fridge.exe`,
+      `${base}README.md`,
+      `${base}../../../../someone/else/blob/v1/examples/lessons/fridge.pdf`,
+      `${base}%2e%2e/%2E%2E/%2e%2e/%2e%2e/someone/else/examples/lessons/fridge.pdf`,
+      'https://github.com/RickyKimani/reflux/blob/main/examples/lessons/fridge.pdf',
+      'https://github.com/someone/reflux/blob/v1.0.0/examples/lessons/fridge.pdf',
+      'file:///C:/Windows/System32/calc.exe',
+    ])
+      expect(may(url), url).toBe(false);
   });
 });
 

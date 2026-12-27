@@ -28,8 +28,8 @@ On Linux:
 ./reflux solve examples/first-flash.toml
 ```
 
-`README.txt` in the folder has more to try, and the examples begin with an
-explanation each.
+`README.txt` in the folder has more to try. The examples begin with an explanation
+each, and most have [a lesson](../examples/README.md) as well.
 
 - **Keep the folder together.** The program reads its component data from the
   `data` folder beside it, and says so if that's missing.

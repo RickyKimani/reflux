@@ -66,7 +66,7 @@ import {
   type Summary,
 } from './lib/recent';
 import { mostUnits, phaseOf } from './lib/sketch';
-import { copyName, textOf, type Example } from './lib/examples';
+import { copyName, lessonOf, textOf, type Example } from './lib/examples';
 import { baseName, uriOf, untitledUri } from './lib/uri';
 import { shortcutOf, belongsToText, webViewTakes, type KeyLike } from './lib/keys';
 import type { Shell } from './shell';
@@ -721,6 +721,14 @@ export class App {
     this.unsolvedExamples.push(uri);
     this.add(d);
     this.show({ kind: 'text', uri });
+  }
+
+  /** An example's lesson, in the user's browser: a PDF on the web, so it needs a network. */
+  async openLesson(e: Example): Promise<void> {
+    const url = lessonOf(e);
+    await this.shell
+      .openPage(url)
+      .catch((why: unknown) => this.note('error', `Couldn't open the lesson: ${String(why)}. It's at ${url}`));
   }
 
   private remember(path: string): void {

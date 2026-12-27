@@ -48,6 +48,8 @@ export interface Shell {
   setZoom(factor: number): Promise<void>;
   /** A new window of the application, its page's query string `query`. */
   openWindow(query: string): Promise<void>;
+  /** A page in the user's own browser: Tauri opens one of reflux's lessons and nothing else (capabilities/default.json). */
+  openPage(url: string): Promise<void>;
   /** Before the window closes: `decide` says whether it may (unsaved work).
    *  A browser can only ask its own question, when `unsaved` says so. */
   guardClose(unsaved: () => boolean, decide: () => Promise<boolean>): void;
@@ -174,6 +176,8 @@ async function tauriShell(): Promise<Shell> {
         generalAutofillEnabled: false,
       });
     },
+    // Loaded when it's first asked for: the start waits for what's above.
+    openPage: async (url) => (await import('@tauri-apps/plugin-opener')).openUrl(url),
     guardClose(_unsaved, decide) {
       void win.onCloseRequested(async (event) => {
         if (!(await decide())) event.preventDefault();
@@ -189,12 +193,14 @@ interface Waiting {
   reject(e: Error): void;
 }
 
-/** The test harness's answers to dialogs, set by the browser tests, and the zoom and title bar last asked for, read by them. */
+/** The test harness's answers to dialogs, set by the browser tests, and the zoom, title bar and pages asked for, read by them. */
 interface Scripted {
   __refluxDialogs?: (string | null)[];
   __refluxAnswers?: Answer[];
   __refluxZoom?: number;
   __refluxWindowTheme?: 'light' | 'dark' | null;
+  /** Set by a test, the pages asked for go here and none is opened; a text is why none can be. */
+  __refluxPages?: string[] | string;
 }
 
 function browserShell(): Shell {
@@ -271,6 +277,12 @@ function browserShell(): Shell {
     setWindowTheme: async (ground) => void (scripted.__refluxWindowTheme = ground),
     setZoom: async (factor) => void (scripted.__refluxZoom = factor),
     openWindow: async (query) => void window.open(`/?${query}`, '_blank'),
+    async openPage(url) {
+      const to = scripted.__refluxPages;
+      if (typeof to === 'string') throw new Error(to);
+      if (to) to.push(url);
+      else window.open(url, '_blank', 'noopener');
+    },
     guardClose(unsaved) {
       window.addEventListener('beforeunload', (e) => {
         if (unsaved()) e.preventDefault();

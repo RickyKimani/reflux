@@ -23,6 +23,12 @@ ui/**/*.html   text eol=lf
 # Cargo writes its lock in LF, and version.test.ts reads it by lines.
 ui/src-tauri/Cargo.lock text eol=lf
 
+# The lessons and what makes them: a PDF is made from the same bytes everywhere.
+examples/lessons/**/*.typ text eol=lf
+examples/lessons/**/*.mjs text eol=lf
+tools/lessons/*.mjs       text eol=lf
+examples/lessons/*.pdf    binary
+
 # Vendored third-party data is kept byte for byte as its authors ship it
 # (ChemSep's files have CRLF endings), so the SHA-256 sums in each NOTICE
 # stay true on every checkout. Later lines override earlier ones, and

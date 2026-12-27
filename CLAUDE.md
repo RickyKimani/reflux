@@ -154,8 +154,22 @@ Keep this section current: update it whenever a step is committed.
     two failed on a busy laptop: Auto-solve sets no timer for a file whose last solve took over a
     second (a test sets `lastSolve`'s `ms` first), and `holding()` keeps the service's answers back
     till a test lets them go, where `late(ms)` guessed.
-    Merged with steps 4 to 14 in PR #22. Left: the GitHub release of v0.12.0 and the first
-    upload to PyPI, each at the owner's word.
+    Merged with steps 4 to 14 in PR #22. The GitHub release of v0.12.0 and the first
+    upload to PyPI (`reflux-sim`) were both made on 2026-12-27, from `f5d48ef`.
+- **The examples' lessons are in the repository** (2026-12-27; plan and exit review
+  `docs/lessons-plan.md`, approved the same day, no version of its own): eighteen of the
+  twenty-five examples have a write-up in `examples/lessons/`, a PDF each and the Typst,
+  steps and pictures it's made from. Committed on 2026-12-27; CI's part first runs at the push.
+  - `tools/lessons/make.mjs` solves each lesson's runs, compiles it, and with `--steps` does
+    its steps in the window; CI does all of it in `ubuntu / package`. No answer of reflux's
+    is typed: numbers are read from reports, a claim in words is a `sure`, and what reflux
+    must refuse is in `refused`. **After a change that moves an answer, a refusal's words or
+    a control's name, run it,** and put the lesson's words right.
+  - The application has a Lesson link under an example that has one (Tauri's `opener`,
+    allowed reflux's lessons alone), to the PDF at the window's own version: it leads
+    somewhere from the next release on.
+  - Still to write, one at a time, each for the owner to accept (D12, `docs/deferred.md`): the
+    other seven. The originals stay in `reflux-extras/examples`, out of date from now on.
 - **Bugs from the worked examples** (2026-12-25, the owner's "fix/triage
   bugs"; branch `bug-fixes`, merged in PR #19, `2dc9865`): eleven of
   `docs/deferred.md`'s, found writing sixteen lessons in `reflux-extras`.
@@ -1918,6 +1932,7 @@ v run . envelope testdata/flowsheets/lkp_gas.toml [--stream NAME] [--json out.js
 v run . envelope FILE --binary A B --at "1 atm"                  # a binary's T–x–y (or P–x–y at "300 K") and its azeotropes
 v run . demo                     # the demo; `v run . demo 300 2.5` sets T (K) and P (bar)
 v run tools/release.vsh          # the release gate: why this commit can't be tagged, or the tag commands
+REFLUX_EXE=reflux.exe node tools/lessons/make.mjs --check [--steps] [LESSON …]   # the examples' lessons against reflux (Typst 0.15.1, pdftotext); without --check it writes the PDFs
 v run tools/python.vsh test      # the C API's library (gcc), then the Python tests (uv, pytest)
 REFLUX_FUZZ_SEED=3 REFLUX_FUZZ_CALLS=20000 v -cc gcc -cflags -O2 test -timeout 3600 capi/fuzz_test.v   # a longer fuzz (never -prod: it drops asserts)
 REFLUX_EOS_SWEEP=1 v -cc gcc -cflags -O2 -W -stats test -timeout 3600 eos/flash_test.v   # M12's models through every flash, every grid state

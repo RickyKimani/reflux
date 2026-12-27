@@ -45,6 +45,10 @@ WINDOWS_DLLS = re.compile(r"kernel32\.dll|api-ms-win-crt-[a-z]+-l1-1-0\.dll")
 # files. A zip can't say a time before 1980.
 DATE = (1980, 1, 1, 0, 0, 0)
 
+# Where the examples' lessons are read, PDFs that no download holds: at the tag,
+# so a download's are the ones that go with it.
+LESSONS = "https://github.com/RickyKimani/reflux/{}/v{}/examples/lessons"
+
 
 def version():
     """v.mod's version, which the package's must be."""
@@ -94,10 +98,21 @@ def readme(name):
     text = (HERE / "README.txt").read_text("utf-8")
     title = text.splitlines()[0].replace("@VERSION@", name)
     for mark, words in {"@VERSION@": name, "@RULE@": "=" * len(title), "@PATH@": path,
+                        "@LESSONS@": LESSONS.format("tree", name),
                         "@PROGRAM@": r".\reflux.exe" if WINDOWS else "./reflux",
                         "@SEP@": "\\" if WINDOWS else "/"}.items():
         text = text.replace(mark, words)
     return text.encode()
+
+
+def example_files(name):
+    """The examples, and the page that lists them, its lessons' links made whole."""
+    # index.json is the application's start page's.
+    files = {f"examples/{p.name}": p.read_bytes() for p in sorted((ROOT / "examples").iterdir())
+             if p.suffix in (".toml", ".md")}
+    page = files["examples/README.md"]
+    files["examples/README.md"] = page.replace(b"](lessons/", f"]({LESSONS.format('blob', name)}/".encode())
+    return files
 
 
 def command_line(name):
@@ -108,9 +123,7 @@ def command_line(name):
              "LICENSE": (ROOT / "LICENSE").read_bytes(),
              "NOTICES.txt": (HERE / "NOTICES.txt").read_bytes()}
     files |= {f"data/{at}": p.read_bytes() for at, p in data_files()}
-    # index.json is the application's start page's.
-    files |= {f"examples/{p.name}": p.read_bytes() for p in (ROOT / "examples").iterdir()
-              if p.suffix in (".toml", ".md")}
+    files |= example_files(name)
     folder = f"reflux-{name}-{'windows' if WINDOWS else 'linux'}-x64"
     modes = {f: 0o755 if f == program.name else 0o644 for f in files}
     if WINDOWS:
