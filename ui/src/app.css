@@ -150,7 +150,8 @@ select {
   border: solid var(--rule);
   border-width: var(--line) 0 0 var(--line);
 }
-.drawings .cell {
+.drawings .cell,
+.drawings .opens {
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -164,10 +165,21 @@ select {
   border-width: 0 var(--line) var(--line) 0;
   border-radius: 0;
 }
-.drawings button.cell:hover {
+/* An example's cell has two things to click: itself, and its lesson under it. */
+.drawings .opens {
+  flex: 1;
+  border: 0;
+}
+.drawings .lesson {
+  padding: 0 calc(var(--s1) - var(--line)) var(--s1); /* the word under the title: a button has a border */
+  background: var(--bg-chrome);
+}
+.drawings button.cell:hover,
+.drawings .opens:hover {
   background: none;
 }
-.drawings button.cell:hover .words {
+.drawings button.cell:hover .words,
+.drawings .opens:hover .words {
   background: var(--bg-hover);
 }
 .drawings .words {

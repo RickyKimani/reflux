@@ -105,6 +105,9 @@ v run tools/python.vsh build   # the C API's library, for reflux from Python: do
   as M9 built it: LHHW and friends as checkable data, not text.
 - [docs/spike-python-ffi.md](docs/spike-python-ffi.md) is what we learned
   calling reflux from Python and NumPy, and the rules M10a follows.
+- [examples/](examples/README.md) is twenty-five worked flowsheets, the easiest
+  first, eighteen of them with a lesson: how to build it, why it works, and a
+  sum by hand.
 - [docs/ui.md](docs/ui.md) is the application: installing it, its window,
   the diagram, the text, the basis, solving, runs, plots and every key,
   with the browser tests' screenshots.
@@ -628,7 +631,10 @@ examples/           the flowsheets that ship (M15), from one flash drum to a
                     fuel cell with its reformer: index.json, each one's title,
                     level and what it shows, and a README by level. The
                     application opens copies of them (service/examples_test.v
-                    solves each, and writes the drawings it shows)
+                    solves each, and writes the drawings it shows). lessons/
+                    has the write-ups, a PDF each and what it's made from:
+                    how to build the flowsheet, why it works, and its numbers
+                    by hand (tools/lessons/make.mjs)
 python/             the Python package over the C API (M10a): reflux/
                     (Database, Fluid, and points.py's results on NumPy arrays,
                     over _native's ctypes; flowsheet.py's Flowsheet, read or
@@ -726,6 +732,8 @@ tools/              check.vsh (the CI checks), affected.vsh (the checks a
                     gen_m3_dwsim.py, gen_m4_dwsim.py, gen_m3_bench.py and
                     gen_m4_bench.py (DWSIM 9's answers and timings, by hand on
                     Windows), golden.vsh (the golden flowsheets' results),
+                    lessons/ (make.mjs, the examples' lessons: solved,
+                    checked, and done in the application's window),
                     release.vsh (the release gate), python.vsh (the C API's
                     library, and the Python tests, the command line built
                     alike for them), capi_reference.v (the V API's answers,

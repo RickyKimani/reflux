@@ -160,7 +160,7 @@ from a list (`settings.ts`'s `themes`; the owner's notes, 2026-12-23).
 | `--bg-chrome` | #f4f5f7 | #24272c | panel frames, toolbars, headers |
 | `--text` | #16181b | #e6e8eb | text |
 | `--text-2` | #4b5159 | #aeb4bc | labels, units, secondary text |
-| `--accent` | #0b57d9 | #78a9ff | selection, focus, a form's default action's edge and word (step 15), and words that are a button with nothing round them, All examples… and Find it… on the start page (M15's step 9); nothing else |
+| `--accent` | #0b57d9 | #78a9ff | selection, focus, a form's default action's edge and word (step 15), and words that are a button with nothing round them, All examples…, Find it… and Lesson on the start page and among the examples (M15's step 9); nothing else |
 | `--ok` | #17722f | #57c27a | solved, converged, complete |
 | `--warn` | #8a6100 | #e3b341 | a warning, a missing parameter |
 | `--error` | #c62828 | #ff7b72 | failed, an error |
@@ -509,6 +509,13 @@ save alone (the owner's notes, 2026-12-21).
 
 **Help › Examples** has every example, a heading and a sheet of drawings to
 each level. Opening one makes a copy with no file, solved at once.
+
+An example with a lesson has the word Lesson at the foot of its cell, here
+and on the start page (2026-12-27). It's a control of its own, after the
+example by Tab, and opens the lesson's PDF in the user's browser, so nothing
+in the window changes. One without a lesson has nothing there: no word in
+grey, since there's nothing to wait for. If no browser opens, Messages says so,
+with the address.
 
 "New flowsheet" writes the file's header and opens
 Components with the model's family above it: DWSIM's wizard's order

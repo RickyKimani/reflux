@@ -10,7 +10,10 @@ Open a terminal in this folder, and solve an example:
     @PROGRAM@ solve examples@SEP@first-flash.toml
 
 Each example is explained at the top of its file, and examples@SEP@README.md
-lists them, the easiest first. Some other things to try:
+lists them, the easiest first. Most have a lesson to read as well, a PDF at
+@LESSONS@
+
+Some other things to try:
 
     @PROGRAM@ --help
     @PROGRAM@ water T=450degC P=40bar

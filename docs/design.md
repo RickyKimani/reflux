@@ -4834,14 +4834,16 @@ size and font it draws is a token of `ui/src/tokens.css`.
 dialogs, read and write a file, its modified time, a question with three
 answers, the window's title, another window, closing. It has two halves:
 Tauri's (the sidecar `binaries/reflux serve` by the shell plugin, the
-dialog and fs plugins, `WebviewWindow`) and a browser's, over a WebSocket to
+dialog, fs and opener plugins, `WebviewWindow`) and a browser's, over a WebSocket to
 `/shell` on Vite's server (`ui/tools/bridge.ts`), which spawns the service
 and reads and writes files under the repository for a page of its own
 origin. So the whole application runs in a browser against the real
 service (criterion 10), and vulpi later replaces one file. An ESLint rule and
 a test hold every other module to it. `src-tauri/` is Tauri's template and
-its three plugins, nothing of reflux's own; its capabilities allow the
-sidecar with `serve` alone.
+its four plugins, and of reflux's own only what a save needs (below); its
+capabilities allow the sidecar with `serve` alone, and of the web only
+reflux's own lessons: `examples/lessons/*.pdf` at a version's tag on GitHub, an
+address with `..` or `%` in it refused, since either could lead elsewhere.
 
 **A save** (`ui/src/lib/save.ts`) never leaves the disk without a whole
 copy of the file, the old or the new. The bytes go to a new file beside it,
@@ -5186,6 +5188,17 @@ the outlet; to nothing, an outlet becomes a product.
   `ui/src/lib/examples.json`, which `service/examples_test.v` writes from a
   solve of each and holds to it, so showing them solves nothing. Their texts are
   part of the application's own files, each fetched as it's opened.
+- **The lessons** (`docs/lessons-plan.md`), an example's write-up, are PDFs in
+  `examples/lessons/`, made by Typst from the folder beside each. `examples.json`
+  says which examples have one, by the PDFs there are, and `lessonOf` gives its
+  address at the window's own version, so a lesson and the window it describes
+  agree. `tools/lessons/make.mjs` solves the shipped flowsheet and each change the
+  lesson asks for, and Typst reads the numbers from those reports. A claim in
+  words is an `assert` over the same reports (`sure`), and what reflux must
+  refuse is solved too and must fail as the lesson says. With `--steps` a
+  program does the lesson's steps in the window: the text they make must be the
+  shipped flowsheet but for its comments, and the streams the window then shows
+  must be the command line's CSV, byte for byte. CI does all of it at each push.
 - **Themes** (M15's step 10). `themeDrawn` gives the one drawn: the one chosen, or
   Light or Dark by the system's setting, or, under the system's own forced
   colours, the high contrast theme of the same ground. Two colours' contrast

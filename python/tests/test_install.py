@@ -8,6 +8,7 @@ people download (M15 step 12), it uses the data inside itself."""
 import importlib.util
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -97,6 +98,25 @@ os.environ["REFLUX_DATA"] = sys.argv[1]
 print(reflux.data_root())
 print(gas() == first, gas(reflux.Database()) == first)
 """
+
+
+def test_a_downloads_pages_lead_somewhere():
+    """The command line's download holds the examples and no lesson: its page's links
+    are to its own files, or to a lesson of this version's on the web."""
+    pack = packer()
+    files = pack.example_files("1.2.3")
+    page = files["examples/README.md"].decode()
+    web = "https://github.com/RickyKimani/reflux/blob/v1.2.3/examples/lessons/"
+    links = re.findall(r"\]\(([^)]+)\)", page)
+    lessons = [at.removeprefix(web) for at in links if at.startswith(web)]
+    assert [n for n in lessons if n.endswith(".pdf")] and all(
+        (ROOT / "examples" / "lessons" / n).is_file() for n in lessons)
+    own = [at for at in links if not at.startswith(web)]
+    assert len(own) == len(files) - 1 and all(f"examples/{at}" in files for at in own)
+    said = pack.readme("1.2.3").decode()
+    assert "\nhttps://github.com/RickyKimani/reflux/tree/v1.2.3/examples/lessons\n" in \
+        said.replace("\r\n", "\n")
+    assert not re.search(r"@[A-Z]+@", said)
 
 
 def test_a_wheel_carries_its_data(tmp_path, monkeypatch):

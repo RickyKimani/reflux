@@ -81,6 +81,11 @@ one's text (Ctrl+E) is what it does, what to look at and what to try.
 **All examples…**, and **Help › Examples**, has all twenty-five by level,
 the easiest first.
 
+Eighteen of them have a **Lesson** under them, which opens in your
+browser: a PDF of three pages with how to build the flowsheet step by
+step, why it answers as it does, a sum by hand to check it with, and
+things to try. It's on GitHub, so it needs a network.
+
 ![The start page, the first time](../ui/e2e/screens/start_page.png)
 
 After that it has the files you opened last, the latest ones drawn. Each

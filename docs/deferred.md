@@ -16,12 +16,22 @@ Items marked "the owner's" wait for his decision.
   Chrome on Linux draws the same fonts with other hinting. Goldens of
   Linux's own, or a looser comparison there, once CI runs the browser tests
   (step 16).
+- **`affected.vsh` takes a lesson's picture for a test's data** (the lessons,
+  2026-12-27): a test runs if it has a changed file's name in quotes, without its ending,
+  and the pictures are called `product.png`, `unit.png`, `feed.png`. A change to the
+  lessons runs 67 test files that read none of them. A `.png` or a `.pdf` could count by
+  its whole name alone.
 - **CI's compilers** (the owner set it aside): msvc passes 148 of 149 test
   files (`capi_test.v`'s `as` hits cl's C1026); CI's V is built
   unoptimised.
 
 ## Bugs and solver gaps
 
+- **`reflux kinetics check` and `explain` refuse a flowsheet of format 9** (the
+  lessons, 2026-12-27): "reactions need format 2 or 3, not 9"
+  (`flowsheet/reactions.v`), so neither runs on `examples/hydrogen.toml`,
+  `flame.toml` or anything the application writes. The application's Reactions
+  has the same answers.
 - **To watch: the window's page crashed three times** (the worked examples,
   2026-12-24 and 25): in headless Edge on the debug build, twice within 2.5 s
   of Lay out on the loop above, and once typing into a decanter's form, just
@@ -195,6 +205,13 @@ Items marked "the owner's" wait for his decision.
   2026-12-26): its plot says "ended: P back below the start's"
   (`ui/src/lib/runs.ts`, from `envelope/envelope.v`), which is how a complete
   one ends. The report has `complete`: give the reason only when it's false.
+- **Lessons for the seven examples that have none** (`docs/lessons-plan.md`, D12),
+  in this order, each for the owner to accept: `natural-gas`, `depropanizer` (with a
+  specification), `co2-wash` (with a study), `water-butanol`, `methanol-plant` (with an
+  optimisation), `steam-reformer`, `fuel-cell` (what it may cite is the owner's to
+  say).
+- **A splitter's name can touch its mark** (the lessons, 2026-12-27): on the ammonia
+  loop, `splitter1`'s name runs into the green dot that says it's solved.
 - **The router's jog at an inlet** (M14 step 13): a line sometimes steps
   aside a cell just before its inlet where a straight run was free; the
   bend's cost doesn't see it. Cosmetic.

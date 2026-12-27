@@ -203,6 +203,28 @@ jobs:
       - name: Browser tests
         run: pnpm e2e
 
+      # The worked examples' lessons (docs/lessons-plan.md, D7 and D8): each one's
+      # steps done in the window must build the flowsheet that's shipped, and
+      # each PDF must say what this reflux answers. Pictures aren't compared.
+      - name: Typst and pdftotext (Linux)
+        if: runner.os == 'Linux'
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 -o typst.tar.xz https://github.com/typst/typst/releases/download/v0.15.1/typst-x86_64-unknown-linux-musl.tar.xz
+          echo 'a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c  typst.tar.xz' | sha256sum --check
+          mkdir typst
+          tar -xJf typst.tar.xz -C typst --strip-components=1
+          sudo apt-get install -y -qq poppler-utils
+
+      - name: The lessons (Linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 20
+        working-directory: .
+        env:
+          REFLUX_EXE: ui/src-tauri/binaries/reflux-x86_64-unknown-linux-gnu
+          TYPST: ${{ runner.temp }}/typst/typst
+        run: node tools/lessons/make.mjs --steps --check
+
       - name: Keep the browser tests' screens
         if: always()
         uses: actions/upload-artifact@v5

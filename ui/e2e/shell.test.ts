@@ -165,8 +165,13 @@ it('draws and opens its examples, and runs a study from its document (M15)', { s
   const shipped = readdirSync(join(ui, '..', 'examples')).filter((f) => f.endsWith('.toml')).length;
   await shown('every example drawn', `document.querySelectorAll('.drawings svg.drawing').length === ${shipped}`);
   await d.screenshot(join(ui, 'e2e', 'out', windows ? 'shell_examples.png' : 'shell_linux_examples.png'));
+  // A page of any other site's can't be opened, whatever asks: capabilities/default.json has reflux's lessons alone.
+  const refusal = await d.evaluate<string>(
+    `window.__TAURI_INTERNALS__.invoke('plugin:opener|open_url', { url: 'https://example.com/' }).then(() => 'opened', String)`,
+  );
+  assert.match(refusal, /not allowed/i);
   await d.evaluate(
-    `[...document.querySelectorAll('.drawings .cell')].find((c) => c.innerText.includes('Your first flash drum')).click()`,
+    `[...document.querySelectorAll('.drawings .opens')].find((c) => c.innerText.includes('Your first flash drum')).click()`,
   );
   const example = `window.__reflux.docs.find((x) => x.name === 'first-flash.toml')`;
   await shown('the example solved', `${example}?.solve?.status === 'solved'`);

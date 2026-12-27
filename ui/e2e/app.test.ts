@@ -5024,6 +5024,8 @@ describe('the start page (M15)', () => {
   }[];
   const cells = (page: Page) => page.locator('.drawings .cell');
   const cellOf = (page: Page, title: string) => cells(page).filter({ has: page.getByText(title, { exact: true }) });
+  /** What opens an example, its cell but for the lesson under it. */
+  const openerOf = (page: Page, title: string) => cellOf(page, title).locator('.opens');
   const words = async (l: ReturnType<Page['locator']>) => (await l.innerText()).replace(/\s+/g, ' ').trim();
   /** A document once its own solve is done: the last solve said may be another's. */
   async function solvedNow(page: Page, name: string) {
@@ -5078,7 +5080,7 @@ describe('the start page (M15)', () => {
     assert.equal(
       await words(cells(page).first()),
       'drum1 feed1 gas liquid ' +
-        'Your first flash drum Beginner Let the pressure off a liquid, and part of it boils away.',
+        'Your first flash drum Beginner Let the pressure off a liquid, and part of it boils away. Lesson',
     );
     // The phases it was solved in: the feed and the liquid, and the gas.
     const strokes = await cells(page)
@@ -5088,7 +5090,7 @@ describe('the start page (M15)', () => {
     assert.deepEqual(strokes, ['liquid', 'liquid', 'vapour']);
 
     const original = readFileSync(join(shipped, 'first-flash.toml'), 'utf8');
-    await cellOf(page, 'Your first flash drum').click();
+    await openerOf(page, 'Your first flash drum').click();
     let d = await solvedNow(page, 'first-flash.toml');
     assert.deepEqual(
       [d.path, d.text === original, d.saved === original],
@@ -5123,7 +5125,7 @@ describe('the start page (M15)', () => {
     for (const name of ['fridge.toml', 'fridge-2.toml']) {
       await page.getByRole('button', { name: 'Help' }).click();
       await page.getByRole('menuitem', { name: /^Examples/ }).click();
-      await cellOf(page, 'Building a whole fridge').click();
+      await openerOf(page, 'Building a whole fridge').click();
       d = await solvedNow(page, name);
       assert.equal(d.path, null);
     }
@@ -5143,9 +5145,37 @@ describe('the start page (M15)', () => {
     assert.equal(await cells(page).count(), index.length);
     await allDrawn(page);
     await shot(page, 'examples');
+
+    // Its lesson under each that has one, asked of the user's browser, and nothing here opened by it.
+    await page.evaluate(() => void ((window as unknown as { __refluxPages: string[] }).__refluxPages = []));
+    const asked = () => page.evaluate(() => (window as unknown as { __refluxPages: string[] }).__refluxPages.splice(0));
+    const { version } = JSON.parse(readFileSync(join(ui, 'package.json'), 'utf8')) as { version: string };
+    for (const e of index) {
+      const lesson = cellOf(page, e.title).getByRole('button', { name: `Lesson: ${e.title}`, exact: true });
+      const pdf = `examples/lessons/${e.file.replace(/\.toml$/, '.pdf')}`;
+      if (!existsSync(join(repo, pdf))) {
+        assert.equal(await lesson.count(), 0, `${e.file} has no lesson`);
+        continue;
+      }
+      await lesson.click();
+      assert.deepEqual(await asked(), [`https://github.com/RickyKimani/reflux/blob/v${version}/${pdf}`]);
+    }
+    assert.equal((await state(page)).docs.length, 0, 'no example opened by it');
+    // By the keyboard: the lesson is the next stop after its example.
+    await openerOf(page, 'Your first flash drum').focus();
+    await press(page, 'Tab');
+    await press(page, 'Enter');
+    assert.match((await asked())[0] ?? '', /\/first-flash\.pdf$/);
+    // No browser to open it in: said, with the address to take to one.
+    await page.evaluate(() => void ((window as unknown as { __refluxPages: string }).__refluxPages = 'no browser'));
+    await page.getByRole('button', { name: 'Lesson: Your first flash drum', exact: true }).click();
+    await until(page, 'why it did not open', (s) =>
+      s.notes.some((n) => /^Couldn't open the lesson: .*no browser.*https:.*first-flash\.pdf$/.test(n.message)),
+    );
+
     for (const e of index) {
       await page.getByRole('tab', { name: /^Examples/ }).click();
-      const cell = cellOf(page, e.title);
+      const cell = openerOf(page, e.title);
       assert.ok((await words(cell)).endsWith(`${e.title} ${e.about}`), e.file);
       const drawn = await cell.locator('svg.drawing > g').count();
       await cell.click();
@@ -5166,7 +5196,7 @@ describe('the start page (M15)', () => {
     // Six opened at once: each waits for the solve before it, and none is forgotten.
     await page.getByRole('tab', { name: /^Examples/ }).click();
     await page.evaluate(() => {
-      const all = document.querySelectorAll<HTMLElement>('.drawings .cell');
+      const all = document.querySelectorAll<HTMLElement>('.drawings .opens');
       for (const c of [...all].slice(0, 6)) c.click();
     });
     await page.waitForFunction(() => {
@@ -5365,7 +5395,7 @@ describe('the start page (M15)', () => {
       (s as HTMLElement).focus();
     });
     const reached: string[] = [];
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 18; i++) {
       await press(page, 'Tab');
       const at = await page.evaluate(() => {
         const a = document.activeElement as HTMLElement;
@@ -5387,9 +5417,14 @@ describe('the start page (M15)', () => {
       'Unit symbols',
       'Keyboard shortcuts',
     ]);
-    assert.equal(reached.length, 12, 'six drawings and All examples… after them');
+    assert.equal(reached.length, 18, 'six drawings, each with its lesson, and All examples… after them');
+    assert.deepEqual(
+      reached.slice(5, 17).map((t) => t === 'Lesson'),
+      Array.from({ length: 12 }, (_, i) => i % 2 === 1),
+      'a lesson after its drawing',
+    );
     assert.equal(reached.at(-1), 'All examples…');
-    await cellOf(page, 'Cooling hot water with cold water').focus();
+    await openerOf(page, 'Cooling hot water with cold water').focus();
     await press(page, 'Enter');
     await solvedNow(page, 'heat-exchanger.toml');
     await press(page, 'Control+W');

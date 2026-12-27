@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What every window of reflux may ask of the shell: its own service, the files the user opens, dialogs, its title and title bar, more windows (D2, D3).",
+  "description": "What every window of reflux may ask of the shell: its own service, the files the user opens, dialogs, its title and title bar, more windows (D2, D3), and its lessons in the user's browser.",
   "windows": ["*"],
   "permissions": [
     "core:default",
@@ -16,6 +16,11 @@
     "dialog:allow-open",
     "dialog:allow-save",
     "dialog:allow-message",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "https://github.com/RickyKimani/reflux/blob/v[0-9]*/examples/lessons/*.pdf" }],
+      "deny": [{ "url": "*..*" }, { "url": "*%*" }]
+    },
     { "identifier": "fs:allow-read-text-file", "allow": [{ "path": "**" }] },
     { "identifier": "fs:allow-write-file", "allow": [{ "path": "**" }] },
     { "identifier": "fs:allow-open", "allow": [{ "path": "**" }] },

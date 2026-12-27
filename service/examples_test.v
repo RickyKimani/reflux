@@ -11,8 +11,8 @@ import reactors
 // file's present format, solves with no warning and is laid out whole; its
 // first line is its title; the index and the README list them all, in order.
 // What the application lists and draws them from, with no service and no
-// solve, is written here too: the index's words, each one's flowsheet as
-// reflux/flowsheet gives it, and each stream's phase
+// solve, is written here too: the index's words, whether it has a lesson, each
+// one's flowsheet as reflux/flowsheet gives it, and each stream's phase
 // (ui/src/lib/examples.json). REFLUX_UI_UPDATE=1 writes it.
 
 const examples = os.join_path(@VMODROOT, 'examples')
@@ -32,6 +32,37 @@ fn listed_examples() ![]Example {
 	return json2.decode[[]Example](os.read_file(os.join_path(examples, 'index.json'))!)!
 }
 
+const lessons = os.join_path(examples, 'lessons')
+
+// has_lesson is whether an example has a write-up: examples/lessons/NAME.pdf,
+// which tools/lessons/make.mjs makes from the folder beside it.
+fn has_lesson(e Example) bool {
+	return os.exists(os.join_path(lessons, e.file.all_before_last('.') + '.pdf'))
+}
+
+fn test_each_lesson_is_an_examples_and_has_its_source() {
+	names := listed_examples()!.map(it.file.all_before_last('.'))
+	mut pdfs := []string{}
+	mut folders := []string{}
+	for at in os.ls(lessons)! {
+		if os.is_dir(os.join_path(lessons, at)) {
+			folders << at
+			for part in ['lesson.typ', 'lesson.mjs'] {
+				assert os.exists(os.join_path(lessons, at, part)), '${at} has no ${part}'
+			}
+		} else if at.ends_with('.pdf') {
+			pdfs << at.all_before_last('.')
+		}
+	}
+	pdfs.sort()
+	folders.sort()
+	assert pdfs == folders
+	assert pdfs.len > 0
+	for name in pdfs {
+		assert name in names, '${name} is a lesson for no example'
+	}
+}
+
 fn test_the_index_the_folder_and_the_readme_agree() {
 	list := listed_examples()!
 	mut listed := list.map(it.file)
@@ -49,7 +80,12 @@ fn test_the_index_the_folder_and_the_readme_agree() {
 			rows << '## ${e.level}'
 		}
 		last = rank
-		rows << '| [${e.title}](${e.file}) | ${e.about} |'
+		lesson := if has_lesson(e) {
+			'[Lesson](lessons/${e.file.all_before_last('.')}.pdf) '
+		} else {
+			''
+		}
+		rows << '| [${e.title}](${e.file}) | ${e.about} | ${lesson}|'
 		assert e.about.ends_with('.') && e.about.runes().len <= 64, e.file
 	}
 	assert readme.split_into_lines().filter(it.starts_with('## ') || it.starts_with('| [')) == rows
@@ -122,7 +158,7 @@ fn test_each_example_loads_solves_and_is_laid_out_and_the_drawings_are_theirs() 
 			assert placed.at != none, '${e.file}: ${s.name}'
 		}
 		phases := r.streams.map('${str_json(it.name)}:"${phase_of(it)}"')
-		out << '{"file":${str_json(e.file)},"title":${str_json(e.title)},"level":${str_json(e.level)},"about":${str_json(e.about)},"sheet":${flowsheet_json(l)},"phases":{${phases.join(',')}}}'
+		out << '{"file":${str_json(e.file)},"title":${str_json(e.title)},"level":${str_json(e.level)},"about":${str_json(e.about)},"lesson":${has_lesson(e)},"sheet":${flowsheet_json(l)},"phases":{${phases.join(',')}}}'
 	}
 	got := '[\n${out.join(',\n')}\n]\n'
 	if os.getenv('REFLUX_UI_UPDATE') != '' {

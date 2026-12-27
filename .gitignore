@@ -37,3 +37,6 @@ __pycache__/
 node_modules/
 target/
 dist/
+
+# The lessons' reports, solved again each time they are made
+/examples/lessons/*/results/
