@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: How do I install it?
+    url: https://github.com/RickyKimani/reflux/blob/main/docs/install.md
+    about: The application, the command line and the Python package, on Windows and Linux.
+  - name: How do I use it?
+    url: https://github.com/RickyKimani/reflux/blob/main/examples/README.md
+    about: Worked flowsheets to learn from, the easiest first, most with a lesson.

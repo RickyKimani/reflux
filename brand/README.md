@@ -28,6 +28,7 @@ No product line leaves the drum, so strictly it's a column at total reflux.
 | Somewhere that takes no SVG | the same names in `logo/png/`, on a transparent ground |
 | The application's icon | `icon/app/`: `icon.ico`, `icon.icns` and Tauri's PNGs |
 | A web site's icon | `icon/web/`, with `head-snippet.html` for the page's head |
+| The picture shown with a link to the repository | `social.png` |
 
 The `on-dark` and `white` versions aren't recolourings alone: their lines are
 half a unit thinner, since a light mark on a dark ground looks heavier.
@@ -99,11 +100,26 @@ The word is IBM Plex Sans Medium, from the application's own typeface, as
 outlines. Plex is under the SIL Open Font License, which allows this.
 
 `mark.mjs` holds the drawing and `build.mjs` writes every file from it, but this
-one and `mockups.png`. Change the drawing there, never in a file:
+one, `mockups.png` and `social.png`. Change the drawing there, never in a file:
 
 ```bash
 node brand/build.mjs
 ```
+
+## The picture for links
+
+![reflux, "An open-source simulator for chemical processes", over a gas plant's flowsheet](social.png)
+
+GitHub shows `social.png` wherever a link to the repository is shared. The
+flowsheet is `examples/natural-gas.toml`, drawn by the application's own code. To
+draw it again after a change to either:
+
+```bash
+node brand/social.mjs
+```
+
+GitHub doesn't take it from here: upload it by hand, in the repository's
+**Settings › General › Social preview**.
 
 ## In the application
 
