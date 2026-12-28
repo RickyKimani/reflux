@@ -27,11 +27,32 @@ Items marked "the owner's" wait for his decision.
 
 ## Bugs and solver gaps
 
-- **`reflux kinetics check` and `explain` refuse a flowsheet of format 9** (the
-  lessons, 2026-12-27): "reactions need format 2 or 3, not 9"
-  (`flowsheet/reactions.v`), so neither runs on `examples/hydrogen.toml`,
-  `flame.toml` or anything the application writes. The application's Reactions
-  has the same answers.
+- **`reflux kinetics check` and `explain` refuse a flowsheet of format 4 or later**
+  (the lessons, 2026-12-27; the user guide, 2026-12-28): "reactions need format 2
+  or 3, not 9", so neither runs on `examples/hydrogen.toml`, `flame.toml` or
+  anything the application writes. The application's Reactions says the same under
+  "As reflux reads it", where the typeset rate should be; its balance, ΔH°, ΔG° and
+  K don't go that way and are shown. `load_kinetics_text` (`flowsheet/reactions.v`)
+  has the two formats typed in, where `load` reads reactions from any. A test on the
+  newest format would have caught it.
+- **A Gibbs reactor whose feed can't change is refused** (the user guide, 2026-12-28):
+  methane and water with `inert = ["methane"]`, among CO, CO₂ and H₂, stops at "the
+  constraints are singular where the species are: lu_factor…". The feed is the only
+  mixture its elements allow, so it's the answer. With some hydrogen in the feed it
+  solves, and gives the feed back. `active_rows` (`equilibrium/equilibrium.v`) drops a
+  species that one element's row shows to be zero, and here the hydrogen's zero takes
+  two rows together. The same with CO₂ in the feed.
+- **An exchanger asked for the impossible can fail on a flash** (the user guide,
+  2026-12-28): with the hot side in at 120 °C, a cold outlet at 130 °C is refused as a
+  cross, the hot side at 164 K, but one at 200 °C as "the PH flash to H = …: no
+  temperature from 10.0 K to 10000.0 K reaches it". An outlet asked to pass the other
+  side's inlet could be refused as that, before anything's solved
+  (`flowsheet/exchanger.v`).
+- **A column asked for more product than its feeds** (the user guide, 2026-12-28): with
+  `distillate.F` at 101 kmol/h of a feed of 100, 22 stages, it tries Newton on shorter
+  and shorter columns, 17 s on a busy laptop, and refuses with some 2,500 characters
+  that never say why. A product's flow above the feeds' total could be refused
+  before the start (`columns/start.v`).
 - **To watch: the window's page crashed three times** (the worked examples,
   2026-12-24 and 25): in headless Edge on the debug build, twice within 2.5 s
   of Lay out on the loop above, and once typing into a decanter's form, just
@@ -200,7 +221,16 @@ Items marked "the owner's" wait for his decision.
   says "an outlet at 1.1e+07 Pa is above the lowest inlet, 1e+07 Pa". The
   units write their numbers into the message (`flowsheet/mixer.v` and the
   others), so neither the window nor the command line can change them: the
-  error could carry them with their dimensions instead.
+  error could carry them with their dimensions instead. They're written with every
+  digit too (the user guide, 2026-12-28): a splitter's "333.33333333333337 mol/s, more
+  than the 277.7777777777778 mol/s coming in", and "1e+06 Pa to 500000.0 Pa" from one
+  compressor.
+- **Models runs off its pane in a narrow window** (the user guide, 2026-12-28): at 1240 px
+  wide, with the tree and the results shown, its form has 328 px. The choices of equation
+  and α function keep their 240 and are cut off at the right, 60 px past the edge, with
+  their arrows, and the pairs' last column is cut too. The `select`'s `min-width`
+  (`ModelsDoc.svelte`) could give way, or the list of models narrow. At that width
+  "4 components", beside the search in Components, wraps onto two lines.
 - **A whole phase envelope sounds cut short** (the worked examples,
   2026-12-26): its plot says "ended: P back below the start's"
   (`ui/src/lib/runs.ts`, from `envelope/envelope.v`), which is how a complete
@@ -247,6 +277,11 @@ Items marked "the owner's" wait for his decision.
   8101808, not yet held against measurements). At 1 atm it's 86.8 mol%
   against 89.1 measured. Nothing says that a pair's numbers may not hold
   far from the pressure they were fitted at.
+- **ChemSep's NRTL for water and ethyl acetate, in a decanter** (the user guide,
+  2026-12-28): at 30 °C it puts 51 mol% water in the organic layer, where UNIFAC-LLE puts
+  13. Its constants are DECHEMA's for boiling (volume 1/1a, p. 304), not for two liquids,
+  and nothing says so. Neither is held against measurements yet. A decanter could warn
+  where a pair's constants come from the bank.
 - **PSRK's CO–CH₄ parameter:** 71.623 in 1991, 1.6233 in thermo and
   Clapeyron, unsettled (M12 step 0).
 
