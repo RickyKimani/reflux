@@ -139,7 +139,7 @@ These goals come from what went wrong with DWSIM:
 | The UI gets in the way | CLI and plain-text flowsheet files come first. They can be diffed, reviewed and scripted. A GUI comes later, as a separate layer over a stable core. |
 | Docs are years behind the code (8.x docs for 9.x/10.x) | Docs are generated from the code (`v doc`). Every example in the docs is compiled and run by the test suite, so it can't drift from the release. |
 | 10.x didn't work, so we had to go back to 9.x | A regression suite of reference cases runs on every commit. Flowsheet files carry a format version and are migrated, never silently reinterpreted. |
-| Flowsheets, especially sensitivity analyses, solve slowly | Analytic derivatives throughout, Newton/Broyden recycle convergence, warm-started and parallel sensitivity cases, and later exact sensitivities from the Jacobian. |
+| Flowsheets, especially sensitivity analyses, solve slowly | Analytic derivatives throughout, Newton/Broyden recycle convergence, warm-started and parallel sensitivity cases, and exact sensitivities from the units' own derivatives. |
 | Every equation is a text box: LHHW rates, equilibrium constants, specifications. Nothing checks it, a rate names its species by their place in the reaction, and every adsorption term is typed in again for each reaction | Equations are data reflux understands: parsed, never evaluated as text, every name bound to the model, units checked, rendered back as a formula and differentiated exactly. Kinetics is the first user ([docs/kinetics.md](docs/kinetics.md)): adsorption terms are defined once per catalyst site and shared by every reaction on it, and `reflux kinetics check` renders each rate back and checks element balance, units and consistency with equilibrium. |
 | Scripting is awkward, and you can't bring NumPy, pandas or Jupyter to your own analysis | A Python package over reflux's C API, available from the first flash onwards. NumPy arrays go in and come out without copying, calls are vectorised over many states, and flowsheets are Python objects. The CLI also writes JSON and CSV that pandas reads directly. |
 
@@ -353,6 +353,8 @@ flash/
   azeotrope.v       an azeotrope at a given T or P, by Newton on x and T or P
                     (M6)
   tv.v              TV and UV flashes, in the model's own variables (T, V, n)
+  derivs.v          every flash's exact derivatives, by one linear system at its
+                    answer, and whether a phase is at its edge there (M13)
   wilson.v          Wilson's K-values
   error.v           FlashError: every failure, typed, never a panic
 chem/               the elements (M9): symbols and standard atomic weights,
@@ -415,6 +417,7 @@ equilibrium/        chemical equilibrium (M9), one phase, ideal gas or a cubic
                     equilibrium over chosen reactions, each shown right
   consistency.v     each reversible rate held to the equilibrium from a
                     state: where it stops along its reaction
+  tangents.v        how an equilibrium moves with its feed, T and P (M13)
 columns/            columns (M7)
   shortcut.v        the shortcut column: Fenske, Underwood's distributing
                     non-keys, Molokanov's Gilliland, Kirkbride; α's iterated
@@ -445,6 +448,8 @@ columns/            columns (M7)
   unit.v            a column and a shortcut column as flowsheet units: feeds
                     from inlets, products as their stages' phases, warm
   makers.v          the columns' tables in a flowsheet file (format 6)
+  tangents.v, shortcut_tangents.v  a column's exact derivatives, by the
+                    Jacobian it's solved with, and the shortcut's (M13)
   idealised/        test-only phase models for the column tests: constant α,
                     constant K, one phase twice, a model's K with constant
                     molar overflow, its departures scaled (columns.idealised)
@@ -467,6 +472,8 @@ reactors/           the reactors (M9): flowsheet units with makers for the file
   viscosity.v       the gas viscosity Ergun takes, as an interface: Wilke's
                     rule, from transport (M5b)
   makers.v          the reactors' tables in a flowsheet file (format 2)
+  tangents.v, pfr_tangents.v  the reactors' exact derivatives; a PFR's
+                    followed along its steps by Radau IIA (M13)
 flowsheet/
   stream.v          material streams, each with the flash that gave its state
   unit.v            the Unit interface, and energy streams
@@ -476,6 +483,13 @@ flowsheet/
                     it replaced, remade by its maker (M8)
   spec.v            design specs: read, linked in planning, and met by Brent
                     or Broyden with the tears, each checked again (M8)
+  tangents.v, exchanger_tangents.v  each unit's exact derivatives, by its
+                    inlets and its own numbers: Tangent, Differentiable (M13)
+  differences.v     a unit differenced alone, with its error's estimate (M13)
+  chain.v           a file's feeds' and units' derivatives, each input exact
+                    or by differences of that unit (M13)
+  tangentcheck/     the tests' own: a unit's derivatives held to its
+                    differences and to what it conserves (M13)
   warm.v            a solve started from a neighbouring point's: Start, and
                     the Warm interface for units (M8); Resumes, a unit
                     starting each pass from its last (M7)
@@ -509,6 +523,13 @@ flowsheet/
   graph.v           strongly connected components, elementary cycles, order
   tear.v            tear selection: fewest streams, fewest second breaks
   solve.v           Solution: tears converged, every balance checked
+  newton.v          Newton on a block's tears and specs together (M13)
+  carry.v           derivatives carried through a solved flowsheet, a unit at
+                    a time, to any expression over it (M13)
+  slopes.v          a solution's exact derivatives by the file's inputs,
+                    recycles closed and specs met (M13)
+  raise.v           a recycle that would hold its own pressure, raised to its
+                    feed's (M13)
   watch.v           a solve watched pass by pass, and stopped; --trace as
                     it happens (M14)
   file.v, section.v the TOML file format: load, with every field checked
@@ -530,8 +551,9 @@ study/              studies (M8): one or two inputs over their values, in
                     chunks, each point from its neighbour, every output at
                     every point or why it has none
   study.v           the order, the chunks and each point's outcome
-  sensitivity.v     each point's derivatives, Richardson's from five solves,
-                    about the point or to one side of it
+  sensitivity.v     each point's derivatives, exact (M13), or where they
+                    can't be, Richardson's from five solves, about the point
+                    or to one side of it
   report.v          the study's report: JSON, CSV and the table
   watch.v           a study's points heard as they're done, and stopped
                     (M14)
@@ -1066,8 +1088,8 @@ And from M8, specifications, studies, optimisation and fitting:
       solved, failed with its reason, or with an output that has no value
       saying why, never −∞; each point started from its neighbour's
       answer, and the same bits on any number of workers.
-- [x] Each point's derivatives by differences of tight solves, each with
-      an estimate of its error, held against closed forms.
+- [x] Each point's derivatives, held against closed forms: by differences of
+      tight solves, each with an estimate of its error, and since M13 exact.
 - [x] `reflux optimize`: an SQP written in V, on Goldfarb and Idnani's QP,
       with bounds, equations and inequalities over flowsheet variables.
       Every optimum's first-order conditions are checked, and 21 of Hock

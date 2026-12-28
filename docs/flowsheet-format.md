@@ -1,14 +1,15 @@
 # The flowsheet file format
 
-A flowsheet is a [TOML](https://toml.io) file, format 1 to 9:
+A flowsheet is a [TOML](https://toml.io) file, format 1 to 10:
 format 2 (M9) adds reactions and reactors, format 3 (M8) adds specs,
 studies, optimisations and fits, format 4 (M6) adds γ–φ fluids, whose liquid
 is an activity model, and the decanter, and (M5a) water by IAPWS-95,
 format 5 (M5b) adds water by IF97 and `[transport]`, a liquid pair's
 viscosity parameter, and format 6 (M7) adds columns, the heat exchanger,
 models per unit and the splitter by an outlet's flow, format 7 (M10b) the
-`python` unit, format 8 (M12) the equations of state, and format 9 (M14)
-`[diagram]`, the layout, and open ports. A file of reactions alone may be format
+`python` unit, format 8 (M12) the equations of state, format 9 (M14)
+`[diagram]`, the layout, and open ports, and format 10 (M13) Newton's method
+for the recycles. A file of reactions alone may be format
 2 or 3. Each reads every earlier format's sections as that format does.
 [testdata/flowsheets/reference.toml](../testdata/flowsheets/reference.toml) is
 a complete example:
@@ -276,10 +277,16 @@ Optional, as is each key.
 
 | Key | |
 |---|---|
-| `method` | `"wegstein"` by default, `"direct"` or `"broyden"`. A loop too slow for Wegstein goes on by Broyden, halfway through its passes, if it's allowed 40 or more. |
+| `method` | `"wegstein"` by default, `"direct"`, `"broyden"`, or from format 10 `"newton"`. A loop too slow for Wegstein goes on by Newton, halfway through its passes, if it's allowed 40 or more, and by Broyden if Newton fails. |
 | `tol` | `1e-9` by default: how far a tear variable may move in a pass, as a fraction of its scale. |
 | `max_iterations` | 100 by default. |
 | `tears` | A list of streams to tear, whatever the search would choose. Others are added if the loops need them. |
+
+`"newton"` finds a block's tears and its specs' values together, from every
+unit's exact derivatives, in 1 to 6 steps where Wegstein may take dozens of
+passes. A step is halved while a unit refuses it or it leaves the tears more than
+twice as far apart. If it fails, the block is solved from the start as it is
+by default, and the report's `solved_by` says so.
 
 ## `[feed.NAME]`
 
@@ -851,7 +858,7 @@ report = { CO_conversion = "(syngas.n[CO] - product.n[CO]) / syngas.n[CO]", T_ou
 | `vary` | Required. A list of one input or two, each `{ key, from, to, points }`, evenly spaced from `from` to `to`, or `{ key, values }`, a list. A key is as a spec's (above), and a key a spec varies can't be. Each value is read as the key's maker reads it, in a unit of its own. |
 | `report` | Required. Named expressions over the flowsheet's variables, as a spec's `until`'s sides. |
 | `chunk` | How many points run from one cold start, 8 by default: each chunk's first point is solved cold, and the rest from their neighbours. |
-| `sensitivities` | `{ outputs = [...], inputs = [...] }`: at each point, the derivative of each of these outputs, by name, with respect to each of these keys, by central differences of solves at 1e-12, with its error's estimate ([design.md](design.md#sensitivities)). Each input costs five more solves a point. A key a spec varies can't be one. |
+| `sensitivities` | `{ outputs = [...], inputs = [...] }`: at each point, the derivative of each of these outputs, by name, with respect to each of these keys. It's exact, with nothing solved again, wherever every unit it passes has exact derivatives; a unit that hasn't, one written in Python say, is differenced alone, and the report says so with an error's estimate ([design.md](design.md#sensitivities)). A key a spec varies can't be one. |
 
 Two inputs make a grid: the first's values outer, the second's inner. An
 expression that has no value at a point, such as a product's conversion

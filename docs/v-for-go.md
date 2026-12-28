@@ -867,6 +867,12 @@ pub fn (a Alpha) eval(tr f64) (f64, f64) {
   like a Go `case A, B:`. There's no smart cast in such a branch, since `a`
   could be any of them, so it stays an `Alpha`. That's enough for `eval`,
   which only calls `a.root(tr)` there.
+- **Don't test further inside a shared branch of an interface.** With
+  `match u { Mixer, Drum { if u is Drum { u.label } } }`, `u` an interface, V
+  0.5.3 checks it and then writes C that casts `u` to a `Mixer` first and to a
+  `Drum` from there: tcc and gcc both refuse it ("`main__Mixer` has no member
+  named `_object`"). One branch for each type builds and runs (probed in M13's
+  step 0, `spike/m13/chain`). A report to make upstream.
 
 Rule of thumb: interface when others will add implementations, sum type
 when you own the list and want the compiler to check you've handled every
@@ -1027,7 +1033,11 @@ thermo.new_cubic(.pr, [hexane], alphas: [thermo.prsv(0.2975, 0.05104)])!
 | `fmt.Sprintf("%-20s", s)`         | `'${s:-20}'`                        |
 | `strconv.ParseFloat(s, 64)`       | `strconv.atof64(s)!`                |
 
-`it` is the implicit element name inside `filter`, `map`, `any` and `all`.
+`it` is the implicit element name inside `filter`, `map`, `any` and `all`, but not in an
+array's `init:`, where it's an old name for `index`, the `any`'s own `it` too:
+`[]bool{len: 2, init: rows.any(it[index] != 0.0)}` warns, then writes C that no compiler
+takes, and `v fmt -w` turns that `it` into `index`. Name the element there,
+`rows.any(|r| r[index] != 0.0)`, or fill the array in a loop.
 
 **An index can say what to do when there's nothing there.** In Go, `s[i]`
 past the end panics, and a map gives the zero value for a missing key, so you

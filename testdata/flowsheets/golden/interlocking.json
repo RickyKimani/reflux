@@ -1,5 +1,5 @@
 {
-  "format": 8,
+  "format": 9,
   "reflux": "0.12.0",
   "file": "testdata/flowsheets/interlocking.toml",
   "status": "solved",
@@ -1245,6 +1245,8 @@
         "mixed"
       ],
       "cycles": 2,
+      "solved_by": "wegstein",
+      "iterations": 0,
       "residuals": [
         [
           2.219535544675

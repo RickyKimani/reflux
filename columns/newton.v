@@ -88,6 +88,8 @@ mut:
 	fs  []f64   // F, the rows scaled
 	xs  [][]f64 // A⁻¹ times each border column
 	y   []f64
+	su  []f64       // each border unknown's scale
+	s   ?numeric.LU // the Schur complement, D − C·X
 }
 
 fn (col &Column) work() Work {
@@ -224,6 +226,13 @@ fn norm2_of(f []f64, g []f64) f64 {
 // block singular to the scaled step's working precision, and the unscaled
 // step goes through.
 fn (col &Column) step(x []f64, u []f64, f []f64, g []f64, scaled bool, mut w Work) !([]f64, []f64) {
+	col.factor(x, u, scaled, mut w)!
+	return col.solve_step(f, g, mut w)!
+}
+
+// factor scales the Jacobian in w in place and factorises it, for steps from
+// (x, u) by solve_step.
+fn (col &Column) factor(x []f64, u []f64, scaled bool, mut w Work) ! {
 	n := col.nvar
 	nb := col.nb
 	for q in 0 .. n {
@@ -260,7 +269,7 @@ fn (col &Column) step(x []f64, u []f64, f []f64, g []f64, scaled bool, mut w Wor
 			w.jac.c[r][q] *= w.cs[q]
 		}
 	}
-	// Each of A's rows by its largest entry, F's and B's with it.
+	// Each of A's rows by its largest entry, B's with it, and F's.
 	for j in 0 .. col.n {
 		sj := col.sizes[j]
 		oj := col.offsets[j]
@@ -298,7 +307,6 @@ fn (col &Column) step(x []f64, u []f64, f []f64, g []f64, scaled bool, mut w Wor
 					w.jac.a.upper[j][r * sn + q] *= s
 				}
 			}
-			w.fs[oj + r] = f[oj + r] * s
 			for k in 0 .. nb {
 				w.jac.b[k][oj + r] *= s
 			}
@@ -308,25 +316,47 @@ fn (col &Column) step(x []f64, u []f64, f []f64, g []f64, scaled bool, mut w Wor
 	// itself (href at least), a ratio by itself. Near total reflux a duty
 	// is 1e11 W and s 1e-5, and the Schur complement unscaled looks
 	// singular.
-	mut su := []f64{len: nb}
+	w.su = []f64{len: nb}
 	for k in 0 .. nb {
-		su[k] = if k in col.ratios { u[k] } else { math.max(math.abs(u[k]), col.href) }
+		w.su[k] = if k in col.ratios { u[k] } else { math.max(math.abs(u[k]), col.href) }
 		for q in 0 .. n {
-			w.jac.b[k][q] *= su[k]
+			w.jac.b[k][q] *= w.su[k]
 		}
 		for r in 0 .. nb {
-			w.jac.d[r][k] *= su[k]
+			w.jac.d[r][k] *= w.su[k]
 		}
 	}
 	w.lu.factor(w.jac.a)!
+	if nb == 0 {
+		return
+	}
+	for k in 0 .. nb {
+		w.lu.solve_into(w.jac.b[k], mut w.xs[k])!
+	}
+	mut s := []f64{len: nb * nb}
+	for r in 0 .. nb {
+		for k in 0 .. nb {
+			mut cx := 0.0
+			for q in 0 .. n {
+				cx += w.jac.c[r][q] * w.xs[k][q]
+			}
+			s[r * nb + k] = w.jac.d[r][k] - cx
+		}
+	}
+	w.s = numeric.lu_factor(s, nb)!
+}
+
+// solve_step is the step for the rows (F, G), from the factors in w.
+fn (col &Column) solve_step(f []f64, g []f64, mut w Work) !([]f64, []f64) {
+	n := col.nvar
+	nb := col.nb
+	for q in 0 .. n {
+		w.fs[q] = f[q] * w.rs[q]
+	}
 	w.lu.solve_into(w.fs, mut w.y)!
 	mut du := []f64{len: nb}
-	if nb > 0 {
-		for k in 0 .. nb {
-			w.lu.solve_into(w.jac.b[k], mut w.xs[k])!
-		}
+	if schur := w.s {
 		// (D − C·X)·Δu = −G + C·y.
-		mut s := []f64{len: nb * nb}
 		mut rhs := []f64{len: nb}
 		for r in 0 .. nb {
 			mut cy := 0.0
@@ -334,15 +364,8 @@ fn (col &Column) step(x []f64, u []f64, f []f64, g []f64, scaled bool, mut w Wor
 				cy += w.jac.c[r][q] * w.y[q]
 			}
 			rhs[r] = -g[r] + cy
-			for k in 0 .. nb {
-				mut cx := 0.0
-				for q in 0 .. n {
-					cx += w.jac.c[r][q] * w.xs[k][q]
-				}
-				s[r * nb + k] = w.jac.d[r][k] - cx
-			}
 		}
-		du = numeric.lu_factor(s, nb)!.solve(rhs)!
+		du = schur.solve(rhs)!
 	}
 	mut dx := []f64{len: n}
 	for q in 0 .. n {
@@ -353,7 +376,7 @@ fn (col &Column) step(x []f64, u []f64, f []f64, g []f64, scaled bool, mut w Wor
 		dx[q] = v * w.cs[q]
 	}
 	for k in 0 .. nb {
-		du[k] *= su[k]
+		du[k] *= w.su[k]
 	}
 	return dx, du
 }

@@ -738,9 +738,8 @@ exit review, is in [m15-plan.md](m15-plan.md).
 - I7 OPC UA for plant connectivity and digital twins. **later**
 
 ### J — Equation-oriented solving and dynamics
-- J1 Residual form for every unit operation. **designed in M4** ("How
-  equation-oriented solving will fit" in [design.md](design.md)), **used in
-  M13**
+- J1 Exact derivatives of every unit operation, in place of a residual form
+  (M13's D2; "The units' derivatives" in [design.md](design.md)). **M13**
 - J2 Equation-oriented solve with sparse Newton. **M13**
 - J3 Dynamics: DAEs, IDA, index reduction, controllers. **M13**
 - J4 FMI model-exchange export. **M13**

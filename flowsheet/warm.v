@@ -75,8 +75,9 @@ fn (s Solver) warm_tear(name string) ?Stream {
 	start := s.start or { return none }
 	// Measured in M8 step 5: only direct substitution, and Broyden with
 	// specs, take fewer passes from a neighbour's tears; Wegstein and Broyden
-	// alone take more than from their cold start.
-	if !start.tears || !(s.params.method == .direct || s.block.specs.len > 0) {
+	// alone take more than from their cold start. Newton starts best there
+	// (M13 step 5).
+	if !start.tears || !(s.method in [.direct, .newton] || s.block.specs.len > 0) {
 		return none
 	}
 	b := start.last.streams[name] or { return none }

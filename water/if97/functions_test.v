@@ -254,3 +254,20 @@ fn test_no_region_5_above_50_mpa() {
 		assert st.region == 2 && math.abs(st.t - t5) <= 1e-9, '${st.region} ${st.t}'
 	}
 }
+
+// Region 4's slope is its own line's (M13 step 1): differences of psat97,
+// extrapolated, along the whole of it, and 1 over differences of tsat97.
+fn test_saturation_slope() {
+	mut worst := 0.0
+	for k in 0 .. 60 {
+		t := t_min + 1.0 + (tc - t_min - 2.0) * f64(k) / 59.0
+		h := 0.05
+		one, two := (psat97(t + h) - psat97(t - h)) / (2.0 * h), (psat97(t + h / 2) - psat97(t - h / 2)) / h
+		want := (4.0 * two - one) / 3.0
+		worst = math.max(worst, math.abs(dpsat97(t) / want - 1.0))
+		p := psat97(t)
+		back := (tsat97(p * 1.0001) - tsat97(p * 0.9999)) / (0.0002 * p)
+		assert math.abs(dpsat97(t) * back - 1.0) <= 1e-6
+	}
+	assert worst <= 1e-10, '${worst}'
+}

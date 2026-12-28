@@ -17,9 +17,10 @@ import transport
 // adds M6's γ–φ fluids and the decanter (D12); 5, which adds M5b's IF97
 // and liquid pairs' Grunberg–Nissan G (D15); 6, which adds M7's columns
 // (D14); 7, M10b's (its D11), which the Python package writes, and which
-// adds its `python` unit from M10b step 7; 8, M12's equations of state; and
-// 9, M14's [diagram], the layout (D6). A later one comes with a migration.
-const file_formats = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+// adds its `python` unit from M10b step 7; 8, M12's equations of state; 9,
+// M14's [diagram], the layout (D6); and 10, M13's Newton (its D14). A later one
+// comes with a migration.
+const file_formats = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
 // How deep arrays and inline tables may nest. No flowsheet goes past 2, and
 // V's parser recurses, so it's what stops a file overflowing the stack.
@@ -269,7 +270,7 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 	} else {
 		Section{ path: 'solver', text: text }
 	}
-	settings := read_solver(mut solver)!
+	settings := read_solver(mut solver, given)!
 
 	mut sheet := Flowsheet{}
 	// From format 9 (M14) a flowsheet may have no feed and no unit yet, as a
@@ -1226,8 +1227,8 @@ fn read_alpha(mut s Section) !components.AlphaChoice {
 	}
 }
 
-// read_solver reads [solver].
-fn read_solver(mut s Section) !SolveParams {
+// read_solver reads a file of this format's [solver].
+fn read_solver(mut s Section, format i64) !SolveParams {
 	mut method := Method.wegstein
 	if s.has('method') {
 		name := s.text('method')!
@@ -1241,13 +1242,21 @@ fn read_solver(mut s Section) !SolveParams {
 			'broyden' {
 				.broyden
 			}
+			'newton' {
+				.newton
+			}
 			else {
 				return s.fail('method', 'no method ${name}', quantity.closest(name, [
 					'direct',
 					'wegstein',
 					'broyden',
+					'newton',
 				]))
 			}
+		}
+		if method == .newton && format < 10 {
+			return s.fail('method', "Newton's method needs format 10 (M13), and this file is format ${format}",
+				[])
 		}
 	}
 	defaults := SolveParams{}

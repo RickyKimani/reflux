@@ -49,6 +49,25 @@ Items marked "the owner's" wait for his decision.
 - **`flash.uv` on cold liquids at or below 100 K** fails in its TV flash
   (M4; still carried after M12). No unit uses UV yet: fix it before one
   does.
+- **`flash.pvf` in three phases on Peng–Robinson** (M13 step 0): a mixture that a
+  PT flash splits in three at 331 K and 10 bar isn't found again from its P and
+  vapour fraction ("no convergence in 50 steps"). `spike/m13/derivs three` shows it.
+  Only NRTL's three phases have been tried by vapour fraction otherwise.
+- **Recycles cooled by a fixed duty, with a purge under about 1%** (M13 step 5): of 100
+  seeded loops whose gains are near 1, thirteen aren't found by any method from the start
+  they're given, an empty recycle, all of this kind. Their recycle ends up hundreds of times
+  the feed, and on the way there what a fixed duty condenses swings from nothing to
+  everything. A start from the loop with a larger purge, moved to the one asked for, is
+  the thing to try.
+- **Broyden alone on a recycle that nearly vanishes** (M13 step 8): where all but a trace of a
+  drum's feed boils, `method = "broyden"` can stop without an answer from an empty start, as
+  it did in M8, and a spec whose bounds reach there fails with it. The other methods find it.
+- **A recycle behind a pump, within another recycle, whose units refuse a low pressure** (M13
+  step 8): its tear may begin at the feed's pressure, and a valve there set above it refuses
+  the first pass, before `raise.v` can put it right. An `[estimate]` gets past it.
+- **A rate with the square root of a pressure that's 0** (M13 step 3), hydrogen's in a feed
+  with none, has an infinite slope there, and the CSTR and the PFR can't start on it.
+  LHHW rates usually carry a term in √P. A PFR could take its first step from a trace.
 - **`flash.tvf` at its rounding floor:** DWSIM's methane–ethane bubble
   point at 256.6 K on rounded-Ω PR stops at 1.03e-12 against 1e-12 (M12
   step 16).
@@ -270,7 +289,9 @@ Items marked "the owner's" wait for his decision.
   `match` arm, not made again in a probe of that block alone (M14 step 8:
   to probe further before reporting); a smart-cast interface's field inside
   `${}`; a shared library's first call; `x = f() or { none }` making an
-  Option that holds an empty error; `'''x'''` compiled to `''`.
+  Option that holds an empty error; `'''x'''` compiled to `''`; a type test inside
+  a `match` branch shared by two types of an interface, whose C casts through the
+  first (M13 step 0).
 - **DWSIM:** its two-inlet flash drum and silent unit failures (M4); four
   from its activity packages (M6 step 12); its water packages (M5a); its
   equilibrium reactor's 1-atm fugacities and its CSTR's unreacting vapour

@@ -113,10 +113,18 @@ fn (x HeatExchanger) side_at(s Sides, hot bool, f f64, q f64) (f64, f64) {
 	return s.cold.h + g * q / s.fc, s.cold.p - g * x.cold_drop
 }
 
-// boundaries are the fractions of the duty at which a side meets its
-// bubble or dew point, at its mean pressure, where its curve has a kink.
-fn (x HeatExchanger) boundaries(fl thermo.Fluid, s Sides, q f64) []f64 {
-	mut out := []f64{}
+// Node is a point the curves are taken at: a step of the duty, or where a
+// side meets its bubble or dew point.
+struct Node {
+	f    f64 // the fraction of the duty from the hot inlet
+	side int = -1 // the side that's saturated here, 0 the hot, 1 the cold; −1 for a step
+	beta f64 // 0 at its bubble point, 1 at its dew point
+}
+
+// boundaries are where along the duty a side meets its bubble or dew point,
+// at its mean pressure, where its curve has a kink.
+fn (x HeatExchanger) boundaries(fl thermo.Fluid, s Sides, q f64) []Node {
+	mut out := []Node{}
 	for hot in [true, false] {
 		st := if hot { s.hot } else { s.cold }
 		z := st.result.z
@@ -135,7 +143,7 @@ fn (x HeatExchanger) boundaries(fl thermo.Fluid, s Sides, q f64) []f64 {
 				(h - st.h) * s.fc / q
 			}
 			if f > 0.0 && f < 1.0 {
-				out << f
+				out << Node{f, if hot { 0 } else { 1 }, beta}
 			}
 		}
 	}
@@ -146,7 +154,7 @@ fn (x HeatExchanger) boundaries(fl thermo.Fluid, s Sides, q f64) []f64 {
 // PH flash at each point.
 fn (x HeatExchanger) curves(fl thermo.Fluid, s Sides, q f64) !Curves {
 	mut fs := []f64{len: exchanger_steps + 1, init: f64(index) / f64(exchanger_steps)}
-	fs << x.boundaries(fl, s, q)
+	fs << x.boundaries(fl, s, q).map(it.f)
 	fs.sort()
 	mut hot := []f64{cap: fs.len}
 	mut cold := []f64{cap: fs.len}

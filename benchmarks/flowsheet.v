@@ -123,6 +123,7 @@ fn method_name(m flowsheet.Method) string {
 		.direct { 'direct substitution' }
 		.wegstein { 'Wegstein' }
 		.broyden { 'Broyden' }
+		.newton { 'Newton' }
 	}
 }
 

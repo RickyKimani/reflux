@@ -382,6 +382,13 @@ between = ["0.1 m^3", "10 m^3"]
 	assert math.abs(x - 0.9) <= 1e-9
 	assert math.abs(r.value - exact) <= 5.0 * (math.abs(x - 0.9) + 1e-9), '${r.value} ${exact}'
 	assert sol.history[0].spec_residuals.len <= 11 // measured: 11, which can't grow
+	// By Newton (M13 step 6), the PFR's derivative by its volume being its
+	// outlet's rates.
+	newton := load(text.replace('format = 3', 'format = 10') + '[solver]\nmethod = "newton"\n')!.solve()!
+	b := newton.history[0]
+	println('by Newton V ${newton.specs[0].value / exact - 1}, ${b.spec_residuals.len} evaluations')
+	assert b.solved_by == 'newton' && b.spec_residuals.len <= 7
+	assert math.abs(newton.specs[0].value - exact) <= 5.0 * (math.abs(newton.specs[0].lhs - 0.9) + 1e-9)
 }
 
 // Every number of every reactor in the chain can be varied (M8 step 3, D4):
@@ -524,15 +531,16 @@ fn test_gaps_in_several_components_add_up_in_a_row() {
 }
 
 // 3% let out is too slow a loop for Wegstein, held at q = −5, to finish in 100
-// passes: after 50, Broyden goes on from where it is, to the answer it finds
-// alone.
-fn test_a_loop_too_slow_for_wegstein_goes_on_by_broyden() {
+// passes: after 50, Newton goes on from where it is (M13's D9), to the answer
+// Broyden finds alone.
+fn test_a_loop_too_slow_for_wegstein_goes_on_by_newton() {
 	s := load(ammonia_loop(0.03, 'wegstein'))!.solve() or {
 		assert false, err.msg()
 		return
 	}
 	n := s.history[0].residuals.len
-	assert n > 50 && n <= 70, '${n} passes'
+	assert s.history[0].solved_by == 'newton'
+	assert n > 50 && n <= 56, '${n} passes'
 	alone := load(ammonia_loop(0.03, 'broyden'))!.solve()!
 	for name in ['product', 'purge', 'back'] {
 		for i, x in alone.streams[name].flows {
@@ -550,4 +558,37 @@ fn test_a_loop_too_slow_for_wegstein_goes_on_by_broyden() {
 	assert most < 40, '${most} passes'
 	just := load(text.replace('[solver]\n', '[solver]\nmax_iterations = ${most}\n'))!.solve()!
 	assert just.history[0].residuals == free.history[0].residuals
+}
+
+// Newton from the start (M13 step 5) on the same loops, however little is let
+// out, and with a specification met at once (step 6): the drum's temperature
+// for so much ammonia in its gas.
+fn test_the_ammonia_loops_by_newton() {
+	for purge in [0.14, 0.04, 0.01] {
+		s := load(ammonia_loop(purge, 'newton').replace('format = 9', 'format = 10'))!.solve()!
+		b := s.history[0]
+		println('${purge}: ${b.residuals.len} passes, ${b.iterations} steps')
+		assert b.solved_by == 'newton' && b.residuals.len <= 6
+		if purge > 0.01 {
+			o := load(ammonia_loop(purge, 'broyden'))!.solve()!
+			for name in ['product', 'purge', 'back'] {
+				for i, x in o.streams[name].flows {
+					assert math.abs(s.streams[name].flows[i] - x) <= 1e-6 * o.streams[name].total(), '${name} ${i}'
+				}
+			}
+		}
+	}
+	loop := ammonia_loop(0.04, 'newton').replace('format = 9', 'format = 10')
+	x := load(loop)!.solve()!.streams['gas'].result.z[2]
+	s := load(loop + '
+[spec.ammonia]
+vary = "unit.drum.T"
+between = ["240 K", "300 K"]
+until = "gas.y[H3N] = ${1.2 * x}"
+')!.solve()!
+	b := s.history[0]
+	println('with a spec: ${b.spec_residuals.len} evaluations, the drum at ${s.specs[0].value} K')
+	assert b.solved_by == 'newton' && b.spec_residuals.len <= 7
+	assert math.abs(s.streams['gas'].result.z[2] - 1.2 * x) <= 1e-9
+	assert s.specs[0].value > 273.15 && s.specs[0].value < 285.0
 }

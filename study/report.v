@@ -1,5 +1,6 @@
 module study
 
+import arrays
 import encoding.csv
 import flowsheet
 import json2
@@ -7,8 +8,9 @@ import math
 import strings
 
 // The study report's own format (M8's D17), which docs/report-format.md
-// describes beside the solve's: it changes only with a new number.
-pub const report_format = 1
+// describes beside the solve's: it changes only with a new number. Format 2
+// (M13) gives each derivative's source, and its note.
+pub const report_format = 2
 
 // Report is a study's results, or why it couldn't run: what `reflux study`
 // writes as JSON and CSV, and prints as a table. Every number is SI.
@@ -38,12 +40,16 @@ pub:
 	unit   string // the derivative's, in SI: '' for a pure number
 }
 
-// DerivativeReport is a derivative at a point: its value and its error's
-// estimate, or null for both and why there's none.
+// DerivativeReport is a derivative at a point: its value, or null and why
+// there's none; whether it's exact or has anything from differences, with its
+// error's estimate then, null for an exact one; and what was differenced, or
+// where it's one side's alone.
 pub struct DerivativeReport {
 pub:
 	value  ?f64 @[json_null]
+	source string // 'exact', 'differences' or, with no value, ''
 	error  ?f64 @[json_null]
+	note   string
 	reason string
 }
 
@@ -154,8 +160,10 @@ fn point_report(p Point) PointReport {
 		warm:             p.warm
 		derivatives:      p.derivatives.map(if math.is_finite(it.value) {
 			DerivativeReport{
-				value: it.value
-				error: it.error
+				value:  it.value
+				source: it.source.str()
+				error:  if it.source == .exact { none } else { it.error }
+				note:   it.note
 			}
 		} else {
 			DerivativeReport{
@@ -190,7 +198,8 @@ fn with_unit(name string, unit string) string {
 }
 
 // csv is a row for each point, in the grid's order: its index, its inputs,
-// its outputs, NaN where one has no value, and its status. Each number
+// its outputs, NaN where one has no value, each derivative with its error's
+// estimate, NaN for an exact one, and its source, and its status. Each number
 // reads back as the same double.
 pub fn (r Report) csv() string {
 	mut head := ['point']
@@ -199,6 +208,7 @@ pub fn (r Report) csv() string {
 	for d in r.sensitivities {
 		head << with_unit('d(${d.output})/d(${d.input})', d.unit)
 		head << with_unit('error of d(${d.output})/d(${d.input})', d.unit)
+		head << 'source of d(${d.output})/d(${d.input})'
 	}
 	head << 'status'
 	mut w := csv.new_writer()
@@ -213,6 +223,7 @@ pub fn (r Report) csv() string {
 			d := p.derivatives[k] or { DerivativeReport{} }
 			row << if x := d.value { x.str() } else { 'NaN' }
 			row << if x := d.error { x.str() } else { 'NaN' }
+			row << d.source
 		}
 		row << p.status
 		w.write(row) or {}
@@ -221,8 +232,8 @@ pub fn (r Report) csv() string {
 }
 
 // table is the study for a person to read: what ran, a row for each point
-// to 5 significant figures, and why any output had no value or any point
-// failed.
+// to 5 significant figures, whether its derivatives are exact, and why any
+// output had no value or any point failed.
 pub fn (r Report) table() string {
 	mut b := strings.new_builder(4096)
 	n_solved := r.points.filter(it.status == 'solved').len
@@ -271,41 +282,33 @@ pub fn (r Report) table() string {
 		b.writeln(cells.join('  '))
 	}
 	// Each output's and derivative's reasons, once each, with how many
-	// points had it.
-	mut said := map[string]int{}
-	mut seen := []string{}
+	// points had it, and each derivative's notes.
+	mut lacking, mut noted := Said{}, Said{}
 	for p in r.points {
-		mut reasons := []string{}
 		for k, v in p.outputs {
-			reasons << if v.reason != '' { '${r.outputs[k].name}: ${v.reason}' } else { '' }
+			lacking.say(r.outputs[k].name, v.reason)
 		}
 		for k, d in p.derivatives {
 			s := r.sensitivities[k] or { SensitivityReport{} }
-			reasons << if d.reason != '' { 'd(${s.output})/d(${s.input}): ${d.reason}' } else { '' }
-		}
-		for key in reasons {
-			if key != '' {
-				if key !in said {
-					seen << key
-				}
-				said[key]++
-			}
+			lacking.say('d(${s.output})/d(${s.input})', d.reason)
+			noted.say('d(${s.output})/d(${s.input})', d.note)
 		}
 	}
-	if seen.len > 0 {
-		b.writeln('')
-		b.writeln('With no value:')
-		for key in seen {
-			where := if said[key] == r.points.len {
-				'at every point'
-			} else if said[key] == 1 {
-				'at 1 point'
+	if r.sensitivities.len > 0 {
+		made := r.points.map(it.derivatives.filter(it.source != ''))
+		by := made.map(it.filter(it.source == 'differences').len)
+		all, differenced := arrays.sum(made.map(it.len)) or { 0 }, arrays.sum(by) or { 0 }
+		if all > 0 {
+			b.writeln('')
+			b.writeln(if differenced == 0 {
+				'Every derivative is exact.'
 			} else {
-				'at ${said[key]} points'
-			}
-			b.writeln('  ${key.all_before(': ')}, ${where}: ${key.all_after(': ')}')
+				'Of ${all} derivatives, ${differenced} are from differences and the rest exact.'
+			})
 		}
 	}
+	noted.write(mut b, 'About the derivatives:', r.points.len)
+	lacking.write(mut b, 'With no value:', r.points.len)
 	failures := r.points.filter(it.status == 'failed')
 	if failures.len > 0 {
 		b.writeln('')
@@ -319,6 +322,43 @@ pub fn (r Report) table() string {
 		}
 	}
 	return b.str()
+}
+
+// Said is what's to be said of outputs or derivatives, once each, with how many
+// points it's said of.
+struct Said {
+mut:
+	times map[string]int
+	order []string
+}
+
+fn (mut s Said) say(name string, what string) {
+	if what == '' {
+		return
+	}
+	key := '${name}\n${what}'
+	if key !in s.times {
+		s.order << key
+	}
+	s.times[key]++
+}
+
+fn (s Said) write(mut b strings.Builder, title string, points int) {
+	if s.order.len == 0 {
+		return
+	}
+	b.writeln('')
+	b.writeln(title)
+	for key in s.order {
+		where := if s.times[key] == points {
+			'at every point'
+		} else if s.times[key] == 1 {
+			'at 1 point'
+		} else {
+			'at ${s.times[key]} points'
+		}
+		b.writeln('  ${key.all_before('\n')}, ${where}: ${key.all_after('\n')}')
+	}
 }
 
 // pad right-aligns a cell.

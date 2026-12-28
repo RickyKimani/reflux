@@ -128,6 +128,24 @@ pub fn tsat97(p f64) f64 {
 	return 0.5 * (nd - math.sqrt(nd * nd - 4.0 * (r4_n[8] + r4_n[9] * d)))
 }
 
+// dpsat97 is region 4's dp/dT, Pa/K, from Eq. (29), the one equation of β
+// (p in MPa to the power ¼) and ϑ that psat97 and tsat97 both solve, with no
+// range check:
+//
+//     Φ = β²ϑ² + n₁β²ϑ + n₂β² + n₃βϑ² + n₄βϑ + n₅β + n₆ϑ² + n₇ϑ + n₈ = 0,
+//     dβ/dϑ = −Φ_ϑ/Φ_β,   ϑ = T + n₉/(T − n₁₀).
+pub fn dpsat97(t f64) f64 {
+	n := r4_n
+	beta := math.sqrt(math.sqrt(psat97(t) / 1e6))
+	u := t - n[9]
+	theta := t + n[8] / u
+	b2 := beta * beta
+	by_theta := 2.0 * theta * (b2 + n[2] * beta + n[5]) + n[0] * b2 + n[3] * beta + n[6]
+	by_beta := 2.0 * beta * (theta * theta + n[0] * theta + n[1]) + n[2] * theta * theta +
+		n[3] * theta + n[4]
+	return 4e6 * b2 * beta * (-by_theta / by_beta) * (1.0 - n[8] / (u * u))
+}
+
 // psat is the saturation pressure from 273.15 K to Tc, refused outside.
 pub fn psat(t f64) !f64 {
 	if !(t >= t_min && t <= tc) {

@@ -1,7 +1,7 @@
 # The report format
 
 `reflux solve plant.toml --json results.json` writes a flowsheet's results as
-JSON, and `--csv streams.csv` its streams as CSV. This is format 8 of the
+JSON, and `--csv streams.csv` its streams as CSV. This is format 9 of the
 JSON, and of the CSV, which is format 1's. It changes only with a new
 `format` number, so that what reads a report can rely on it. Format 2 (M9)
 adds a reactor's profile to its unit, a unit's warnings, an element balance
@@ -19,7 +19,9 @@ models of their own and each stream that crosses between two
 (M10b) adds the failure `"unit_failed"`, a unit written in Python
 failing, and nothing else: a `python` unit reports as any unit does.
 Format 8 (M12) adds `model.eos`, how one of M12's models was built, which
-is left out for every other model.
+is left out for every other model. Format 9 (M13) adds what each block was
+solved by, and Newton's steps (`solved_by`, `iterations`), and the method
+`"newton"`.
 
 - **Every number is SI:** K, Pa, mol/s, kg/s, m³/s, J/mol, J/(mol·K), m³/mol
   and W.
@@ -48,7 +50,7 @@ table = pd.read_csv("streams.csv", index_col="stream")
 
 | Key | |
 |---|---|
-| `format` | 7. |
+| `format` | 9. |
 | `reflux` | The version of reflux that wrote it. |
 | `file` | The flowsheet file, as the command line named it. |
 | `status` | `"solved"` or `"failed"`. |
@@ -328,7 +330,7 @@ models' residual enthalpies' difference (both share the ideal gas).
 
 | Key | |
 |---|---|
-| `method` | `"direct"`, `"wegstein"` or `"broyden"`. |
+| `method` | `"direct"`, `"wegstein"`, `"broyden"` or `"newton"`: what the file asks for. |
 | `tol` | How far a tear variable may move in a pass, converged, as a fraction of its scale. |
 | `max_iterations` | The most passes a loop may take. |
 
@@ -339,6 +341,8 @@ models' residual enthalpies' difference (both share the ideal gas).
 | `units` | Its units, in the order they were calculated. |
 | `tears` | The streams torn, or none for a block of one unit. |
 | `cycles` | Its elementary cycles. |
+| `solved_by` | What finished it, which may not be the file's method (format 9). Of its tears: `"direct"`, `"wegstein"`, `"broyden"` or `"newton"`, whichever converged them. Of a block with specs: `"newton"` or `"broyden"` on everything together, `"brent"` for one spec alone, or `"nested"`, the specs met around tears converged at each try. `""` for a block calculated once, and for one that failed. |
+| `iterations` | Newton's steps, whichever method finished it (format 9): 0 if it didn't run. |
 | `residuals` | A row for each pass, holding each tear's largest change in that pass as a fraction of its scale: a component's flow against the stream's total flow, P against itself, and H against RT. It converged when the last row is within `tol`. Empty for a block with no tears, which is calculated once, and for one in which a failure came before a pass finished. |
 | `specs` | The specs met with the block, by name: those whose links put the block together (D5 in [m8-plan.md](m8-plan.md)). |
 | `spec_residuals` | A row for each evaluation of the block's specs, each one's residual as a fraction of its scale (`specs[].residual`). Empty for a block without specs. |
@@ -416,16 +420,17 @@ reflux: plant.toml:26: unit.cooler.type: no unit type heatr (did you mean heater
 ## The study report
 
 `reflux study plant.toml --json study.json --csv study.csv` writes a
-study's results (M8's D17): a format of its own, format 1, which changes
-only with a new number. Every number is SI. A point that fails, or an
-output with no value, is reported with its reason, and the study's other
-points stand.
+study's results (M8's D17): a format of its own, format 2, which changes
+only with a new number. Format 2 (M13) says whether each derivative is exact
+(`source`, `note`), and gives no error's estimate for one that is. Every number
+is SI. A point that fails, or an output with no value, is reported with its
+reason, and the study's other points stand.
 
 #### The study
 
 | Key | |
 |---|---|
-| `format` | 1. |
+| `format` | 2. |
 | `reflux` | The version of reflux that wrote it. |
 | `file` | The flowsheet file, as the command line named it. |
 | `study` | The study's name. |
@@ -466,15 +471,18 @@ points stand.
 
 | Key | |
 |---|---|
-| `value` | The derivative, by central differences of solves at 1e-12 over steps of 1e-4 and 5e-5 of the input, Richardson's extrapolation of the two; or `null`. |
-| `error` | Its error's estimate: the two differences' gap, and the solves' own noise over the step from a fourth difference; or `null`. |
+| `value` | The derivative, or `null`. |
+| `source` | `"exact"`: the chain rule over every unit's own exact derivatives, from the point's own solution, so as close as that is. `"differences"`: part of it, or all, came from differences. `""` with no value. |
+| `error` | For one from differences, its error's estimate: the gap between two steps' differences, and their own noise over the step from a fourth difference, carried to the output. `null` for an exact one, and with no value. |
+| `note` | What was differenced: a unit alone, which has no exact derivatives there or for that input, or the whole flowsheet solved again, and why. And where it's the derivative of one side alone, a phase just appearing on the other. Otherwise `""`. |
 | `reason` | Why it has no value, or `""`. |
 
 The CSV has a row for each point: `point`, each input as `KEY [unit]`,
 each output as `NAME [unit]`, NaN where it has no value, each derivative as
-`d(NAME)/d(KEY) [unit]` and its error as `error of d(NAME)/d(KEY) [unit]`,
-and `status`.
-`reflux study` prints the points to 5 significant figures, each output's
+`d(NAME)/d(KEY) [unit]`, its error as `error of d(NAME)/d(KEY) [unit]`, NaN for
+an exact one, and its source as `source of d(NAME)/d(KEY)`, and `status`.
+`reflux study` prints the points to 5 significant figures, whether the
+derivatives are exact and each one's notes, each output's
 reasons once, and each failed point's. `--workers N` runs it on N threads,
 as many as the processors by default; the report is the same bits whatever
 N is.

@@ -101,7 +101,7 @@ fn test_study_prints_its_points_and_writes_its_reports() {
 	assert out.contains('study temperature: 4 points, 0 solved, 4 with an output that has no value, 0 failed; in chunks of 8, 3 from a neighbour and 1 cold.'), out
 	assert out.contains('methanol_conversion, at every point: it divides by syngas.n[CH4O], which is zero here'), out
 	j := os.read_file(json_path)!
-	assert j.contains('"format": 1') && j.contains('"value": null')
+	assert j.contains('"format": 2') && j.contains('"value": null')
 	assert os.read_file(csv_path)!.split_into_lines().len == 5
 	named, _, _ := quiet(['study', file, 'temperature'])
 	assert named == 0

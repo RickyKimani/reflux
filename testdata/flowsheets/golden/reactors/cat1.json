@@ -1,5 +1,5 @@
 {
-  "format": 8,
+  "format": 9,
   "reflux": "0.12.0",
   "file": "testdata/flowsheets/cat1.toml",
   "status": "solved",
@@ -1523,6 +1523,8 @@
       ],
       "tears": [],
       "cycles": 0,
+      "solved_by": "",
+      "iterations": 0,
       "residuals": [],
       "specs": [],
       "spec_residuals": []
@@ -1542,6 +1544,8 @@
         "steam"
       ],
       "cycles": 1,
+      "solved_by": "wegstein",
+      "iterations": 0,
       "residuals": [
         [
           1.480297366166875e-16

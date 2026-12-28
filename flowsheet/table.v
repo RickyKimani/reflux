@@ -68,6 +68,19 @@ fn method_name(m Method) string {
 		.direct { 'direct substitution' }
 		.wegstein { 'Wegstein' }
 		.broyden { 'Broyden' }
+		.newton { 'Newton' }
+	}
+}
+
+// finished says what a loop was solved by where that isn't the file's method.
+fn finished(b BlockReport, asked Method) string {
+	return match b.solved_by {
+		'', asked.str() { '' }
+		'nested' { ', its specs met around it' }
+		'newton' {
+			', finished by Newton in ${b.iterations} step${if b.iterations == 1 { '' } else { 's' }}'
+		}
+		else { ', finished by ${b.solved_by[..1].to_upper()}${b.solved_by[1..]}' }
 	}
 }
 
@@ -81,7 +94,7 @@ fn (r Report) summary(mut b strings.Builder) {
 		b.writeln("${what}: solved by ${method_name(solver.method)}, to ${scientific(solver.tol, 2)} of each tear variable's scale.")
 	}
 	for blk in loops {
-		b.writeln('  The loop of ${blk.units.join(', ')}: torn at ${blk.tears.join(', ')}, ${blk.residuals.len} passes.')
+		b.writeln('  The loop of ${blk.units.join(', ')}: torn at ${blk.tears.join(', ')}, ${blk.residuals.len} passes${finished(blk, solver.method)}.')
 	}
 	for s in r.specs {
 		evaluations := r.blocks.filter(s.name in it.specs).map(it.spec_residuals.len)

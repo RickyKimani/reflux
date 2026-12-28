@@ -158,19 +158,8 @@ fn at_key(err IError, line int, key string) IError {
 fn (l Loaded) links() ![]Link {
 	mut out := []Link{}
 	for k, spec in l.specs {
-		mut from := []int{}
-		for e in [spec.until.lhs, spec.until.rhs] {
-			for n in e.nodes {
-				if n.kind != .var && n.kind != .member {
-					continue
-				}
-				slot := l.variables.slots[n.index]
-				u := if slot.measure == .energy { slot.unit } else { l.sheet.maker_of(slot.stream) }
-				if u >= 0 && u !in from {
-					from << u
-				}
-			}
-		}
+		mut from := l.read_from(spec.until.lhs)
+		from << l.read_from(spec.until.rhs).filter(it !in from)
 		if from.len == 0 {
 			return file_error(spec.line, 'spec.${spec.name}', "it reads only feeds, which nothing it varies can change: name what a unit makes, as a product's flow",
 				[])
@@ -200,6 +189,22 @@ fn (l Loaded) links() ![]Link {
 	return out
 }
 
+// read_from is the units that make what an expression reads. A feed has none.
+fn (l Loaded) read_from(e expr.Expr) []int {
+	mut from := []int{}
+	for n in e.nodes {
+		if n.kind != .var && n.kind != .member {
+			continue
+		}
+		slot := l.variables.slots[n.index]
+		u := if slot.measure == .energy { slot.unit } else { l.sheet.maker_of(slot.stream) }
+		if u >= 0 && u !in from {
+			from << u
+		}
+	}
+	return from
+}
+
 // maker_of is the unit a stream leaves, or -1 for a feed.
 fn (f Flowsheet) maker_of(stream string) int {
 	for i, p in f.units {
@@ -222,11 +227,33 @@ fn (mut s Solver) with_specs(b Block) ! {
 	s.inner_started = false
 	s.flow, s.t_in = s.entering(b)
 	s.warm_values()
+	if s.method == .newton {
+		if _ := s.newton_specs(b) {
+			s.keep_history()
+			s.add_gap()
+			return
+		} else {
+			if s.stopped {
+				return s.failed(err)
+			}
+		}
+		// As it's done without it, from the start (M13's D10).
+		s.method = .wegstein
+		if l := s.file {
+			for k in b.specs {
+				s.values[k] = l.specs[k].input.value
+			}
+		}
+		s.warm_values()
+		s.apply() or { return s.failed(err) }
+	}
 	if b.tears.len == 0 {
 		if b.specs.len == 1 {
 			s.spec_brent(b.specs[0]) or { return s.failed(err) }
+			s.solved_by = 'brent'
 		} else {
 			s.spec_broyden() or { return s.failed(err) }
+			s.solved_by = 'broyden'
 		}
 		s.keep_history()
 		return
@@ -247,29 +274,32 @@ fn (mut s Solver) with_specs(b Block) ! {
 		} else {
 			s.spec_broyden() or { return s.failed(err) }
 		}
+		s.solved_by = 'nested'
 	}
 	s.keep_history()
 	s.add_gap()
+}
+
+// newton_specs meets a block's specs, with its tears if it has any, by
+// Newton's method (M13 step 6), from the values and tears they start at. It's
+// true if it did.
+fn (mut s Solver) newton_specs(b Block) !bool {
+	if b.tears.len > 0 {
+		s.begin(b)!
+	}
+	s.apply()!
+	s.from_start(true)!
+	return true
 }
 
 // entering is the flow into a block from outside it, and its hottest T,
 // for the scale of a spec's residual.
 fn (s Solver) entering(b Block) (f64, f64) {
 	mut flow, mut t := 0.0, 0.0
-	mut made := []string{}
-	for i in b.units {
-		made << s.sheet.units[i].outlets
-	}
-	for i in b.units {
-		for name in s.sheet.units[i].inlets {
-			if name in made {
-				continue
-			}
-			if st := s.streams[name] {
-				flow += st.total()
-				t = math.max(t, st.t)
-			}
-		}
+	for name in s.fed(b) {
+		st := s.streams[name]
+		flow += st.total()
+		t = math.max(t, st.t)
 	}
 	return flow, t
 }
@@ -285,6 +315,7 @@ fn (mut s Solver) apply() ! {
 		values << s.values[k]
 	}
 	made := l.with(inputs, values)!
+	s.now = made
 	for input in inputs {
 		if input.table == 'unit' {
 			s.sheet.units[input.index] = made.sheet.units[input.index]
@@ -305,8 +336,10 @@ fn (mut s Solver) inner() ! {
 	if !s.inner_started {
 		s.begin(s.block)!
 		s.inner_started = true
+	} else {
+		s.filled = true
 	}
-	if s.params.method == .broyden {
+	if s.method == .broyden {
 		s.by_broyden(s.params.max_iterations)!
 	} else {
 		s.by_substitution()!
@@ -334,14 +367,19 @@ fn (s Solver) spec_scale(d quantity.Dim, lhs f64, rhs f64, flow f64, t f64) f64 
 // residual is a spec's two sides now, and their difference as a fraction
 // of their scale.
 fn (mut s Solver) residual(k int) !(f64, f64, f64) {
+	lhs, rhs, scale := s.sides(k)!
+	s.floors[k] = [s.flow, s.t_in]
+	return lhs, rhs, (lhs - rhs) / scale
+}
+
+// sides is a spec's two sides now, and the scale of their difference.
+fn (s Solver) sides(k int) !(f64, f64, f64) {
 	l := s.file or { return error('no specs') }
 	spec := l.specs[k]
 	x, why := l.variables.fill(s.streams, s.runs)
 	lhs := spec.until.lhs.value(&no_definitions, x, why) or { return s.no_value(spec, err) }
 	rhs := spec.until.rhs.value(&no_definitions, x, why) or { return s.no_value(spec, err) }
-	s.floors[k] = [s.flow, s.t_in]
-	scale := s.spec_scale(spec.until.lhs.dim, lhs, rhs, s.flow, s.t_in)
-	return lhs, rhs, (lhs - rhs) / scale
+	return lhs, rhs, s.spec_scale(spec.until.lhs.dim, lhs, rhs, s.flow, s.t_in)
 }
 
 fn (s Solver) no_value(spec Spec, err IError) IError {
@@ -834,6 +872,10 @@ fn (mut s Solver) together() ! {
 		}
 		return err
 	}
+	if s.raised()! {
+		return s.not_converged('the recycle holds a pressure below its feed')
+	}
+	s.solved_by = 'broyden'
 }
 
 // spec_results checks each spec in a solution from scratch, as every

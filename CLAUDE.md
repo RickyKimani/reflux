@@ -24,8 +24,33 @@ Keep this section current: update it whenever a step is committed.
   and merged into `main` (PRs #1 to #8, #10, #11 with #12 for M5b, #14
   for M7, #15 for M10b, #16 for M12, #17 for M14, #20 and #22 for M15), with one fix after M6
   (PR #9, below) and CI's 60-minute limit for every job (PR #13), raised to
-  90 after M12 and back to 60 in M15's step 3 (below). M11 and
-  M13 are left.
+  90 after M12 and back to 60 in M15's step 3 (below). M13 is
+  being built (next), and M11 is left.
+- **M13 (Newton on whole flowsheets, data reconciliation, dynamics) is being built,** on
+  branch `m13` from `main` at `9ad9435`. Its plan, `docs/m13-plan.md`, was approved on
+  2026-12-27: one milestone by the owner's word, criteria 1–15, decisions D1–D23, steps
+  0–19 in bundles A (0), B (1–4), C (5–8), D (9–10), E (11–15), F (16–19), ending in
+  v0.13.0. No IPOPT, KLU or SUNDIALS (the plan's "Does it need IPOPT?").
+  - **Step 0 is done** (2026-12-27; `spike/m13/`, mockups in `reflux-extras/m13-forms`),
+    D13, D17, D20 and D21 amended, D23 settled, all approved that day.
+  - **Bundle B (steps 1–4) is done and committed** (2026-12-28): every unit's exact
+    derivatives, `flash/derivs.v` and a `tangents.v` in each module of units. An answer's
+    `Tangent` is each flow, P and F·h, a column for each thing that moves. A unit with none
+    is differenced alone (`flowsheet/differences.v`).
+  - **Bundle C (steps 5–8) is done and committed** (2026-12-28). D9, D10, D11 and M4's D8
+    amended and D12 settled (no infeasible path), approved the same day.
+    - `flowsheet/newton.v` (`method = "newton"`, file format 10; the ammonia loop in 5
+      passes, 52 by default), `carry.v` (the chain rule), `slopes.v` (`Loaded.slopes`, any
+      expression's derivatives by any input). A slow Wegstein hands over to Newton. Studies'
+      derivatives (their report format 2) and optimisations' gradients are exact.
+    - A fault in v0.4.0 to v0.12.0, fixed in `flowsheet/raise.v`: a recycle that sets no
+      pressure of its own kept a neighbour's lower one, and said nothing.
+    - The full tcc check: 231 test files in 65 minutes. Python 272, the lessons right,
+      no default solve over 10% slower. Planted mistakes: B 252, 229 caught, 19 after
+      tests, 4 whose code went; C 113, 60 caught, 39 after tests, 9 whose code went, 5
+      explained.
+    - All nineteen goldens written again: report format 9's number, `solved_by` and
+      `iterations` alone. What 0.13.0's CHANGELOG entry must say is in the plan.
 - **M15 is done,** merged in PRs #20 (`23e1d90`) and #22 (`cc7a5df`), 0.12.0's entry dated
   2026-12-27. Its plan, `docs/m15-plan.md`, was approved on 2026-12-24, on branch
   `m15` (from `main` at `8d6f71d`). V upgraded, CI's slow
@@ -159,7 +184,7 @@ Keep this section current: update it whenever a step is committed.
 - **The examples' lessons are in the repository** (2026-12-27; plan and exit review
   `docs/lessons-plan.md`, approved the same day, no version of its own): eighteen of the
   twenty-five examples have a write-up in `examples/lessons/`, a PDF each and the Typst,
-  steps and pictures it's made from. Committed on 2026-12-27; CI's part first runs at the push.
+  steps and pictures it's made from. Committed on 2026-12-27; merged in PR #23 (`9ad9435`).
   - `tools/lessons/make.mjs` solves each lesson's runs, compiles it, and with `--steps` does
     its steps in the window; CI does all of it in `ubuntu / package`. No answer of reflux's
     is typed: numbers are read from reports, a claim in words is a `sure`, and what reflux
@@ -2383,9 +2408,12 @@ over the rest, built into a shared library for the Python package in
     unit type. Later unit families add makers, so `flowsheet` needn't import
     them (D1).
   - `solve` iterates each block's tears, whose variables are flows, P and
-    molar H, by direct substitution, Wegstein or Broyden. A `Solution` is only
-    returned with every balance checked: each unit to 1e-10 on the inlets it
-    used, and the whole to the gap the tears left.
+    molar H, by direct substitution, Wegstein, Broyden or Newton (M13). A
+    `Solution` is only returned with every balance checked: each unit to 1e-10
+    on the inlets it used, and the whole to the gap the tears left.
+  - A unit's `tangents` (M13) carry its inlets' derivatives to its outlets
+    (`Differentiable`); `Carry` takes them through a solved flowsheet, and
+    `Loaded.slopes` closes the recycles and specs.
   - A `Section` notes every number its maker reads (`Readings`), so a key
     such as `unit.cooler.outlet_T` can be varied: `Loaded.with` remakes the
     feed or unit by its maker (M8's D4). `Variables` names each stream's and
