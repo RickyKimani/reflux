@@ -1,0 +1,22 @@
+name: An idea
+description: A unit, a model, a compound or anything else reflux should have.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The process or the problem, more than the feature. There may be a way already.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Anything to build it from, or to check it against
+      description: For a unit or a model, the paper or book with its equations, and measured data or a worked example.

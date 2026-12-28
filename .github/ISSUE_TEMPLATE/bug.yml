@@ -1,0 +1,52 @@
+name: Something is broken
+description: A crash, an error that makes no sense, a window that misbehaves, or an install that fails.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what reflux did instead. Drop a screenshot in here if it helps.
+    validations:
+      required: true
+  - type: textarea
+    id: flowsheet
+    attributes:
+      label: The flowsheet
+      description: >-
+        If a flowsheet shows it, paste its text here (Ctrl+E in the application). The smallest one that
+        still goes wrong is best. Leave out anything you can't share: issues are public.
+      render: toml
+  - type: textarea
+    id: message
+    attributes:
+      label: The message, if there was one
+      description: All of it, as reflux gave it.
+      render: text
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      options:
+        - The application
+        - The command line
+        - Python
+        - Installing it
+        - Building it from the source
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Which reflux?
+      description: The application shows it at the right, above the stream table. On the command line it's `reflux version`, and in Python `reflux.__version__`.
+      placeholder: "0.12.0"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Which system?
+      placeholder: Windows 11, or Ubuntu 26.04
+    validations:
+      required: true

@@ -1,0 +1,44 @@
+name: An answer looks wrong
+description: reflux solves it, but a number doesn't match a measurement, a book, a sum by hand or another program.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Two programs can both be right and still differ, when their models or constants do. So the more
+        you can say about where the other number comes from, the better.
+  - type: textarea
+    id: flowsheet
+    attributes:
+      label: The flowsheet
+      description: >-
+        Its text (Ctrl+E in the application). The smallest one that shows it is best. Leave out
+        anything you can't share: issues are public.
+      render: toml
+    validations:
+      required: true
+  - type: textarea
+    id: numbers
+    attributes:
+      label: Which number, and what should it be?
+      description: The stream or unit, what reflux gives and what you expected, both with their units.
+      placeholder: "The drum's vapour is 58.8 kmol/h. I expected 61.2 kmol/h."
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Where does the other number come from?
+      description: >-
+        The paper or book with its page, the sum you did, or the program with its version, model and
+        interaction parameters.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Which reflux?
+      description: The application shows it at the right, above the stream table. On the command line it's `reflux version`, and in Python `reflux.__version__`.
+      placeholder: "0.12.0"
+    validations:
+      required: true
