@@ -3266,7 +3266,24 @@ equation = "2 C2H6 + 7 O2 = 4 CO2 + 6 H2O"
     await until(page, 'the save', (x) => /345\.5 K/.test(x.docs[0]?.saved ?? ''));
     // Not being typed in, it shows what the file has: an undo's.
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
-    await page.waitForFunction((e) => (e as HTMLInputElement).value === '345', await T.elementHandle());
+    const shown = (v: string) =>
+      T.evaluate(async (e, was) => {
+        const end = performance.now() + 10_000;
+        while ((e as HTMLInputElement).value !== was && performance.now() < end)
+          await new Promise((r) => setTimeout(r, 20));
+        return (e as HTMLInputElement).value;
+      }, v).then((now) => assert.equal(now, v, "it shows the file's"));
+    await shown('345');
+    // One undone as soon as it's in the file, before the form would have asked for it.
+    await T.fill('350');
+    await page.evaluate(async () => {
+      type A = { docs: { text: string }[]; undo(redo: boolean): void };
+      const app = (window as unknown as { __reflux: A }).__reflux;
+      (document.activeElement as HTMLElement).blur();
+      while (!app.docs[0]?.text.includes('350 K')) await new Promise((r) => setTimeout(r, 1));
+      app.undo(false);
+    });
+    await shown('345');
   });
   it('loses no key pressed while Auto-solve is solving, and solves no text twice', async () => {
     const page = await open(

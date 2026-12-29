@@ -86,6 +86,10 @@ Items marked "the owner's" wait for his decision.
 - **A recycle behind a pump, within another recycle, whose units refuse a low pressure** (M13
   step 8): its tear may begin at the feed's pressure, and a valve there set above it refuses
   the first pass, before `raise.v` can put it right. An `[estimate]` gets past it.
+- **A change undone at once, in Reactions or the Solver section** (M13, from CI): they read the
+  file 120 and 80 ms after a change, so one undone sooner is never read, and its field would keep
+  what was typed. Nobody undoes so fast by hand. A unit's form reads its own change at once
+  (`UnitEdit.run`), which would do here too.
 - **A vessel started far from its state is refused more than it need be** (M13 step 11, from CI): of
   200 started hundreds of kelvins off, 33 are refused by every compiler and four more by some.
   Where one phase is too far, `halves()` in `flash/holding.v` starts from a vapour and a liquid

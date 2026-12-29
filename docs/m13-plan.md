@@ -1192,6 +1192,12 @@ passed. An example in `docs/python.md` printed a derivative found by differences
 is 2 on Linux and 3 on Windows. The page says such a number is good to six or seven digits, so it now
 prints seven. Reproduced in WSL, and both pages' examples then ran there and on Windows.
 
+After the merge, the new browser test failed in one job on `d353d09` and in one on `9190f04`, at its last step: a
+change undone was still in its field. The form waits 60 ms after a change before it reads the file. A change undone
+within that was never read, so the file's value seemed not to have moved, and the field kept what was typed. It
+was so in v0.12.0 too. The form now reads its own change at once (`UnitEdit.run`). The test undoes one as soon as
+it's in the file, which failed every time without the fix.
+
 ### The release
 
 PR #26 merged into `main` on 2026-12-29 (`d353d09`), all 24 of its checks passing, and the owner asked for

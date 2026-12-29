@@ -84,6 +84,8 @@ Keep this section current: update it whenever a step is committed.
       count of states found (now the least of the compilers', 163), and a real loss of typing in
       v0.11.0 and v0.12.0 too: a field given back what the file has while more is typed in it. A
       text field that shows the file's value takes `use:shows={…}` (`lib/shows.ts`), never `value={…}`.
+      It hears only a value that differs from the last one read, so a form reads its own change at once:
+      one undone before it was read stayed in its field.
     - Checked: the full tcc check on E and F (245 test files, 99 minutes), Python 296, Vitest
       1,717, the browser tests 85 with the parity table, the built application's 4, the lessons
       18. Planted mistakes: E 246; F, V 234 (155 caught, 70 after tests, 5 whose code went, 4

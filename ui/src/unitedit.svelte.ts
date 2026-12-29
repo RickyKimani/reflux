@@ -135,6 +135,10 @@ export class UnitEdit {
       const r = await this.app.editText(this.uri, list);
       if (!r.ok) return refuse(reason(r.why));
       this.refused = null;
+      // Read at once. Were it undone before the form asks, the file would seem never to
+      // have changed, and the field would go on showing what was undone.
+      const made = this.app.doc(this.uri)?.version;
+      if (made !== undefined) void this.read(made);
       return true;
     };
     const done = this.queue.then(one, one);
