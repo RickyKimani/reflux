@@ -322,19 +322,42 @@ fn (r FlashResult) response(fluid thermo.Fluid, held [2]Held) !Response {
 	if .beta in held && (phases.len < 2 || (held[0] !in [.t, .p] && held[1] !in [.t, .p])) {
 		return fail(.bad_input, 'a vapour fraction is held of a vapour and a liquid, with T or P')
 	}
+	size := phases.len * nc + 2
+	a, scale := equations(fl.model, phases, held, drop, r.t, r.p, r.beta)!
+	lu := numeric.lu_factor(a, size) or {
+		return fail(.no_convergence, "the answer at ${r.t} K and ${r.p} Pa has no derivatives: what's held doesn't fix it (${err.msg()})")
+	}
+	return Response{
+		nc:     nc
+		phases: phases
+		which:  which
+		drop:   drop
+		held:   held
+		t:      r.t
+		p:      r.p
+		beta:   r.beta
+		lu:     lu
+		scale:  scale
+	}
+}
+
+// equations is the system's matrix over (each phase's amounts, T, ln P), row by
+// row as the top of this file has them, and 1 over each row's largest entry,
+// which it's already multiplied by.
+fn equations(m thermo.PhaseModel, phases []PhaseDerivs, held [2]Held, drop int, t f64, p f64, beta f64) !([]f64, []f64) {
+	nc := phases[0].n.len
 	np := phases.len
 	at := np * nc
 	size := at + 2
 	mut a := []f64{len: size * size}
-	m := fl.model
 	for k in 1 .. np {
 		if nc == 1 {
 			if m is thermo.Saturates {
 				// A pure model's own line (M5b's D13) stands for equal
 				// fugacities, as it does in its flash.
 				row := (k - 1) * size
-				a[row + at] = m.saturation_slope(r.t)!
-				a[row + at + 1] = -r.p
+				a[row + at] = m.saturation_slope(t)!
+				a[row + at + 1] = -p
 				continue
 			}
 		}
@@ -356,7 +379,7 @@ fn (r FlashResult) response(fluid thermo.Fluid, held [2]Held) !Response {
 			a[row + k * nc + i] += 1.0 / two.n[i]
 			a[row + i] -= 1.0 / one.n[i]
 			a[row + at] = two.f_t[i] - one.f_t[i]
-			a[row + at + 1] = (two.f_p[i] - one.f_p[i]) * r.p
+			a[row + at + 1] = (two.f_p[i] - one.f_p[i]) * p
 		}
 	}
 	for i in 0 .. nc {
@@ -366,7 +389,7 @@ fn (r FlashResult) response(fluid thermo.Fluid, held [2]Held) !Response {
 		}
 	}
 	for q in 0 .. 2 {
-		for j, x in held_row(held[q], phases, drop, r.p, r.beta) {
+		for j, x in held_row(held[q], phases, drop, p, beta) {
 			a[(at + q) * size + j] = x
 		}
 	}
@@ -384,21 +407,7 @@ fn (r FlashResult) response(fluid thermo.Fluid, held [2]Held) !Response {
 			a[i * size + j] *= scale[i]
 		}
 	}
-	lu := numeric.lu_factor(a, size) or {
-		return fail(.no_convergence, "the answer at ${r.t} K and ${r.p} Pa has no derivatives: what's held doesn't fix it (${err.msg()})")
-	}
-	return Response{
-		nc:     nc
-		phases: phases
-		which:  which
-		drop:   drop
-		held:   held
-		t:      r.t
-		p:      r.p
-		beta:   r.beta
-		lu:     lu
-		scale:  scale
-	}
+	return a, scale
 }
 
 // held_row is a specification's row over (each phase's amounts, T, ln P).

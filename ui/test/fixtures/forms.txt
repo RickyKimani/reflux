@@ -28,6 +28,13 @@ valve "Valve"
     "Given by" one of
       outlet_P "Outlet pressure" pressure
       delta_P "Pressure drop" pressure_difference
+  Sets its flow in a dynamic run (folded) (after opening)
+    opening "Opening" fraction (hint: 0 to 1; holds: Kv, characteristic, xT, FL)
+    Kv "Size, Kv" volume_flow (none: by the solution)
+    characteristic "Flow with opening" linear "Linear" | equal percentage "Equal percentage" (left out: linear)
+    xT "Choking, xT" fraction (none: 0.7)
+    FL "Recovery, FL" fraction (none: 0.9)
+    “Solve doesn’t use these. Without an opening the valve passes whatever comes to it in a run.”
 pump "Pump"
   Settings
     "Given by" one of
@@ -52,6 +59,43 @@ flash_drum "Flash drum"
       T "Temperature" temperature
       duty "Heat added" power
     P "Pressure" pressure (none: lowest inlet)
+  Holds material in a dynamic run (folded) (after volume)
+    volume "Volume" volume (none: holds nothing; holds: shape, height_to_diameter, level, start, pressure, vapour_flow, liquid_flow)
+    shape "Shape" upright "Upright cylinder" | lying "Lying cylinder" (left out: upright)
+    height_to_diameter "Height ÷ diameter" number (none: 3)
+    pressure "Pressure in a run" free "Rises and falls" | held "Held steady" (left out: free)
+    level "Level at the start" fraction (none: 0.5)
+    “Solve doesn’t use these. A drum without a volume settles at once in a run.”
+  Flows out in a dynamic run (folded) (after volume)
+    vapour_flow "Vapour" molar_flow (none: by a valve)
+    liquid_flow "Liquid" molar_flow (none: by a valve)
+  Its own start (folded) (after volume)
+    start.T "Starting temperature" temperature
+    "Filled by" one of
+      start.amount "Starting amount" amount
+      start.P "Starting pressure" pressure
+    [start] start.mole_fractions
+    “A run starts here only when it’s asked to start from each vessel’s own start.”
+tank "Tank"
+  The tank
+    volume "Volume" volume
+    shape "Shape" upright "Upright cylinder" | lying "Lying cylinder" (left out: upright)
+    height_to_diameter "Height ÷ diameter" number (none: 3)
+    level "Level at the start" fraction (none: 0.5)
+  Settings
+    "Given by" one of
+      T "Temperature" temperature
+      duty "Heat added" power
+    P "Pressure" pressure (none: lowest inlet)
+  Flows out in a dynamic run (folded) (after volume)
+    outlet_flow "Outlet flow" molar_flow (none: by a valve)
+  Its own start (folded) (after volume)
+    start.T "Starting temperature" temperature
+    "Filled by" one of
+      start.amount "Starting amount" amount
+      start.P "Starting pressure" pressure
+    [start] start.mole_fractions
+    “A run starts here only when it’s asked to start from each vessel’s own start.”
 decanter "Decanter"
   Settings
     "Given by" one of
@@ -102,6 +146,15 @@ cstr "CSTR"
       adiabatic "Adiabatic" = true
     pressure_drop "Pressure drop" pressure_difference (none: none)
     catalyst_loading "Catalyst per volume" density (none: none)
+  In a dynamic run (folded)
+    pressure "Pressure in a run" free "Rises and falls" | held "Held steady" (left out: held)
+    outlet_flow "Outlet flow" molar_flow (none: by a valve)
+    “Solve doesn’t use these.”
+  Its own start (folded) (after volume)
+    start.T "Starting temperature" temperature
+    start.P "Starting pressure" pressure
+    [start] start.mole_fractions
+    “A run starts here only when it’s asked to start from each vessel’s own start.”
 pfr "PFR"
   Reactions
     [reactions] reactions

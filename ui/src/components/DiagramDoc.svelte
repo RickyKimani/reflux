@@ -30,7 +30,10 @@
   import { words } from './Mark.svelte';
   import FeedForm from './FeedForm.svelte';
   import UnitForm from './UnitForm.svelte';
+  import ControllerForm from './plan/ControllerForm.svelte';
   import SpecForm from './plan/SpecForm.svelte';
+  import { isPlan, type OpenForm } from '../diagram.svelte';
+  import { loopRadius } from '../lib/loops';
   import Palette from './Palette.svelte';
   import ContextMenu from './ContextMenu.svelte';
   import {
@@ -50,7 +53,7 @@
   import { feedEnd, feedKeyPlace, openInlet, type FeedEntry, type Inlet } from '../lib/feed';
   import type { Table } from '../lib/basis';
   import type { ContextMenu as Menu } from '../lib/menu';
-  import { beside, type Rect } from '../lib/place';
+  import { beside, type Rect, sideOf, type Side } from '../lib/place';
   import { portLabel } from '../lib/unitform';
 
   // inView: the diagram shown, not the text beside it (both kept once shown).
@@ -299,8 +302,12 @@
       return newFeed(name, q.at, q.inlet);
     }
     const centred = (c: Cell) => ({ x: c.x - Math.floor(d.w / 2), y: c.y - Math.floor(d.h / 2) });
-    if (w) return void st.insert(type, w.stream, centred(w.at));
     const [id] = st.selection;
+    if (type === 'controller') {
+      const on = st.drawing.nodes.find((n) => n.id === id);
+      return void control(w?.at ?? (on ? { x: on.x, y: on.y } : { x: -Infinity, y: 0 }));
+    }
+    if (w) return void st.insert(type, w.stream, centred(w.at));
     const q = id ? keyPlace(st.drawing, st.lines, id, d) : null;
     if (q) return void st.insert(type, q.stream, q.at);
     const ns = st.drawing.nodes;
@@ -359,8 +366,22 @@
       if (e0) newFeed(e0.name, { x: q.at.x + e0.x, y: q.at.y + e0.y }, q.inlet);
       return;
     }
+    if (q.type === 'controller') {
+      void control({ x: q.at.x + Math.floor(q.d.w / 2), y: q.at.y + Math.floor(q.d.h / 2) });
+      return;
+    }
     st.hold();
     void st.insert(q.type, q.stream, q.at);
+  }
+
+  /** A controller begun: moving the opening of the valve it's let go on, or whatever's chosen in its form. */
+  async function control(at: Cell) {
+    const on = st.drawing.nodes.find(
+      (n) => n.kind === 'unit' && at.x >= n.x && at.x <= n.x + n.d.w && at.y >= n.y && at.y <= n.y + n.d.h,
+    );
+    const plans = app.plansOf(doc.uri);
+    await plans.read();
+    app.newPlan('controller', (on && plans.input(`unit.${on.name}.opening`)) ?? undefined);
   }
 
   /** The open form's size as drawn, px, for its place. */
@@ -379,10 +400,11 @@
       return n ? { l: n.x - 1, r: n.x + n.d.w + 1, t: n.y - 1, b: n.y + n.d.h + 2 } : null;
     };
     let c: Rect;
-    // A specification's, by the block it varied as it opened (it stays put as
-    // another is chosen in it); for one that varied none yet, at the corner.
-    if (f.kind === 'spec') {
-      const own = specAt?.opened === f.opened && block(specAt.varied);
+    // A specification's or a controller's, by the block whose input it moved as
+    // it opened (it stays put as another is chosen in it); for one that moved
+    // none yet, at the corner.
+    if (isPlan(f)) {
+      const own = planAt?.opened === f.opened && block(planAt.varied);
       if (!own) return { l: 0, r: 8, t: 0, b: 0 };
       c = own;
     } else if (f.kind === 'unit' || f.has) c = block(`${f.kind}:${f.name}`) ?? { l: 0, r: 0, t: 0, b: 0 };
@@ -396,8 +418,14 @@
   /** Dragged by its head: where it was put, until another opens. */
   let put0 = $state.raw<{ of: string; x: number; y: number } | null>(null);
   const formId = $derived(
-    !st.form ? '' : st.form.kind === 'spec' ? `spec:${st.form.opened}` : `${st.form.kind}:${st.form.name}`,
+    !st.form ? '' : isPlan(st.form) ? `${st.form.kind}:${st.form.opened}` : `${st.form.kind}:${st.form.name}`,
   );
+  /** The side a form in use is on, till another opens. */
+  let used = $state.raw<{ of: string; side: Side } | null>(null);
+  $effect(() => {
+    void formId;
+    used = null;
+  });
   const formAt = $derived.by(() => {
     if (put0?.of === formId) return put0;
     const feed = st.form?.kind === 'feed';
@@ -410,8 +438,17 @@
       b: v.y + (n.y + n.d.h) * k,
     }));
     const order = feed ? (['below', 'above', 'left', 'right'] as const) : undefined;
-    return beside(formOf, { w: formW, h: formH }, st.size, others, order);
+    return beside(formOf, { w: formW, h: formH }, st.size, others, order, used?.of === formId ? used.side : null);
   });
+  /** Pressed or typed in, the open form keeps its side: a line come or gone in it never moves it across its block. */
+  function keepsSide(view: HTMLElement) {
+    const on = (e: Event) => {
+      if (used?.of === formId || !(e.target as Element).closest('[role=dialog]')) return;
+      const side = sideOf(formAt, { w: formW, h: formH }, formOf);
+      if (side) used = { of: formId, side };
+    };
+    for (const kind of ['pointerdown', 'keydown', 'input']) view.addEventListener(kind, on, true);
+  }
   function moveForm(dx: number, dy: number) {
     const at = formAt;
     // Its head stays in the view, to be dragged back by.
@@ -659,23 +696,45 @@
     });
   });
 
-  /** What an open specification varies and reads, marked on the drawing (M15's D19). */
+  /** What an open specification or controller moves and reads, marked on the drawing (M15's D19). */
   const marked = $derived.by(() => {
-    if (st.form?.kind !== 'spec') return null;
+    if (!isPlan(st.form)) return null;
     const plans = app.plansOf(doc.uri);
-    const d = plans.find('spec', st.form.name)?.shown;
+    const d = plans.find(st.form.kind, st.form.name)?.shown;
     if (!d) return null;
-    const r = plans.reading(d.until.text);
-    return specMarks(shown, plans.inputs, d.vary, r?.reads ? r.names : null);
+    const [moves, reads] = d.kind === 'spec' ? [d.vary, d.until.text] : [d.moves, d.reads];
+    const r = plans.reading(reads);
+    return specMarks(shown, plans.inputs, moves, r?.reads ? r.names : null);
   });
-  /** What an open specification varied as it opened, once the file has been asked. */
-  let specAt = $state.raw<{ opened: number; varied: string } | null>(null);
+  // Asked here, not by its form, which has nothing to draw till the answer.
+  $effect(() => {
+    if (!isPlan(st.form)) return;
+    const plans = app.plansOf(doc.uri);
+    void plans.state;
+    void plans.read();
+  });
+  // Taken out of the file elsewhere, undone or typed out of it: nothing to show.
   $effect(() => {
     const f = st.form;
-    if (f?.kind !== 'spec' || !marked || untrack(() => specAt?.opened) === f.opened) return;
-    if (marked.varied || app.plansOf(doc.uri).fresh) specAt = { opened: f.opened, varied: marked.varied };
+    if (!isPlan(f)) return;
+    const plans = app.plansOf(doc.uri);
+    if (plans.fresh && !plans.find(f.kind, f.name)?.shown) st.closeForm();
   });
-  const joins = $derived(marked ? linkLines(shown, lines, marked) : []);
+  /** What it moved as its form opened, once the file has been asked. */
+  let planAt = $state.raw<{ opened: number; varied: string } | null>(null);
+  $effect(() => {
+    const f = st.form;
+    if (!isPlan(f) || !marked || untrack(() => planAt?.opened) === f.opened) return;
+    if (marked.varied || app.plansOf(doc.uri).fresh) planAt = { opened: f.opened, varied: marked.varied };
+  });
+  /** The controllers: put again once what's dragged is let go, as the lines are. */
+  const loops = $derived(drag?.kind === 'move' && (drag.dx || drag.dy) ? [] : st.loops);
+  /** The form that's open; one that's closing is still the one it was. */
+  let last: OpenForm | null = null;
+  const shownForm = $derived.by(() => (last = st.form ?? last));
+  const loopOn = $derived(st.form?.kind === 'controller' ? st.form.name : '');
+  /** A controller in the file has its own lines. */
+  const joins = $derived(marked && !loops.some((l) => l.name === loopOn) ? linkLines(shown, lines, marked) : []);
 
   /** Each unit's state, as the tree has it. */
   const states = $derived(blockStates(flatten(app.tree(doc))));
@@ -692,7 +751,7 @@
   );
 
   /** Every name's place, off the lines, blocks and other names. */
-  const names = $derived(namesOf(shown, lines, tagged));
+  const names = $derived(namesOf(shown, lines, tagged, loops));
 
   /** Worked by the pointer: focused from a script, a browser would draw the keyboard's outline round it. */
   let pointed = $state(false);
@@ -733,7 +792,7 @@
       const p = at(e);
       if (!e.shiftKey) st.select([]);
       // As a unit's form goes once its unit isn't chosen; what's typed in it is kept.
-      if (st.form?.kind === 'spec') st.closeForm();
+      if (isPlan(st.form)) st.closeForm();
       drag = { kind: 'band', a: p, b: p, add: e.shiftKey };
     }
     (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
@@ -1021,7 +1080,7 @@
        As a flex item sized by percentages it was sized again at every
        layout, and an SVG root sized again lays out all its text: a pan of
        105 units ran at 31 frames a second (step 17). -->
-  <div class="view">
+  <div class="view" use:keepsSide>
     {#if renaming}
       <input
         autocomplete="off"
@@ -1040,9 +1099,9 @@
       />
     {/if}
     {#if st.form && isLoaded(st.sheet)}
-      {@const f = st.form}
-      <!-- A specification's keeps its form as it's renamed there. -->
-      {#key f.kind === 'spec' ? app.plansOf(doc.uri).of('spec', f.name) : `${f.kind}:${f.name}`}
+      {@const f = shownForm ?? st.form}
+      <!-- A specification's or a controller's keeps its form as it's renamed there. -->
+      {#key isPlan(f) ? app.plansOf(doc.uri).of(f.kind, f.name) : `${f.kind}:${f.name}`}
         {#if f.kind === 'feed'}
           <FeedForm
             {app}
@@ -1061,8 +1120,9 @@
             onsubmit={sendFeed}
             oncancel={closeForm}
           />
-        {:else if f.kind === 'spec'}
-          <SpecForm
+        {:else if isPlan(f)}
+          {@const PlanForm = f.kind === 'spec' ? SpecForm : ControllerForm}
+          <PlanForm
             {app}
             {doc}
             name={f.name}
@@ -1180,6 +1240,31 @@
               {@render mark(n)}
               {#if st.selection.has(n.id) || (marked && (marked.varied === n.id || marked.read.includes(n.id)))}
                 <rect class="selected" x={px(n.x) - 6} y={px(n.y) - 6} width={px(n.d.w) + 12} height={px(n.d.h) + 12} />
+              {/if}
+            </g>
+          {/each}
+          {#each loops as l (l.name)}
+            <g class="loop" class:on={l.name === loopOn}>
+              {#each l.signals as s (s.id)}<path class="signal" d={pathOfLine(s.points)} />{/each}
+              <g
+                role="button"
+                tabindex="-1"
+                aria-label="controller {l.name}"
+                data-controller={l.name}
+                onpointerdown={(e) => {
+                  if (e.button !== 0 || space || placing) return;
+                  box?.focus();
+                  app.openPlan(doc.uri, 'controller', l.name, false);
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
+              >
+                <circle class="outline" cx={px(l.x)} cy={px(l.y)} r={loopRadius} />
+                <text class="instrument" x={px(l.x)} y={px(l.y) + 4}>{l.letters}</text>
+              </g>
+              {#if names.loops.get(l.name)}
+                {@const p = names.loops.get(l.name)}
+                <text class="uname" x={p?.x} y={p?.y} text-anchor={p?.anchor}>{l.name}</text>
               {/if}
             </g>
           {/each}
@@ -1446,6 +1531,25 @@
   }
   .read {
     stroke-width: 2;
+  }
+  /* A controller: a circle with its letters, its signals dashed; the one whose form is open in the accent. */
+  .signal {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: var(--line);
+    stroke-dasharray: 4 3;
+  }
+  .loop [role='button'] {
+    cursor: pointer;
+  }
+  .loop.on .signal,
+  .loop.on .outline {
+    stroke: var(--accent);
+  }
+  .instrument {
+    font: 600 var(--text-xs) var(--font-ui);
+    fill: var(--ink);
+    text-anchor: middle;
   }
   /* The stream chosen: its line in the accent, as a block's box is. */
   .chosen {

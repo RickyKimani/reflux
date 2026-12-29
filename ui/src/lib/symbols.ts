@@ -85,6 +85,7 @@ export const typeNames: Record<string, string> = {
   compressor: 'Compressor',
   expander: 'Expander',
   flash_drum: 'Flash drum',
+  tank: 'Tank',
   decanter: 'Decanter',
   component_separator: 'Component separator',
   conversion_reactor: 'Conversion reactor',
@@ -99,7 +100,7 @@ export const typeNames: Record<string, string> = {
 
 /** A type as the palette says it, where one name isn't what everyone looks for. */
 export const paletteName = (type: string): string =>
-  type === 'feed' ? 'Feed' : type === 'expander' ? 'Expander, turbine' : (typeNames[type] ?? type);
+  ({ feed: 'Feed', controller: 'Controller', expander: 'Expander, turbine' })[type] ?? typeNames[type] ?? type;
 
 /** What else each type is looked for by, in Find a unit. */
 const alsoCalled: Record<string, string> = {
@@ -113,6 +114,7 @@ const alsoCalled: Record<string, string> = {
   compressor: 'compress blower fan pressure gas',
   expander: 'expand turboexpander power pressure gas',
   flash_drum: 'separator vessel knockout knock-out vapour liquid',
+  tank: 'vessel storage surge open level liquid holdup mix',
   decanter: 'three phase liquid liquid settler separator',
   component_separator: 'splitter membrane separation',
   conversion_reactor: 'reaction',
@@ -123,12 +125,13 @@ const alsoCalled: Record<string, string> = {
   column: 'distillation tower absorber stripper rectifier',
   shortcut_column: 'distillation fenske underwood gilliland',
   python: 'custom script own class membrane',
+  controller: 'pid pi loop instrument level pressure temperature flow dynamic',
 };
 
 /** The palette's rows for what's typed in Find a unit: each word in a name, its group's, or what it's also called. */
 export function found(query: string): { group: string; types: string[] }[] {
   const words = query.toLowerCase().split(' ');
-  return [{ group: 'Streams', types: ['feed'] }, ...palette]
+  return [{ group: 'Streams', types: ['feed'] }, ...palette, { group: 'Control', types: ['controller'] }]
     .map((g) => ({
       group: g.group,
       types: g.types.filter((t) => {
@@ -139,12 +142,12 @@ export function found(query: string): { group: string; types: string[] }[] {
     .filter((g) => g.types.length > 0);
 }
 
-/** The palette's groups (ui-design.md's Layout), every one of the 19 types once. */
+/** The palette's groups (ui-design.md's Layout), every type once. */
 export const palette: { group: string; types: string[] }[] = [
   { group: 'Mixing and splitting', types: ['mixer', 'splitter'] },
   { group: 'Heat transfer', types: ['heater', 'heat_exchanger'] },
   { group: 'Pressure change', types: ['valve', 'pump', 'compressor', 'expander'] },
-  { group: 'Separation', types: ['flash_drum', 'decanter', 'component_separator'] },
+  { group: 'Separation and storage', types: ['flash_drum', 'decanter', 'component_separator', 'tank'] },
   { group: 'Reactors', types: ['conversion_reactor', 'equilibrium_reactor', 'gibbs_reactor', 'cstr', 'pfr'] },
   { group: 'Columns', types: ['column', 'shortcut_column'] },
   { group: 'Your own', types: ['python'] },
@@ -346,6 +349,19 @@ const makers: Record<string, Maker> = {
       label: beside(w, h),
     };
   },
+  tank: (ins, outs) => {
+    // Open above its liquid, whose surface is drawn; it leaves by the foot.
+    const w = 6;
+    const h = even(Math.max(6, ins.length + 3));
+    const H = h * cell;
+    return {
+      w,
+      h,
+      shapes: [path(`M0,0 V${H} H48 V0 M0,16 H48`, false)],
+      ports: [...along(ins, 'in', 'left', spread(ins.length, 0, h), 0), ...along(outs, 'out', 'right', [h - 1], w)],
+      label: below(w, h),
+    };
+  },
   decanter: (ins, outs) => {
     // A horizontal vessel, its liquids' interface dashed, its heavy liquid
     // from a boot. One inlet at its left end, more along its top's left half.
@@ -478,6 +494,7 @@ export const typicalPorts: Record<string, [string[], string[]]> = {
   compressor: [['in'], ['out']],
   expander: [['in'], ['out']],
   flash_drum: [['in1'], ['vapour', 'liquid']],
+  tank: [['in1'], ['out']],
   decanter: [['in1'], ['vapour', 'light', 'heavy']],
   component_separator: [['in'], ['out1', 'out2']],
   conversion_reactor: [['in'], ['out']],

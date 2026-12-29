@@ -268,6 +268,13 @@ fn test_the_step_and_its_side() {
 	assert narrow == 0.25 * (1000.0001 - 1000.0)
 	zero, _ := step_of(0.0, 0.0, 2.0)
 	assert zero == 2e-4
+	// A limit that isn't there (a reconciliation's) has no size and is never near.
+	free, both := step_of(-2.0, math.inf(-1), math.inf(1))
+	assert free == 2e-4 && both == .both
+	one, up := step_of(2.0, 2.0, math.inf(1))
+	assert one == 2e-4 && up == .above
+	far, down := step_of(2.0, math.inf(-1), 3.0)
+	assert far == 1e-4 * 3.0 && down == .both
 }
 
 // No point has more neopentane than the feed has of anything.

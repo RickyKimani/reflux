@@ -4,7 +4,9 @@
 // shows the worst state of what it holds, so a problem shows from the top.
 
 import { contains, isUnfinished, type Diagnostic, type DocumentSymbol } from './lsp';
+import { planWords, runs, type PlanKind, type RunPlan } from './planform';
 import { plotRef, plotTitle, type PlotKind } from './plots';
+import { defaults, methods } from './solver';
 import { toDo } from './unitform';
 
 export type State = 'complete' | 'solved' | 'unsolved' | 'incomplete' | 'warning' | 'error' | 'failed';
@@ -32,9 +34,9 @@ const stateOf = (ds: readonly Diagnostic[]): State => worst(ds.map((d) => (isUnf
 /** Where a row leads: a line of the text, a document of its own, or a run's document (its table at `line`). */
 export type Target =
   | { line: number }
-  | { doc: 'settings' | 'units' | 'diagram' | 'components' | 'models' | 'reactions' }
-  | { run: 'study' | 'optimize' | 'fit'; name: string; line: number | null }
-  | { spec: string; line: number | null }
+  | { doc: 'settings' | 'units' | 'diagram' | 'components' | 'models' | 'reactions' | 'solver' }
+  | { run: RunPlan | 'fit'; name: string; line: number | null }
+  | { form: Exclude<PlanKind, RunPlan>; name: string; line: number | null }
   | { plot: PlotKind; name: string }
   | null;
 
@@ -50,7 +52,7 @@ export interface TreeNode {
   target: Target;
   children: TreeNode[];
   /** What its + begins another of: a group's own kind. */
-  add?: 'spec' | 'study' | 'optimize';
+  add?: PlanKind;
 }
 
 /** What the last solve said, for the rows' states. */
@@ -124,6 +126,14 @@ export function componentCount(text: string, outline: readonly DocumentSymbol[])
   return [...list.matchAll(/"(?:[^"\\]|\\.)*"|'[^']*'/g)].length;
 }
 
+/** The method the file's [solver] asks for, in words. */
+export function solverMethod(text: string, outline: readonly DocumentSymbol[]): string {
+  const t = tables(text, outline).find((x) => x.top === 'solver');
+  const at = t?.sym.children?.find((c) => c.name === 'method')?.range.start.line;
+  const name = /=\s*["']([^"']*)["']/.exec(text.split('\n')[at ?? -1] ?? '')?.[1] || defaults.method;
+  return methods.find((m) => m.value === name)?.label ?? name;
+}
+
 const unitSetLabel: Record<string, string> = { SI: 'SI', engineering: 'SI, °C, bar', field: 'Field' };
 
 export interface TreeInput {
@@ -139,13 +149,15 @@ export interface TreeInput {
   model: string;
   /** The plots its user has chosen, by name (lib/plots.ts's plotName). */
   plots?: readonly string[];
-  /** The specifications, studies and optimisations with something the file hasn't yet. */
+  /** The specifications, studies and the rest with something the file hasn't yet. */
   waiting: readonly Waiting[];
+  /** Why each run through time can't be made yet, by its name: a flow nothing sets, say. */
+  unready?: Readonly<Record<string, string>>;
 }
 
 /** One still being filled in: new, or the file's own with a change it still needs something for. */
 export interface Waiting {
-  kind: 'spec' | 'study' | 'optimize';
+  kind: PlanKind;
   /** Its name in the file; a new one's, as it was begun. */
   name: string;
   isNew: boolean;
@@ -199,9 +211,9 @@ export function buildTree(input: TreeInput): TreeNode[] {
     };
   };
   /** A group's rows: the file's, a ring on one with a change it hasn't, and the ones not in it yet. */
-  const plans = (kind: 'spec' | 'study' | 'optimize' | 'fit') => {
+  const plans = (kind: PlanKind | 'fit') => {
     const to = (name: string, line: number | null): Target =>
-      kind === 'spec' ? { spec: name, line } : { run: kind, name, line };
+      runs(kind) ? { run: kind, name, line } : { form: kind, name, line };
     const waits = input.waiting.filter((w) => w.kind === kind);
     const held = (name: string) => waits.some((w) => !w.isNew && w.name === name);
     return {
@@ -209,6 +221,9 @@ export function buildTree(input: TreeInput): TreeNode[] {
         row(t, {
           ...(kind === 'spec' ? specState(t.name) : {}),
           target: to(t.name, t.line),
+          ...(kind === 'dynamic' && input.unready?.[t.name]
+            ? { state: 'incomplete', why: `Can’t run yet: ${input.unready[t.name]}` }
+            : {}),
           ...(held(t.name) ? { state: 'incomplete', why: "A change to it isn't in the file yet" } : {}),
         }),
       ),
@@ -280,6 +295,14 @@ export function buildTree(input: TreeInput): TreeNode[] {
     count: of('reaction').length,
     target: { doc: 'reactions' },
   });
+  const its = of('solver').map((t) => row(t))[0];
+  const solver = group('basis.solver', 'Solver', [], {
+    detail: solverMethod(text, outline),
+    count: null,
+    state: its?.state ?? 'complete',
+    why: its?.why ?? '',
+    target: { doc: 'solver' },
+  });
   const unitsOfMeasure: TreeNode = {
     id: 'basis.units',
     label: 'Units of measure',
@@ -324,8 +347,15 @@ export function buildTree(input: TreeInput): TreeNode[] {
   );
   const planned = plans('spec');
   const specs = group('flowsheet.specs', 'Specifications', [...planned.filed, ...planned.begun], { add: 'spec' });
+  const moved = plans('controller');
+  const controllers = group('flowsheet.controllers', planWords.controller.many, [...moved.filed, ...moved.begun], {
+    add: 'controller',
+  });
   /** The flowsheet's own: one that isn't in the file yet says nothing of it. */
-  const inFile = worst(planned.filed.map((r) => r.state));
+  const inFile = new Map([
+    [specs, worst(planned.filed.map((r) => r.state))],
+    [controllers, worst(moved.filed.map((r) => r.state))],
+  ]);
   const diagram: TreeNode = {
     id: 'flowsheet.diagram',
     label: 'Diagram',
@@ -338,13 +368,17 @@ export function buildTree(input: TreeInput): TreeNode[] {
   };
 
   // Analysis
-  const runs = (kind: 'study' | 'optimize' | 'fit') => {
+  const rowsOf = (kind: RunPlan | 'fit') => {
     const { filed, begun } = plans(kind);
     return [...filed, ...begun];
   };
-  const studies = group('analysis.studies', 'Studies', runs('study'), { add: 'study' });
-  const optimisations = group('analysis.optimisations', 'Optimisations', runs('optimize'), { add: 'optimize' });
-  const fits = group('analysis.fits', 'Fits', runs('fit'));
+  const studies = group('analysis.studies', 'Studies', rowsOf('study'), { add: 'study' });
+  const optimisations = group('analysis.optimisations', 'Optimisations', rowsOf('optimize'), { add: 'optimize' });
+  const fits = group('analysis.fits', 'Fits', rowsOf('fit'));
+  const reconciliations = group('analysis.reconciliations', planWords.reconcile.many, rowsOf('reconcile'), {
+    add: 'reconcile',
+  });
+  const dynamics = group('analysis.dynamics', planWords.dynamic.many, rowsOf('dynamic'), { add: 'dynamic' });
   const plotRows = (input.plots ?? [])
     .flatMap((n) => {
       const r = plotRef(n);
@@ -370,15 +404,15 @@ export function buildTree(input: TreeInput): TreeNode[] {
     label,
     detail: '',
     count: null,
-    state: worst([...rows.map((r) => (r === specs ? inFile : r.state)), stateOf(extra)]),
+    state: worst([...rows.map((r) => inFile.get(r) ?? r.state), stateOf(extra)]),
     why: extra.map((d) => d.message).join('\n'),
     target: null,
     children: rows,
   });
   return [
-    section('basis', 'Basis', [components, models, reactions, unitsOfMeasure]),
-    section('flowsheet', 'Flowsheet', [diagram, feeds, units, streams, specs], loose),
-    section('analysis', 'Analysis', [studies, optimisations, fits, plots]),
+    section('basis', 'Basis', [components, models, reactions, solver, unitsOfMeasure]),
+    section('flowsheet', 'Flowsheet', [diagram, feeds, units, streams, specs, controllers], loose),
+    section('analysis', 'Analysis', [studies, optimisations, fits, reconciliations, dynamics, plots]),
   ];
 }
 

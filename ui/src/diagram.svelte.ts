@@ -39,8 +39,11 @@ import { autoLayout, fillPlaces } from './lib/layout';
 import { feedChanges, feedOps, nextFeedName, type FeedEntry, type Inlet } from './lib/feed';
 import { disconnectOps, insertOps } from './lib/unitform';
 import type { Operation, Table } from './lib/basis';
+import type { PlanKind, RunPlan } from './lib/planform';
 import type { Cell, Routed } from './lib/route';
-import { cell } from './lib/symbols';
+import { loopsOf, type Loop } from './lib/loops';
+import { middle } from './lib/marks';
+import { cell, symbolOf, typicalPorts } from './lib/symbols';
 import { broughtIn } from './lib/place';
 
 const empty: Drawing = { nodes: [], wires: [] };
@@ -61,18 +64,25 @@ const shapeOf = (s: Sheet): string =>
 /**
  * The form open beside a block (the owner's review of 2026-12-23): a unit's,
  * at every click on it, or a feed's, a new one's (`has` false) or one the
- * file has; or a specification's, of no block of its own (M15's D7), beside
- * the unit it varies. `focus`: opened from the keyboard or by a drop, so its first
+ * file has; or a specification's or a controller's, of no block of its own
+ * (M15's D7), beside the unit whose input it moves. `focus`: opened from the
+ * keyboard or by a drop, so its first
  * field takes the keys (`key` its setting, where Messages asks for one).
  */
 export type OpenForm =
   | { kind: 'unit'; name: string; focus: boolean; key: string }
   | { kind: 'feed'; name: string; has: boolean; at: Cell; inlet: Inlet | null; focus: boolean }
   /** `opened` counts them: one renamed is the same one still. */
-  | { kind: 'spec'; name: string; focus: boolean; opened: number };
+  | { kind: Beside; name: string; focus: boolean; opened: number };
+
+/** What has a form on the diagram and no block of its own. */
+export type Beside = Exclude<PlanKind, RunPlan>;
+export const isPlan = (f: OpenForm | null | undefined): f is Extract<OpenForm, { opened: number }> =>
+  f?.kind === 'spec' || f?.kind === 'controller';
 
 export class DiagramState {
-  readonly uri: string;
+  /** Its document's: another once it's saved under another name. */
+  uri = $state('');
   private readonly app: App;
   /**
    * `reflux/flowsheet`'s last answer, the document's version it was asked
@@ -126,6 +136,10 @@ export class DiagramState {
 
   /** Every stream's line: routed again only when the drawing changes. */
   readonly lines = $derived.by((): Routed[] => linesOf(this.drawing));
+  /** The file's controllers, each a circle and its signals. */
+  readonly loops = $derived.by((): Loop[] =>
+    loopsOf(this.drawing, this.lines, (isLoaded(this.sheet) && this.sheet.controllers) || []),
+  );
 
   /** The flowsheet asked again for the document's version, its automatic layout made where it's wanted. */
   async refresh(version: number): Promise<void> {
@@ -201,6 +215,7 @@ export class DiagramState {
    * key, Ctrl+Shift+L, that did nothing to see would seem not to work).
    */
   async layOut(): Promise<void> {
+    if (!(await this.settled())) return;
     const s = this.sheet;
     if (!isLoaded(s)) return;
     const auto = await autoLayout(drawingOf(s));
@@ -304,18 +319,18 @@ export class DiagramState {
   }
 
   private opened = 0;
-  /** A specification's form: no block is chosen with it, and it marks its own (M15's D19). */
-  openSpec(name: string, focus: boolean): void {
+  /** A specification's or a controller's form: no block is chosen with it, and it marks its own (M15's D19). */
+  openPlan(kind: Beside, name: string, focus: boolean): void {
     this.select([]);
     // Made here, where state may be written: the marks look for it in a derived.
-    this.app.plansOf(this.uri).of('spec', name);
-    this.form = { kind: 'spec', name, focus, opened: ++this.opened };
+    this.app.plansOf(this.uri).of(kind, name);
+    this.form = { kind, name, focus, opened: ++this.opened };
   }
-  closeSpec(name: string): void {
-    if (this.form?.kind === 'spec' && this.form.name === name) this.form = null;
+  closePlan(kind: Beside, name: string): void {
+    if (this.form?.kind === kind && this.form.name === name) this.form = null;
   }
-  specRenamed(from: string, to: string): void {
-    if (this.form?.kind === 'spec' && this.form.name === from) this.form = { ...this.form, name: to };
+  planRenamed(kind: Beside, from: string, to: string): void {
+    if (isPlan(this.form) && this.form.kind === kind && this.form.name === from) this.form = { ...this.form, name: to };
   }
 
   /** A feed of the file changed by its form: null once it is, else why not. */
@@ -388,6 +403,18 @@ export class DiagramState {
     }
   }
 
+  /** A unit put on a stream where its line is easiest to see, its form open for the rest (M13: a valve, from a run's setup). */
+  async insertOn(type: string, stream: string): Promise<void> {
+    if (!(await this.settled())) return;
+    const line = this.lines.find((l) => l.id === stream);
+    const at = line && middle(line.points);
+    const d = symbolOf(type, ...(typicalPorts[type] ?? [['in'], ['out']]));
+    await this.insert(type, stream, {
+      x: Math.round(at?.x ?? 4) - Math.floor(d.w / 2),
+      y: Math.round(at?.y ?? 4) - Math.floor(d.h / 2),
+    });
+  }
+
   /** The name the palette's next feed takes, or null while the file hasn't loaded (and why, said). */
   feedName(): string | null {
     const s = this.sheet;
@@ -417,8 +444,7 @@ export class DiagramState {
   select(ids: Iterable<string>): void {
     this.selection = selectionOf(ids);
     const f = this.form;
-    if (f && f.kind !== 'spec' && (f.kind === 'unit' || f.has) && !this.selection.has(`${f.kind}:${f.name}`))
-      this.form = null;
+    if (f && !isPlan(f) && (f.kind === 'unit' || f.has) && !this.selection.has(`${f.kind}:${f.name}`)) this.form = null;
   }
 
   /** Zoomed by `f` about a point of the element (its centre by default). */
@@ -474,7 +500,7 @@ export class DiagramState {
   /** The whole drawing in view, at most twice its size (its own, of itself); kept so as the element resizes. */
   fit(most = 2): void {
     this.touched = false;
-    const b = boundsOf(this.drawing, this.lines);
+    const b = boundsOf(this.drawing, this.lines, this.loops);
     if (!b.w && !b.h) return;
     const pad = 48;
     const k = Math.min((this.size.w - 2 * pad) / (b.w * cell), (this.size.h - 2 * pad) / (b.h * cell), most);

@@ -26,7 +26,7 @@ const newton_stalls = 6
 fn (mut s Solver) newton_block(b Block) ! {
 	s.begin(b)!
 	s.from_start(false) or {
-		if s.stopped {
+		if s.stopped || is_unit_failure(err) {
 			return err
 		}
 		tried := s.rows.clone()
@@ -123,6 +123,10 @@ fn (mut s Solver) by_newton(passes int, specs bool) ! {
 		mut move := []f64{}
 		if !again {
 			move = s.newton_step(f, scale, width) or {
+				if is_unit_failure(err) {
+					// A Python unit's jacobian, which no other way of solving puts right.
+					return err
+				}
 				if !s.raised()! {
 					return s.newton_stopped("its step can't be found: ${err.msg()}")
 				}
@@ -248,6 +252,11 @@ fn (s Solver) newton_step(f []f64, scale []f64, width []f64) ![]f64 {
 fn (mut s Solver) hold(k int, v f64) {
 	l := s.file or { return }
 	s.values[k] = math.max(l.specs[k].lo, math.min(l.specs[k].hi, v))
+}
+
+// is_unit_failure is whether a unit's own work failed, a Python class's.
+fn is_unit_failure(err IError) bool {
+	return err is FlowsheetError && err.kind == .unit_failed
 }
 
 fn norm(f []f64) f64 {

@@ -203,9 +203,10 @@ fn (e EquilibriumReactor) flows_moved(at flowsheet.Moving, by Pushes) ![]f64 {
 }
 
 // exact_inputs are what every reactor's table may hold, with the tank's
-// volume and its catalyst's loading.
+// volume and its catalyst's loading, and what only a run asks of its vessel, with which
+// a steady answer doesn't move.
 pub fn (c Cstr) exact_inputs() []string {
-	return ['T', 'duty', 'pressure_drop', 'volume', 'catalyst_loading']
+	return ['T', 'duty', 'pressure_drop', 'volume', 'catalyst_loading', 'start', 'outlet_flow']
 }
 
 // tangents is the CSTR's, from its balances.

@@ -5,8 +5,10 @@
   // streams shown, as tab-separated cells, Export the whole file. A result
   // older than the text is greyed, never hidden.
   import type { App, ResultsTab } from '../app.svelte';
-  import { displayUnit, formatFraction, formatNumber, noValue, scientific } from '../lib/format';
-  import { csvName, csvRows, iterated, largest, streamGroups, streamTable, tsv } from '../lib/runs';
+  import { counted, displayUnit, formatFraction, formatNumber, noValue, scientific } from '../lib/format';
+  import { csvName, csvRows, iterated, largest, momentCsv, streamGroups, streamTable, tsv } from '../lib/runs';
+  import { tablesAt } from '../lib/moments';
+  import { finishedBy } from '../lib/solver';
   import Mark from './Mark.svelte';
   import type { Severity } from '../lib/problems';
   import Icon from './Icon.svelte';
@@ -18,16 +20,30 @@
   const problems = $derived(app.problems);
   const doc = $derived(app.current);
   const solved = $derived(app.solved && app.solved.uri === doc?.uri ? app.solved : null);
-  const stale = $derived(!!solved && !!doc && solved.version !== doc.version);
-  const groups = $derived(solved ? streamGroups(solved.tables) : []);
+  /** A run through time in front: its streams are shown at the moment looked at, or the steady solution's. */
+  const run = $derived(app.watched);
+  const moment = $derived(run && !run.steady && run.outcome.uri === doc?.uri ? run : null);
+  const solvedStale = $derived(!!solved && !!doc && solved.version !== doc.version);
+  const stale = $derived(moment && app.results === 'streams' ? moment.stale : solvedStale);
+  const tables = $derived(moment ? tablesAt(moment.outcome.report, moment.table, moment.at) : (solved?.tables ?? null));
+  const groups = $derived(tables ? streamGroups(tables) : []);
   const chosen = $derived(doc ? (app.shownStreams[doc.uri] ?? []) : []);
-  const view = $derived(
-    solved ? streamTable(solved.tables, app.settings.streamGroups, chosen.length ? chosen : null) : null,
-  );
+  const view = $derived(tables ? streamTable(tables, app.settings.streamGroups, chosen.length ? chosen : null) : null);
   // A group's heading only where there's more than one.
   const headed = $derived(!!view && new Set(view.rows.map((r) => r.group)).size > 1);
-  const allStreams = $derived(solved?.tables.find((t) => t.name === 'streams')?.rows.map((r) => r.label) ?? []);
+  const allStreams = $derived(tables?.find((t) => t.name === 'streams')?.rows.map((r) => r.label) ?? []);
   const blocks = $derived(solved ? iterated(solved.blocks) : []);
+  /** What finished a block: the method asked for, or the one it was handed to. */
+  const finished = (block: number): string => {
+    const w = solved?.ways[block];
+    if (!w?.by) return '';
+    const by = `by ${finishedBy[w.by] ?? w.by}`;
+    if (!w.steps) return by;
+    // Newton's own steps, or those it took before another finished the block.
+    return w.by === 'newton'
+      ? `${by}, ${counted(w.steps, 'step')}`
+      : `${by}, after ${counted(w.steps, 'step')} by Newton`;
+  };
   let choosing = $state(false);
   // The Plots tab: the flowsheet's plots, and a preview of the selected
   // unit's own along its length, from the last solve.
@@ -81,7 +97,9 @@
     };
   }
   const copy = () => {
-    if (solved?.csv) void app.copy(tsv(csvRows(solved.csv, chosen.length ? chosen : null)));
+    // A moment's as the run has them: every stream's value then, in the units shown.
+    if (moment && view) void app.copy(tsv(momentCsv(view)));
+    else if (solved?.csv) void app.copy(tsv(csvRows(solved.csv, chosen.length ? chosen : null)));
   };
   const exportCsv = () => {
     if (solved?.csv && doc) void app.exportCsv(solved.csv, csvName(doc.path ?? doc.name, 'streams'));
@@ -118,6 +136,21 @@
       <Icon name="chevrons-down" />
     </button>
   </div>
+  {#if app.results === 'streams' && run && run.outcome.uri === doc?.uri}
+    <div class="which" role="status">
+      {#if moment}
+        <span>{run.outcome.name} at {run.said}</span>
+        <button class="words-only" onclick={() => app.lookAtMoment(run.outcome, run.at, true)}>
+          Show the steady solution
+        </button>
+      {:else}
+        <span>The steady solution</span>
+        <button class="words-only" onclick={() => app.lookAtMoment(run.outcome, run.at)}>
+          Show {run.outcome.name} at {run.said}
+        </button>
+      {/if}
+    </div>
+  {/if}
   {#if app.results === 'streams' && view && view.streams.length}
     <div class="bar" role="toolbar" aria-label="The stream table">
       <span class="secondary">Show</span>
@@ -136,12 +169,18 @@
         Streams: {chosen.length ? `${view.streams.length} of ${allStreams.length}` : 'all'}
       </button>
       <span class="grow"></span>
-      <button disabled={!solved?.csv} title="The streams shown, every value as the report has it" onclick={copy}>
+      <button
+        disabled={!moment && !solved?.csv}
+        title="The streams shown, every value as the report has it"
+        onclick={copy}
+      >
         Copy
       </button>
-      <button disabled={!solved?.csv} title="The solve's CSV, as reflux solve --csv writes it" onclick={exportCsv}>
-        Export CSV…
-      </button>
+      {#if !moment}
+        <button disabled={!solved?.csv} title="The solve's CSV, as reflux solve --csv writes it" onclick={exportCsv}>
+          Export CSV…
+        </button>
+      {/if}
     </div>
     {#if choosing}
       <div class="choose" role="group" aria-label="Streams shown">
@@ -212,7 +251,8 @@
         <h4>
           Block {b.block + 1}{#if b.units.length}<span class="secondary">
               : {b.units.join(', ')}
-            </span>{/if}{#if !b.ended}<span class="secondary">&nbsp;· not converged</span>{/if}
+            </span>{/if}{#if !b.ended}<span class="secondary">&nbsp;· not converged</span>
+          {:else if finished(b.block)}<span class="secondary">&nbsp;· {finished(b.block)}</span>{/if}
         </h4>
         <table aria-label="Block {b.block + 1}'s passes">
           <thead>
@@ -237,6 +277,9 @@
           {solved ? 'No recycle or spec to converge: every unit solved in order.' : 'No loops solved yet.'}
         </p>
       {/each}
+      {#if doc}<button class="push how" onclick={() => app.showSection(doc.uri, 'solver')}>
+          How it’s solved…
+        </button>{/if}
     {:else if !doc}
       <p class="secondary">No flowsheet open.</p>
     {:else}
@@ -281,6 +324,16 @@
 </section>
 
 <style>
+  .which {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    flex: none;
+    height: var(--row);
+    padding: 0 var(--s2);
+    color: var(--text-2);
+    border-bottom: var(--line) solid var(--rule);
+  }
   .plots {
     display: flex;
     gap: var(--s4);
@@ -489,6 +542,9 @@
   }
   .msg .text {
     color: var(--text);
+  }
+  .how {
+    margin: var(--s2);
   }
   .link {
     color: var(--accent);

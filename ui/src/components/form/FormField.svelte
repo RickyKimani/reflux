@@ -12,6 +12,7 @@
     pathOf,
     setOps,
     valueAt,
+    writeOps,
     type Field,
     type OneOfField,
     type QuantityField,
@@ -26,6 +27,7 @@
   import EndsPart from './EndsPart.svelte';
   import SpecsPart from './SpecsPart.svelte';
   import StageRows from './StageRows.svelte';
+  import StartPart from './StartPart.svelte';
   let { edit, field: f }: { edit: UnitEdit; field: Field } = $props();
 
   const uid = $props.id();
@@ -62,7 +64,7 @@
       label={f.label}
       hint={hintOf(f, need)}
       invalid={edit.refused?.at === f.key}
-      write={(v) => write(f.key, v)}
+      write={(v) => void edit.run(f.key, () => writeOps(edit.name, edit.table, f, v))}
     />
   </FormRow>
 {:else if f.kind === 'oneof'}
@@ -190,6 +192,7 @@
 {:else if f.part === 'specs'}<SpecsPart {edit} {need} />
 {:else if f.part === 'draws'}<StageRows {edit} what="draws" />
 {:else if f.part === 'heaters'}<StageRows {edit} what="heaters" />
+{:else if f.part === 'start'}<StartPart {edit} {need} />
 {/if}
 
 <style>

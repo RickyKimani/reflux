@@ -5,6 +5,7 @@ import {
   close,
   closeEvery,
   keyOf,
+  isRun,
   maxGroups,
   move,
   newArea,
@@ -24,6 +25,11 @@ const text = (uri: string): Tab => ({ kind: 'text', uri });
 const start: Tab = { kind: 'start', uri: null };
 const shape = (a: Area) =>
   a.groups.map((g) => g.tabs.map((t, i) => (i === g.active ? `*${keyOf(t)}` : keyOf(t))).join(' '));
+
+it('tells a run’s document from the rest', () => {
+  for (const k of ['study', 'optimize', 'fit', 'reconcile', 'dynamic'] as const) expect(isRun(k)).toBe(true);
+  for (const k of ['text', 'diagram', 'start', undefined] as const) expect(isRun(k)).toBe(false);
+});
 
 describe('documents in tabs', () => {
   it('opens after the active tab, and shows one already open rather than opening it again', () => {

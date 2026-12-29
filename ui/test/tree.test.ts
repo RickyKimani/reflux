@@ -9,6 +9,7 @@ import {
   topKey,
   worst,
   type SolveSummary,
+  type TreeInput,
   type TreeNode,
   groupsOf,
 } from '../src/lib/tree';
@@ -75,6 +76,12 @@ const synthetic = (() => {
     '[fit.k]', //                           18
     'data = "k.csv"', //                    19
     '[1 broken', //                         20
+    '[controller.level]', //                21
+    'gain = 2', //                          22
+    '[reconcile.monday]', //                23
+    'vary = []', //                         24
+    '[dynamic.start_up]', //                25
+    'lasts = "1 h"', //                     26
   ];
   const at = (a: number, b: number) => ({ start: { line: a, character: 0 }, end: { line: b, character: 99 } });
   const sym = (name: string, a: number, b: number, children: DocumentSymbol[] = []): DocumentSymbol =>
@@ -87,13 +94,16 @@ const synthetic = (() => {
       sym('components', 5, 7, [key('alias', 6), key('names', 7)]),
       sym('definitions', 8, 9, [key('k', 9)]),
     ]),
-    sym('Flowsheet', 10, 20, [
+    sym('Flowsheet', 10, 26, [
       sym('estimate', 10, 11),
       sym('estimate', 12, 13),
       sym('mix', 14, 15),
       sym('purity', 16, 17),
       sym('k', 18, 19),
       sym('', 20, 20),
+      sym('level', 21, 22),
+      sym('monday', 23, 24),
+      sym('start_up', 25, 26),
     ]),
   ];
   const d = (line: number, message: string): Diagnostic => ({ range: at(line, line), severity: 1, message });
@@ -114,9 +124,29 @@ describe('the model tree', () => {
   it("has the three sections and their rows, in the design's order", () => {
     const t = tree(reference);
     expect(t.map((s) => s.label)).toEqual(['Basis', 'Flowsheet', 'Analysis']);
-    expect(t[0]?.children.map((c) => c.label)).toEqual(['Components', 'Models', 'Reactions', 'Units of measure']);
-    expect(t[1]?.children.map((c) => c.label)).toEqual(['Diagram', 'Feeds', 'Units', 'Streams', 'Specifications']);
-    expect(t[2]?.children.map((c) => c.label)).toEqual(['Studies', 'Optimisations', 'Fits', 'Plots']);
+    expect(t[0]?.children.map((c) => c.label)).toEqual([
+      'Components',
+      'Models',
+      'Reactions',
+      'Solver',
+      'Units of measure',
+    ]);
+    expect(t[1]?.children.map((c) => c.label)).toEqual([
+      'Diagram',
+      'Feeds',
+      'Units',
+      'Streams',
+      'Specifications',
+      'Controllers',
+    ]);
+    expect(t[2]?.children.map((c) => c.label)).toEqual([
+      'Studies',
+      'Optimisations',
+      'Fits',
+      'Reconciliations',
+      'Dynamic runs',
+      'Plots',
+    ]);
   });
   it('has the plots its user chose, and none before', () => {
     expect(find(tree(reference), 'analysis.plots')).toMatchObject({ count: 0, children: [] });
@@ -152,6 +182,9 @@ describe('the model tree', () => {
     ]);
     expect(find(t, 'basis.reactions').count).toBe(0);
     expect(find(t, 'basis.units').detail).toBe('SI');
+    // The file's own method, in words; Wegstein where it says nothing, or has no table.
+    expect(find(t, 'basis.solver').detail).toBe('Wegstein');
+    expect(find(t, 'basis.solver').target).toEqual({ doc: 'solver' });
   });
   it("leads each row to its table's line", () => {
     const t = tree(reference);
@@ -217,12 +250,15 @@ describe('the model tree', () => {
     const t = tree(reference);
     expect(flatten(t).flatMap((r) => (r.add ? [[r.id, r.add]] : []))).toEqual([
       ['flowsheet.specs', 'spec'],
+      ['flowsheet.controllers', 'controller'],
       ['analysis.studies', 'study'],
       ['analysis.optimisations', 'optimize'],
+      ['analysis.reconciliations', 'reconcile'],
+      ['analysis.dynamics', 'dynamic'],
     ]);
   });
   it('lists one not in the file yet, by the name it has now, and marks one with a change that is not', () => {
-    const wait = (kind: 'spec' | 'study' | 'optimize', name: string, isNew: boolean, title = name) => ({
+    const wait = (kind: 'spec' | 'study' | 'optimize' | 'controller', name: string, isNew: boolean, title = name) => ({
       kind,
       name,
       isNew,
@@ -259,7 +295,9 @@ describe('the model tree', () => {
         target: { run: 'study', name: 'study1', line: null },
       },
     ]);
-    expect(find(t, 'flowsheet.specs').children).toMatchObject([{ target: { spec: 'spec1', line: null } }]);
+    expect(find(t, 'flowsheet.specs').children).toMatchObject([
+      { target: { form: 'spec', name: 'spec1', line: null } },
+    ]);
     expect(find(t, 'analysis.optimisations').children).toEqual([]);
     expect(find(t, 'analysis.studies').children[1]?.detail).toBe('');
     // Its own row alone: not one a new one happens to share a name with, nor another's.
@@ -272,6 +310,41 @@ describe('the model tree', () => {
     const f = with_(reference, [wait('spec', 'spec1', true)], solved);
     expect(find(f, 'flowsheet').state).toBe('solved');
     expect(find(f, 'flowsheet.specs').state).toBe('incomplete');
+    // Nor does a controller; one with a change in it is in the file, and says so of it.
+    const g = with_(reference, [wait('controller', 'controller1', true)], solved);
+    expect(find(g, 'flowsheet').state).toBe('solved');
+    expect(find(g, 'flowsheet.controllers').state).toBe('incomplete');
+    expect(find(g, 'controller.controller1').target).toEqual({ form: 'controller', name: 'controller1', line: null });
+    // One whose table is wrong is the flowsheet's to say.
+    const lines = ['[controller.level]', 'gain = "x"', '[fit.k]', 'data = "k.csv"'];
+    const range = (a: number, b: number) => ({ start: { line: a, character: 0 }, end: { line: b, character: 9 } });
+    const sym = (name: string, k: number) => ({ name, kind: 19, range: range(k, k + 1), selectionRange: range(k, k) });
+    const wrong = buildTree({
+      text: lines.join('\n'),
+      outline: [{ name: 'Flowsheet', kind: 3, range: range(0, 3), selectionRange: range(0, 0), children: [sym('level', 0), sym('k', 2)] }], // prettier-ignore
+      diagnostics: [{ range: range(1, 1), severity: 1, message: 'gain is a number' }],
+      solve: null,
+      streams: [],
+      units: 'SI',
+      model: '',
+      waiting: [],
+    });
+    expect(find(wrong, 'controller.level').state).toBe('error');
+    expect(find(wrong, 'flowsheet').state).toBe('error');
+    // The solver's own row says what's wrong with its table, which is all it has.
+    const its = buildTree({
+      text: '[solver]\ntol = "a = \'b\'"',
+      outline: [{ name: 'Basis', kind: 3, range: range(0, 1), selectionRange: range(0, 0), children: [{ ...sym('solver', 0), children: [] }] }], // prettier-ignore
+      diagnostics: [{ range: range(1, 1), severity: 1, message: 'tol is a number' }],
+      solve: null,
+      streams: [],
+      units: 'SI',
+      model: '',
+      waiting: [],
+    });
+    expect(find(its, 'basis.solver')).toMatchObject({ state: 'error', why: 'tol is a number', detail: 'Wegstein' });
+    // A fit is shown as it ran.
+    expect(find(wrong, 'fit.k').target).toEqual({ run: 'fit', name: 'k', line: 2 });
     // And no line of the text is its row's.
     expect(rowAt(f, 9999)).not.toBe('spec.spec1');
   });
@@ -526,6 +599,40 @@ describe('the pieces', () => {
     });
     const ids = flatten(t).map((n) => n.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+  it('rings every run through time while a flow is set by nothing', () => {
+    const lines = ['[dynamic.start]', 'lasts = "10 min"', '[study.s]', 'vary = []'];
+    const r = (a: number, b: number) => ({ start: { line: a, character: 0 }, end: { line: b, character: 9 } });
+    const sym = (name: string, k: number) => ({ name, kind: 19, range: r(k, k + 1), selectionRange: r(k, k) });
+    const of = (unready?: string, waiting: TreeInput['waiting'] = []) =>
+      buildTree({
+        text: lines.join('\n'),
+        outline: [
+          {
+            name: 'Analysis',
+            kind: 3,
+            range: r(0, 3),
+            selectionRange: r(0, 0),
+            children: [sym('start', 0), sym('s', 2)],
+          },
+        ],
+        diagnostics: [],
+        solve: null,
+        streams: [],
+        units: 'SI',
+        model: '',
+        waiting,
+        ...(unready === undefined ? {} : { unready: { start: unready, s: 'not a run' } }),
+      });
+    const oil = of('nothing sets the flow of oil out of drum');
+    expect(find(oil, 'dynamic.start').state).toBe('incomplete');
+    expect(find(oil, 'dynamic.start').why).toBe('Can’t run yet: nothing sets the flow of oil out of drum');
+    expect(find(oil, 'analysis.dynamics').state).toBe('incomplete');
+    expect(find(oil, 'study.s').state).not.toBe('incomplete');
+    for (const t of [of(''), of()]) expect(find(t, 'dynamic.start').why).toBe('');
+    // A change the file hasn't yet is said before it.
+    const held = of('nothing', [{ kind: 'dynamic', name: 'start', title: 'start', isNew: false }]);
+    expect(find(held, 'dynamic.start').why).toBe("A change to it isn't in the file yet");
   });
   // The whole tree, a row a line, held to test/fixtures/trees.txt: every id,
   // label, detail, count, state, why and target, in each state a row can show.

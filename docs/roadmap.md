@@ -569,6 +569,18 @@ PH flash at 1 atm, converges.
 **Exit:** equation-oriented and sequential-modular solutions agree on every
 golden flowsheet; a dynamic flash drum step test matches a reference.
 
+**M13 is done.** Its plan, with its decisions and the criterion-by-criterion
+exit review, is in [m13-plan.md](m13-plan.md). Some of the entry above changed
+in planning. "All at once" is Newton's method on a block's tears and
+specifications, with every unit's exact derivatives carried through in the order
+they're calculated (its D2). A unit so gives its derivatives, not residuals, and
+the systems are small and dense, so neither KLU nor IPOPT is needed (its D3 and
+D4). An infeasible path was tried, and gained too little to build (its D12).
+Runs through time are integrated by reflux's own RODAS4, each vessel's amounts
+and energy the unknowns and its equilibrium solved at every instant (its D17),
+so no DAE and no IDA. FMI model exchange waits for M11's FMI, and columns
+through time weren't in it (its D19).
+
 ### M14 — UI
 - A headless service (JSON over stdio or HTTP via `veb`) as the only thing
   the UI talks to (I6).
@@ -626,10 +638,10 @@ exit review, is in [m15-plan.md](m15-plan.md).
 |---|---|---|---|
 | B1 Dense linear solve | LU with partial pivoting | LAPACK (OpenBLAS), or `vsl` with `-d vsl_lapack_lapacke` | M1 |
 | B2 Nonlinear systems | Newton + line search / dogleg trust region; Brent in 1-D | KINSOL (SUNDIALS) for large systems | M3 |
-| B3 Sparse matrices | CSR/CSC, finite-difference Jacobians with column colouring | KLU (+ AMD/COLAMD, BTF) | M13 (moved from M7 by its D6) |
+| B3 Sparse matrices | CSR/CSC, finite-difference Jacobians with column colouring | KLU (+ AMD/COLAMD, BTF) | with pumparounds and side strippers (moved from M7 by its D6, and from M13 by its D4: no matrix so far is sparse and large) |
 | B4 Graphs | Tarjan SCC, tear selection, block-triangular ordering | none needed | M4 |
-| B5 ODE / DAE | RK45, Rosenbrock for stiff PFRs | CVODE, IDA | M9, M13 |
-| B6 Optimisation | SQP (Han and Powell) on a dual active-set QP (Goldfarb and Idnani) for small dense problems; Levenberg–Marquardt for least squares | IPOPT (large NLP) | M8 (done, in V), M13 (IPOPT) |
+| B5 ODE | Dormand and Prince's 5(4), and RODAS4 for stiff problems: PFRs and runs through time | none needed so far | M9, M13 (done) |
+| B6 Optimisation | SQP (Han and Powell) on a dual active-set QP (Goldfarb and Idnani) for small dense problems; Levenberg–Marquardt for least squares | IPOPT (large NLP) | M8 (done, in V); IPOPT if a problem has hundreds of free variables (M13's D3) |
 | B7 Continuation / homotopy | arc-length continuation | none needed | M12 (done) |
 
 ### C — Thermodynamics and properties
@@ -706,8 +718,8 @@ exit review, is in [m15-plan.md](m15-plan.md).
   - The callback goes through `ctypes`, under the M10a spike's rules
     (threads registered with the GC, no panics across the boundary).
   - It starts as a black box, inlet streams in and outlet streams out,
-    with reflux taking finite-difference Jacobians. A unit that supplies
-    its own residuals and Jacobian, from JAX for example, comes later.
+    with reflux taking finite-difference Jacobians. A unit may give its
+    own derivatives, from JAX for example, since M13 (its D15).
   - It's meant for a few custom units, since each evaluation is a Python
     call. **M10b** (done: a `reflux.Unit` subclass, a file's `type = "python"`
     unit, its balances checked as any unit's)
@@ -715,13 +727,13 @@ exit review, is in [m15-plan.md](m15-plan.md).
 ### H — Analysis
 - H1 Sensitivity analysis: warm starts, parallel cases, derivatives by
   differences with an error estimate. **M8** (done). Exact sensitivities
-  from the converged Jacobian, which needs each unit's (J1). **M13**
+  from the converged Jacobian, which needs each unit's (J1). **M13** (done)
 - H2 Case studies and scenario files. **M8** (done, as studies)
 - H3 Optimisation over flowsheet variables. **M8** (done)
 - H4 Parameter estimation (fit kᵢⱼ or NRTL to VLE data; fit LHHW constants
   to lab rate data, with confidence intervals). **M8** (done, on M9's
   kinetics), and NRTL and UNIQUAC to VLE data **M6** (done). Data
-  reconciliation, against the whole flowsheet's equations. **M13**
+  reconciliation, against the whole flowsheet's equations. **M13** (done)
 - H5 Monte Carlo uncertainty propagation. **after M8**
 
 ### I — Interoperability
@@ -739,10 +751,11 @@ exit review, is in [m15-plan.md](m15-plan.md).
 
 ### J — Equation-oriented solving and dynamics
 - J1 Exact derivatives of every unit operation, in place of a residual form
-  (M13's D2; "The units' derivatives" in [design.md](design.md)). **M13**
-- J2 Equation-oriented solve with sparse Newton. **M13**
-- J3 Dynamics: DAEs, IDA, index reduction, controllers. **M13**
-- J4 FMI model-exchange export. **M13**
+  (M13's D2; "The units' derivatives" in [design.md](design.md)). **M13** (done)
+- J2 Newton on a whole flowsheet's recycles and specifications. **M13** (done)
+- J3 Dynamics: vessels, valves and controllers through time. **M13** (done), and
+  columns **later**
+- J4 FMI model-exchange export. **after M11**
 
 ### K — UI
 - K1 Service API (I6), K2 flowsheet editor, K3 plots. **M14** (done)
@@ -835,10 +848,10 @@ This is the same pattern `vsl` uses (`-d vsl_lapack_lapacke`). Build with
 | Library | Purpose | Licence | Windows | First needed | Replace with pure V? |
 |---|---|---|---|---|---|
 | OpenBLAS + LAPACK | dense linear algebra | BSD-3 | MSYS2 | M1 (optional) | **Yes, for small n.** Thermo-sized systems (nc ≤ ~50) are pure V from day one; C only when profiles show large dense systems. |
-| SUNDIALS KINSOL | large nonlinear systems | BSD-3 | MSYS2 | M7/M13 | **Probably.** reflux needs its own Newton anyway; KINSOL stays for large sparse cases until ours matches it. |
-| SuiteSparse KLU (+AMD, COLAMD, BTF) | sparse LU for flowsheet and column Jacobians | KLU/BTF LGPL-2.1+, AMD/COLAMD BSD-3 | MSYS2 | M7/M13 | **Later, maybe.** A left-looking (Gilbert–Peierls) sparse LU in V is feasible once the Jacobians are well understood. |
-| SUNDIALS CVODE / IDA | stiff ODEs (PFR), DAEs (dynamics) | BSD-3 | MSYS2 | M9/M13 | **Unlikely.** Simple PFRs can use a pure-V Rosenbrock method; IDA stays for dynamics. |
-| IPOPT | large nonlinear optimisation | EPL-2.0 | official MSVC binaries (3.14.20); has a C interface | M13 | **No.** Decades of work; keep it. |
+| SUNDIALS KINSOL | large nonlinear systems | BSD-3 | MSYS2 | not used | **Done.** Columns and whole flowsheets are solved by reflux's own Newton (M7, M13). |
+| SuiteSparse KLU (+AMD, COLAMD, BTF) | sparse LU for flowsheet and column Jacobians | KLU/BTF LGPL-2.1+, AMD/COLAMD BSD-3 | MSYS2 | not used so far (M13's D4) | **Later, maybe.** A left-looking (Gilbert–Peierls) sparse LU in V is feasible once the Jacobians are well understood. |
+| SUNDIALS CVODE / IDA | stiff ODEs (PFR), DAEs (dynamics) | BSD-3 | MSYS2 | not used | **Done.** PFRs and runs through time are integrated by RODAS4 in V (M9, M13). |
+| IPOPT | large nonlinear optimisation | EPL-2.0 | official MSVC binaries (3.14.20); has a C interface | not used so far (M13's D3) | **No.** Decades of work: loaded at run time, if it's ever needed. |
 | NLopt | small and derivative-free optimisation | mostly MIT, some algorithms LGPL | MSYS2 | not needed | **Done:** M8's SQP, in V, takes its place for small problems. |
 | CoolProp | reference fluids, test oracle | MIT | build from source or use its DLL | GERG-2008, later | **Not for water** (M5a's D1): IAPWS-95 and IF97 go native in M5a, and CoolProp stays a source of test fixtures, by its pinned Python package in the `tools/` scripts. |
 
@@ -902,9 +915,9 @@ the official successor. Other standards cover other needs:
 
 | Standard | Use in reflux |
 |---|---|
-| **FMI 3.0** (Modelica Association; 3.0.2 is current) | Export flowsheets and unit operations as FMUs for Modelica, Simulink and digital-twin tools. It's a C API, cross-platform, so it suits V well. Co-simulation first (M11), model exchange once dynamics exist (M13). |
+| **FMI 3.0** (Modelica Association; 3.0.2 is current) | Export flowsheets and unit operations as FMUs for Modelica, Simulink and digital-twin tools. It's a C API, cross-platform, so it suits V well. Co-simulation first (M11), model exchange after it, on M13's runs through time. |
 | **C ABI + Python** | The de-facto scripting interface: NumPy, pandas, Jupyter, automation, side-by-side comparison with `thermo`, and IDAES/Pyomo users (M10a, M10b). |
-| **AMPL `.nl` files** | Hand equation-oriented models to external optimisers (IPOPT, Knitro) (M13). |
+| **AMPL `.nl` files** | Hand equation-oriented models to external optimisers (IPOPT, Knitro), if a problem ever needs one (M13's D3). |
 | **ThermoML** (IUPAC/NIST XML) | Import experimental data for parameter fitting and validation (after M8, whose fits read CSV). |
 | **JSON over stdio/HTTP** | The service API for the UI and for other programs (M14). |
 | **OPC UA** | Live plant data for digital twins (later). |

@@ -9,6 +9,7 @@ module capi
 // thread's call while one runs is REFLUX_BUSY, never a race.
 import columns
 import components
+import dynamics
 import fit
 import flowsheet
 import json2
@@ -25,9 +26,10 @@ const busy = i32(-7)
 @[heap]
 struct FlowsheetState {
 mut:
-	loaded flowsheet.Loaded
-	file   string // the name its reports give it, as the command line's give the path
-	busy   bool   // a call is using it: set and cleared under the registry's lock
+	loaded  flowsheet.Loaded
+	file    string    // the name its reports give it, as the command line's give the path
+	classes PyClasses // its `python` units'
+	busy    bool      // a call is using it: set and cleared under the registry's lock
 	// The last solve: its solution and the one before, for a warm start, or
 	// its failure's report.
 	last    ?flowsheet.Solution
@@ -126,8 +128,9 @@ pub fn reflux_flowsheet_load(db i64, text &char, dir &char, file &char, unit_fn 
 	}
 	unsafe {
 		*fs = add(FlowsheetItem{&FlowsheetState{
-			loaded: l
-			file:   name
+			loaded:  l
+			file:    name
+			classes: py
 		}})
 	}
 	return ok
@@ -496,6 +499,78 @@ pub fn reflux_flowsheet_optimize(fs i64, name &char, workers i32, out &char, out
 	optimum := study.optimize(st.loaded, plans[k], workers: int(workers))
 	report := optimum.report(st.file, st.loaded.specs.map(it.name))
 	return write_text(report.json(), out, out_len, needed, buf, buf_len)
+}
+
+// reflux_flowsheet_reconcile runs one of the file's reconciliations.
+@[export: 'reflux_flowsheet_reconcile']
+pub fn reflux_flowsheet_reconcile(fs i64, name &char, out &char, out_len i32, needed &i32, buf &char, buf_len i32) i32 {
+	r := enter()
+	defer {
+		leave(r)
+	}
+	n := optional_text(name, 'name') or { return failed(err, buf, buf_len) }
+	mut st := claim(fs) or { return failed(err, buf, buf_len) }
+	defer {
+		release(mut st)
+	}
+	plans := st.loaded.reconciliations
+	k := plan_index(plans.map(it.name), n, 'reconciliation') or { return failed(err, buf, buf_len) }
+	report := study.reconcile(st.loaded, plans[k]).report(st.file, st.loaded.specs.map(it.name))
+	return write_text(report.json(), out, out_len, needed, buf, buf_len)
+}
+
+// reflux_flowsheet_dynamic runs one of the file's runs through time.
+@[export: 'reflux_flowsheet_dynamic']
+pub fn reflux_flowsheet_dynamic(fs i64, name &char, out &char, out_len i32, needed &i32, buf &char, buf_len i32) i32 {
+	r := enter()
+	defer {
+		leave(r)
+	}
+	n := optional_text(name, 'name') or { return failed(err, buf, buf_len) }
+	mut st := claim(fs) or { return failed(err, buf, buf_len) }
+	defer {
+		release(mut st)
+	}
+	plans := st.loaded.dynamics
+	k := plan_index(plans.map(it.name), n, 'run through time') or { return failed(err, buf, buf_len) }
+	report := if done := dynamics.run(st.loaded, plans[k]) {
+		done.report(st.loaded, st.file)
+	} else {
+		dynamics.failure(plans[k], st.file, err)
+	}
+	return write_text(report.json(), out, out_len, needed, buf, buf_len)
+}
+
+// reflux_flowsheet_derivatives writes the derivatives of expressions by inputs at the
+// last solution.
+@[export: 'reflux_flowsheet_derivatives']
+pub fn reflux_flowsheet_derivatives(fs i64, outputs &&char, n_outputs i32, keys &&char, n_keys i32, workers i32, out &char, out_len i32, needed &i32, buf &char, buf_len i32) i32 {
+	r := enter()
+	defer {
+		leave(r)
+	}
+	of := texts_in(outputs, n_outputs, 'outputs') or { return failed(err, buf, buf_len) }
+	by := texts_in(keys, n_keys, 'keys') or { return failed(err, buf, buf_len) }
+	if of.len == 0 || by.len == 0 {
+		return fail(bad_argument, buf, buf_len, 'a derivative is of at least one output, by at least one input')
+	}
+	if workers < 1 {
+		return fail(bad_argument, buf, buf_len, 'workers is ${workers}: 1 or more')
+	}
+	mut st := claim(fs) or { return failed(err, buf, buf_len) }
+	defer {
+		release(mut st)
+	}
+	sol := st.last or {
+		return fail(bad_argument, buf, buf_len, 'flowsheet ${fs} has no solution: solve it first')
+	}
+	if st.x != st.last_x {
+		return fail(bad_argument, buf, buf_len, "flowsheet ${fs}'s inputs were set since its last solution: solve it again first")
+	}
+	report := study.slopes_at(st.loaded, sol, of, by, int(workers)) or {
+		return fail(flowsheet_error, buf, buf_len, err.msg())
+	}
+	return write_text(json2.encode(report), out, out_len, needed, buf, buf_len)
 }
 
 // reflux_fit reads a file's fits from its text and runs one.

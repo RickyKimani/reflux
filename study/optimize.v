@@ -199,9 +199,15 @@ fn (mut s Sheet) raw(x []f64) ![][]f64 {
 
 // step_of is an input's step at x within [lo, hi], and the side its
 // differences go: 1e-4 of the largest value the bounds allow, at most a
-// quarter of the range, about x unless a bound is within the step.
+// quarter of the range, about x unless a bound is within the step. A bound may
+// be infinite, and has no size then.
 fn step_of(x f64, lo f64, hi f64) (f64, Side) {
-	scale := math.max(math.abs(x), math.max(math.abs(lo), math.abs(hi)))
+	mut scale := math.abs(x)
+	for bound in [lo, hi] {
+		if math.is_finite(bound) {
+			scale = math.max(scale, math.abs(bound))
+		}
+	}
 	h := math.min(sensitivity_step * scale, 0.25 * (hi - lo))
 	side := if x - h < lo {
 		Side.above

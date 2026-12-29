@@ -1,0 +1,1165 @@
+# separator: 2,2 52x18
+unit:drum name 182,92 start
+unit:gas_valve name 288,11 end
+unit:oil_valve name 272,174 middle
+gas name 208,20 middle
+oil name 208,148 middle
+pressure PC 34,8 name 285,53 start
+  pressure reads 22,8 32,8
+  pressure moves 34,6 34,4
+level LC 34,14 name 285,101 start
+  level reads 22,14 32,14
+  level moves 34,16 34,18
+# separator: 2,2 52x18
+unit:drum name 182,92 start
+unit:gas_valve name 288,11 end
+unit:oil_valve name 272,174 middle
+gas name 208,20 middle
+oil name 208,148 middle
+c0 LC 34,8 name 285,53 start
+  c0 reads 22,8 23,8 23,10 31,10 31,8 32,8
+  c0 moves 34,6 34,4
+c1 TC 26,7 name 221,45 start
+  c1 reads 26,3 26,5
+  c1 moves 28,7 30,7 30,17 33,17 33,18
+c2 TC 34,14 name 285,101 start
+  c2 reads 34,18 34,16
+  c2 moves 32,14 22,14
+# separator: 2,1 52x19
+unit:drum name 181,60 start
+unit:gas_valve name 272,46 middle
+unit:oil_valve name 272,174 middle
+gas name 208,20 middle
+oil name 208,164 middle
+s0 FC 26,12 name 221,85 start
+  s0 reads 26,19 26,14
+  s0 moves 24,12 23,12 23,17 7,17 7,12
+s1 FC 7,3 name 43,13 end
+  s1 reads 41,3 41,1 10,1 10,3 9,3
+  s1 moves 7,5 7,10
+s2 FC 41,12 name 341,85 start
+  s2 reads 41,19 41,14
+  s2 moves 39,12 29,12 29,18 6,18 6,12
+# separator: 2,-4 52x24
+unit:drum name 182,92 start
+unit:gas_valve name 272,46 middle
+unit:oil_valve name 272,174 middle
+gas name 208,20 middle
+oil name 208,148 middle
+u0 PC 34,-2 name 285,-27 start
+  u0 reads 34,2 34,0
+  u0 moves 36,-2 37,-2 37,1 35,1 35,2
+u1 LC 34,14 name 285,101 start
+  u1 reads 34,18 34,16
+  u1 moves 36,14 37,14 37,17 35,17 35,18
+# butanol.toml: 2,5 72x56
+unit:decanter name 139,172 end
+unit:butanol column name 299,92 end
+unit:water column name 341,452 start
+unit:overheads name 453,260 start
+unit:condenser name 544,294 middle
+condensate name 288,68 middle
+organic name 264,156 middle
+aqueous name 252,372 middle
+butanol overhead name 381.6,60 middle
+vapours name 488,276 middle
+c0 LC 32,24 name 256,217 middle
+  c0 reads 28,23 29,23 29,24 30,24
+  c0 moves 34,24 38,24
+c1 TC 46,13 name 381,93 start
+  c1 reads 46,9 46,11
+  c1 moves 44,13 43,13 43,36 41,36 41,37
+c2 TC 46,38 name 381,293 start
+  c2 reads 42,38 44,38
+  c2 moves 46,36 46,35 50,35 50,36 53,36 53,35
+c3 LC 29,36 name 245,277 start
+  c3 reads 25,36 27,36
+  c3 moves 29,34 29,31 50,31 50,30 65,30 65,34 66,34
+c4 TC 46,23 name 381,173 start
+  c4 reads 67,31 67,23 48,23
+  c4 moves 44,23 43,23 43,26 44,26 44,32 35,32 35,21 29,21 29,22 28,22
+# butanol.toml: 2,4 72x57
+unit:decanter name 229,172 start
+unit:butanol column name 299,92 end
+unit:water column name 299,308 end
+unit:overheads name 453,260 start
+unit:condenser name 544,294 middle
+condensate name 288,68 middle
+organic name 264,156 middle
+aqueous name 252,372 middle
+butanol overhead name 381.6,60 middle
+vapours name 488,276 middle
+s0 FC 7,6 name 69,37 start
+  s0 reads 46,6 46,5 10,5 10,6 9,6
+  s0 moves 7,8 7,14
+s1 FC 7,43 name 43,333 end
+  s1 reads 51,43 43,43 43,36 10,36 10,43 9,43
+  s1 moves 7,41 7,16
+s2 FC 53,56 name 437,437 start
+  s2 reads 53,60 53,58
+  s2 moves 53,54 53,53 44,53 44,35 6,35 6,16
+# butanol.toml: 2,5 72x56
+unit:decanter name 229,172 start
+unit:butanol column name 299,92 end
+unit:water column name 299,308 end
+unit:overheads name 453,260 start
+unit:condenser name 560,243 end
+condensate name 288,68 middle
+organic name 264,156 middle
+aqueous name 252,372 middle
+butanol overhead name 381.6,60 middle
+water overhead name 316,288 end
+vapours name 488,276 middle
+u0 PC 55,27 name 453,205 start
+  u0 reads 55,31 55,29
+  u0 moves 53,27 52,27 52,30 53,30 53,31
+u1 LC 68,39 name 531,301 end
+  u1 reads 68,35 68,37
+  u1 moves 70,39 71,39 71,34 70,34
+# cat1.toml: 2,-2 138x28
+unit:mix name 864,27 middle
+unit:preheater name 997,44 start
+unit:reformer name 1092,92 middle
+unit:oxygen heater name 192,123 end
+unit:anode mix name 267,140 end
+unit:fuel cell name 404,180 middle
+unit:afterburner name 550,140 start
+unit:separator name 640,172 middle
+unit:splitter name 773,132 start
+syngas name 1124,76 start
+hot oxygen name 232,156 middle
+anode feed name 344,132 middle
+exhaust name 480,132 middle
+water name 680,124 middle
+c0 LC 110,0 name 893,-11 start
+  c0 reads 110,5 111,5 111,3 110,3 110,2
+  c0 moves 112,0 113,0 113,-1 121,-1 121,4
+c1 TC 116,2 name 941,5 start
+  c1 reads 101,15 101,9 113,9 113,2 114,2
+  c1 moves 118,2 133,2 133,1 135,1 135,2
+c2 TC 57,21 name 469,157 start
+  c2 reads 134,9 114,9 114,11 57,11 57,19
+  c2 moves 55,21 54,21 54,24 25,24 25,19 24,19
+c3 LC 72,21 name 576,193 middle
+  c3 reads 129,6 129,13 72,13 72,19
+  c3 moves 70,21 69,21 69,25 39,25 39,18 38,18
+c4 TC 42,21 name 349,157 start
+  c4 reads 37,19 37,21 40,21
+  c4 moves 44,21 47,21 47,20 48,20
+c5 TC 87,22 name 709,165 start
+  c5 reads 87,12 87,20
+  c5 moves 85,22 75,22 75,18 69,18 69,20 68,20
+# cat1.toml: 2,-1 138x28
+unit:mix name 864,78 middle
+unit:preheater name 976,78 middle
+unit:reformer name 1092,92 middle
+unit:oxygen heater name 192,123 end
+unit:anode mix name 288,164 middle
+unit:fuel cell name 404,180 middle
+unit:afterburner name 524,180 middle
+unit:separator name 640,174 middle
+unit:splitter name 768,107 end
+steam name 804,116 middle
+hot feed name 1032,44 middle
+syngas name 520.8,92 middle
+hot oxygen name 232,140 middle
+anode feed name 344,132 middle
+exhaust name 464,132 middle
+flue name 584,132 middle
+water name 696,140 middle
+s0 FC 23,9 name 197,61 start
+  s0 reads 87,16 87,9 25,9
+  s0 moves 23,7 23,6 11,6 11,7 9,7 9,6
+s1 FC 36,25 name 301,189 start
+  s1 reads 113,25 113,24 39,24 39,25 38,25
+  s1 moves 36,23 36,21 9,21 9,19
+s2 FC 37,1 name 309,-3 start
+  s2 reads 115,17 115,1 39,1
+  s2 moves 35,1 9,1 9,4
+# cat1.toml: 2,2 138x24
+unit:mix name 864,78 middle
+unit:preheater name 976,78 middle
+unit:reformer name 1092,92 middle
+unit:oxygen heater name 176,174 middle
+unit:anode mix name 288,166 middle
+unit:fuel cell name 404,180 middle
+unit:afterburner name 524,180 middle
+unit:separator name 656,107 end
+unit:splitter name 768,107 end
+steam name 804,116 middle
+reformer feed name 920,44 middle
+hot feed name 1032,44 middle
+syngas name 692,92 middle
+hot oxygen name 232,140 middle
+anode feed name 344,132 middle
+exhaust name 464,132 middle
+flue name 584,132 middle
+water name 696,124 middle
+u0 PC 80,24 name 627,181 end
+  u0 reads 80,20 80,22
+  u0 moves 82,24 83,24 83,19 82,19
+u1 LC 100,21 name 813,157 start
+  u1 reads 95,18 95,19 97,19 97,18 100,18 100,19
+  u1 moves 98,21 97,21 97,16 96,16
+# compression_dwsim.toml: 2,-4 64x14
+unit:c1 name 160,62 middle
+unit:cooler name 272,60 middle
+unit:c2 name 384,62 middle
+hot name 216,28 middle
+cooled name 328,28 middle
+c0 LC 22,-2 name 189,-27 start
+  c0 reads 22,3 23,3 23,1 22,1 22,0
+  c0 moves 24,-2 25,-2 25,-3 33,-3 33,2
+c1 TC 27,8 name 229,53 start
+  c1 reads 27,4 27,6
+  c1 moves 29,8 45,8 45,5 46,5
+c2 TC 28,0 name 237,-11 start
+  c2 reads 47,2 47,0 30,0
+  c2 moves 26,0 25,0 25,1 21,1 21,2
+# compression_dwsim.toml: 2,-4 64x10
+unit:c1 name 160,62 middle
+unit:cooler name 272,62 middle
+unit:c2 name 384,62 middle
+hot name 216,44 middle
+cooled name 328,44 middle
+s0 FC 27,0 name 203,-11 end
+  s0 reads 27,4 27,2
+  s0 moves 25,0 15,0 15,-3 7,-3 7,3
+s1 FC 41,0 name 341,-11 start
+  s1 reads 41,4 41,2
+  s1 moves 39,0 30,0 30,-4 6,-4 6,3
+s2 FC 12,0 name 83,-11 end
+  s2 reads 55,4 55,-3 16,-3 16,0 14,0
+  s2 moves 10,0 5,0 5,3
+# compression_dwsim.toml: 2,-4 64x10
+unit:c1 name 160,62 middle
+unit:cooler name 272,62 middle
+unit:c2 name 384,62 middle
+hot name 216,28 middle
+cooled name 328,28 middle
+u0 PC 34,-2 name 285,-27 start
+  u0 reads 34,2 34,0
+  u0 moves 36,-2 37,-2 37,1 35,1 35,2
+u1 LC 48,-2 name 397,-27 start
+  u1 reads 48,2 48,0
+  u1 moves 50,-2 51,-2 51,1 49,1 49,2
+# cpa_decanter.toml: 2,2 44x18
+unit:decanter name 229,100 start
+c0 LC 19,5 name 165,29 start
+  c0 reads 19,9 19,7
+  c0 moves 21,5 22,5 22,8 21,8 21,9
+# cpa_decanter.toml: 2,1 44x19
+unit:decanter name 139,100 end
+s0 FC 7,3 name 69,13 start
+  s0 reads 32,3 32,2 10,2 10,3 9,3
+  s0 moves 7,5 7,10
+s1 FC 33,7 name 277,45 start
+  s1 reads 33,11 33,9
+  s1 moves 31,7 6,7 6,10
+s2 FC 32,15 name 269,109 start
+  s2 reads 32,19 32,17
+  s2 moves 32,13 32,12 29,12 29,16 7,16 7,12
+# cpa_decanter.toml: 2,2 44x18
+unit:decanter name 229,100 start
+u0 PC 19,5 name 165,29 start
+  u0 reads 19,9 19,7
+  u0 moves 21,5 22,5 22,8 21,8 21,9
+# decanter.toml: 2,2 58x18
+unit:heater name 160,118 middle
+unit:decanter name 341,100 start
+hot name 200,84 middle
+c0 LC 26,15 name 221,109 start
+  c0 reads 22,12 26,12 26,13
+  c0 moves 28,15 31,15 31,14 32,14
+c1 TC 27,7 name 229,45 start
+  c1 reads 27,11 27,9
+  c1 moves 25,7 21,7 21,9
+# decanter.toml: 2,1 58x19
+unit:heater name 160,118 middle
+unit:decanter name 251,100 end
+hot name 216,84 middle
+s0 FC 7,3 name 69,13 start
+  s0 reads 46,3 46,2 10,2 10,3 9,3
+  s0 moves 7,5 7,10
+s1 FC 47,7 name 389,45 start
+  s1 reads 47,11 47,9
+  s1 moves 45,7 6,7 6,10
+s2 FC 46,15 name 381,109 start
+  s2 reads 46,19 46,17
+  s2 moves 46,13 46,12 43,12 43,16 7,16 7,12
+# decanter.toml: 2,2 58x18
+unit:heater name 160,118 middle
+unit:decanter name 341,100 start
+hot name 216,84 middle
+u0 PC 20,5 name 173,29 start
+  u0 reads 20,9 20,7
+  u0 moves 22,5 23,5 23,8 21,8 21,9
+u1 LC 33,5 name 277,29 start
+  u1 reads 33,9 33,7
+  u1 moves 35,5 36,5 36,8 35,8 35,9
+# depropanizer.toml: 2,2 43x41
+unit:column name 182,236 start
+unit:shortcut name 190,76 start
+c0 LC 15,15 name 120,145 middle
+  c0 reads 18,20 17,20 17,18 18,18 18,15 17,15
+  c0 moves 15,13 15,12 18,12 18,13 19,13
+c1 TC 14,21 name 99,157 end
+  c1 reads 14,9 14,12 12,12 12,18 14,18 14,19
+  c1 moves 16,21 18,21
+# depropanizer.toml: 2,1 43x42
+unit:column name 160,147 middle
+unit:shortcut name 190,76 start
+s0 FC 26,30 name 221,229 start
+  s0 reads 26,42 26,32
+  s0 moves 24,30 23,30 23,40 7,40 7,30
+s1 FC 8,4 name 51,21 end
+  s1 reads 28,4 28,1 11,1 11,4 10,4
+  s1 moves 8,6 8,8
+s2 FC 7,14 name 69,101 start
+  s2 reads 28,14 28,13 24,13 24,17 10,17 10,14 9,14
+  s2 moves 7,16 7,28
+# depropanizer.toml: 2,-4 43x47
+unit:column name 182,236 start
+unit:shortcut name 190,76 start
+u0 PC 14,19 name 125,141 start
+  u0 reads 19,19 19,18 17,18 17,19 16,19
+  u0 moves 14,21 14,22 17,22 17,21 18,21
+u1 LC 21,-2 name 181,-27 start
+  u1 reads 21,2 21,0
+  u1 moves 23,-2 24,-2 24,1 22,1 22,2
+# every_unit.toml: 5,-2 93x44
+unit:join name 520,35 middle
+unit:squeeze name 632,84 middle
+unit:warm name 744,86 middle
+unit:turbine name 72,158 middle
+unit:part name 163,116 end
+unit:ease name 296,142 middle
+unit:share name 408,150 middle
+unit:settle name 318,260 start
+unit:lift name 408,350 middle
+back name 460,124 middle
+joined name 592,52 middle
+warmed name 264,92 middle
+turned name 112,124 middle
+rich name 240,116 middle
+eased name 368,116 middle
+lean name 236,132 middle
+bottom name 344,316 middle
+c0 LC 67,1 name 549,-3 start
+  c0 reads 67,6 68,6 68,4 67,4 67,3
+  c0 moves 69,1 70,1 70,0 78,0 78,5
+c1 TC 58,2 name 477,5 start
+  c1 reads 58,14 58,4
+  c1 moves 60,2 64,2 64,-2 92,-2 92,5
+c2 TC 43,19 name 357,141 start
+  c2 reads 91,8 82,8 82,11 43,11 43,17
+  c2 moves 41,19 32,19 32,24 12,24 12,17 11,17
+c3 LC 73,3 name 597,13 start
+  c3 reads 86,7 86,3 75,3
+  c3 moves 71,3 70,3 70,10 24,10 24,13
+c4 TC 29,21 name 215,172 end
+  c4 reads 25,18 29,18 29,19
+  c4 moves 31,21 36,21 36,16
+c5 TC 16,20 name 141,149 start
+  c5 reads 16,16 16,18
+  c5 moves 18,20 26,20 26,13 48,13 48,16 49,16
+# every_unit.toml: 5,5 93x37
+unit:join name 520,86 middle
+unit:squeeze name 632,86 middle
+unit:warm name 744,86 middle
+unit:turbine name 72,158 middle
+unit:part name 184,166 middle
+unit:ease name 296,142 middle
+unit:share name 429,124 start
+unit:settle name 318,260 start
+unit:lift name 408,350 middle
+back name 460,108 middle
+joined name 576,52 middle
+squeezed name 688,52 middle
+warmed name 408,92 middle
+rich name 240,116 middle
+eased name 352,116 middle
+lean name 236,132 middle
+bottom name 344,316 middle
+s0 FC 43,19 name 361,156 start
+  s0 reads 72,16 72,18 46,18 46,16 43,16 43,17
+  s0 moves 41,19 40,19 40,8 10,8 10,7
+s1 FC 12,24 name 109,181 start
+  s1 reads 64,24 64,23 15,23 15,24 14,24
+  s1 moves 10,24 9,24 9,31 10,31 10,32
+s2 FC 16,40 name 141,309 start
+  s2 reads 72,40 72,37 40,37 40,39 19,39 19,40 18,40
+  s2 moves 16,38 16,9 9,9 9,7
+# every_unit.toml: 5,5 93x37
+unit:join name 520,86 middle
+unit:squeeze name 632,86 middle
+unit:warm name 744,86 middle
+unit:turbine name 72,158 middle
+unit:part name 184,166 middle
+unit:ease name 296,142 middle
+unit:share name 408,150 middle
+unit:settle name 318,260 start
+unit:lift name 408,350 middle
+back name 460,108 middle
+joined name 576,52 middle
+squeezed name 688,52 middle
+warmed name 408,92 middle
+turned name 128,124 middle
+rich name 240,116 middle
+eased name 352,116 middle
+lean name 236,132 middle
+bottom name 344,316 middle
+u0 PC 30,27 name 253,205 start
+  u0 reads 36,27 36,26 33,26 33,27 32,27
+  u0 moves 30,29 30,30 33,30 33,29 35,29
+u1 LC 51,34 name 421,261 start
+  u1 reads 51,38 51,36
+  u1 moves 53,34 54,34 54,37 52,37 52,38
+# interlocking.toml: 5,-4 78x35
+unit:mixer name 296,166 middle
+unit:cooler name 408,166 middle
+unit:drum name 542,140 start
+unit:split name 72,174 middle
+unit:pump name 184,94 middle
+unit:pump2 name 184,174 middle
+recycle name 232,60 middle
+recycle2 name 224,140 middle
+mixed name 352,148 middle
+cold name 464,132 middle
+liquid name 284,180 middle
+back name 124,132 middle
+c0 LC 39,11 name 325,77 start
+  c0 reads 39,16 40,16 40,14 39,14 39,13
+  c0 moves 41,11 42,11 42,10 50,10 50,15
+c1 TC 45,13 name 373,93 start
+  c1 reads 33,13 36,13 36,14 42,14 42,13 43,13
+  c1 moves 47,13 63,13
+c2 TC 13,12 name 91,85 end
+  c2 reads 64,12 64,5 16,5 16,12 15,12
+  c2 moves 11,12 10,12 10,16
+c3 LC 29,12 name 245,85 start
+  c3 reads 44,17 44,16 41,16 41,20 32,20 32,12 31,12
+  c3 moves 29,10 29,9 25,9
+c4 TC 23,-1 name 171,-19 end
+  c4 reads 23,6 23,1
+  c4 moves 23,-3 23,-4 26,-4 26,15 23,15 23,16
+c5 TC 36,29 name 275,221 end
+  c5 reads 36,23 36,27
+  c5 moves 38,29 39,29 39,21 38,21 38,19
+# interlocking.toml: 5,2 78x24
+unit:mixer name 296,166 middle
+unit:cooler name 408,115 middle
+unit:drum name 542,140 start
+unit:split name 72,174 middle
+unit:pump name 184,94 middle
+unit:pump2 name 184,174 middle
+recycle name 232,60 middle
+recycle2 name 240,156 middle
+mixed name 352,132 middle
+cold name 464,132 middle
+liquid name 284,180 middle
+back name 109.6,132 middle
+s0 FC 16,7 name 111,60 end
+  s0 reads 16,18 16,9
+  s0 moves 16,5 16,4 12,4 12,5 10,5 10,4
+s1 FC 38,9 name 317,61 start
+  s1 reads 71,9 71,8 41,8 41,9 40,9
+  s1 moves 38,7 38,2 13,2 13,6 9,6 9,4
+s2 FC 49,4 name 405,21 start
+  s2 reads 49,25 49,20 48,20 48,7 49,7 49,6
+  s2 moves 47,4 19,4 19,10 8,10 8,4
+# interlocking.toml: 5,-3 78x29
+unit:mixer name 296,166 middle
+unit:cooler name 408,166 middle
+unit:drum name 542,140 start
+unit:split name 72,174 middle
+unit:pump name 184,94 middle
+unit:pump2 name 184,174 middle
+recycle name 232,60 middle
+mixed name 352,132 middle
+cold name 464,132 middle
+liquid name 284,180 middle
+back name 124,132 middle
+u0 PC 23,-1 name 197,-19 start
+  u0 reads 23,6 23,1
+  u0 moves 25,-1 26,-1 26,5 24,5 24,6
+u1 LC 29,14 name 245,101 start
+  u1 reads 25,17 26,17 26,14 27,14
+  u1 moves 29,16 29,19 25,19
+# lkp_gas.toml: 2,2 81x26
+unit:chiller name 160,118 middle
+unit:drum name 293,124 start
+unit:letdown name 384,184 middle
+unit:stabiliser name 518,156 start
+cold name 216,100 middle
+condensate name 320,148 middle
+flashed name 440,164 middle
+c0 LC 26,6 name 221,37 start
+  c0 reads 22,10 23,10 23,6 24,6
+  c0 moves 28,6 31,6 31,5 33,5 33,6
+c1 TC 40,11 name 333,77 start
+  c1 reads 27,11 27,9 30,9 30,4 37,4 37,11 38,11
+  c1 moves 42,11 46,11 46,17 47,17 47,18
+c2 TC 49,14 name 392,95 middle
+  c2 reads 49,18 49,16
+  c2 moves 51,14 52,14 52,9 61,9 61,14
+c3 LC 55,12 name 453,85 start
+  c3 reads 55,19 55,14
+  c3 moves 53,12 52,12 52,21 23,21 23,12 22,12
+# lkp_gas.toml: 2,1 81x28
+unit:chiller name 160,118 middle
+unit:drum name 251,60 end
+unit:letdown name 384,174 middle
+unit:stabiliser name 518,156 start
+cold name 216,84 middle
+condensate name 320,148 middle
+flashed name 440,148 middle
+s0 FC 7,3 name 69,13 start
+  s0 reads 54,3 54,2 10,2 10,3 9,3
+  s0 moves 7,5 7,10
+s1 FC 40,10 name 333,69 start
+  s1 reads 68,11 68,10 42,10
+  s1 moves 38,10 37,10 37,5 10,5 10,9 6,9 6,10
+s2 FC 13,27 name 117,205 start
+  s2 reads 68,27 68,26 16,26 16,27 15,27
+  s2 moves 13,25 13,13 7,13 7,12
+# lkp_gas.toml: 2,2 81x26
+unit:chiller name 160,118 middle
+unit:drum name 294,92 start
+unit:letdown name 384,174 middle
+unit:stabiliser name 517,124 start
+cold name 216,84 middle
+condensate name 320,148 middle
+flashed name 440,148 middle
+u0 PC 48,14 name 397,101 start
+  u0 reads 48,18 48,16
+  u0 moves 50,14 51,14 51,17 49,17 49,18
+u1 LC 68,19 name 557,141 start
+  u1 reads 64,19 66,19
+  u1 moves 68,17 68,16 65,16 65,17 64,17
+# methanol.toml: 2,-4 40x14
+unit:reactor name 172,92 middle
+c0 LC 21,-2 name 181,-27 start
+  c0 reads 21,2 21,0
+  c0 moves 23,-2 24,-2 24,1 23,1 23,2
+# methanol.toml: 2,-1 40x11
+unit:reactor name 172,92 middle
+s0 FC 14,2 name 125,5 start
+  s0 reads 14,6 14,4
+  s0 moves 12,2 8,2 8,5
+s1 FC 29,2 name 245,5 start
+  s1 reads 29,6 29,4
+  s1 moves 27,2 25,2 25,-1 7,-1 7,5
+# methanol.toml: 2,-4 40x14
+unit:reactor name 172,92 middle
+u0 PC 21,-2 name 181,-27 start
+  u0 reads 21,2 21,0
+  u0 moves 23,-2 24,-2 24,1 23,1 23,2
+# methanol_column.toml: 2,0 83x37
+unit:reactor name 172,92 middle
+unit:separator name 309,52 start
+unit:mix name 416,163 end
+unit:column name 534,188 start
+product name 232,44 middle
+crude name 340,36 middle
+column feed name 456,180 middle
+c0 LC 28,2 name 237,5 start
+  c0 reads 24,3 25,3 25,2 26,2
+  c0 moves 30,2 35,2 35,3
+c1 TC 29,10 name 245,69 start
+  c1 reads 29,6 29,8
+  c1 moves 31,10 49,10 49,21
+c2 TC 50,29 name 413,221 start
+  c2 reads 50,25 50,27
+  c2 moves 52,29 62,29
+c3 LC 29,16 name 245,117 start
+  c3 reads 29,24 29,18
+  c3 moves 29,14 29,13 25,13 25,9 24,9
+# methanol_column.toml: 2,1 83x37
+unit:reactor name 172,92 middle
+unit:separator name 288,86 middle
+unit:mix name 400,214 middle
+unit:column name 534,188 start
+product name 232,44 middle
+crude name 340,36 middle
+column feed name 456,180 middle
+s0 FC 51,3 name 421,13 start
+  s0 reads 57,7 57,3 53,3
+  s0 moves 49,3 39,3 39,1 8,1 8,5
+s1 FC 15,15 name 107,109 end
+  s1 reads 71,15 71,12 18,12 18,15 17,15
+  s1 moves 13,15 8,15 8,23
+s2 FC 14,36 name 125,277 start
+  s2 reads 70,36 70,35 17,35 17,36 16,36
+  s2 moves 14,34 14,18 9,18 9,8 8,8 8,7
+# methanol_column.toml: 2,2 83x35
+unit:reactor name 172,92 middle
+unit:separator name 288,86 middle
+unit:mix name 400,163 middle
+unit:column name 512,99 middle
+product name 232,44 middle
+crude name 340,36 middle
+column feed name 456,180 middle
+u0 PC 50,29 name 387,221 end
+  u0 reads 50,25 50,27
+  u0 moves 52,29 53,29 53,24 52,24
+u1 LC 70,23 name 573,173 start
+  u1 reads 66,23 68,23
+  u1 moves 70,21 70,20 67,20 67,21 66,21
+# methanol_study.toml: 2,-4 40x14
+unit:reactor name 172,92 middle
+c0 LC 21,-2 name 181,-27 start
+  c0 reads 21,2 21,0
+  c0 moves 23,-2 24,-2 24,1 23,1 23,2
+# methanol_study.toml: 2,-1 40x11
+unit:reactor name 172,92 middle
+s0 FC 14,2 name 125,5 start
+  s0 reads 14,6 14,4
+  s0 moves 12,2 8,2 8,5
+s1 FC 29,2 name 245,5 start
+  s1 reads 29,6 29,4
+  s1 moves 27,2 25,2 25,-1 7,-1 7,5
+# methanol_study.toml: 2,-4 40x14
+unit:reactor name 172,92 middle
+u0 PC 21,-2 name 181,-27 start
+  u0 reads 21,2 21,0
+  u0 moves 23,-2 24,-2 24,1 23,1 23,2
+# mhv2_nrtl.toml: 2,2 68x19
+unit:heater name 160,126 middle
+unit:drum name 293,132 start
+unit:compressor name 400,11 end
+hot name 216,108 middle
+c0 LC 26,7 name 221,45 start
+  c0 reads 22,11 23,11 23,7 24,7
+  c0 moves 28,7 31,7 31,6 33,6 33,7
+c1 TC 40,12 name 337,100 start
+  c1 reads 27,12 27,10 30,10 30,5 37,5 37,12 38,12
+  c1 moves 40,10 40,5 46,5
+c2 TC 46,10 name 381,69 start
+  c2 reads 47,6 47,7 46,7 46,8
+  c2 moves 44,10 43,10 43,3 21,3 21,10
+# mhv2_nrtl.toml: 2,0 68x21
+unit:heater name 160,126 middle
+unit:drum name 294,100 start
+unit:compressor name 384,62 middle
+hot name 216,92 middle
+vapour name 320,44 middle
+s0 FC 7,4 name 43,21 end
+  s0 reads 40,4 40,1 10,1 10,4 9,4
+  s0 moves 7,6 7,11
+s1 FC 47,13 name 389,93 start
+  s1 reads 47,20 47,15
+  s1 moves 45,13 37,13 37,18 7,18 7,13
+s2 FC 13,4 name 104,57 middle
+  s2 reads 55,4 55,0 16,0 16,4 15,4
+  s2 moves 11,4 10,4 10,10 6,10 6,11
+# mhv2_nrtl.toml: 2,-4 68x25
+unit:heater name 160,126 middle
+unit:drum name 294,100 start
+unit:compressor name 384,62 middle
+hot name 216,92 middle
+vapour name 320,28 middle
+u0 PC 28,7 name 237,45 start
+  u0 reads 33,7 33,6 31,6 31,7 30,7
+  u0 moves 28,9 28,10 31,10 31,9 32,9
+u1 LC 48,-2 name 397,-27 start
+  u1 reads 48,2 48,0
+  u1 moves 50,-2 51,-2 51,1 49,1 49,2
+# no_recycle.toml: 2,2 97x27
+unit:choke name 181,172 start
+unit:chill name 272,182 middle
+unit:separator name 405,124 start
+unit:boost name 496,67 middle
+unit:knockout name 630,92 start
+unit:stabilise name 496,246 middle
+choked name 232,164 middle
+chilled name 328,148 middle
+gas name 432,100 middle
+compressed name 552,84 middle
+condensate name 432,228 middle
+c0 LC 20,14 name 173,101 start
+  c0 reads 20,18 20,16
+  c0 moves 22,14 24,14 24,12 33,12 33,17
+c1 TC 27,15 name 229,109 start
+  c1 reads 27,19 27,17
+  c1 moves 29,15 46,15
+c2 TC 62,17 name 509,125 start
+  c2 reads 50,17 60,17
+  c2 moves 62,15 62,13
+c3 LC 54,7 name 445,45 start
+  c3 reads 54,11 54,9
+  c3 moves 56,7 74,7
+c4 TC 75,23 name 613,173 start
+  c4 reads 75,16 75,21
+  c4 moves 73,23 63,23 63,25
+c5 TC 54,20 name 445,149 start
+  c5 reads 54,27 54,22
+  c5 moves 52,20 51,20 51,25 21,25 21,20
+# no_recycle.toml: 2,1 97x28
+unit:choke name 160,174 middle
+unit:chill name 272,182 middle
+unit:separator name 363,124 end
+unit:boost name 496,118 middle
+unit:knockout name 630,92 start
+unit:stabilise name 496,246 middle
+choked name 216,148 middle
+chilled name 328,148 middle
+gas name 432,84 middle
+compressed name 552,84 middle
+condensate name 432,228 middle
+s0 FC 20,3 name 173,13 start
+  s0 reads 82,3 82,2 23,2 23,3 22,3
+  s0 moves 18,3 7,3 7,18
+s1 FC 54,18 name 445,133 start
+  s1 reads 82,19 82,18 56,18
+  s1 moves 52,18 51,18 51,13 6,13 6,18
+s2 FC 17,27 name 149,205 start
+  s2 reads 76,27 76,24 51,24 51,26 20,26 20,27 19,27
+  s2 moves 17,25 17,21 7,21 7,20
+# no_recycle.toml: 2,2 97x27
+unit:choke name 160,174 middle
+unit:chill name 272,182 middle
+unit:separator name 406,156 start
+unit:boost name 496,118 middle
+unit:knockout name 630,92 start
+unit:stabilise name 496,246 middle
+choked name 216,148 middle
+chilled name 328,148 middle
+gas name 432,84 middle
+compressed name 552,84 middle
+condensate name 432,212 middle
+u0 PC 70,6 name 573,37 start
+  u0 reads 75,6 75,5 73,5 73,6 72,6
+  u0 moves 70,8 70,9 73,9 73,8 74,8
+u1 LC 62,21 name 509,157 start
+  u1 reads 62,25 62,23
+  u1 moves 64,21 65,21 65,24 63,24 63,25
+# psrk_absorber.toml: 2,2 58x18
+unit:mixer name 176,67 middle
+unit:drum name 310,92 start
+mixed name 232,84 middle
+c0 LC 28,6 name 237,37 start
+  c0 reads 24,10 25,10 25,6 26,6
+  c0 moves 30,6 33,6 33,5 35,5 35,6
+c1 TC 15,14 name 133,101 start
+  c1 reads 15,18 15,16
+  c1 moves 17,14 21,14 21,13
+# psrk_absorber.toml: 2,1 58x19
+unit:mixer name 176,118 middle
+unit:drum name 309,60 start
+mixed name 232,100 middle
+s0 FC 29,7 name 245,45 start
+  s0 reads 29,11 29,9
+  s0 moves 27,7 9,7 9,9
+s1 FC 9,3 name 85,13 start
+  s1 reads 42,3 42,2 12,2 12,3 11,3
+  s1 moves 9,5 9,6 11,6 11,16 9,16 9,17
+s2 FC 42,11 name 349,77 start
+  s2 reads 42,19 42,13
+  s2 moves 40,11 39,11 39,17 12,17 12,12 9,12 9,11
+# psrk_absorber.toml: 2,2 58x18
+unit:mixer name 176,118 middle
+unit:drum name 309,60 start
+mixed name 232,84 middle
+u0 PC 22,5 name 189,29 start
+  u0 reads 22,9 22,7
+  u0 moves 24,5 25,5 25,8 23,8 23,9
+u1 LC 42,11 name 349,77 start
+  u1 reads 38,11 40,11
+  u1 moves 42,9 42,8 39,8 39,9 38,9
+# rankine.toml: 2,-4 83x14
+unit:pump name 192,62 middle
+unit:boiler name 325,28 start
+unit:turbine name 437,28 start
+unit:condenser name 528,62 middle
+feedwater name 248,28 middle
+steam name 360,44 middle
+c0 LC 26,-2 name 221,-27 start
+  c0 reads 26,3 27,3 27,1 26,1 26,0
+  c0 moves 28,-2 37,-2 37,2
+c1 TC 31,8 name 235,53 end
+  c1 reads 31,4 31,6
+  c1 moves 33,8 49,8 49,5 50,5
+c2 TC 58,0 name 477,-11 start
+  c2 reads 53,2 53,0 56,0
+  c2 moves 60,0 65,0 65,2
+c3 LC 59,8 name 485,53 start
+  c3 reads 59,4 59,6
+  c3 moves 57,8 50,8 50,7 34,7 34,5 26,5
+# rankine.toml: 2,-5 83x11
+unit:pump name 192,62 middle
+unit:boiler name 304,62 middle
+unit:turbine name 416,62 middle
+unit:condenser name 528,62 middle
+feedwater name 248,28 middle
+steam name 360,44 middle
+exhaust name 472,44 middle
+s0 FC 45,0 name 373,-11 start
+  s0 reads 45,4 45,2
+  s0 moves 43,0 33,0 33,-3 11,-3 11,3
+s1 FC 16,0 name 115,-11 end
+  s1 reads 59,4 59,-4 19,-4 19,0 18,0
+  s1 moves 14,0 10,0 10,3
+s2 FC 30,0 name 227,-11 end
+  s2 reads 73,4 73,-3 34,-3 34,0 32,0
+  s2 moves 28,0 20,0 20,-5 9,-5 9,3
+# rankine.toml: 2,-4 83x10
+unit:pump name 192,62 middle
+unit:boiler name 304,62 middle
+unit:turbine name 416,62 middle
+unit:condenser name 528,62 middle
+feedwater name 248,28 middle
+steam name 360,28 middle
+exhaust name 472,28 middle
+u0 PC 52,-2 name 429,-27 start
+  u0 reads 52,2 52,0
+  u0 moves 54,-2 55,-2 55,1 53,1 53,2
+u1 LC 66,-2 name 541,-27 start
+  u1 reads 66,2 66,0
+  u1 moves 68,-2 69,-2 69,1 67,1 67,2
+# rankine_if97.toml: 2,-4 83x14
+unit:pump name 192,62 middle
+unit:boiler name 325,28 start
+unit:turbine name 437,28 start
+unit:condenser name 528,62 middle
+feedwater name 248,28 middle
+steam name 360,44 middle
+c0 LC 26,-2 name 221,-27 start
+  c0 reads 26,3 27,3 27,1 26,1 26,0
+  c0 moves 28,-2 37,-2 37,2
+c1 TC 31,8 name 235,53 end
+  c1 reads 31,4 31,6
+  c1 moves 33,8 49,8 49,5 50,5
+c2 TC 58,0 name 477,-11 start
+  c2 reads 53,2 53,0 56,0
+  c2 moves 60,0 65,0 65,2
+c3 LC 59,8 name 485,53 start
+  c3 reads 59,4 59,6
+  c3 moves 57,8 50,8 50,7 34,7 34,5 26,5
+# rankine_if97.toml: 2,-5 83x11
+unit:pump name 192,62 middle
+unit:boiler name 304,62 middle
+unit:turbine name 416,62 middle
+unit:condenser name 528,62 middle
+feedwater name 248,28 middle
+steam name 360,44 middle
+exhaust name 472,44 middle
+s0 FC 45,0 name 373,-11 start
+  s0 reads 45,4 45,2
+  s0 moves 43,0 33,0 33,-3 11,-3 11,3
+s1 FC 16,0 name 115,-11 end
+  s1 reads 59,4 59,-4 19,-4 19,0 18,0
+  s1 moves 14,0 10,0 10,3
+s2 FC 30,0 name 227,-11 end
+  s2 reads 73,4 73,-3 34,-3 34,0 32,0
+  s2 moves 28,0 20,0 20,-5 9,-5 9,3
+# rankine_if97.toml: 2,-4 83x10
+unit:pump name 192,62 middle
+unit:boiler name 304,62 middle
+unit:turbine name 416,62 middle
+unit:condenser name 528,62 middle
+feedwater name 248,28 middle
+steam name 360,28 middle
+exhaust name 472,28 middle
+u0 PC 52,-2 name 429,-27 start
+  u0 reads 52,2 52,0
+  u0 moves 54,-2 55,-2 55,1 53,1 53,2
+u1 LC 66,-2 name 541,-27 start
+  u1 reads 66,2 66,0
+  u1 moves 68,-2 69,-2 69,1 67,1 67,2
+# reference.toml: 2,-3 109x32
+unit:mixer name 160,118 middle
+unit:cooler name 272,118 middle
+unit:drum name 363,60 end
+unit:split name 496,182 middle
+unit:pump name 608,67 middle
+unit:valve name 608,182 middle
+unit:second name 742,164 start
+recycle name 284.79999999999995,36 middle
+mixed name 216,84 middle
+cold name 328,100 middle
+liquid name 432,148 middle
+back name 548,156 middle
+on name 552,172 middle
+let down name 664,156 middle
+c0 LC 26,15 name 221,109 start
+  c0 reads 22,12 26,12 26,13
+  c0 moves 28,15 31,15 31,12 32,12
+c1 TC 47,-1 name 389,-19 start
+  c1 reads 48,5 48,4 47,4 47,1
+  c1 moves 49,-1 50,-1 50,4 49,4 49,6
+c2 TC 62,13 name 509,93 start
+  c2 reads 50,13 51,13 51,14 59,14 59,13 60,13
+  c2 moves 62,15 62,17
+c3 LC 54,11 name 445,77 start
+  c3 reads 41,11 41,2 51,2 51,11 52,11
+  c3 moves 56,11 59,11 59,10 74,10
+c4 TC 76,25 name 625,204 start
+  c4 reads 76,13 76,18 79,18 79,22 76,22 76,23
+  c4 moves 76,27 76,28 73,28 73,22 76,22 76,21
+c5 TC 82,15 name 669,109 start
+  c5 reads 69,18 69,15 80,15
+  c5 moves 84,15 87,15 87,14 89,14 89,15
+# reference.toml: 2,2 109x28
+unit:mixer name 160,118 middle
+unit:cooler name 272,118 middle
+unit:drum name 363,60 end
+unit:split name 496,182 middle
+unit:pump name 608,118 middle
+unit:valve name 608,182 middle
+unit:second name 742,164 start
+recycle name 284.79999999999995,52 middle
+mixed name 216,84 middle
+cold name 328,84 middle
+liquid name 432,148 middle
+back name 548,140 middle
+on name 552,156 middle
+let down name 664,156 middle
+s0 FC 54,9 name 445,61 start
+  s0 reads 75,3 75,6 54,6 54,7
+  s0 moves 52,9 51,9 51,4 7,4 7,9
+s1 FC 60,12 name 467,85 end
+  s1 reads 96,12 96,8 63,8 63,12 62,12
+  s1 moves 58,12 51,12 51,17 7,17 7,11
+s2 FC 27,28 name 229,213 start
+  s2 reads 96,28 96,27 30,27 30,28 29,28
+  s2 moves 27,26 27,18 6,18 6,11
+# reference.toml: 2,2 109x27
+unit:mixer name 160,118 middle
+unit:cooler name 272,118 middle
+unit:drum name 406,92 start
+unit:split name 496,182 middle
+unit:pump name 608,118 middle
+unit:valve name 608,147 middle
+unit:second name 741,132 start
+recycle name 284.79999999999995,36 middle
+mixed name 216,84 middle
+cold name 328,84 middle
+liquid name 432,148 middle
+back name 548,140 middle
+on name 552,156 middle
+let down name 664,156 middle
+u0 PC 76,25 name 595,189 end
+  u0 reads 76,21 76,23
+  u0 moves 78,25 79,25 79,22 77,22 77,21
+u1 LC 96,20 name 781,149 start
+  u1 reads 92,20 94,20
+  u1 moves 96,18 96,17 93,17 93,18 92,18
+# reference_dwsim.toml: 2,-3 109x32
+unit:mixer name 160,118 middle
+unit:cooler name 272,118 middle
+unit:drum name 363,60 end
+unit:split name 496,182 middle
+unit:pump name 608,67 middle
+unit:valve name 608,182 middle
+unit:second name 742,164 start
+recycle name 284.79999999999995,36 middle
+mixed name 216,84 middle
+cold name 328,100 middle
+liquid name 432,148 middle
+back name 548,156 middle
+on name 552,172 middle
+let down name 664,156 middle
+c0 LC 26,15 name 221,109 start
+  c0 reads 22,12 26,12 26,13
+  c0 moves 28,15 31,15 31,12 32,12
+c1 TC 47,-1 name 389,-19 start
+  c1 reads 48,5 48,4 47,4 47,1
+  c1 moves 49,-1 50,-1 50,4 49,4 49,6
+c2 TC 62,13 name 509,93 start
+  c2 reads 50,13 51,13 51,14 59,14 59,13 60,13
+  c2 moves 62,15 62,17
+c3 LC 54,11 name 445,77 start
+  c3 reads 41,11 41,2 51,2 51,11 52,11
+  c3 moves 56,11 59,11 59,10 74,10
+c4 TC 76,25 name 625,204 start
+  c4 reads 76,13 76,18 79,18 79,22 76,22 76,23
+  c4 moves 76,27 76,28 73,28 73,22 76,22 76,21
+c5 TC 82,15 name 669,109 start
+  c5 reads 69,18 69,15 80,15
+  c5 moves 84,15 87,15 87,14 89,14 89,15
+# reference_dwsim.toml: 2,2 109x28
+unit:mixer name 160,118 middle
+unit:cooler name 272,118 middle
+unit:drum name 363,60 end
+unit:split name 496,182 middle
+unit:pump name 608,118 middle
+unit:valve name 608,182 middle
+unit:second name 742,164 start
+recycle name 284.79999999999995,52 middle
+mixed name 216,84 middle
+cold name 328,84 middle
+liquid name 432,148 middle
+back name 548,140 middle
+on name 552,156 middle
+let down name 664,156 middle
+s0 FC 54,9 name 445,61 start
+  s0 reads 75,3 75,6 54,6 54,7
+  s0 moves 52,9 51,9 51,4 7,4 7,9
+s1 FC 60,12 name 467,85 end
+  s1 reads 96,12 96,8 63,8 63,12 62,12
+  s1 moves 58,12 51,12 51,17 7,17 7,11
+s2 FC 27,28 name 229,213 start
+  s2 reads 96,28 96,27 30,27 30,28 29,28
+  s2 moves 27,26 27,18 6,18 6,11
+# reference_dwsim.toml: 2,2 109x27
+unit:mixer name 160,118 middle
+unit:cooler name 272,118 middle
+unit:drum name 406,92 start
+unit:split name 496,182 middle
+unit:pump name 608,118 middle
+unit:valve name 608,147 middle
+unit:second name 741,132 start
+recycle name 284.79999999999995,36 middle
+mixed name 216,84 middle
+cold name 328,84 middle
+liquid name 432,148 middle
+back name 548,140 middle
+on name 552,156 middle
+let down name 664,156 middle
+u0 PC 76,25 name 595,189 end
+  u0 reads 76,21 76,23
+  u0 moves 78,25 79,25 79,22 77,22 77,21
+u1 LC 96,20 name 781,149 start
+  u1 reads 92,20 94,20
+  u1 moves 96,18 96,17 93,17 93,18 92,18
+# reformer.toml: 2,-4 44x10
+unit:reformer name 184,62 middle
+c0 LC 23,-2 name 197,-27 start
+  c0 reads 23,2 23,0
+  c0 moves 25,-2 26,-2 26,1 25,1 25,2
+# reformer.toml: 2,-3 44x9
+unit:reformer name 184,62 middle
+s0 FC 13,0 name 91,-11 end
+  s0 reads 13,4 13,2
+  s0 moves 11,0 7,0 7,3
+s1 FC 33,0 name 277,-11 start
+  s1 reads 33,4 33,2
+  s1 moves 31,0 16,0 16,-3 6,-3 6,3
+# reformer.toml: 2,-4 44x10
+unit:reformer name 184,62 middle
+u0 PC 23,-2 name 197,-27 start
+  u0 reads 23,2 23,0
+  u0 moves 25,-2 26,-2 26,1 25,1 25,2
+# reformer_dwsim.toml: 2,-4 44x10
+unit:reformer name 184,62 middle
+c0 LC 23,-2 name 197,-27 start
+  c0 reads 23,2 23,0
+  c0 moves 25,-2 26,-2 26,1 25,1 25,2
+# reformer_dwsim.toml: 2,-3 44x9
+unit:reformer name 184,62 middle
+s0 FC 13,0 name 91,-11 end
+  s0 reads 13,4 13,2
+  s0 moves 11,0 7,0 7,3
+s1 FC 33,0 name 277,-11 start
+  s1 reads 33,4 33,2
+  s1 moves 31,0 16,0 16,-3 6,-3 6,3
+# reformer_dwsim.toml: 2,-4 44x10
+unit:reformer name 184,62 middle
+u0 PC 23,-2 name 197,-27 start
+  u0 reads 23,2 23,0
+  u0 moves 25,-2 26,-2 26,1 25,1 25,2
+# saturated_loop.toml: 2,-4 65x17
+unit:join name 147,36 end
+unit:condense name 301,28 start
+unit:share name 392,72 middle
+back name 225.6,52 middle
+joined name 224,28 middle
+wet name 336,44 middle
+c0 LC 23,-2 name 197,-27 start
+  c0 reads 23,3 24,3 24,1 23,1 23,0
+  c0 moves 25,-2 26,-2 26,-3 34,-3 34,2
+c1 TC 35,11 name 293,77 start
+  c1 reads 35,7 35,9
+  c1 moves 37,11 46,11 46,5 47,5
+c2 TC 29,0 name 245,-11 start
+  c2 reads 48,2 48,0 31,0
+  c2 moves 27,0 26,0 26,1 22,1 22,2
+# saturated_loop.toml: 2,-3 65x12
+unit:join name 168,11 middle
+unit:condense name 296,11 end
+unit:share name 392,11 middle
+back name 225.6,52 middle
+wet name 336,44 middle
+s0 FC 28,0 name 211,-11 end
+  s0 reads 28,4 28,2
+  s0 moves 26,0 8,0 8,2
+s1 FC 42,0 name 349,-11 start
+  s1 reads 42,4 42,2
+  s1 moves 40,0 31,0 31,-3 7,-3 7,2
+s2 FC 13,7 name 117,45 start
+  s2 reads 56,5 56,8 16,8 16,7 15,7
+  s2 moves 13,5 13,4 10,4 10,5 8,5 8,4
+# saturated_loop.toml: 2,-4 65x11
+unit:join name 168,11 middle
+unit:condense name 301,28 start
+unit:share name 371,44 end
+back name 280,68 middle
+joined name 224,28 middle
+wet name 320,44 middle
+u0 PC 35,-2 name 293,-27 start
+  u0 reads 35,2 35,0
+  u0 moves 37,-2 38,-2 38,1 36,1 36,2
+u1 LC 49,-2 name 405,-27 start
+  u1 reads 49,2 49,0
+  u1 moves 51,-2 52,-2 52,1 50,1 50,2
+# series.toml: 2,-4 44x10
+unit:tube name 184,62 middle
+c0 LC 23,-2 name 197,-27 start
+  c0 reads 23,2 23,0
+  c0 moves 25,-2 26,-2 26,1 25,1 25,2
+# series.toml: 2,-3 44x9
+unit:tube name 184,62 middle
+s0 FC 13,0 name 91,-11 end
+  s0 reads 13,4 13,2
+  s0 moves 11,0 7,0 7,3
+s1 FC 33,0 name 277,-11 start
+  s1 reads 33,4 33,2
+  s1 moves 31,0 16,0 16,-3 6,-3 6,3
+# series.toml: 2,-4 44x10
+unit:tube name 184,62 middle
+u0 PC 23,-2 name 197,-27 start
+  u0 reads 23,2 23,0
+  u0 moves 25,-2 26,-2 26,1 25,1 25,2
+# two_columns.toml: 2,2 68x41
+unit:deethanizer name 182,132 start
+unit:valve name 272,254 middle
+unit:depropanizer name 406,236 start
+c3 plus name 208,244 middle
+let down name 328,228 middle
+c0 LC 34,24 name 285,181 start
+  c0 reads 22,24 23,24 23,22 31,22 31,24 32,24
+  c0 moves 34,26 34,28
+c1 TC 26,25 name 221,189 start
+  c1 reads 26,29 26,27
+  c1 moves 28,25 31,25 31,27 45,27 45,25 46,25
+c2 TC 26,19 name 195,171 end
+  c2 reads 47,19 47,18 29,18 29,19 28,19
+  c2 moves 24,19 22,19
+# two_columns.toml: 2,1 68x42
+unit:deethanizer name 182,132 start
+unit:valve name 272,254 middle
+unit:depropanizer name 363,164 end
+c3 plus name 208,244 middle
+let down name 328,228 middle
+s0 FC 7,3 name 69,13 start
+  s0 reads 40,3 40,2 10,2 10,3 9,3
+  s0 moves 7,5 7,15
+s1 FC 7,21 name 69,157 start
+  s1 reads 55,21 55,20 51,20 51,18 23,18 23,27 10,27 10,21 9,21
+  s1 moves 7,19 7,17
+s2 FC 54,17 name 445,125 start
+  s2 reads 54,42 54,19
+  s2 moves 52,17 24,17 24,28 4,28 4,18 6,18 6,17
+# two_columns.toml: 2,2 68x41
+unit:deethanizer name 182,132 start
+unit:valve name 272,254 middle
+unit:depropanizer name 406,236 start
+c3 plus name 208,228 middle
+let down name 328,228 middle
+u0 PC 34,24 name 285,181 start
+  u0 reads 34,28 34,26
+  u0 moves 36,24 37,24 37,27 35,27 35,28
+u1 LC 48,15 name 397,109 start
+  u1 reads 48,19 48,17
+  u1 moves 50,15 51,15 51,18 49,18 49,19

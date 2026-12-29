@@ -23,6 +23,7 @@ mut:
 	streams map[string]Tangent
 	energy  map[int][][]f64 // by unit, a row for each of its energy streams, W
 	states  map[string]flash.Tangents
+	vessels map[int]VesselMoves // what the vessels of a run hold
 	notes   []OneSided
 	ties    []Tie
 	parts   []Inexact
@@ -273,6 +274,26 @@ fn (s Solver) slot_row(slot Slot, mut c Carry) ![]f64 {
 		for k, e in s.runs[slot.unit].energy {
 			if e.name == slot.energy {
 				return rows[k]
+			}
+		}
+		return []f64{len: c.m}
+	}
+	if slot.measure in held_measures {
+		if v := c.vessels[slot.unit] {
+			return match slot.measure {
+				.held_t { v.t }
+				.held_p { v.p }
+				.level { v.level }
+				else { v.amount }
+			}
+		}
+		// A steady one's are its outlets'.
+		for name in s.sheet.units[slot.unit].outlets {
+			if s.streams[name].total() > 0.0 || slot.measure == .held_p {
+				return s.slot_row(Slot{
+					stream:  name
+					measure: if slot.measure == .held_t { Measure.t } else { Measure.p }
+				}, mut c)!
 			}
 		}
 		return []f64{len: c.m}

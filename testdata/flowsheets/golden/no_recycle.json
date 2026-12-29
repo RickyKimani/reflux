@@ -1,6 +1,6 @@
 {
   "format": 9,
-  "reflux": "0.12.0",
+  "reflux": "0.13.0",
   "file": "testdata/flowsheets/no_recycle.toml",
   "status": "solved",
   "error": null,

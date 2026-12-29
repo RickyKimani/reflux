@@ -664,3 +664,48 @@ duty = "0 W"
 	assert got[0].reason == '' && math.abs(got[0].value - 1.0) <= 1e-9, '${got[0]}'
 	assert got[1].reason.contains('no flow'), '${got[1]}'
 }
+
+fn make_mute_duty(mut s flowsheet.Section) !flowsheet.Unit {
+	return Mute{Plain{s.name, flowsheet.new_heater(s.name,
+		mode:  .duty
+		value: s.quantity('duty', .power)!
+	)!}}
+}
+
+// Asked for outside a study they're a table: by output, by each input, with the units
+// of both, and what has none is refused by name.
+fn test_a_table_of_slopes() {
+	cooled := one_heater.replace('outlet_T = "400 K"', 'duty = "-100 kW"')
+	exact := flowsheet.load_text(cooled)!
+	mute := flowsheet.load_text(cooled.replace('type = "heater"', 'type = "mute"'),
+		makers: {
+			'mute': flowsheet.Maker(make_mute_duty)
+		}
+	)!
+	outputs, keys := ['out.h', 'out.T', 'out.F'], ['unit.heat.duty', 'feed.f.flow', 'feed.f.T']
+	want := slopes_at(exact, exact.solve()!, outputs, keys, 1)!
+	got := slopes_at(mute, mute.solve()!, outputs, keys, 1)!
+	assert want.inputs.map(it.key) == keys && want.outputs.map(it.name) == outputs
+	assert want.inputs.map(it.unit) == ['W', 'mol/s', 'K']
+	assert want.outputs.map(it.unit) == ['J/mol', 'K', 'mol/s']
+	for i, row in want.derivatives {
+		for j, d in row {
+			assert d.source == 'exact'
+			// By an input below 0 too, a difference's error is one, not less than none.
+			b := got.derivatives[i][j]
+			off := b.error or { -1.0 }
+			assert b.source == 'differences' && off >= 0.0, '${outputs[i]} by ${keys[j]}: ${b}'
+			gap := math.abs((b.value or { math.nan() }) - (d.value or { math.nan() }))
+			assert gap <= off + 1e-9, '${outputs[i]} by ${keys[j]}: ${b} against ${d}'
+		}
+	}
+	met := flowsheet.load_text(cooled + '
+[spec.warm]
+vary = "unit.heat.duty"
+between = ["-500 kW", "500 kW"]
+until = "out.T = 340 K"
+')!
+	mut why := ''
+	slopes_at(met, met.solve()!, ['out.h'], ['unit.heat.duty'], 1) or { why = err.msg() }
+	assert why == 'spec warm varies unit.heat.duty, to meet its target, so nothing has a derivative by it'
+}

@@ -1,0 +1,164 @@
+# n-pentane past a heat exchanger and round it, and what its flow meters read: every
+# flow is straight in the two inputs, so every number has a closed form
+# (tools/gen_m13_reconcile.py, which writes this file).
+format = 10
+
+[components]
+names = ["n-pentane"]
+
+[model]
+equation = "PR"
+
+[feed.f1]
+T = "300 K"
+P = "5 bar"
+flow = "100 mol/s"
+mole_fractions = { n-pentane = 1 }
+
+[unit.split]
+type = "splitter"
+in = "f1"
+out = ["f2", "f3"]
+flows = { f2 = "60 mol/s" }
+
+[unit.exchanger]
+type = "heater"
+in = "f2"
+out = "f4"
+outlet_T = "320 K"
+
+[unit.bypass]
+type = "valve"
+in = "f3"
+out = "f5"
+outlet_P = "4.8 bar"
+
+[unit.mix]
+type = "mixer"
+in = ["f4", "f5"]
+out = "f6"
+
+[reconcile.all]
+readings = [
+    { of = "f1.F", value = "99.6935 mol/s", error = "1.5 mol/s" },
+    { of = "f2.F", value = "63.0087 mol/s", error = "0.8 mol/s" },
+    { of = "f3.F", value = "38.8495 mol/s", error = "0.5 mol/s" },
+    { of = "f4.F", value = "62.4981 mol/s", error = "1.0 mol/s" },
+    { of = "f5.F", value = "38.5438 mol/s", error = "0.7 mol/s" },
+    { of = "f6.F", value = "102.587 mol/s", error = "1.2 mol/s" },
+]
+vary = [
+    { key = "feed.f1.flow" },
+    { key = "unit.split.flows.f2" },
+]
+
+[reconcile.wrong]
+readings = [
+    { of = "f1.F", value = "99.6935 mol/s", error = "1.5 mol/s" },
+    { of = "f2.F", value = "63.0087 mol/s", error = "0.8 mol/s" },
+    { of = "f3.F", value = "43.8495 mol/s", error = "0.5 mol/s" },
+    { of = "f4.F", value = "62.4981 mol/s", error = "1.0 mol/s" },
+    { of = "f5.F", value = "38.5438 mol/s", error = "0.7 mol/s" },
+    { of = "f6.F", value = "102.587 mol/s", error = "1.2 mol/s" },
+]
+vary = [
+    { key = "feed.f1.flow" },
+    { key = "unit.split.flows.f2" },
+]
+
+[reconcile.left_out]
+readings = [
+    { of = "f1.F", value = "99.6935 mol/s", error = "1.5 mol/s" },
+    { of = "f2.F", value = "63.0087 mol/s", error = "0.8 mol/s" },
+    { of = "f3.F", value = "43.8495 mol/s", error = "0.5 mol/s", use = false },
+    { of = "f4.F", value = "62.4981 mol/s", error = "1.0 mol/s" },
+    { of = "f5.F", value = "38.5438 mol/s", error = "0.7 mol/s" },
+    { of = "f6.F", value = "102.587 mol/s", error = "1.2 mol/s" },
+]
+vary = [
+    { key = "feed.f1.flow" },
+    { key = "unit.split.flows.f2" },
+]
+
+[reconcile.at_a_limit]
+readings = [
+    { of = "f1.F", value = "99.6935 mol/s", error = "1.5 mol/s" },
+    { of = "f2.F", value = "63.0087 mol/s", error = "0.8 mol/s" },
+    { of = "f3.F", value = "38.8495 mol/s", error = "0.5 mol/s" },
+    { of = "f4.F", value = "62.4981 mol/s", error = "1.0 mol/s" },
+    { of = "f5.F", value = "38.5438 mol/s", error = "0.7 mol/s" },
+    { of = "f6.F", value = "102.587 mol/s", error = "1.2 mol/s" },
+]
+vary = [
+    { key = "feed.f1.flow", most = "100.5 mol/s" },
+    { key = "unit.split.flows.f2", least = "10 mol/s" },
+]
+
+[reconcile.one_balance]
+readings = [
+    { of = "f1.F", value = "99.6935 mol/s", error = "1.5 mol/s" },
+    { of = "f2.F", value = "63.0087 mol/s", error = "0.8 mol/s" },
+    { of = "f3.F", value = "43.8495 mol/s", error = "0.5 mol/s" },
+]
+vary = [
+    { key = "feed.f1.flow" },
+    { key = "unit.split.flows.f2" },
+]
+
+[reconcile.unchecked_reading]
+readings = [
+    { of = "f1.F", value = "99.6935 mol/s", error = "1.5 mol/s" },
+    { of = "f2.F", value = "63.0087 mol/s", error = "0.8 mol/s" },
+    { of = "f3.F", value = "38.8495 mol/s", error = "0.5 mol/s" },
+    { of = "f4.F", value = "62.4981 mol/s", error = "1.0 mol/s" },
+    { of = "f5.F", value = "38.5438 mol/s", error = "0.7 mol/s" },
+    { of = "f6.F", value = "102.587 mol/s", error = "1.2 mol/s" },
+    { of = "f4.T", value = "321.367 K", error = "0.5 K" },
+]
+vary = [
+    { key = "feed.f1.flow" },
+    { key = "unit.split.flows.f2" },
+    { key = "unit.exchanger.outlet_T" },
+]
+
+[reconcile.just_enough]
+readings = [
+    { of = "f1.F", value = "99.6935 mol/s", error = "1.5 mol/s" },
+    { of = "f2.F", value = "63.0087 mol/s", error = "0.8 mol/s" },
+]
+vary = [
+    { key = "feed.f1.flow" },
+    { key = "unit.split.flows.f2" },
+]
+
+[reconcile.no_say]
+readings = [
+    { of = "f1.F", value = "99.6935 mol/s", error = "1.5 mol/s" },
+    { of = "f2.F", value = "63.0087 mol/s", error = "0.8 mol/s" },
+    { of = "f3.F", value = "38.8495 mol/s", error = "0.5 mol/s" },
+]
+vary = [
+    { key = "feed.f1.flow" },
+    { key = "unit.split.flows.f2" },
+    { key = "unit.exchanger.outlet_T" },
+]
+
+[reconcile.alike]
+readings = [
+    { of = "f3.F", value = "38.8495 mol/s", error = "0.5 mol/s" },
+    { of = "f5.F", value = "38.5438 mol/s", error = "0.7 mol/s" },
+]
+vary = [
+    { key = "feed.f1.flow" },
+    { key = "unit.split.flows.f2" },
+]
+
+[reconcile.too_few]
+readings = [
+    { of = "f2.F", value = "63.0087 mol/s", error = "0.8 mol/s" },
+    { of = "f3.F", value = "38.8495 mol/s", error = "0.5 mol/s", use = false },
+]
+vary = [
+    { key = "feed.f1.flow" },
+    { key = "unit.split.flows.f2" },
+]

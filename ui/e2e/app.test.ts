@@ -792,7 +792,7 @@ describe('files', () => {
     await page.getByRole('textbox', { name: 'Find a compound' }).waitFor();
     assert.equal(await page.locator('[data-section="components"][aria-current="page"]').count(), 1);
     assert.equal(await page.getByRole('button', { name: /^Close Simulation/ }).count(), 0);
-    assert.match(s.docs[0]?.text ?? '', /^# .*\nformat = 9\n\n\[components\]\nnames = \[\]\n/);
+    assert.match(s.docs[0]?.text ?? '', /^# .*\nformat = 10\n\n\[components\]\nnames = \[\]\n/);
     assert.equal(s.docs[0]?.path, null);
     const file = join(work, 'new.toml');
     rmSync(file, { force: true });
@@ -1839,7 +1839,8 @@ describe('the diagram', () => {
   });
 
   it('opens a flowsheet in its diagram, solved and coloured by state, light and dark (criterion 6)', async () => {
-    const page = await open(reference, '', 'diagram');
+    const answers = holding();
+    const page = await open(reference, '', 'diagram', answers.first);
     assert.equal(await page.getByRole('textbox', { name: /the text/ }).count(), 0, 'the text not shown');
     assert.equal(await page.locator('.canvas [role=option]').count(), 7 + 1 + 3, 'seven units, a feed, three products');
     await press(page, 'F5');
@@ -1879,9 +1880,12 @@ describe('the diagram', () => {
     await until(page, 'the layout', (x) => (x.docs[0]?.text ?? nudged) !== nudged);
     await press(page, 'Control+Z');
     await until(page, 'the layout undone', (x) => x.docs[0]?.text === nudged);
+    // Asked for before the drawing has followed the undo, it waits for it.
+    answers.hold();
     await press(page, 'Control+Z');
     await until(page, 'the nudge undone', (x) => x.docs[0]?.text === before);
     await press(page, 'Control+Shift+L');
+    answers.release();
     await until(page, 'the note', (x) => x.notes.some((n) => /laid out so already/.test(n.message)));
     await chooseTheme(page, 'dark');
     // The other view and back, by its key: one document, two views.
@@ -2348,7 +2352,7 @@ describe('the diagram', () => {
     await page.context().close();
   });
 
-  it('puts down any of the nineteen units, each short of what it needs, and saves them so', async () => {
+  it('puts down any of the twenty units, each short of what it needs, and saves them so', async () => {
     // The owner's review of 2026-12-23: any type may be dropped, its form
     // opening for what it needs, no number made up for it; the file holds
     // them unfinished and only a solve is refused.
@@ -2363,8 +2367,8 @@ describe('the diagram', () => {
     const types = await palette(page)
       .locator('.item')
       .evaluateAll((l) => l.map((e) => e.getAttribute('aria-label') ?? ''));
-    assert.equal(types.length, 20, 'a feed and nineteen units');
-    for (const type of types.filter((x) => x !== 'Feed')) {
+    assert.equal(types.length, 22, 'a feed, twenty units and a controller');
+    for (const type of types.filter((x) => x !== 'Feed' && x !== 'Controller')) {
       await unitOf(page, type).focus();
       await press(page, 'Enter');
       await settings(page).waitFor();
@@ -2382,7 +2386,7 @@ describe('the diagram', () => {
       await until(page, 'nothing chosen', (x) => x.selected === null);
     }
     const t = (await state(page)).docs[0]?.text ?? '';
-    assert.equal((t.match(/^\[unit\./gm) ?? []).length, 19);
+    assert.equal((t.match(/^\[unit\./gm) ?? []).length, 20);
     const tables = t.slice(t.indexOf('[unit.'), t.indexOf('[diagram.'));
     assert.doesNotMatch(tables, /=\s*"?[\d.-]/, 'no number of ours');
     assert.equal(await page.locator('[role=tree] .mk.error').count(), 0, 'unfinished, not wrong');
@@ -2402,7 +2406,7 @@ describe('the diagram', () => {
       .locator('footer.status')
       .getByRole('button', { name: /things to do before it solves$/ })
       .waitFor();
-    assert.equal(await again.locator('.canvas [role=option]').count(), 20);
+    assert.equal(await again.locator('.canvas [role=option]').count(), 21);
     assert.equal(await again.locator('[role=tree] .mk.error').count(), 0);
     noErrors(again);
     await again.context().close();
@@ -2699,7 +2703,7 @@ describe('the diagram', () => {
       palette(page)
         .locator('.item')
         .evaluateAll((l) => l.map((e) => e.getAttribute('aria-label')));
-    assert.equal((await shown()).length, 20);
+    assert.equal((await shown()).length, 22);
     // By what it's for, not its name alone.
     await find.fill('distill');
     assert.deepEqual(await shown(), ['Column', 'Shortcut column']);
@@ -2708,13 +2712,13 @@ describe('the diagram', () => {
       .getByText(/^No unit is called that/)
       .waitFor();
     await press(page, 'Escape');
-    assert.equal((await shown()).length, 20, 'Esc clears it');
+    assert.equal((await shown()).length, 22, 'Esc clears it');
     const wide = (await palette(page).boundingBox())?.width ?? 0;
     await palette(page).getByRole('button', { name: 'Symbols alone' }).click();
     await until(page, 'the symbols alone', (x) => x.settings.panes.paletteNames === false);
     assert.equal(await find.count(), 0);
     assert.ok(((await palette(page).boundingBox())?.width ?? 999) < wide / 2, 'narrow');
-    assert.equal((await shown()).length, 20, 'each still named to a screen reader');
+    assert.equal((await shown()).length, 22, 'each still named to a screen reader');
     await page.reload();
     await until(page, 'the service', (x) => x.serviceState === 'ready');
     assert.equal((await state(page)).settings.panes.paletteNames, false);
@@ -2730,7 +2734,7 @@ describe('the diagram', () => {
       .getByRole('heading', { name: /symbols/i })
       .first()
       .waitFor();
-    assert.equal((await page.locator('svg.pfd').count()) >= 19, true, 'the 19 types');
+    assert.equal((await page.locator('svg.pfd').count()) >= 20, true, 'the 20 types');
     // The sheet the height of the window: no flowsheet, so no results to show.
     await press(page, 'Control+J');
     await until(page, 'the bottom pane hidden', (x) => x.settings.panes.resultsVisible === false);
@@ -3706,8 +3710,14 @@ subject_to = ["cooler.duty >= -650 kW", "gas.y[CH4] >= 0.9"]
     return file;
   };
   const textOf = async (page: Page) => (await state(page)).docs[0]?.text ?? '';
-  const untilText = (page: Page, what: string, ok: (text: string) => boolean) =>
-    until(page, what, (s) => ok(s.docs[0]?.text ?? ''));
+  const untilText = async (page: Page, what: string, ok: (text: string) => boolean) => {
+    let text = '';
+    try {
+      return await until(page, what, (s) => ok((text = s.docs[0]?.text ?? '')));
+    } catch {
+      return assert.fail(`timed out waiting for ${what}, the text\n${text}`);
+    }
+  };
   /** The last solve is of the text as it is, and nothing's running. */
   async function solvedNow(page: Page, status = 'solved') {
     await page.waitForFunction(
@@ -4044,6 +4054,64 @@ report = { recovery = "product.n[C3H8] / feed.n[C3H8]" }
     await page.context().close();
   });
 
+  it('draws the flowsheet as it is after a study’s page covered it, a save under another name, and a file opened again', async () => {
+    const page = await open(fileOf('drawn.toml', plant + study), '', 'diagram');
+    await solve(page);
+    const symbol = (name: string) => page.locator(`.node[data-id="unit:${name}"]`);
+    const heater = () =>
+      page.evaluate(() => {
+        type A = { diagram: { insert: (type: string, on: null, at: { x: number; y: number }) => Promise<void> } };
+        return (window as unknown as { __reflux: A }).__reflux.diagram.insert('heater', null, { x: 60, y: 40 });
+      });
+    // The diagram's own page gone while a study's is shown: it still follows the file after.
+    await group(page, 'analysis.studies');
+    await row(page, 'study.cooler').click();
+    await setup(page).waitFor();
+    await page.getByRole('tab', { name: 'drawn.toml' }).click();
+    await symbol('cooler').waitFor();
+    await heater();
+    await symbol('heater1').waitFor();
+    // Under another name it's the same drawing, looked at from the same place.
+    const at = () => page.locator('.canvas g[transform^="scale("]').first().getAttribute('transform');
+    await page.getByRole('button', { name: 'Zoom in' }).click();
+    const looked = await at();
+    const to = join(work, 'drawn_again.toml');
+    await page.evaluate((f) => ((window as unknown as { __refluxDialogs: string[] }).__refluxDialogs = [f]), to);
+    await press(page, 'Control+Shift+S');
+    await page.getByRole('tab', { name: 'drawn_again.toml' }).waitFor();
+    assert.equal(await at(), looked);
+    await heater();
+    await symbol('heater2').waitFor();
+    // Closed without that, and opened again: as it was saved.
+    await page.evaluate((path) => {
+      type A = {
+        shell: { ask: unknown };
+        area: { groups: { id: number; active: number }[] };
+        mayClose: () => Promise<boolean>;
+        closeTab: (group: number, index: number) => Promise<void>;
+        openPath: (path: string) => Promise<void>;
+      };
+      const app = (window as unknown as { __reflux: A }).__reflux;
+      app.mayClose = () => Promise.resolve(true);
+      const g = app.area.groups[0];
+      return app.closeTab(g?.id ?? 0, g?.active ?? 0).then(() => app.openPath(path));
+    }, to);
+    await symbol('heater1').waitFor();
+    assert.equal(await symbol('heater2').count(), 0);
+    await heater();
+    await symbol('heater2').waitFor();
+    // The first file is another flowsheet now, as it was saved before any of this.
+    await page.evaluate(
+      (path) =>
+        (window as unknown as { __reflux: { openPath: (path: string) => Promise<void> } }).__reflux.openPath(path),
+      join(work, 'drawn.toml'),
+    );
+    await symbol('heater1').waitFor({ state: 'detached' });
+    await symbol('cooler').waitFor();
+    noErrors(page);
+    await page.context().close();
+  });
+
   it('keeps its results when saved under another name, and solves what was changed just before', async () => {
     const page = await open(fileOf('before.toml', plant + study), '', 'diagram');
     await solve(page);
@@ -4054,16 +4122,9 @@ report = { recovery = "product.n[C3H8] / feed.n[C3H8]" }
       await give(at(page, 'vary.0.points'), n);
       await untilText(page, 'the points', (t) => t.includes(`points = ${n}`));
     }
-    // Solved as it is now: Auto-solve leaves a file alone while its study runs.
-    await page.waitForFunction(() => {
-      type A = {
-        busy: boolean;
-        docs: { uri: string; version: number }[];
-        lastSolve: Record<string, { version: number }>;
-      };
-      const a = (window as unknown as { __reflux: A }).__reflux;
-      return !a.busy && a.docs[0] && a.lastSolve[a.docs[0].uri]?.version === a.docs[0].version;
-    });
+    // Solved as it is now, by asking: Auto-solve leaves a file alone while its study runs, and
+    // one whose last solve took a second, as a busy machine's may.
+    await solve(page);
     await run(page).click();
     const done = said(page).filter({ hasText: /points: \d+ solved/ });
     await done.waitFor({ timeout: 60_000 });
@@ -4412,6 +4473,426 @@ report = { recovery = "product.n[C3H8] / feed.n[C3H8]" }
       // The first was focused by the test, with no key pressed.
       assert.deepEqual(missed.slice(met.has('0') ? 0 : 1), [], id);
     }
+    noErrors(page);
+    await page.context().close();
+  });
+
+  // --- readings, controllers and runs through time (M13) ------------------
+
+  const separator = readFileSync(join(repo, 'testdata', 'm13_dynamic', 'separator.toml'), 'utf8').replace(
+    /\r\n/g,
+    '\n',
+  );
+  const plan = (text: string, from: string) => text.slice(text.indexOf(from));
+  /** One table of it, to the blank line after it. */
+  const table = (text: string, head: string) => `${plan(text, head).split('\n\n')[0]}\n`;
+  /** A field of a form by its place, given and left. */
+  const put = (l: ReturnType<Page['locator']> | Page, id: string, text: string) => give(at(l, id), text);
+  /** Something to vary or change chosen by typing its name. */
+  async function pick(page: Page, l: ReturnType<Page['locator']> | Page, id: string, name: string) {
+    await at(l, id).click();
+    await page.keyboard.type(name);
+    await press(page, 'Enter');
+  }
+  const tuesday = [
+    ['feed.F', '102.022 mol/s', '1.5 mol/s'],
+    ['gas.F', '67.6649 mol/s', '1.0 mol/s'],
+    ['recycle.F', '40.0586 mol/s', '0.6 mol/s'],
+    ["'flash gas'.F", '9.90391 mol/s', '0.15 mol/s'],
+    ['product.F', '24.6988 mol/s', '0.4 mol/s'],
+    ['cold.T', '231.497 K', '0.5 K'],
+    ['product.T', '210.291 K', '0.5 K'],
+    ['gas.y[CH4]', '0.917982', '0.004'],
+  ];
+  it('reconciles readings pasted from a table, finds the bad one, and puts what it found in the flowsheet', async () => {
+    const page = await open(fileOf('reconcile.toml', plant), '', 'diagram');
+    await solve(page);
+    await row(page, 'analysis.reconciliations').getByRole('button', { name: 'New reconciliation…' }).click();
+    await setup(page).waitFor();
+    assert.equal(await textOf(page), plant);
+    assert.match(await said(page).innerText(), /Needed before it can run\./);
+    await setup(page).getByRole('button', { name: 'Paste a table…' }).click();
+    await setup(page)
+      .getByRole('textbox', { name: /A row to each reading/ })
+      .fill(tuesday.map((r) => r.join('\t')).join('\n'));
+    await setup(page).getByRole('button', { name: 'Add the 8 readings' }).click();
+    // Each beside what the last solve has there.
+    await setup(page).getByText('34.807 mol/s').waitFor();
+    await pick(page, setup(page), 'vary.0', 'feed: flow');
+    // The last field it needs given, the whole goes in the file, a row to each reading.
+    await untilText(page, 'the reconciliation', (t) => t.includes('[reconcile.'));
+    for (const [i, name] of ['cooler: outlet', 'valve: outlet pr'].entries()) {
+      await setup(page).getByRole('button', { name: 'Add an input' }).click();
+      await pick(page, setup(page), `vary.${i + 1}`, name);
+    }
+    const reading = ([of = '', value = '', error = '']: string[]) => {
+      const [v, e] = [value, error].map((x) => (x.includes(' ') ? `"${x}"` : x));
+      return `    { of = "${of}", value = ${v}, error = ${e} },\n`;
+    };
+    const written = `${plant.replace('format = 9', 'format = 10')}
+[reconcile.reconcile1]
+readings = [
+${tuesday.map(reading).join('')}]
+vary = [{ key = "feed.feed.flow" }, { key = "unit.cooler.outlet_T" }, { key = "unit.valve.outlet_P" }]
+`;
+    await untilText(page, 'all three inputs', (t) => t.includes('outlet_P" }]'));
+    assert.equal(await textOf(page), written);
+    await shot(page, 'reconcile_form');
+    await run(page).click();
+    const found = page.getByRole('table', { name: 'Readings' });
+    await found.waitFor({ timeout: 30_000 });
+    assert.match(await said(page).innerText(), /^The readings don’t agree · 8 readings, \d+ iterations, \d+ solves/);
+    await page
+      .getByText('recycle.F disagrees most: 7.8 standard errors, where 2.7 is the most chance explains.')
+      .waitFor();
+    // The worst alone is offered to be left out, and it's seen as the page is scrolled to it.
+    assert.deepEqual(await found.getByRole('button').allInnerTexts(), ['Leave it out']);
+    await page.getByRole('button', { name: 'Use these values' }).scrollIntoViewIfNeeded();
+    await shot(page, 'reconciliation');
+    await page.getByRole('button', { name: 'Leave recycle.F out' }).click();
+    await untilText(page, 'one left out', (t) => t.includes('use = false'));
+    assert.equal(await textOf(page), written.replace('error = "0.6 mol/s" }', 'error = "0.6 mol/s", use = false }'));
+    assert.equal(await at(setup(page), 'readings.2.text').isEnabled(), true);
+    assert.equal(await page.getByRole('button', { name: 'Use these values' }).isDisabled(), true, 'stale');
+    await run(page).click();
+    await said(page).filter({ hasText: 'The readings agree · 7 readings, 1 left out' }).waitFor({ timeout: 30_000 });
+    assert.match(await found.getByRole('row', { name: /recycle\.F/ }).innerText(), /left out/);
+    // What it found, in the flowsheet as one change, the readings' own as they were.
+    const before = await textOf(page);
+    await page.getByRole('button', { name: 'Use these values' }).click();
+    await page.locator('.use').getByText('The flowsheet has them: ').waitFor();
+    const now = await textOf(page);
+    assert.notEqual(now, before);
+    assert.equal(plan(now, '[reconcile.'), plan(before, '[reconcile.'));
+    assert.match(now, /outlet_T = "231\.\d+ K"/);
+    await undo(page);
+    await untilText(page, 'one undo', (t) => t === before);
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('controls a level, runs it through time, and shows any moment of it', async () => {
+    const bare = separator.slice(0, separator.indexOf('[controller.pressure]')).trimEnd() + '\n';
+    const page = await open(fileOf('run.toml', bare), '', 'diagram');
+    await solve(page);
+    // From the palette onto the valve: a controller that moves its opening, its form open.
+    const palette = page.getByRole('button', { name: 'Controller', exact: true });
+    await palette.scrollIntoViewIfNeeded();
+    await palette.dragTo(page.locator('[data-id="unit:oil_valve"]'));
+    const form = page.getByRole('dialog', { name: 'controller1, a controller', exact: true });
+    await form.waitFor();
+    assert.equal(await textOf(page), bare);
+    assert.match(await at(form, 'moves').innerText(), /oil_valve: opening/);
+    await put(form, 'reads', 'drum.level');
+    await form.getByText('The level in drum.').waitFor();
+    await put(form, 'set', '0.5');
+    await at(form, 'action').selectOption({ label: 'it opens' });
+    assert.equal(await textOf(page), bare, 'nothing half made is written');
+    await put(form, 'gain', '4');
+    await untilText(page, 'the controller', (t) => t.includes('[controller.controller1]'));
+    await put(form, 'integral', '5');
+    const controller = `
+[controller.controller1]
+reads = "drum.level"
+set_point = 0.5
+moves = "unit.oil_valve.opening"
+action = "direct"
+gain = 4
+integral_time = "5 min"
+`;
+    await untilText(page, 'its integral time', (t) => t.endsWith('integral_time = "5 min"\n'));
+    assert.equal(await textOf(page), bare + controller);
+    // Drawn between what it reads and what it moves, and named there by its form.
+    const circle = page.locator('[data-controller="controller1"]');
+    await circle.waitFor();
+    assert.match((await circle.textContent()) ?? '', /LC/);
+    await solve(page);
+    await shot(page, 'controller_form');
+    await give(form.getByLabel('Name', { exact: true }), 'level');
+    await page.locator('[data-controller="level"]').waitFor();
+    await press(page, 'Escape');
+    await form.waitFor({ state: 'detached' });
+    await page.getByRole('dialog', { name: 'level, a controller', exact: true }).waitFor({ state: 'detached' });
+
+    // One begun from the tree waits there with its ring, not in the file, till it's discarded.
+    await row(page, 'flowsheet.controllers').getByRole('button', { name: 'New controller…' }).click();
+    const begun = page.getByRole('dialog', { name: 'controller1, a controller', exact: true });
+    await begun.waitFor();
+    assert.match(await begun.getByRole('status').innerText(), /Needed before it goes in the file/);
+    await row(page, 'controller.controller1').waitFor();
+    assert.equal(await page.locator('[data-controller="controller1"]').count(), 0);
+    await begun.getByRole('button', { name: 'Discard' }).click();
+    await begun.waitFor({ state: 'detached' });
+    await row(page, 'controller.controller1').waitFor({ state: 'detached' });
+    assert.equal(await textOf(page), bare + controller.replace('controller1', 'level'));
+
+    // A run through time: how long, and what changes in it.
+    await row(page, 'analysis.dynamics').getByRole('button', { name: 'New dynamic run…' }).click();
+    await setup(page).waitFor();
+    await put(setup(page), 'lasts', '30');
+    await setup(page).getByRole('button', { name: 'Add a change' }).click();
+    await put(setup(page), 'changes.0.at', '5');
+    await pick(page, setup(page), 'changes.0', 'feed: flow');
+    await put(setup(page), 'changes.0.to', '12');
+    await untilText(page, 'the run', (t) => t.includes('12 mol/s'));
+    const all =
+      bare +
+      controller.replace('controller1', 'level') +
+      '\n[dynamic.run1]\nlasts = "30 min"\nchanges = [{ at = "5 min", set = "feed.feed.flow", to = "12 mol/s" }]\n';
+    assert.equal(await textOf(page), all);
+    const flows = setup(page).getByRole('table', { name: 'What sets each flow' });
+    await flows.getByText('0.5, moved by the controller level').waitFor();
+    await shot(page, 'run_form');
+    await run(page).click();
+    const time = page.getByRole('slider');
+    await time.waitFor({ timeout: 60_000 });
+    assert.match(await said(page).innerText(), /^30 min in \d+ steps, balances closed to /);
+
+    // The end, then the change by the keyboard, just before it and just after.
+    await pane(page)
+      .getByRole('heading', { name: 'At 30 min' })
+      .or(pane(page).getByText('At 30 min'))
+      .first()
+      .waitFor();
+    await time.focus();
+    await press(page, 'Home');
+    await pane(page).getByText('At 0 s').waitFor();
+    await page.getByRole('button', { name: 'Go to the next change' }).click();
+    await pane(page).getByText('At 5 min', { exact: true }).waitFor();
+    const flow = page.getByRole('table', { name: 'Streams' }).getByRole('row', { name: /^molar flow/ });
+    assert.match(await flow.innerText(), /12\.000/);
+    await time.focus();
+    await press(page, 'ArrowLeft');
+    await pane(page).getByText('At 5 min, just before the change').waitFor();
+    assert.match(await flow.innerText(), /10\.000/);
+    await press(page, 'End');
+    await pane(page).getByText('At 30 min').waitFor();
+    // The steady solution in its place, and back.
+    await page.getByRole('button', { name: 'Show the steady solution' }).click();
+    assert.match(await flow.innerText(), /10\.000/);
+    await page.getByRole('button', { name: 'Show run1 at 30 min' }).click();
+    assert.match(await flow.innerText(), /12\.000/);
+    await shot(page, 'run');
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('chooses how recycles are solved, and says what finished each', async () => {
+    const text = plant.replace(/\[solver\]\n[^[]*/, '');
+    assert.doesNotMatch(text, /solver/);
+    const page = await open(fileOf('solver.toml', text), '', 'diagram');
+    await solve(page);
+    await page.getByRole('tab', { name: 'Convergence' }).click();
+    const block = page.getByRole('heading', { name: /^Block 1/ });
+    assert.match(await block.innerText(), /pump\s· by Wegstein$/);
+    await page.getByRole('button', { name: 'How it’s solved…' }).click();
+    const by = (name: RegExp) => page.getByRole('radio', { name });
+    await by(/^Wegstein/).waitFor();
+    assert.equal(await by(/^Wegstein/).isChecked(), true, 'the default');
+    await by(/^Newton/).check();
+    await untilText(page, 'Newton', (t) => t.includes('method = "newton"'));
+    assert.equal(table(await textOf(page), '[solver]'), '[solver]\nmethod = "newton"\n');
+    assert.match(await textOf(page), /^format = 10$/m);
+    await solve(page);
+    assert.match(await block.innerText(), /pump\s· by Newton, 1 step$/);
+    // A tolerance that isn't one is refused beside it, the text as it was.
+    const tol = page.getByLabel('Tolerance');
+    const before = await textOf(page);
+    await give(tol, '2');
+    await page.getByText('A part of 1, above zero: 1e-9, say.').waitFor();
+    assert.equal(await textOf(page), before);
+    await give(tol, '1e-11');
+    await untilText(page, 'a tolerance', (t) => t.includes('tol = '));
+    assert.equal(table(await textOf(page), '[solver]'), '[solver]\nmethod = "newton"\ntol = 1e-11\n');
+    await shot(page, 'solver');
+    // Each at its default again, and the table is gone.
+    await give(tol, '');
+    await untilText(page, 'no tolerance', (t) => !t.includes('tol = '));
+    await by(/^Wegstein/).check();
+    await untilText(page, 'no table', (t) => !t.includes('[solver]'));
+    assert.equal(await textOf(page), text.replace('format = 9', 'format = 10'));
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('says where a study’s derivatives come from', async () => {
+    // Two feeds mixed at one pressure: raising one's moves nothing, lowering it does.
+    const feed = (name: string, t: string) =>
+      `[feed.${name}]\nT = "${t}"\nP = "20 bar"\nmolar_flows = { methane = "1 mol/s", ethane = "1 mol/s" }\n\n`;
+    const text = `format = 10
+
+[components]
+names = ["methane", "ethane"]
+
+[model]
+equation = "PR"
+
+${feed('a', '300 K')}${feed('b', '320 K')}[unit.mix]
+type = "mixer"
+in = ["a", "b"]
+out = "c"
+
+[study.pressures]
+vary = [{ key = "feed.a.P", values = ["18 bar", "20 bar", "22 bar"] }]
+report = { T = "c.T" }
+sensitivities = { outputs = ["T"], inputs = ["feed.a.P", "feed.b.T"] }
+`;
+    const page = await open(fileOf('tied.toml', text), '', 'diagram');
+    await group(page, 'analysis.studies');
+    await row(page, 'study.pressures').click();
+    await run(page).click();
+    await page
+      .getByText(/^Of 6 derivatives, 1 is from differences, good to .* of their size or better; the rest are exact\.$/)
+      .waitFor({ timeout: 30_000 });
+    await page
+      .getByText(/^d\(T\)\/d\(feed\.a\.P\), at 1 point: of one side, from above: T turns a corner here;/)
+      .waitFor();
+    await shot(page, 'derivatives');
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('says what keeps a run from starting, and mends it', async () => {
+    // Its oil shut in by nothing: a valve with no opening says nothing of its flow.
+    const text = separator.slice(0, separator.indexOf('[controller.pressure]')).replace('opening = 0.5\n', '');
+    const page = await open(fileOf('unready.toml', `${text}[dynamic.start]\nlasts = "10 min"\n`), '', 'diagram');
+    await solve(page);
+    await group(page, 'analysis.dynamics');
+    // Ringed in the tree before its page is ever opened.
+    const why = 'Can’t run yet: nothing sets the flow of oil out of drum';
+    await row(page, 'dynamic.start').getByLabel('Not finished').waitFor();
+    assert.equal(await row(page, 'dynamic.start').getAttribute('title'), why);
+    await row(page, 'dynamic.start').click();
+    const flows = setup(page).getByRole('table', { name: 'What sets each flow' });
+    await flows.getByText('nothing yet').waitFor();
+    assert.match(await said(page).innerText(), /^Can’t run yet: nothing sets the flow of oil out of drum$/);
+    await shot(page, 'run_unready');
+    // The valve's own form, at the opening it hasn't.
+    await flows.getByRole('button', { name: 'Give oil_valve an opening' }).click();
+    const valve = page.getByRole('dialog', { name: /^oil_valve/ });
+    await valve.waitFor();
+    await page.waitForFunction(() => document.activeElement?.closest('[data-at="opening"]'));
+    await page.keyboard.type('0.5');
+    await press(page, 'Tab');
+    await untilText(page, 'its opening', (t) =>
+      /outlet_P = "4 bar"\nopening = 0\.5\n/.test(plan(t, '[unit.oil_valve]')),
+    );
+    await row(page, 'dynamic.start').click();
+    await flows.getByText('oil_valve’s opening').waitFor();
+    await row(page, 'dynamic.start').getByLabel('Not finished').waitFor({ state: 'detached' });
+    await run(page).click();
+    await page.getByRole('slider').waitFor({ timeout: 60_000 });
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it('puts a valve on a product, starts a vessel from its own state, and exports the run', async () => {
+    const text = `${separator.slice(0, separator.indexOf('[unit.oil_valve]'))}[diagram.stream.oil]
+at = [60, 24]
+
+[dynamic.fill]
+lasts = "2 min"
+`;
+    const answers = holding();
+    const page = await open(fileOf('fill.toml', text), '', 'diagram', answers.first);
+    await solve(page);
+    await group(page, 'analysis.dynamics');
+    const to = row(page, 'dynamic.fill');
+    await to.click();
+    const flows = setup(page).getByRole('table', { name: 'What sets each flow' });
+    await flows.getByRole('button', { name: 'Put a valve on it' }).click();
+    // On the way to the product, whose tag's place is the valve's own product's now.
+    const valve = page.getByRole('dialog', { name: /^valve1/ });
+    await valve.waitFor();
+    await untilText(page, 'the tag', (t) => t.includes('[diagram.stream.valve1_out]\nat = [60, 24]\n'));
+    await page.locator('.node[data-id="unit:valve1"]').waitFor();
+    assert.ok(!(await textOf(page)).includes('[diagram.stream.oil]'));
+    const field = (l: ReturnType<Page['locator']>, name: string) => l.getByRole('textbox', { name, exact: true });
+    // What it still lacked was said on a line of its own: that goes, and the form stays where it is.
+    const [was, lacked] = [await valve.boundingBox(), valve.getByText('Needed before it solves')];
+    assert.ok(was && (await lacked.count()));
+    await give(field(valve, 'Outlet pressure'), '4 bar');
+    await lacked.first().waitFor({ state: 'detached' });
+    const then = await valve.boundingBox();
+    assert.deepEqual([then?.x, then?.y], [was.x, was.y]);
+    assert.ok(then && then.height < was.height);
+    await valve.getByRole('button', { name: /^Sets its flow in a dynamic run/ }).click();
+    await give(field(valve, 'Opening'), '0.5');
+    await untilText(page, 'its settings', (t) => t.includes('outlet_P = "4 bar"\nopening = 0.5\n'));
+    await to.click();
+    await flows.getByText('valve1’s opening').waitFor();
+    assert.match(await said(page).innerText(), /^Not run yet/);
+    // From the vessel's own start, which it hasn't: nor have the valves a steady flow to be sized by.
+    await at(setup(page), 'from').selectOption('start');
+    await setup(page).getByText('drum has no start of its own.').waitFor();
+    await untilText(page, 'from', (t) => t.includes('from = "start"'));
+    await to.getByLabel('Not finished').waitFor();
+    assert.match(await said(page).innerText(), /^Can’t run yet: drum has no start of its own$/);
+    await shot(page, 'run_own_start');
+    await setup(page).getByRole('button', { name: 'Give drum its start' }).click();
+    const drum = page.getByRole('dialog', { name: /^drum/ });
+    await page.waitForFunction(() => document.activeElement?.closest('[data-at="start.T"]'));
+    await give(field(drum, 'Starting temperature'), '300 K');
+    await drum.getByRole('combobox', { name: 'Filled by' }).selectOption({ label: 'Starting pressure' });
+    await give(field(drum, 'Starting pressure'), '8 bar');
+    // Its fractions faster than reflux writes them: the second typed with the first on
+    // its way, and the third with the second, and none is lost for it.
+    const fraction = (of: string, x: string) =>
+      give(drum.getByRole('textbox', { name: `${of}'s fraction at the start` }), x);
+    const started = (x: string) => (t: string) =>
+      t.includes(`start = { T = "300 K", P = "8 bar", mole_fractions = { ${x} } }`);
+    await untilText(page, 'its pressure', (t) => t.includes('P = "8 bar"'));
+    answers.hold();
+    await fraction('methane', '0.5');
+    await page.waitForTimeout(300);
+    await fraction('n-butane', '0.3');
+    answers.release();
+    await untilText(page, 'both', started('methane = 0.5, n-butane = 0.3, n-hexane = ""'));
+    await fraction('n-hexane', '0.2');
+    await untilText(page, 'its start', started('methane = 0.5, n-butane = 0.3, n-hexane = 0.2'));
+    // One alone can't be changed: it's kept in the form till another makes them 1 again.
+    await fraction('methane', '0.4');
+    await drum.getByRole('alert').filter({ hasText: 'They sum to 0.9, not 1.' }).waitFor();
+    await fraction('n-butane', '0.4');
+    await untilText(page, 'both changed', started('methane = 0.4, n-butane = 0.4, n-hexane = 0.2'));
+    for (const [v, kv] of [
+      ['gas_valve', '12 m3/h'],
+      ['valve1', '1 m3/h'],
+    ] as const) {
+      await to.click();
+      await setup(page)
+        .getByRole('button', { name: `Give ${v} its Kv` })
+        .click();
+      const form = page.getByRole('dialog', { name: new RegExp(`^${v}`) });
+      await page.waitForFunction(() => document.activeElement?.closest('[data-at="Kv"]'));
+      await give(field(form, 'Size, Kv'), kv);
+      await untilText(page, `${v}'s size`, (t) => t.includes(`Kv = "${kv}"`));
+    }
+    await to.click();
+    await to.getByLabel('Not finished').waitFor({ state: 'detached' });
+    await run(page).click();
+    await page.getByRole('slider').waitFor({ timeout: 60_000 });
+    // Its table is the command's, and its plots a picture.
+    const now = await textOf(page);
+    const file = join(work, 'fill_command.toml');
+    writeFileSync(file, now);
+    execFileSync(serviceExe(), ['dynamic', file, '--csv', join(work, 'fill_command.csv')]);
+    const files = [join(work, 'fill.csv'), join(work, 'fill.svg')] as const;
+    for (const [k, name] of ['Export CSV…', 'Export SVG…'].entries()) {
+      await page.evaluate(
+        (f) => ((window as unknown as { __refluxDialogs: string[] }).__refluxDialogs = [f]),
+        files[k] ?? '',
+      );
+      await page.locator('.run').getByRole('button', { name }).click();
+      const deadline = Date.now() + 10_000;
+      while (!existsSync(files[k] ?? '') && Date.now() < deadline) await page.waitForTimeout(50);
+      await page.waitForTimeout(200);
+    }
+    assert.equal(readFileSync(files[0], 'utf8'), readFileSync(join(work, 'fill_command.csv'), 'utf8'));
+    const svg = readFileSync(files[1], 'utf8');
+    assert.match(svg, /^<\?xml [^>]*>\s*<svg [^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+    assert.match(svg, /<\/svg>\s*$/);
+    for (const label of ['drum.P', 'drum.level', 'gas.F']) assert.ok(svg.includes(label), label);
     noErrors(page);
     await page.context().close();
   });

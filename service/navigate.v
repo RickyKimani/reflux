@@ -14,6 +14,20 @@ pub enum NameKind {
 	spec
 	study
 	optimize
+	reconcile
+	controller
+	dynamic
+}
+
+// analyses are the kinds of table that name themselves alone, by their table's name:
+// [study.NAME.report] is no second [study.NAME].
+const analyses = {
+	'spec':       NameKind.spec
+	'study':      .study
+	'optimize':   .optimize
+	'reconcile':  .reconcile
+	'controller': .controller
+	'dynamic':    .dynamic
 }
 
 // Occurrence is a name written at bytes of the document, and whether it's
@@ -56,20 +70,19 @@ pub fn occurrences(text string, st &State) []Occurrence {
 				out << Occurrence{kind, key.name, key.start, key.end, false}
 				continue
 			}
-			if sp.keys[0].name !in ['feed', 'estimate', 'unit', 'reaction', 'spec', 'study', 'optimize'] {
+			top := sp.keys[0].name
+			if top !in ['feed', 'estimate', 'unit', 'reaction'] && top !in analyses {
 				continue
 			}
 			key := sp.keys[1]
-			kind := match sp.keys[0].name {
+			kind := match top {
 				'feed', 'estimate' { NameKind.stream }
 				'unit' { NameKind.unit }
-				'spec' { NameKind.spec }
-				'study' { NameKind.study }
-				'optimize' { NameKind.optimize }
-				else { NameKind.reaction }
+				'reaction' { NameKind.reaction }
+				else { analyses[top] }
 			}
 			// [study.NAME.report] names the study [study.NAME] defines.
-			whole := sp.keys.len == 2 || kind !in [.spec, .study, .optimize]
+			whole := sp.keys.len == 2 || top !in analyses
 			out << Occurrence{kind, key.name, key.start, key.end, whole
 				&& sp.keys[0].name != 'estimate'}
 			continue
@@ -97,13 +110,19 @@ pub fn occurrences(text string, st &State) []Occurrence {
 				}
 			}
 			.input {
-				// unit.cooler.outlet_T names the unit cooler.
+				// unit.cooler.outlet_T names the unit cooler, and
+				// controller.level.set_point, in a run, the controller level.
 				c := content(text, sp)
 				v := c.str()
 				p := v.split('.')
-				if p.len >= 3 && p[0] in ['unit', 'feed'] {
+				if p.len >= 3 && p[0] in ['unit', 'feed', 'controller'] {
 					from := p[0].len + 1
-					out << Occurrence{if p[0] == 'unit' { NameKind.unit } else { NameKind.stream }, p[1], c.at[from], c.at[from + p[1].runes().len], false}
+					of := match p[0] {
+						'unit' { NameKind.unit }
+						'feed' { NameKind.stream }
+						else { NameKind.controller }
+					}
+					out << Occurrence{of, p[1], c.at[from], c.at[from + p[1].runes().len], false}
 				}
 			}
 			.list {
@@ -242,14 +261,16 @@ const s_variable = 13
 const s_object = 19
 const s_event = 24
 
-// groups are the model tree's three sections and where each table goes
-// (D8): the basis, the flowsheet, the analysis; and settings.
-fn group_of(top string) (string, int) {
+// sections are the model tree's three (D8), and settings.
+const sections = ['Basis', 'Flowsheet', 'Analysis', 'Settings']
+
+// section_of is where a table goes among them.
+fn section_of(top string) int {
 	return match top {
-		'components', 'model', 'transport', 'reaction', 'site', 'definitions' { 'Basis', 0 }
-		'feed', 'estimate', 'unit' { 'Flowsheet', 1 }
-		'spec', 'study', 'optimize', 'fit' { 'Analysis', 2 }
-		else { 'Settings', 3 }
+		'components', 'model', 'transport', 'reaction', 'site', 'definitions' { 0 }
+		'feed', 'estimate', 'unit' { 1 }
+		'controller', 'spec', 'study', 'optimize', 'reconcile', 'dynamic', 'fit' { 2 }
+		else { 3 }
 	}
 }
 
@@ -259,7 +280,7 @@ fn symbol_kind(top string) int {
 		'feed', 'estimate' { s_object }
 		'reaction' { s_event }
 		'definitions' { s_variable }
-		'spec', 'study', 'optimize', 'fit' { s_function }
+		'controller', 'spec', 'study', 'optimize', 'reconcile', 'dynamic', 'fit' { s_function }
 		else { s_namespace }
 	}
 }
@@ -281,7 +302,7 @@ pub fn outline(text string, st &State) []Symbol {
 			continue
 		}
 		top := sp.keys[0].name
-		_, g := group_of(top)
+		g := section_of(top)
 		key := sp.keys[sp.keys.len - 1]
 		mut detail := ''
 		if top == 'unit' && sp.keys.len == 2 {
@@ -317,7 +338,6 @@ pub fn outline(text string, st &State) []Symbol {
 		groups[g] << sym
 	}
 	mut out := []Symbol{}
-	sections := ['Basis', 'Flowsheet', 'Analysis', 'Settings']
 	for g in 0 .. 4 {
 		if groups[g].len == 0 {
 			continue

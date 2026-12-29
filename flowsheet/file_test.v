@@ -330,6 +330,11 @@ fn test_a_wrong_field_is_refused_with_its_line_and_reason() {
 		'')
 	refused(sub('fractions = [0.5, 0.5]', 'fractions = [0.5, 0.4]'), lined('[unit.split]'), 'unit.split',
 		'sum to 0.9', '')
+	// Said to twelve figures: 0.7 + 0.1 is 0.7999999999999999 in doubles.
+	refused(sub('fractions = [0.5, 0.5]', 'fractions = [0.7, 0.1]'), lined('[unit.split]'), 'unit.split',
+		'sum to 0.8, not 1', '')
+	refused(sub('methane = 0.7', 'methane = 0.6'), lined('mole_fractions = {'), 'feed.feed.mole_fractions',
+		'they sum to 0.9, not 1', '')
 	refused(sub('fractions = [0.5, 0.5]', 'fractions = 0.5'), lined('fractions = ['), 'unit.split.fractions',
 		'a list of fractions', '')
 	// A temperature rise isn't a temperature, and a cooler's is below zero.

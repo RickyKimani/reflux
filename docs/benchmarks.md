@@ -361,3 +361,51 @@ Criterion 13's numbers against step 0's targets, each to the end of the main thr
 | The diagram of 105 units panned, frames a second | 60 | 56.7, the longest frame 18.3 ms |
 | The diagram of 105 units zoomed, frames a second | 60 | 55.6, the longest frame 36.0 ms |
 | The diagram of 105 units a unit moved, frames a second | 60 | 56.1, the longest frame 18.4 ms |
+
+## Newton on whole flowsheets, and a vessel through time
+
+M13 step 18, exit criterion 14. `tools/gen_m13_bench.py` writes `testdata/m13_bench.json`, on AMD Ryzen 5 PRO 3500U w/ Radeon Vega Mobile Gfx, Windows-11-10.0.26300-SP0, on 2026-12-29, with DWSIM 9.0.5.0 and reflux built with gcc 16.2.0 -prod. v0.12.0, built from its own sources the same way, and this version took turns, and each time is the median of the rounds' own medians.
+
+### Every recycle
+
+Each by the file's own method, then by `method = "newton"`, with the passes its blocks took.
+
+| | v0.12.0, passes | Now, passes | By Newton, passes |
+|---|---|---|---|
+| `cat1.toml` | 4.06 ms, 1 | 3.83 ms, 1 | 4.07 ms, 1 |
+| `every_unit.toml` | 173 ms, 14 | 177 ms, 14 | 75.8 ms, 4 |
+| `interlocking.toml` | 46.6 ms, 5 | 46.0 ms, 5 | 42.6 ms, 4 |
+| `reference.toml` | 31.8 ms, 4 | 31.4 ms, 4 | 36.0 ms, 3 |
+| `reference_dwsim.toml` | 32.5 ms, 4 | 33.5 ms, 4 | 27.7 ms, 3 |
+| `saturated_loop.toml` | 403 µs, 4 | 423 µs, 4 | 378 µs, 3 |
+| `ammonia-loop.toml` | 192 ms, 67 | 195 ms, 67 | 12.7 ms, 4 |
+| `fuel-cell.toml` | 4.53 ms, 1 | 4.58 ms, 1 | 4.60 ms, 1 |
+
+Of the 40 flowsheets in `testdata/flowsheets` and `examples` that solve, these and 32 with no recycle, the median takes 1.00 times v0.12.0's time by its own method, and the slowest, `saturated_loop.toml`, 1.07 times. A Newton pass carries every unit's derivatives round the loop, so it takes longer than another method's, and there are fewer.
+
+### Derivatives instead of more solves
+
+| | v0.12.0 | Now | By Newton | DWSIM |
+|---|---|---|---|---|
+| A study of the ammonia loop, 21 points with four derivatives each | 37.9 s | 4.01 s | 222 ms | |
+| Series reactions in a PFR, the most of the middle one (`series.toml`) | 536 ms, 90 solves | 172 ms, 10 solves | | |
+| Two-stage compression, the least work (`compression_dwsim.toml`) | 323 ms, 57 solves | 86.8 ms, 12 solves | | 1.98 s, bounded Brent, 18 solves |
+| Three inputs of the reference flowsheet, its recycle solved at each | 7.67 s, 194 solves | 590 ms, 14 solves | 429 ms, 14 solves | |
+| The reference flowsheet's spec (`reference_dwsim.toml`) | 199 ms, 18 passes | 198 ms, 18 passes | 60.0 ms, 6 passes | 15.1 s, an Adjust's secant at 1e-4, 7 solves |
+
+v0.12.0 took each derivative from five solves about its point. They come from the solution as it stands now. DWSIM's study gives none.
+
+### A vessel through time
+
+A 2 m³ vessel of methane and n-butane at 10 bar, fed at 350 K, its gas valve closed by a quarter at the start, for three minutes. DWSIM's own integrator, run from a script by its button's handler, takes a step you choose; reflux takes its own, to a tolerance.
+
+| | Steps | Time | DWSIM over reflux |
+|---|---|---|---|
+| DWSIM, 5.0 s steps | 36 | 106 s | 2100 |
+| DWSIM, 2.5 s steps | 72 | 3.99 min | 4800 |
+| reflux, at its default tolerance, 1e-6 | 15 | 50.1 ms | 1 |
+| reflux, at 1e-9 | 65 | 241 ms | |
+
+At its default, reflux ends 0.02 mK from where it does at 1e-9. The two programs' answers differ by 4.9 K for a reason that isn't their steps (`docs/m13-plan.md`, step 15): DWSIM keeps the vessel's enthalpy where a closed one keeps its internal energy.
+
+Half an hour of a flash drum with a controller on each of its two valves (`testdata/m13_dynamic/separator.toml`) takes reflux 687 ms, and a plant's eight readings reconciled with the reference flowsheet's recycle (`testdata/m13_reconcile/plant.toml`) 296 ms, in 5 solves.

@@ -65,6 +65,8 @@ const input = (key: string, text: string, more: Partial<Input> = {}): Input => (
   why: '',
   spec: '',
   found: null,
+  still: '',
+  controller: '',
   ...more,
 });
 const cooler = input('unit.cooler.outlet_T', '230 K');
@@ -128,10 +130,44 @@ const best: Table = {
   maximize: 'gas.n[CH4]',
   subject_to: ['cooler.duty >= -650 kW', '(gas.T in degC) <= 25'],
 };
+const monday: Table = {
+  readings: [
+    { of: 'feed.F', value: '102 mol/s', error: '1.5 mol/s' },
+    { of: 'gas.F', value: '67.7 mol/s', error: '2 %' },
+    { of: 'cold.T', value: '-41.6 degC', error: '0.5 degC', use: false },
+  ],
+  vary: [{ key: 'feed.feed.flow' }, { key: 'unit.cooler.outlet_T', least: '200 K', most: '260 K' }],
+};
+const pressure: Table = {
+  reads: 'drum.P',
+  set_point: '10 bar',
+  moves: 'unit.valve.opening',
+  action: 'direct',
+  between: [0.1, 0.9],
+  range: ['0 bar', '20 bar'],
+  gain: 4,
+  integral_time: '60 s',
+  derivative_time: '5 s',
+  lag: '2 s',
+};
+const turndown: Table = {
+  lasts: '30 min',
+  every: '1 min',
+  from: 'start',
+  changes: [
+    { at: '5 min', set: 'controller.pressure.set_point', to: '12 bar' },
+    { at: '15 min', set: 'feed.feed.flow', to: '12 mol/s', over: '2 min' },
+  ],
+  record: { gas: 'gas.F', split: 'fuel.F/(fuel.F + product.F)' },
+  tol: 1e-7,
+};
 const all: [PlanKind, Table][] = [
   ['spec', spec],
   ['study', study],
   ['optimize', best],
+  ['reconcile', monday],
+  ['controller', pressure],
+  ['dynamic', turndown],
 ];
 
 describe('held to the service', () => {
@@ -150,10 +186,16 @@ describe('held to the service', () => {
         readDraft('optimize', 'x', best),
         { ...(readDraft('optimize', 'x', best) as BestDraft), goal: 'minimize' },
       ]),
+      reconcile: written([readDraft('reconcile', 'x', monday)]),
+      controller: written([readDraft('controller', 'x', pressure)]),
+      dynamic: written([readDraft('dynamic', 'x', turndown)]),
     };
-    for (const kind of ['spec', 'study', 'optimize'] as const) {
-      const got = [...mine[kind]].map((k) => (k.startsWith('report.') ? 'report.x' : k));
-      const want = must(keys[kind]).filter((k) => k !== 'report' && k !== 'sensitivities');
+    const kinds = Object.keys(planWords) as PlanKind[];
+    expect(Object.keys(keys).sort()).toEqual([...kinds].sort());
+    for (const kind of kinds) {
+      const got = [...mine[kind]].map((k) => k.replace(/^(report|record)\..*/, '$1.x'));
+      const holders = ['report', 'sensitivities', 'changes', 'record'];
+      const want = must(keys[kind]).filter((k) => !holders.includes(k));
       expect([...new Set(got)].sort(), kind).toEqual(want.sort());
     }
   });
@@ -584,7 +626,7 @@ describe('the edits', () => {
       relation: pick(['<=', '=', '>='] as const),
       limit: amount(),
     });
-    const make = (kind: PlanKind): Draft => {
+    const make = (kind: 'spec' | 'study' | 'optimize'): Draft => {
       if (kind === 'spec') {
         const until = { ...equation(), relation: '=' as const };
         return { kind, name: 'x', vary: pick(['a', 'b']), lo: amount(), hi: amount(), until };
@@ -719,6 +761,9 @@ describe("a form's words", () => {
       spec: { one: 'Specification', lower: 'a specification', many: 'Specifications', first: 'spec1' },
       study: { one: 'Study', lower: 'a study', many: 'Studies', first: 'study1' },
       optimize: { one: 'Optimisation', lower: 'an optimisation', many: 'Optimisations', first: 'optimisation1' },
+      reconcile: { one: 'Reconciliation', lower: 'a reconciliation', many: 'Reconciliations', first: 'reconcile1' },
+      controller: { one: 'Controller', lower: 'a controller', many: 'Controllers', first: 'controller1' },
+      dynamic: { one: 'Dynamic run', lower: 'a dynamic run', many: 'Dynamic runs', first: 'run1' },
     });
   });
   test("a range's step", () => {

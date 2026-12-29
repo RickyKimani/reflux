@@ -7,7 +7,9 @@ Status: **approved as drafted on 2026-12-27.** Built on branch `m13`, from `main
 at `9ad9435`. Step 0 is done (2026-12-27). It amended D13, D17, D20 and D21 and
 settled D23, and has two mockups, all approved on 2026-12-27. Bundles B (steps 1 to
 4) and C (steps 5 to 8) are built (2026-12-28). C amends D9, D10 and D11 and M4's D8,
-and settles D12, all approved on 2026-12-28.
+and settles D12, all approved on 2026-12-28. Bundle D (steps 9 and 10) is built
+(2026-12-28), and E (steps 11 to 15) and F (steps 16 to 19) by 2026-12-29. D13, D15,
+D18 and D20 to D22 as built were approved on 2026-12-29. The exit review is at the end.
 
 ## Goal
 
@@ -199,16 +201,16 @@ error. reflux's integrator chooses its step to meet a tolerance.
 | D10 | When Newton fails | Its step is halved while a unit refuses or the residual grows. If it still fails, today's methods run from the start, and the report says which one solved it. **Amended in step 5, approved on 2026-12-28:** a step may leave the residual up to twice as large, since one round a phase's edge raises it once before the next lowers it, and six steps that don't halve the least so far end it. | An answer that was found before must still be found. |
 | D11 | Sensitivities | Studies use the exact ones. The report gives each derivative's source, exact or differences, and an error estimate for differences only. **Amended in step 7, approved on 2026-12-28:** where an input moves one of two inlets at a mixer's lowest pressure and not the other, or an empty stream's state is asked for, there's no exact one, and M8's differences of the whole flowsheet stand in, one-sided at a corner. | Criterion 4. |
 | D12 | Optimisation | `numeric.sqp`, with exact gradients. The path stays feasible, each evaluation a solved flowsheet. The infeasible path, tears as the optimiser's own unknowns, is built only if step 8 measures it at half the time or less. **Settled in step 8, approved on 2026-12-28:** it takes 0.57 to 1.15 of the time on four cases, so it isn't built. | With Newton, a warm solve is one or two iterations, so there may be little left to save. |
-| D13 | Reconciliation | `[reconcile.NAME]`: measured values, each with its standard deviation, and the inputs free to move. It minimises Σ((model − measured)/σ)² by `numeric.least_squares`, which gains bounds. It reports each measurement's adjustment, each input's interval, a test on the whole and one on each instrument. **Amended in step 0:** a measurement can be left out by `use = false`, staying in the file, and the report still says what it should have read. The test on each instrument shares its 5% among them all (Mah and Tamhane's), and names the worst alone. | It's a fit whose data is one plant state, so it reuses M8's. |
+| D13 | Reconciliation | `[reconcile.NAME]`: measured values, each with its standard deviation, and the inputs free to move. It minimises Σ((model − measured)/σ)² by `numeric.least_squares`, which gains bounds. It reports each measurement's adjustment, each input's interval, a test on the whole and one on each instrument. **Amended in step 0:** a measurement can be left out by `use = false`, staying in the file, and the report still says what it should have read. The test on each instrument shares its 5% among them all (Mah and Tamhane's), and names the worst alone. **Amended in step 10:** an input's limits are `least` and `most`, each optional, and one a limit holds has no interval; several instruments are named where the readings can't tell them apart; readings that check nothing are "unchecked"; an error in % is refused for a pure number. | It's a fit whose data is one plant state, so it reuses M8's. |
 | D14 | Formats | File format 10 (`method = "newton"`, `[reconcile.NAME]`, and dynamics' tables, D18 to D22). Study report format 2, and a dynamic report of its own, format 1. Report format 9 if step 5 adds the method that solved a block. ABI 2 stays, with new functions. | Each changes what a reader must know. |
-| D15 | Python units | `reflux.Unit` may define `jacobian`, from JAX for example. It's checked against differences the first time it's used. | Promised by M10b. A wrong one would otherwise only look like slow convergence. |
+| D15 | Python units | `reflux.Unit` may define `jacobian`, from JAX for example. It's checked against differences the first time it's used. **Amended in step 16:** a duty's row and a parameter's column may be left out, and are then differenced; a wrong one fails Newton with the entry named, while a study goes on by differences and its note says why. | Promised by M10b. A wrong one would otherwise only look like slow convergence. |
 | D16 | Before 1.0 or after | **Before.** The owner's draft "path to 1.0" put M13 after it, and changes if this is approved. | It's being done now, and 1.0's promise about the file format is better made once dynamics' tables are in it. |
 | D17 | How a vessel is solved | **Ordinary differential equations** in its moles and energy, by `numeric.rodas4` with exact derivatives. T and P come from Newton started at the last instant's answer. **Amended in step 0:** Newton's unknowns are each phase's own amounts, T and ln P, not T and P alone. A phase that runs out is dropped, and one that's due is found by testing each phase's stability, not by a PT flash. If that fails, the integrator takes a shorter step. No SUNDIALS: the roadmap's B5 and J3 are amended. | The probe. `rodas4` halves a step when an evaluation fails, so a near enough start can always be had. |
-| D18 | What holds material | A flash drum given a volume, a new `tank`, and a CSTR, which has one already. **Closed:** the volume is fixed and P is found. **Open:** P is fixed and the level moves. Level comes from a cylinder, upright or lying, with flat ends. | A drum without a volume is what it is today, so no flowsheet changes. |
+| D18 | What holds material | A flash drum given a volume, a new `tank`, and a CSTR, which has one already. **Closed:** the volume is fixed and P is found. **Open:** P is fixed and the level moves. Level comes from a cylinder, upright or lying, with flat ends. **Amended in steps 11 to 14:** a drum may also be held at its P by its vapour (`pressure = "held"`), and a CSTR's volume by what leaves it; a tank is the open one. A drum's level left out is half, or 0 where the steady answer has no liquid. An outlet closes smoothly over the last ten-thousandth of the volume its phase has. | A drum without a volume is what it is today, so no flowsheet changes. |
 | D19 | Everything else in a run | Calculated afresh at each instant, as if it settled at once. The report names these units. **A column is refused:** its trays hold minutes of liquid, so settling at once would be wrong and look right. | Heaters, valves and pumps settle in seconds. Trays with holdup are a milestone's work of their own. |
-| D20 | What sets a flow | On each path between two vessels, or a vessel and the outside, one thing: a valve by its opening and the pressures (IEC 60534's equations, liquid and gas, choked or not), or a flow given. Two, or none, is refused with the path named. A valve given no size gets the one that passes the steady flow at its opening. **Amended in step 0:** a liquid leaving a drum is at its bubble point, so its valve chokes at a small pressure drop. The report says when a valve is choked. | It keeps the problem to ordinary differential equations, and a solved flowsheet can be run in time without looking up a valve's Kv. |
-| D21 | Controllers | `[controller.NAME]`: PID in the ISA standard form, reading any variable an expression can name (`drum.level`) and moving any number the file gives (`unit.outlet.opening`). Limits with anti-windup; the derivative acts on the measurement. **Amended in step 0:** its gain has no unit, as in the standard, so a controller needs its instrument's `range`, 0 to 50 bar for one. | M8's names and keys, already checked and documented. |
-| D22 | A run | `[dynamic.NAME]`: how long, what to record, and what changes when, by step or ramp. It starts from the steady solution, or from a vessel's given T, P and level. The integrator stops at each scheduled change and starts afresh. | Stepping over a sudden change is the one way an adaptive integrator misses it. |
+| D20 | What sets a flow | On each path between two vessels, or a vessel and the outside, one thing: a valve by its opening and the pressures (IEC 60534's equations, liquid and gas, choked or not), or a flow given. Two, or none, is refused with the path named. A valve given no size gets the one that passes the steady flow at its opening. **Amended in step 0:** a liquid leaving a drum is at its bubble point, so its valve chokes at a small pressure drop. The report says when a valve is choked. **Amended in step 12:** a feed's flow gives way to a valve on its path; nothing flows backwards; an equal-percentage valve shuts at 0. | It keeps the problem to ordinary differential equations, and a solved flowsheet can be run in time without looking up a valve's Kv. |
+| D21 | Controllers | `[controller.NAME]`: PID in the ISA standard form, reading any variable an expression can name (`drum.level`) and moving any number the file gives (`unit.outlet.opening`). Limits with anti-windup; the derivative acts on the measurement. **Amended in step 0:** its gain has no unit, as in the standard, so a controller needs its instrument's `range`, 0 to 50 bar for one. **Amended in step 13:** it starts from the file's value whatever its error is, with no jump, and hears what depends on the flows through a lag, 1 s unless given. | M8's names and keys, already checked and documented. |
+| D22 | A run | `[dynamic.NAME]`: how long, what to record, and what changes when, by step or ramp. It starts from the steady solution, or from a vessel's given T, P and level. The integrator stops at each scheduled change and starts afresh. **Amended in steps 12 and 15:** a T or P a vessel is held at can't jump, only ramp. A run that can't go on keeps what it has, says when and why, and exits 1. | Stepping over a sudden change is the one way an adaptive integrator misses it. |
 | D23 | Three phases in a vessel | **Kept** (settled in step 0). D17's unknowns follow three phases of two compounds, through one vanishing and coming back. | Two compounds in three phases have one P for each T, so T and P can't be the unknowns there; the phases' own amounts can. |
 
 ## Steps
@@ -219,7 +221,7 @@ error. reflux's integrator chooses its step to meet a tolerance.
 | B | 1 to 4 | Every unit's derivatives |
 | C | 5 to 8 | Newton, specs, sensitivities, optimisation; a full tcc check |
 | D | 9 to 10 | Reconciliation |
-| E | 11 to 15 | Dynamics; a full tcc check |
+| E | 11 to 15 | Dynamics; a full tcc check with step 16's |
 | F | 16 to 19 | Python, the application, speed, the release; a full tcc check if V changed |
 
 B changes no answer, since nothing uses the derivatives until C.
@@ -250,22 +252,23 @@ B changes no answer, since nothing uses the derivatives until C.
 6. **Specifications — done,** in the same system.
 7. **Sensitivities — done,** for studies.
 8. **Optimisation — done,** with exact gradients, and D12's measurement.
-9. **Reconciliation:** bounds in `least_squares`, the tests on the residuals,
+9. **Reconciliation — done:** bounds in `least_squares`, the tests on the residuals,
    the closed-form and SciPy references.
-10. **Its table, report and command,** `reflux reconcile`.
-11. **A vessel's state** (D17, D18): T and P from what it holds, closed and open,
+10. **Its table, report and command — done,** `reflux reconcile`.
+11. **A vessel's state — done** (D17, D18): T and P from what it holds, closed and open,
     with exact derivatives, and its level.
-12. **The run:** a new `dynamics` module, valves by pressure (D20), scheduled
+12. **The run — done:** a new `dynamics` module, valves by pressure (D20), scheduled
     changes, output at even times, and the balance over the whole run.
-13. **Controllers** (D21).
-14. **The CSTR as a vessel,** its reactions going on as its contents change.
-15. **Its tables, report and command,** `reflux dynamic`, and the references:
+13. **Controllers — done** (D21).
+14. **The CSTR as a vessel — done,** its reactions going on as its contents change.
+15. **Its tables, report and command — done,** `reflux dynamic`, and the references:
     the paper, the closed forms, DWSIM's separator with each difference explained.
-16. **The C API and Python** (D15), reconciliation and dynamic runs included.
-17. **The application:** both forms, controllers on the diagram, the plots against
+16. **The C API and Python — done** (D15), reconciliation and dynamic runs included.
+17. **The application — done:** both forms, controllers on the diagram, the plots against
     time, the solver's method, the derivatives' source in a study.
-18. **Speed,** against DWSIM by its own forms (criterion 14).
-19. **The release, the docs and the exit review.**
+18. **Speed — done,** against DWSIM by its own forms (criterion 14).
+19. **The release, the docs and the exit review — done,** but for the entry's date and the tag,
+    which wait for the owner's word.
 
 ## Step 0, written up
 
@@ -690,7 +693,357 @@ build and the smoke runs by hand. Newton's start of a step was simplified during
 every test that uses Newton passed again after. The eighteen lessons are right on this
 branch, and the 272 Python tests pass against the library built from it.
 
-### What 0.13.0's CHANGELOG entry must say
+## Steps 9 and 10, written up: reconciliation
+
+Built together, 2026-12-28. The formulas are in `design.md`, "Reconciling a flowsheet" and
+"Least squares"; the table in `flowsheet-format.md`, the report in `report-format.md`.
+
+### Step 9: the least squares and the tests — done
+
+- **`numeric.least_squares` takes bounds,** each step the best within them (Stark and
+  Parker's method inside Kanzow, Yamashita and Fukushima's), and a second way to be done,
+  for residuals that can all reach zero. A problem with neither keeps its bits.
+  - Its step within a box against every combination of stops, 400 seeded problems.
+  - Bard's, Kowalik and Osborne's and Rosenbrock's functions within bounds that hold none,
+    one or two of their parameters, ten cases, against SciPy and mpmath.
+- **It names what the data can't settle:** the parameter, and those it can't be told from.
+- **`numeric.leverages` and `chi_squared_quantile`,** the latter to 1e-14 of mpmath's or its
+  conditioning.
+- **`study/reconcile.v`:** every evaluation a solve at 1e-12 from the last, its derivatives
+  exact.
+
+| Case | Against | Furthest off, in standard errors | Solves |
+|---|---|---:|---:|
+| A bypass, seven sets of readings | Lagrange's equations at 50 digits | 1.2e-8 | 4 to 5 |
+| A PFR, two sets | its closed form, by SciPy and mpmath | 5.4e-8 | 5 to 6 |
+| The reference flowsheet, three sets | SciPy on reflux's solves | 1.2e-7 | 5 to 6, SciPy's 25 to 31 |
+
+- **False alarms,** over 100,000 sets of honest readings of the bypass: the sum of squares
+  5.05%, a single instrument 4.49%, either 6.27%, where each claims 5%. **A bad one,** eight
+  of its errors out, is the one named in 98.9%, and another in 1.0%. Forty sets go through
+  the flowsheet too, and give what the hundred thousand's formulas do.
+- **The reconciled flowsheet closes every balance:** each component's, worked out in the
+  test, and the file solved afresh at the answer reads the same.
+
+### Step 10: the table, the report and the command — done
+
+`[reconcile.NAME]` (`flowsheet/reconcile.v`), report format 1 (`study/reconcile_report.v`) and
+`reflux reconcile FILE [NAME] [--json OUT] [--csv OUT]`. What D13 left open:
+
+- **Limits are `least` and `most`,** each optional, where a spec and an optimisation have
+  `between`: most inputs need none. An input a limit holds has no interval, and says so.
+- **An error may be a percentage of the reading,** but not a pure number's: 2 % of a mole
+  fraction could be of it or of the whole.
+- **"Unchecked" is an answer of its own:** with only as many readings as inputs nothing checks
+  them, and one reading that nothing else checks says so beside it.
+- **Several instruments are named where the readings can't tell them apart.** Three meters
+  round one balance are always equally far out. D13 has the worst alone named.
+- **It exits 0 when the readings disagree,** since that's an answer. The report's `status`
+  says which.
+- **What can't be settled is refused with what to do,** as `the readings can't tell
+  feed.f1.flow and unit.split.flows.f2 apart`.
+
+A rename in the application reaches a reconciliation's readings and inputs; its form is
+step 17's.
+
+### What was found
+
+- A stop asked for part-way went on trying shorter steps, a dozen of them, before it was
+  heard. `numeric.Halt` ends the least squares at once.
+- Where no step's flowsheet could be solved, the reason given was that the readings were
+  noisy. It now gives the flowsheet's own.
+- The bounded step had a guard against freeing a bound that stops at once. It was wrong in 1
+  problem in 2,500: an input came back held at a limit it should have left. The mistakes below
+  found it, a probe of 1,500,000 random problems showed the step needs no guard, and it's gone.
+
+### Planted mistakes and checks
+
+142 planted: 88 caught, 43 more after tests were added or tightened, 6 whose code went (that
+guard, the threshold beside it, a choice of value at a bound, and the χ² quantile's lower
+bracket), and 5 explained. The five change the way to the answer and never the answer:
+
+- how far a stopped step moves the other inputs;
+- which of several bounds is freed first (two of them);
+- the bounds in the test that judges a step too small for Σr² to show its fall, since the
+  answer's own test comes after it;
+- how fast the χ² quantile's bracket grows.
+
+The full tcc check passed on 2026-12-28: 234 test files in 93 minutes, fmt, vet, the build and
+the smoke runs, on a clean copy of the tree as it was before step 11. The Python tests passed
+there too (272), and `tools/gen_m13_reconcile.py` writes its file again byte for byte.
+
+## Steps 11 to 15, written up: a flowsheet through time
+
+Built together, 2026-12-28. The equations are in `design.md`, "Runs through time"; the tables
+in `flowsheet-format.md`, the report in `report-format.md`.
+
+### Step 11: a vessel's state — done
+
+- **`flash/holding.v`:** a state from amounts and two of T, H or U with P or V, by Newton from
+  the state before, on the same matrix a flash's derivatives solve with. A phase that runs
+  out goes; one that's due is found by the stability test and given a hundredth of what
+  there is.
+- **300 random mixtures,** each from another up to 15 K and 25% of P away, held at U and V and
+  at H and P: 600 of 600 found, 178 of them split, in at most 10 steps, each checked from
+  scratch. From hundreds of kelvins away, 166 of 200 are found and the rest refused, none
+  answered wrongly.
+- **Phases that go and come back,** three of two compounds among them (D23), end where they
+  began.
+- **Levels** (`dynamics/level.v`), a lying cylinder's against its circle's integral.
+
+### Step 12: the run — done
+
+- **The `dynamics` module:** each vessel's amounts and energy by `rodas4`, everything between
+  them calculated afresh at each instant by the units' own `calculate` (`flowsheet/passing.v`),
+  with an exact Jacobian carried through them.
+- **Valves by IEC 60534-2-1** (`dynamics/valve.v`), a tank's under its liquid's weight.
+- **One thing sets each flow** (`dynamics/network.v`), or the run is refused with the path
+  named and the keys that would set it.
+
+The Jacobian against central differences, over each row's largest, on twenty flowsheets:
+
+| Flowsheet | Furthest off |
+|---|---:|
+| a drum with two valves; kept at its T; held at its P; both | 3.4e-9; 4.5e-9; 8.8e-8; 1.4e-8 |
+| two in a row with a heater between; one held at its P fed by the other | 6.6e-8; 1.2e-8 |
+| two controllers | 7.7e-10 |
+| a tank kept at its T; heated; each as its P changes | 2.8e-8; 1.5e-10; 1.5e-9; 7.2e-9 |
+| a drum as its T, P, flows and feed change | 4.6e-8 |
+| fed through a valve; choked on a liquid that isn't boiling | 1.4e-8; 1.3e-7 |
+| within the last of its liquid; of its vapour; by flows given | 2.3e-7; 5.2e-8; 2.3e-7 |
+| a stirred reactor: at its P; at its T; let out by a valve | 1.2e-9; 1.6e-9; 5.4e-10 |
+
+Its closed forms (criterion 9):
+
+| Case | Furthest off |
+|---|---:|
+| a tank draining by its own weight; one lying down | 5.5e-7; 1.7e-8 |
+| a vessel filled with an ideal gas | 8.3e-8 |
+| a stirred reactor starting up | 7.0e-7 |
+| a PID on a level, by the matrix exponential | 3.1e-9 |
+
+The error falls with the tolerance: 4.9e-4, 7.2e-6 and 3.3e-7 at 1e-3, 1e-5 and 1e-7. Steady
+stays steady to 1e-9, and a step ends at the steady solver's answer to 1e-6 (criterion 11).
+
+### Step 13: controllers — done
+
+`[controller.NAME]`, the ISA standard's PID. It doesn't wind up: held shut for twenty minutes,
+it opens at once when its set point falls below its reading.
+
+### Step 14: the CSTR as a vessel — done
+
+What it holds reacts at its own T, P and composition (`reactors/holding.v`), its volume full.
+Fogler's isomerisation, started cold, comes to the steady answer, and a controller on its cooling
+holds it at 365 K.
+
+### Step 15: the tables, the report, the command, the references — done
+
+`reflux dynamic FILE [NAME] [--json OUT] [--csv OUT]`, report format 1 (`dynamics/report.v`).
+
+**The paper's four examples** (Gonçalves, Castier and Araújo 2007), its numbers in brackets:
+
+| Example | What | reflux | The paper |
+|---|---|---:|---:|
+| 2 | P at the start, MPa | 0.46384 | 0.46327 |
+| 3 | lowest P, MPa, and when | 0.4498 at 22 min | 0.4478 at 24 min |
+| 3 | P and T at the end | 0.4603, 292.50 K | 0.4557, 292.2 K |
+| 3 | what it holds, kmol | 0.486, 0.762, 0.819, 1.141, 1.254, 1.539 | 0.48, 0.77, 0.82, 1.14, 1.25, 1.53 |
+| 4 | P's range, MPa | 0.4638 to 0.5158 | 0.4633 to 0.5155 |
+
+Its constants are of 1987 and reflux's are ChemSep's, which moves P by about as much. The first
+example needed the paper's own heat capacity of methane, 22% low at 127 K.
+
+**DWSIM's separator,** with gas alone and its valve closed by a quarter. Stepping as DWSIM does,
+its rows come out to 2.0e-4 K, 2.6e-5 in P and 2.8e-5 in flow. Its choices, put right one at a time,
+at 175 s:
+
+| | T, K | P, bar |
+|---|---:|---:|
+| DWSIM, 5 s steps | 346.403 | 12.8296 |
+| no step | 346.415 | 12.8044 |
+| and U kept, not H | 351.302 | 12.8983 |
+| and IEC's valve: reflux | 351.2683 | 12.88958 |
+
+DWSIM keeps the enthalpy where a closed vessel keeps its internal energy, 5 K in three minutes.
+With a liquid its flash at a volume puts 0.59 m³ in the vessel's 0.5, so the comparison is on gas.
+
+### What was found
+
+- An unknown word, and an opening of 1.1, had been taken by the readers. Refused now.
+- A level nobody gave refused a vessel of gas alone. It's 0 there now.
+- A feed of no flow is refused when the file's read, so the code for one at a valve went.
+- A change made at once was kept only as it was after, so a plot drew a valve's shutting as a
+  slope from the time before. It's kept on both sides now.
+- Newton's own limit on how far T moves a step (`flash/holding.v`) did nothing any test or
+  sweep could find: a step that leaves the model's range is halved anyway. It went.
+
+### Planted mistakes
+
+246, one at a time in a scratch copy: 158 caught by the step's own tests, 76 once a test was
+added or the whole of its module's were run, 6 whose code went (among them the limit on T
+above), 6 explained:
+
+- three cost time and change no answer, or only the order things are listed in;
+- a vessel of more than three phases, and two phases both vapour beside a critical point: none
+  was met in the 300 mixtures;
+- one needs a run that doesn't close, and RODAS4 keeps a linear balance.
+
+## Step 16, written up: Python
+
+Built 2026-12-28. The check of a unit's own derivatives is in `design.md`, "A Python unit's own
+derivatives"; how to use all of it in `python.md`.
+
+- **A Python unit's `jacobian`** (D15; `flowsheet/external_tangents.v`, `capi/units.v`,
+  `python/reflux/units.py`). It moves each thing `calculate` was given alone; reflux carries
+  that along with how those move together. A duty's row and the parameters' columns may be left out.
+- **It's held to differences** the first time each unit's is asked for, each number to its own.
+  Newton refuses a wrong one, naming the entry; a study differences the unit and says so.
+- **Four functions more in the C API,** ABI 2 still: `reflux_flowsheet_jacobians`,
+  `_derivatives`, `_reconcile` and `_dynamic`. In Python `derivatives()`, `run_reconcile()` and
+  `run_dynamic()`, with `Derivatives`, `ReconcileResult` and `DynamicResult`. What each
+  gives is its command's `--json`, byte for byte.
+- **The builder writes format 10.**
+
+| Checked | Furthest off |
+|---|---:|
+| a heater written as a Python unit against reflux's own heater | 0 |
+| one given at P and H, with a duty and two parameters, against differences | 8.4e-9 |
+| the same through the C API: by T, by its duty | 0, 8.4e-10 |
+| a study's 3,179 derivatives on 192 flowsheets, against differences | 1.5e-8 |
+
+### What was found
+
+- A wrong number passed where any compound was absent from the feed, since the difference by
+  that compound's flow is one-sided and its error large. Each number is held to its own
+  difference's error now, not the worst of them.
+- A mistake in a flow was reported as one in an enthalpy. The flows are looked at first.
+- A parameter at 0 has no size to step by. It isn't checked.
+
+### Planted mistakes
+
+100 in V: 53 caught at first, 44 after tests were added or tightened, 3 explained (a duty
+left to the balance is said twice, by the outlets and by itself; two cost time alone).
+35 in the Python package: 25 caught at first, 10 after tests were added.
+
+## Step 17, written up: the application
+
+Built 2026-12-28, after the mockups approved in step 0. How it looks is in `ui-design.md`,
+"Reconciling and running through time"; how it works in `design.md`, "The application".
+
+- **The service** (`service/`): `reflux/reconcile`, `reflux/dynamic` and `reflux/flows`, what
+  sets each flow of a run. `reflux/edit` knows the new tables, and writes a long list of them a
+  table to a row. The forms' fixtures hold every key the readers know.
+- **Forms** for a reconciliation, a run and a controller, a vessel's settings in its unit's
+  form, and the Tank and the Controller in the palette.
+- **Controllers on the diagram,** each a circle with its letters and two signals, placed where
+  they're free.
+- **What was found:** a reconciliation's verdict and its readings; a run's plots on one time
+  axis, and any moment of it in the results pane and the stream table.
+- **A run says what keeps it from starting** before it's asked for: each flow nothing sets,
+  each vessel with no start, each with a button to where it's put right.
+- **The solver** has a section of its own in the Simulation tab, and a study says where its
+  derivatives come from.
+- **`ui/parity.json`** has nine more actions, each the command's bytes (criterion 13).
+
+Not in the mockups, so to be looked at: the Solver section and *How it's solved…*; the list of
+what a run from its vessels' own starts lacks; the palette's group renamed "Separation and
+storage", and its "Control" group.
+
+### What was found
+
+In released versions too:
+
+- **The diagram stopped following the flowsheet** once a study's page had covered it (v0.11.0,
+  v0.12.0): what's worked out for the drawing belonged to the first component that asked, and
+  went with it. It belongs to the application now, until its file is closed.
+- **A file closed without its changes and opened again** was drawn as it had been when closed
+  (v0.12.0).
+- **A unit put on a product** whose tag had a place in the file was refused (v0.11.0, v0.12.0).
+- **Lay out, asked for just after an undo,** worked from the drawing before it, so it did
+  nothing and said nothing (v0.11.0, v0.12.0). It waits for the drawing now, as every other
+  action did.
+- **A unit's form jumped across its unit** when a line in it came or went, since its side was
+  chosen again at each change of its height (v0.11.0, v0.12.0). Once pressed or typed in, it
+  keeps the side it's on while there's room there. A browser test that failed once in five
+  runs, on a busy machine, led to it.
+- **Names on the diagram ran into the marks** that say what's solved, as the lessons had found
+  on the ammonia loop. They're kept off them, a unit's with one more place to go: above it,
+  ending where its mark begins.
+
+In what was being built:
+
+- **Values:** a controller that reads a difference of temperatures took "5 degC" as 278.15 K. A
+  starting fraction typed while the last was being written was lost. A vessel's level typed
+  before its volume was refused, as was a tank with nothing to feed it.
+- **Edits:** changing which of several keys is given could take the table out with the old one.
+  A new reading landed on the line of the one before. A list written in one line was written
+  again in rows.
+- **Plots:** a step was drawn as a slope, till a run kept both sides of it. Lines that lie on
+  one another are one now, with both names.
+- **The diagram:** in a crowded drawing a controller's signal could run through its own circle,
+  so circles keep two cells from every stream. Two controllers reading one drum left it at one
+  place, as if they shared a tapping. Each signal has a place of its own now.
+- **Words:** a run's status read only what was typed and not yet in the file. A sum of 0.9 was
+  said as 0.8999999999999999.
+- **Forms:** closing one threw, and the cursor didn't reach a setting in a folded part.
+
+### Planted mistakes
+
+- **In the service, 134:** 102 caught at first, 26 after tests were added or tightened, 5 whose
+  code went, 1 explained (it saves a check that would say the same).
+- **In the interface,** Stryker's: 2,646 on every new or changed line of `src/lib`. 2,368 were
+  caught at first, 238 after tests were added or their code went, and 40 are explained: a
+  default for what can't be missing, which only TypeScript asks for, or a shortcut that
+  changes no answer. Then 349 on the controllers' code as rewritten, 343 caught, the other 6
+  among those explained. Ten of the caught make a loop that never ends.
+
+## Step 18, written up: speed
+
+Measured 2026-12-29 (`tools/gen_m13_bench.py`, `testdata/m13_bench.json`), and the whole of it is in
+[benchmarks.md](benchmarks.md). v0.12.0 was built from its tag the same way and took turns with this version.
+
+| | v0.12.0 | Now | By Newton | DWSIM |
+|---|---:|---:|---:|---:|
+| 40 flowsheets by their own method, the median's ratio | 1 | 1.00 | | |
+| The slowest of them against before, `saturated_loop` | 1 | 1.07 | | |
+| The ammonia loop | 192 ms | 195 ms | 12.7 ms | |
+| Its study, 21 points with four derivatives each | 37.9 s | 4.0 s | 0.22 s | |
+| Three inputs optimised with a recycle | 7.7 s | 0.59 s | 0.43 s | |
+| The compression's least work | 323 ms | 87 ms | | 2.0 s |
+| The reference flowsheet's spec | 199 ms | 198 ms | 60 ms | 15.1 s |
+| A vessel of gas through three minutes | | 50 ms | | 106 s |
+| A plant's eight readings reconciled | | 296 ms | | |
+
+- **A Newton pass costs more than another method's,** since it carries every unit's derivatives round
+  the loop. Where a loop took four passes it saves little, and on `reference.toml` it takes 15%
+  longer. The default stays Wegstein.
+- **The first measurement said 11% slower** on two flowsheets and 21% faster on another. Each quick
+  solve was timed for 10 ms a round, v0.12.0 always first. Now each is timed for 0.3 s and every other
+  round goes the other way about. What a solve allocates, which no clock moves, is the same to 0.04% but
+  for `every_unit`, 7.5% more for the pass that looks for a recycle's own pressure (step 5).
+
+## Step 19, written up: the release
+
+- **0.13.0** is in `v.mod`, the package, the application and the nineteen goldens, where only the version,
+  `solved_by`, `iterations` and the format moved. The entry is written and has no date. The release gate
+  refuses for the working tree, the branch and the date alone.
+- **The lessons** were done again in the window, all eighteen, and their PDFs made with 0.13.0. No sentence
+  changed. Ten pictures of 94 did: the forms' new folds, the Solver's row, and names kept off marks. What a
+  lesson's steps build is compared with the shipped file without its format, since a new flowsheet
+  says 10 and the shipped ones 9, which 0.12 can read. The fridge's forms are a little smaller, to keep it
+  to three pages.
+- **The built application** passes its whole test on Windows with the 0.13.0 service.
+
+### Checks
+
+- The full tcc check, in a copy of the tree as it would be committed: 245 test files in 99 minutes. 244
+  passed, and `benchmarks/m13_test.v`, which reads step 18's timings, passed once they were written.
+  fmt and vet, and the build and the smoke runs by hand.
+- Python 296, on the library built with gcc.
+- The application: Vitest 1,717, the browser tests 101 with the parity table, against 0.13.0's pictures,
+  svelte-check, lint and Prettier.
+
+## What 0.13.0's CHANGELOG entry must say
 
 - `method = "newton"` (file format 10). A Wegstein too slow for its passes goes on by
   Newton, so more recycles are solved by default.
@@ -699,6 +1052,23 @@ branch, and the 272 Python tests pass against the library built from it.
   format 2, and the CSV's new `source of` columns.
 - A study's derivatives and an optimisation's gradients are exact, and what isn't says so.
 - A solution's energy balance allows for what its units were off by.
+- `[reconcile.NAME]` (file format 10), `reflux reconcile`, and its report format 1.
+- Runs through time (file format 10): a flash drum's `volume` and what goes with it, the new
+  `tank`, a CSTR's `pressure` and `start`, a valve's `opening` and `Kv`, `[controller.NAME]`,
+  `[dynamic.NAME]`, `reflux dynamic` and its report format 1.
+- Four new functions in the C API, still ABI 2: `reflux_flowsheet_reconcile`, `_dynamic`,
+  `_derivatives` and `_jacobians`. In Python, `run_reconcile`, `run_dynamic`, `derivatives` and a
+  unit's `jacobian`.
+- A flowsheet built in Python is format 10, from 8, so a unit left without a setting is a
+  `SolveError` when it's solved, not a `LoadError`.
+- The application: forms for reconciliations, runs through time and controllers, plots over
+  time, the moment shown everywhere, and the Solver section.
+- Faults fixed in the application, in v0.11.0 and v0.12.0 both but the second, looked for in
+  v0.12.0 alone. Once a study's page had covered the diagram, the diagram stopped following
+  the flowsheet: a unit put in never appeared. A file closed without its changes and opened
+  again was drawn as it had been when closed. A unit put on a product whose tag had a place in
+  the file was refused.
+- Fractions that don't sum to 1 are said to twelve figures ("they sum to 0.9, not 1").
 
 ## What the owner can give
 
@@ -742,3 +1112,63 @@ the owner confirmed with the approval:
   formula, and an equation of state behind a flash isn't one.
 - **Closed loops** with no feed, a fridge for example. The roadmap doesn't name
   them either.
+
+## Exit review
+
+Each criterion against what was built and measured. Amended on the way and approved: D13, D17,
+D20 and D21 (step 0), D9, D10, D11 and M4's D8 (bundle C). What was approved on
+2026-12-29, and what still waits for the owner, are listed at the end.
+
+1. **The same answers: met** (step 5). Newton and the default method agree on every golden and
+   every example that iterates, each solved to 1e-12 (`flowsheet/newton_test.v`), and every balance is
+   checked as before. By the default method no golden's number has moved.
+2. **Fewer iterations: met** (step 5). The ammonia loop takes 5 passes, from 52, its residuals falling
+   from 2.6e-3 to 9.9e-10 to 6.0e-15. Each recycle's count is held.
+3. **Every unit's derivatives are right: met** (steps 1 to 4, and the tank's in step 12). All twenty
+   types, against differences within those differences' own error and against conservation to 7e-14 at worst.
+4. **Sensitivities are exact: met** (step 7). M8's closed forms to 1.1e-12, where differences had
+   1.7e-10, with nothing solved for them. One that still comes from differences says so, with its error.
+5. **Specifications converge with the recycle: met** (step 6), to M8's answers, in 3 to 7
+   evaluations where they took up to 30.
+6. **Optimisations reach M8's optima: met** (step 8), in 3 to 14 solves where they took 13 to 194.
+7. **Reconciliation is right: met** (steps 9 and 10). Within 1.2e-7 of a standard error of Lagrange's
+   equations, a closed form and SciPy. False alarms 5.05% where it claims 5%, and a bad instrument is
+   the one named 98.9% of the time.
+8. **Nothing is hidden at an edge: met** (steps 4 and 7). A derivative there keeps to one side,
+   and its note names the unit and what's appearing.
+9. **A vessel through time matches the references: met** (steps 11 to 15). The paper's four examples are as
+   close as its constants of 1987 allow, five closed forms are met to 7e-7 or better, and the error
+   falls as the tolerance does.
+10. **A dynamic run keeps its balances: met** (step 12). A run that doesn't close is an error, and each
+    report says how well it did.
+11. **Steady stays steady: met** (step 12), to 1e-9 with nothing changed; after a step it ends at the
+    steady solver's answer, to 1e-6.
+12. **From Python: met** (step 16). The method, the derivatives as arrays, a unit's own, reconciliation and
+    runs, each its command's bytes.
+13. **In the application: met** (step 17). A reconciliation and a run are made, run and read without the
+    text; the nine actions they add to `ui/parity.json` each give their command's bytes.
+14. **Speed is measured: met** (step 18). By its own method no flowsheet takes more than 1.07 times
+    v0.12.0's time, and half take no more than it did. DWSIM takes 106 s over three minutes of its
+    vessel, reflux 0.05 s.
+15. **Released as v0.13.0: waits for the owner's word.** Its entry is written, undated. The planted mistakes of each
+    step are caught, tested for or explained (their counts are in each write-up). CI's jobs are
+    read after the push.
+
+### Approved at the end
+
+By the owner, on 2026-12-29:
+
+- **Six decisions as built,** each marked "Amended in step N" in the table: D13 (reconciliation), D15
+  (a Python unit's own derivatives), D18 (what holds material), D20 (what sets a flow), D21 (controllers)
+  and D22 (a run).
+- **Four things in the application that the mockups don't have:** a "Separation and storage" group in the
+  palette with the Tank in it, and a "Control" group with the Controller; the Solver section of the
+  Simulation tab, with "How it's solved…" in Convergence; a run's list of what its vessels' own starts lack,
+  each with a button to it; and "Run the analysis shown" in the Run menu.
+- **The README's first sentence,** which now says reflux runs flowsheets through time.
+
+### What waits for the owner
+
+- **The release:** the push, the pull request, the entry's date and the tag.
+- **Whether a 0.12.1 is wanted** for the faults in released versions, or they wait for 0.13.0: the
+  recycle solved at the wrong pressure (v0.4.0 to v0.12.0), and the application's six (v0.11.0 and v0.12.0).

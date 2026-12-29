@@ -3,8 +3,9 @@
 // its last tab goes. Each function returns a new area; none changes its input.
 
 /**
- * A tab's kind. A study, an optimisation and a fit (step 9) are a file's
- * runs by name; the steam table is the application's.
+ * A tab's kind. A study, an optimisation, a fit (step 9), a reconciliation
+ * and a dynamic run (M13) are a file's runs by name; the steam table is the
+ * application's.
  */
 export type DocKind =
   | 'start'
@@ -16,17 +17,24 @@ export type DocKind =
   | 'study'
   | 'optimize'
   | 'fit'
+  | 'reconcile'
+  | 'dynamic'
   | 'water'
   | 'plot'
   | 'symbols'
   | 'examples';
 
+/** The tabs that are a file's run, by name, and what runs them. */
+export type RunDocKind = 'study' | 'optimize' | 'fit' | 'reconcile' | 'dynamic';
+const runDocs: readonly DocKind[] = ['study', 'optimize', 'fit', 'reconcile', 'dynamic'];
+export const isRun = (k: DocKind | undefined): k is RunDocKind => runDocs.includes(k as DocKind);
+
 /**
  * The Simulation tab's sections (the owner's notes, approved on 2026-12-21):
- * step 8's basis editors, views of a flowsheet's text, and the units of
- * measure, the application's.
+ * step 8's basis editors and M13's solver, views of a flowsheet's text, and the
+ * units of measure, the application's.
  */
-export type Section = 'components' | 'models' | 'reactions' | 'units';
+export type Section = 'components' | 'models' | 'reactions' | 'solver' | 'units';
 
 /** A tab that stays while its flowsheet is open: no closing it alone. */
 export const pinned = (t: Tab): boolean => t.kind === 'simulation';

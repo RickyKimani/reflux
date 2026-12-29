@@ -170,6 +170,121 @@ fn test_optimize_prints_the_optimum_and_writes_its_reports() {
 	assert none_ == 1 && why.contains('has no optimisations: add a [optimize.NAME]'), why
 }
 
+// A reconciliation (M13 step 10): `reflux reconcile` prints what the tests say, each
+// reading and each input, writes its JSON and CSV, and exits 0 whether or not the
+// readings agree; one with no answer exits 1, still writing its report; a wrong name or a
+// second one exits 2, and a file with none 1.
+fn test_reconcile_prints_the_readings_and_writes_its_reports() {
+	file := os.join_path(@VMODROOT, 'testdata', 'm13_reconcile', 'bypass.toml')
+	json_path, csv_path := scratch('reconciled.json'), scratch('readings.csv')
+	code, out, err := quiet(['reconcile', file, 'wrong', '--json', json_path, '--csv', csv_path])
+	assert code == 0 && err == '', err
+	assert out.contains('reconciliation wrong, in 4 iterations and 5 solves.'), out
+	assert out.contains('f3.F disagrees most: 6.8 standard errors, where 2.6 is the most chance explains.'), out
+	assert out.contains('The sum of squares is 48.572: chance alone keeps it under 9.4877, 95 times in 100.'), out
+	assert out.contains(' suspect'), out
+	j := json2.decode[json2.Any](os.read_file(json_path)!)!.as_map()
+	assert j['format']!.int() == 1 && j['status']!.str() == 'disagree' && j['reconcile']!.str() == 'wrong'
+	assert j['readings']!.as_array().map(it.as_map()['suspect']!.bool()) == [false, false, true,
+		false, false, false]
+	lines := os.read_file(csv_path)!.split_into_lines()
+	assert lines.len == 7 && lines[3].starts_with('f3.F,mol/s,true,43.8495,0.5,'), '${lines}'
+	assert lines[0] == 'reading,unit,used,read,error,reconciled,its standard error,check,standard errors off,suspect'
+	left, said_left, _ := quiet(['reconcile', file, 'left_out'])
+	assert left == 0 && said_left.contains('The readings agree with the flowsheet and with each other.')
+	assert said_left.contains(' -6.8  left out'), said_left
+	held, said_held, _ := quiet(['reconcile', file, 'at_a_limit'])
+	assert held == 0 && said_held.contains('at its most: the readings would take it further'), said_held
+	// What nothing checks says so, and its change is 0, not the solve's rounding.
+	exact, said_exact, _ := quiet(['reconcile', file, 'just_enough', '--json', json_path])
+	assert exact == 0 && said_exact.contains('so nothing checks them.'), said_exact
+	assert said_exact.contains('99.694       0                —  nothing else checks this reading'), said_exact
+	unchecked := os.read_file(json_path)!
+	assert unchecked.contains('"status": "unchecked"') && unchecked.contains('"limit": null'), unchecked
+	none_json := scratch('no_say.json')
+	no, told, said := quiet(['reconcile', file, 'no_say', '--json', none_json])
+	assert no == 1 && said == '', said
+	assert told.contains('no answer, after 5 solves: no reading in use depends on unit.exchanger.outlet_T'), told
+	failed := json2.decode[json2.Any](os.read_file(none_json)!)!.as_map()
+	assert failed['status']!.str() == 'failed' && failed['reason']!.str().contains('no reading in use')
+	assert failed['readings']!.as_array().len == 3 && failed['inputs']!.as_array().len == 3
+	for args, want in {
+		'':            'has reconciliations all, wrong, left_out,'
+		'wrng':        'has no reconciliation wrng (did you mean wrong?)'
+		'all wrong':   'one reconciliation at a time'
+		'--workers 2': "--workers is study's and optimize's"
+	} {
+		mut full := ['reconcile', file]
+		if args != '' {
+			full << args.split(' ')
+		}
+		wrong, _, why := quiet(full)
+		assert wrong == 2 && why.contains(want), '${args}: ${why}'
+	}
+	none_, _, why := quiet(['reconcile', reference])
+	assert none_ == 1 && why.contains('has no reconciliations: add a [reconcile.NAME]'), why
+	broken, broken_json := scratch('broken.toml'), scratch('broken.json')
+	os.write_file(broken, os.read_file(file)!.replace('of = "f1.F"', 'of = "f9.F"'))!
+	bad, _, where := quiet(['reconcile', broken, 'all', '--json', broken_json])
+	assert bad == 1 && where.contains('reconcile.all.readings[0].of: column 1: '), where
+	assert os.read_file(broken_json)!.contains('"status": "failed"')
+}
+
+// A run through time (M13 step 15): `reflux dynamic` prints a row for each time, writes
+// its JSON and CSV, and exits 0 at its end; one that stops on the way or can't start exits
+// 1, still writing its report; a wrong name or a second one exits 2, and a file with
+// none 1.
+fn test_dynamic_prints_the_run_and_writes_its_reports() {
+	text := os.read_file(os.join_path(@VMODROOT, 'testdata', 'm13_dynamic', 'separator.toml'))!
+	file := scratch('separator.toml')
+	os.write_file(file, text.replace('lasts = "30 min"', 'lasts = "8 min"'))!
+	json_path, csv_path := scratch('run.json'), scratch('run.csv')
+	code, out, err := quiet(['dynamic', file, 'step', '--json', json_path, '--csv', csv_path])
+	assert code == 1 && err.contains('dynamic.step.changes[1].at'), err
+	assert out == ''
+	os.write_file(file, text.replace('lasts = "30 min"', 'lasts = "8 min"').replace('at = "15 min"',
+		'at = "6 min"'))!
+	ran, told, said := quiet(['dynamic', file, 'step', '--json', json_path, '--csv', csv_path])
+	assert ran == 0 && said == '', said
+	assert told.starts_with('${file}, run step: 480.00 s from the steady answer, in '), told
+	assert told.contains('drum.P [bar]') && told.contains(' of its material and ')
+	j := json2.decode[json2.Any](os.read_file(json_path)!)!.as_map()
+	assert j['format']!.int() == 1 && j['status']!.str() == 'finished' && j['dynamic']!.str() == 'step'
+	// The step at five minutes is there twice, as it was and as it became; the one at six
+	// is a rise, and there once.
+	assert j['times']!.as_array().map(it.f64() / 60.0) == [0.0, 1, 2, 3, 4, 5, 5, 6, 7, 8]
+	lines := os.read_file(csv_path)!.split_into_lines()
+	assert lines.len == 11 && lines[0].starts_with('time [s],gas [mol/s],split,drum.T [K],drum.P [Pa],')
+	for args, want in {
+		'':            'has runs quiet, step: name one'
+		'stp':         'has no run stp (did you mean step?)'
+		'quiet step':  'one run at a time'
+		'--workers 2': "--workers is study's and optimize's"
+	} {
+		mut full := ['dynamic', file]
+		if args != '' {
+			full << args.split(' ')
+		}
+		wrong, _, why := quiet(full)
+		assert wrong == 2 && why.contains(want), '${args}: ${why}'
+	}
+	none_, _, why := quiet(['dynamic', reference])
+	assert none_ == 1 && why.contains('has no runs: add a [dynamic.NAME]'), why
+
+	// One vessel, whose liquid can't leave: it fills, and the run stops there.
+	bare := text.all_before('[controller.pressure]').replace('opening = 0.5', 'opening = 0\nKv = "1 m3/h"') +
+		'[dynamic.fills]\nlasts = "2 h"\nevery = "10 min"\n'
+	os.write_file(file, bare)!
+	stopped, had, _ := quiet(['dynamic', file, 'fills', '--json', json_path])
+	assert stopped == 1 && had.contains("It couldn't go on after "), had
+	assert os.read_file(json_path)!.contains('"status": "stopped"')
+	// And one with a unit that a run can't take never starts.
+	os.write_file(file, bare.replace('volume = "0.5 m3"\nlevel = 0.5\n', ''))!
+	never, no_answer, _ := quiet(['dynamic', file, 'fills', '--json', json_path])
+	assert never == 1 && no_answer.contains('no answer: '), no_answer
+	assert os.read_file(json_path)!.contains('"status": "failed"')
+}
+
 // A fit (M8 steps 11 and 12): `reflux fit` prints each parameter in the
 // file's unit with its interval and the fitted constants, writes its JSON
 // and CSV, and exits 0; a fit that fails exits 1, still writing its report;
@@ -423,7 +538,8 @@ fn test_a_report_never_overwrites_the_flowsheet() {
 fn test_no_command_overwrites_its_file() {
 	path := scratch('mine.toml')
 	os.write_file(path, 'mine')!
-	for command in ['study', 'optimize', 'fit', 'kinetics check', 'kinetics explain', 'envelope'] {
+	for command in ['study', 'optimize', 'reconcile', 'dynamic', 'fit', 'kinetics check',
+		'kinetics explain', 'envelope'] {
 		mut args := command.split(' ')
 		args << [path, '--json', path]
 		code, _, err := quiet(args)
@@ -469,7 +585,7 @@ fn leaves(command cmdline.Command, path []string) [][]string {
 // none of it is coloured.
 fn test_help_for_every_command() {
 	mut paths := leaves(reflux_commands(), []string{})
-	assert paths.len == 12, paths.str()
+	assert paths.len == 14, paths.str()
 	paths << ['kinetics']
 	for path in paths {
 		mut asked := ['help']

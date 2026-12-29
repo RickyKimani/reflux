@@ -1,5 +1,6 @@
 """A flowsheet's results as Python data (M10b's D5 and D7): a solve's report
-arranged for NumPy and pandas, and a study's, an optimisation's and a fit's.
+arranged for NumPy and pandas, and a study's, an optimisation's, a fit's, a
+reconciliation's and a run's through time.
 Each keeps the report it came from, the command line's JSON, as text (json)
 and parsed (report, docs/report-format.md), and every number in it is the
 report's, so the same double. SI throughout.
@@ -10,8 +11,8 @@ from collections.abc import Mapping
 
 import numpy as np
 
-__all__ = ["FitResult", "Input", "OptimizeResult", "PhaseArrays", "Solution", "Stream",
-           "Streams", "StudyResult"]
+__all__ = ["Derivatives", "DynamicResult", "FitResult", "Input", "OptimizeResult", "PhaseArrays",
+           "ReconcileResult", "Solution", "Stream", "Streams", "StudyResult"]
 
 # A stream's phases, by their labels (M6's D9), in the order Streams.phases
 # keeps them.
@@ -345,6 +346,158 @@ class OptimizeResult:
     def __repr__(self):
         state = f"objective {self.objective!r}" if self.ok else f"failed: {self.reason}"
         return f"OptimizeResult({self.name!r}, {state})"
+
+
+class Derivatives:
+    """How outputs move with inputs at a solution (M13): values, a row for each
+    output and a column for each input, SI, NaN where there's none, so
+    values[i, j] is ∂outputs[i]/∂inputs[j]. exact says which are the chain rule
+    over every unit's own exact derivatives; the others come from differences,
+    each error's estimate in errors (0 for an exact one), with what was
+    differenced in notes. reasons say why there's no value ("" where there is).
+    output_units and input_units are their SI units. d["gas.F", "feed.f.T"] is
+    one of them."""
+
+    def __init__(self, text, outputs, inputs):
+        self.json = text
+        self.report = report = json.loads(text)
+        self.outputs, self.inputs = list(outputs), list(inputs)
+        self.output_units = [o["unit"] for o in report["outputs"]]
+        self.input_units = [i["unit"] for i in report["inputs"]]
+        rows = report["derivatives"]
+        shape = (len(self.outputs), len(self.inputs))
+        self.values = _frozen(np.array([[_number(d["value"]) for d in row] for row in rows])
+                              .reshape(shape))
+        self.exact = np.array([[d["source"] == "exact" for d in row] for row in rows],
+                              dtype=bool).reshape(shape)
+        self.errors = _frozen(np.array(
+            [[0.0 if d["source"] == "exact" else _number(d["error"]) for d in row]
+             for row in rows]).reshape(shape))
+        self.notes = [[d["note"] for d in row] for row in rows]
+        self.reasons = [[d["reason"] for d in row] for row in rows]
+
+    def __getitem__(self, place):
+        output, key = place
+        return float(self.values[self.outputs.index(output), self.inputs.index(key)])
+
+    def __repr__(self):
+        return f"Derivatives({len(self.outputs)} outputs by {len(self.inputs)} inputs)"
+
+
+class ReconcileResult:
+    """A reconciliation run (M13): ok, or why there's none in reason. inputs
+    are the inputs' reconciled values by key, and standard_errors theirs; reads,
+    errors, reconciled and off are arrays over the readings, in the file's
+    order: each reading, its own error, the value the reconciled flowsheet has,
+    and how far that is from it in standard errors (NaN where nothing else
+    checks it). of are the readings' expressions, and suspects those too far off
+    to be chance. agree is whether the readings agree with each other, by their
+    sum of squares and by each alone. report is the whole of `reflux reconcile
+    --json`'s."""
+
+    def __init__(self, text):
+        self.json = text
+        self.report = report = json.loads(text)
+        self.name = report["reconcile"]
+        self.status = report["status"]
+        self.ok = self.status != "failed"
+        self.reason = report["reason"]
+        readings = report["readings"]
+        self.of = [r["of"] for r in readings]
+        self.units = [r["unit"] for r in readings]
+        self.reads = _frozen([r["read"] for r in readings])
+        self.errors = _frozen([r["error"] for r in readings])
+        self.reconciled = _frozen([_number(r["reconciled"]) for r in readings])
+        self.off = _frozen([_number(r["standard_errors"]) for r in readings])
+        self.suspects = [r["of"] for r in readings if r["suspect"]]
+        self.inputs = {v["key"]: _number(v["value"]) for v in report["inputs"]}
+        self.standard_errors = {v["key"]: _number(v["standard_error"])
+                                for v in report["inputs"]}
+
+    @property
+    def agree(self):
+        """Whether the readings agree, as far as anything checks them."""
+        return self.ok and self.status != "disagree"
+
+    def __repr__(self):
+        state = f"{self.status}, {len(self.of)} readings" if self.ok else f"failed: {self.reason}"
+        return f"ReconcileResult({self.name!r}, {state})"
+
+
+class TimeSeries:
+    """What a run wrote of one vessel, stream, controller or valve: an array
+    over its times for each of its values, by its name in the report (level, T,
+    P, flow, opening, …). A vessel's holds and a stream's flows are 2-D, times
+    by components."""
+
+    def __init__(self, entry):
+        self.name = entry["name"]
+        for k, v in entry.items():
+            if not isinstance(v, list):
+                if k != "name":
+                    setattr(self, k, v)
+            elif v and isinstance(v[0], dict):
+                setattr(self, k, _frozen(np.array([s["values"] for s in v]).T))
+                self.components = [s["component"] for s in v]
+            elif v and isinstance(v[0], bool):
+                setattr(self, k, np.array(v, dtype=bool))
+            else:
+                setattr(self, k, _frozen([_number(x) for x in v]))
+
+    def __repr__(self):
+        return f"TimeSeries({self.name!r})"
+
+
+class DynamicResult:
+    """A flowsheet's run through time (M13): times (s; one at which something is
+    changed at once is there twice, just before and just after), and an array over them
+    for each of the expressions it records, records["level"] or
+    run["level"]; and its vessels, streams, controllers and valves by name, a
+    TimeSeries each, vessels["drum"].P. status is "finished", "stopped" part-way,
+    at stopped_at for reason, with everything up to then, or "failed" before it
+    began. closure is the run's own balance. report is the whole of `reflux
+    dynamic --json`'s."""
+
+    def __init__(self, text):
+        self.json = text
+        self.report = report = json.loads(text)
+        self.name = report["dynamic"]
+        self.status = report["status"]
+        self.ok = self.status == "finished"
+        self.reason = report["reason"]
+        self.stopped_at = report["stopped_at"]
+        self.times = _frozen(report["times"])
+        self.records = {r["name"]: _frozen([_number(x) for x in r["values"]])
+                        for r in report["records"]}
+        self.record_units = {r["name"]: r["unit"] for r in report["records"]}
+        self.vessels = {e["name"]: TimeSeries(e) for e in report["vessels"]}
+        self.streams = {e["name"]: TimeSeries(e) for e in report["streams"]}
+        self.controllers = {e["name"]: TimeSeries(e) for e in report["controllers"]}
+        self.valves = {e["name"]: TimeSeries(e) for e in report["valves"]}
+        self.closure = report["closure"]
+        self.warnings = report["warnings"]
+
+    def __getitem__(self, record):
+        """One record's values at every time, by its name."""
+        return self.records[record]
+
+    def __len__(self):
+        return len(self.times)
+
+    def to_dataframe(self):
+        """The records as a pandas.DataFrame, a row for each time; it needs
+        pandas."""
+        try:
+            import pandas as pd
+        except ImportError as e:
+            raise ImportError("to_dataframe needs pandas: pip install pandas") from e
+        columns = {(f"{k} [{self.record_units[k]}]" if self.record_units[k] else k): v
+                   for k, v in self.records.items()}
+        return pd.DataFrame(columns, index=pd.Index(self.times, name="time [s]"))
+
+    def __repr__(self):
+        state = f"{self.status}, {len(self)} times" if self.ok else f"{self.status}: {self.reason}"
+        return f"DynamicResult({self.name!r}, {state})"
 
 
 class FitResult:

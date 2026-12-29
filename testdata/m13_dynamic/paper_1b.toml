@@ -1,0 +1,34 @@
+# Example 1b of Gonçalves, Castier and Araújo, Braz. J. Chem. Eng. 24(2), 277-291 (2007):
+# methane let into a closed vessel, then cooled until some of it condenses.
+format = 10
+
+[components]
+names = ["methane"]
+data = ["components"]
+
+[model]
+equation = "PR"
+kij = false
+
+[feed.feed]
+T = "298.15 K"
+P = "2 MPa"
+flow = "0.01 kmol/min"
+mole_fractions = { methane = 1 }
+
+[unit.vessel]
+type = "flash_drum"
+in = "feed"
+vapour = "gas"
+liquid = "liquid"
+duty = "0 W"
+volume = "30 m3"
+vapour_flow = "0 mol/s"
+liquid_flow = "0 mol/s"
+start = { T = "298.15 K", amount = "0.9227 kmol", mole_fractions = { methane = 1 } }
+
+[dynamic.run]
+lasts = "1000 min"
+every = "10 min"
+from = "start"
+changes = [{ at = "500 min", over = "500 min", set = "unit.vessel.duty", to = "-500 kJ/min" }]

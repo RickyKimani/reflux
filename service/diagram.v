@@ -1,5 +1,6 @@
 module service
 
+import dynamics
 import flowsheet
 import json2
 import toml.ast
@@ -8,8 +9,8 @@ import toml.ast
 // from the document's last load. Each unit's type and its ports in their
 // order, each port's stream ("" for an open port) and where the file names
 // it (the key and the place in a list that `connect` takes); the feeds and
-// the products (a stream a unit makes and none takes); and [diagram]'s
-// layout (D6).
+// the products (a stream a unit makes and none takes); the controllers, with
+// what each reads and moves (M13 step 17); and [diagram]'s layout (D6).
 
 // flowsheet_request is a document's flowsheet as its last load made it,
 // `stale` when its text no longer loads.
@@ -71,7 +72,39 @@ fn flowsheet_json(l flowsheet.Loaded) string {
 		at := if c := d.at { cell_json(c) } else { 'null' }
 		lines << '{"name":${str_json(name)},"bends":[${d.bends.map(cell_json(it)).join(',')}],"at":${at}}'
 	}
-	return '{"units":[${units.join(',')}],"feeds":[${feeds.join(',')}],"products":[${products.map(str_json(it)).join(',')}],"layout":{"units":[${placed.join(',')}],"streams":[${lines.join(',')}]}}'
+	return '{"units":[${units.join(',')}],"feeds":[${feeds.join(',')}],"products":[${products.map(str_json(it)).join(',')}],"controllers":[${l.controllers.map(controller_json(it, l)).join(',')}],"layout":{"units":[${placed.join(',')}],"streams":[${lines.join(',')}]}}'
+}
+
+// controller_json is a controller: the streams and units its reading names, what
+// that measures ("level", a unit set's quantity, or ""), and the feed or unit whose
+// input it moves.
+fn controller_json(c flowsheet.ControllerPlan, l flowsheet.Loaded) string {
+	streams, units := reads_of(c.reads, l)
+	name := c.reads.plain()
+	measures := if name.ends_with('.level') { 'level' } else { quantity_of(c.reads) }
+	return '{"name":${str_json(c.name)},"reads":${str_json(name)},"measures":${str_json(measures)},"streams":${strings_json(streams)},"units":${strings_json(units)},"moves":{"key":${str_json(c.moves.key)},"table":${str_json(c.moves.table)},"name":${str_json(c.moves.name)}}}'
+}
+
+// flows_request is what sets each flow of a document's flowsheet in a run through
+// time, and why it couldn't be run (M13 step 17): its form's list, before Run is
+// pressed. What moves the input that sets one is a controller's name, or "".
+fn (mut s Server) flows_request(params json2.Any) !string {
+	_, st := s.state_for(params)!
+	l := st.loaded or {
+		return '{"flows":null,"stale":true,"unit":"","why":${str_json(not_loaded(st))}}'
+	}
+	all := dynamics.flows(l)
+	mut out := []string{}
+	for f in all.flows {
+		mut by := ''
+		for c in l.controllers {
+			if c.moves.key == f.key {
+				by = c.name
+			}
+		}
+		out << '{"stream":${str_json(f.stream)},"from":${str_json(f.from)},"feed":${f.is_feed},"along":${strings_json(f.along)},"into":${str_json(f.into)},"setter":${str_json(f.setter)},"key":${str_json(f.key)},"controller":${str_json(by)},"why":${str_json(f.why)},"gives":${strings_json(f.gives)}}'
+	}
+	return '{"flows":[${out.join(',')}],"stale":${is_stale(st)},"unit":${str_json(all.unit)},"why":${str_json(all.why)}}'
 }
 
 fn cell_json(c flowsheet.Cell) string {

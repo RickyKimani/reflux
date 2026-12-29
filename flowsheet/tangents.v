@@ -302,7 +302,7 @@ fn (at Moving) outlet_p(mode PressureMode, sign f64) []f64 {
 
 // exact_inputs are its pressure's.
 pub fn (v Valve) exact_inputs() []string {
-	return ['outlet_P', 'delta_P']
+	return ['outlet_P', 'delta_P', 'opening', 'Kv', 'xT', 'FL']
 }
 
 // tangents keeps the inlet's flows and enthalpy.
@@ -601,9 +601,11 @@ fn (d FlashDrum) separate_tangents(at Moving, takes [][]thermo.PhaseLabel) !Unit
 	}
 }
 
-// exact_inputs are its T or duty, and its pressure.
+// exact_inputs are its T or duty, its pressure, and what only a run asks of its vessel,
+// with which a steady answer doesn't move.
 pub fn (d FlashDrum) exact_inputs() []string {
-	return ['T', 'duty', 'P']
+	return ['T', 'duty', 'P', 'volume', 'height_to_diameter', 'level', 'start', 'vapour_flow',
+		'liquid_flow']
 }
 
 // tangents is its flash's, phase by phase.
@@ -611,9 +613,9 @@ pub fn (d FlashDrum) tangents(at Moving) !UnitTangents {
 	return d.separate_tangents(at, [[thermo.PhaseLabel.vapor], [.liquid, .liquid2]])
 }
 
-// exact_inputs are a flash drum's.
+// exact_inputs are its T or duty, and its pressure.
 pub fn (d Decanter) exact_inputs() []string {
-	return d.spec.exact_inputs()
+	return ['T', 'duty', 'P']
 }
 
 // tangents is a flash drum's, each liquid apart.

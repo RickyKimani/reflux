@@ -16,12 +16,12 @@ built. Each has its dark twin beside it (`_dark.png`).
 
 ## Installing
 
-- **Windows 10 and 11:** `reflux_0.12.0_x64-setup.exe` installs for you
+- **Windows 10 and 11:** `reflux_0.13.0_x64-setup.exe` installs for you
   alone, in `%LOCALAPPDATA%\reflux`, with no administrator's rights. It
   needs Microsoft's WebView2, which Windows 11 has; on Windows 10 the
   installer fetches it if it's missing. The installer isn't signed, so
   Windows' SmartScreen asks before it runs.
-- **Linux:** the `.deb` (`sudo apt install ./reflux_0.12.0_amd64.deb`) or
+- **Linux:** the `.deb` (`sudo apt install ./reflux_0.13.0_amd64.deb`) or
   the AppImage. Both need WebKitGTK 4.1. The `.deb` also needs glibc 2.38
   or later (Ubuntu 24.04, Debian 13) and the AppImage glibc 2.43 (Ubuntu
   26.04), so neither runs on Ubuntu 22.04. The window draws with WebKitGTK
@@ -46,8 +46,8 @@ open together.
   **Auto-solve**, and the basis chip (the model and its components: it
   opens the Simulation tab, where the unit set is chosen too).
 - **The tree,** at the left: the flowsheet's Diagram, Feeds, Units,
-  Streams and Specifications, then its Studies, Optimisations, Fits and
-  Plots. Each row has its state: a dot once solved, a ring unsolved or not
+  Streams, Specifications and Controllers, then its Studies, Optimisations,
+  Fits, Reconciliations, Dynamic runs and Plots. Each row has its state: a dot once solved, a ring unsolved or not
   finished, a triangle for a warning, a square for an error or a failure,
   with why on hover. A section shows the worst of what it holds, so a problem shows
   from the top. F8 goes to the next problem and Shift+F8 the one before.
@@ -118,11 +118,11 @@ written the same way.
 
 Units are drawn in the style of ISO 10628, line art in one stroke, every
 stream orthogonal with its arrow at the inlet. **Help › Unit symbols**
-shows all nineteen. A flowsheet can be built here from start to finish
+shows all twenty. A flowsheet can be built here from start to finish
 without opening its text.
 
-- **The palette,** at the diagram's left edge, holds all nineteen unit
-  types by name, in groups. Type in **Find a unit** to narrow it, by the
+- **The palette,** at the diagram's left edge, holds all twenty unit
+  types by name, in groups, and a feed and a controller besides. Type in **Find a unit** to narrow it, by the
   unit's name or by what it's called elsewhere (cooler, turbine, throttle);
   Enter puts the first one down. Drag a unit onto a stream, or click it and
   then the stream: it goes in on that stream. Dropped anywhere else, it
@@ -224,8 +224,8 @@ definition on a name. **Messages** (Ctrl+Shift+M) lists the problems.
 
 ## The basis
 
-The components, the models, the reactions and the units of measure are the
-four sections of the flowsheet's **Simulation** tab (Ctrl+Shift+,, the
+The components, the models, the reactions, the solver and the units of
+measure are the five sections of the flowsheet's **Simulation** tab (Ctrl+Shift+,, the
 basis chip or the Basis menu). Each change is an edit of the file, checked
 as it's made, so a basis that won't load says why before it's saved.
 
@@ -250,6 +250,12 @@ as it's made, so a basis that won't load says why before it's saved.
   steps.
 
   ![Reactions](../ui/e2e/screens/reactions.png)
+
+- **Solver:** how recycles and specifications are solved, Wegstein's method,
+  Newton's, Broyden's or direct substitution, each with a line on what it does; how
+  closely; and in how many passes at most. Newton's takes fewest on a loop that's slow.
+
+  ![Solver](../ui/e2e/screens/solver.png)
 
 - **Units of measure:** SI, engineering (°C and bar) and field, and sets of
   your own, begun from the set shown (*New unit set from the one shown*):
@@ -276,8 +282,9 @@ left, and Solve shows the list in Messages instead of running.
   `reflux solve --csv`'s file byte for byte.
 - **Messages:** the problems and the solve's warnings; F8 steps through
   them.
-- **Convergence:** each block that iterated, a pass a row, each tear and
-  specification by name.
+- **Convergence:** each block that iterated, which method solved it, and a pass a
+  row, each tear and specification by name. **How it's solved…** opens the
+  Solver's section.
 
 ![Convergence](../ui/e2e/screens/convergence.png)
 
@@ -338,7 +345,8 @@ ends or a list of values, and reports as many expressions as you like, each by
 a name of yours. Folded under them:
 
 - **Sensitivities,** the derivatives of what you tick with respect to the inputs
-  you choose, at every point;
+  you choose, at every point. They're exact where the units give their own, and the
+  results say which had to be differenced and why;
 - **Solving,** how many points go from one cold start.
 
 **Plot**, beside its results, draws them.
@@ -358,6 +366,73 @@ folds away to a line, so the results have the room.
 ![An optimisation](../ui/e2e/screens/optimisation.png)
 
 ![A fit](../ui/e2e/screens/fit.png)
+
+## Reconciling a plant's readings
+
+Instruments disagree: the flows into a mixer never quite add up to the one out.
+A reconciliation finds the flowsheet nearest to all of your readings, each
+trusted as far as its error says, and tells you if one can't be right. Begin one
+with the **+** beside Reconciliations.
+
+![A reconciliation's setup](../ui/e2e/screens/reconcile_form.png)
+
+- **Readings:** what each instrument reads, picked or typed as an expression is,
+  its reading, and its error as one standard deviation. Beside it is what your last
+  solve has there. **Paste a table…** takes the rows from a spreadsheet, and says
+  how it read them before it adds any. Untick a reading to leave it out and keep it
+  in the file.
+- **Free to move:** the flowsheet's inputs the readings are to settle, a feed's flow
+  or a cooler's temperature, each between limits if it has any. You need at least as
+  many readings as inputs, and more for anything to be checked.
+
+After **Run** the first line is the verdict.
+
+![A reconciliation](../ui/e2e/screens/reconciliation.png)
+
+Each reading then has what it was, what it's reconciled to, and how far apart they
+are, in standard errors. Dotted lines mark how far chance alone would take one. If the
+readings don't agree, the one furthest out is marked, with **Leave it out** beside it.
+A bad reading pulls the others with it, so leave out one and run it again before you
+judge the next. **Use these values** puts the inputs in the flowsheet, as one change.
+
+## Through time
+
+A flowsheet's answer is where it settles. A run shows how it gets there: a drum
+filling, a tank draining, what a valve closing does to a pressure. Only vessels hold
+anything. Between them, everything is taken to settle at once.
+
+1. **Give a vessel its size.** Open **Holds material in a dynamic run** in a flash drum's
+   form: its volume, its level at the start, and its shape if you like. A tank and a CSTR
+   have a volume already.
+2. **Say what sets each flow.** A feed's flow is its own. Out of a vessel, put a valve on
+   the stream and give it an opening, or give the vessel's outlet a flow.
+3. **Add a run,** with the **+** beside Dynamic runs: how long it lasts, whether it
+   starts from the steady solution or from what the vessels hold on their own, and what
+   changes when, at once or over a time.
+
+![A run's setup](../ui/e2e/screens/run_form.png)
+
+**What sets each flow** lists every path from one vessel to the next. If something is
+missing, it's in red with a button that takes you to where it's put right, and Run says
+what it waits for.
+
+![A run that can't start yet](../ui/e2e/screens/run_unready.png)
+
+After **Run**, its pressures, levels, temperatures and flows are drawn over one time.
+Drag the line across them, or use **At** below, and the results at the right and the
+Streams table are of that moment. **Go to the next change** goes to what you had change.
+**Show the steady solution** puts the table back.
+
+![A run](../ui/e2e/screens/run.png)
+
+**A controller** holds a reading at its set point by moving an input: a level, by the
+valve below it. Drag one from the palette, or use the **+** beside Controllers. Say what
+it reads and where it should be, what it moves, which way (does the valve open as the
+level rises?), and its gain and times. The diagram has it as a circle, with a signal from
+what it reads and one to what it moves. It acts in runs alone: a solve takes the
+opening the file gives.
+
+![A controller's form](../ui/e2e/screens/controller_form.png)
 
 ## Plots
 
@@ -427,7 +502,7 @@ only by the mouse.
 | Basis | Simulation settings | Ctrl+Shift+, |
 | Run | Solve | F5 |
 | | Stop | Shift+F5 |
-| | Run the study, optimisation or fit shown | Ctrl+F5 |
+| | Run the analysis shown: a study, an optimisation, a fit, a reconciliation or a run | Ctrl+F5 |
 
 On the diagram: Enter opens the selected unit's form, Shift+F10 its menu;
 the arrows nudge (Shift five), Delete removes, F2 renames, Ctrl+A selects

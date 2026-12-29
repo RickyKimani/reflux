@@ -20,6 +20,8 @@ pub:
 	value  f64
 	// outlet_p is the drum's pressure, Pa, or 0 for the lowest inlet's.
 	outlet_p f64
+	// holds is what it holds in a run (M13's D18), if it's given a volume.
+	holds ?Holdup
 }
 
 // DrumParams are a flash drum's specification.
@@ -32,11 +34,13 @@ pub:
 	// outlet_p is the drum's pressure, Pa, at most the lowest inlet's. Left
 	// at 0, it's the lowest inlet's.
 	outlet_p f64
+	// holds is its vessel, for a run: one with a vessel may have no inlet.
+	holds ?Holdup
 }
 
 // new_flash_drum is a flash drum with its specification.
 pub fn new_flash_drum(name string, params DrumParams) !FlashDrum {
-	if params.inlets < 1 {
+	if params.inlets < 1 && params.holds == none {
 		return bad_spec(name, 'a flash drum needs an inlet, and has ${params.inlets}')
 	}
 	ok := match params.mode {
@@ -55,7 +59,21 @@ pub fn new_flash_drum(name string, params DrumParams) !FlashDrum {
 		mode:     params.mode
 		value:    params.value
 		outlet_p: params.outlet_p
+		holds:    params.holds
 	}
+}
+
+// holdup is what it holds in a run, given a volume.
+pub fn (d FlashDrum) holdup() ?Holdup {
+	return d.holds
+}
+
+// mixed is its inlets as one.
+fn (d FlashDrum) mixed(fl thermo.Fluid, inlets []Stream) !Blend {
+	if d.inlets == 0 {
+		return bad_spec(d.name, 'nothing goes into it, so it has no steady state: a run through time takes it from what it holds')
+	}
+	return blend(d.name, fl, inlets, d.inlets)!
 }
 
 // inlet_ports are in1, in2, and so on.
@@ -108,6 +126,28 @@ fn of_phases(fl thermo.Fluid, total f64, r flash.FlashResult, take []int) Stream
 	return of_flash(fl, z.map(it * total * share), saturated)
 }
 
+// leaving is what flows from a vessel (M13's D18): some of what it holds, by the
+// flash's phases, at a flow of so many mol/s. With none of them there it's empty, at
+// the composition of the whole.
+pub fn leaving(fl thermo.Fluid, r flash.FlashResult, take []int, flow f64) Stream {
+	mut share := 0.0
+	for k in take {
+		share += r.phases[k].fraction
+	}
+	if share == 0.0 {
+		return of_flash(fl, []f64{len: r.z.len}, r)
+	}
+	if take.len == r.phases.len {
+		return of_flash(fl, r.z.map(it * flow), r)
+	}
+	out := of_phases(fl, 1.0, r, take)
+	total := out.total()
+	return Stream{
+		...out
+		flows: out.flows.map(it / total * flow)
+	}
+}
+
 // separated is the flash's vapour and its liquids, by their labels (M6's
 // D9 and D11): the vapour, if any, out of the vapour port, and every liquid,
 // liquid2 too, out of the liquid port. A port with no phase gets an empty
@@ -127,7 +167,7 @@ fn separated(fl thermo.Fluid, flows []f64, total f64, r flash.FlashResult) (Stre
 // and doesn't set the pressure, as in a mixer. The duty is what the balance
 // needs, and with a duty given that's the duty the flash reached.
 pub fn (d FlashDrum) calculate(fl thermo.Fluid, inlets []Stream) !Outcome {
-	b := blend(d.name, fl, inlets, d.inlets)!
+	b := d.mixed(fl, inlets)!
 	p := b.outlet_pressure(d.name, d.outlet_p)!
 	r := d.flash_mixture(fl, b, p) or { return flash_failed(d.name, err) }
 	vapour, liquid := separated(fl, b.flows, b.total, r)

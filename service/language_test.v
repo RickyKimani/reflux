@@ -324,6 +324,23 @@ fn test_the_outline_is_the_model_trees_sections() {
 	}
 }
 
+// M13's tables are among the analyses, each by its own name.
+fn test_the_outline_has_controllers_runs_and_reconciliations() {
+	mut s, _ := session()
+	for path, want in {
+		'm13_dynamic/separator.toml': ['pressure', 'level', 'quiet', 'step']
+		'm13_reconcile/plant.toml':   ['monday', 'tuesday', 'wednesday']
+	} {
+		text := os.read_file(os.join_path(@VMODROOT, 'testdata', path))!
+		uri := opened(mut s, path.all_after('/'), text)
+		st := s.state(uri) or { panic('no state') }
+		of := outline(text, st).filter(it.name == 'Analysis')
+		assert of.len == 1
+		assert of[0].children.map(it.name) == want
+		assert of[0].children.all(it.kind == s_function)
+	}
+}
+
 fn test_the_methods_answer_in_lsps_shapes() {
 	mut s, rec := session()
 	text := file('methanol.toml')

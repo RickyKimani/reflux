@@ -42,6 +42,98 @@ From 0.2.0 on:
    (`downloads-Windows`, `downloads-Linux`).
 5. Run the **PyPI** workflow with that run's number, which uploads its two wheels.
 
+## [0.13.0] — unreleased
+
+Flowsheets through time, measurements reconciled with their balances, and whole
+flowsheets solved by Newton's method on exact derivatives: the roadmap's M13. A
+flash drum, a tank or a stirred reactor given a volume fills, empties, heats and
+cools, with valves and controllers on it. Readings that don't agree with each other
+are adjusted by the least that makes them, and a bad instrument is named. The
+flowsheet file is format 10, and every earlier format is read as it was.
+
+### Added
+
+- **Runs through time.** `[dynamic.NAME]` says how long, what to record and what
+  changes when, and `reflux dynamic FILE [NAME] [--json OUT] [--csv OUT]` runs it.
+  - A flash drum with a `volume`, a CSTR and the new `tank` hold what's in them. They
+    start from the steady answer, or from a `start` of their own.
+  - A valve with a `Kv` passes what its opening and the pressures on its two sides
+    let it, by IEC 60534-2-1, choked or not. An outlet can be given a flow instead.
+  - `[controller.NAME]` holds a reading at its set point by moving one of the file's
+    inputs: a PID in the ISA standard's form, which doesn't wind up.
+  - One thing must set each flow. Where nothing does, or two things do, the run is
+    refused and says which path it is and what would set it
+    ([flowsheet-format.md](docs/flowsheet-format.md)).
+- **Data reconciliation.** `[reconcile.NAME]` lists readings with their errors and the
+  inputs they settle, and `reflux reconcile FILE [NAME] [--json OUT] [--csv OUT]` finds
+  the flowsheet nearest to them all, with an interval for each number. It says whether
+  the readings agree, and which instrument is out if they don't.
+- **`method = "newton"`** in `[solver]`: a recycle and its specifications solved by
+  Newton's method, on every unit's exact derivatives. The ammonia loop among the examples
+  takes 4 passes, from 67, and 13 ms, from 190.
+- **In the application,** forms for reconciliations, runs and controllers; the Tank and
+  the Controller in the palette, and controllers drawn on the diagram; a run's plots
+  over time, with any moment of it shown in the results pane and the stream table; and
+  how a flowsheet is solved, in the Simulation tab ([ui.md](docs/ui.md)).
+- **In Python,** `run_reconcile()`, `run_dynamic()` and `derivatives()`, and a unit's
+  own `jacobian`, held to differences the first time it's used
+  ([python.md](docs/python.md)).
+- **In the C API,** `reflux_flowsheet_reconcile`, `reflux_flowsheet_dynamic`,
+  `reflux_flowsheet_derivatives` and `reflux_flowsheet_jacobians`. The ABI is still 2.
+- **Three requests of `reflux serve`:** `reflux/reconcile`, `reflux/dynamic` and
+  `reflux/flows`, what sets each flow of a run ([service.md](docs/service.md)).
+
+### Changed
+
+- **More recycles are solved.** A Wegstein too slow for its passes goes on by Newton's
+  method, where it went on by Broyden's, which is still there if Newton's fails. Of a
+  hundred seeded loops with small purges, 87 are solved by default, from 49. A loop that
+  solved before the handover takes the same passes to the bit.
+- **Sensitivities and optimisations are on exact derivatives,** where they took several
+  solves to each input. An optimisation of the ammonia loop takes 10 solves, from 90. A
+  study says where each derivative comes from, and why, if it had to take differences: its
+  report is format 2, and its CSV has a `source of` column for each. A study of the
+  ammonia loop with four derivatives a point takes 4 s, from 38, and 0.2 by Newton's method.
+- **The report is format 9:** a loop says which method finished it, `solved_by`, and how
+  many steps of Newton's it took, `iterations`.
+- **A solution's energy balance** allows for what its units' own were off by. A loop
+  carrying a thousand times its feed was refused for its units' rounding.
+- **A flowsheet built in Python** is written in format 10, from 8. A unit left without a
+  setting is so a `SolveError` when it's solved, not a `LoadError`.
+- **Fractions that don't sum to 1** are said to twelve figures: "they sum to 0.9", not
+  0.8999999999999999.
+- **The golden flowsheets' reports** were written again, all nineteen
+  (`reference.json`, `every_unit.json`, `no_recycle.json`,
+  `interlocking.json`, `saturated_loop.json`, `decanter.json`,
+  `rankine.json`, `rankine_if97.json`, `lkp_gas.json`,
+  `cpa_decanter.json`, `mhv2_nrtl.json`, `psrk_absorber.json`,
+  `reactors/reformer.json`, `reactors/methanol.json`,
+  `reactors/cat1.json`, `columns/depropanizer.json`,
+  `columns/two_columns.json`, `columns/butanol.json`,
+  `columns/methanol_column.json`): the format, `solved_by` and `iterations`, and
+  reflux's version, to 0.13.0. No number moved.
+
+### Fixed
+
+- **A recycle that sets no pressure of its own could be solved at the wrong one,** and
+  nothing said so. It's been so since 0.4.0, and happened where a solve began with a
+  stream already in the recycle:
+  - a study by `method = "direct"` that raises a feed's pressure kept the first point's
+    in the recycle;
+  - a specification that varies such a feed's pressure was refused as out of reach, or
+    with `"broyden"` met at the wrong value;
+  - a recycle behind a pump, inside another recycle, was solved at the feed's pressure,
+    whichever the method.
+- **In the application, the diagram stopped following the flowsheet** once a study's page
+  had covered it: a unit put in never appeared, though it was in the file.
+- **A file closed without its changes and opened again** was drawn as it had been when it
+  was closed.
+- **A unit put on a product** whose tag had been moved was refused.
+- **A unit's form stays where it is while it's worked in.** It could jump to the other side of
+  its unit as a line in it came or went, and a click aimed at it missed.
+- **Lay out, asked for just after an undo,** could do nothing and say nothing.
+- **A name on the diagram could run into the mark** that says a unit or a feed is solved.
+
 ## [0.12.0] — 2026-12-27
 
 Easier to start with, and easier to get: the roadmap's M15. Specifications,

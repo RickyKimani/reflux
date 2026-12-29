@@ -1,6 +1,7 @@
 module main
 
 import cmdline
+import dynamics
 import flowsheet
 import runtime
 import study
@@ -24,6 +25,8 @@ fn runs(command string) string {
 	return match command {
 		'study' { 'study' }
 		'fit' { 'fit' }
+		'reconcile' { 'reconciliation' }
+		'dynamic' { 'run' }
 		else { 'optimisation' }
 	}
 }
@@ -36,6 +39,8 @@ fn pick(inv cmdline.Invocation, names []string) !int {
 	plural := match command {
 		'study' { 'studies' }
 		'fit' { 'fits' }
+		'reconcile' { 'reconciliations' }
+		'dynamic' { 'runs' }
 		else { 'optimisations' }
 	}
 	if names.len == 0 {
@@ -127,4 +132,69 @@ fn optimize_command(inv cmdline.Invocation, mut c Console) !int {
 		return 1
 	}
 	return if optimum.ok { 0 } else { 1 }
+}
+
+// reconcile_command runs `reflux reconcile FILE [NAME] [--json OUT] [--csv
+// OUT]` (M13's D13): a reconciliation of the file's, named or its only one,
+// printed as a table, with its JSON and CSV if asked for. It exits 0 with an answer,
+// readings that disagree and all, 1 when it couldn't run or found none, and 2 for
+// a wrong command.
+fn reconcile_command(inv cmdline.Invocation, mut c Console) !int {
+	o := options(inv)!
+	loaded := flowsheet.load(o.file, makers: unit_makers()) or {
+		r := study.reconcile_load_failure(o.file, err)
+		e := r.error or { flowsheet.ErrorReport{} }
+		c.fail('reflux', located(o.file, e))
+		if o.json != '' {
+			write(o.json, r.json(), mut c)
+		}
+		return 1
+	}
+	k := pick(inv, loaded.reconciliations.map(it.name))!
+	t0 := time.sys_mono_now()
+	done := study.reconcile(loaded, loaded.reconciliations[k])
+	seconds := f64(time.sys_mono_now() - t0) / 1e9
+	r := done.report(o.file, loaded.specs.map(it.name))
+	c.say(r.table() + '\n' + took(seconds, 1))
+	if o.json != '' && !write(o.json, r.json(), mut c) {
+		return 1
+	}
+	if o.csv != '' && !write(o.csv, r.csv(), mut c) {
+		return 1
+	}
+	return if done.ok { 0 } else { 1 }
+}
+
+// dynamic_command runs `reflux dynamic FILE [NAME] [--json OUT] [--csv OUT]` (M13's
+// D22): a run of the file's through time, named or its only one, printed as a table,
+// with its JSON and CSV if asked for. It exits 0 when the run reached its end, 1 when
+// it couldn't start or stopped on the way, and 2 for a wrong command.
+fn dynamic_command(inv cmdline.Invocation, mut c Console) !int {
+	o := options(inv)!
+	loaded := flowsheet.load(o.file, makers: unit_makers()) or {
+		r := dynamics.load_failure(o.file, err)
+		e := r.error or { flowsheet.ErrorReport{} }
+		c.fail('reflux', located(o.file, e))
+		if o.json != '' {
+			write(o.json, r.json(), mut c)
+		}
+		return 1
+	}
+	k := pick(inv, loaded.dynamics.map(it.name))!
+	plan := loaded.dynamics[k]
+	t0 := time.sys_mono_now()
+	r := if done := dynamics.run(loaded, plan) {
+		done.report(loaded, o.file)
+	} else {
+		dynamics.failure(plan, o.file, err)
+	}
+	seconds := f64(time.sys_mono_now() - t0) / 1e9
+	c.say(r.table() + '\n' + took(seconds, 1))
+	if o.json != '' && !write(o.json, r.json(), mut c) {
+		return 1
+	}
+	if o.csv != '' && r.times.len > 0 && !write(o.csv, r.csv(), mut c) {
+		return 1
+	}
+	return if r.status == 'finished' { 0 } else { 1 }
 }

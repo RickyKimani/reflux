@@ -230,6 +230,23 @@ fn (r Report) unit_table(mut b strings.Builder) {
 	}
 }
 
+// write_rows writes rows as columns, the first row their titles.
+pub fn write_rows(mut b strings.Builder, rows [][]string) {
+	mut widths := []int{len: rows[0].len}
+	for row in rows {
+		for i, cell in row {
+			widths[i] = math.max(widths[i], cell.runes().len)
+		}
+	}
+	for row in rows {
+		mut cells := []string{}
+		for i, cell in row {
+			cells << pad_left(cell, widths[i])
+		}
+		b.writeln(cells.join('  ').trim_right(' '))
+	}
+}
+
 fn pad_left(s string, width int) string {
 	n := s.runes().len
 	return if n >= width { s } else { ' '.repeat(width - n) + s }

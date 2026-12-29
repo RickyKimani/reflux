@@ -25,6 +25,7 @@ import {
   activeTab,
   close,
   closeEvery,
+  isRun,
   keyOf,
   newArea,
   open as openTab,
@@ -42,7 +43,9 @@ import {
 } from './lib/area';
 import { DiagramState } from './diagram.svelte';
 import { Plans } from './plans.svelte';
-import { planWords, type Input, type PlanKind } from './lib/planform';
+import { runTable, timesOf } from './lib/moments';
+import { momentWords } from './lib/time';
+import { planWords, runs, type Input, type PlanKind, type RunPlan } from './lib/planform';
 import { blockOfRow, isLoaded, opensAsDiagram, rowsOf, type Align, type Sheet } from './lib/diagram';
 import { judge, modelName, newDoc, newFlowsheet, unsaved, windowTitle, type Doc, keepOutline } from './lib/documents';
 import { isUnfinished, type Diagnostic, type DocumentSymbol } from './lib/lsp';
@@ -114,6 +117,7 @@ interface Report {
   units: { name: string; type: string; inlets: string[]; outlets: string[]; warnings: string[] }[];
   streams: { name: string; molar_flow: number; vapour_fraction: number }[];
   solver?: { method: string };
+  blocks?: { solved_by: string; iterations: number }[];
   balance?: { component: number; energy: number };
 }
 
@@ -142,6 +146,8 @@ export interface Solved {
   /** The command's --csv, the clipboard's and export's text: null where it has none. */
   csv: string | null;
   blocks: Block[];
+  /** What finished each block, in the order of the blocks' own numbers, and Newton's steps in it. */
+  ways: { by: string; steps: number }[];
   /** Each unit as it was solved: its streams, and what to read its results with. */
   units: Report['units'];
 }
@@ -163,6 +169,20 @@ export interface Outcome {
 
 /** An outcome's key: its kind, file and name. */
 export const outcomeKey = (kind: string, uri: string, name: string): string => `${kind}:${uri}#${name}`;
+
+/** A run through time in front, and the moment of it looked at. */
+export interface Watched {
+  outcome: Outcome;
+  table: ResultTable;
+  /** The moment's place, and when it is, s. */
+  at: number;
+  time: number;
+  /** The moment in words. */
+  said: string;
+  /** The steady solution is shown in its place. */
+  steady: boolean;
+  stale: boolean;
+}
 
 interface Answer {
   report: Report;
@@ -194,6 +214,20 @@ const without = <T>(o: Record<string, T>, key: string): Record<string, T> =>
 export const menus: Command['menu'][] = ['File', 'Edit', 'View', 'Flowsheet', 'Basis', 'Run', 'Tools', 'Help'];
 
 const windows = typeof navigator !== 'undefined' && /Win/i.test(navigator.platform || navigator.userAgent);
+
+/**
+ * A state kept for as long as its document, whichever component asks for it
+ * first. What it works out ($derived) belongs to where it's made: made in a
+ * component's, it stops following anything once that component goes, and a
+ * diagram covered by a study's page came back with the drawing it had.
+ */
+function kept<T>(make: () => T): T {
+  let made!: T;
+  $effect.root(() => {
+    made = make();
+  });
+  return made;
+}
 
 export class App {
   settings = $state<Settings>(structuredClone(defaults));
@@ -818,11 +852,13 @@ export class App {
       const section = this.sections[old];
       this.sections = without(this.sections, old);
       if (section) this.sections[uri] = section;
-      const plans = this.planStates.get(old);
-      this.planStates.delete(old);
-      if (plans) {
-        plans.uri = uri;
-        this.planStates.set(uri, plans);
+      for (const states of [this.planStates, this.diagramStates] as Map<string, { uri: string }>[]) {
+        const its = states.get(old);
+        states.delete(old);
+        if (its) {
+          its.uri = uri;
+          states.set(uri, its);
+        }
       }
       const plots = this.chosenPlots[old];
       this.chosenPlots = without(this.chosenPlots, old);
@@ -896,6 +932,8 @@ export class App {
     if (this.selected?.uri === d.uri) this.selected = null;
     this.sections = without(this.sections, d.uri);
     this.planStates.delete(d.uri);
+    // Opened again its versions begin again, so nothing said of it then would be newer than this.
+    this.diagramStates.delete(d.uri);
   }
 
   /** Before the window closes: every unsaved document saved or let go. */
@@ -1057,6 +1095,7 @@ export class App {
       model: d.model,
       plots: this.plotNames(d.uri),
       waiting: this.plansOf(d.uri).waiting,
+      unready: this.plansOf(d.uri).unready,
     };
     // One tree for each change of what it's built from, however many views
     // ask (a dozen at a keystroke: 100 ms on 1,050 units, step 17). A solve
@@ -1168,12 +1207,18 @@ export class App {
     const t = node.target;
     if (!t) return;
     if ('run' in t) this.show({ kind: t.run, uri: d.uri, name: t.name });
-    else if ('spec' in t) this.openPlan(d.uri, 'spec', t.spec, false);
+    else if ('form' in t) this.openPlan(d.uri, t.form, t.name, false);
     else if ('plot' in t) this.showPlot(d.uri, { kind: t.plot, name: t.name });
     else if ('line' in t) {
       this.show({ kind: 'text', uri: d.uri });
       this.revealAt(d.uri, t.line, 0);
-    } else if (t.doc === 'components' || t.doc === 'models' || t.doc === 'reactions' || t.doc === 'units')
+    } else if (
+      t.doc === 'components' ||
+      t.doc === 'models' ||
+      t.doc === 'reactions' ||
+      t.doc === 'solver' ||
+      t.doc === 'units'
+    )
       this.showSection(d.uri, t.doc);
     else if (t.doc === 'diagram') this.showView('diagram');
     else this.show({ kind: 'settings', uri: null });
@@ -1294,6 +1339,7 @@ export class App {
       tables: a.answer?.tables ?? [],
       csv: a.answer?.csv ?? null,
       blocks,
+      ways: (report?.blocks ?? []).map((b) => ({ by: b.solved_by, steps: b.iterations })),
       balance: report?.balance ? Math.abs(report.balance.energy) : null,
       units: report?.units ?? [],
     };
@@ -1381,7 +1427,7 @@ export class App {
     const version = d.version;
     const parts = binaryParts(name);
     const params =
-      kind === 'fit'
+      kind === 'fit' || kind === 'reconcile' || kind === 'dynamic'
         ? { textDocument: { uri }, name }
         : kind === 'envelope'
           ? { textDocument: { uri }, stream: name }
@@ -1393,6 +1439,9 @@ export class App {
       if (p.kind === 'point') {
         this.run.done = typeof p.done === 'number' ? p.done : this.run.done;
         this.run.total = typeof p.total === 'number' ? p.total : this.run.total;
+      } else if (p.kind === 'time') {
+        this.run.done = typeof p.at === 'number' ? p.at : this.run.done;
+        this.run.total = typeof p.lasts === 'number' ? p.lasts : this.run.total;
       } else if (p.kind === 'pass') this.run.passes++;
     });
     this.run = {
@@ -1475,16 +1524,16 @@ export class App {
    */
   async exportPlot(
     svg: SVGSVGElement | null,
-    plot: Plot,
+    plot: Plot | null,
     kind: 'svg' | 'png' | 'csv',
     suggested: string,
   ): Promise<void> {
-    if (!svg && kind !== 'csv') return;
+    if (kind === 'csv' ? !plot : !svg) return;
     const path = await this.shell.saveDialog(`${suggested}.${kind}`, kind);
     if (!path) return;
     const theme = this.settings.plotTheme === 'shown' ? this.theme : this.settings.plotTheme;
     try {
-      if (kind === 'csv') await this.shell.writeText(path, plotCsv(plot));
+      if (kind === 'csv' && plot) await this.shell.writeText(path, plotCsv(plot));
       else if (svg && kind === 'svg') await this.shell.writeText(path, svgText(svg, theme));
       else if (svg) await this.shell.writeBytes(path, await pngBytes(svg, theme));
     } catch (e) {
@@ -1497,19 +1546,53 @@ export class App {
     return this.outcomes[outcomeKey(kind, uri, name)];
   }
 
+  /** The moment looked at of each run through time, by its place, and those whose steady solution is shown instead. */
+  private moments = $state.raw<Record<string, { version: number; ms: number; at: number; steady: boolean }>>({});
+  /** The moment of a run looked at: its end, till another is chosen. */
+  momentOf(o: Outcome): number {
+    const last = Math.max(0, (runTable(o.tables)?.rows.length ?? 1) - 1);
+    const m = this.moments[outcomeKey(o.kind, o.uri, o.name)];
+    // Another run of it begins again: its moments aren't the last one's.
+    return m && m.version === o.version && m.ms === o.ms ? Math.min(m.at, last) : last;
+  }
+  lookAtMoment(o: Outcome, at: number, steady = false): void {
+    const key = outcomeKey(o.kind, o.uri, o.name);
+    this.moments = { ...this.moments, [key]: { version: o.version, ms: o.ms, at, steady } };
+  }
+  /** The run through time in front, with something to look at: the results pane and the stream table follow it. */
+  readonly watched = $derived.by((): Watched | null => {
+    const t = activeTab(this.area);
+    if (t?.kind !== 'dynamic' || !t.uri || t.name === undefined) return null;
+    const outcome = this.outcome('dynamic', t.uri, t.name);
+    const table = outcome && runTable(outcome.tables);
+    if (!outcome || !table) return null;
+    const m = this.moments[outcomeKey('dynamic', t.uri, t.name)];
+    const at = this.momentOf(outcome);
+    const times = timesOf(outcome.report);
+    return {
+      outcome,
+      table,
+      at,
+      time: times[at] ?? 0,
+      said: momentWords(times, at),
+      steady: !!m?.steady && m.version === outcome.version && m.ms === outcome.ms,
+      stale: outcome.version !== this.doc(t.uri)?.version,
+    };
+  });
+
   /** The study, optimisation or fit a tab shows, run. */
   runShown(): void {
     const t = activeTab(this.area);
     if (!t?.uri || t.name === undefined) return;
     if (t.kind === 'fit') void this.runNamed(t.kind, t.uri, t.name);
-    else if (t.kind === 'study' || t.kind === 'optimize') void this.runPlan(t.kind, t.uri, t.name);
+    else if (isRun(t.kind)) void this.runPlan(t.kind, t.uri, t.name);
   }
 
   /**
    * A study or an optimisation run once what's typed of it is in the file. One
    * that still needs something isn't: its first field that does is gone to.
    */
-  async runPlan(kind: 'study' | 'optimize', uri: string, name: string): Promise<void> {
+  async runPlan(kind: RunPlan, uri: string, name: string): Promise<void> {
     const e = this.plansOf(uri).of(kind, name);
     if (!(await this.written(uri))) return;
     const at = e.wanting;
@@ -1882,6 +1965,14 @@ export class App {
       enabled: () => !!this.current,
     },
     {
+      id: 'basis.solver',
+      title: 'Solver',
+      menu: 'Basis',
+      group: 0,
+      run: () => this.chooseRow('basis.solver'),
+      enabled: () => !!this.current,
+    },
+    {
       id: 'basis.units',
       title: 'Units of measure',
       menu: 'Basis',
@@ -1928,17 +2019,17 @@ export class App {
     },
     {
       id: 'run.named',
-      title: 'Run the study, optimisation or fit shown',
+      title: 'Run the analysis shown',
       menu: 'Run',
       group: 0,
       key: 'Ctrl+F5',
       run: () => this.runShown(),
       enabled: () => {
         const t = activeTab(this.area);
-        return !this.running && !!t && (t.kind === 'study' || t.kind === 'optimize' || t.kind === 'fit');
+        return !this.running && isRun(t?.kind);
       },
     },
-    ...(['spec', 'study', 'optimize'] as const).map((kind): Command => ({
+    ...(Object.keys(planWords) as PlanKind[]).map((kind): Command => ({
       id: `run.new.${kind}`,
       title: `New ${planWords[kind].one.toLowerCase()}…`,
       menu: 'Run',
@@ -2097,7 +2188,7 @@ export class App {
   diagramOf(uri: string): DiagramState {
     let d = this.diagramStates.get(uri);
     if (!d) {
-      d = new DiagramState(this, uri);
+      d = kept(() => new DiagramState(this, uri));
       this.diagramStates.set(uri, d);
     }
     return d;
@@ -2112,7 +2203,7 @@ export class App {
   plansOf(uri: string): Plans {
     let p = this.planStates.get(uri);
     if (!p) {
-      p = new Plans(this, uri);
+      p = kept(() => new Plans(this, uri));
       this.planStates.set(uri, p);
     }
     return p;
@@ -2126,9 +2217,9 @@ export class App {
 
   /** A specification's form on the diagram, a study's or an optimisation's document. */
   openPlan(uri: string, kind: PlanKind, name: string, focus: boolean): void {
-    if (kind === 'spec') {
+    if (!runs(kind)) {
       this.showView('diagram');
-      this.diagramOf(uri).openSpec(name, focus);
+      this.diagramOf(uri).openPlan(kind, name, focus);
     } else {
       this.show({ kind, uri, name });
       if (focus) this.plansOf(uri).of(kind, name).goTo('');
@@ -2138,7 +2229,7 @@ export class App {
 
   /** One taken out: its form or its tab goes, and its last run. */
   planGone(uri: string, kind: PlanKind, name: string): void {
-    if (kind === 'spec') this.diagramOf(uri).closeSpec(name);
+    if (!runs(kind)) this.diagramOf(uri).closePlan(kind, name);
     else {
       this.area = closeEvery(this.area, (t) => t.kind === kind && t.uri === uri && t.name === name);
       this.outcomes = without(this.outcomes, outcomeKey(kind, uri, name));
@@ -2150,7 +2241,7 @@ export class App {
 
   /** One renamed: its form or its tab follows it, and its last run. */
   planRenamed(uri: string, kind: PlanKind, from: string, to: string): void {
-    if (kind === 'spec') this.diagramOf(uri).specRenamed(from, to);
+    if (!runs(kind)) this.diagramOf(uri).planRenamed(kind, from, to);
     else {
       this.area = renameRun(this.area, { kind, uri, name: from }, to);
       const last = this.outcomes[outcomeKey(kind, uri, from)];
@@ -2300,6 +2391,9 @@ function kindOf(n: TreeNode): string {
         optimize: 'study',
         fit: 'study',
         spec: 'spec',
+        controller: 'controller',
+        reconcile: 'reconciliation',
+        dynamic: 'run',
         model: 'model',
         components: 'basis',
       } as Record<string, string>

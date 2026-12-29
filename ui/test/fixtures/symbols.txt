@@ -1014,6 +1014,86 @@ port y out left 0,4
 port z out left 0,2
 rect 0,0 32x48 r0
 path M0,48 L32,0
+# tank usual [in1] -> [out] none
+size 6x6 label 24,62 middle
+port in1 in left 0,3
+port out out right 6,5
+path M0,0 V48 H48 V0 M0,16 H48
+# tank usual [in1] -> [out] horizontal
+size 6x6 label 24,62 middle
+port in1 in right 6,3
+port out out left 0,5
+path M0,0 V48 H48 V0 M0,16 H48
+# tank usual [in1] -> [out] vertical
+size 6x6 label 24,62 middle
+port in1 in left 0,3
+port out out right 6,1
+path M0,0 V48 H48 V0 M0,16 H48
+# tank usual [in1] -> [out] both
+size 6x6 label 24,62 middle
+port in1 in right 6,3
+port out out left 0,1
+path M0,0 V48 H48 V0 M0,16 H48
+# tank grown [in1 in8 in9] -> [out out8 out9] none
+size 6x6 label 24,62 middle
+port in1 in left 0,2
+port in8 in left 0,3
+port in9 in left 0,5
+port out out right 6,5
+port out8 out right 6,0
+port out9 out right 6,0
+path M0,0 V48 H48 V0 M0,16 H48
+# tank grown [in1 in8 in9] -> [out out8 out9] horizontal
+size 6x6 label 24,62 middle
+port in1 in right 6,2
+port in8 in right 6,3
+port in9 in right 6,5
+port out out left 0,5
+port out8 out left 0,0
+port out9 out left 0,0
+path M0,0 V48 H48 V0 M0,16 H48
+# tank grown [in1 in8 in9] -> [out out8 out9] vertical
+size 6x6 label 24,62 middle
+port in1 in left 0,4
+port in8 in left 0,3
+port in9 in left 0,1
+port out out right 6,1
+port out8 out right 6,6
+port out9 out right 6,6
+path M0,0 V48 H48 V0 M0,16 H48
+# tank grown [in1 in8 in9] -> [out out8 out9] both
+size 6x6 label 24,62 middle
+port in1 in right 6,4
+port in8 in right 6,3
+port in9 in right 6,1
+port out out left 0,1
+port out8 out left 0,6
+port out9 out left 0,6
+path M0,0 V48 H48 V0 M0,16 H48
+# tank unnamed [x] -> [y z] none
+size 6x6 label 24,62 middle
+port x in left 0,3
+port y out right 6,5
+port z out right 6,0
+path M0,0 V48 H48 V0 M0,16 H48
+# tank unnamed [x] -> [y z] horizontal
+size 6x6 label 24,62 middle
+port x in right 6,3
+port y out left 0,5
+port z out left 0,0
+path M0,0 V48 H48 V0 M0,16 H48
+# tank unnamed [x] -> [y z] vertical
+size 6x6 label 24,62 middle
+port x in left 0,3
+port y out right 6,1
+port z out right 6,6
+path M0,0 V48 H48 V0 M0,16 H48
+# tank unnamed [x] -> [y z] both
+size 6x6 label 24,62 middle
+port x in right 6,3
+port y out left 0,1
+port z out left 0,6
+path M0,0 V48 H48 V0 M0,16 H48
 # conversion_reactor usual [in] -> [out] none
 size 5x8 label 46,36 start
 port in in left 0,4

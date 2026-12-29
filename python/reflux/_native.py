@@ -77,6 +77,10 @@ _err = [_text, _i32]  # a reason: err, err_len
 UNIT_FN = ctypes.CFUNCTYPE(_i32, _i64, _text, _i32, _i32, _doubles, _i32, _texts, _doubles, _i32,
                            _doubles, _ints, _doubles, ctypes.c_void_p, _i32)
 
+# reflux_jacobian_fn, a python unit's own derivatives (M13's D15).
+JACOBIAN_FN = ctypes.CFUNCTYPE(_i32, _i64, _text, _i32, _i32, _doubles, _i32, _texts, _doubles,
+                               _i32, _doubles, _ints, _f64, _doubles, ctypes.c_void_p, _i32)
+
 # Every function in reflux.h: its result's type and its arguments' types.
 FUNCTIONS = {
     "reflux_abi_version": (_i32, []),
@@ -113,6 +117,7 @@ FUNCTIONS = {
     "reflux_flowsheet_load": (_i32, [_i64, _text, _text, _text, UNIT_FN, _texts,
                                      ctypes.POINTER(_i64), _i32, ctypes.POINTER(_i64), *_out,
                                      *_err]),
+    "reflux_flowsheet_jacobians": (_i32, [_i64, JACOBIAN_FN, _texts, _i32, *_err]),
     "reflux_flowsheet_solve": (_i32, [_i64, _i32, *_err]),
     "reflux_flowsheet_report": (_i32, [_i64, *_out, *_err]),
     "reflux_flowsheet_layout": (_i32, [_i64, *_out, *_err]),
@@ -122,6 +127,11 @@ FUNCTIONS = {
     "reflux_flowsheet_set": (_i32, [_i64, _texts, _doubles, _i32, *_err]),
     "reflux_flowsheet_study": (_i32, [_i64, _text, _text, _i32, *_out, *_err]),
     "reflux_flowsheet_optimize": (_i32, [_i64, _text, _i32, *_out, *_err]),
+    # M13's.
+    "reflux_flowsheet_reconcile": (_i32, [_i64, _text, *_out, *_err]),
+    "reflux_flowsheet_dynamic": (_i32, [_i64, _text, *_out, *_err]),
+    "reflux_flowsheet_derivatives": (_i32, [_i64, _texts, _i32, _texts, _i32, _i32, *_out,
+                                            *_err]),
     "reflux_fit": (_i32, [_i64, _text, _text, _text, _text, *_out, *_err]),
 }
 

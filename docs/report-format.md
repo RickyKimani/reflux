@@ -557,6 +557,128 @@ bound it's on, each constraint, and each iterate, to 5 significant figures.
 `--workers N` differentiates by N inputs at once, as many as the processors
 by default; the report is the same bits whatever N is.
 
+## The reconciliation report
+
+`reflux reconcile plant.toml monday --json monday.json --csv readings.csv`
+writes a reconciliation's outcome (M13's D13): a format of its own, format 1,
+which changes only with a new number. Every number is SI.
+
+#### The reconciliation
+
+| Key | |
+|---|---|
+| `format` | 1. |
+| `reflux` | The version of reflux that wrote it. |
+| `file` | The file, as the command line named it. |
+| `reconcile` | The reconciliation's name. |
+| `status` | `"agree"` or `"disagree"`: whether chance explains how far the readings are from the flowsheet, by both tests. `"unchecked"`, where there are only as many readings as it takes to find the inputs. Or `"failed"`, with `reason`, or `error` if the file didn't load. |
+| `error` | Why the file didn't load, as the solve's `error`, or `null`. |
+| `reason` | Why there's no answer, or `""`. |
+| `message` | What the tests say, in words. |
+| `readings` | Each reading, as below, in the file's order. |
+| `inputs` | Each input that could move, as below, in the file's order. |
+| `sum_of_squares` | Σ((reconciled − read)/error)² over the readings in use, or `null`. |
+| `degrees_of_freedom` | The readings in use less the inputs no limit holds. |
+| `limit` | What chance alone keeps `sum_of_squares` under 95 times in 100; `null` with no degrees of freedom. |
+| `standard_errors_limit` | What chance alone keeps every reading's `standard_errors` within 95 times in 100, or `null` where nothing is checked. |
+| `specs` | The file's specs: `name`, and `value`, what each varies at the answer. |
+| `iterations` | Levenberg–Marquardt's iterations. |
+| `evaluations` | The points it solved the flowsheet at. |
+| `solves` | Every solve, with any its derivatives took. |
+
+#### `readings[]`
+
+| Key | |
+|---|---|
+| `of` | What the instrument measures. |
+| `unit` | Its SI unit, `""` for a pure number. |
+| `read` | What it read. |
+| `error` | Its error, one standard deviation. |
+| `used` | Whether it had a say in the answer. |
+| `reconciled` | What it should have read, or `null` where that has no value, with why in `note`. |
+| `standard_error` | How well `reconciled` is known. |
+| `check` | How much the other readings check this one, from 0, not at all, to 1: the share of its error's variance left in the difference. 1 for one left out. |
+| `standard_errors` | The difference, `reconciled` less `read`, over its own standard error; `null` where nothing else checks it. |
+| `suspect` | Whether it's the furthest out and past `standard_errors_limit`. Several are, where the readings can't tell which of them is wrong. |
+| `note` | Why a value is missing, or `""`. |
+
+#### `inputs[]`
+
+| Key | |
+|---|---|
+| `key` | The input, `"unit.cooler.outlet_T"`. |
+| `unit` | Its SI unit, `""` for a pure number. |
+| `start` | The file's value. |
+| `least`, `most` | Its limits, or `null`. |
+| `value` | Its value at the answer, or `null`. |
+| `standard_error` | How well the readings settle it, or `null` where a limit holds it. |
+| `lower`, `upper` | Its 95% interval, or `null` where a limit holds it. |
+| `at` | `"least"` or `"most"` where that limit holds it and the readings would take it further, else `""`. |
+
+The CSV has a row for each reading: `reading`, `unit`, `used`, `read`, `error`,
+`reconciled`, `its standard error`, `check`, `standard errors off` and `suspect`.
+`reflux reconcile` prints what the tests say, then each reading and each input, to
+5 significant figures.
+
+## The dynamic report
+
+`reflux dynamic separator.toml step --json step.json --csv step.csv` writes a run
+through time (M13's D22): a format of its own, format 1, which changes only with a new
+number. Every number is SI, and every list of values has one for each of `times`.
+
+#### The run
+
+| Key | |
+|---|---|
+| `format` | 1. |
+| `reflux` | The version of reflux that wrote it. |
+| `file` | The file, as the command line named it. |
+| `dynamic` | The run's name. |
+| `status` | `"finished"`; `"stopped"`, where it couldn't go on or `reflux serve` was told to cancel it, with everything it had by then; or `"failed"`, with `reason`, or `error` if the file didn't load. |
+| `error` | Why the file didn't load, as the solve's `error`, or `null`. |
+| `reason` | Why it stopped or failed, or `""`. |
+| `stopped_at` | When it stopped, s, or `null`. |
+| `from` | `"steady"` or `"start"`. |
+| `lasts`, `tolerance` | The file's, or its defaults. |
+| `times` | s: every `every`, and the end. A time at which something is changed at once is there twice, just before and just after. |
+| `records` | What the file asks to keep: `name`, `of` (the expression), `unit`, `values`, each `null` where it has none, and `note`, why not the last time. |
+| `vessels` | Each vessel, as below. |
+| `controllers` | Each controller: `name`, `reads`, `unit`, `moves`, `moves_unit`, and its `reading`, `set_point`, `output` and whether it's `limited`, at an end of what it may move. |
+| `valves` | Each valve that sets a flow: `name`, `kv` (m³/s of water at 1 bar), whether that was `sized` from the steady answer, and its `opening`, `flow` (mol/s) and whether it's `choked`. |
+| `streams` | Each stream: `name`, `T`, `P`, `flow` (mol/s), `vapour_fraction`, `null` where it has none, and `flows`, each component's (`component`, `values`). |
+| `energies` | Each unit's heat or work, W, above 0 into what's in it: `unit`, `name`, `rate`. |
+| `warnings` | What to know about the answer: a valve that's choked, a phase that ran out. |
+| `settled` | The units taken as settled at each moment, holding nothing. |
+| `closure` | The run's balance, as below, or `null`. |
+| `steps`, `rejected`, `evaluations` | The integrator's. |
+
+#### `vessels[]`
+
+| Key | |
+|---|---|
+| `name`, `type`, `volume` | m³. |
+| `T`, `P` | K, Pa. |
+| `level` | Its liquid's height over its whole height. |
+| `amount` | mol. |
+| `vapour_volume` | m³. |
+| `phases` | How many. |
+| `holds` | mol of each component: `component`, `values`. |
+
+#### `closure`
+
+| Key | |
+|---|---|
+| `material` | How far the worst component, or element where something reacts, is from closing, over all that was held or passed. |
+| `energy` | The same for the energy, over that times R·T. |
+| `heat` | J, taken by the units. |
+| `components` | mol of each: `before` and `after`, what was held; `in` and `out`, what came and went; and `made` by reactions. |
+
+The CSV has a row for each time: the time, then what's recorded, each vessel's,
+controller's, valve's and stream's values, and each unit's heat or work, each column with
+its unit and `NaN` where there's no value. `reflux dynamic` prints a row for each time
+with each vessel's T, P and level, what each controller moved and what's recorded, to 5
+significant figures.
+
 ## The fit report
 
 `reflux fit reactions.toml rates --json fit.json --csv residuals.csv`
@@ -748,6 +870,15 @@ there included.
 
 `reflux optimize` exits 0 with an optimum; 1 when its file didn't load or
 has no optimisations, when it found no optimum, or when a report couldn't be
+written; and 2 for a wrong command.
+
+`reflux reconcile` exits 0 with an answer, whether or not the readings agree,
+which its report's `status` says; 1 when its file didn't load or has no
+reconciliations, when it found no answer, or when a report couldn't be written;
+and 2 for a wrong command.
+
+`reflux dynamic` exits 0 when the run reached its end; 1 when its file didn't load or
+has no runs, when it couldn't start or stopped on the way, or when a report couldn't be
 written; and 2 for a wrong command.
 
 `reflux fit` exits 0 with a fit; 1 when its file didn't load or has no

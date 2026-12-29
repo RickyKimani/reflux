@@ -29,15 +29,16 @@ from .flowsheet import Flowsheet, LoadError, SolveError, fit, read, read_text
 from .fluid import Fluid
 from .points import (FlashResult, Phase, PhaseView, Properties, Saturation, Stability,
                      Status, Transport)
-from .results import (FitResult, Input, OptimizeResult, PhaseArrays, Solution, Stream, Streams,
-                      StudyResult)
+from .results import (Derivatives, DynamicResult, FitResult, Input, OptimizeResult, PhaseArrays,
+                      ReconcileResult, Solution, Stream, Streams, StudyResult)
 from .units import Inlet, InletPhase, Outcome, Outlet, Unit
 
 __all__ = ["ABI_VERSION", "Azeotrope", "BadArgument", "BadHandle", "BinaryDiagram", "Branch",
-           "Busy", "CriticalPoint", "DataError", "Database", "Envelope", "FitResult",
-           "FlashResult", "Flowsheet", "FlowsheetError", "Fluid", "Inlet",
+           "Busy", "CriticalPoint", "DataError", "Database", "Derivatives", "DynamicResult",
+           "Envelope", "FitResult", "FlashResult", "Flowsheet", "FlowsheetError", "Fluid", "Inlet",
            "InletPhase", "Input", "LoadError", "NotFound", "OptimizeResult", "Outcome", "Outlet",
-           "Phase", "PhaseArrays", "PhaseView", "Properties", "RefluxError", "Saturation",
+           "Phase", "PhaseArrays", "PhaseView", "Properties", "ReconcileResult", "RefluxError",
+           "Saturation",
            "Solution", "SolveError", "Stability", "Status", "Stream", "Streams", "StudyResult",
            "Transport", "Unit", "abi_version", "collect", "data_root", "fit", "read",
            "read_text", "version"]

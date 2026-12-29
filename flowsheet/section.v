@@ -3,6 +3,7 @@ module flowsheet
 import expr
 import math
 import quantity
+import strconv
 import toml.ast
 
 // Section is one table of a flowsheet file as it's read. Reading a key marks
@@ -311,14 +312,33 @@ pub fn (mut s Section) measure(key string, d quantity.Dim, what string) !f64 {
 	text := s.text(key)!
 	s.mark_dim(key, .expression, d)
 	defs := expr.Definitions{}
-	e := expr.parse(expr.Context{}, &defs, text) or { return s.fail_expression(key, err) }
-	e.must_be(d, what) or { return s.fail_expression(key, err) }
-	v := e.eval(&defs, []f64{})
+	mut v := 0.0
+	if e := expr.parse(expr.Context{}, &defs, text) {
+		e.must_be(d, what) or { return s.fail_expression(key, err) }
+		v = e.eval(&defs, []f64{})
+	} else {
+		v = plain_quantity(text, d) or { return s.fail_expression(key, err) }
+	}
 	if !math.is_finite(v) {
 		return s.fail(key, '${text} is ${v}', [])
 	}
 	s.record(s.full(key), v, d, none)
 	return v
+}
+
+// plain_quantity is a number, a space and a unit, where the unit's name is a constant's
+// too, so that an expression would ask which: 1 h is an hour to a time.
+fn plain_quantity(text string, d quantity.Dim) ?f64 {
+	parts := text.fields()
+	if parts.len != 2 {
+		return none
+	}
+	x := strconv.atof64(parts[0]) or { return none }
+	u := quantity.unit(parts[1]) or { return none }
+	if !u.dim.eq(d) || u.gauge || u.pre != 0.0 || u.post != 0.0 {
+		return none
+	}
+	return x * u.scale
 }
 
 // any_quantity is a number of any dimension (M10b's python unit): a
@@ -455,6 +475,15 @@ pub fn (mut s Section) fraction(key string) !f64 {
 	s.mark_named(key, .quantity, .fraction)
 	x := s.fraction_of(key, v)!
 	s.record(s.full(key), x, quantity.Dim{}, quantity.Dimension.fraction)
+	return x
+}
+
+// share is a fraction of something, from none to all of it.
+fn (mut s Section) share(key string) !f64 {
+	x := s.fraction(key)!
+	if !(x >= 0.0 && x <= 1.0) {
+		return s.fail(key, "it's from 0 to 1, not ${x}", [])
+	}
 	return x
 }
 

@@ -3222,6 +3222,45 @@ scaled to unit length, J·S⁻¹ = Q·R:
 and a diagonal entry of R below 10⁻¹⁰ of the largest is a parameter the data
 don't determine, refused by its index.
 
+**An exact fit** has no cosines to test, r being rounding, so a problem whose
+residuals can all reach zero gives `atol` too (M13's D13): θ is also returned once
+
+    ‖Q₁ᵀr‖ ≤ atol,
+
+the length of r's part in J's columns, by the QR of the scaled J, a column that's
+a combination of the others left out. That's the fall left in ‖r‖ if J held; and
+where each residual is over its standard deviation, no parameter is then further
+from the minimum than atol of its own standard error.
+
+**Bounds** (M13's D13) keep every θ tried within them, as Kanzow, Yamashita and
+Fukushima's constrained method does (*J. Comput. Appl. Math.* 172, 2004): the
+step minimises the same model within the box l − θ ≤ δ ≤ u − θ, by Stark and
+Parker's active-set method (*Computational Statistics* 10, 1995). From δ = 0
+with every entry free, those free are solved for by QR; one that would pass its
+bound stops there, and the rest are solved again; when none does, the stopped
+entry whose bound holds δ back most is freed, and it's done when there's none.
+Between one freeing and the next ‖J·δ + r‖ falls, so no set of stops comes twice, and
+100·(n + 1) of them is a failure, not a loop. The
+tests leave out a parameter on a bound it would cross. A problem with no bounds
+takes the unbounded step, and keeps its bits.
+
+**What the data don't determine** is said by name: R's column k, solved by back
+substitution on the columns before it, is a combination of those whose
+coefficients are above 10⁻⁶, or of none where the parameter does nothing.
+
+**Leverages.** hᵢ is the i-th diagonal entry of J·(JᵀJ)⁻¹·Jᵀ, and 1 − hᵢ the rest
+of 1. With Q₁ J's columns' space and Q₂ what's outside it,
+
+    hᵢ = ‖Q₁ᵀeᵢ‖²,   1 − hᵢ = ‖Q₂ᵀeᵢ‖²,
+
+each a sum of squares, so that neither loses its digits near 0, where the
+difference from 1 would.
+
+**χ²,** for a sum of squares' limit, is P(X ≤ x) = P(ν/2, x/2), the regularized
+incomplete gamma function, by its series below x/2 = ν/2 + 1 and by the
+continued fraction of 1 − P above (Numerical Recipes §6.2), and its quantile by
+bisection. With ν = 1 it's the square of a normal error's two-sided limit.
+
 **Student's t,** for the intervals, is the root of its CDF by bisection to
 the doubles' resolution,
 
@@ -3232,6 +3271,57 @@ method, Numerical Recipes §6.4) and its front factor's
 ln(Γ(a + b)/(Γ(a)Γ(b))) by Stirling's series with log1p where a is large:
 the difference of two numbers near 6·10⁶ at ν = 10⁶ otherwise. It's good to
 1.2·10⁻¹⁴ of t at ν ≤ 1000, and 3.2·10⁻¹² at 10⁶.
+
+## Reconciling a flowsheet
+
+A `[reconcile.NAME]` (M13's D13) has m readings yᵢ, each with its error σᵢ, one
+standard deviation, and n inputs θ that may move within limits. With fᵢ(θ) what the
+flowsheet has where instrument i reads, it finds
+
+    min over θ of  Σᵢ rᵢ²,   rᵢ = (fᵢ(θ) − yᵢ)/σᵢ,
+
+by the least squares above. Every evaluation is a converged solve at 10⁻¹², its
+specs met, started from the last, so the reconciled flowsheet closes its balances
+as any solved one does. J = ∂rᵢ/∂θₖ is exact, by the derivatives above, and
+differenced only where a unit has none. It's done at the gradient test, or at
+atol = 10⁻⁸ + 10⁻¹¹·maxᵢ|yᵢ|/σᵢ, the second term the solves' own rounding over the
+finest error.
+
+**How well each is known.** The errors are given, not estimated from the residuals
+as a fit's are, so there's no s² and no Student's t. With J at the answer, over the
+inputs no limit holds, and C = (JᵀJ)⁻¹,
+
+    seₖ = √Cₖₖ,   θₖ ± 1.96·seₖ,
+    se(fᵢ) = σᵢ·√hᵢ,
+
+hᵢ reading i's leverage. An input at a limit has no interval.
+
+**Whether chance explains the differences.** If the instruments are honest, Σr² is χ²
+with ν = m − n degrees of freedom, n the inputs no limit holds, and it's held to
+the 0.95 quantile. Each rᵢ has a variance of 1 − hᵢ, so each difference in its own
+standard errors is
+
+    zᵢ = rᵢ/√(1 − hᵢ),
+
+which isn't defined where 1 − hᵢ is 0 (below 10⁻⁶): nothing but the reading itself
+says what it should be. The k that are defined share one 5% between them,
+
+    |zᵢ| ≤ z*,   P(|Z| ≤ z*) = 0.95^(1/k),
+
+Mah and Tamhane's test (*AIChE J.* 28, 1982). It's exact for independent zᵢ and a
+little cautious for these, which aren't: on a bypass with six meters honest
+instruments raise it 4.5 times in 100, the sum of squares 5.0, and one or the
+other 6.3. Of those past z* only the furthest is named, since one bad reading
+pulls the others; where several are level with it to a part in 10⁶, as three
+meters round one balance always are, all are named.
+
+**One left out** has both its own error and the answer's. With g its derivatives by the
+inputs,
+
+    z = (f − y)/√(σ² + gᵀ·C·g).
+
+All of this takes the flowsheet as straight over the readings' errors, as a fit's
+intervals do.
 
 ## Fitting
 
@@ -4411,6 +4501,163 @@ feed. Where an input moves one and not the other, as one of two feeds' P does, t
 one answer, and two such mixers one after another could each choose a side the other
 doesn't. Those are left to the differences, taken from above.
 
+### A Python unit's own derivatives
+
+A class may have a `jacobian` beside its `calculate` (D15): J, how what `calculate` gave
+moves with what it was given, each inlet's flows, T, P and molar H and each parameter
+moving alone. The class needn't know how those move together in the flowsheet. reflux
+does, so for a column j of what moves,
+
+    d(out)/dj = Σ_k ( Σᵢ J_{Fᵢₖ}·dFᵢₖ/dj + J_{Tₖ}·dTₖ/dj + J_{Pₖ}·dPₖ/dj + J_{hₖ}·dhₖ/dj ) + Σ_p J_p·dp/dj,
+
+dTₖ from the inlet's flash (above, "A flash's"), dhₖ = (d(F·h) − h·dF)/F. An outlet given at
+T and P has its enthalpy from its own flash's derivatives, one given at P and h has
+d(F·h) = F·dh + h·dF, and a duty `calculate` left to the balance is Σ_out d(F·h) − Σ_in d(F·h).
+
+**It's checked once for each unit in a load,** against the differences of "A unit
+differenced alone", by each inlet's flows, P and F·h and by each parameter but one at 0,
+which has no size to step by. An entry r of the outlets by column c, whose size is s_c (the
+whole's flow, the inlet's P, F·R·T, the parameter's own value), has to have
+
+    |J_rc − Δ_rc|·s_c ≤ 10⁻³·max_c |Δ_rc|·s_c + 10·e_rc·s_c,
+
+e the difference's own error, and the furthest off is named: of the flows first, then of the
+pressures, the enthalpies and the duty, since a mistake in one shows in those after it. An
+outlet's pressure that nothing moves has differences of 0 with no error of their own, so its
+max is at least 10⁻⁶·P. A derivative worked out roughly passes, then, and one with a term
+missing doesn't. At a phase's edge, or where `calculate` can't be stepped, there's nothing
+to hold it to, and it's checked at the next answer.
+
+A wrong one is the unit's failure under Newton's method, which nothing else would put
+right. A study has its answer already, so it differences the unit, as it would without a
+`jacobian`, and says so in the derivative's note.
+
+## Runs through time (M13)
+
+A `[dynamic.NAME]` is an initial value problem, y' = f(t, y), y what the vessels hold
+and where the controllers stand. RODAS4 integrates it (above, "Integrators"), on an
+exact Jacobian, with no algebraic equations left in the system: a vessel's T, P and
+phases are found from what it holds at every evaluation.
+
+### What a vessel is
+
+A drum or a full reactor holds an amount of each component, nᵢ, and, unless it's kept at
+a T, an energy E (D17). Its volume V is fixed. The two that are held besides n are
+
+    U and V        a vessel with a duty, its pressure free
+    T and V        kept at a T, its pressure free
+    H and P        with a duty, at a pressure: a tank, a drum or a reactor held at its P
+    T and P        both kept
+
+and its state is the flash at them, from the state an instant before
+(`FlashResult.holding`): Newton on each phase's own amounts, T and ln P, on the rows
+that differentiate a flash's answer (above, "A flash's"). T and P alone wouldn't do as
+unknowns: a pure compound boiling, or a mixture in one more phase than its compounds,
+has many contents at one T and P. Every answer's phases are held to the tangent plane.
+
+    dnᵢ/dt = Σ_in Fᵢ − Σ_out Fᵢ + V·Σⱼ νᵢⱼrⱼ
+    dU/dt  = Σ_in F·h − Σ_out F·h + Q                 with V held
+    dH/dt  = Σ_in F·h − Σ_out F·h + Q + V·dP/dt       with P held, V what it holds
+
+The energy carried is E − Σ nᵢ·hᵢ°, hᵢ° each component's own enthalpy in the first
+vessel at its start, so that what's integrated isn't mostly heats of formation; and each
+state is over its own size at the start (an amount over all the vessel holds, an energy
+over that times R·T), so that one tolerance suits them all.
+
+**Its level** is of a cylinder, upright or lying, of diameter D and length r·D,
+V = π·r·D³/4. Upright, the liquid's share of the volume is h/D/r. Lying, with
+φ = 2·arccos(1 − 2h/D),
+
+    share = (φ − sin φ)/2π,
+
+solved for h by Newton within a bracket, and d(level)/d(share) = π/(8·√(l(1 − l))) at
+the level l = h/D.
+
+**Running out.** An outlet draws its own phase: a drum's vapour, its liquid. Over the
+last 10⁻⁴ of the vessel's volume that phase's flow is multiplied by u²(3 − 2u),
+u = share/10⁻⁴, so it stops smoothly at nothing, and the run says when.
+
+### What sets a flow
+
+What leaves a vessel follows from what it holds, so every feed and every vessel's outlet
+begins a path, and one thing on it sets its flow (D20): the feed itself, unless a valve
+does; a flow the outlet is given; a valve with an opening; or the vessel, held at its P
+(or, full, at its volume). What lies along a path is calculated in turn, each unit from
+what enters it, as in a steady solve. Units with no vessel hold nothing (D19).
+
+**A valve** follows IEC 60534-2-1 (2011), in kg/s, K = Kv·φ(x)/10 with Kv in m³/s of
+water at 1 bar, ρ₁ and P₁ its inlet's:
+
+    a gas      w = K·Y·√(x·P₁·ρ₁),   x = min((P₁ − P₂)/P₁, F_γ·x_T),
+               Y = 1 − x/(3·F_γ·x_T),   F_γ = γ/1.4
+    a liquid   w = K·√(ρ₁·ΔP),       ΔP = min(P₁ − P₂, F_L²·(P₁ − F_F·P_v)),
+               F_F = 0.96 − 0.28·√(P_v/P_c)
+
+γ is the ideal gas's at T₁. P_v is the liquid's bubble pressure at T₁ (P₁ itself for a
+liquid with its own vapour), and P_c Σxᵢ·Pcᵢ. At its most a valve is choked and P₂ no longer
+matters. A gas and a liquid together pass as each would alone, 1/w = Σ f_k/w_k with f the
+mass fractions, an approximation the standard doesn't give. An outlet's liquid has its
+own weight over it, P₁ + ρgh. √ΔP, whose slope has no limit at 0, is ΔP/(ΔP² + 1)^¼ in
+Pa: 10⁻⁹ of it at 0.2 bar. Nothing flows back.
+
+φ is the opening for a linear valve, and (50^x − 1)/49 for an equal-percentage one,
+which shuts at 0 where 50^(x−1) wouldn't. A valve without a Kv takes the one that passes the
+steady flow at the steady state.
+
+**A vessel held at its pressure** lets out what keeps it there. Of the path's flow w,
+dP/dt is linear, so
+
+    w = (dP/dt with nothing let out + (P − P_set)/10 s) / (what a mole a second takes off dP/dt),
+
+at least 0; the second term brings back what the integrator's own error leaves. A full
+reactor's volume is held so by its outlet.
+
+### Controllers
+
+The ISA standard's PID, with its reading y and its output u each over its own range:
+
+    u = u₀ ± K·(e + (1/Tᵢ)·∫e dt − T_d·dy_f/dt),   e = r − y,
+    dy_f/dt = 10·(y − y_f)/T_d.
+
+It's + for `reverse`, − for `direct`. u₀ is the file's value, and the integral starts at −e, so
+a run starts with no jump whatever the error is. At an end of what it may move, the
+integral is drawn back by the part cut off, over Tᵢ, so it doesn't wind up. A reading of
+what a vessel holds is heard at once. Any other, which may depend on the flows the
+controller itself sets, is heard through a lag, dy/dt = (reading − y)/(1 s).
+
+### Steps, changes and balances
+
+A run is integrated in stretches, each ending where something changes, starts to, or
+stops, so no step crosses a corner. What's kept at the times asked for is each step's
+Hermite cubic, its flash made again there, so asking for more times changes no step. A
+time at which something changes at once is kept twice, just before and just after: a valve
+shut there passes its flow in the first and nothing in the second.
+
+What each component and the energy brought in, took out and gained of heat are
+integrated beside the states, by the same steps. At the end, held − held at the start
+must be what came less what went, to max(10⁻⁹, 100·tol) of all that was held or passed,
+of each component, or of each element where something reacts. A run that doesn't close is
+an error. RODAS4 preserves a linear balance, so what's checked is that no flow left one
+vessel without reaching the next.
+
+A run that can't go on, a tank overflowing or its liquid boiling, a stirred reactor's
+contents splitting, keeps what it had and says when and why.
+
+### What it's held to
+
+- **A tank draining** through a valve by its own weight, √h = √h₀ − K√g·t/(2A), to
+  6·10⁻⁷, √ΔP's softening; one lying down, by its volume, to 2·10⁻⁸.
+- **A vessel filled** with an ideal gas of constant heat capacity, with no heat:
+  T = (n₀T₀ + γ·n_in·T_in)/n, to 8·10⁻⁸.
+- **A stirred reactor starting up** at one T, first order:
+  C = C∞ + (C₀ − C∞)·e^−(1/τ + k)t, to 7·10⁻⁷, the gas's departure from ideal.
+- **A PID on a tank's level**, linear: its answer by the matrix exponential, to 3·10⁻⁹.
+- **Four examples** of Gonçalves, Castier and Araújo (*Braz. J. Chem. Eng.* 24, 277,
+  2007), a vessel filled, cooled, drained and heated, through its phases coming and going.
+- **The steady solver**: a run from its answer doesn't move, and one that settles ends
+  at the answer for what the file became.
+- **DWSIM 9**, whose differences `dynamics/dwsim_test.v` takes one at a time.
+
 ## Equations of state beyond the cubics (M12)
 
 The `eos` module holds M12's models: Lee–Kesler–Plöcker, Wertheim's
@@ -5408,6 +5655,29 @@ the outlet; to nothing, an outlet becomes a product.
   foot, runs a cell below the lower of the two, and comes up to each that's
   read; a stream between two units is reached at the middle of the longest
   piece of its line.
+- **Reconciliations, runs through time and controllers** (M13) are more kinds of the
+  same draft. A reading is sorted into what its instrument reads by the dimension
+  `reflux/expression` gives, which chooses its units' list and whether its error may be
+  a percentage. What sets each flow of a run is `reflux/flows`' answer
+  (`lib/flows.ts`), asked again as the text changes, so the tree knows a run
+  that can't start before anybody opens it.
+- **Where a controller goes** (`lib/loops.ts`): the file gives it no place, so its
+  circle's centre is the cell c, within 24 of the middle of what it reads and what it
+  moves, with the least
+
+      min_i |c − rᵢ| + min_j |c − mⱼ| + (0 if c is in line with one of them, else 4),
+
+  rᵢ and mⱼ the middles of the sides of the two (|·| across and down added), of the cells
+  two clear of every block and circle and off every stream. The first found of equals, so it's
+  the same each time. The router then draws its signals over the streams' lines, which
+  are left as they are.
+- **A run looked at** (`lib/moments.ts`, `RunPlots.svelte`). What it records shares a
+  panel where it shares a unit, and two records within 10⁻⁹ of each other at every time
+  are one line with both names. Labels at the lines' ends are moved apart from the
+  top down and then from the foot up, each no further than leaves a line's height
+  between them. The moment chosen is made into the tables a solve gives, so the results
+  pane and the stream table show it as they show a solution. The nearest time to
+  the pointer is chosen, and of a time kept twice the one just after.
 - **A flowsheet drawn small** (M15's step 9, `lib/sketch.ts`, `Sketch.svelte`),
   on the start page and among the examples. It's the diagram's own drawing: the
   blocks where the file has them (or where the automatic layout puts them), the

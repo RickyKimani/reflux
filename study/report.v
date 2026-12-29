@@ -5,6 +5,7 @@ import encoding.csv
 import flowsheet
 import json2
 import math
+import quantity
 import strings
 
 // The study report's own format (M8's D17), which docs/report-format.md
@@ -126,11 +127,32 @@ fn sensitivity_reports(plan flowsheet.StudyPlan) []SensitivityReport {
 			out << SensitivityReport{
 				output: output.name
 				input:  input.key
-				unit:   if d.is_dimensionless() { '' } else { flowsheet.si_text(d) }
+				unit:   unit_text(d)
 			}
 		}
 	}
 	return out
+}
+
+// unit_text is a dimension's SI unit, '' for a pure number's.
+fn unit_text(d quantity.Dim) string {
+	return if d.is_dimensionless() { '' } else { flowsheet.si_text(d) }
+}
+
+fn derivative_report(d Derivative) DerivativeReport {
+	if math.is_finite(d.value) {
+		return DerivativeReport{
+			value:  d.value
+			source: d.source.str()
+			error:  if d.source == .exact { none } else { d.error }
+			note:   d.note
+		}
+	}
+	return DerivativeReport{
+		value:  none
+		error:  none
+		reason: d.reason
+	}
 }
 
 fn point_report(p Point) PointReport {
@@ -158,20 +180,7 @@ fn point_report(p Point) PointReport {
 		spec_evaluations: p.evaluations
 		steps:            p.steps
 		warm:             p.warm
-		derivatives:      p.derivatives.map(if math.is_finite(it.value) {
-			DerivativeReport{
-				value:  it.value
-				source: it.source.str()
-				error:  if it.source == .exact { none } else { it.error }
-				note:   it.note
-			}
-		} else {
-			DerivativeReport{
-				value:  none
-				error:  none
-				reason: it.reason
-			}
-		})
+		derivatives:      p.derivatives.map(derivative_report(it))
 	}
 }
 

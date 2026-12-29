@@ -704,9 +704,9 @@ key, so [flowsheet-format.md](flowsheet-format.md) is this API's reference
 too. A quantity is a string with its unit, as the file takes it; a key
 that's Python's own word takes a trailing `_` (`in_`, `from_`). `to_toml()`
 is the file's text, which the file's own reader checks when the flowsheet is
-first solved. The application's layout, format 9's `[diagram]`, is
-`diagram("unit", name, at=[x, y], flip="horizontal")` and `diagram("stream", name,
-bends=[[x, y], …])` on a flowsheet built with `format=9`, written last:
+first solved. It's written in format 10 unless `format=` says an earlier one.
+The application's layout, `[diagram]`, is `diagram("unit", name, at=[x, y],
+flip="horizontal")` and `diagram("stream", name, bends=[[x, y], …])`, written last:
 
 ```python
 plant = reflux.Flowsheet(["methane", "ethane", "propane"], model="PR")
@@ -852,6 +852,35 @@ A stream's `data` is its report entry but for each phase's
 `transport_notes`, which only the report has. A solve that fails raises
 `SolveError` with its report either way.
 
+### Derivatives
+
+`derivatives()` says how anything an expression reads moves with any input, at
+the last solution, with the recycles closed and the specifications met as it
+moves (M13): a row for each output and a column for each input, SI, in a NumPy
+array. They're exact, the chain rule over every unit's own derivatives, and
+nothing is solved again:
+
+```python
+fs.solve()
+d = fs.derivatives(["gas.F", "cooler.duty"], ["feed.feed.flow", "unit.cooler.outlet_T"])
+print(d.values.round(4))
+print(d.output_units, d.input_units, d.exact.all())
+print(round(d["gas.F", "unit.cooler.outlet_T"], 4), "mol/s of gas for each K")
+```
+
+```text
+[[ 6.5190000e-01  4.5300000e-01]
+ [-6.9633483e+03  9.5113115e+03]]
+['mol/s', 'W'] ['mol/s', 'K'] True
+0.453 mol/s of gas for each K
+```
+
+What a unit can't say of itself is found by differences of that unit alone:
+`exact` is false there, `errors` has an estimate of how far off it may be, and
+`notes` what was differenced. One that has no value at all is NaN, with why in
+`reasons`. A study reports the same derivatives with its `sensitivities`, and
+Newton's method, an optimisation and a reconciliation run on them.
+
 ### Optimisations and fits
 
 `run_optimize()` runs a file's optimisation, and `reflux.fit(path)` a fit
@@ -871,6 +900,65 @@ print(fitted, round(ea["value"]), round(ea["lower"]), round(ea["upper"]), ea["un
 True 0.541413 {'unit.tube.volume': 0.3194, 'feed.f.T': 420.0}
 FitResult('rates', 7 parameters) 56374 50716 62031 J/mol
 ```
+
+### Reconciliations and runs through time
+
+`run_reconcile()` runs a file's reconciliation (format 10): the plant's
+readings made to agree with a flowsheet's balances, each moved as little as its
+instrument's error allows. A `ReconcileResult` has them as arrays, in the
+file's order, and names those too far off for chance. Here the third flow meter
+reads 5 mol/s high, ten times its error:
+
+```python
+r = reflux.read("testdata/m13_reconcile/bypass.toml").run_reconcile("wrong")
+print(r)
+print(r.reads.round(2))
+print(r.reconciled.round(2))
+print(r.off.round(1), r.suspects)
+print({k: round(v, 3) for k, v in r.inputs.items()})
+```
+
+```text
+ReconcileResult('wrong', disagree, 6 readings)
+[ 99.69  63.01  43.85  62.5   38.54 102.59]
+[103.55  61.88  41.66  61.88  41.66 103.55]
+[ 2.8 -1.9 -6.8 -0.7  5.3  0.9] ['f3.F']
+{'feed.f1.flow': 103.545, 'unit.split.flows.f2': 61.882}
+```
+
+`off` is how far each reading was moved, in that move's own standard errors, and
+NaN for one that nothing else checks.
+
+`run_dynamic()` runs a file's run through time: its vessels fill, drain, heat
+and cool, its valves pass what the pressures drive and its controllers move
+them. A `DynamicResult` has the times, each thing the run records, and its
+vessels, streams, controllers and valves by name, each with arrays over the
+times. The time of a change made at once is there twice, just before it and
+just after, so here the 32 times are 0 to 30 minutes with 5 minutes twice:
+
+```python
+run = reflux.read("testdata/m13_dynamic/separator.toml").run_dynamic("step")
+print(run)
+drum = run.vessels["drum"]
+for i in (0, 7, 11, 31):
+    print(f"{run.times[i] / 60:4.0f} min  {drum.P[i] / 1e5:6.3f} bar  level {drum.level[i]:.4f}"
+          f"  gas {run['gas'][i]:.3f} mol/s")
+```
+
+```text
+DynamicResult('step', finished, 32 times)
+   0 min  10.000 bar  level 0.5000  gas 5.784 mol/s
+   6 min  11.926 bar  level 0.4994  gas 5.567 mol/s
+  10 min  12.003 bar  level 0.4925  gas 5.640 mol/s
+  30 min  12.000 bar  level 0.5009  gas 6.782 mol/s
+```
+
+`run.closure` is the run's own balance, how far what came, went and stayed is
+from closing. A run that can't go on, a tank that overflows, stops there: its
+`status` is `"stopped"`, `stopped_at` and `reason` say when and why, and the
+arrays hold everything up to then. Both take what `set()` changed, and a
+flowsheet built in Python has `reconcile()`, `controller()` and `dynamic()` for
+their tables.
 
 ### Units written in Python
 
@@ -929,6 +1017,66 @@ with reflux.read_text(py_text.replace('"Cooler"', '"Raises"'), units=[Raises]) a
 ```text
 unit_failed cooler ValueError: no such T
 ```
+
+Newton's method, a study's derivatives, an optimisation and a reconciliation
+ask how the unit's outlets move with its inlets. reflux finds out by calling
+`calculate` at steps either side of each one, which is slow for a unit that
+takes a while, and good to six or seven digits. A class can say it itself, in
+a second method, `jacobian`, given what `calculate` is: a 2-D array, a row for
+each number `calculate` gives (each outlet's molar flows, then T and P, or P
+and H, and last a duty if it gives one) and a column for each it's given (each
+inlet's molar flows, T, P and H, as if each moved alone, then each parameter).
+The cooler's:
+
+```python
+class SlopedCooler(Cooler):
+    def jacobian(self, inlets, T):
+        nc = len(inlets[0].molar_flows)
+        j = np.zeros((nc + 2, nc + 4))
+        j[:nc, :nc] = np.eye(nc)  # the outlet's flows are the inlet's
+        j[nc, nc + 3] = 1.0       # its T is the parameter
+        j[nc + 1, nc + 1] = 1.0   # its P is the inlet's
+        return j
+
+for cls in (Cooler, SlopedCooler):
+    with reflux.read_text(py_text, units={"Cooler": cls}) as py:
+        py.solve()
+        g = py.derivatives("gas.F", "unit.cooler.parameters.T")
+        print(g.exact[0, 0], f"{g.values[0, 0]:.10f}", g.notes[0][0])
+```
+
+```text
+False 0.4530271043 differenced alone: cooler (the unit, parameters.T)
+True 0.4530271041 
+```
+
+Nobody needs to work one out by hand. An inlet's `vector` is its molar flows,
+T, P and H in the columns' order, so with
+[JAX](https://docs.jax.dev) it's the same arithmetic, differentiated:
+
+```py
+import jax
+import jax.numpy as jnp
+jax.config.update("jax_enable_x64", True)
+
+def outlet(x, T):                      # x is the inlet's vector
+    return jnp.concatenate([x[:-3], jnp.array([T, x[-2]])])
+
+class JaxCooler(reflux.Unit):
+    def calculate(self, inlets, T):
+        y = np.asarray(outlet(inlets[0].vector, T))
+        return reflux.Outlet(y[:-2], T=y[-2], P=y[-1])
+
+    def jacobian(self, inlets, T):
+        by_x, by_T = jax.jacobian(outlet, argnums=(0, 1))(inlets[0].vector, T)
+        return np.column_stack([by_x, by_T])
+```
+
+A wrong one would show only as a slow solve or a derivative that's quietly off,
+so the first time each unit's is used it's checked against differences of
+`calculate`, and one that isn't its derivative fails the unit, saying which
+number of it moves wrongly with what. A parameter may be left out, its column
+NaN or missing: reflux differences it.
 
 The command line refuses a file with a Python unit, saying it needs the
 package.

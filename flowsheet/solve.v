@@ -45,6 +45,8 @@ pub:
 	column    ?ColumnResult
 	shortcut  ?ShortcutResult
 	exchanger ?ExchangerResult
+	// vessel is what it holds, at an instant of a run (M13's D18).
+	vessel ?VesselState
 }
 
 // TearHistory is how a block's tears converged, and its specs (M8's D5).
@@ -823,7 +825,7 @@ fn (mut s Solver) eval(y []f64, mut f []f64) ! {
 }
 
 // products is the streams that leave the flowsheet.
-fn (f Flowsheet) products() []string {
+pub fn (f Flowsheet) products() []string {
 	mut used := map[string]bool{}
 	for p in f.units {
 		for name in p.inlets {

@@ -25,6 +25,8 @@ pub:
 	t         f64 // K, if isothermal: 0 for the inlet's
 	duty      f64 // W, for .duty
 	drop      f64 // Pa
+	// holds is its vessel in a run (M13's D18), its volume full.
+	holds ?flowsheet.Holdup
 }
 
 // CstrParams are a CSTR's specification.
@@ -39,6 +41,7 @@ pub:
 	t         f64
 	duty      f64
 	drop      f64
+	holds     ?flowsheet.Holdup
 }
 
 // new_cstr is a CSTR with its specification.
@@ -68,6 +71,19 @@ pub fn new_cstr(name string, p CstrParams) !Cstr {
 		t:         p.t
 		duty:      p.duty
 		drop:      p.drop
+		holds:     p.holds
+	}
+}
+
+// has_heats checks that whatever reacts has a heat of formation, which an energy
+// balance needs.
+fn (c Cstr) has_heats(fl thermo.Fluid) ! {
+	for i in c.reactions {
+		for j in c.k.reactions[i].species {
+			if fl.ideal[j].dhf == none {
+				return spec_error(c.name, '${c.k.species[j].name} has no ΔH°f, which the energy balance needs')
+			}
+		}
 	}
 }
 
@@ -223,13 +239,7 @@ fn (c Cstr) outcome(fl thermo.Fluid, inlets []flowsheet.Stream, from ?flowsheet.
 	p := pressure_out(c.name, inlet, c.drop)!
 	has_t := c.thermal != .isothermal
 	if has_t {
-		for i in c.reactions {
-			for j in c.k.reactions[i].species {
-				if fl.ideal[j].dhf == none {
-					return spec_error(c.name, '${c.k.species[j].name} has no ΔH°f, which the energy balance needs')
-				}
-			}
-		}
+		c.has_heats(fl)!
 	}
 	sys := CstrSystem{
 		c:       c

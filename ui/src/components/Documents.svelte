@@ -3,7 +3,7 @@
   // is dragged to another group, a group's document split to the right or moved
   // to a window of its own; each group keeps its own active document.
   import type { App } from '../app.svelte';
-  import { activate, keyOf, move, pinned, split, type Group, type Tab } from '../lib/area';
+  import { activate, isRun, keyOf, move, pinned, split, type Group, type Tab } from '../lib/area';
   import { unsaved } from '../lib/documents';
   import Icon from './Icon.svelte';
   import TextDoc from './TextDoc.svelte';
@@ -48,7 +48,7 @@
     const name = t.uri ? (app.doc(t.uri)?.name ?? t.uri) : '';
     // One flowsheet open: its Simulation tab needs no name.
     if (t.kind === 'simulation') return app.docs.length > 1 ? `Simulation — ${name}` : 'Simulation';
-    if ((t.kind === 'study' || t.kind === 'optimize' || t.kind === 'fit') && t.name !== undefined)
+    if (isRun(t.kind) && t.name !== undefined)
       return app.docs.length > 1 ? `${runTitle(t.kind, t.name)} — ${name}` : runTitle(t.kind, t.name);
     if (t.kind === 'plot' && t.name !== undefined) {
       const r = plotRef(t.name);
@@ -189,8 +189,8 @@
         {:else if t?.kind === 'water'}<WaterDoc {app} />
         {:else if t?.kind === 'symbols'}<SymbolsDoc />
         {:else if t?.kind === 'examples'}<ExamplesDoc {app} />
-        {:else if (t?.kind === 'study' || t?.kind === 'optimize' || t?.kind === 'fit') && t.uri && t.name !== undefined}
-          <!-- A study's or an optimisation's stays as it's renamed there: what's typed in it is by the edit. -->
+        {:else if t && isRun(t.kind) && t.uri && t.name !== undefined}
+          <!-- One with a form stays as it's renamed there: what's typed in it is by the edit. -->
           {#key t.kind === 'fit' ? keyOf(t) : app.plansOf(t.uri).of(t.kind, t.name)}
             <RunDoc {app} kind={t.kind} uri={t.uri} name={t.name} />
           {/key}

@@ -88,6 +88,12 @@ pub:
 	studies   []StudyPlan // the file's [study.NAME], for the study module (D16)
 	// The file's [optimize.NAME], for the study module (D13).
 	optimizations []OptimizePlan
+	// The file's [reconcile.NAME], for the study module (M13's D13).
+	reconciliations []ReconcilePlan
+	// The file's [controller.NAME] and [dynamic.NAME], for the dynamics module
+	// (M13's D21 and D22).
+	controllers []ControllerPlan
+	dynamics    []DynamicPlan
 	// What gives each phase in the report its transport (M5b's D16): the
 	// fluid's compounds' correlations with the file's pairs, or water's own.
 	// A Loaded made by hand may have none, and its phases then have none.
@@ -136,8 +142,8 @@ pub fn load_text(text string, params LoadParams) !Loaded {
 
 // fluid_free are the top-level tables that build no fluid: a change to them
 // keeps the feeds' flashes (Flashes).
-const fluid_free = ['feed', 'unit', 'estimate', 'spec', 'study', 'optimize', 'fit', 'solver', 'diagram',
-	'reaction', 'site', 'definitions']
+const fluid_free = ['feed', 'unit', 'estimate', 'spec', 'study', 'optimize', 'reconcile', 'controller',
+	'dynamic', 'fit', 'solver', 'diagram', 'reaction', 'site', 'definitions']
 
 // load_checked is load_text, the feeds' flashes kept in flashes when the
 // caller keeps them (params.flashes).
@@ -396,6 +402,38 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 		loaded = Loaded{
 			...loaded
 			optimizations: read_optimizations(mut tables, loaded)!
+		}
+	}
+	if top.has('reconcile') {
+		if given < 10 {
+			return top.fail('reconcile', 'reconciliations need format 10 (M13), and this file is format ${given}',
+				[])
+		}
+		mut tables := top.child('reconcile')!
+		loaded = Loaded{
+			...loaded
+			reconciliations: read_reconciliations(mut tables, loaded)!
+		}
+	}
+	for key in ['controller', 'dynamic'] {
+		if !top.has(key) {
+			continue
+		}
+		if given < 10 {
+			return top.fail(key, 'runs through time need format 10 (M13), and this file is format ${given}',
+				[])
+		}
+		mut tables := top.child(key)!
+		if key == 'controller' {
+			loaded = Loaded{
+				...loaded
+				controllers: read_controllers(mut tables, loaded)!
+			}
+		} else {
+			loaded = Loaded{
+				...loaded
+				dynamics: read_dynamics(mut tables, loaded)!
+			}
 		}
 	}
 	if top.has('diagram') {
@@ -1372,7 +1410,7 @@ fn read_flows(mut s Section, fl thermo.Fluid) ![]f64 {
 			x := s.by_component(basis, .fraction)!
 			sum := numeric.sum(x)
 			if math.abs(sum - 1.0) > 1e-6 {
-				return s.fail(basis, 'they sum to ${sum}, not 1', [])
+				return s.fail(basis, 'they sum to ${to_figures(sum, 12)}, not 1', [])
 			}
 			// Moles of each component per unit of the mixture.
 			mut per := []f64{len: comps.len}

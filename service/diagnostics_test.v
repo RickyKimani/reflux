@@ -272,6 +272,18 @@ fn test_syntax_errors_are_marked_where_they_are() {
 	assert at_eq == '"CH4 + H2O = CO + 2 H2"', at_eq
 }
 
+// A file of reactions is read as `reflux kinetics` reads one, until it has a
+// table that only a flowsheet has.
+fn test_a_reactions_file_has_no_flowsheets_table() {
+	reaction := '[reaction.r]\nequation = "CO + H2O = CO2 + H2"\n'
+	assert is_reactions_file(scan(reaction)!)
+	assert !is_reactions_file(scan('[components]\nnames = ["water"]\n')!)
+	for table in ['model', 'unit.a', 'feed.a', 'spec.a', 'study.a', 'optimize.a', 'reconcile.a',
+		'controller.a', 'dynamic.a', 'fit.a', 'solver'] {
+		assert !is_reactions_file(scan(reaction + '\n[${table}]\n')!), table
+	}
+}
+
 fn test_lines_and_uris() {
 	a, b := line_bytes('a\n  b = 1  \r\nc', 1)
 	assert 'a\n  b = 1  \r\nc'[a..b] == 'b = 1'

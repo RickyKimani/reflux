@@ -191,10 +191,10 @@ fn test_every_method_and_operation_has_its_row() {
 	// Every run method is an action, never a read. The reads change nothing
 	// and answer what the application shows: the basis's, the values', the
 	// diagram's (M14 step 12: its units, ports and layout) and what the forms
-	// for specs, studies and optimisations ask (M15 step 4).
+	// for specs, studies and the rest ask (M15 step 4, M13 step 17).
 	for m in service.methods.filter(it.starts_with('reflux/')) {
 		if m !in ['reflux/compounds', 'reflux/model', 'reflux/reaction', 'reflux/values',
-			'reflux/flowsheet', 'reflux/inputs', 'reflux/variables', 'reflux/expression'] {
+			'reflux/flowsheet', 'reflux/inputs', 'reflux/variables', 'reflux/flows', 'reflux/expression'] {
 			assert listed[m] == 'actions', '${m} runs or edits: it needs a twin'
 		}
 	}
@@ -269,7 +269,7 @@ fn test_each_run_is_its_command_byte_for_byte() {
 			runs++
 			// Its CSV is the command's --csv, where the command takes one.
 			command := filled(args, file)
-			if command[0] in ['solve', 'study', 'optimize', 'fit'] {
+			if command[0] in ['solve', 'study', 'optimize', 'reconcile', 'dynamic', 'fit'] {
 				want_csv := command_csv(command, out_csv)
 				if text := csv_of(got) {
 					wrote := want_csv or { '(none)' }
@@ -283,11 +283,12 @@ fn test_each_run_is_its_command_byte_for_byte() {
 			}
 		}
 	}
-	// Every golden solved, the study, both optimisations and the three fits.
-	assert csvs == 19 + 1 + 2 + 3, 'csvs ${csvs}'
-	// The goldens' solves, and the study's, optimisations', fits', envelopes',
-	// diagrams', water's, kinetics' and rates' (the table's rows).
-	assert runs == 19 + 19
+	// Every golden solved, the study, both optimisations, both reconciliations, the
+	// run through time and the three fits.
+	assert csvs == 19 + 1 + 2 + 2 + 1 + 3, 'csvs ${csvs}'
+	// The goldens' solves, and the study's, optimisations', reconciliations', run's,
+	// fits', envelopes', diagrams', water's, kinetics' and rates' (the table's rows).
+	assert runs == 19 + 22
 }
 
 fn test_each_edit_is_its_text_byte_for_byte() {
@@ -325,7 +326,7 @@ fn test_each_edit_is_its_text_byte_for_byte() {
 			// And it solved: an edit's twin is a flowsheet, not a failure.
 			assert got.contains('"status":"solved"'), '${action}: ${got#[..400]}'
 			edits++
-			// A study or an optimisation it wrote runs as the command runs it.
+			// A study or whatever else it wrote runs as the command runs it.
 			run := (r['run'] or { continue }).as_map()
 			ran := p.ask((run['method'] or { panic(action) }).str(), params_with(run['params'] or {
 				panic(action)
@@ -335,9 +336,9 @@ fn test_each_edit_is_its_text_byte_for_byte() {
 				file), out)
 			run_head := '{"jsonrpc":"2.0","id":${ran},"result":{"report":${service.compact(run_want)},"tables":['
 			assert run_got.starts_with(run_head), '${action} on ${f}, run: the service answered\n${run_got#[..400]}\nand the command wrote\n${service.compact(run_want)#[..400]}'
-			assert run_got.contains('"status":"ran"') || run_got.contains('"status":"optimal"'), '${action}, run: ${run_got#[..400]}'
+			assert ['ran', 'optimal', 'agree', 'finished'].any(run_got.contains('"status":"${it}"')), '${action}, run: ${run_got#[..400]}'
 			runs++
 		}
 	}
-	assert edits == 27 && runs == 6
+	assert edits == 32 && runs == 11
 }

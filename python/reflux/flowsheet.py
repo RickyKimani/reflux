@@ -1,6 +1,7 @@
 """Flowsheets from Python (M10b): read from a file or built here, solved
-cold or warm, their inputs changed by key, and their studies, optimisations
-and fits run, all inside the library. A flowsheet crosses as a flowsheet
+cold or warm, their inputs changed by key, and their studies, optimisations,
+fits, reconciliations and runs through time run, all inside the library. A
+flowsheet crosses as a flowsheet
 file's text (docs/flowsheet-format.md), read by the file's own reader, and
 its results as the command line's reports (docs/report-format.md), so a
 script and the command line give the same numbers (D2).
@@ -28,14 +29,16 @@ import numpy as np
 
 from . import _native, units as _units
 from .database import handle_of
-from .results import FitResult, Input, OptimizeResult, Solution, Streams, StudyResult
+from .results import (Derivatives, DynamicResult, FitResult, Input, OptimizeResult,
+                      ReconcileResult, Solution, Streams, StudyResult)
 
 __all__ = ["FORMAT", "Flowsheet", "LoadError", "SolveError", "fit", "read", "read_text"]
 
 # The format a Flowsheet writes (D11): format 6's tables and the `python`
-# unit (M10b step 7), and format 8's equations of state and mixing rules
-# (M12 step 14).
-FORMAT = 8
+# unit (M10b step 7), format 8's equations of state and mixing rules (M12
+# step 14), and format 10's Newton's method, reconciliations, vessels,
+# controllers and runs (M13 step 16).
+FORMAT = 10
 
 
 class LoadError(_native.FlowsheetError):
@@ -168,7 +171,8 @@ def _keys(mapping, kwargs, where):
 # The tables, in the order to_toml writes them: those a file has one of, then
 # those it has by name (Loaded.write's order).
 _SINGLE = ("components", "model", "transport", "solver", "definitions")
-_NAMED = ("feed", "estimate", "unit", "site", "reaction", "spec", "study", "optimize", "fit")
+_NAMED = ("feed", "estimate", "unit", "site", "reaction", "spec", "study", "optimize", "fit",
+          "reconcile", "controller", "dynamic")
 # The layout's tables, [diagram.unit.NAME] and [diagram.stream.NAME] (format 9,
 # M14's D6), written last, as Loaded.write puts them.
 _LAYOUT = ("unit", "stream")
@@ -329,11 +333,26 @@ class Flowsheet:
         alone, built with format=3."""
         return self.table("fit", name, mapping, **keys)
 
+    def reconcile(self, name, mapping=None, /, **keys):
+        """[reconcile.NAME]: a reconciliation the file holds, which
+        run_reconcile runs (format 10)."""
+        return self.table("reconcile", name, mapping, **keys)
+
+    def controller(self, name, mapping=None, /, **keys):
+        """[controller.NAME]: a controller, which works in a run through time
+        (format 10)."""
+        return self.table("controller", name, mapping, **keys)
+
+    def dynamic(self, name, mapping=None, /, **keys):
+        """[dynamic.NAME]: a run through time the file holds, which run_dynamic
+        runs (format 10)."""
+        return self.table("dynamic", name, mapping, **keys)
+
     def diagram(self, kind, name, mapping=None, /, **keys):
         """[diagram.unit.NAME] or [diagram.stream.NAME]: where the application
         draws a unit (at, its top left cell [x, y]; flip) or a stream (bends,
         [[x, y], ...]; at, a feed's start or a product's end), in the grid's
-        cells (format 9, M14's D6): build with format=9."""
+        cells (format 9, M14's D6)."""
         if self._tables is None:
             raise TypeError("a flowsheet read from a file has its file's tables: change its "
                             "inputs with set(), or build one with reflux.Flowsheet")
@@ -395,6 +414,13 @@ class Flowsheet:
         self._handle = handle.value
         self._finalizer = weakref.finalize(self, _free, self._handle, ids)
         self._set = False
+        own, n = _native.texts_in(_units.with_jacobian(self.units), "units")
+        if n:
+            code, reason = self._call(_native.lib.reflux_flowsheet_jacobians, self._handle,
+                                      _units.JACOBIAN_FN_POINTER, own, n)
+            if code != _native.OK:
+                self.close()
+                raise _code_error(code, reason, None)
 
     @property
     def handle(self):
@@ -506,6 +532,25 @@ class Flowsheet:
         self._set = True
         return self
 
+    # ---- Derivatives ------------------------------------------------------------
+
+    def derivatives(self, outputs, inputs, *, workers=1):
+        """How outputs move with inputs at the last solution, its recycles
+        closed and its specs met as they do: a Derivatives, whose values are a
+        NumPy array, a row for each output and a column for each input, SI
+        (M13). outputs are expressions, as a study's report has them ("gas.F",
+        "cooler.duty"), inputs keys ("feed.feed.T"), each a list, or one alone.
+        They're exact and nothing is solved again, but for what only
+        differences can give: a `python` unit without a jacobian of its own,
+        which is differenced alone, and its errors' estimates with it. Solve
+        first, and again after set()."""
+        outputs = [outputs] if isinstance(outputs, str) else list(outputs)
+        inputs = [inputs] if isinstance(inputs, str) else list(inputs)
+        of, n = _native.texts_in(outputs, "outputs")
+        by, m = _native.texts_in(inputs, "inputs")
+        return Derivatives(self._report_call(_native.lib.reflux_flowsheet_derivatives, of, n, by,
+                                             m, _workers(workers)), outputs, inputs)
+
     # ---- Studies, optimisations and fits ---------------------------------------
 
     def _report_call(self, f, *args, cls=_native.FlowsheetError):
@@ -561,6 +606,21 @@ class Flowsheet:
         return OptimizeResult(self._report_call(
             _native.lib.reflux_flowsheet_optimize, _native.text_in(name or "", "name"),
             _workers(workers)))
+
+    def run_reconcile(self, name=None):
+        """Run the file's reconciliation named name, or its only one, and return
+        its ReconcileResult: the readings as the reconciled flowsheet has them,
+        those that disagree with the rest, and the inputs moved, or why there's
+        none (M13)."""
+        return ReconcileResult(self._report_call(
+            _native.lib.reflux_flowsheet_reconcile, _native.text_in(name or "", "name")))
+
+    def run_dynamic(self, name=None):
+        """Run the file's run through time named name, or its only one, and
+        return its DynamicResult: what it records, its vessels, streams,
+        controllers and valves as arrays over its times (M13)."""
+        return DynamicResult(self._report_call(
+            _native.lib.reflux_flowsheet_dynamic, _native.text_in(name or "", "name")))
 
     def run_fit(self, name=None):
         """Run the fit named name, or the only one, of this text read as a fit

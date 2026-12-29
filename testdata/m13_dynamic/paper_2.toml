@@ -1,0 +1,26 @@
+# Example 2 of Gonçalves, Castier and Araújo, Braz. J. Chem. Eng. 24(2), 277-291 (2007):
+# a light hydrocarbon mixture heated while its vapour is drawn off, until it's dry.
+format = 10
+
+[components]
+names = ["ethane", "propylene", "propane", "isobutane", "n-butane", "n-pentane"]
+
+[model]
+equation = "PR"
+kij = false
+
+[unit.vessel]
+type = "flash_drum"
+in = []
+vapour = "gas"
+liquid = "liquid"
+duty = "4 kJ/min"
+volume = "4.4232 m3"
+vapour_flow = "0.0002 kmol/min"
+liquid_flow = "0 mol/s"
+start = { T = "298.15 K", amount = "1 kmol", mole_fractions = { ethane = 0.0108, propylene = 0.3608, propane = 0.1465, isobutane = 0.233, n-butane = 0.233, n-pentane = 0.0159 } }
+
+[dynamic.run]
+lasts = "1000 min"
+every = "10 min"
+from = "start"

@@ -22,7 +22,10 @@ pub:
 // made from inputs here.
 pub fn (l Loaded) unit_tangents(i int, at Moving, inputs []MovingInput) !UnitTangents {
 	u := l.sheet.units[i].unit
-	exact := if u is Differentiable { u.exact_inputs() } else { []string{} }
+	mut exact := []string{}
+	if has_own(u) && u is Differentiable {
+		exact = u.exact_inputs()
+	}
 	mut own := map[string][]f64{}
 	mut rest := []MovingInput{}
 	for x in inputs {
@@ -58,30 +61,34 @@ pub fn (l Loaded) unit_differences(i int, at Moving, inputs []MovingInput) !Unit
 fn (l Loaded) with_differences(i int, at Moving, rest []MovingInput, known UnitTangents) !UnitTangents {
 	u := l.sheet.units[i].unit
 	mut out := known
-	if rest.len > 0 && out.errors.len == 0 {
+	for x in rest {
+		if x.row.any(it != 0.0) {
+			out.add_difference(u.name, AlongInput{l, i, x.input, at.fl, at.inlets}, x.input.path,
+				x.input.value, x.row, at)!
+		}
+	}
+	return out
+}
+
+// add_difference adds how a unit moves with one of its inputs, at v, by differences.
+fn (mut out UnitTangents) add_difference(unit string, along Swept, path string, v f64, row []f64, at Moving) ! {
+	if out.errors.len == 0 {
 		zero := none_moving(at.outcome, at.m)
 		out.errors = zero.errors.clone()
 		out.energy_errors = zero.energy_errors.clone()
 	}
-	for x in rest {
-		if x.row.all(it == 0.0) {
-			continue
-		}
-		v := x.input.value
-		if v == 0.0 {
-			return bad_spec(u.name, '${x.input.key} is 0 here, which gives its difference no step')
-		}
-		d := difference(AlongInput{l, i, x.input, at.fl, at.inlets}, at.outcome, difference_step * math.abs(v)) or {
-			return no_derivative(u.name, err)
-		}
-		put(d.slope, x.row, at.outcome, mut out.outlets, mut out.energy)
-		put(d.error, x.row.map(math.abs(it)), at.outcome, mut out.errors, mut out.energy_errors)
-		out.differenced << x.input.path
-		if d.note != '' {
-			out.notes << '${x.input.path}: ${d.note}'
-		}
+	if v == 0.0 {
+		return bad_spec(unit, 'unit.${unit}.${path} is 0 here, which gives its difference no step')
 	}
-	return out
+	d := difference(along, at.outcome, difference_step * math.abs(v)) or {
+		return no_derivative(unit, err)
+	}
+	put(d.slope, row, at.outcome, mut out.outlets, mut out.energy)
+	put(d.error, row.map(math.abs(it)), at.outcome, mut out.errors, mut out.energy_errors)
+	out.differenced << path
+	if d.note != '' {
+		out.notes << '${path}: ${d.note}'
+	}
 }
 
 // whole_unit is a unit's tangents by its inlets alone, its own, or by
@@ -103,8 +110,12 @@ fn base_key(path string) string {
 }
 
 // placed_key is a key with a component's place for its name, as a unit knows
-// its components: fractions.methane is fractions[0].
+// its components: fractions.methane is fractions[0]. A Python unit's parameter keeps
+// its own name, a component's or not.
 fn (l Loaded) placed_key(path string) string {
+	if path.starts_with('parameters.') {
+		return path
+	}
 	i := l.names.index(path.all_after('.'))
 	return if path.contains('.') && i >= 0 { '${path.all_before('.')}[${i}]' } else { path }
 }
@@ -114,7 +125,7 @@ fn of_unit(u Unit, at Moving) !UnitTangents {
 	if at.inlets.len == 1 && at.inlets[0].total() == 0.0 {
 		return from_empty(u, at)
 	}
-	if u is Differentiable {
+	if has_own(u) && u is Differentiable {
 		got := u.tangents(at)!
 		if !got.is_finite() {
 			// The square root of a pressure that is 0, for one.

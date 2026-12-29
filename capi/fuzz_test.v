@@ -922,6 +922,93 @@ fn fuzz_unit(context i64, unit &char, nc i32, n_in i32, inlets &f64, n_params i3
 	return 0
 }
 
+// fuzz_jacobian is fuzz_unit's own derivatives: honest, those of the cooler it is, a
+// share of each inlet's flows, its parameter's T and the lowest inlet's P; and as
+// garbage, with one entry spoiled, a row or a column left out, or a failure.
+fn fuzz_jacobian(context i64, _ &char, nc i32, n_in i32, inlets &f64, n_params i32, names &&char, _ &f64, n_out i32, outlets &f64, specs &i32, duty f64, jacobian &f64, text &char, text_len i32) i32 {
+	n, ni, np, no := int(nc), int(n_in), int(n_params), int(n_out)
+	assert n >= 1 && ni >= 1 && no >= 1 && np >= 0 && text_len == unit_text
+	assert !math.is_inf(duty, 0)
+	rows, cols := no * (n + 2) + 1, ni * (n + 3) + np
+	mut d := Draw{u64(context) ^ 0x5f}
+	for k in 0 .. rows * cols {
+		assert math.is_nan(unsafe { jacobian[k] })
+		unsafe {
+			jacobian[k] = 0.0
+		}
+	}
+	mut low := 0
+	for k in 0 .. ni {
+		p := fn [inlets, n] (k int) f64 {
+			return unsafe { inlets[k * inlet_values(n) + n + 2] }
+		}
+		if p(k) < p(low) {
+			low = k
+		}
+		d.take(p(k))
+	}
+	for j in 0 .. no {
+		assert unsafe { specs[j] } in [flash_pt, flash_ph]
+		share := if no == 1 {
+			1.0
+		} else if j < 2 {
+			0.5
+		} else {
+			0.0
+		}
+		at := j * (n + 2)
+		for i in 0 .. n {
+			assert math.is_finite(unsafe { outlets[at + i] })
+			for k in 0 .. ni {
+				unsafe {
+					jacobian[(at + i) * cols + k * (n + 3) + i] = share
+				}
+			}
+		}
+		unsafe {
+			jacobian[(at + n + 1) * cols + low * (n + 3) + n + 1] = 1.0
+		}
+		for k in 0 .. np {
+			if unsafe { cstring_to_vstring(names[k]) } == 'T' {
+				unsafe {
+					jacobian[(at + n) * cols + ni * (n + 3) + k] = 1.0
+				}
+			}
+		}
+	}
+	if context & 0xff == honest {
+		return 0
+	}
+	unsafe {
+		match d.below(8) {
+			0 {
+				write_message(text, text_len, if d.below(2) == 0 { 'no slopes today' } else { '' })
+				return i32(d.below(5)) + 1
+			}
+			1, 2 {
+				jacobian[d.below(rows * cols)] = d.wild()
+			}
+			3 {
+				c := d.below(cols)
+				for r in 0 .. rows {
+					jacobian[r * cols + c] = math.nan()
+				}
+			}
+			4 {
+				r := d.below(rows)
+				for c in 0 .. cols {
+					jacobian[r * cols + c] = math.nan()
+				}
+			}
+			5 {
+				vmemset(text, 97, int(text_len))
+			}
+			else {}
+		}
+	}
+	return 0
+}
+
 // mutate is a text with up to three mistakes: a line deleted, doubled,
 // swapped or given a junk value, junk inserted, or the text cut short.
 fn mutate(text string) string {
@@ -981,7 +1068,8 @@ mut:
 	fit    string
 	live   []Live
 	dead   []i64
-	series i64 // a flowsheet with an optimisation, its only use
+	series i64    // a flowsheet with an optimisation, its only use
+	tables [2]i64 // one with reconciliations, and one with runs through time
 	seen   map[string]int
 }
 
@@ -1000,12 +1088,19 @@ fn sheets(p Pool) !Sheets {
 		seeds: [reference,
 			python.replace(heater, 'type = "python"\nclass = "honest"\nin = "mixed"\nout = "cold"\nparameters = { T = "230 K" }'),
 			python.replace(heater, 'type = "python"\nclass = "garbage"\nin = "mixed"\nout = "cold"\nparameters = { T = "230 K" }'),
-			read('decanter.toml'), box, box.replace('"garbage"', '"honest"'), burner]
+			read('decanter.toml'), box, box.replace('"garbage"', '"honest"'), burner,
+			read('../m13_reconcile/bypass.toml'),
+			read('../m13_dynamic/separator.toml').replace('lasts = "30 min"', 'lasts = "8 min"').replace('at = "15 min"', 'at = "6 min"')]
 		fit:   os.read_file(os.join_path(fuzz_fits, 'ethane_propane.toml'))!
 	}
 	code, id, _, _ := sheet_load(s.db, read('series.toml'), 0, 0)
 	assert code == ok
 	s.series = id
+	for k in 0 .. 2 {
+		c, table, why, _ := sheet_load(s.db, s.seeds[s.seeds.len - 2 + k], 0, 1 << 16)
+		assert c == ok, why
+		s.tables[k] = table
+	}
 	return s
 }
 
@@ -1338,6 +1433,95 @@ fn (mut s Sheets) optimize() {
 	s.seen['optimize ${code}']++
 }
 
+// slopes says whose derivatives are their own: a class the file registered, or not.
+fn (mut s Sheets) slopes() {
+	id, _ := s.handle()
+	names := pick([[]string{}, ['honest'], ['garbage'], ['honest', 'garbage'], ['nobody'], ['']])
+	ptrs := names.map(&char(it.str))
+	mut buf := []u8{len: 256}
+	n := if chance(0.05) { -1 } else { names.len }
+	code := reflux_flowsheet_jacobians(id, if chance(0.05) {
+		JacobianFn(unsafe { nil })
+	} else {
+		fuzz_jacobian
+	}, unsafe { &&char(ptrs.data) }, i32(n), &char(buf.data), 256)
+	assert code in sheet_codes, 'jacobians: code ${code}'
+	if code != ok {
+		assert c_string(buf) != ''
+	}
+	s.seen['jacobians ${code}']++
+}
+
+// derivatives asks how outputs move with inputs, some of them the file's.
+fn (mut s Sheets) derivatives() {
+	id, k := s.handle()
+	if k >= 0 && chance(0.7) {
+		mut why := []u8{len: 256}
+		reflux_flowsheet_solve(id, 0, &char(why.data), 256)
+	}
+	mut outputs, mut keys := []string{}, []string{}
+	for _ in 0 .. pick([0, 1, 1, 2]) {
+		outputs << pick(['cold.T', 'gas.F', 'cooler.duty', 'top.T', 'flue.T', 'f3.F', 'nothing.T',
+			'1/0', '', 'gas.F +', '2'])
+	}
+	for _ in 0 .. pick([0, 1, 1, 2]) {
+		keys << if k >= 0 && s.live[k].keys.len > 0 && chance(0.9) {
+			pick(s.live[k].keys)
+		} else {
+			pick(['', 'feed.feed.T', 'unit.nothing.T', 'unit.cooler.parameters.T'])
+		}
+	}
+	a, b := outputs.map(&char(it.str)), keys.map(&char(it.str))
+	mut out := []u8{len: (1 << 20) + 1, init: 0xab}
+	mut needed := i32(0)
+	mut buf := []u8{len: 256}
+	code := reflux_flowsheet_derivatives(id, unsafe { &&char(a.data) }, if chance(0.05) {
+		i32(-1)
+	} else {
+		i32(a.len)
+	}, unsafe { &&char(b.data) }, i32(b.len), pick([i32(1), 1, 2, 0, -1]), &char(out.data), 1 << 20,
+		&needed, &char(buf.data), 256)
+	assert code in sheet_codes, 'derivatives: code ${code}'
+	assert out[1 << 20] == 0xab
+	if code != ok {
+		assert c_string(buf) != ''
+	} else {
+		checked(c_string(out), 'derivatives')
+	}
+	s.seen['derivatives ${code}']++
+}
+
+// tabled runs a file's reconciliation or its run through time.
+fn (mut s Sheets) tabled(dynamic bool) {
+	any, _ := s.handle()
+	id := if chance(0.7) { s.tables[int(dynamic)] } else { any }
+	name := pick(if dynamic {
+		['', 'quiet', 'step', 'step', 'nope']
+	} else {
+		['', 'all', 'wrong', 'one_balance', 'nope']
+	})
+	what := if dynamic { 'dynamic' } else { 'reconcile' }
+	size := pick([1 << 20, 1 << 20, 1 << 20, 64, 0])
+	mut out := []u8{len: size + 1, init: 0xab}
+	mut needed := i32(0)
+	mut buf := []u8{len: 256}
+	given := if name == '' { unsafe { nil } } else { &char(name.str) }
+	code := if dynamic {
+		reflux_flowsheet_dynamic(id, given, &char(out.data), i32(size), &needed, &char(buf.data), 256)
+	} else {
+		reflux_flowsheet_reconcile(id, given, &char(out.data), i32(size), &needed, &char(buf.data), 256)
+	}
+	assert code in sheet_codes, '${what}: code ${code}'
+	assert out[size] == 0xab
+	if code != ok {
+		assert c_string(buf) != ''
+	}
+	if (code == ok || code == flowsheet_error) && needed > 0 && needed <= size {
+		checked(c_string(out), '${what} report')
+	}
+	s.seen['${what} ${code}']++
+}
+
 fn (mut s Sheets) fit() {
 	text := if chance(0.5) { mutate(s.fit) } else { s.fit }
 	name := pick(['', 'kij', 'nope'])
@@ -1372,10 +1556,11 @@ fn test_every_flowsheet_function_keeps_its_contract_whatever_its_arguments() {
 	rand.seed([seed, 11])
 	p := pool()!
 	mut s := sheets(p)!
+
 	// REFLUX_FUZZ_TRACE=1 says each call before it's made, to find a hang.
 	trace := tracing()
 	for i in 0 .. n {
-		op := rand.intn(20) or { 0 }
+		op := rand.intn(26) or { 0 }
 		if trace {
 			eprintln('${i}: ${op}')
 		}
@@ -1420,6 +1605,18 @@ fn test_every_flowsheet_function_keeps_its_contract_whatever_its_arguments() {
 			}
 			17 {
 				s.fit()
+			}
+			18, 19 {
+				s.slopes()
+			}
+			20, 21 {
+				s.derivatives()
+			}
+			22 {
+				s.tabled(false)
+			}
+			23 {
+				s.tabled(true)
 			}
 			else {
 				fuzz_gamma_phi(p)

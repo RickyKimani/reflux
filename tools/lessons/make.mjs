@@ -73,12 +73,16 @@ async function few(jobs, at = 4) {
   );
 }
 
-/** A flowsheet without what doesn't change it: comments of a line's own, and empty lines. */
+/**
+ * A flowsheet without what doesn't change it: comments of a line's own, empty
+ * lines, and its format, which is the newest in a file the window makes, and in
+ * a shipped one the oldest that has all it uses.
+ */
 const bare = (text) =>
   text
     .split('\n')
     .map((line) => line.trimEnd())
-    .filter((line) => line && !line.trimStart().startsWith('#'))
+    .filter((line) => line && !line.trimStart().startsWith('#') && !/^format = \d+$/.test(line))
     .join('\n');
 
 /** The pictures a lesson shows, by name. */

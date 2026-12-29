@@ -1,0 +1,58 @@
+# Isomerising n-butane as a liquid in a stirred reactor (Fogler's Example 11-3, its rate
+# and its equilibrium constant), started full of the feed, and then with its temperature
+# held by a controller on its cooling.
+format = 10
+
+[components]
+names = ["n-butane", "isobutane", "isopentane"]
+
+[model]
+equation = "PR"
+
+[feed.feed]
+T = "330 K"
+P = "30 bar"
+flow = "163 kmol/h"
+mole_fractions = { n-butane = 0.9, isobutane = 0, isopentane = 0.1 }
+
+[reaction.isomerisation]
+equation = "n-butane = isobutane"
+law = "power_law"
+basis = "concentration"
+per = "volume"
+orders = { n-butane = 1 }
+k = { k_ref = "8.638888888888889e-3 s^-1", Ea = "65.7 kJ/mol", T_ref = "360 K" }
+K = "3.03*exp(6.9 [kJ/mol]*(1/T - 1/(333 [K]))/R)"
+
+[unit.reactor]
+type = "cstr"
+in = "feed"
+out = "made"
+reactions = ["isomerisation"]
+volume = "3 m3"
+duty = "0 W"
+start = { T = "330 K", P = "30 bar", mole_fractions = { n-butane = 0.9, isopentane = 0.1 } }
+
+[controller.temperature]
+reads = "reactor.T"
+set_point = "365 K"
+moves = "unit.reactor.duty"
+between = ["-400 kW", "400 kW"]
+range = ["320 K", "380 K"]
+action = "reverse"
+gain = 4
+integral_time = "3 min"
+
+# With nothing changed, the controller starts from the steady answer and takes it to
+# its set point.
+[dynamic.controlled]
+lasts = "1 h"
+every = "1 min"
+record = { conversion = "1 - made.n['n-butane']/feed.n['n-butane']" }
+
+# Started cold, and full of the feed.
+[dynamic.started]
+lasts = "2 h"
+every = "1 min"
+from = "start"
+record = { conversion = "1 - made.n['n-butane']/feed.n['n-butane']" }

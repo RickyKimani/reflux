@@ -414,6 +414,32 @@ until = "gas.F = 60 mol/s"
 	assert sol.history[0].residuals.len <= 27
 }
 
+// A spec may read what a vessel holds, which no stream says: the vessel is after what
+// the spec varies all the same.
+fn test_a_spec_that_reads_a_vessel() {
+	text := heater('
+[unit.drum]
+type = "flash_drum"
+in = "out"
+vapour = "gas"
+liquid = "oil"
+P = "8 bar"
+duty = "0 W"
+volume = "2 m3"
+level = 0.5
+
+[spec.warm]
+vary = "unit.heat.outlet_T"
+between = ["280 K", "340 K"]
+until = "drum.T = 305 K"
+').replace('format = 3', 'format = 10').replace('duty = "0 W"\n\n', 'outlet_T = "300 K"\n\n')
+	for method in ['wegstein', 'newton'] {
+		sol := load(text + '\n[solver]\nmethod = "${method}"\n')!.solve()!
+		assert math.abs(sol.streams['gas'].t - 305.0) <= 1e-6, '${method}: ${sol.streams['gas'].t}'
+		assert sol.streams['out'].t > 305.0
+	}
+}
+
 struct Outside {
 	l     Loaded
 	input flowsheet.Input

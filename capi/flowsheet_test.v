@@ -5,6 +5,7 @@ module capi
 // every failure's; a warm solve is a study's point; inputs change by key as
 // Loaded.with changes them; studies, optimisations and fits are the
 // command line's reports; and misuse is refused, a busy flowsheet among it.
+import dynamics
 import fit
 import flowsheet
 import json2
@@ -577,6 +578,65 @@ T = "300 K"
 		return reflux_fit(0, cs(fits_text), cs(dir), cs('e.toml'), unsafe { nil }, o, n, nd, bf,
 			bl)
 	})! == fitted
+}
+
+// M13's: each is the command line's report, and names what there is to run.
+fn test_reconciliations_and_runs_are_the_command_lines() {
+	folder := os.join_path(@VMODROOT, 'testdata')
+	path := os.join_path(folder, 'm13_reconcile', 'bypass.toml')
+	l := flowsheet.load(path, makers: unit_makers())!
+	k := l.reconciliations.map(it.name).index('wrong')
+	want := study.reconcile(l, l.reconciliations[k]).report('b.toml', l.specs.map(it.name)).json()
+	a := load(os.read_file(path)!, 'b.toml')
+	assert a.code == ok, a.reason
+	assert text_of(fn [a] (o &char, n i32, nd &i32, b &char, bl i32) i32 {
+		return reflux_flowsheet_reconcile(a.id, cs('wrong'), o, n, nd, b, bl)
+	})! == want
+	mut reason := []u8{len: 4096}
+	mut needed := i32(0)
+	r := &char(reason.data)
+	assert reflux_flowsheet_reconcile(a.id, cs('noon'), unsafe { nil }, 0, &needed, r, 4096) == bad_argument
+	assert c_string(reason) == 'no reconciliation noon: the flowsheet has ${l.reconciliations.map(it.name).join(', ')}'
+	assert reflux_flowsheet_dynamic(a.id, unsafe { nil }, unsafe { nil }, 0, &needed, r, 4096) == bad_argument
+	assert c_string(reason) == 'name which run through time to run: the flowsheet has none'
+	free(a.id)
+
+	// One of a file with a specification says what it varied came to.
+	spec := '\n[spec.held]\nuntil = "f5.P = 4.7 bar"\nvary = "unit.bypass.outlet_P"\nbetween = ["4.5 bar", "4.9 bar"]\n'
+	held := flowsheet.load_text(os.read_file(path)! + spec,
+		makers: unit_makers()
+		dir:    os.dir(path)
+	)!
+	of_held := study.reconcile(held, held.reconciliations[k]).report('b.toml', held.specs.map(it.name)).json()
+	assert of_held.contains('"held"')
+	e := load(os.read_file(path)! + spec, 'b.toml')
+	assert e.code == ok, e.reason
+	assert text_of(fn [e] (o &char, n i32, nd &i32, bf &char, bl i32) i32 {
+		return reflux_flowsheet_reconcile(e.id, cs('wrong'), o, n, nd, bf, bl)
+	})! == of_held
+	free(e.id)
+
+	runs := os.join_path(folder, 'm13_dynamic', 'separator.toml')
+	d := flowsheet.load(runs, makers: unit_makers())!
+	b := load(os.read_file(runs)!, 's.toml')
+	assert b.code == ok, b.reason
+	for plan in d.dynamics {
+		done := dynamics.run(d, plan)!.report(d, 's.toml').json()
+		assert text_of(fn [b, plan] (o &char, n i32, nd &i32, bf &char, bl i32) i32 {
+			return reflux_flowsheet_dynamic(b.id, cs(plan.name), o, n, nd, bf, bl)
+		})! == done, plan.name
+	}
+	free(b.id)
+	// One that can't start is its report, saying why.
+	text := os.read_file(runs)!.replace('T = "', 'T = "1')
+	c := load(text, 's.toml')
+	assert c.code == ok, c.reason
+	said := text_of(fn [c] (o &char, n i32, nd &i32, bf &char, bl i32) i32 {
+		return reflux_flowsheet_dynamic(c.id, cs('quiet'), o, n, nd, bf, bl)
+	})!
+	assert said.contains('"status": "failed"') && !said.contains('"reason": ""'), said
+	assert said.contains('"file": "s.toml"'), said
+	free(c.id)
 }
 
 fn test_misuse_is_refused() {

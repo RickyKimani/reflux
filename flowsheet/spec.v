@@ -133,7 +133,9 @@ pub fn (i Input) parse(text string) !f64 {
 			return err
 		}
 	}
-	e := expr.parse(expr.Context{}, &no_definitions, text) or { return error(reason_of(err)) }
+	e := expr.parse(expr.Context{}, &no_definitions, text) or {
+		return plain_quantity(text, i.dim) or { return error(reason_of(err)) }
+	}
 	e.must_be(i.dim, i.key) or { return error(reason_of(err)) }
 	return e.eval(&no_definitions, []f64{})
 }
@@ -197,7 +199,7 @@ fn (l Loaded) read_from(e expr.Expr) []int {
 			continue
 		}
 		slot := l.variables.slots[n.index]
-		u := if slot.measure == .energy { slot.unit } else { l.sheet.maker_of(slot.stream) }
+		u := if slot.stream == '' { slot.unit } else { l.sheet.maker_of(slot.stream) }
 		if u >= 0 && u !in from {
 			from << u
 		}
@@ -233,7 +235,7 @@ fn (mut s Solver) with_specs(b Block) ! {
 			s.add_gap()
 			return
 		} else {
-			if s.stopped {
+			if s.stopped || is_unit_failure(err) {
 				return s.failed(err)
 			}
 		}

@@ -696,6 +696,14 @@ needs (`fn [srk, nrtl] () !GeCubic { return ge_cubic(srk, nrtl, .hv) }`),
 and the loop runs `if m := tr.make() { … } else { … }`. Closures are fine
 in a test; it's per-flash code that mustn't make them (§3).
 
+**A `match` as one of several returned values** type-checks and then doesn't
+build: `return match m { .t { a } else { b } }, ''` gives C that gcc and tcc
+both refuse, "incompatible types when returning type 'double' but
+'multi_return_double_string' was expected". `v -check` says nothing, so only a
+build finds it. An `if` in the same place is fine. Put the match in a local
+first (a probe, V 0.5.3; `held_value` in
+[flowsheet/variables.v](../flowsheet/variables.v), M13 step 13).
+
 ## 5. Interfaces vs sum types
 
 V has both, and reflux uses each where it fits.
@@ -927,6 +935,10 @@ A `match` on an enum is exhaustive too. See `CubicKind.consts()` in
 Forget to name the type in an array literal, as in `for kind in [.pr, .srk]`,
 and the error is misleading: `cannot use int as thermo.CubicKind`. Nothing
 tells V which enum `.pr` belongs to, so the elements fall back to ints.
+
+**An enum's name can't be one capital letter:** `enum K { a b }` is refused,
+since a single capital is a generic's type parameter. Go has no such rule (a
+probe, V 0.5.3; M13 step 16).
 
 **A flag enum** is a set of bits, as Go's `const ( T Want = 1 << iota; N )`:
 
@@ -1796,6 +1808,8 @@ json2.encode(r, prettify: true, indent_string: '  ')
 ```
 
 Where it differs from Go's `encoding/json`:
+- In a list, `[]?f64`, a `none` is written `null`, and needs no attribute (probed in V
+  0.5.3; `RecordReport` in [dynamics/report.v](../dynamics/report.v)).
 - `@[json: 'T']` renames a key, as a Go tag does. An Option that's `none` is
   left out unless the field has `@[json_null]`, which writes `null`. Go writes
   a nil pointer as `null` unless the tag says `omitempty`: the defaults are the

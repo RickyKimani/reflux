@@ -55,6 +55,8 @@ export function clashes(dr: Drawing, lines: Routed[], names: ReturnType<typeof n
   boxes.forEach(([id, b], i) => {
     for (const n of dr.nodes)
       if (over(b, { x: n.x * 8, y: n.y * 8, w: n.d.w * 8, h: n.d.h * 8 })) out.push(`${id} on ${n.id}`);
+      else if (n.kind !== 'product' && over(b, { x: (n.x + n.d.w) * 8 + 2, y: n.y * 8 - 8, w: 6, h: 6 }))
+        out.push(`${id} on ${n.id}'s mark`);
     for (const l of lines)
       for (let k = 1; k < l.points.length; k++) {
         const p = l.points[k - 1] as Cell;

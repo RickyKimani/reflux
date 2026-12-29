@@ -237,12 +237,25 @@ export function corners(cells: Cell[]): Cell[] {
   return out;
 }
 
-/** Each stream's line, routed in the order given around the blocks and the lines before it. */
-export function route(boxes: Box[], requests: Request[], margin = 6): Routed[] {
+/**
+ * Each stream's line, routed in the order given around the blocks and the
+ * lines before it: those routed here, and any `drawn` already, which stay.
+ */
+export function route(boxes: Box[], requests: Request[], margin = 6, drawn: readonly Routed[] = []): Routed[] {
   // No stream, no grid: its bounds need an end.
   if (!requests.length) return [];
-  const ends = requests.flatMap((r) => [r.from, r.to, ...r.via]);
+  const ends = [...requests.flatMap((r) => [r.from, r.to, ...r.via]), ...drawn.flatMap((l) => l.points)];
   const g = new Grid(boxes, ends, margin);
+  for (const l of drawn)
+    for (let i = 1; i < l.points.length; i++) {
+      const a = l.points[i - 1] as Cell;
+      const b = l.points[i] as Cell;
+      const [dx, dy] = [Math.sign(b.x - a.x), Math.sign(b.y - a.y)];
+      for (let c = a; c.x !== b.x || c.y !== b.y; c = { x: c.x + dx, y: c.y + dy }) {
+        const q = g.at(c.x + dx, c.y + dy);
+        g.used[q] = (g.used[q] ?? 0) | (dy === 0 ? 1 : 2);
+      }
+    }
   return requests.map((r) => {
     const free = new Set([g.at(r.from.x, r.from.y), g.at(r.to.x, r.to.y)]);
     const stops: Cell[] = [r.from, ...r.via, r.to];

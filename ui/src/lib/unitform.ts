@@ -1,6 +1,6 @@
 // A unit's form on the diagram (the owner's review of 2026-12-23): what each
-// of the 19 types asks for, in plain words, what its table in the file has
-// now, and the edit each field makes. The file is the model (D5): the form
+// type asks for, in plain words, what its table in the file has now, and
+// the edit each field makes. The file is the model (D5): the form
 // holds no copy, a field left empty is a setting left out, and a unit with
 // some still missing is saved as it is and refused by the solve alone.
 // test/unitform.test.ts holds the forms to what each type's maker reads
@@ -35,6 +35,8 @@ export type Measure =
   | 'pressure_difference'
   | 'power'
   | 'molar_flow'
+  | 'volume_flow'
+  | 'amount'
   | 'volume'
   | 'length'
   | 'density'
@@ -50,6 +52,8 @@ export interface QuantityField {
   measure: Measure;
   none?: string;
   hint?: string;
+  /** What means nothing without it, and goes with it when it's emptied: a vessel's shape without its volume. */
+  holds?: string[];
 }
 
 /** One of a few words. `standard` is what the file means by leaving it out. */
@@ -109,11 +113,11 @@ export interface OneOfField {
  * A part of a form drawn by its own component, with the keys it covers: a
  * splitter's split, a component separator's shares, a reactor's reactions
  * and steps, a column's specifications, draws and heaters, a Python unit's
- * parameters.
+ * parameters, what a vessel starts with.
  */
 export interface PartField {
   kind: 'part';
-  part: 'split' | 'shares' | 'reactions' | 'steps' | 'specs' | 'ends' | 'draws' | 'heaters' | 'parameters';
+  part: 'split' | 'shares' | 'reactions' | 'steps' | 'specs' | 'ends' | 'draws' | 'heaters' | 'parameters' | 'start';
   keys: string[];
 }
 
@@ -125,6 +129,10 @@ export interface FormSection {
   fields: Field[];
   /** Folded away until it's opened, or until it holds something the file has. */
   folded?: boolean;
+  /** The setting the rest of it needs: until the file has that, it's all the section shows. */
+  after?: string;
+  /** What it's for, said under it. */
+  note?: string;
 }
 
 // --- The forms ---
@@ -172,6 +180,63 @@ const reactorHeat: OneOfField = {
 const reactions: PartField = { kind: 'part', part: 'reactions', keys: ['reactions'] };
 
 const settings = (...fields: Field[]): FormSection => ({ label: 'Settings', fields });
+
+// --- What a run through time needs (M13) ---
+
+const vessel: Field[] = [
+  {
+    kind: 'choice',
+    key: 'shape',
+    label: 'Shape',
+    options: [
+      { value: 'upright', label: 'Upright cylinder' },
+      { value: 'lying', label: 'Lying cylinder' },
+    ],
+    standard: 'upright',
+  },
+  q('height_to_diameter', 'Height ÷ diameter', 'number', { none: '3' }),
+];
+const startLevel = q('level', 'Level at the start', 'fraction', { none: '0.5' });
+
+const heldOrFree = (standard: 'free' | 'held'): ChoiceField => ({
+  kind: 'choice',
+  key: 'pressure',
+  label: 'Pressure in a run',
+  options: [
+    { value: 'free', label: 'Rises and falls' },
+    { value: 'held', label: 'Held steady' },
+  ],
+  standard,
+});
+
+/** A flow out of a vessel given outright, where no valve sets it. */
+const drawn = (...flows: [string, string][]): FormSection => ({
+  label: 'Flows out in a dynamic run',
+  after: 'volume',
+  folded: true,
+  fields: flows.map(([key, label]) => q(key, label, 'molar_flow', { none: 'by a valve' })),
+});
+
+/** What a vessel holds where a run starts from each vessel's own start. */
+const ownStart = (byAmount: boolean): FormSection => ({
+  label: 'Its own start',
+  after: 'volume',
+  folded: true,
+  note: 'A run starts here only when it’s asked to start from each vessel’s own start.',
+  fields: [
+    q('start.T', 'Starting temperature', 'temperature'),
+    byAmount
+      ? {
+          kind: 'oneof',
+          label: 'Filled by',
+          options: [q('start.amount', 'Starting amount', 'amount'), q('start.P', 'Starting pressure', 'pressure')],
+        }
+      : q('start.P', 'Starting pressure', 'pressure'),
+    { kind: 'part', part: 'start', keys: ['start.mole_fractions'] },
+  ],
+});
+
+const ofAVessel = ['shape', 'height_to_diameter', 'level', 'start'];
 
 export const forms: Record<string, FormSection[]> = {
   mixer: [settings(lowest('P'))],
@@ -224,11 +289,58 @@ export const forms: Record<string, FormSection[]> = {
       label: 'Given by',
       options: [q('outlet_P', 'Outlet pressure', 'pressure'), q('delta_P', 'Pressure drop', 'pressure_difference')],
     }),
+    {
+      label: 'Sets its flow in a dynamic run',
+      after: 'opening',
+      folded: true,
+      note: 'Solve doesn’t use these. Without an opening the valve passes whatever comes to it in a run.',
+      fields: [
+        q('opening', 'Opening', 'fraction', { hint: '0 to 1', holds: ['Kv', 'characteristic', 'xT', 'FL'] }),
+        q('Kv', 'Size, Kv', 'volume_flow', { none: 'by the solution' }),
+        {
+          kind: 'choice',
+          key: 'characteristic',
+          label: 'Flow with opening',
+          options: [
+            { value: 'linear', label: 'Linear' },
+            { value: 'equal percentage', label: 'Equal percentage' },
+          ],
+          standard: 'linear',
+        },
+        q('xT', 'Choking, xT', 'fraction', { none: '0.7' }),
+        q('FL', 'Recovery, FL', 'fraction', { none: '0.9' }),
+      ],
+    },
   ],
   pump: [settings(...machine('Pressure rise'))],
   compressor: [settings(...machine('Pressure rise'))],
   expander: [settings(...machine('Pressure drop'))],
-  flash_drum: [settings(temperatureOrHeat, lowest('P'))],
+  flash_drum: [
+    settings(temperatureOrHeat, lowest('P')),
+    {
+      label: 'Holds material in a dynamic run',
+      after: 'volume',
+      folded: true,
+      note: 'Solve doesn’t use these. A drum without a volume settles at once in a run.',
+      fields: [
+        q('volume', 'Volume', 'volume', {
+          none: 'holds nothing',
+          holds: [...ofAVessel, 'pressure', 'vapour_flow', 'liquid_flow'],
+        }),
+        ...vessel,
+        heldOrFree('free'),
+        startLevel,
+      ],
+    },
+    drawn(['vapour_flow', 'Vapour'], ['liquid_flow', 'Liquid']),
+    ownStart(true),
+  ],
+  tank: [
+    { label: 'The tank', fields: [q('volume', 'Volume', 'volume'), ...vessel, startLevel] },
+    settings(temperatureOrHeat, lowest('P')),
+    drawn(['outlet_flow', 'Outlet flow']),
+    ownStart(true),
+  ],
   decanter: [settings(temperatureOrHeat, lowest('P'))],
   component_separator: [
     { label: 'The split', fields: [{ kind: 'part', part: 'shares', keys: ['fractions'] }] },
@@ -251,6 +363,13 @@ export const forms: Record<string, FormSection[]> = {
       drop,
       q('catalyst_loading', 'Catalyst per volume', 'density', { none: 'none' }),
     ),
+    {
+      label: 'In a dynamic run',
+      folded: true,
+      note: 'Solve doesn’t use these.',
+      fields: [heldOrFree('held'), q('outlet_flow', 'Outlet flow', 'molar_flow', { none: 'by a valve' })],
+    },
+    ownStart(false),
   ],
   pfr: [
     { label: 'Reactions', fields: [reactions] },
@@ -408,8 +527,9 @@ export function keysOf(type: string): Set<string> {
 // --- Numbers and their units ---
 
 /** The units of what the session's sets don't name, SI's first; US ones first for a set that measures in them. */
-const more: Record<'volume' | 'length' | 'density' | 'conductance', { si: string[]; us: string[] }> = {
+const more: Record<'volume' | 'length' | 'density' | 'conductance' | 'amount', { si: string[]; us: string[] }> = {
   volume: { si: ['m^3', 'L'], us: ['ft^3', 'gal'] },
+  amount: { si: ['mol', 'kmol'], us: ['lbmol'] },
   length: { si: ['m', 'cm', 'mm'], us: ['ft', 'in'] },
   density: { si: ['kg/m^3', 'g/cm^3'], us: ['lb/ft^3'] },
   conductance: { si: ['kW/K', 'W/K'], us: ['Btu/(h*degF)'] },
@@ -418,7 +538,7 @@ const more: Record<'volume' | 'length' | 'density' | 'conductance', { si: string
 /** The units a measure may be typed in, the session's own first; none for a plain number. */
 export function unitsFor(m: Measure, set: Units, choices: Choices): string[] {
   if (m === 'number' || m === 'fraction') return [];
-  if (m === 'volume' || m === 'length' || m === 'density' || m === 'conductance') {
+  if (m === 'volume' || m === 'length' || m === 'density' || m === 'conductance' || m === 'amount') {
     const { si, us } = more[m];
     return /^(ft|gal|bbl)/.test(set.volume_flow) ? [...us, ...si] : [...si, ...us];
   }
@@ -550,12 +670,32 @@ export function chooseOps(unit: string, table: Table | null, f: OneOfField, to: 
   const o = f.options[to ?? -1];
   const ops: Operation[] = [];
   const keys = new Set(f.options.map((x) => x.key));
+  const inATable = o && pathOf(o.key).length > 1;
   for (const key of keys)
     if (key !== o?.key && valueAt(table ?? undefined, pathOf(key)) !== undefined)
-      ops.push(...setOps(unit, table, key, null));
+      // The new one goes in their table, so that stays, whatever's left in it.
+      ops.push(...(inATable ? [setAt(unit, key, null)] : setOps(unit, table, key, null)));
   if (o) ops.push(...setOps(unit, table, o.key, o.kind === 'word' ? o.value : ''));
   return ops;
 }
+const setAt = (unit: string, key: string, value: Value): Operation => ({
+  op: 'set',
+  key: ['unit', unit, ...pathOf(key)],
+  value,
+});
+
+/**
+ * A number written: emptied, what means nothing without it goes too, since
+ * the file is refused with a vessel's shape and no volume.
+ */
+export function writeOps(unit: string, table: Table | null, f: QuantityField, value: Value): Operation[] {
+  const gone = (f.holds ?? []).filter((k) => value === null && valueAt(table ?? undefined, pathOf(k)) !== undefined);
+  return [...gone.flatMap((k) => setOps(unit, table, k, null)), ...setOps(unit, table, f.key, value)];
+}
+
+/** The fields a section shows: what another setting is needed for waits for it. */
+export const shownFields = (s: FormSection, table: Table | null): Field[] =>
+  !s.after || given(table, s.after) ? s.fields : s.fields.filter((f) => f.kind === 'quantity' && f.key === s.after);
 
 // --- What's still needed ---
 
@@ -607,6 +747,7 @@ const partWords: Partial<Record<string, string>> = {
   condenser: 'its condenser',
   reboiler: 'its reboiler',
   recoveries: "each key's fraction to the distillate",
+  'start.mole_fractions': 'what it starts with',
 };
 
 /** A lack as something to do, in Messages: "Give expander1 its efficiency." */
@@ -719,6 +860,7 @@ const growing: Record<string, { in?: number; out?: number }> = {
   mixer: { in: 2 },
   splitter: { out: 2 },
   flash_drum: { in: 1 },
+  tank: { in: 0 },
   decanter: { in: 1 },
   python: { in: 1, out: 1 },
 };
@@ -740,7 +882,9 @@ export function mayAdd(u: SheetUnit, table: Table | null, dir: 'in' | 'out'): bo
 export function mayTake(u: SheetUnit, dir: 'in' | 'out'): boolean {
   const ports = side(u, dir);
   if (u.type === 'column') return dir === 'in' && ports.length > 1;
-  return ports.length > (growing[u.type]?.[dir] ?? Infinity) && isList(ports);
+  const least = growing[u.type]?.[dir] ?? Infinity;
+  // A tank may have no inlet, so its only one goes too, listed or not.
+  return ports.length > least && (isList(ports) || least === 0);
 }
 
 /** Another port on a side, open: the side a list of one more, a split's share or a column feed's stage with it. */
@@ -838,10 +982,11 @@ const called: Partial<Record<string, string>> = {
 };
 
 /**
- * A unit of any type put at a cell (the owner's review of 2026-12-23: all 19
- * from the palette): its table by `newUnit`, whatever took the stream it's
+ * A unit of any type put at a cell (the owner's review of 2026-12-23: every
+ * one from the palette): its table by `newUnit`, whatever took the stream it's
  * put on now taking its first outlet's. With `whole`, every block's place is
- * written too (D6).
+ * written too (D6). Put on the way to a product, the product is its outlet now,
+ * and the tag's place is that one's.
  */
 export function insertOps(
   sheet: LoadedSheet,
@@ -855,7 +1000,11 @@ export function insertOps(
   const ops: Operation[] = [{ op: 'add', table: ['unit', name], values }];
   const taker = stream ? takerOf(sheet, stream) : null;
   if (taker) ops.push(connectOp(taker.unit, taker.port, made));
-  ops.push(...moveOps(dr, new Map(), whole), { op: 'move', unit: name, at: [at.x, at.y] });
+  const tag = made ? dr.nodes.find((n) => n.kind === 'product' && n.name === stream) : undefined;
+  const places = moveOps(dr, new Map(tag ? [[tag.id, { x: tag.x, y: tag.y }]] : []), whole).map((o) =>
+    tag && o.stream === stream ? { ...o, stream: made } : o,
+  );
+  ops.push(...places, { op: 'move', unit: name, at: [at.x, at.y] });
   return { name, ops };
 }
 
@@ -890,13 +1039,28 @@ export function splitRest(outlets: number, now: readonly Value[], i: number, v: 
   return next;
 }
 
+/**
+ * What a vessel starts with, as its fields have it, one just changed: every
+ * component's place kept, `""` where nothing's typed, and of two components
+ * the other's what's left, since they add up to 1. Null once all are empty.
+ */
+export function startFractions(names: readonly string[], typed: Record<string, string>, changed: string): Table | null {
+  const out: Table = {};
+  for (const n of names) out[n] = typedQuantity(typed[n] ?? '', '', 'fraction') ?? '';
+  if (names.every((n) => out[n] === '')) return null;
+  const other = names.length === 2 ? names.find((n) => n !== changed) : undefined;
+  const v = out[changed];
+  if (other !== undefined && typeof v === 'number' && v >= 0 && v <= 1) out[other] = Number((1 - v).toPrecision(12));
+  return out;
+}
+
+/** Every key a section's fields write. */
+export const sectionKeys = (s: FormSection): string[] =>
+  s.fields.flatMap((f) => (f.kind === 'part' ? f.keys : f.kind === 'oneof' ? f.options.map((o) => o.key) : [f.key]));
+
 /** Whether the file has anything a section holds, so that it's shown unfolded. */
 export const holds = (s: FormSection, table: Table | null): boolean =>
-  s.fields.some((f) =>
-    (f.kind === 'part' ? f.keys : f.kind === 'oneof' ? f.options.map((o) => o.key) : [f.key]).some(
-      (k) => valueAt(table ?? undefined, pathOf(k)) !== undefined,
-    ),
-  );
+  sectionKeys(s).some((k) => valueAt(table ?? undefined, pathOf(k)) !== undefined);
 
 /** The file's models by name (`[model.NAME]`, format 6), which a unit may take in place of the flowsheet's. */
 export const modelNames = (values: Table | null): string[] =>

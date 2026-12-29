@@ -1,5 +1,8 @@
 #import "../lesson.typ": *
 
+/// Its forms a little smaller than the other lessons’, so that it keeps to three pages.
+#let step = step.with(split: (1fr, 72mm))
+
 #let base = json("results/base.json")
 #let fridge = json("results/fridge.json")
 #let perfect = json("results/perfect.json")

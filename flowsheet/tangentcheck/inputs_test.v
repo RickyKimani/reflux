@@ -6,10 +6,9 @@ import flowsheet
 import os
 import reactors
 
-// by_differences are the keys that no unit takes exactly, and why.
-const by_differences = {
-	'python.parameters': 'its class is a program, which says nothing of its slopes'
-}
+// by_differences are the keys that no unit takes exactly, and why. A Python unit's
+// parameters are its class's to say (jacobian_test.v).
+const by_differences = map[string]string{}
 
 // not_numbers are the keys that hold a count or a name, which nothing varies.
 const not_numbers = {
@@ -32,7 +31,7 @@ fn test_every_number_is_taken_exactly_or_said_not_to_be() {
 	mut kinds := flowsheet.built_in_makers().keys()
 	kinds << makers().keys()
 	kinds = kinds.filter(it != 'python')
-	assert kinds.len == 18
+	assert kinds.len == 19
 	exact := exact_of_each()!
 	for kind in kinds {
 		taken := exact[kind] or {
@@ -40,7 +39,7 @@ fn test_every_number_is_taken_exactly_or_said_not_to_be() {
 			continue
 		}
 		mut left := taken.clone()
-		for k in flowsheet.unit_keys(kind, makers(), flowsheet.Context{ ...l.context, format: 9 }) {
+		for k in flowsheet.unit_keys(kind, makers(), flowsheet.Context{ ...l.context, format: 10 }) {
 			left = left.filter(it != k.key)
 			name := '${kind}.${k.key}'
 			// A list of names, of ports, reactions or compounds, is no number.
@@ -77,7 +76,7 @@ fn exact_of_each() !map[string][]string {
 		}
 		add(flowsheet.load(f, makers: makers()) or { continue }, mut out)
 	}
-	add(flowsheet.load_text('format = 9
+	add(flowsheet.load_text('format = 10
 [components]
 names = ["n-pentane", "isopentane"]
 [model]
@@ -93,10 +92,15 @@ k = "1 mol/(m^3*s*Pa)"
 orders = { n-pentane = 1 }
 K = "none"
 per = "volume"
-[unit.tank]
+[unit.stirred]
 type = "cstr"
 in = "f"
 out = "g"
+volume = "1 m^3"
+[unit.tank]
+type = "tank"
+in = "g"
+out = "h"
 volume = "1 m^3"
 ', makers: makers())!, mut out)
 	return out

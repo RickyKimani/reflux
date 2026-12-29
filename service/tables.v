@@ -1,5 +1,6 @@
 module service
 
+import dynamics
 import fit
 import flowsheet
 import json2
@@ -238,6 +239,81 @@ fn fit_tables(r fit.Report, set UnitSet) []string {
 		table_json('residuals', 'measurement', [col('measured', ''), col('model', ''),
 			col('weighted', '')], r.residuals.map('${it.row} ${it.column}'), residuals, set),
 	]
+}
+
+// reconcile_tables are a reconciliation's readings, each a column in its own
+// unit: what was read and what the flowsheet has; how far apart, with their
+// errors, as differences; and how far that is in standard errors, a row a
+// reading. Then the inputs it moved, and by how much.
+fn reconcile_tables(r study.ReconcileReport, plan flowsheet.ReconcilePlan, set UnitSet) []string {
+	mut reads := []Column{}
+	for k, q in plan.readings {
+		reads << expression_column(r.readings[k].of, q.expr)
+	}
+	moved := plan.vary.map(input_column(it.input))
+	none_ := math.nan()
+	return [
+		table_json('readings', 'reading', reads, ['read', 'reconciled'], [r.readings.map(it.read),
+			r.readings.map(it.reconciled or { none_ })], set),
+		table_json('differences', 'reading', reads.map(it.difference()), ['error', 'change',
+			'standard error'], [r.readings.map(it.error),
+			r.readings.map((it.reconciled or { none_ }) - it.read), r.readings.map(it.standard_error or {
+				none_
+			})], set),
+		table_json('checks', 'reading', [col('standard errors', ''), col('check', '')], r.readings.map(it.of),
+			r.readings.map([it.standard_errors or { none_ }, it.check or { none_ }]), set),
+		table_json('inputs', 'input', moved, ['file', 'least', 'most', 'reconciled', 'lower', 'upper'], [r.inputs.map(it.start),
+			r.inputs.map(it.least or { none_ }), r.inputs.map(it.most or { none_ }),
+			r.inputs.map(it.value or { none_ }), r.inputs.map(it.lower or { none_ }),
+			r.inputs.map(it.upper or { none_ })], set),
+		table_json('input differences', 'input', moved.map(it.difference()), ['change', 'standard error'], [r.inputs.map((it.value or { none_ }) - it.start),
+			r.inputs.map(it.standard_error or { none_ })], set),
+	]
+}
+
+// difference is a column for differences between values of one: 1 °C of
+// difference is 1 K. A set shows no gauge pressure, so the rest are as they are.
+fn (c Column) difference() Column {
+	d := c.dim or { return c }
+	if d != .temperature {
+		return c
+	}
+	return Column{
+		...c
+		dim: quantity.Dimension.temperature_difference
+	}
+}
+
+// run_table is a run through time's, a row for each time it kept and its CSV's
+// columns, in the CSV's order.
+fn run_table(r dynamics.Report, l flowsheet.Loaded, plan flowsheet.DynamicPlan, set UnitSet) string {
+	columns := r.columns()
+	// The recorded expressions follow the time. They, and what a controller
+	// reads and moves, know whether they're a temperature or a difference.
+	mut known := map[string]Column{}
+	for c in l.controllers {
+		reads := expression_column('', c.reads)
+		known['${c.name}.reading'] = reads
+		known['${c.name}.set_point'] = reads
+		known['${c.name}.output'] = input_column(c.moves)
+	}
+	mut cols := []Column{}
+	for k, c in columns {
+		as_read := if k > 0 && k <= plan.record.len {
+			expression_column('', plan.record[k - 1].expr)
+		} else {
+			known[c.name] or { col('', c.unit) }
+		}
+		cols << Column{
+			...as_read
+			name: c.name
+		}
+	}
+	mut rows := [][]f64{cap: r.times.len}
+	for i in 0 .. r.times.len {
+		rows << columns.map(it.values[i])
+	}
+	return table_json('run', 'time', cols, r.times.map(it.str()), rows, set)
 }
 
 // input_column is a column for an input's values, as its reader reads it: a

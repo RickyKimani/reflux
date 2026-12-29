@@ -246,7 +246,7 @@
           taken={(x) => (d.by.includes(x.key) ? 'chosen already' : '')}
           onpick={(x) => void e.change((s) => ({ ...s, by: [...s.by, x.key] }))}
         />
-        <span class="secondary">Each costs five more solves a point.</span>
+        <span class="secondary">Worked out at every point, exactly wherever the units can say.</span>
       </div>
     </div>
   </div>
