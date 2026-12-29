@@ -1185,6 +1185,11 @@ The branch was pushed on 2026-12-29 and opened as PR #26. CI's first runs on `48
   0.7 s late fails without the change and passes with it. Stryker's 27 mistakes in `shows.ts` were all caught.
   Checked: Vitest 1,723, the browser tests 86.
 
+On `c9b6776` one test was left, in Ubuntu's gcc job, whose Python tests ran on M13 for the first time: 295 of 296
+passed. An example in `docs/python.md` printed a derivative found by differences to ten decimals, and the last
+is 2 on Linux and 3 on Windows. The page says such a number is good to six or seven digits, so it now
+prints seven. Reproduced in WSL, and both pages' examples then ran there and on Windows.
+
 ### What waits for the owner
 
 - **The release:** the merge, the entry's date and the tag.

@@ -1042,12 +1042,12 @@ for cls in (Cooler, SlopedCooler):
     with reflux.read_text(py_text, units={"Cooler": cls}) as py:
         py.solve()
         g = py.derivatives("gas.F", "unit.cooler.parameters.T")
-        print(g.exact[0, 0], f"{g.values[0, 0]:.10f}", g.notes[0][0])
+        print(g.exact[0, 0], f"{g.values[0, 0]:.7f}", g.notes[0][0])
 ```
 
 ```text
-False 0.4530271043 differenced alone: cooler (the unit, parameters.T)
-True 0.4530271041 
+False 0.4530271 differenced alone: cooler (the unit, parameters.T)
+True 0.4530271 
 ```
 
 Nobody needs to work one out by hand. An inlet's `vector` is its molar flows,
