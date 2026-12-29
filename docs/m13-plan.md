@@ -1040,7 +1040,7 @@ Measured 2026-12-29 (`tools/gen_m13_bench.py`, `testdata/m13_bench.json`), and t
   passed, and `benchmarks/m13_test.v`, which reads step 18's timings, passed once they were written.
   fmt and vet, and the build and the smoke runs by hand.
 - Python 296, on the library built with gcc.
-- The application: Vitest 1,717, the browser tests 101 with the parity table, against 0.13.0's pictures,
+- The application: Vitest 1,717, the browser tests 85 with the parity table, against 0.13.0's pictures,
   svelte-check, lint and Prettier.
 
 ## What 0.13.0's CHANGELOG entry must say
@@ -1167,8 +1167,26 @@ By the owner, on 2026-12-29:
   each with a button to it; and "Run the analysis shown" in the Run menu.
 - **The README's first sentence,** which now says reflux runs flowsheets through time.
 
+### What CI found
+
+The branch was pushed on 2026-12-29 and opened as PR #26. CI's first runs on `48e10f5` failed for two reasons:
+
+- **One V test, in every job but Windows' tcc.** `flash/holding_test.v` starts 200 random vessels from far
+  off and holds how many are found. It held 167, which is Windows' tcc's own count: Linux finds 164 by
+  either compiler, and Windows' gcc 163. The states that differ are 36, 43, 74 and 185, where Newton
+  meets a matrix singular to rounding (pivots about 1e-15), so the compiler decides. Each miss is a
+  refusal, never a wrong answer. The test now holds 163. The other 244 files passed everywhere.
+- **One browser test, in one of the two Ubuntu runs, and the application was at fault.** `345` typed in a
+  heater's temperature and solved with F5, then `.5` typed after it: the form read the 345 back while
+  the `.5` was being typed, and put `345` back in the field. The field's code is v0.12.0's. Now a field shows
+  what the file has only once it isn't being typed in (`ui/src/lib/shows.ts`): every text field of a unit's
+  form, and the Solver section's numbers. The other forms can't lose it: Reactions' fields are disabled until
+  the file is read back, and a study's keeps its draft till then. A browser test that answers `reflux/values`
+  0.7 s late fails without the change and passes with it. Stryker's 27 mistakes in `shows.ts` were all caught.
+  Checked: Vitest 1,723, the browser tests 86.
+
 ### What waits for the owner
 
-- **The release:** the push, the pull request, the entry's date and the tag.
+- **The release:** the merge, the entry's date and the tag.
 - **Whether a 0.12.1 is wanted** for the faults in released versions, or they wait for 0.13.0: the
-  recycle solved at the wrong pressure (v0.4.0 to v0.12.0), and the application's six (v0.11.0 and v0.12.0).
+  recycle solved at the wrong pressure (v0.4.0 to v0.12.0), and the application's seven (v0.11.0 and v0.12.0).

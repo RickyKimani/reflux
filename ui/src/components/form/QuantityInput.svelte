@@ -6,6 +6,7 @@
   // the number is the user's, never converted behind their back.
   import type { UnitEdit } from '../../unitedit.svelte';
   import { displayUnit } from '../../lib/format';
+  import { shows } from '../../lib/shows';
   import { isNumeric, shownQuantity, typedQuantity, unitsFor, type Measure } from '../../lib/unitform';
   import type { Value } from '../../lib/basis';
   import { text } from '../../lib/basis';
@@ -73,7 +74,7 @@
   class:alone={!own.length}
   autocomplete="off"
   spellcheck="false"
-  value={v.text}
+  use:shows={v.text}
   placeholder={hint}
   aria-label={label}
   aria-invalid={invalid}

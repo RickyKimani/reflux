@@ -101,25 +101,25 @@ async function open(
   if (path) await opened(page, path, view);
   return page;
 }
-/** Each solve's answer alone a while late, as a slow solve's: for `open`'s `first`. */
-const slowSolves = (ms: number) => (page: Page) =>
+/** One method's answers alone a while late, as a slow solve's: for `open`'s `first`. */
+const slow = (method: string, ms: number) => (page: Page) =>
   page.routeWebSocket(/\/shell$/, (ws) => {
     const server = ws.connectToServer();
-    const idOf = (m: string | Buffer, solve: boolean) => {
+    const idOf = (m: string | Buffer, asked: boolean) => {
       const said = JSON.parse(String(m)) as { text?: string };
       if (!said.text?.startsWith('{')) return null;
       const r = JSON.parse(said.text) as { id?: number; method?: string };
-      return !solve || r.method === 'reflux/solve' ? (r.id ?? null) : null;
+      return !asked || r.method === method ? (r.id ?? null) : null;
     };
-    const solves = new Set<number>();
+    const waiting = new Set<number>();
     ws.onMessage((m) => {
       const id = idOf(m, true);
-      if (id !== null) solves.add(id);
+      if (id !== null) waiting.add(id);
       server.send(m);
     });
     server.onMessage((m) => {
       const id = idOf(m, false);
-      setTimeout(() => ws.send(m), id !== null && solves.delete(id) ? ms : 0);
+      setTimeout(() => ws.send(m), id !== null && waiting.delete(id) ? ms : 0);
     });
   });
 /** Every change on its way to the file made, or refused. */
@@ -3246,6 +3246,28 @@ equation = "2 C2H6 + 7 O2 = 4 CO2 + 6 H2O"
     await page.context().close();
   });
 
+  it('keeps what is typed while the change before it is still being read back', async () => {
+    const file = fileOf(
+      'back.toml',
+      head + heater('heater1', 'feed1', 'warm') + places.split('\n[diagram.unit.heater2]')[0],
+    );
+    const page = await open(file, '', 'diagram', slow('reflux/values', 700));
+    await click(page, block(page, 'heater1').locator('.hit'));
+    const T = form(page, 'heater1').getByRole('textbox', { name: 'Outlet temperature' });
+    await T.fill('345');
+    await press(page, 'F5');
+    await until(page, 'the solve', (x) => x.solved?.status === 'solved' && !x.run);
+    // The form reads the 345 back some 760 ms after it was written: after this is typed.
+    await press(page, 'End');
+    await T.pressSequentially('.5');
+    await page.waitForTimeout(1500);
+    assert.equal(await T.inputValue(), '345.5', "what's typed is still there");
+    await press(page, 'Control+S');
+    await until(page, 'the save', (x) => /345\.5 K/.test(x.docs[0]?.saved ?? ''));
+    // Not being typed in, it shows what the file has: an undo's.
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await page.waitForFunction((e) => (e as HTMLInputElement).value === '345', await T.elementHandle());
+  });
   it('loses no key pressed while Auto-solve is solving, and solves no text twice', async () => {
     const page = await open(
       fileOf(
@@ -4204,7 +4226,7 @@ report = { recovery = "product.n[C3H8] / feed.n[C3H8]" }
   });
   it("lets another flowsheet's solve finish before Auto-solve's own, and stops its own older one", async () => {
     const flash = readFileSync(join(repo, 'examples', 'first-flash.toml'), 'utf8');
-    const page = await open(fileOf('one.toml', flash), '', 'diagram', slowSolves(500));
+    const page = await open(fileOf('one.toml', flash), '', 'diagram', slow('reflux/solve', 500));
     await solve(page);
     await page.evaluate(
       (f) => (window as unknown as { __reflux: { openPath(p: string): Promise<void> } }).__reflux.openPath(f),

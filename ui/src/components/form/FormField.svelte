@@ -4,6 +4,7 @@
   import type { UnitEdit } from '../../unitedit.svelte';
   import type { Value } from '../../lib/basis';
   import { text } from '../../lib/basis';
+  import { shows } from '../../lib/shows';
   import {
     chooseOps,
     chosenOf,
@@ -137,7 +138,7 @@
       class="wide mono"
       autocomplete="off"
       spellcheck="false"
-      value={text(at(f.key))}
+      use:shows={text(at(f.key))}
       placeholder={f.hint ?? ''}
       onchange={(e) => write(f.key, e.currentTarget.value.trim())}
     />

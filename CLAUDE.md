@@ -63,7 +63,7 @@ Keep this section current: update it whenever a step is committed.
       DWSIM keeps a closed vessel's H where it keeps its U, 5 K in three minutes.
   - **Bundle F (steps 16 to 19: Python, the application, speed, 0.13.0) is done and committed**
     (2026-12-29), D15 clarified. The owner approved the six decisions and what the application has
-    beyond the mockups the same day. Not pushed; whether a 0.12.1 is wanted is still open.
+    beyond the mockups the same day. Pushed, PR #26; whether a 0.12.1 is wanted is still open.
     - Python: a unit's own `jacobian`, held to differences; `derivatives()`, `run_reconcile()`,
       `run_dynamic()` over four C functions more, ABI 2 still.
     - The application: forms for a reconciliation, a run and a controller, controllers on the
@@ -80,8 +80,12 @@ Keep this section current: update it whenever a step is committed.
     - 0.13.0 everywhere, its entry undated. The lessons' PDFs name the version, so each release
       makes them again (`make.mjs --pictures`, `shrink.py`, `make.mjs`), keeping only the
       pictures whose window changed; the shipped examples stay format 9.
+    - What CI found ("What CI found" in the plan): `flash/holding_test.v` held Windows' tcc's own
+      count of states found (now the least of the compilers', 163), and a real loss of typing in
+      v0.11.0 and v0.12.0 too: a field given back what the file has while more is typed in it. A
+      text field that shows the file's value takes `use:shows={…}` (`lib/shows.ts`), never `value={…}`.
     - Checked: the full tcc check on E and F (245 test files, 99 minutes), Python 296, Vitest
-      1,717, the browser tests 101 with the parity table, the built application's 4, the lessons
+      1,717, the browser tests 85 with the parity table, the built application's 4, the lessons
       18. Planted mistakes: E 246; F, V 234 (155 caught, 70 after tests, 5 whose code went, 4
       explained), Python 35 (10 after tests), Stryker 2,646 (40 explained).
 - **M15 is done,** merged in PRs #20 (`23e1d90`) and #22 (`cc7a5df`), 0.12.0's entry dated

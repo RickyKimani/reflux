@@ -5,6 +5,7 @@
   import type { App } from '../app.svelte';
   import type { Table } from '../lib/basis';
   import type { Doc } from '../lib/documents';
+  import { shows } from '../lib/shows';
   import { defaults, methodOf, methods, settingOf, solverOps, tearsOf, type SolverKey } from '../lib/solver';
   let { app, doc }: { app: App; doc: Doc } = $props();
 
@@ -72,7 +73,7 @@
       aria-invalid={refused?.key === key}
       aria-describedby="{uid}-{key}-note"
       placeholder={defaults[key]}
-      value={settingOf(values, key)}
+      use:shows={settingOf(values, key)}
       onchange={(e) => void set(key, e.currentTarget)}
     />
     <p class="note" class:why={refused?.key === key} id="{uid}-{key}-note">

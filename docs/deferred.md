@@ -65,6 +65,13 @@ Items marked "the owner's" wait for his decision.
 - **A recycle behind a pump, within another recycle, whose units refuse a low pressure** (M13
   step 8): its tear may begin at the feed's pressure, and a valve there set above it refuses
   the first pass, before `raise.v` can put it right. An `[estimate]` gets past it.
+- **A vessel started far from its state is refused more than it need be** (M13 step 11, from CI): of
+  200 started hundreds of kelvins off, 33 are refused by every compiler and four more by some.
+  Where one phase is too far, `halves()` in `flash/holding.v` starts from a vapour and a liquid
+  of one composition. If the model has one root there, they're the same phase twice, the matrix
+  is singular, and rounding decides what follows. To try: share each component by Wilson's K,
+  scaled so that about half goes to each. A refusal, never a wrong answer, and a run's steps
+  are far smaller.
 - **A rate with the square root of a pressure that's 0** (M13 step 3), hydrogen's in a feed
   with none, has an infinite slope there, and the CSTR and the PFR can't start on it.
   LHHW rates usually carry a term in √P. A PFR could take its first step from a trace.

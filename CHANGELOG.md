@@ -126,6 +126,9 @@ flowsheet file is format 10, and every earlier format is read as it was.
     whichever the method.
 - **In the application, the diagram stopped following the flowsheet** once a study's page
   had covered it: a unit put in never appeared, though it was in the file.
+- **What was typed in a unit's form could be lost** when more was typed in the same field
+  just after a change: `345`, solved with F5, then `.5` could go back to `345`. The form's
+  fields and the Solver's keep what's being typed.
 - **A file closed without its changes and opened again** was drawn as it had been when it
   was closed.
 - **A unit put on a product** whose tag had been moved was refused.

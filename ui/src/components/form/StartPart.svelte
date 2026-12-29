@@ -4,6 +4,7 @@
   // typed is kept here until the file takes them all.
   import type { UnitEdit } from '../../unitedit.svelte';
   import { tableAt, text } from '../../lib/basis';
+  import { shows } from '../../lib/shows';
   import { setOps, startFractions } from '../../lib/unitform';
   import FormRow from './FormRow.svelte';
   let { edit, need }: { edit: UnitEdit; need: boolean } = $props();
@@ -43,7 +44,7 @@
       class="num"
       autocomplete="off"
       spellcheck="false"
-      value={shown(c)}
+      use:shows={shown(c)}
       placeholder="0 to 1"
       aria-label="{c}'s fraction at the start"
       aria-invalid={edit.refused?.at === at}
