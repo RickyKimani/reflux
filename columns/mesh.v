@@ -2,6 +2,7 @@ module columns
 
 import math
 import numeric
+import quantity
 import thermo
 
 // The MESH equations in Naphtali and Sandholm's variables (D5), stage j's
@@ -70,13 +71,13 @@ fn (col &Column) side(j int, t f64, flows []f64, root thermo.Root, hig []f64) !S
 	st := m.phase(t, col.p[j], col.full(flows), root) or {
 		return MeshError{
 			stage:  j + 1
-			reason: 'no ${root} phase at ${t} K: ${err.msg()}'
+			reason: 'no ${root} phase at ${quantity.said(t, .temperature)}: ${err.msg()}'
 		}
 	}
 	d := m.ln_phi_derivs(st) or {
 		return MeshError{
 			stage:  j + 1
-			reason: 'no derivatives of ln φ at ${t} K: ${err.msg()}'
+			reason: 'no derivatives of ln φ at ${quantity.said(t, .temperature)}: ${err.msg()}'
 		}
 	}
 	pr := col.fluid.props(st)
@@ -105,7 +106,7 @@ fn (col &Column) sides(x []f64, u []f64) ![]Sides {
 		if !(t > 0.0) || !math.is_finite(t) {
 			return MeshError{
 				stage:  j + 1
-				reason: 'T is ${t} K'
+				reason: 'T is ${quantity.said(t, .temperature)}'
 			}
 		}
 		for q in 0 .. 2 * col.c {
@@ -114,7 +115,7 @@ fn (col &Column) sides(x []f64, u []f64) ![]Sides {
 				what := if q < col.c { 'vapour' } else { 'liquid' }
 				return MeshError{
 					stage:  j + 1
-					reason: '${what} flow of component ${col.active[q % col.c]} is ${v} mol/s'
+					reason: '${what} flow of component ${col.active[q % col.c]} is ${quantity.said(v, .molar_flow)}'
 				}
 			}
 		}

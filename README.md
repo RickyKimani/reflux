@@ -288,14 +288,17 @@ eos/                equations of state beyond the cubics (M12), built by
   lkp.v             Lee–Kesler–Plöcker as a thermo.PhaseModel (D5): Plöcker's
                     pseudo-critical rules, both fluids on one branch at the
                     mixture's (Tr, Pr), ln φ and its derivatives
-  hd.v              hyper-dual numbers: F once, every derivative exact
+  num.v, gradient.v  F's gradient written once for numbers and jets, and its
+                    sweeps, which are the second derivatives (M16's D3)
   association.v     Wertheim's association in Michelsen and Hendriks' form
                     (D4): sites, schemes, combining rules and cross pairs,
-                    X by substitution then scaled Newton, X's derivatives
-                    by one solve
+                    X by Newton from the last volume's, X's derivatives by
+                    one solve
   cpa.v             CPA (D8): SRK's term plus association, a thermo.Model
   pcsaft.v          PC-SAFT (D7): hard chain, dispersion and association, a
                     thermo.Model
+  hd.v, hyper.v     both models' F on hyper-dual numbers, the tests' second
+                    opinion on every derivative
   param.v           a binary parameter as an expression in T (D9)
   error.v           the models' refusals (ModelError)
   flash_test.v      every model behind the flash, checked from scratch, and
@@ -444,7 +447,8 @@ columns/            columns (M7)
                     bordered by the duties and ratios, and their exact
                     Jacobian: block tridiagonal, and the border's
   specs.v           specs as equations over the column's names, on one tape;
-                    their rows and exact derivatives
+                    their rows and exact derivatives; what they fix held to
+                    the feeds before anything's solved (M16)
   newton.v          Naphtali–Sandholm: Newton by the Schur complement on the
                     block LU, the step solved with the flows' columns scaled,
                     D7's limits and line search, then the check
@@ -568,6 +572,8 @@ flowsheet/
                     a time, to any expression over it (M13)
   slopes.v          a solution's exact derivatives by the file's inputs,
                     recycles closed and specs met (M13)
+  stand.v           what stands in for a unit on the way to a recycle's answer,
+                    which has none (M16)
   raise.v           a recycle that would hold its own pressure, raised to its
                     feed's (M13)
   watch.v           a solve watched pass by pass, and stopped; --trace as
@@ -776,6 +782,8 @@ ui/                 the application (M14), Svelte 5 and TypeScript in Tauri 2:
                     .deb);
                     tools/ (bridge.ts, the shell for a browser, its tap the
                     record of what the application sends; sidecar.mjs;
+                    licences.ts, the licences of all that the installers hold,
+                    and bundled.ts, what the window's build is made of;
                     outline.mjs, sheets.mjs and moments.mjs, the fixtures from
                     the service);
                     test/ (Vitest, contrast.test.ts every theme's text on its
@@ -832,6 +840,8 @@ tools/              check.vsh (the CI checks), affected.vsh (the checks a
                     flowsheet against the release before, and Newton's method,
                     exact derivatives, runs and a reconciliation against
                     DWSIM),
+                    gen_m16_bench.py (PC-SAFT and CPA against the release
+                    before, FeOS and DWSIM),
                     gen_m14_dwsim.py and watch_dwsim.ps1 (the reference
                     flowsheet saved as DWSIM builds it, and DWSIM's
                     application timed by its windows' titles),

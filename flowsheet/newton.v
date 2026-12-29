@@ -45,7 +45,7 @@ fn (mut s Solver) from_start(specs bool) ! {
 	if !s.warmed {
 		_, worst := s.equations(s.tear_scales(), specs)!
 		if worst <= s.params.tol && !s.raised()! {
-			s.solved_by = 'newton'
+			s.closed('newton')!
 			return
 		}
 		passes--
@@ -114,7 +114,7 @@ fn (mut s Solver) by_newton(passes int, specs bool) ! {
 	mut used, mut stalled, mut least := 1, 0, norm(f)
 	for _ in 0 .. newton_steps {
 		if worst <= s.params.tol && !s.raised()! {
-			s.solved_by = 'newton'
+			s.closed('newton')!
 			return
 		}
 		// A recycle that holds its own pressure closes at any, so there's no
@@ -142,6 +142,7 @@ fn (mut s Solver) by_newton(passes int, specs bool) ! {
 		}
 		s.iterations++
 		x, back := s.x_last.clone(), b.tears.map(s.streams[it])
+		easy := s.easy
 		v := if specs { b.specs.map(s.values[it]) } else { []f64{} }
 		largest_now := norm(f)
 		mut step, mut taken, mut why := 1.0, false, ''
@@ -150,6 +151,7 @@ fn (mut s Solver) by_newton(passes int, specs bool) ! {
 				return s.newton_stopped('the tears are still moving')
 			}
 			used++
+			s.easy = easy
 			mut to := []f64{len: nt, init: x[index] - step * move[index] * scale[index]}
 			for t, name in b.tears {
 				// Each begins from the state it last came back in, which is all there

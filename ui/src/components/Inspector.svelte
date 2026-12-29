@@ -66,6 +66,9 @@
   );
   const parts = $derived(stream ? composition(tables, stream) : []);
   const own = $derived(unit ? design(tables, unit.name) : []);
+  const counted =
+    'The equilibrium stages leave out a total condenser. A column counts its condenser and reboiler ' +
+    'among its stages, from the top. Each relative volatility is over the heavy key’s.';
   const plots = $derived(node && (unit || stream) ? plotsFor(node.id, node.detail) : []);
   const cell = (v: number | string | null, fraction: boolean) =>
     typeof v === 'string' ? v : fraction ? formatFraction(v) : formatNumber(v, app.settings.figures);
@@ -157,6 +160,9 @@
                 {#each own as r (r.label)}{@render row(r)}{/each}
               </tbody>
             </table>
+            {#if unit?.type === 'shortcut_column'}
+              <p class="note secondary">{counted}</p>
+            {/if}
           {/if}
           {#each plots as r (r.kind + r.name)}
             <button class="entry link" onclick={() => doc && app.showPlot(doc.uri, r)}>Plot: {plotTitle(r)}</button>

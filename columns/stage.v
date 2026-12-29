@@ -1,6 +1,7 @@
 module columns
 
 import math
+import quantity
 import thermo
 
 // Condenser is a column's top (D11): a total condenser, its liquid the
@@ -180,6 +181,7 @@ fn bad(reason string) IError {
 // new_column checks a Config and lays out its variables, on the fluid.
 pub fn new_column(fluid thermo.Fluid, config Config) !Column {
 	col := layout(config, fluid.model.components().map(it.name))!
+	col.within_feeds()!
 	return Column{
 		...col
 		fluid: fluid
@@ -272,7 +274,7 @@ fn layout(config Config, members []string) !Column {
 	mut warnings := []string{}
 	for f in config.feeds {
 		if f.p > 0.0 && f.p < p[f.stage - 1] {
-			warnings << "feed ${f.name} at ${f.p} Pa is below its stage's ${p[f.stage - 1]} Pa, so it couldn't flow in; it is taken at its enthalpy all the same"
+			warnings << "feed ${f.name} at ${quantity.said(f.p, .pressure)} is below its stage's ${quantity.said(p[f.stage - 1], .pressure)}, so it couldn't flow in; it is taken at its enthalpy all the same"
 		}
 	}
 	// Draws and heaters.
@@ -292,7 +294,7 @@ fn layout(config Config, members []string) !Column {
 		}
 		if (d.rate > 0.0 && d.fraction > 0.0) || !(d.rate >= 0.0) || !(d.fraction >= 0.0)
 			|| !(d.fraction < 1.0) || !math.is_finite(d.rate) {
-			return bad('draw ${d.name} takes a rate, a fraction below 1, or neither (its ratio then fixed by a spec), not ${d.rate} mol/s and ${d.fraction}')
+			return bad('draw ${d.name} takes a rate, a fraction below 1, or neither (its ratio then fixed by a spec), not ${quantity.said(d.rate, .molar_flow)} and ${d.fraction}')
 		}
 		if d.phase == .liquid && j == n - 1 {
 			return bad("draw ${d.name} takes the bottom stage's liquid, which is the bottoms")

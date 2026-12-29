@@ -27,32 +27,6 @@ Items marked "the owner's" wait for his decision.
 
 ## Bugs and solver gaps
 
-- **`reflux kinetics check` and `explain` refuse a flowsheet of format 4 or later**
-  (the lessons, 2026-12-27; the user guide, 2026-12-28): "reactions need format 2
-  or 3, not 9", so neither runs on `examples/hydrogen.toml`, `flame.toml` or
-  anything the application writes. The application's Reactions says the same under
-  "As reflux reads it", where the typeset rate should be; its balance, ΔH°, ΔG° and
-  K don't go that way and are shown. `load_kinetics_text` (`flowsheet/reactions.v`)
-  has the two formats typed in, where `load` reads reactions from any. A test on the
-  newest format would have caught it.
-- **A Gibbs reactor whose feed can't change is refused** (the user guide, 2026-12-28):
-  methane and water with `inert = ["methane"]`, among CO, CO₂ and H₂, stops at "the
-  constraints are singular where the species are: lu_factor…". The feed is the only
-  mixture its elements allow, so it's the answer. With some hydrogen in the feed it
-  solves, and gives the feed back. `active_rows` (`equilibrium/equilibrium.v`) drops a
-  species that one element's row shows to be zero, and here the hydrogen's zero takes
-  two rows together. The same with CO₂ in the feed.
-- **An exchanger asked for the impossible can fail on a flash** (the user guide,
-  2026-12-28): with the hot side in at 120 °C, a cold outlet at 130 °C is refused as a
-  cross, the hot side at 164 K, but one at 200 °C as "the PH flash to H = …: no
-  temperature from 10.0 K to 10000.0 K reaches it". An outlet asked to pass the other
-  side's inlet could be refused as that, before anything's solved
-  (`flowsheet/exchanger.v`).
-- **A column asked for more product than its feeds** (the user guide, 2026-12-28): with
-  `distillate.F` at 101 kmol/h of a feed of 100, 22 stages, it tries Newton on shorter
-  and shorter columns, 17 s on a busy laptop, and refuses with some 2,500 characters
-  that never say why. A product's flow above the feeds' total could be refused
-  before the start (`columns/start.v`).
 - **To watch: the window's page crashed three times** (the worked examples,
   2026-12-24 and 25): in headless Edge on the debug build, twice within 2.5 s
   of Lay out on the loop above, and once typing into a decanter's form, just
@@ -63,6 +37,12 @@ Items marked "the owner's" wait for his decision.
   and the new alike: three counts of which method solved a case, and one refusal's
   words. Every outcome is the same, 872 of 1,200 solved and 48 unexplained. Find
   which change since M7 did it, then write it again (two hours, one thread).
+- **A Gibbs reactor can refuse a feed with a trace in it** (M16 step 1, 2026-12-29):
+  methane with a millionth as much CO, at 900 K and 1 bar, finds its answer, and the
+  check refuses it: the oxygen is out by 4 parts in 10⁹, where 10⁻¹² is asked. Of 1,890
+  feeds of six species, 2 do so, and 25 of 3,810 of seven. The second way that step 1 added,
+  with the rows written by the species there's most of, is only taken where the first
+  doesn't converge. It could be taken here too (`solve`, `equilibrium/equilibrium.v`).
 - **UV flashes on associating mixtures are slow** (M12's step 15): they step
   back through TV flashes that take long to fail. It's why `eos/flash_test.v`
   is the longest test, 47 minutes with its folder's others on the laptop. No
@@ -90,13 +70,6 @@ Items marked "the owner's" wait for his decision.
   file 120 and 80 ms after a change, so one undone sooner is never read, and its field would keep
   what was typed. Nobody undoes so fast by hand. A unit's form reads its own change at once
   (`UnitEdit.run`), which would do here too.
-- **A vessel started far from its state is refused more than it need be** (M13 step 11, from CI): of
-  200 started hundreds of kelvins off, 33 are refused by every compiler and four more by some.
-  Where one phase is too far, `halves()` in `flash/holding.v` starts from a vapour and a liquid
-  of one composition. If the model has one root there, they're the same phase twice, the matrix
-  is singular, and rounding decides what follows. To try: share each component by Wilson's K,
-  scaled so that about half goes to each. A refusal, never a wrong answer, and a run's steps
-  are far smaller.
 - **A rate with the square root of a pressure that's 0** (M13 step 3), hydrogen's in a feed
   with none, has an infinite slope there, and the CSTR and the PFR can't start on it.
   LHHW rates usually carry a term in √P. A PFR could take its first step from a trace.
@@ -221,29 +194,12 @@ Items marked "the owner's" wait for his decision.
   testdata flowsheets (M14 step 13); the feed's place could decide first, a
   path from a feed always running left to right. Add this loop to
   `drawings.txt`.
-- **A splitter's third outlet can't be changed in its form** (found fixing
-  the worked examples' bugs, 2026-12-25): with three outlets or more, one
-  fraction changed leaves a sum that isn't 1, so the edit's refused (D5);
-  another has to be cleared first. With two, the other takes what's left.
-  The last one left blank could take the rest.
 - **A feed's form left by a click elsewhere drops what's typed** (found
   making its × keep it, 2026-12-25): another block or the empty diagram
   clicked, or the text shown, closes it (`diagram.svelte.ts`) with nothing
   said, where a unit's form has written each field as it was left. It could
   apply what's valid, as its × does, but what isn't has nowhere left to be
   said.
-- **A feed's fractions as percentages can't be edited in its form** (found
-  with it): `methane = "50 %"` shows as 50 with no unit, which the form then
-  refuses as not from 0 to 1, whatever was changed (`feedEntry` drops the
-  unit); a vapour fraction as a percentage is refused as not a number. The
-  text takes both.
-- **A shortcut column's design is easy to misread** (the worked examples,
-  2026-12-24): its `Stages` leaves out a total condenser, which the column's
-  form counts, while its `Feed stage` counts it, and nothing on the screen
-  says so; the feed's stage shows as "13.000"; the relative volatilities
-  behind it (`shortcut.alpha` in the report) aren't in the window; its form
-  has two fields called "Of it, to the distillate"; and its refusal speaks of
-  R/R_min where the form says "Reflux over the least".
 - **A new flowsheet of water alone starts on Peng–Robinson** (the worked
   examples, 2026-12-24): the application could suggest IAPWS-95 there.
 - **A boiling diagram's line shows its corners** (the worked examples,
@@ -252,25 +208,6 @@ Items marked "the owner's" wait for his decision.
   the bubble line bends near pure water. A gas's phase envelope shows them
   too, where its dew line turns back (2026-12-26). The numbers are right.
   Trace that part finer, or draw a curve through the points.
-- **A refusal's numbers are in SI, whatever units are chosen** (the worked
-  examples, 2026-12-26): with bar chosen, a drum at 110 bar on a feed at 100
-  says "an outlet at 1.1e+07 Pa is above the lowest inlet, 1e+07 Pa". The
-  units write their numbers into the message (`flowsheet/mixer.v` and the
-  others), so neither the window nor the command line can change them: the
-  error could carry them with their dimensions instead. They're written with every
-  digit too (the user guide, 2026-12-28): a splitter's "333.33333333333337 mol/s, more
-  than the 277.7777777777778 mol/s coming in", and "1e+06 Pa to 500000.0 Pa" from one
-  compressor.
-- **Models runs off its pane in a narrow window** (the user guide, 2026-12-28): at 1240 px
-  wide, with the tree and the results shown, its form has 328 px. The choices of equation
-  and α function keep their 240 and are cut off at the right, 60 px past the edge, with
-  their arrows, and the pairs' last column is cut too. The `select`'s `min-width`
-  (`ModelsDoc.svelte`) could give way, or the list of models narrow. At that width
-  "4 components", beside the search in Components, wraps onto two lines.
-- **A whole phase envelope sounds cut short** (the worked examples,
-  2026-12-26): its plot says "ended: P back below the start's"
-  (`ui/src/lib/runs.ts`, from `envelope/envelope.v`), which is how a complete
-  one ends. The report has `complete`: give the reason only when it's false.
 - **Lessons for the seven examples that have none** (`docs/lessons-plan.md`, D12),
   in this order, each for the owner to accept: `natural-gas`, `depropanizer` (with a
   specification), `co2-wash` (with a study), `water-butanol`, `methanol-plant` (with an
@@ -294,10 +231,6 @@ Items marked "the owner's" wait for his decision.
   fresh Windows with it on and no network, neither the command line nor Python itself
   would run, and both did once it was off. Whoever has it on may not be able to run reflux at all, which signing
   the releases would settle (the owner's, as above).
-- **The installers carry the data's licences and no others** (M15 step 11): not
-  reflux's own, nor those of what the window is built from (V and its
-  collector, Tauri, Svelte, Monaco, elkjs and the rest). The command line's
-  downloads and the wheels have theirs (`tools/downloads/NOTICES.txt`).
 
 ## Data
 

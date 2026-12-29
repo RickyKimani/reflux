@@ -2,6 +2,7 @@ module flowsheet
 
 import flash
 import math
+import quantity
 import thermo
 
 // DrumMode says what a flash drum's value is.
@@ -51,7 +52,7 @@ pub fn new_flash_drum(name string, params DrumParams) !FlashDrum {
 		return bad_spec(name, 'a flash drum with ${params.mode} ${params.value}')
 	}
 	if !math.is_finite(params.outlet_p) || params.outlet_p < 0.0 {
-		return bad_spec(name, 'the outlet pressure is ${params.outlet_p} Pa')
+		return bad_spec(name, 'the outlet pressure is ${quantity.said(params.outlet_p, .pressure)}')
 	}
 	return FlashDrum{
 		name:     name

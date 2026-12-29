@@ -174,11 +174,19 @@ fn unit_tables(r flowsheet.Report, set UnitSet) []string {
 			}], [u.name], [[e.ua, e.min_approach]], set)
 		}
 		if c := u.shortcut {
-			out << table_json('design ${u.name}', 'unit', [col('stages', ''), col('least stages', ''),
-				col('feed stage', ''), col('reflux ratio', ''), col('least reflux ratio', ''),
-				col('top temperature', 'K'), col('bottom temperature', 'K')], [
-				u.name,
-			], [[c.n, c.n_min, f64(c.feed_stage), c.r, c.r_min, c.t_top, c.t_bottom]], set)
+			// As a column's form asks for them: the condenser is stage 1, and the
+			// reboiler the last. A total condenser is no equilibrium stage, so N
+			// hasn't it; the feed's stage, N_R + 1 without one, says whether there is.
+			total := c.feed_stage - 1 - math.round(c.n_rect)
+			mut cols := [col('equilibrium stages', ''), col('least stages', ''),
+				col('stages in a column', ''), col('feed stage', ''), col('reflux ratio', ''),
+				col('least reflux ratio', ''), col('top temperature', 'K'),
+				col('bottom temperature', 'K')]
+			cols << compounds.map(col('relative volatility of ${it}', ''))
+			mut row := [c.n, c.n_min, math.round(c.n) + total, f64(c.feed_stage), c.r, c.r_min,
+				c.t_top, c.t_bottom]
+			row << c.alpha
+			out << table_json('design ${u.name}', 'unit', cols, [u.name], [row], set)
 		}
 	}
 	return out

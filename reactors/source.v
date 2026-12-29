@@ -3,6 +3,7 @@ module reactors
 import expr
 import kinetics
 import math
+import quantity
 import thermo
 
 // Source is a reactor's rates as a source of each species, mol/(m³·s):
@@ -61,7 +62,7 @@ fn new_source(unit string, k kinetics.Kinetics, reactions []int, loading f64, mo
 		}
 		s := if per(k.laws[j]) == .mass { loading } else { 1.0 }
 		if !(s > 0) || math.is_inf(s, 1) {
-			return spec_error(unit, "${k.reactions[i].name}'s rate is per mass of catalyst, and the catalyst loading is ${loading} kg/m³")
+			return spec_error(unit, "${k.reactions[i].name}'s rate is per mass of catalyst, and the catalyst loading is ${quantity.figures(loading, 6)} kg/m³")
 		}
 		mut row := []f64{len: n}
 		r := k.reactions[i]

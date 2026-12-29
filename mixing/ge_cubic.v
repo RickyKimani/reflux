@@ -9,6 +9,7 @@ module mixing
 import activity
 import math
 import numeric
+import quantity
 import thermo
 
 // Rule is a mixing rule.
@@ -310,7 +311,7 @@ fn (m &GeCubic) excess(t f64, n []f64, order int) !Excess {
 // mix is B and Q at (T, n) to the order asked for, or why there's none.
 fn (m &GeCubic) mix(t f64, n []f64, order int) !Mix {
 	if !(t > 0.0) || !math.is_finite(t) {
-		return refuse(m.rule.name(), 'a temperature of ${t} K')
+		return refuse(m.rule.name(), 'a temperature of ${quantity.said(t, .temperature)}')
 	}
 	p := m.pure(t)
 	e := m.excess(t, n, order)!
@@ -320,7 +321,7 @@ fn (m &GeCubic) mix(t f64, n []f64, order int) !Mix {
 		m.huron_vidal(n, p, e, order)!
 	}
 	if !(mx.b > 0.0) || !math.is_finite(mx.b) || !math.is_finite(mx.q) {
-		return refuse(m.rule.name(), 'B = ${mx.b} m³ and Q = ${mx.q} at ${t} K, n = ${n}: no phase')
+		return refuse(m.rule.name(), 'B = ${mx.b} m³ and Q = ${mx.q} at ${quantity.said(t, .temperature)}, n = ${n}: no phase')
 	}
 	return mx
 }
@@ -428,7 +429,7 @@ fn (m &GeCubic) wong_sandler(t f64, n []f64, p Pure, e Excess, order int) !Mix {
 	for pr in m.pairs {
 		j := pr.k.at(t)
 		if !math.is_finite(j.v) || !math.is_finite(j.d) || !math.is_finite(j.dd) {
-			return refuse(m.rule.name(), 'kᵢⱼ of ${m.comps[pr.i].name} and ${m.comps[pr.j].name}, ${pr.k.text()}, is ${j.v} at ${t} K')
+			return refuse(m.rule.name(), 'kᵢⱼ of ${m.comps[pr.i].name} and ${m.comps[pr.j].name}, ${pr.k.text()}, is ${j.v} at ${quantity.said(t, .temperature)}')
 		}
 		k[pr.i * nc + pr.j] = j
 		k[pr.j * nc + pr.i] = j

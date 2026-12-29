@@ -166,7 +166,7 @@ def test_a_flash_that_fails_says_why(fl, db):
         assert not ph.present[1:].any()
     assert not r.liquid2.present.any()
     assert r.reason(1) == "T = nan K: a temperature must be finite and above 0"
-    assert r.reason(2).startswith("h is nan at T = 1e+10 K")
+    assert r.reason(2).startswith("h is nan at T = 1e10 K")
     # Water, n-decane and methane with a large water–hydrocarbon kᵢⱼ are a
     # vapour and two liquids at 350 K and 5 bar, which the layout of one
     # liquid and one vapour couldn't hold until ABI 2 (M6's D14): each is in
@@ -185,6 +185,6 @@ def test_a_flash_that_fails_says_why(fl, db):
     st = fl.stability([300.0, -1.0], 1e5, [0.5, 0.5])
     assert st.status.tolist() == [Status.OK, Status.BAD_INPUT]
     assert not st.stable[1] and np.isnan(st.tm[1])
-    assert st.reason(1) == "T = -1.0 K: a temperature must be finite and above 0"
+    assert st.reason(1) == "T = -1 K: a temperature must be finite and above 0"
     with pytest.raises(ValueError, match="z's last axis"):
         fl.flash_pt(300.0, 1e5, [1.0])

@@ -474,9 +474,9 @@ export const forms: Record<string, FormSection[]> = {
       label: 'The split',
       fields: [
         { kind: 'component', key: 'light_key', label: 'Light key' },
-        q('recoveries[0]', 'Of it, to the distillate', 'fraction', { hint: '0 to 1' }),
+        q('recoveries[0]', 'Light key distilled', 'fraction', { hint: '0 to 1' }),
         { kind: 'component', key: 'heavy_key', label: 'Heavy key' },
-        q('recoveries[1]', 'Of it, to the distillate', 'fraction', { hint: '0 to 1' }),
+        q('recoveries[1]', 'Heavy key distilled', 'fraction', { hint: '0 to 1' }),
       ],
     },
     {
@@ -582,6 +582,12 @@ export function typedQuantity(typed: string, unit: string, m?: Measure): Value {
   if (percent && number.test(percent)) return Number((Number(percent) / 100).toPrecision(15));
   if (!number.test(t)) return t;
   return unit ? `${t} ${unit}` : Number(t);
+}
+
+/** A fraction as it's written, a number or a percentage; NaN for anything else. */
+export function fractionOf(s: string): number {
+  const v = typedQuantity(s, '', 'fraction');
+  return typeof v === 'number' ? v : NaN;
 }
 
 // --- What the file has, and what a field writes ---
@@ -1031,11 +1037,20 @@ export function equationOf(
 
 /**
  * A splitter's fractions with one changed: every outlet's place filled, and
- * of two outlets the other's what's left, since the two add up to 1.
+ * another's what's left, since they add up to 1. That's the one still empty, or
+ * else the last of the others. With two empty, or more than 1 in all, nothing else changes.
  */
 export function splitRest(outlets: number, now: readonly Value[], i: number, v: Value): Value[] {
   const next: Value[] = Array.from({ length: outlets }, (_, k) => (k === i ? (v ?? '') : (now[k] ?? '')));
-  if (outlets === 2 && typeof v === 'number' && v >= 0 && v <= 1) next[1 - i] = Number((1 - v).toPrecision(12));
+  if (typeof v !== 'number' || !(v >= 0)) return next;
+  const others = next.flatMap((_, k) => (k === i ? [] : [k]));
+  const empty = others.filter((k) => next[k] === '');
+  const to = empty[0] ?? others.at(-1);
+  if (to === undefined) return next;
+  const given = next.reduce<number>((sum, x, k) => (k === to ? sum : sum + fractionOf(text(x))), 0);
+  // NaN with another still empty. Their sum can be a rounding over 1; and 0 has no sign in the file.
+  const left = Math.round((1 - given) * 1e12) / 1e12 + 0;
+  if (left >= 0) next[to] = left;
   return next;
 }
 

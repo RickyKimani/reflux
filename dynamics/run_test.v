@@ -489,7 +489,7 @@ out = "c"
 outlet_P = "2 bar"
 opening = 0.5
 [controller.pressure]'), 'quiet', "late: its opening can't set a flow here"},
-		Refusal{'a start at another T than its own', changed(tank_toml, 'start = { T = "300 K"', 'start = { T = "310 K"'), 'run', "tank: it's held at 300.0 K, so it can't start at 310.0 K"},
+		Refusal{'a start at another T than its own', changed(tank_toml, 'start = { T = "300 K"', 'start = { T = "310 K"'), 'run', "tank: it's held at 300 K, so it can't start at 310 K"},
 		Refusal{'its own start and a valve of no size', changed(tank_toml, 'Kv = "10 m3/h"\n', ''), 'run', "outlet: a run from each vessel's own start has no steady flow to size it by: give it its Kv"},
 		Refusal{'its own start and a valve by its drop', changed(tank_toml, 'outlet_P = "2 bar"', 'delta_P = "0.1 bar"'), 'run', 'outlet: what it lets into has no pressure of its own in a run: give it its outlet_P'},
 		Refusal{'from its own start with none', changed(s, 'lasts = "10 min"', 'lasts = "10 min"\nfrom = "start"'), 'quiet', "drum: a run from each vessel's own start needs its start"},

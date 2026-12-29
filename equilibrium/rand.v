@@ -40,6 +40,10 @@ struct Problem {
 	b    []f64
 	g    []f64
 	ln_p f64 // ln(P/p°)
+	// majors, if any, is the feed over the species, and says to write the rows by the
+	// species there's most of at each step (in_majors), for a feed the rows as they
+	// are lose to rounding.
+	majors []f64
 }
 
 // Point is where a minimisation is: each species' ln n, ln n itself, the
@@ -64,6 +68,9 @@ fn (pr Problem) minimise(ln_phi []f64, mut pt Point) ! {
 	mut a := []f64{len: w * w}
 	mut rhs := []f64{len: w}
 	mut dln := []f64{len: s}
+	mut c, mut b := pr.c.clone(), pr.b.clone()
+	mut back := [][]f64{}
+	mut scale := []f64{len: w, init: 1.0}
 	for pt.steps < max_steps {
 		pt.steps++
 		total := math.exp(pt.ln_total)
@@ -77,39 +84,69 @@ fn (pr Problem) minimise(ln_phi []f64, mut pt Point) ! {
 		for j in 0 .. s {
 			nmu += n[j] * mu[j]
 		}
+		if pr.majors.len > 0 {
+			c, back = in_majors(pr.c, n)
+			b = c.map(dot(it, pr.majors))
+		}
 		for k in 0 .. m {
 			mut bk := 0.0
 			mut cmu := 0.0
 			for j in 0 .. s {
-				bk += pr.c[k][j] * n[j]
-				cmu += pr.c[k][j] * n[j] * mu[j]
+				bk += c[k][j] * n[j]
+				cmu += c[k][j] * n[j] * mu[j]
 			}
 			for i in 0 .. m {
 				mut x := 0.0
 				for j in 0 .. s {
-					x += pr.c[k][j] * pr.c[i][j] * n[j]
+					x += c[k][j] * c[i][j] * n[j]
 				}
 				a[k * w + i] = x
 			}
 			a[k * w + m] = bk
 			a[m * w + k] = bk
-			rhs[k] = pr.b[k] - bk + cmu
+			rhs[k] = b[k] - bk + cmu
 		}
 		a[m * w + m] = sum - total
 		rhs[m] = total - sum + nmu
+		if pr.majors.len > 0 {
+			// Each row over its own size: a trace's is as good as any other's.
+			for k in 0 .. m {
+				scale[k] = 1.0 / math.sqrt(a[k * w + k])
+			}
+			for k in 0 .. w {
+				for i in 0 .. w {
+					a[k * w + i] *= scale[k] * scale[i]
+				}
+				rhs[k] *= scale[k]
+			}
+		}
 		lu := numeric.lu_factor(a, w) or {
 			return fail(.not_converged, 'the constraints are singular where the species are: ${err.msg()}')
 		}
-		x := lu.solve(rhs) or { return fail(.not_converged, err.msg()) }
+		mut x := lu.solve(rhs) or { return fail(.not_converged, err.msg()) }
+		if pr.majors.len > 0 {
+			for k in 0 .. m {
+				x[k] *= scale[k]
+			}
+		}
 		dln_total := x[m]
 		for j in 0 .. s {
 			mut cpi := 0.0
 			for i in 0 .. m {
-				cpi += pr.c[i][j] * x[i]
+				cpi += c[i][j] * x[i]
 			}
 			dln[j] = -mu[j] + cpi + dln_total
 		}
-		pt.pi = x[..m].clone()
+		pt.pi = []f64{len: m}
+		for k in 0 .. m {
+			if back.len == 0 {
+				pt.pi[k] = x[k]
+				continue
+			}
+			for i in 0 .. m {
+				pt.pi[k] += back[i][k] * x[i]
+			}
+		}
 		// CEA's control factor: no major species' ln n moves by more than 2,
 		// nor ln n by more than 0.4, and no trace species (below 1e-8 of the
 		// total) rises past 1e-4 of it in one step.
@@ -149,4 +186,70 @@ fn numeric_lu(a []f64, n int) numeric.LU {
 		}
 		numeric.lu_factor(id, n) or { panic(err) }
 	}
+}
+
+fn dot(a []f64, b []f64) f64 {
+	mut out := 0.0
+	for k, x in a {
+		out += x * b[k]
+	}
+	return out
+}
+
+// in_majors is rows c rewritten so that each has one of the species there's most of,
+// n, which no other row has: the largest amounts whose columns are independent. The
+// second value is what of the old rows makes each new one. The elements of a feed
+// that hardly changes, water alone, are nearly one row twice, and what little sets
+// them apart, its hydrogen and oxygen, is lost to rounding. Here it has a row of its
+// own.
+fn in_majors(c [][]f64, n []f64) ([][]f64, [][]f64) {
+	m := c.len
+	mut rows := [][]f64{len: m, init: c[index].clone()}
+	mut made := [][]f64{len: m, init: []f64{len: m}}
+	for k in 0 .. m {
+		made[k][k] = 1.0
+	}
+	mut looked := []bool{len: n.len}
+	mut done := 0
+	for _ in 0 .. n.len {
+		mut j := -1
+		for i, x in n {
+			if !looked[i] && (j < 0 || x > n[j]) {
+				j = i
+			}
+		}
+		looked[j] = true
+		mut best := -1
+		for k in done .. m {
+			if best < 0 && math.abs(rows[k][j]) > 1e-9 {
+				best = k
+			}
+		}
+		if best < 0 {
+			continue
+		}
+		rows[done], rows[best] = rows[best], rows[done]
+		made[done], made[best] = made[best], made[done]
+		by := rows[done][j]
+		rows[done] = rows[done].map(it / by)
+		made[done] = made[done].map(it / by)
+		for k in 0 .. m {
+			f := rows[k][j]
+			if k == done || f == 0.0 {
+				continue
+			}
+			for i in 0 .. n.len {
+				rows[k][i] -= f * rows[done][i]
+			}
+			for i in 0 .. m {
+				made[k][i] -= f * made[done][i]
+			}
+			rows[k][j] = 0.0
+		}
+		done++
+		if done == m {
+			break
+		}
+	}
+	return rows, made
 }

@@ -144,7 +144,7 @@ fn test_a_bad_point_leaves_the_others_alone() {
 	]
 	reasons := [
 		'T = nan K: a temperature must be finite and above 0',
-		'P = 0.0 Pa: a pressure must be finite and above 0',
+		'P = 0 Pa: a pressure must be finite and above 0',
 		'T = -inf K: a temperature must be finite and above 0',
 		'P = +inf Pa: a pressure must be finite and above 0',
 		'z[0] = -0.1: amounts must be finite and not negative',
@@ -187,13 +187,13 @@ fn test_beyond_the_model_is_no_answer() {
 	]})
 	assert got.code == ok
 	assert got.status == [point_ok, point_not_finite, point_no_volume_root, point_not_finite]
-	assert got.reason == 'h is nan at T = 1e+10 K, P = 100000.0 Pa: the model gives no finite answer there'
+	assert got.reason == 'h is nan at T = 1e10 K, P = 100000 Pa: the model gives no finite answer there'
 	for k in 1 .. 4 {
 		assert math.is_nan(got.out[k]) && got.phase[k] == no_phase
 	}
 	alone := call_props(fl, 2, PropsCall{2, 1, [300.0], [1e-300], [0.5, 0.5]})
 	assert alone.status == [point_no_volume_root]
-	assert alone.reason.starts_with('no volume root at T = 300.0 K')
+	assert alone.reason.starts_with('no volume root at T = 300 K')
 }
 
 fn test_a_call_that_cant_be_made() {
@@ -270,7 +270,7 @@ fn test_vapour_pressure_is_each_compounds_own() {
 		}
 	}
 	_, _, _, why := psat_of(fl, 1, t)
-	assert why == 'Methane: T = 300.0 K is at or above its Tc, 190.56 K, so it has no vapour pressure'
+	assert why == 'Methane: T = 300 K is at or above its Tc, 190.56 K, so it has no vapour pressure'
 	_, _, _, why2 := psat_of(fl, 1, [math.nan()])
 	assert why2 == 'T = nan K: a temperature must be finite and above 0'
 	// At Tc itself there's none. thermo's successive substitution doesn't

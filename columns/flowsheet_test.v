@@ -229,6 +229,81 @@ condenser = "total"
 	assert refused(short.replace('reflux_factor = 1.3', 'reflux_factor = 1.3\nreflux_ratio = 2')).contains('reflux_factor')
 }
 
+// What the feeds can't make, whatever the stages do, is refused before anything is
+// solved: a distillate of 101 from a feed of 100 took 17 s to fail, and never said why.
+fn test_asked_for_more_than_its_feeds() {
+	ask := fn (specs string, more string) string {
+		text := depropanizer.replace('specs = ["reflux_ratio = 2.5", "bottoms.F = 60 mol/s"]',
+			'specs = [${specs}]\n${more}')
+		l := load(text) or { return 'not loaded: ${err.msg()}' }
+		l.solve() or { return err.msg() }
+		return 'solved'
+	}
+	r := '"reflux_ratio = 2.5", '
+	for specs, says in {
+		'${r}"distillate.F = 101 mol/s"':                           'column: distillate is asked for at 101 mol/s, and its feeds bring 100 mol/s'
+		'${r}"120 mol/s = bottoms.F"':                              'column: bottoms is asked for at 120 mol/s, and its feeds bring 100 mol/s'
+		'${r}"distillate.F = 100 mol/s"':                           'column: distillate is asked for at 100 mol/s, all that its feeds bring, which leaves nothing for bottoms'
+		'"distillate.F = 60 mol/s", "bottoms.F = 60 mol/s"':        'column: distillate and bottoms are asked for at 120 mol/s in all, and its feeds bring 100 mol/s'
+		'${r}"distillate.n[propane] = 31 mol/s"':                   'column: Propane is asked for at 31 mol/s, and its feeds bring 30 mol/s of it'
+		'${r}"distillate.x[propane] = 1.2"':                        'column: distillate is asked for with a mole fraction of 1.2 of Propane'
+		'"distillate.F = 40 mol/s", "distillate.x[propane] = 0.8"': 'column: distillate is asked for at 40 mol/s with a mole fraction of 0.8 of Propane, which takes 32 mol/s of it, and its feeds bring 30 mol/s'
+	} {
+		got := ask(specs, '')
+		assert got == 'flowsheet: ${says}', '${specs}: ${got}'
+	}
+	// A draw's own rate counts, by itself and beside a product's.
+	draw := 'side = "side"\ndraws = [{ port = "side", stage = 5, phase = "liquid", rate = "RATE mol/s" }]\n'
+	assert ask('${r}"distillate.F = 40 mol/s"', draw.replace('RATE', '100')).contains('distillate and side are asked for at 140 mol/s in all')
+	assert ask('${r}"distillate.F = 40 mol/s"', draw.replace('RATE', '5')) == 'solved'
+	// As much as there is of one, or nearly, isn't refused before it's tried.
+	assert !ask('${r}"distillate.n[propane] = 29.7 mol/s"', '').contains('is asked for')
+}
+
+// A column in a recycle that's asked for more than its fresh feed: on the first pass
+// the recycle has nothing in it, which is said, and an estimate of it gets past.
+fn test_asked_for_more_than_its_fresh_feed() {
+	text := '${head}
+[unit.mixer]
+type = "mixer"
+in = ["feed", "back"]
+out = "to column"
+[unit.column]
+type = "column"
+stages = 20
+feeds = { feed = 10 }
+feed = "to column"
+distillate = "top"
+bottoms = "bottom"
+condenser = "total"
+reboiler = "partial"
+pressure = "15 bar"
+specs = ["reflux_ratio = 2.5", "bottoms.F = 120 mol/s"]
+[unit.splitter]
+type = "splitter"
+in = "bottom"
+out = ["product", "back"]
+fractions = [0.5, 0.5]
+'
+	load(text)!.solve() or {
+		assert err.msg().contains('column: bottoms is asked for at 120 mol/s, and its feeds bring 100 mol/s ('), err.msg()
+		assert err.msg().contains('with no flow, on the way round a recycle: if there is an answer, an [estimate] of it may reach it)'), err.msg()
+		tear := err.msg().all_after('mol/s (').all_before(' begins')
+		assert tear in ['back', 'bottom', 'to column'], tear
+		sol := load(text + '
+[estimate."${tear}"]
+T = "390 K"
+P = "15 bar"
+flow = "${if tear == 'back' { 60 } else { 120 }} mol/s"
+mole_fractions = { ethane = 0.001, propane = 0.05, n-butane = 0.75, n-pentane = 0.199 }
+')!.solve()!
+		assert math.abs(sol.streams['bottom'].total() - 120.0) <= 1e-6
+		assert math.abs(sol.streams['top'].total() - 40.0) <= 1e-6
+		return
+	}
+	assert false
+}
+
 // A column in a recycle: part of its bottoms goes back to mix with the
 // feed. The tears converge, the whole balances, and the column starts each
 // pass from its answer in the pass before (flowsheet.Resumes).

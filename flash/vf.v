@@ -2,6 +2,7 @@ module flash
 
 import math
 import numeric
+import quantity
 import thermo
 
 // VfParams are the vapour-fraction flashes' options.
@@ -54,7 +55,7 @@ pub:
 // wrong way round (.phases_swapped); or no convergence.
 pub fn tvf(m thermo.PhaseModel, t f64, beta f64, z []f64, params VfParams) !FlashResult {
 	if !(t > 0.0) || !math.is_finite(t) {
-		return fail(.bad_input, 'T = ${t} K is not a temperature')
+		return fail(.bad_input, 'T = ${quantity.said(t, .temperature)} is not a temperature')
 	}
 	return saturate(m, .t, t, beta, z, params)
 }
@@ -65,7 +66,7 @@ pub fn tvf(m thermo.PhaseModel, t f64, beta f64, z []f64, params VfParams) !Flas
 // its cricondenbar, Wilson's estimate usually leads to the higher.
 pub fn pvf(m thermo.PhaseModel, p f64, beta f64, z []f64, params VfParams) !FlashResult {
 	if !(p > 0.0) || !math.is_finite(p) {
-		return fail(.bad_input, 'P = ${p} Pa is not a pressure')
+		return fail(.bad_input, 'P = ${quantity.said(p, .pressure)} is not a pressure')
 	}
 	return saturate(m, .p, p, beta, z, params)
 }
@@ -142,7 +143,7 @@ fn (s Saturation) tp(tau f64) !(f64, f64) {
 	x := math.exp(tau)
 	t, p := if s.given == .t { s.value, x } else { x, s.value }
 	if !(t >= 1.0 && t <= 1e5) || !(p >= 1e-6 && p <= 1e12) {
-		return error('T = ${t} K, P = ${p} Pa is out of range')
+		return error('T = ${quantity.said(t, .temperature)}, P = ${quantity.said(p, .pressure)} is out of range')
 	}
 	return t, p
 }
@@ -278,7 +279,7 @@ fn (s Saturation) start() ![]f64 {
 			s:     s
 			comps: comps
 			t:     t
-		}, lo, hi) or { return fail(.bad_input, 'Wilson finds no pressure at ${t} K: ${err}') }
+		}, lo, hi) or { return fail(.bad_input, 'Wilson finds no pressure at ${quantity.said(t, .temperature)}: ${err}') }
 		p = math.exp(lnp)
 	} else {
 		// Every ln Kᵢ is linear in 1/T and rises with T: bisect in 1/T.
@@ -287,7 +288,7 @@ fn (s Saturation) start() ![]f64 {
 			s:     s
 			comps: comps
 			p:     p
-		}, 1e-5, 1.0) or { return fail(.bad_input, 'Wilson finds no temperature at ${p} Pa: ${err}') }
+		}, 1e-5, 1.0) or { return fail(.bad_input, 'Wilson finds no temperature at ${quantity.said(p, .pressure)}: ${err}') }
 		t = 1.0 / inv
 	}
 	k := wilson_k(comps, t, p)
@@ -338,9 +339,9 @@ fn (s Saturation) mixture() !FlashResult {
 				k := s.present.len
 				lo, hi := math.exp(v0[k] - 20.0 * s.pt_step()), math.exp(v0[k] + 20.0 * s.pt_step())
 				range := if s.given == .t {
-					'P from ${lo:.4g} to ${hi:.4g} Pa'
+					'P from ${quantity.said(lo, .pressure)} to ${quantity.said(hi, .pressure)}'
 				} else {
-					'T from ${lo:.4g} to ${hi:.4g} K'
+					'T from ${quantity.said(lo, .temperature)} to ${quantity.said(hi, .temperature)}'
 				}
 				return fail(.outside_envelope, '${s.what()}: Newton failed from Wilson K-values (${wilson.reason.all_after('${s.what()}: ')}), and no PT flash splits for ${range}. There is very likely no such point: above the cricondenbar or past the cricondentherm, say')
 			}
@@ -399,7 +400,7 @@ fn (s Saturation) on_stable_roots(cur SatPoint) ! {
 			return fail(.no_volume_root, '${s.what()}: ${err}')
 		}
 		if math.abs(stable.v - st.v) > 1e-6 * st.v {
-			return fail(.no_convergence, '${s.what()}: at ${cur.t} K and ${cur.p} Pa a phase sits on its volume root of higher Gibbs energy, so this boundary is between metastable phases')
+			return fail(.no_convergence, '${s.what()}: at ${quantity.said(cur.t, .temperature)} and ${quantity.said(cur.p, .pressure)} a phase sits on its volume root of higher Gibbs energy, so this boundary is between metastable phases')
 		}
 	}
 }
@@ -413,7 +414,11 @@ fn (s Saturation) what() string {
 	} else {
 		'vapour fraction ${s.beta}'
 	}
-	return if s.given == .t { '${name} at ${s.value} K' } else { '${name} at ${s.value} Pa' }
+	return if s.given == .t {
+		'${name} at ${quantity.said(s.value, .temperature)}'
+	} else {
+		'${name} at ${quantity.said(s.value, .pressure)}'
+	}
 }
 
 // pure finds a pure component's saturation point: ln φ equal on the liquid
@@ -521,14 +526,14 @@ fn (s Saturation) own_line(m thermo.Saturates) !FlashResult {
 		p = m.saturation_p(t) or { return fail(.bad_input, '${s.what()}: ${err.msg()}') }
 		back := m.saturation_t(p) or { return fail(.bad_input, '${s.what()}: ${err.msg()}') }
 		if !(math.abs(back - t) <= 1e-12 * t) {
-			return fail(.no_convergence, "${s.what()}: the model's saturation line gives back ${back} K at its own ${p} Pa")
+			return fail(.no_convergence, "${s.what()}: the model's saturation line gives back ${quantity.said(back, .temperature)} at its own ${quantity.said(p, .pressure)}")
 		}
 	} else {
 		p = s.value
 		t = m.saturation_t(p) or { return fail(.bad_input, '${s.what()}: ${err.msg()}') }
 		back := m.saturation_p(t) or { return fail(.bad_input, '${s.what()}: ${err.msg()}') }
 		if !(math.abs(back - p) <= 1e-12 * p) {
-			return fail(.no_convergence, "${s.what()}: the model's saturation line gives back ${back} Pa at its own ${t} K")
+			return fail(.no_convergence, "${s.what()}: the model's saturation line gives back ${quantity.said(back, .pressure)} at its own ${quantity.said(t, .temperature)}")
 		}
 	}
 	phases := m.saturated(t, p, s.z) or { return fail(.no_volume_root, '${s.what()}: ${err.msg()}') }
@@ -538,7 +543,7 @@ fn (s Saturation) own_line(m thermo.Saturates) !FlashResult {
 		return fail(.no_convergence, "${s.what()}: on the model's own saturation line its phases' ln φ are ${gap} apart, beyond its ${m.saturation_gap()}")
 	}
 	if !(mass_density(s.m, vap) < mass_density(s.m, liq)) {
-		return fail(.phases_swapped, '${s.what()}: at ${t} K and ${p} Pa the vapour is the denser')
+		return fail(.phases_swapped, '${s.what()}: at ${quantity.said(t, .temperature)} and ${quantity.said(p, .pressure)} the vapour is the denser')
 	}
 	return FlashResult{
 		t:         t
@@ -558,7 +563,7 @@ fn (s Saturation) own_line(m thermo.Saturates) !FlashResult {
 // a trial.
 fn (s Saturation) result(t f64, p f64, x []f64, sx thermo.State, y []f64, sy thermo.State, iterations int) !FlashResult {
 	if !(mass_density(s.m, sy) < mass_density(s.m, sx)) {
-		return fail(.phases_swapped, '${s.what()}: the iteration reached a boundary at ${t} K and ${p} Pa where the phase of fraction β is the denser, so its vapour fraction is ${1.0 - s.beta}')
+		return fail(.phases_swapped, '${s.what()}: the iteration reached a boundary at ${quantity.said(t, .temperature)} and ${quantity.said(p, .pressure)} where the phase of fraction β is the denser, so its vapour fraction is ${1.0 - s.beta}')
 	}
 	mut feed_test := Stability{}
 	mut have_feed_test := false
@@ -567,7 +572,7 @@ fn (s Saturation) result(t f64, p f64, x []f64, sx thermo.State, y []f64, sy the
 			check := stability(s.m, t, p, pair[0], trials: [pair[1]], tol: verify_tol(s.params.tol))!
 			if !check.stable {
 				tm := if inc := check.incipient() { inc.tm } else { 0.0 }
-				return fail(.more_phases, '${s.what()}: a phase at ${t} K and ${p} Pa is unstable (tm = ${tm}): three or more phases, or another split')
+				return fail(.more_phases, '${s.what()}: a phase at ${quantity.said(t, .temperature)} and ${quantity.said(p, .pressure)} is unstable (tm = ${tm}): three or more phases, or another split')
 			}
 			// The feed is x at a bubble point and y at a dew point.
 			if (s.beta == 0.0 && k == 0) || (s.beta == 1.0 && k == 1) {

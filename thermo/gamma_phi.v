@@ -3,6 +3,7 @@ module thermo
 import activity
 import math
 import numeric
+import quantity
 import tdep
 
 // GammaPhi is a γ–φ fluid (M6's D4 to D6): a liquid by its activity
@@ -224,7 +225,7 @@ fn (g GammaPhi) at_t(t f64, mut w GammaWork) ! {
 	}
 	w.t = 0.0
 	if !(t > 0.0) || !math.is_finite(t) {
-		return g.refuse('a temperature of ${t} K')
+		return g.refuse('a temperature of ${quantity.said(t, .temperature)}')
 	}
 	tj := numeric.along(t)
 	for i in g.solvents {
@@ -234,7 +235,7 @@ fn (g GammaPhi) at_t(t f64, mut w GammaWork) ! {
 			'liquid density':  g.density[i]
 		} {
 			if !cor.c.in_range(t) {
-				return g.refuse("${c.name}'s ${which} is fitted from ${cor.c.tmin} K to ${cor.c.tmax} K, not at ${t} K")
+				return g.refuse("${c.name}'s ${which} is fitted from ${quantity.said(cor.c.tmin, .temperature)} to ${quantity.said(cor.c.tmax, .temperature)}, not at ${quantity.said(t, .temperature)}")
 			}
 		}
 		p := g.psat[i].c.jet(tj)!
@@ -242,7 +243,7 @@ fn (g GammaPhi) at_t(t f64, mut w GammaWork) ! {
 		rho := numeric.constant(g.density[i].scale) * g.density[i].c.jet(tj)!
 		w.vl[i] = numeric.constant(1.0) / rho
 		if !(w.lnpsat[i].v > -700.0 && w.vl[i].v > 0.0) || !finite_jet(w.lnpsat[i]) || !finite_jet(w.vl[i]) {
-			return g.refuse('${c.name} has Pˢᵃᵗ = ${math.exp(w.lnpsat[i].v)} Pa and Vᴸ = ${w.vl[i].v} m³/mol at ${t} K')
+			return g.refuse('${c.name} has Pˢᵃᵗ = ${quantity.said(math.exp(w.lnpsat[i].v), .pressure)} and Vᴸ = ${quantity.figures(w.vl[i].v, 6)} m³/mol at ${quantity.said(t, .temperature)}')
 		}
 		w.lnphisat[i] = if g.vapour != none {
 			g.ln_phi_sat(i, t, w.lnpsat[i])!
@@ -253,7 +254,7 @@ fn (g GammaPhi) at_t(t f64, mut w GammaWork) ! {
 	for k, s in g.solutes {
 		for q, h in s.henrys {
 			if !(t >= h.tmin && t <= h.tmax) {
-				return g.refuse("${g.comps[s.i].name}'s Henry's-law constant in ${g.comps[h.solvent].name} is fitted from ${h.tmin} K to ${h.tmax} K, not at ${t} K")
+				return g.refuse("${g.comps[s.i].name}'s Henry's-law constant in ${g.comps[h.solvent].name} is fitted from ${quantity.said(h.tmin, .temperature)} to ${quantity.said(h.tmax, .temperature)}, not at ${quantity.said(t, .temperature)}")
 			}
 			w.lnh[k][q] = h.jet(tj)
 		}
@@ -312,7 +313,7 @@ fn (g GammaPhi) phi_sat_slope(i int, t f64, lnpsat numeric.Jet) !(f64, f64) {
 	m := g.pures[i]
 	fx := fix(m, t, [1.0])
 	v := vapor_volume(fx, ps) or {
-		return g.refuse('${g.comps[i].name} has no vapour root at its vapour pressure, ${ps} Pa, at ${t} K, so no φˢᵃᵗ')
+		return g.refuse('${g.comps[i].name} has no vapour root at its vapour pressure, ${quantity.said(ps, .pressure)}, at ${quantity.said(t, .temperature)}, so no φˢᵃᵗ')
 	}
 	st := state_at(fx, ps, v, [1.0])
 	d := ln_phi_derivs(m, st)
@@ -404,7 +405,7 @@ fn (g GammaPhi) liquid_at(t f64, p f64, x []f64, want activity.Want, mut w Gamma
 // its place (D4).
 pub fn (g GammaPhi) phase(t f64, p f64, n []f64, root Root) !State {
 	if !(p > 0.0) || !math.is_finite(p) {
-		return g.refuse('a pressure of ${p} Pa')
+		return g.refuse('a pressure of ${quantity.said(p, .pressure)}')
 	}
 	nc := g.comps.len
 	if n.len != nc {
@@ -413,7 +414,7 @@ pub fn (g GammaPhi) phase(t f64, p f64, n []f64, root Root) !State {
 	mut total := 0.0
 	for v in n {
 		if !(v >= 0.0) || !math.is_finite(v) {
-			return g.refuse('an amount of ${v} mol')
+			return g.refuse('an amount of ${quantity.figures(v, 6)} mol')
 		}
 		total += v
 	}
@@ -456,7 +457,7 @@ fn (g GammaPhi) vapour_phase(t f64, p f64, n []f64, total f64) !State {
 		return st
 	}
 	if !(t > 0.0) || !math.is_finite(t) {
-		return g.refuse('a temperature of ${t} K')
+		return g.refuse('a temperature of ${quantity.said(t, .temperature)}')
 	}
 	v := total * r_gas * t / p
 	return State{

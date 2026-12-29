@@ -2,6 +2,7 @@ module eos
 
 import math
 import numeric
+import quantity
 import thermo
 
 // Lkp is Lee–Kesler–Plöcker in Lee and Kesler's own form (D5): a
@@ -66,7 +67,7 @@ pub fn lkp(comps []thermo.Component, pairs []LkpPair) !Lkp {
 	mut vc := []f64{len: nc}
 	for i, c in comps {
 		if !(c.tc > 0.0) || !(c.pc > 0.0) || !math.is_finite(c.tc) || !math.is_finite(c.pc) {
-			return refuse('Lee–Kesler–Plöcker', '${c.name} needs a positive, finite Tc and Pc, not ${c.tc} K and ${c.pc} Pa')
+			return refuse('Lee–Kesler–Plöcker', '${c.name} needs a positive, finite Tc and Pc, not ${quantity.said(c.tc, .temperature)} and ${quantity.said(c.pc, .pressure)}')
 		}
 		zc := 0.2905 - 0.085 * c.omega
 		if !(zc > 0.0) || !math.is_finite(c.omega) {
@@ -148,7 +149,7 @@ fn (m &Lkp) pseudo(t f64, n []f64) !Pseudo {
 		for j in 0 .. nc {
 			k := m.kij[i * nc + j].at(t)
 			if !math.is_finite(k.v) || !math.is_finite(k.d) || !math.is_finite(k.dd) || !(k.v > 0.0) {
-				return refuse('Lee–Kesler–Plöcker', 'the kᵢⱼ of ${m.comps[i].name} and ${m.comps[j].name}, ${m.kij[i * nc + j].text}, is ${k.v} at ${t} K, with T-derivatives ${k.d} and ${k.dd}: it must be positive and finite')
+				return refuse('Lee–Kesler–Plöcker', 'the kᵢⱼ of ${m.comps[i].name} and ${m.comps[j].name}, ${m.kij[i * nc + j].text}, is ${k.v} at ${quantity.said(t, .temperature)}, with T-derivatives ${k.d} and ${k.dd}: it must be positive and finite')
 			}
 			w := m.wij[i * nc + j]
 			w2[i * nc + j] = w * k.v
@@ -170,7 +171,7 @@ fn (m &Lkp) pseudo(t f64, n []f64) !Pseudo {
 	vcm := s1 / (nt * nt)
 	pc := zc * thermo.r_gas * tc / vcm
 	if !(tc > 0.0) || !(pc > 0.0) || !math.is_finite(tc) || !math.is_finite(pc) {
-		return refuse('Lee–Kesler–Plöcker', 'its pseudo-critical point at ${n} is ${tc} K and ${pc} Pa')
+		return refuse('Lee–Kesler–Plöcker', 'its pseudo-critical point at ${n} is ${quantity.said(tc, .temperature)} and ${quantity.said(pc, .pressure)}')
 	}
 	a_t := s2t / s2
 	mut a_n := []f64{len: nc}
@@ -299,7 +300,7 @@ fn (m &Lkp) at(t f64, p f64, n []f64, root thermo.Root) !LkpPoint {
 	tr := t / ps.tc
 	pr := p / ps.pc
 	if !(tr >= tr_min) {
-		return refuse('Lee–Kesler–Plöcker', "Tr = T/Tc,m is ${tr} (${t} K over ${ps.tc} K): Lee and Kesler's equations are fitted from Tr = ${tr_min}")
+		return refuse('Lee–Kesler–Plöcker', "Tr = T/Tc,m is ${tr} (${quantity.said(t, .temperature)} over ${quantity.said(ps.tc, .temperature)}): Lee and Kesler's equations are fitted from Tr = ${tr_min}")
 	}
 	if root == .stable {
 		liq := m.at(t, p, n, .liquid)!

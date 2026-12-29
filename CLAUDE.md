@@ -44,6 +44,24 @@ Keep this section current: update it whenever a step is committed.
       matrix's least singular value says whether anything is left open.
     - Cuts: Kesler–Lee for Tc, Pc, ω and Cp, Riazi–Daubert 1987 for M. ChemSep's solver
       won't run an extractor. NSIS can draw the installer's window (`spike/m16/installer`).
+  - **Bundle B (steps 1 to 6) is done and committed** (2026-12-29), its write-up in the plan ("Bundle B,
+    written up"), D16 clarified. It has a pull request of its own, from `m16` into `main`. The full tcc
+    check passed (247 test files, 53 minutes), as did Python 296, Vitest 1,750 and the browser tests 88.
+    - Faults: `reflux kinetics` and fits read any format; a Gibbs feed that can't change is its own
+      answer; a vessel's second start is two different phases; a feed warmed by its own product solves
+      (`flowsheet/stand.v`: a unit on a recycle may name what stands in for it till the tears settle,
+      and no answer has one); a column is held to its feeds before it's solved.
+    - **Every amount in a message is written by `quantity.said(si, .dimension)`,** never `${x} Pa`: the
+      service reads them back (`quantity.amounts`) to show them in the units chosen.
+    - PC-SAFT and CPA: T and n's part once a volume function (`SaftMix`, `CpaMix`), the gradient by hand
+      over a number or a `numeric.Jet`, swept for the second derivatives (`eos/gradient.v`). A PC-SAFT
+      flash takes 1.05 times FeOS's time, 7.9 times faster than before, CPA's 11, an envelope 6.8. M12's
+      hyper-duals stay as the tests' second opinion (`eos/hyper.v`).
+    - Each build writes the installers' `THIRD-PARTY-LICENSES.txt` (`ui/tools/licences.ts`): a new library
+      under a licence it hasn't agreed to stops the build, by name.
+    - Planted mistakes: V 145 (121 caught, 6 after tests, 10 whose code went, 8 explained); Stryker 422
+      (14 explained). 40 flowsheets against v0.13.0: the same bits but `cpa_decanter`'s, the one golden
+      whose numbers moved (four more in their notes' words); the slowest 1.07 times its time.
 - **M13 (Newton on whole flowsheets, data reconciliation, dynamics) is done,** merged in PR #26
   (`d353d09`), 0.13.0's entry dated 2026-12-29, its exit review at the end of its plan; built on
   branch `m13` from `main` at `9ad9435`. Its plan, `docs/m13-plan.md`, was approved on
@@ -2133,6 +2151,10 @@ REFLUX_EOS_SWEEP=1 v -cc gcc -cflags -O2 -W -stats test -timeout 3600 eos/flash_
     behind. `tools/gen_m13_bench.py [--exe DIR]` (DWSIM and V, an hour) writes
     `testdata/m13_bench.json`, against v0.12.0 built from its tag; then `v run
     tools/benchmarks.vsh`.
+  - `tools/gen_m16_bench.py OLD_EXE NEW_EXE` (FeOS, DWSIM, four minutes) writes
+    `testdata/m16_bench.json`, PC-SAFT and CPA by v0.13.0 and this tree in turns: each is
+    `tools/bench_m12.v` built `-prod -cc gcc -nocache` in its own source. Then `v run
+    tools/benchmarks.vsh`.
   - `tools/gen_m6_henry.py` (the `iapws` package) writes
     `testdata/m6_henry_iapws.json`, IAPWS's Henry's constants for gases in
     water; `tools/gen_m6_gamma_phi.py` (thermo, chemicals, mpmath, SciPy)
@@ -2343,7 +2365,7 @@ it, uses `kinetics`, `flash`, `thermo` and `numeric`, and its tests
 `main` gives `flowsheet.load` its makers.
 `water` (M5a) is water and steam: IAPWS-95 as a `thermo.Model` and water's
 transport, over `thermo`, `numeric` and its submodule `water.if97` (IF97 as
-steam-table functions, which uses only `math`); its tests use `flash`, and
+steam-table functions, which uses only `math` and `quantity`); its tests use `flash`, and
 `flash`'s step-back test uses it, so `water` itself can't import `flash`.
 `components` builds IAPWS-95's fluid through it (`Database.iapws95`), and
 `main`'s `reflux water` uses it, `water.if97` and `flash`.

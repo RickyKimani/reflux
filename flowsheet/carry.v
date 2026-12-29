@@ -106,6 +106,9 @@ fn (s Solver) carry(units []int, mut c Carry) ! {
 		}
 		mut got := if quiet {
 			none_moving(at.outcome, c.m)
+		} else if other := r.stand {
+			// What it does now isn't what it's asked, so none of its own keys move it.
+			whole_unit(other, at)!
 		} else if l := s.now {
 			l.unit_tangents(i, at, mine)!
 		} else {

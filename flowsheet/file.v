@@ -22,6 +22,15 @@ import transport
 // comes with a migration.
 const file_formats = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
+// known_format refuses a file's format if this reflux doesn't read it.
+fn (s &Section) known_format(given i64) ! {
+	if given !in file_formats.map(i64(it)) {
+		formats := file_formats.map(it.str())
+		return s.fail('format', 'this reflux reads format ${formats[..formats.len - 1].join(', ')} or ${formats.last()}, not ${given}',
+			[])
+	}
+}
+
 // How deep arrays and inline tables may nest. No flowsheet goes past 2, and
 // V's parser recurses, so it's what stops a file overflowing the stack.
 const max_nesting = 32
@@ -166,11 +175,7 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 		}
 	}
 	given := top.integer('format')!
-	if given !in file_formats.map(i64(it)) {
-		formats := file_formats.map(it.str())
-		return top.fail('format', 'this reflux reads format ${formats[..formats.len - 1].join(', ')} or ${formats.last()}, not ${given}',
-			[])
-	}
+	top.known_format(given)!
 	mut names := top.child('components')!
 	component_names := names.strings('names')!
 	names.mark('names', .species)

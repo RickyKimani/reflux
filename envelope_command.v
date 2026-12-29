@@ -224,7 +224,10 @@ fn stream_envelope(loaded flowsheet.Loaded, o EnvelopeOptions) !(string, string)
 	if note != '' {
 		lines << note
 	}
-	lines << 'ended: ${env.ended}'
+	if !env.complete {
+		// A whole one ends too, back at its start's pressure.
+		lines << 'ended early: ${env.ended}'
+	}
 	return lines.join('\n'), json2.encode(j, prettify: true, indent_string: '  ') + '\n'
 }
 

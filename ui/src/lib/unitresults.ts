@@ -121,6 +121,9 @@ export function composition(tables: readonly ResultTable[], stream: string): Row
   return t.columns.map((c, k) => ({ label: c.name, unit: '', values: [r.values[k] ?? null], fraction: true }));
 }
 
+/** What of a design is counted: a whole number, with no decimals. */
+const counts = new Set(['stages in a column', 'feed stage']);
+
 /** A unit's own answer past its streams: a shortcut column's design, an exchanger's UA and least approach. */
 export function design(tables: readonly ResultTable[], unit: string): Row[] {
   const t = table(tables, `design ${unit}`);
@@ -129,7 +132,7 @@ export function design(tables: readonly ResultTable[], unit: string): Row[] {
   return t.columns.map((c, k) => ({
     label: c.name.charAt(0).toUpperCase() + c.name.slice(1),
     unit: c.unit,
-    values: [r.values[k] ?? null],
+    values: [counts.has(c.name) && typeof r.values[k] === 'number' ? String(r.values[k]) : (r.values[k] ?? null)],
     fraction: false,
   }));
 }

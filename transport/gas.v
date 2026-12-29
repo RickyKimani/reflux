@@ -162,12 +162,12 @@ pub fn lucas_factor(cs []Pure, y []f64, t f64, p f64) !f64 {
 	mut yy := 0.0
 	if tr <= 1.0 {
 		if !(pr < 1.0) {
-			return error("Lucas's factor below its pseudo-critical temperature (${shown(tcm)} K) is for a vapour below its saturation pressure, and ${shown(p)} Pa is above its pseudo-critical pressure, ${shown(pcm)} Pa")
+			return error("Lucas's factor below its pseudo-critical temperature (${quantity.said(tcm, .temperature)}) is for a vapour below its saturation pressure, and ${quantity.said(p, .pressure)} is above its pseudo-critical pressure, ${quantity.said(pcm, .pressure)}")
 		}
 		yy = lucas_z2_low(tr, pr) / lucas_z2_low(tr, 0.0)
 	} else {
 		if !(tr < 40.0 && pr <= 100.0) {
-			return error("Lucas's factor is for Tr below 40 and Pr to 100, not ${shown(tr)} and ${shown(pr)}")
+			return error("Lucas's factor is for Tr below 40 and Pr to 100, not ${quantity.figures(tr, 6)} and ${quantity.figures(pr, 6)}")
 		}
 		z1 := lucas_z1(tr, fp0, fq0)
 		a := 1.245e-3 / tr * math.exp(5.1726 * math.pow(tr, -0.3286))
@@ -249,7 +249,7 @@ pub fn yorizane(cs []Pure, y []f64) !Pseudo {
 pub fn stiel_thodos(pc Pseudo, v f64) !f64 {
 	rr := pc.vc / v
 	if !(rr >= 0 && rr <= 2.8) {
-		return error("Stiel and Thodos' residual is for ρr up to 2.8, and the gas's is ${shown(rr)}")
+		return error("Stiel and Thodos' residual is for ρr up to 2.8, and the gas's is ${quantity.figures(rr, 6)}")
 	}
 	m := pc.mw * 1e3
 	gamma := 210.0 * math.pow(pc.tc * m * m * m * math.pow(pc.pc * 1e-5, -4.0), 1.0 / 6.0)

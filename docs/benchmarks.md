@@ -409,3 +409,18 @@ A 2 m³ vessel of methane and n-butane at 10 bar, fed at 350 K, its gas valve cl
 At its default, reflux ends 0.02 mK from where it does at 1e-9. The two programs' answers differ by 4.9 K for a reason that isn't their steps (`docs/m13-plan.md`, step 15): DWSIM keeps the vessel's enthalpy where a closed one keeps its internal energy.
 
 Half an hour of a flash drum with a controller on each of its two valves (`testdata/m13_dynamic/separator.toml`) takes reflux 687 ms, and a plant's eight readings reconciled with the reference flowsheet's recycle (`testdata/m13_reconcile/plant.toml`) 296 ms, in 5 solves.
+
+## PC-SAFT and CPA, made faster
+
+M16 steps 5 and 6, criterion 2: M12's natural gas by PC-SAFT and its water–methanol by CPA. `tools/gen_m16_bench.py` writes `testdata/m16_bench.json`, on AMD Ryzen 5 PRO 3500U w/ Radeon Vega Mobile Gfx, Windows-11-10.0.26300-SP0, on 2026-12-29, reflux built with gcc. v0.13.0, this version and FeOS 0.11.0 took 5 turns, and each time is the median of the turns' own medians, per call.
+
+| | v0.13.0 | Now | FeOS | v0.13.0 over now | Now over FeOS |
+|---|---|---|---|---|---|
+| PC-SAFT, PT flash | 9.34 ms | 1.19 ms | 1.13 ms | 7.9 | 1.0 |
+| PC-SAFT, envelope | 844 ms | 125 ms | 230 ms | 6.8 | 0.54 |
+| PC-SAFT, F and its first derivatives | 12.5 µs | 1.08 µs | — | 12 | — |
+| CPA, PT flash | 24.6 ms | 2.25 ms | — | 11 | — |
+
+DWSIM 9.0.5.0's PC-SAFT flash takes 1.96 s. FeOS has no CPA, and its envelope is two lines of 100 points that stop short of the critical point, where reflux's is one traced through it. FeOS is called from Python, which costs it a few microseconds a call.
+
+v0.13.0 worked out the whole of F at every volume it tried, on hyper-dual numbers. What depends on T and the composition alone is now worked out once, F's gradient is by hand, and an association's fractions are looked for from the last volume's (`docs/design.md`, "One gradient, swept"). M12's section above has the times of its day.

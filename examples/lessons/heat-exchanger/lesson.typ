@@ -18,11 +18,11 @@
 #let both = (hot * hot-in + cold * cold-in) / (hot + cold)
 
 // What the words say of reflux's answers, held to them.
-#sure("asked for 15 °C, it says the temperatures cross, at 288.15 K and 293.15 K", {
+#sure("asked for 15 °C, it says what would cool it comes in at 20 °C", {
   let said = json("results/colder.json").error.message
-  said.contains("temperatures cross") and said.contains("288.15 K") and said.contains("293.15 K")
+  said.contains("asked for at 288.15 K") and said.contains("what would cool it comes in at 293.15 K")
 })
-#sure("cocurrent, 40 °C crosses again", json("results/cocurrent.json").error.message.contains("temperatures cross"))
+#sure("cocurrent, 40 °C crosses", json("results/cocurrent.json").error.message.contains("temperatures cross"))
 #sure("cocurrent, 44 °C works, just above what mixing them gives", (
   same.status == "solved" and both < 44 and deg(same, "warmed") < 44 and close-to(both, 44, 1)
 ))
@@ -196,10 +196,11 @@ results are then marked #ui[stale], press #key[F5].
   from #fixed(ua(base), 0) to #fixed(ua(near), 0)~W/K. UA is the wall's area times how easily heat gets through each
   square metre of it. If that stays the same, you'd need about #fixed(ua(near) / ua(base), 1)~times the area. The
   closer the two temperatures get, the slower the heat flows.
-+ The exchanger's dot turns red, and reflux says that the temperatures cross. That means the
-  waste water would have to be colder than the fresh water beside it. The message is in kelvins: 288.15~K is the 15~°C you asked for, and 293.15~K is the fresh water's 20~°C.
++ The exchanger's dot turns red, and reflux says that you asked for 15~°C, but what would cool the waste water
+  comes in at 20~°C. Nothing can be cooled below the temperature of what cools it.
 + Now both streams leave at the same end. The waste water would leave at 40~°C beside fresh water at
-  #fixed(deg(base, "warmed"), 0)~°C, so the temperatures cross again. The best the two could do is to leave at the same
+  #fixed(deg(base, "warmed"), 0)~°C. It would have to be colder than the fresh water beside it, so reflux says that the
+  temperatures cross. The best the two could do is to leave at the same
   temperature, just as if you'd mixed them:
   $(1000 times 90 + 2000 times 20) slash 3000 = #fixed(both, 1)$~°C. Type 44 and it works, with the fresh water
   leaving at #celsius(stream(same, "warmed").T, digits: 1).

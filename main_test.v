@@ -721,6 +721,30 @@ fn test_kinetics_check() {
 	assert c4 == 2 && e4.contains('--json needs a file')
 }
 
+// Both read what the application writes, the newest format, and a flowsheet's own
+// reactions: until 0.14.0 any format past 3 was refused.
+fn test_kinetics_of_a_flowsheet() {
+	example := os.join_path(@VMODROOT, 'examples', 'hydrogen.toml')
+	code, out, err := quiet(['kinetics', 'check', example])
+	assert code == 0 && err == '', err
+	assert out.starts_with('${example}: 1 reaction, 0 rates, 0 findings'), out
+	old := os.join_path(kinetics_dir, 'xu_froment.toml')
+	text := os.read_file(old)!
+	assert text.contains('format = 2')
+	newest := scratch('newest_kinetics.toml')
+	os.write_file(newest, text.replace_once('format = 2', 'format = 10') + '\n[diagram]\ncells = 16\n')!
+	for command in ['check', 'explain'] {
+		mut said := []string{}
+		for file in [old, newest] {
+			c, o, e := quiet(['kinetics', command, file, '900 K', '15 bar', 'CH4=0.2', 'H2O=0.45',
+				'H2=0.2', 'CO=0.1', 'CO2=0.05'])
+			assert c == 0 && e == '', e
+			said << o.replace(file, 'FILE')
+		}
+		assert said[0] == said[1], said[1]
+	}
+}
+
 // `reflux kinetics explain` prints each rate and its factor table.
 fn test_kinetics_explain() {
 	file := os.join_path(kinetics_dir, 'vanden_bussche_froment.toml')

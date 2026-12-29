@@ -10,6 +10,7 @@ import flash
 import kinetics
 import math
 import numeric
+import quantity
 import thermo
 
 // Failure is what kind of failure an EquilibriumError is.
@@ -73,7 +74,7 @@ const max_outer = 100
 // check_state refuses what no equilibrium is at.
 fn check_state(m Mixture, t f64, p f64, n0 []f64) ! {
 	if !(t > 0) || math.is_inf(t, 1) || !(p > 0) || math.is_inf(p, 1) {
-		return fail(.bad_input, 'no equilibrium at T = ${kinetics.sig(t)} K and P = ${kinetics.sig(p)} Pa')
+		return fail(.bad_input, 'no equilibrium at T = ${quantity.said(t, .temperature)} and P = ${quantity.said(p, .pressure)}')
 	}
 	if n0.len != m.species.len {
 		return fail(.bad_input, '${n0.len} amounts for ${m.species.len} species')
@@ -107,7 +108,7 @@ fn standard(m Mixture, t f64, active []int) ![]f64 {
 		h := dhf + gas.cp.int_cp(thermo.t_ref, t)
 		e := s0 + gas.cp.int_cp_over_t(thermo.t_ref, t)
 		if !math.is_finite(h) || !math.is_finite(e) {
-			return fail(.no_data, "${s.name}'s Cp doesn't integrate from ${thermo.t_ref} to ${t} K")
+			return fail(.no_data, "${s.name}'s Cp doesn't integrate from ${quantity.said(thermo.t_ref, .temperature)} to ${quantity.said(t, .temperature)}")
 		}
 		g[j] = (h - t * e) / (kinetics.gas_constant * t)
 	}
@@ -159,8 +160,10 @@ struct Constraints {
 // element the feed hasn't, or an inert species it hasn't), so those species
 // go. extra are more conserved rows, in the span of rows, looked at for
 // that alone: the elements, where rows are a reaction set's null space,
-// whose basis mixes them. What's left of rows is reduced to independent
-// rows over the species that can be present.
+// whose basis mixes them. It can take several rows together to show it too:
+// water alone, with no oxygen for CO, can't make hydrogen (reach finds those).
+// What's left of rows is reduced to independent rows over the species that
+// can be present.
 fn active_rows(rows [][]f64, extra [][]f64, n0 []f64) Constraints {
 	s := n0.len
 	mut alive := []bool{len: s, init: true}
@@ -193,15 +196,13 @@ fn active_rows(rows [][]f64, extra [][]f64, n0 []f64) Constraints {
 			}
 		}
 	}
-	active := []int{len: s, init: index}.filter(alive[it])
-	mut over := [][]f64{}
-	for row in rows {
-		r := active.map(row[it])
-		if r.any(it != 0) {
-			over << r
-		}
+	mut active := []int{len: s, init: index}.filter(alive[it])
+	mut kept := rows_over(rows, active)
+	made := reach(kept, active.map(n0[it]))
+	if made.any(!it) {
+		active = []int{len: made.len, init: active[index]}.filter(made[active.index(it)])
+		kept = rows_over(rows, active)
 	}
-	kept := independent(over)
 	mut b := []f64{len: kept.len}
 	for k, r in kept {
 		for q, j in active {
@@ -209,6 +210,62 @@ fn active_rows(rows [][]f64, extra [][]f64, n0 []f64) Constraints {
 		}
 	}
 	return Constraints{kept, b, active}
+}
+
+// rows_over is rows over some of the species alone, reduced to independent ones.
+fn rows_over(rows [][]f64, active []int) [][]f64 {
+	mut out := [][]f64{}
+	for row in rows {
+		r := active.map(row[it])
+		if r.any(it != 0) {
+			out << r
+		}
+	}
+	return independent(out)
+}
+
+// reach is which species the feed n0 can have or make, keeping independent rows.
+// One that isn't in it can be if some change d has d ≥ 0 for every absent species,
+// rows·d = 0, and more of it. The nearest such d to one more of each absent species
+// in question makes one of them if anything can: d = 0 is nearest only where every
+// change has none. So each found is taken out of the question, until nothing is.
+fn reach(rows [][]f64, n0 []f64) []bool {
+	s := n0.len
+	mut made := n0.map(it != 0)
+	absent := []int{len: s, init: index}.filter(n0[it] == 0)
+	mut h := []f64{len: s * s}
+	for j in 0 .. s {
+		h[j * s + j] = 1
+	}
+	mut all := rows.clone()
+	for j in absent {
+		mut row := []f64{len: s}
+		row[j] = 1
+		all << row
+	}
+	for made.any(!it) {
+		d := numeric.qp(
+			h:    h
+			g:    []f64{len: s, init: if made[index] { 0.0 } else { -1.0 }}
+			rows: all
+			b:    []f64{len: all.len}
+			eq:   rows.len
+		) or {
+			// Not told: they stay, as if they could be made.
+			return []bool{len: s, init: true}
+		}
+		mut found := false
+		for j in absent {
+			if !made[j] && d.x[j] > 1e-8 {
+				made[j] = true
+				found = true
+			}
+		}
+		if !found {
+			break
+		}
+	}
+	return made
 }
 
 // element_rows is the element matrix over the species, an element per row,
@@ -264,22 +321,40 @@ fn solve(m Mixture, cons Constraints, g []f64, t f64, p f64, n0 []f64) !Result {
 	for j in cons.active {
 		total0 += n0[j]
 	}
-	pr := Problem{
+	mut pr := Problem{
 		c:    cons.rows
 		b:    cons.b
 		g:    cons.active.map(g[it])
 		ln_p: math.log(p / thermo.p_ref)
 	}
-	mut pt := Point{
+	start := Point{
 		ln_n:     []f64{len: a, init: math.log(total0 / f64(a))}
 		ln_total: math.log(total0)
+	}
+	mut pt := Point{
+		...start
+		ln_n: start.ln_n.clone()
 	}
 	mut ln_phi := []f64{len: a}
 	mut full_phi := []f64{len: s}
 	mut outer := 0
 	for {
 		outer++
-		pr.minimise(ln_phi, mut pt)!
+		pr.minimise(ln_phi, mut pt) or {
+			if pr.majors.len > 0 {
+				return err
+			}
+			// A feed that hardly changes: from the start, by its major species.
+			pr = Problem{
+				...pr
+				majors: cons.active.map(n0[it])
+			}
+			pt = Point{
+				...start
+				ln_n: start.ln_n.clone()
+			}
+			pr.minimise(ln_phi, mut pt)!
+		}
 		model := m.model or { break }
 		n := amounts(cons, pt.ln_n, s)
 		st := thermo.solve_tp(model, t, p, n, .stable) or {
@@ -403,7 +478,7 @@ fn verify_stable(m Mixture, t f64, p f64, r Result) ! {
 		return fail(.not_converged, "the answer's phase can't be tested: ${err.msg()}")
 	}
 	if !st.stable {
-		return fail(.two_phases, "the equilibrium mixture at ${kinetics.sig(t)} K and ${kinetics.sig(p)} Pa would split into two phases, and an equilibrium here is of one phase (M9's D9)")
+		return fail(.two_phases, "the equilibrium mixture at ${quantity.said(t, .temperature)} and ${quantity.said(p, .pressure)} would split into two phases, and an equilibrium here is of one phase (M9's D9)")
 	}
 }
 

@@ -267,7 +267,7 @@ fn test_a_closed_vessel_starts_with_its_own() {
 	}
 	assert kinds == [1, 2, 1]
 	why := no_start(start_mix_toml + start_drum_toml + 'start = { T = "300 K", amount = "50 kmol", ' + mix)
-	assert why.contains('its start, 50000.0 mol at 300.0 K in 0.5 m³, has no state'), why
+	assert why.contains('its start, 50000 mol at 300 K in 0.5 m³, has no state'), why
 	none_given := no_start(start_mix_toml + start_drum_toml + 'level = 0.3\n# start = {\n')
 	assert none_given.contains('needs its start'), none_given
 }

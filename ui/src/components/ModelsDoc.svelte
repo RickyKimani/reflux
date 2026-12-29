@@ -473,8 +473,9 @@
     display: flex;
   }
   .models {
-    width: var(--tree);
-    flex: none;
+    /* Narrower first, in a narrow pane, than the form beside it. */
+    flex: 0 100 var(--tree);
+    min-width: calc(1.25 * var(--field));
     display: flex;
     flex-direction: column;
     border-right: var(--line) solid var(--rule);
@@ -500,9 +501,13 @@
   }
   .models .add {
     margin: var(--s2);
+    height: auto;
+    min-height: var(--button);
+    padding-block: var(--line);
+    white-space: normal;
   }
   .form {
-    flex: 1;
+    flex: 1 1 calc(4 * var(--field));
     min-width: 0;
     overflow: auto;
     padding: var(--s3) var(--s4);
@@ -530,7 +535,8 @@
   }
   .fields {
     display: grid;
-    grid-template-columns: var(--field) minmax(0, var(--overlay));
+    /* In a narrow pane the names give way first, then the choices. */
+    grid-template-columns: minmax(calc(0.75 * var(--field)), var(--field)) minmax(0, var(--overlay));
     gap: var(--s2) var(--s3);
     align-items: start;
   }
@@ -541,7 +547,8 @@
   }
   select {
     height: var(--row);
-    min-width: calc(2 * var(--field));
+    width: calc(2 * var(--field));
+    max-width: 100%;
   }
   .note {
     color: var(--text-2);

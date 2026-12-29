@@ -15,12 +15,27 @@ import toml.ast
 // alone, read into kinetics.Kinetics with every value checked and every
 // failure at its line. docs/flowsheet-format.md describes the sections.
 
-// The format whose files may hold reactions.
+// The first format whose files may hold reactions; every one since does.
 const reactions_format = 2
 
-// The flowsheet's own sections, which a file's reactions are read beside
-// and left to the flowsheet's reader.
-const flowsheet_sections = ['model', 'solver', 'feed', 'estimate', 'unit']
+// The sections that aren't reactions', and the first format each is in. A file's
+// reactions are read beside them, and they're left to their own readers.
+const other_sections = {
+	'model':      1
+	'solver':     1
+	'feed':       1
+	'estimate':   1
+	'unit':       1
+	'fit':        3
+	'spec':       3
+	'study':      3
+	'optimize':   3
+	'transport':  5
+	'diagram':    9
+	'reconcile':  10
+	'controller': 10
+	'dynamic':    10
+}
 
 // KineticsFile is a file's reactions, read and built.
 pub struct KineticsFile {
@@ -60,10 +75,11 @@ pub fn load_kinetics_text(text string, params LoadParams) !KineticsFile {
 		}
 	}
 	given := top.integer('format')!
-	if given != reactions_format && given != 3 {
-		return top.fail('format', 'reactions need format ${reactions_format} or 3, not ${given}',
+	if given == 1 {
+		return top.fail('format', 'reactions need format ${reactions_format} or later, not ${given}',
 			[])
 	}
+	top.known_format(given)!
 	mut names := top.child('components')!
 	component_names := names.strings('names')!
 	if component_names.len == 0 {
@@ -85,18 +101,9 @@ pub fn load_kinetics_text(text string, params LoadParams) !KineticsFile {
 		}
 		species << species_of(r)
 	}
-	for s in flowsheet_sections {
-		if top.has(s) {
+	for s, since in other_sections {
+		if given >= since && top.has(s) {
 			top.used << s
-		}
-	}
-	// Format 3's own sections are its readers': a file's fits (fits.v), and
-	// a flowsheet's specs, studies and optimisations.
-	if given == 3 {
-		for s in ['fit', 'spec', 'study', 'optimize'] {
-			if top.has(s) {
-				top.used << s
-			}
 		}
 	}
 	k := read_reactions(mut top, species)!

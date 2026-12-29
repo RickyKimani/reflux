@@ -48,7 +48,7 @@ fn test_an_outlet_by_its_flow() {
 	assert math.abs(moved.streams['back'].total() - 4.5) <= 1e-15
 	big := flowsheet.load_text(split.replace('"3 mol/s"', '"12 mol/s"'))!
 	big.solve() or {
-		assert err.msg().contains('more than the 10.0 mol/s coming in'), err.msg()
+		assert err.msg().contains('more than the 10 mol/s coming in'), err.msg()
 		return
 	}
 	assert false, 'a flow above the inlet was taken'

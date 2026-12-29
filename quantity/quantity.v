@@ -1116,6 +1116,140 @@ pub fn closest(name string, accepted []string) []string {
 	return scored[..math.min(3, scored.len)]
 }
 
+// How a message writes an SI value (M16's D16): six figures and SI's unit, a
+// difference's in words, "20 kelvins", so that it isn't taken for a temperature. What
+// said writes, amounts reads, wherever the text has gone since: a flash's reason is
+// quoted by the unit that asked, and that by the recycle it's in. So the application
+// can say it in the units it shows.
+const said_units = {
+	Dimension.molar_flow:    'mol/s'
+	.mass_flow:              'kg/s'
+	.volume_flow:            'm³/s'
+	.molar_enthalpy:         'J/mol'
+	.specific_enthalpy:      'J/kg'
+	.temperature_difference: 'kelvins'
+	.pressure_difference:    'pascals'
+	.temperature:            'K'
+	.pressure:               'Pa'
+	.power:                  'W'
+	.fraction:               ''
+}
+
+// said is an SI value as a message writes it.
+pub fn said(si f64, d Dimension) string {
+	return '${figures(si, 6)} ${said_units[d]}'.trim_space()
+}
+
+// figures is x to n significant figures: in full from a ten-thousandth up to a
+// thousand million, and as a power of ten outside that. Rounded by math.round, so every
+// C compiler writes the same.
+pub fn figures(x f64, n int) string {
+	if x == 0.0 || !math.is_finite(x) {
+		return if x == 0.0 { '0' } else { '${x}' }
+	}
+	a := math.abs(x)
+	most := i64(math.pow(10, n))
+	mut e := int(math.floor(math.log10(a)))
+	mut m := i64(math.round(scaled(a, n - 1 - e)))
+	if m >= most {
+		e++
+		m = i64(math.round(scaled(a, n - 1 - e)))
+	}
+	sign := if x < 0.0 { '-' } else { '' }
+	d := '${m}'.trim_right('0')
+	if e < -4 || e >= 9 {
+		rest := d[1..]
+		return '${sign}${d[..1]}${if rest == '' { '' } else { '.' + rest }}e${e}'
+	}
+	if e < 0 {
+		return '${sign}0.${'0'.repeat(-e - 1)}${d}'
+	}
+	if d.len <= e + 1 {
+		return '${sign}${d}${'0'.repeat(e + 1 - d.len)}'
+	}
+	return '${sign}${d[..e + 1]}.${d[e + 1..]}'
+}
+
+// scaled is x·10ⁿ, by a power that's exact where there is one: 10⁻ⁿ is as each C library
+// rounds it.
+fn scaled(x f64, n int) f64 {
+	return if n >= 0 { x * math.pow(10, n) } else { x / math.pow(10, -n) }
+}
+
+// Amount is a value in a message: where it is, in bytes, with its unit, and what.
+pub struct Amount {
+pub:
+	from      int
+	to        int
+	si        f64
+	dimension Dimension
+}
+
+// ReadUnit is a unit amounts reads: what it's of, and its size in SI's.
+struct ReadUnit {
+	dimension Dimension
+	scale     f64 = 1.0
+}
+
+// read_units are said's, and bar, which a few messages write.
+const read_units = units_read()
+
+fn units_read() map[string]ReadUnit {
+	mut out := {
+		'bar': ReadUnit{.pressure, 1e5}
+	}
+	for d, name in said_units {
+		if name != '' {
+			out[name] = ReadUnit{
+				dimension: d
+			}
+		}
+	}
+	return out
+}
+
+// amounts are the values in a message that have one of SI's units after them, as said
+// writes them, or bar. One that's part of an expression, 300 K / T, isn't a message's own.
+pub fn amounts(text string) []Amount {
+	mut out := []Amount{}
+	mut i := 0
+	for i < text.len {
+		if !text[i].is_digit() {
+			i++
+			continue
+		}
+		mut from := i
+		if from > 0 && text[from - 1] == `-` && (from == 1 || text[from - 2] in [` `, `(`, `[`]) {
+			from--
+		}
+		inside := from > 0 && (text[from - 1].is_alnum() || text[from - 1] in [`.`, `_`, `-`, `^`]
+			|| text[from - 1] >= 0x80)
+		for i < text.len && (in_number(text[i])
+			&& !(text[i] in [`-`, `+`] && text[i - 1] !in [`e`, `E`])) {
+			i++
+		}
+		if inside || i >= text.len || text[i] != ` ` {
+			continue
+		}
+		si := strconv.atof64(text[from..i]) or { continue }
+		rest := text[i + 1..]
+		for name, u in read_units {
+			if !rest.starts_with(name) {
+				continue
+			}
+			after := rest[name.len..]
+			if after != '' && (after[0].is_alnum() || after[0] in [`/`, `*`, `^`, `(`, `_`]
+				|| after[0] >= 0x80 || after.starts_with(' /') || after.starts_with(' *')) {
+				continue
+			}
+			i += 1 + name.len
+			out << Amount{from, i, si * u.scale, u.dimension}
+			break
+		}
+	}
+	return out
+}
+
 // to_unit converts an SI value to a unit of dimension d: the inverse of
 // parse, for reports.
 pub fn to_unit(si f64, name string, d Dimension) !f64 {

@@ -353,7 +353,7 @@
           "thermal_conductivity": 0.13538406721365556,
           "surface_tension": null,
           "transport_notes": [
-            "Methane's vapor_thermal_conductivity at 1000.0 K, outside its fitted range, 90.694 K to 600.0 K"
+            "Methane's vapor_thermal_conductivity at 1000 K, outside its fitted range, 90.694 K to 600 K"
           ]
         }
       ]
@@ -417,7 +417,7 @@
           "thermal_conductivity": 0.2878913008454575,
           "surface_tension": null,
           "transport_notes": [
-            "Methane's vapor_thermal_conductivity at 1000.0 K, outside its fitted range, 90.694 K to 600.0 K"
+            "Methane's vapor_thermal_conductivity at 1000 K, outside its fitted range, 90.694 K to 600 K"
           ]
         }
       ]

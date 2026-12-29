@@ -2,6 +2,7 @@ module flowsheet
 
 import flash
 import math
+import quantity
 import thermo
 
 // Mixer joins its inlets into one outlet (D4): the flows add, the enthalpy
@@ -29,7 +30,7 @@ pub fn new_mixer(name string, inlets int, params MixerParams) !Mixer {
 		return bad_spec(name, 'a mixer needs at least 2 inlets, not ${inlets}')
 	}
 	if !math.is_finite(params.outlet_p) || params.outlet_p < 0.0 {
-		return bad_spec(name, 'the outlet pressure is ${params.outlet_p} Pa')
+		return bad_spec(name, 'the outlet pressure is ${quantity.said(params.outlet_p, .pressure)}')
 	}
 	return Mixer{
 		name:     name
@@ -95,7 +96,7 @@ fn blend(unit string, fl thermo.Fluid, inlets []Stream, want int) !Blend {
 fn (b Blend) outlet_pressure(unit string, given f64) !f64 {
 	p := if given > 0.0 { given } else { b.p }
 	if p > b.p {
-		return bad_spec(unit, 'an outlet at ${p} Pa is above the lowest inlet, ${b.p} Pa')
+		return bad_spec(unit, 'an outlet at ${quantity.said(p, .pressure)} is above the lowest inlet, ${quantity.said(b.p, .pressure)}')
 	}
 	return p
 }

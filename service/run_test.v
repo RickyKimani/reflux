@@ -238,6 +238,53 @@ fn test_a_failed_solve_has_no_tables_and_no_csv() {
 	assert res['csv']! is json2.Null
 }
 
+// What a run refuses is said in the session's units beside its report, which has it in
+// SI as the command does (M16's D16); in SI there's nothing more to say.
+fn test_a_refusal_is_in_the_sessions_units() {
+	path := os.join_path(sheets, 'reference.toml')
+	text := os.read_file(path)!.replace('outlet_P = "5 bar"', 'outlet_P = "110 bar"')
+	mut messages := []string{}
+	for units, want in {
+		'SI':          ''
+		'engineering': "can't raise 30 bar to 110 bar"
+		'field':       "can't raise 435.11 psi to 1595.4 psi"
+	} {
+		mut s, rec := session(units)
+		uri := opened(mut s, path, text)
+		ask(mut s, 1, 'reflux/solve', doc_params(uri, ''))
+		res := answer_to(mut s, rec, 1)['result']!.as_map()
+		report := json2.decode[flowsheet.Report](res['report']!.json_str())!
+		e := report.error or { panic(units) }
+		assert e.message.contains("can't raise 3000000 Pa to 11000000 Pa"), e.message
+		messages << e.message
+		said := res['said'] or {
+			assert want == '', units
+			continue
+		}
+		for of in [e.message, e.reason] {
+			got := (said.as_map()[of] or { panic('${units}: ${of}') }).str()
+			assert got.contains(want) && want != '', got
+		}
+	}
+	assert messages.len == 3 && messages.all(it == messages[0])
+}
+
+// A shortcut design's stages in a column: with a partial condenser, itself an
+// equilibrium stage, there are as many as the design has.
+fn test_a_partial_condenser_is_an_equilibrium_stage() {
+	mut s, rec := session('SI')
+	path := os.join_path(sheets, 'depropanizer.toml')
+	was := os.read_file(path)!
+	head, tail := was.all_before('[unit.shortcut]'), was.all_after('[unit.shortcut]')
+	uri := opened(mut s, path, head + '[unit.shortcut]' + tail.replace('condenser = "total"',
+		'condenser = "partial"'))
+	ask(mut s, 1, 'reflux/solve', doc_params(uri, ''))
+	res := answer_to(mut s, rec, 1)['result']!.as_map()
+	_, equilibrium := table_column(res, 'design shortcut', 'equilibrium stages')
+	_, column := table_column(res, 'design shortcut', 'stages in a column')
+	assert equilibrium[0] > 2.0 && column == [math.round(equilibrium[0])]
+}
+
 // A set of one's own: the streams in R, psia and SI's mol/s, each the
 // report's number converted.
 fn test_tables_are_in_a_set_of_ones_own() {
@@ -667,9 +714,16 @@ fn test_a_solves_unit_tables_are_its_reports_numbers() {
 		for u in report.units {
 			if c := u.shortcut {
 				t := table('design ${u.name}')
-				assert t.heads == ['stages []', 'least stages []', 'feed stage []', 'reflux ratio []',
-					'least reflux ratio []', 'top temperature [K]', 'bottom temperature [K]']
-				assert t.rows == [[c.n, c.n_min, f64(c.feed_stage), c.r, c.r_min, c.t_top, c.t_bottom]]
+				mut heads := ['equilibrium stages []', 'least stages []', 'stages in a column []',
+					'feed stage []', 'reflux ratio []', 'least reflux ratio []', 'top temperature [K]',
+					'bottom temperature [K]']
+				heads << compounds.map('relative volatility of ${it} []')
+				assert t.heads == heads
+				// The golden's condenser is total, so a column has one stage more.
+				mut want := [c.n, c.n_min, math.round(c.n) + 1.0, f64(c.feed_stage), c.r, c.r_min,
+					c.t_top, c.t_bottom]
+				want << c.alpha
+				assert t.rows == [want]
 				seen['shortcut']++
 			}
 			if x := u.exchanger {

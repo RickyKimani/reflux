@@ -149,7 +149,7 @@ fn test_a_g_with_no_value_leaves_the_viscosity_none() {
 	assert warm.viscosity == none
 	assert warm.thermal_conductivity != none && warm.surface_tension != none
 	assert warm.transport_notes.len == 1
-	assert warm.transport_notes[0].starts_with('no viscosity: the Grunberg–Nissan G of Water and Methanol at 320.0 K: '), warm.transport_notes[0]
+	assert warm.transport_notes[0].starts_with('no viscosity: the Grunberg–Nissan G of Water and Methanol at 320 K: '), warm.transport_notes[0]
 	assert warm.transport_notes[0].contains('square root'), warm.transport_notes[0]
 }
 

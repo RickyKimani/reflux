@@ -4,6 +4,7 @@ import flash
 import flowsheet
 import math
 import numeric
+import quantity
 
 // StreamRun is a stream through a run, a value at each time.
 pub struct StreamRun {
@@ -154,7 +155,7 @@ fn motion(l flowsheet.Loaded, plan flowsheet.DynamicPlan, start ?flowsheet.Solut
 		c := if sol := start { v.from_steady(sol, l)! } else { v.from_own(l)! }
 		t, _, cold := heat_of(l.sheet.units[v.unit].unit)
 		if cold && t > 0.0 && math.abs(t - c.state.t) > 1e-9 * t {
-			return refuse(v.name, "it's held at ${t} K, so it can't start at ${c.state.t} K")
+			return refuse(v.name, "it's held at ${quantity.said(t, .temperature)}, so it can't start at ${quantity.said(c.state.t, .temperature)}")
 		}
 		contents << c
 		vessels[k] = v.based(c.state.t)

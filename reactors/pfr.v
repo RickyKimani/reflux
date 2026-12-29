@@ -4,6 +4,7 @@ import flowsheet
 import kinetics
 import math
 import numeric
+import quantity
 import thermo
 import transport
 
@@ -228,7 +229,7 @@ fn (mut o PfrOde) ergun(t f64, p f64, flows []f64) !f64 {
 fn (mut o PfrOde) eval(v f64, y []f64, mut f []f64) ! {
 	t, p := o.tp(v, y)
 	if !(t > 0) || !(p > 0) {
-		return error('no state at ${t} K and ${p} Pa')
+		return error('no state at ${quantity.said(t, .temperature)} and ${quantity.said(p, .pressure)}')
 	}
 	flows := y[..o.n]
 	st := o.src.state(t, p, flows)!
@@ -384,7 +385,7 @@ fn (r Pfr) integrate(fl thermo.Fluid, inlets []flowsheet.Stream, h0 f64) !flowsh
 	mut o := r.ode(fl, inlet)!
 	has_t, has_p := o.has_t, o.has_p
 	if r.drop == .given && !(inlet.p - r.pressure_drop > 0) {
-		return spec_error(r.name, 'a drop of ${r.pressure_drop} Pa from ${inlet.p} Pa leaves no pressure')
+		return spec_error(r.name, 'a drop of ${quantity.said(r.pressure_drop, .pressure_difference)} from ${quantity.said(inlet.p, .pressure)} leaves no pressure')
 	}
 	mut y0 := inlet.flows.clone()
 	total := inlet.total()
@@ -425,7 +426,7 @@ fn (r Pfr) integrate(fl thermo.Fluid, inlets []flowsheet.Stream, h0 f64) !flowsh
 			// The flash's T and the integrated one agree to the integration's
 			// tolerance, or the energy equation and the fluid disagree.
 			if math.abs(s.t - t_end) > 100 * r.rtol * t_end + 1e-9 * t_end {
-				return failed(r.name, 'its outlet is at ${s.t} K by its energy balance and ${t_end} K by its integration')
+				return failed(r.name, 'its outlet is at ${quantity.said(s.t, .temperature)} by its energy balance and ${quantity.said(t_end, .temperature)} by its integration')
 			}
 			s
 		}

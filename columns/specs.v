@@ -2,6 +2,7 @@ module columns
 
 import expr
 import math
+import numeric
 import quantity
 
 // Specs as equations (D10, as amended in step 4): each spec an equation
@@ -71,6 +72,79 @@ pub fn products_of(config Config) []ProductDef {
 	out << ProductDef{'bottoms', .bottoms, config.stages - 1}
 	return out
 }
+
+// within_feeds refuses products that the feeds can't make, whatever the stages do,
+// before anything is solved (M16 step 2): no search for a column that can't be says
+// why there's none. It looks at what the specs fix outright and the draws' own rates.
+fn (col &Column) within_feeds() ! {
+	products := col.product_defs()
+	fixed := col.simple_specs()
+	mut flow := []f64{len: products.len} // each product's, or 0 where the stages set it
+	for i, p in products {
+		for d in col.config.draws {
+			if d.name == p.name {
+				flow[i] = d.rate
+			}
+		}
+	}
+	mut fed := []f64{len: col.nc}
+	for f in col.config.feeds {
+		for i, x in f.flows {
+			fed[i] += x
+		}
+	}
+	mut wanted := []f64{len: col.nc}
+	for i, slot in col.specs.slots {
+		v := fixed[col.specs.slot_name(i)] or { continue }
+		if slot.kind == .product_f {
+			flow[slot.product] = v
+		} else if slot.kind == .product_n {
+			wanted[slot.comp] += v
+		}
+	}
+	mut asked, mut unasked := []string{}, []string{}
+	for i, p in products {
+		if flow[i] > 0.0 {
+			asked << p.name
+		} else {
+			unasked << p.name
+		}
+	}
+	total := numeric.sum(flow)
+	what := if asked.len == 1 {
+		'${asked[0]} is asked for at ${quantity.said(total, .molar_flow)}'
+	} else {
+		'${asked.join(' and ')} are asked for at ${quantity.said(total, .molar_flow)} in all'
+	}
+	if total > col.fref * (1.0 + hair) {
+		return bad('${what}, and its feeds bring ${quantity.said(col.fref, .molar_flow)}')
+	}
+	if unasked.len > 0 && total >= col.fref * (1.0 - hair) {
+		return bad('${what}, all that its feeds bring, which leaves nothing for ${unasked.join(' or ')}')
+	}
+	for k, w in wanted {
+		if w > fed[k] * (1.0 + hair) {
+			return bad('${col.members[k]} is asked for at ${quantity.said(w, .molar_flow)}, and its feeds bring ${quantity.said(fed[k], .molar_flow)} of it')
+		}
+	}
+	for i, slot in col.specs.slots {
+		x := fixed[col.specs.slot_name(i)] or { continue }
+		if slot.kind != .product_x {
+			continue
+		}
+		name := products[slot.product].name
+		if x > 1.0 {
+			return bad('${name} is asked for with a mole fraction of ${quantity.figures(x, 6)} of ${col.members[slot.comp]}')
+		}
+		f := flow[slot.product]
+		if f * x > fed[slot.comp] * (1.0 + hair) {
+			return bad('${name} is asked for at ${quantity.said(f, .molar_flow)} with a mole fraction of ${quantity.figures(x, 6)} of ${col.members[slot.comp]}, which takes ${quantity.said(f * x, .molar_flow)} of it, and its feeds bring ${quantity.said(fed[slot.comp], .molar_flow)}')
+		}
+	}
+}
+
+// hair is how near two flows are the same, as a fraction of them.
+const hair = 1e-9
 
 // Dep is one term of a name's derivative: in z = [x, u], index i, d.
 struct Dep {

@@ -205,7 +205,7 @@ fn test_a_fourth_phase_is_refused() {
 		assert err is flash.FlashError && (err as flash.FlashError).kind == .more_phases, err.msg()
 		// The reason is the fourth phase, found by the split of three's own
 		// verification, not three liquids named after a split of four.
-		assert err.msg().contains('-phase split at 350.0 K and 500000.0 Pa is unstable: a 4th phase'), err.msg()
+		assert err.msg().contains('-phase split at 350 K and 500000 Pa is unstable: a 4th phase'), err.msg()
 	}
 }
 

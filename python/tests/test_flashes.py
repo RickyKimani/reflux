@@ -148,7 +148,7 @@ def test_each_kind_of_failure_has_its_status(m3, db):
         z = [0.4, 0.6]
         r = f.dew_t([90e5, 100e5], z)
         assert r.status.tolist() == [Status.NO_CONVERGENCE, Status.OUTSIDE_ENVELOPE]
-        assert r.reason(0).startswith("flash: the dew point at 9e+06 Pa")
+        assert r.reason(0).startswith("flash: the dew point at 9000000 Pa")
         assert f.bubble_t(100e5, z).status == Status.OUTSIDE_ENVELOPE
         assert np.all(r.phases == 0) and np.all(np.isnan(r.x))
         # Further above it, a vapour-fraction flash fails as its iteration
@@ -181,5 +181,5 @@ def test_each_kind_of_failure_has_its_status(m3, db):
         assert bad.status.tolist() == [Status.BAD_INPUT] * 2
         assert bad.reason(0) == "β = 1.5: a vapour fraction must be between 0 and 1"
         assert f.flash_tv(300.0, -1.0, [0.5, 0.5]).reason(()) == (
-            "V = -1.0 m3/mol: a molar volume must be finite and above 0")
+            "V = -1 m3/mol: a molar volume must be finite and above 0")
         assert f.flash_uv(np.nan, 1e-3, [0.5, 0.5]).reason(()) == "U = nan J/mol: it must be finite"

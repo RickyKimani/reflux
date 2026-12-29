@@ -179,12 +179,6 @@ fn test_against_mpmath() {
 			assert wx <= 1e-12, '${c.name} at ${s.t} K, ${s.v} m³: X ${w.x} against ${s.x}'
 			assert wf <= 1e-12, '${c.name} at ${s.t} K, ${s.v} m³: F ${r.f} against ${s.f}'
 			assert wd <= 1e-12, '${c.name} at ${s.t} K, ${s.v} m³: a derivative off by ${wd}'
-			// residual_of's fewer sweeps give the same first derivatives.
-			r1 := residual_of(w, s.t, s.v, s.n)
-			assert worst_rel(r1.f_n, r.f_n) <= 1e-14 && worst_rel([r1.f_t, r1.f_vv], [
-				r.f_t,
-				r.f_vv,
-			]) <= 1e-14
 			worst[0] = math.max(worst[0], wx)
 			worst[1] = math.max(worst[1], wf)
 			worst[2] = math.max(worst[2], wd)

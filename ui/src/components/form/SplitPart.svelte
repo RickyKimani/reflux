@@ -4,7 +4,7 @@
   import type { UnitEdit } from '../../unitedit.svelte';
   import type { Table, Value } from '../../lib/basis';
   import { tableAt, text } from '../../lib/basis';
-  import { isNumeric, lacksKey, portLabel, splitRest } from '../../lib/unitform';
+  import { fractionOf, lacksKey, portLabel, splitRest } from '../../lib/unitform';
   import FormRow from './FormRow.svelte';
   import QuantityInput from './QuantityInput.svelte';
   let { edit, need }: { edit: UnitEdit; need: boolean } = $props();
@@ -27,7 +27,7 @@
   const flows = $derived(flowsNow());
   const of = $derived(ofNow());
   const named = $derived(namedNow());
-  const sum = $derived(list.map((x) => (text(x) === '' ? 0 : Number(text(x)))).reduce((a, b) => a + b, 0));
+  const sum = $derived(list.map((x) => (text(x) === '' ? 0 : fractionOf(text(x)))).reduce((a, b) => a + b, 0));
 
   const set = (key: string, value: Value) => ({ op: 'set', key: ['unit', edit.name, key], value });
   function way(box: HTMLSelectElement) {
@@ -111,10 +111,13 @@
       />
     </FormRow>
   {/each}
-  {#if outs.length > 2 && list.some((x) => isNumeric(text(x)))}
-    <p class="secondary" class:off={!(Math.abs(sum - 1) <= 1e-9)}>
-      Sum {Number(sum.toPrecision(12))}{Math.abs(sum - 1) <= 1e-9 ? '' : ': they add up to 1'}
-    </p>
+  {#if outs.length > 2}
+    <p class="secondary">Change one, and the last of the others takes what's left.</p>
+    {#if list.some((x) => text(x) !== '') && !(Math.abs(sum - 1) <= 1e-9)}
+      <p class="secondary off">
+        {Number.isNaN(sum) ? '' : `Sum ${Number(sum.toPrecision(12))}: `}they add up to 1
+      </p>
+    {/if}
   {/if}
 {/if}
 

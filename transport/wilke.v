@@ -1,6 +1,7 @@
 module transport
 
 import math
+import quantity
 
 // Wilke is a gas mixture's viscosity at low pressure (M9's D10, moved here
 // by M5b's D2 with its arithmetic): each compound's from its vapour-viscosity
@@ -82,7 +83,7 @@ pub fn (w Wilke) at(t f64, mut k WilkeAt) ! {
 	for i in 0 .. n {
 		k.mu[i] = w.pure[i].at(t)
 		if !(k.mu[i] > 0) || math.is_inf(k.mu[i], 1) {
-			return error('the viscosity of compound ${i} at ${t} K is ${k.mu[i]} Pa·s')
+			return error('the viscosity of compound ${i} at ${quantity.said(t, .temperature)} is ${quantity.figures(k.mu[i], 6)} Pa·s')
 		}
 	}
 	for i in 0 .. n {

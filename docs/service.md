@@ -543,6 +543,12 @@ same run, as text, byte for byte (the application's copy and export), or
 null where the command writes none: a failed solve, and the runs whose
 command has no `--csv`.
 
+A report's messages (an error's, a warning, a note, why a point has no value) have
+their amounts in SI, as the command line writes them. In another set, the answer has
+`"said"` beside its report: an object of each message with an amount in it, as the
+report has it, to the same message in the set's units, to five figures. It's left out
+where there are none. A refused request's own `message` is in the set's units already.
+
 A run on a document takes `{"textDocument": {"uri"}}` and uses the model its
 text last loaded to; one that doesn't load is refused (RequestFailed, with
 its first diagnostic's line). `name` names one of the file's studies,
@@ -568,8 +574,10 @@ vapour's H, from the top) with `column NAME x` and `column NAME y` (their
 mole fractions), and a heat exchanger's `exchanger NAME` (its curves: the
 duty from the hot inlet, T hot and T cold). An exchanger and a shortcut
 column have a `design NAME` of one row too: its UA and least approach (a
-difference, in K in every set), or its stages, feed stage and reflux ratio,
-the least of each, and its end temperatures.
+difference, in K in every set), or its equilibrium stages, the least of them, the
+stages in a column (to the nearest, its condenser and reboiler counted),
+its feed stage as a column numbers it, its reflux ratio and the least, its end
+temperatures, and each component's relative volatility, over the heavy key's.
 
 ### `reflux/study`
 

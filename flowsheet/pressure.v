@@ -2,6 +2,7 @@ module flowsheet
 
 import flash
 import math
+import quantity
 import thermo
 
 // PressureMode says what a pressure-changing unit's value is.
@@ -26,7 +27,7 @@ fn check_pressure(unit string, mode PressureMode, value f64) ! {
 		.delta_p { value >= 0.0 }
 	}
 	if !ok || !math.is_finite(value) {
-		return bad_spec(unit, 'a pressure specification of ${mode} ${value} Pa')
+		return bad_spec(unit, 'a pressure specification of ${mode} ${quantity.said(value, .pressure)}')
 	}
 }
 
@@ -45,7 +46,7 @@ fn pressure_up(unit string, mode PressureMode, value f64, inlet f64) !f64 {
 		.delta_p { inlet + value }
 	}
 	if p < inlet {
-		return bad_spec(unit, "it can't lower ${inlet} Pa to ${p} Pa")
+		return bad_spec(unit, "it can't lower ${quantity.said(inlet, .pressure)} to ${quantity.said(p, .pressure)}")
 	}
 	return p
 }
@@ -57,10 +58,10 @@ fn pressure_down(unit string, mode PressureMode, value f64, inlet f64) !f64 {
 		.delta_p { inlet - value }
 	}
 	if !(p > 0.0) {
-		return bad_spec(unit, 'a drop of ${value} Pa from ${inlet} Pa leaves no pressure')
+		return bad_spec(unit, 'a drop of ${quantity.said(value, .pressure_difference)} from ${quantity.said(inlet, .pressure)} leaves no pressure')
 	}
 	if p > inlet {
-		return bad_spec(unit, "it can't raise ${inlet} Pa to ${p} Pa")
+		return bad_spec(unit, "it can't raise ${quantity.said(inlet, .pressure)} to ${quantity.said(p, .pressure)}")
 	}
 	return p
 }

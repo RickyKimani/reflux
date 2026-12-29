@@ -194,7 +194,7 @@ The lessons and vulpi aren't criteria, so neither can hold up the release.
 | D13 | The pipe | One phase: Darcy, with Colebrook's friction factor and laminar flow. Two phases: Beggs and Brill, at any slope. Length, diameter, roughness, rise and fittings. Heat by a U and the surroundings' T, by a duty, or none. P and enthalpy integrated along it. Two liquids refused, and so is a flow at the speed of sound. | One method that covers every slope, with an independent reference. |
 | D14 | The extractor | Counter-current stages in a new unit, `extractor`, in the `columns` module. Each stage is two liquids in balance, at a given T or adiabatic. Solved by Newton on M7's block solver. A stage where the two would mix fully is refused by number. **Amended in step 0:** it starts from the two liquids that all the feed and solvent together make, then from a perfect separation if that fails. Stage 1 is where the feed enters. | An extractor's stage is a column's with a second liquid for its vapour, but its start and its failures are its own. |
 | D15 | The yield reactor | Each product's yield as mass per mass of feed, or of one named reactant. They must add up in mass, or it's refused. Elements that don't balance are a warning, with how much. | Measured yields never balance to the atom, and cuts have no atoms. |
-| D16 | Refusals' numbers | An error carries its numbers with their dimensions. The command line writes them in SI, the application in your units, both rounded to six figures. | The deferred list: "above the lowest inlet, 1e+07 Pa" with bar chosen. |
+| D16 | Refusals' numbers | An error carries its numbers with their dimensions. The command line writes them in SI, the application in your units, both rounded to six figures.<br>**Clarified in step 3:** a message carries them in its own text, each written one way, `quantity.said`: six figures and SI's unit, a difference's in words ("20 kelvins"). What it writes, `quantity.amounts` reads back, however many units have quoted the message since. The report stays the command's own, and the service sends the same messages beside it in your units, to five figures: six of one unit's aren't quite six of another's. | The deferred list: "above the lowest inlet, 1e+07 Pa" with bar chosen. |
 | D17 | Derivatives | Exact for the yield reactor, the efficiencies and the extractor, from the matrix it solves with. The pipe is differenced alone. | Beggs and Brill's flow patterns have edges, where an exact slope would be one side's. |
 | D18 | Runs through time | A pipe and a yield reactor settle at once. An extractor is refused, as columns are. A closed loop is refused too. | Its trays hold liquid. A closed loop's flow would need its own dynamics. |
 | D19 | Formats | File format 11, report format 10. ABI 2 stays. | New tables, and new tables in the report. |
@@ -226,20 +226,20 @@ B doesn't wait for A. C, D, E and F don't need each other, so their order can ch
    - **mockups:** a loop's form and how the diagram shows one, a cut's and a curve's in
      Components, the three units' forms and symbols, and the installer's window: installing,
      updating, done and uninstalling.
-1. **Reactions, reactors and vessels.** `reflux kinetics check` and `explain` read any format
-   (they refuse 4 and later, so nothing the application writes). A Gibbs reactor whose
+1. **Reactions, reactors and vessels — done** (2026-12-29; "Bundle B, written up", below). `reflux kinetics check`
+   and `explain` read any format (they refuse 4 and later, so nothing the application writes). A Gibbs reactor whose
    feed can't change gives it back. A vessel's second start no longer begins from two
    identical phases, where rounding decides what comes of it (found by M13's CI).
-2. **Asked for the impossible.** A column asked for more product than its feeds, which now
+2. **Asked for the impossible — done.** A column asked for more product than its feeds, which now
    takes 17 s and never says why, and an exchanger's outlet past the other side's inlet:
    both refused before anything's solved. **Added in step 0:** a feed warmed by its own
    product, which v0.13.0 refuses though it has an answer ("Step 0, written up").
-3. **Refusals in your units** (D16).
-4. **The application's small ones.** A whole phase envelope no longer sounds cut short, a
+3. **Refusals in your units — done** (D16).
+4. **The application's small ones — done.** A whole phase envelope no longer sounds cut short, a
    splitter's third outlet can be changed, a feed's percentages can be edited, Models fits
    a narrow window, and a shortcut column's design says which stages it counts.
-5. **PC-SAFT** (D3), its second derivatives and its association among them.
-6. **CPA** the same way, then the timings against FeOS and DWSIM.
+5. **PC-SAFT — done** (D3), its second derivatives and its association among them.
+6. **CPA — done,** the same way, then the timings against FeOS and DWSIM.
 7. **Closed loops solved** (D5 to D7), their refusals, and the report.
 8. **Closed loops varied:** specs and studies on a loop's flow, and their derivatives.
 9. **Cuts** (D8, D9, D11).
@@ -258,6 +258,16 @@ B doesn't wait for A. C, D, E and F don't need each other, so their order can ch
 
 **Beside the steps:**
 
+- **The installers' licences, made by CI — done** (2026-12-29, the owner's addition).
+  - `ui/tools/licences.ts` writes `THIRD-PARTY-LICENSES.txt` at every build of the
+    application. The list of what's in the window comes from that very build
+    (`ui/tools/bundled.ts`), and the Rust crates from Cargo, for Windows and Linux together.
+  - It's in every installer, which carried the data's licences alone before, and CI
+    keeps it as `licences` for the release. CI holds the installed copies to it.
+  - A package under a licence nobody has agreed to stops the build, by name. So does one
+    whose licence has no text anywhere in the file.
+  - Its 20 npm packages and 307 crates, with their licences and addresses, are those of the
+    file made by hand for 0.13.0.
 - **Lessons:** `natural-gas`, `depropanizer`, `co2-wash`, `water-butanol`, `methanol-plant`,
   `steam-reformer`, `fuel-cell`.
 - **Vulpi,** in January (D21).
@@ -371,6 +381,166 @@ and the numbers are reflux 0.13.0's and these spikes'.
 
 No code of reflux's changed in step 0, so no tests ran. The V probes pass `v fmt -verify`
 and `v vet`.
+
+## Bundle B, written up
+
+Steps 1 to 6, built together (2026-12-29). Nothing in it amends a decision. D16 is clarified:
+how a message carries its numbers, and that the application shows them to five figures.
+
+### Step 1: reactions, reactors and vessels
+
+- **`reflux kinetics check` and `explain` read any format,** so they run on what the
+  application writes. So do fits. They refused 4 and later because the formats were typed into
+  the readers. Now one table says which sections a file may have since which format
+  (`other_sections`, `flowsheet/reactions.v`), and a test reads a flowsheet of the newest
+  format, whatever that is.
+- **A Gibbs reactor whose feed can't change gives it back.** Two things were wrong:
+  - Water alone can't make hydrogen, since nothing there can take its oxygen, but it takes
+    two elements' rows together to show it. `reach` (`equilibrium/equilibrium.v`) now finds
+    what a feed can make, by a small quadratic programme.
+  - Water at 900 K does come apart, by a few parts in 10⁸. The elements' rows are then all
+    but proportional, and what tells them apart was lost to rounding. If the usual way fails,
+    it begins again with the rows rewritten by the species there's most of.
+- Held to: all 63 feeds that six species allow (methane, water, hydrogen, CO, CO₂, oxygen).
+  Which species each can make is counted by brute force over the reactions, and every answer,
+  at 900 K and at 300, is within 1.5e-13 of each reaction's own ln K.
+- **Left for later** (`deferred.md`): a feed with a millionth of something in it is still
+  refused now and then by the balance check, 2 of 1,890 tried.
+- **A vessel's second start is two different phases.** Each component is shared by Wilson's K,
+  so that the vapour gets half the moles, at the pressure where the two would balance. Of 200
+  vessels started hundreds of kelvins off, 195 or 196 are now solved, where 163 to 167 were.
+  One state still hangs on the compiler's rounding, where four did.
+
+### Step 2: asked for the impossible
+
+- **A feed warmed by its own product solves,** by all five methods, in at most 4 passes. The
+  exchanger still refuses an empty side. While a recycle's tears are moving, though, a refused
+  unit may name another to be calculated in its place (`flowsheet/stand.v`). An exchanger's
+  lets its streams past each other, or exchanges nearly all they have.
+  - **No answer has a stand-in in it.** Tears that close with one still there are refused, in
+    the exchanger's own words. If the passes run out first, the message adds what still
+    couldn't be done. A unit written in Python that fails there keeps its own words, its
+    traceback's last line last.
+  - It's more than step 0 tried. Letting the streams past isn't enough where a reactor gives
+    heat, not a temperature: the feed never gets hot enough to start. Exchanging what there is
+    gets it there.
+- **A column is held to its feeds before anything's solved** (`within_feeds`,
+  `columns/specs.v`): its products' flows, any one component's, and a mole fraction. 101 from
+  a feed of 100 took 17 s to fail. It's now refused at once, "distillate is asked for at
+  101 mol/s, and its feeds bring 100 mol/s".
+  - On a recycle that begins empty, the refusal says so, and that an `[estimate]` may reach an
+    answer. A test follows that advice, and it does.
+- **An exchanger's outlet past the other side's inlet** is refused as that, with both
+  temperatures.
+
+### Step 3: refusals in your units
+
+- **Every amount in a message is written one way,** `quantity.said`: six figures and SI's
+  unit. About 260 messages were changed. "333.33333333333337 mol/s" and "1e+06 Pa to
+  500000.0 Pa" are gone.
+- **The application shows them in the units chosen.** What `said` writes, `quantity.amounts`
+  reads back, even from inside a longer message. The service sends each message in your units
+  beside the report, and the report stays the command's own, byte for byte.
+- With bar chosen, a valve asked for 110 bar from 30 says "can't raise 30 bar to 110 bar". In
+  field units it says "435.11 psi to 1595.4 psi".
+- A difference is written in words, "375 kelvins apart", so that it isn't converted as a
+  temperature.
+
+### Step 4: the application's small ones
+
+- **A whole phase envelope** no longer says "ended". One cut short says "ended early", and why,
+  on the command line too.
+- **A splitter's shares:** change one and the last of the others takes what's left, however many
+  outlets there are.
+- **A feed's percentages** are kept as typed: `"50 %"` stays that in the file. So does a vapour
+  fraction.
+- **A shortcut column's design** has its equilibrium stages, the stages a column's form would
+  want, the feed stage counted the same way, and the relative volatilities. The two fields that
+  shared a name are "Light key distilled" and "Heavy key distilled".
+- **Models in a narrow window** keeps everything inside its pane, and the count in Components
+  stays on one line.
+- The `column-design` lesson's words and pictures follow the new names. The `heat-exchanger`
+  lesson's words follow step 2's new refusal, and step 3's units.
+
+### Steps 5 and 6: PC-SAFT and CPA
+
+`tools/gen_m16_bench.py`, v0.13.0, this version and FeOS in five turns on one machine:
+
+| | v0.13.0 | Now | FeOS | Criterion 2 |
+|---|---|---|---|---|
+| PC-SAFT, PT flash of a natural gas | 9.34 ms | 1.19 ms | 1.13 ms | at most 1.25 times FeOS's: **1.05** |
+| PC-SAFT, its envelope | 844 ms | 125 ms | 230 ms | at most half: **0.15** |
+| PC-SAFT, F and its first derivatives | 12.5 µs | 1.08 µs | | |
+| CPA, PT flash of water and methanol | 24.6 ms | 2.25 ms | | at most half: **0.09** |
+
+DWSIM's PC-SAFT flash takes 1.96 s.
+
+- **What was done** is D3: T and n's part once a flash's volume search (`SaftMix`, `CpaMix`),
+  the gradient by hand and generic over a number and a `numeric.Jet`, and a sweep of it for
+  each second derivative (`eos/gradient.v`). `design.md`'s "One gradient, swept" has it.
+- **The association is solved another way too.** It's Newton in ln X with Michelsen's diagonal,
+  which every row's diagonal outweighs, so it needs no pivoting and nothing is allocated.
+  Starting from the last volume's fractions saves a quarter of its steps. It never had to begin
+  again, at 288,000 random volumes over ten orders of magnitude, so nothing in it tries to.
+- **The values:** within 1.2e-13 of mpmath's, on both models, as M12's were. Against M12's own
+  hyper-dual form, which stays as the tests' second opinion (`eos/hyper.v`), every derivative
+  agrees to 2.6e-12 at 1,008 states.
+- **Nothing else moved or slowed.** 40 flowsheets by their own method, v0.13.0 and this version
+  in turns: every product's flows are the same bits but `cpa_decanter`'s, which solves in a
+  tenth of the time. The median is 0.99 times v0.13.0's, the slowest 1.07.
+- **Found:** a compound with only acceptor sites, by itself, has nothing to bond with, and my
+  first version crashed on it. The search for a volume found that, and each model has a test of
+  it now.
+- **Found:** every state in M12's fixtures has one mole in all, so none of them would notice a
+  missing N. The second opinion is now asked at 2.6, 1 and 0.01 moles.
+
+### Planted mistakes
+
+| | Planted | Caught | After a test | Code went | Explained |
+|---|---|---|---|---|---|
+| V, steps 1 to 4 | 75 | 59 | 4 | 9 | 3 |
+| V, steps 5 and 6 | 70 | 62 | 2 | 1 | 5 |
+| Stryker, the application's changed lines | 302 | 289 | 2 | 5 | 6 |
+| Stryker, the licences' tool | 120 | 92 | 16 | 4 | 8 |
+
+- **Code that went** for want of anything to notice it: a special case for one species, which
+  the general search covers; the pressures a stand-in took off streams that no answer keeps;
+  two more of its cases; a retry of the association that never ran; and a step of six-figure
+  rounding that a logarithm is never wrong enough to need.
+- **The explained in V.** Five guard against what was never seen, or cost steps and not
+  answers. One keeps a loop that needs no stand-in on the steps it took before. One is a held
+  pressure that Newton's first step puts right anyway. One is a tie at the sixth figure that
+  another C library may round the other way.
+- **The licences' tool:** another 149 are in what reads the packages' folders and asks Cargo.
+  Each build of the installers runs that, and no unit test does.
+
+### Checked
+
+- **The full tcc check:** 247 test files in 53 minutes. 244 passed, and the other three once put
+  right: two quoted a message's old wording, and one asked a column for more than its feed to see
+  Newton fail, which is now refused before it. Format, vet, the build and the smoke runs pass.
+- **From Python:** 296 tests. 293 passed in the last whole run, and the other three once put right:
+  they quoted a message's old wording.
+- **The application:** 1,750 unit tests, the 88 browser tests with the parity table, and all
+  eighteen lessons, their steps done in the window. One browser test raced Auto-solve's answer,
+  which opens the results and so narrows the form it had just scrolled. It waits for it now.
+
+### For 0.14.0's CHANGELOG entry
+
+- **Fixed:** the faults of steps 1, 2 and 4, each by what a user saw. A feed warmed by its own
+  product comes first.
+- **Changed:** every message writes its amounts to six figures with SI's unit, so a script that
+  matches a message's words may need a look. The application shows them in the units chosen.
+- **Changed:** `reflux envelope` says "ended early", and only of an envelope cut short. The
+  report's `ended` and `complete` are as they were.
+- **Changed:** a run's answer from `reflux serve` may have `said` beside its report
+  (`docs/service.md`), and a shortcut column's `design` table has other columns.
+- **Faster:** PC-SAFT and CPA, with the table's numbers.
+- **The installers** hold the licences of everything in them, and the release has the same file.
+- **Golden reports:** `cpa_decanter.json`'s numbers moved by rounding, 3e-14 of each at most.
+  In `two_columns.json`, `psrk_absorber.json`, `cat1.json` and `reformer.json` only the notes on
+  transport are written another way, "600 K" for "600.0 K". The other fourteen are the same
+  bytes.
 
 ## What you can give
 

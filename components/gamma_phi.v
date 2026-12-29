@@ -1,6 +1,7 @@
 module components
 
 import activity
+import quantity
 import tdep
 import thermo
 
@@ -206,7 +207,7 @@ pub fn (db Database) gamma_phi(names []string, opts GammaPhiOptions) !GammaPhiSe
 	lo := liquid_bottom(psat[begins], density[begins])
 	if hi < lo {
 		a, b := records[ends].name, records[begins].name
-		return error("no temperature has a liquid of ${a} and ${b}: ${a}'s vapour pressure and liquid density end at ${hi} K (its Tc is ${comps[ends].tc} K), and ${b}'s begin at ${lo} K; ${bank.file} has no constant for ${a} in the others, so it can't be a Henry's-law solute")
+		return error("no temperature has a liquid of ${a} and ${b}: ${a}'s vapour pressure and liquid density end at ${quantity.said(hi, .temperature)} (its Tc is ${quantity.said(comps[ends].tc, .temperature)}), and ${b}'s begin at ${quantity.said(lo, .temperature)}; ${bank.file} has no constant for ${a} in the others, so it can't be a Henry's-law solute")
 	}
 	solvent_cas := solvents.map(cas[it])
 	for o in opts.pairs {

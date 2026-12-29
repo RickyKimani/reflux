@@ -309,11 +309,12 @@ fn test_nrtl_methanol_water() {
 	assert sol.iterations <= 6, '${sol.iterations}'
 }
 
-// A failure says how far the solver got: here, a bottoms flow above the
-// feed's, which no answer meets (measured: a block singular after 13
-// iterations, the spec the worst row at 0.43 of its scale).
+// A failure says how far the solver got: here, bottoms hotter than any of the feed
+// boils at 15 bar, which no answer meets (measured: no step along Newton's direction
+// after 11 iterations, the spec the worst row at 0.37 of its scale). More bottoms than
+// feed, as this asked until M16, is refused before anything's solved.
 fn test_failure_says_how_far() {
-	col := pr_depropanizer('bottoms.F = 120 mol/s')!
+	col := pr_depropanizer('bottoms.T = 600 K')!
 	x0, u0 := col.start()!
 	col.newton(x0, u0, max_iterations: 30) or {
 		assert err is SolveError, err.msg()
@@ -323,7 +324,7 @@ fn test_failure_says_how_far() {
 		assert e.residual > 0.1 && err.msg().contains('worst residual'), err.msg()
 		return
 	}
-	assert false, 'a bottoms flow above the feed was met'
+	assert false, 'bottoms at 600 K were met'
 }
 
 // Inside-out's iterations on each idealised column, outer and inner, and

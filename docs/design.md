@@ -932,7 +932,7 @@ which then has none. One compound alone is its own value times its
 factors, with no mixing rule's rounding. A gas has no surface tension. A
 value that a mixing rule's arithmetic makes other than positive and finite
 (a pair's G large enough to overflow exp) is none, saying so. Numbers in a
-reason or note are to 6 significant figures (`transport.shown`, by
+reason or note are to 6 significant figures (`quantity.figures`, by
 `math.round` on an exact power of ten), so that a report's notes read the
 same from tcc's build as from gcc's.
 
@@ -2328,8 +2328,24 @@ C is the element matrix, a row per element of the feed's species, with a
 row of its own for each species held inert or without a formula. Before
 anything else, what the feed can't make goes: a row whose coefficients
 share a sign, with nothing of it in the feed (an element the feed hasn't),
-fixes its species at zero, and they and it are dropped. What's left is
-reduced to independent rows.
+fixes its species at zero, and they and it are dropped.
+
+It can take several rows together to show it (M16 step 1). Water alone can't
+make hydrogen where nothing there can take its oxygen, though hydrogen's row
+and oxygen's each have something in the feed. The changes a feed allows are
+the cone
+
+    K = {d : C·d = 0, dⱼ ≥ 0 where n⁰ⱼ = 0},
+
+and an absent species j can be made if some d in K has dⱼ > 0. With e one for
+each absent species in question and 0 elsewhere, the nearest point of K to e
+is d = 0 only where every d in K has d·e ≤ 0, so where none of them can be
+made; otherwise it has some dⱼ > 0. `numeric.qp` finds it, those with dⱼ > 0
+come out of the question, and it's asked again until it finds no more. What's
+left in question is dropped. A feed of one species, with nothing it can
+become, is its own answer.
+
+What's left is reduced to independent rows.
 
 **The RAND method in CEA's form** (Gordon and McBride, NASA RP-1311, 1994):
 Newton on the constraints' potentials π and on ln n, the total amount a
@@ -2349,6 +2365,16 @@ one step. Every species starts at an equal share of the feed's total. A
 full step that moves no species' ln n by more than 1e-10 has converged,
 Newton's error after it being of the order of its square; 500 steps
 haven't. A step that small is never damped.
+
+**A feed that hardly changes** (M16 step 1), as water at 900 K, a few parts in
+10⁸ of it dissociated, leaves the elements' rows all but proportional over
+what there is, and the difference between them, which is the hydrogen and the
+oxygen, is lost to rounding. Where the steps above don't converge they begin
+again with the rows rewritten at each step, by Gauss–Jordan on the species in
+order of amount, so that each of the m largest independent ones is in a row of
+its own, and with each row and column of the matrix over the root of its
+diagonal. The potentials are taken back by the same combinations. An answer
+found without it keeps its bits.
 
 **A cubic** (D9): φ at the answer's amounts, from the model's stable root,
 held fixed inside RAND and updated outside it until ln φ moves by no more
@@ -2731,6 +2757,8 @@ each unit balances as
   ends' ΔT. Every answer is checked along both curves: a point with
   T_h ≤ T_c is a cross, refused with where (its fraction of the duty, and
   both T). On constant-Cp lines LMTD is exact, so UA's Q is ε–NTU's.
+  A hot outlet asked for at or below the cold inlet's T, or a cold one at or
+  above the hot inlet's, is refused before any flash (M16).
   An empty outlet takes the inlet's composition, so it has a state.
 
 ## The flowsheet graph
@@ -2818,6 +2846,22 @@ tear by tear, are the history.
 enters the block is mixed as a mixer would, and a tear whose unit has another
 inlet starts empty, in that mixture's state, so the first pass is once-through.
 Any other starts as the mixture itself.
+
+**Stand-ins** (M16). A recycle's first passes have in them what its answer hasn't: a
+feed warmed by its own product meets an empty hot side, then one not hot enough yet. An
+exchanger refuses either, so v0.13.0 solved no such loop. While a block's tears still
+move, a unit that refuses its inlets may name another to be calculated in its place
+(`StandsIn`). An exchanger's:
+
+- lets its streams past each other, each as it came, where a side is empty or the hot is no
+  hotter than the cold;
+- otherwise exchanges nearly all its inlets have, to a least approach of a hundredth of
+  the difference between them.
+
+Newton takes the tangents of whichever was calculated. Tears that close with a unit
+still stood in for are refused, in that unit's own words: it can't do as it's asked at
+the answer either. A column has no stand-in. Refused on a pass whose tear began empty,
+it says so, and that an estimate of the tear may reach an answer.
 
 **Direct substitution:** x ← g(x). On a loop of gain λ the error falls by λ a
 pass, so it takes about ln(tol)/ln(λ) passes.
@@ -4052,6 +4096,12 @@ A spec's row is (lhs − rhs)/scale, the scale by its units: a flow's F, a
 power's F·10⁴ J/mol, a temperature's 100 K, else 1. Its derivatives are
 the tape's in each name, chained through each name's own in z = [x, u].
 
+Before anything is solved, what the specs fix outright (a name equal to a number) and
+the draws' own rates are held to the feeds, F = Σ feeds.F and fᵢ their component i
+(M16, `within_feeds`). Refused, each to 1e-9 of its flow: products asked for at more
+than F in all, or at all of F where another product must have some; component i asked
+for at more than fᵢ; a mole fraction above 1; and a product's F·xᵢ above fᵢ.
+
 ### Naphtali–Sandholm
 
 [newton.v](../columns/newton.v) (D7). Each iteration evaluates F and G and
@@ -4555,6 +4605,14 @@ that differentiate a flash's answer (above, "A flash's"). T and P alone wouldn't
 unknowns: a pure compound boiling, or a mixture in one more phase than its compounds,
 has many contents at one T and P. Every answer's phases are held to the tangent plane.
 
+Where one phase was, or is all that's left, and Newton fails from it, it starts again
+from a vapour and a liquid with about half of everything each. Component i has
+cKᵢ/(1 + cKᵢ) of itself in the vapour, Kᵢ Wilson's at the state before and c the one
+value that gives the vapour half the moles, by bisection on ln c. As K goes as 1/P, that
+split is in balance at P/c, so it starts there unless P is held (M16). Two halves of
+one composition, as it began from until then, are one phase twice where the model has
+one volume for it: a singular matrix, and an answer that hung on its rounding.
+
     dnᵢ/dt = Σ_in Fᵢ − Σ_out Fᵢ + V·Σⱼ νᵢⱼrⱼ
     dU/dt  = Σ_in F·h − Σ_out F·h + Q                 with V held
     dH/dt  = Σ_in F·h − Σ_out F·h + Q + V·dP/dt       with P held, V what it holds
@@ -4707,19 +4765,37 @@ vapour's from the ideal gas, each refused where its branch has no root. It
 has no F(T, V), so TV and UV refuse it, as they do IF97; below 0.3 Tc,m it
 has no state (Lee and Kesler's tables start there).
 
-### Hyper-dual numbers
+### One gradient, swept (M16)
 
-CPA's and PC-SAFT's F are written once, on hyper-duals (`hd.v`; Fike and
-Alonso, AIAA 2011-886):
+CPA and PC-SAFT are written in two pieces each (M16's D3). M12 evaluated F whole, on
+hyper-duals, at every volume, though all but V stood still.
+
+- **What depends on T and n alone is computed once** (`CpaMix`, `SaftMix`): CPA's A, B and
+  strengths Kᵢⱼ; PC-SAFT's diameters, the sums Σnᵢmᵢdᵢᵏ, m²εᵏσ³'s and Kᵢⱼ. A volume
+  function holds them, and gives F with its two slopes in u = 1/V by the chain rule in one
+  variable: every ζₖ, and CPA's B/V, is proportional to u, so that
+
+      F_V = −u²·F_u,    F_VV = u³·(2F_u + u·F_uu).
+
+- **∂F/∂T and ∂F/∂nᵢ are by hand** (`cpa_gradient`, `saft_gradient`), through what F is made
+  of. PC-SAFT's goes by its slopes gₖ = ∂F/∂ζₖ and gₘ = ∂F/∂m̄, with c = (π/6)·N_A·10⁻³⁰/V:
+
+      ∂F/∂nᵢ = c·mᵢ·(g₀ + dᵢg₁ + dᵢ²g₂ + dᵢ³g₃) + gₘ(mᵢ − m̄)/N + 2(F_W₁·y₁ᵢ + F_W₂·y₂ᵢ) − (mᵢ − 1)·ln gᵢᵢ + Σ_g∈i mᵍ·ln Xᵍ,
+      ∂F/∂T  = Σᵢ nᵢmᵢc·dᵢ′·(g₁ + 2dᵢg₂ + 3dᵢ²g₃) + F_W₁·W₁′ + F_W₂·W₂′ + (what dᵢ′ and Kᵢⱼ′ do to gᵢⱼ·Kᵢⱼ),
+
+  W₁ and W₂ being ΣΣnᵢnⱼmᵢmⱼ(εᵢⱼ/kT)ᵏσᵢⱼ³ for k = 1 and 2, and yₖᵢ = ½·∂Wₖ/∂nᵢ. CPA's goes
+  by its slopes in N, B and α = A/(RT).
+- **The second derivatives are that gradient's own** (`gradient.v`). It's written once,
+  generic over a number and a `numeric.Jet`, and a sweep of it along V, T and each nᵢ gives
+  them all: nc + 2 sweeps, where hyper-duals took (nc + 2)(nc + 3)/2 evaluations of F.
+
+The hyper-duals (`hd.v`; Fike and Alonso, AIAA 2011-886),
 
     a = re + e1·ε₁ + e2·ε₂ + e12·ε₁ε₂,    ε₁² = ε₂² = 0,
 
-so that f(x + h₁ε₁ + h₂ε₂) = f + h₁f′ε₁ + h₂f′ε₂ + h₁h₂f″ε₁ε₂ exactly, each
-part to rounding with no step. A model prepares what isn't differentiated
-(the association's fractions X at the state's real parts) and gives
-`f_hd(T, V, n)`. `residual_of` seeds two directions a sweep, 1 + ⌈(nc + 1)/2⌉
-sweeps for F, F_T, F_V, F_VV and every F_n; `residual2_of` seeds each pair of
-(T, V, n₁ … n_c), k(k + 1)/2 sweeps with k = nc + 2; `volume_derivs_of` one.
+give f(x + h₁ε₁ + h₂ε₂) = f + h₁f′ε₁ + h₂f′ε₂ + h₁h₂f″ε₁ε₂ exactly. M12's form of both
+models on them stays in `hyper.v`, where nothing is differentiated by hand, as the tests'
+second opinion on every derivative.
 
 ### Association
 
@@ -4739,19 +4815,26 @@ derivatives are Q's at fixed X, and its second are
 
     F_θφ = Q_θφ + Q_θX·X_φ,    X_φ = −Q_XX⁻¹·Q_Xφ:
 
-one LU of Q_XX, scaled as D·Q_XX·D with D = diag(X), gives X's first
-derivatives; Q on hyper-duals with them then carries F_θφ in its ε₁ε₂ part.
-Q_Xθ sums over every bonded group, an absent component's too, whose X then
-comes from the mass action law at the others'.
+the gradient at fixed X, swept along φ with X moving by X_φ, gives them (M16). In ∂F/∂nᵢ the
+parts of Q in nᵢ itself come to Σ_g∈i mᵍ·ln Xᵍ, by the mass action law.
 
-X is solved in f64 at each state: five steps of substitution from X = 1,
-then Newton on Q in X scaled by itself, Xᵍ(1 + yᵍ), where the gradient is
-w(1 − X − X·S) and the Hessian −w on its diagonal and −wᵍwʰΔᵍʰXᵍXʰ/V off it
-(w = nm). Each step keeps 0 < X ≤ 1. It stops two steps after one of 1e-10,
-or once steps below 1e-6 stop contracting, and the answer must meet the mass
-action law to 1e-9 or it's refused. In a strong 2B or 4C fluid rounding
-leaves X uncertain by ε·√(ρΔ): Q's curvature along X_A − X_B is that much
-smaller.
+X is solved at each volume in ln X (M16's D3). With δᵍʰ = c_gh·Δᵍʰ/V and Sᵍ = Σ_h nʰmʰXʰδᵍʰ,
+each step yᵍ = δXᵍ/Xᵍ is
+
+    (1 + Sᵍ)·yᵍ + Σ_h nʰmʰXʰδᵍʰ·yʰ = 1/Xᵍ − 1 − Sᵍ,
+
+Newton's on Q but for 1 + Sᵍ in place of 1/Xᵍ on its diagonal, as Michelsen's (Ind. Eng.
+Chem. Res. 45, 8449, 2006). The two are one number at the answer, so it converges
+quadratically still, and every row's diagonal outweighs the rest of the row by 1, whatever X
+is. So the matrix is factored without pivoting, and an absent component's groups need no case
+of their own: they come to the mass action law at the others' X. X_φ/X is one more
+right-hand side, −Σ_h Xʰ·∂(nʰmʰδᵍʰ)/∂φ.
+
+The first volume starts from X = 1 with five steps of substitution, and each one after
+it from the last volume's X. Each step keeps 0 < X ≤ 1. It stops two steps after one of
+1e-10, or once steps below 1e-6 stop contracting, and the answer must meet the mass
+action law to 1e-9 or it's refused. In a strong 2B or 4C fluid rounding leaves X
+uncertain by ε·√(ρΔ): Q's curvature along X_A − X_B is that much smaller.
 
 The strengths are Kᵢⱼ(T)·gᵢⱼ: the model gives the contact value g and a
 size sᵢⱼ, and Kᵢⱼ = sᵢⱼ·βᵢⱼ·(exp(εᵢⱼ/T) − 1), ε as ε/R in K, by CR-1

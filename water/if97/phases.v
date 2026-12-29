@@ -1,5 +1,7 @@
 module if97
 
+import quantity
+
 // The states a flash asks of IF97 as a phase model (M5b's D12): each side's
 // equation at (p, T) across the saturation line, as far as it has a state,
 // the saturated phases at a (p, T) of the line, and region 2's ideal-gas
@@ -21,7 +23,7 @@ pub fn region2_ideal(p f64, t f64) State {
 
 fn in_range(p f64, t f64) ! {
 	if !(t >= t_min && t <= t_max) || !(p > 0.0 && p <= p_max) || (t > t5 && p > p5_max) {
-		return out_of_range(range_text(p, '${t} K'))
+		return out_of_range(range_text(p, quantity.said(t, .temperature)))
 	}
 }
 
@@ -62,7 +64,7 @@ pub fn vapour_pt(p f64, t f64) !State {
 // two sides above it.
 pub fn saturated_at(p f64, t f64) !(State, State) {
 	if !(t >= t_min && t < tc) || !(p > 0.0 && p < pc) {
-		return out_of_range('IF97 has saturated phases from ${t_min} K to its critical point, ${tc} K: not ${t} K and ${p} Pa')
+		return out_of_range('IF97 has saturated phases from ${quantity.said(t_min, .temperature)} to its critical point, ${quantity.said(tc, .temperature)}: not ${quantity.said(t, .temperature)} and ${quantity.said(p, .pressure)}')
 	}
 	return saturated(p, t)
 }

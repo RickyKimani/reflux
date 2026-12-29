@@ -1,6 +1,7 @@
 module water
 
 import math
+import quantity
 import thermo
 import transport
 import water.if97
@@ -79,7 +80,7 @@ fn one(n []f64) !f64 {
 		return error('${n.len} mole numbers for water alone')
 	}
 	if !(n[0] > 0) || math.is_inf(n[0], 1) {
-		return error('${n[0]} mol of water')
+		return error('${quantity.figures(n[0], 6)} mol of water')
 	}
 	return n[0]
 }
@@ -206,7 +207,7 @@ pub fn (m If97Phases) phase_residual(st thermo.State) thermo.PhaseResidual {
 // saturation_p implements thermo.Saturates: region 4's Pˢᵃᵗ(T), below Tc.
 pub fn (m If97Phases) saturation_p(t f64) !f64 {
 	if !(t >= if97.t_min && t < if97.tc) {
-		return error("IF97's saturation line runs from ${if97.t_min} K to its critical point, ${if97.tc} K: not ${t} K")
+		return error("IF97's saturation line runs from ${quantity.said(if97.t_min, .temperature)} to its critical point, ${quantity.said(if97.tc, .temperature)}: not ${quantity.said(t, .temperature)}")
 	}
 	return if97.psat97(t)
 }
@@ -214,7 +215,7 @@ pub fn (m If97Phases) saturation_p(t f64) !f64 {
 // saturation_t implements thermo.Saturates: region 4's Tˢᵃᵗ(P), below Pc.
 pub fn (m If97Phases) saturation_t(p f64) !f64 {
 	if !(p >= if97.psat97(if97.t_min) && p < if97.pc) {
-		return error("IF97's saturation line runs from ${if97.psat97(if97.t_min)} Pa to its critical point, ${if97.pc} Pa: not ${p} Pa")
+		return error("IF97's saturation line runs from ${quantity.said(if97.psat97(if97.t_min), .pressure)} to its critical point, ${quantity.said(if97.pc, .pressure)}: not ${quantity.said(p, .pressure)}")
 	}
 	return if97.tsat97(p)
 }

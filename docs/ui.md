@@ -31,6 +31,10 @@ built. Each has its dark twin beside it (`_dark.png`).
   built for the window) and `pnpm tauri build`. `pnpm tauri dev` runs it
   from the sources.
 
+Each has the licences of everything in it, in `THIRD-PARTY-LICENSES.txt`,
+which the build writes (`ui/tools/licences.ts`). A library under a licence
+that `licences.ts` has not agreed to stops the build.
+
 Each comes with reflux itself and its data, so a file opened in the window
 solves as `reflux solve` solves it. The command line isn't put on your
 PATH: the window's copy is its own.

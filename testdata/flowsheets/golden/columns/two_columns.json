@@ -562,7 +562,7 @@
           "surface_tension": 0.004719473077361076,
           "transport_notes": [
             "Methane, Ethane, above their Tc, left out: 0.00626981 of the liquid's moles (D9)",
-            "Propane's liquid_thermal_conductivity at 358.164 K, outside its fitted range, 85.47 K to 350.0 K"
+            "Propane's liquid_thermal_conductivity at 358.164 K, outside its fitted range, 85.47 K to 350 K"
           ]
         }
       ]

@@ -3,6 +3,7 @@ module flowsheet
 import flash
 import math
 import numeric
+import quantity
 import thermo
 
 // ComponentSeparator sends a given fraction of each component to its first
@@ -34,7 +35,7 @@ pub fn new_component_separator(name string, params SeparatorParams) !ComponentSe
 	}
 	for x in [params.t, params.p] {
 		if !(x > 0.0) || !math.is_finite(x) {
-			return bad_spec(name, 'an outlet at ${params.t} K and ${params.p} Pa')
+			return bad_spec(name, 'an outlet at ${quantity.said(params.t, .temperature)} and ${quantity.said(params.p, .pressure)}')
 		}
 	}
 	return ComponentSeparator{

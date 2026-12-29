@@ -228,10 +228,11 @@ fn test_random_vessels_from_afar() {
 	for x in why {
 		println(x)
 	}
-	// The rest are refused, none answered wrongly: a number that can only grow.
-	// At states 36, 43, 74 and 185 Newton meets a matrix singular to rounding, so
-	// the compiler decides: 167 by Windows' tcc, 164 on Linux, 163 by Windows' gcc.
-	assert found >= 163
+	// The rest are refused, none answered wrongly: a number that can only grow (163
+	// where the second start was two phases of one composition). At state 51 Newton
+	// meets a matrix singular to rounding, so the compiler decides: 196 by Windows'
+	// tcc, 195 on Linux and by Windows' gcc.
+	assert found >= 195
 }
 
 // A closed vessel heated and cooled in steps: its phases go and come back, and it ends

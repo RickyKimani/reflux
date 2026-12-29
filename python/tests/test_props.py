@@ -129,12 +129,12 @@ def test_vapour_pressure_by_compound(fl):
     for which in (1, -1, "n-butane", "N-BUTANE", "106-97-8"):
         one = fl.psat(T, which)
         assert one.p.shape == (2, 2) and same(one.p, both.p[..., 1])
-    assert both.reason((0, 1, 0)) == ("Methane: T = 300.0 K is at or above its Tc, 190.56 K, "
+    assert both.reason((0, 1, 0)) == ("Methane: T = 300 K is at or above its Tc, 190.56 K, "
                                       "so it has no vapour pressure")
     assert both.reason((0, 0, 0)) == ""
     # The last axis says whose reason: n-butane's at 430 K, not methane's.
-    assert both.reason((1, 1, 1)).startswith("N-butane: T = 430.0 K is at or above its Tc")
-    assert both.reason((1, 1, -2)).startswith("Methane: T = 430.0 K")
+    assert both.reason((1, 1, 1)).startswith("N-butane: T = 430 K is at or above its Tc")
+    assert both.reason((1, 1, -2)).startswith("Methane: T = 430 K")
     assert fl.psat(np.nan, 0).status == Status.BAD_INPUT
     with pytest.raises(KeyError, match="'water' isn't in the fluid: Methane, N-butane"):
         fl.psat(300.0, "water")
@@ -146,7 +146,7 @@ def test_a_pure_fluids_vapour_pressure_keeps_its_compound_axis(db):
     with db.fluid("PR", ["n-butane"]) as pure:
         s = pure.psat([300.0, 430.0])
         assert s.p.shape == (2, 1) and s.status[:, 0].tolist() == [Status.OK, Status.SUPERCRITICAL]
-        assert s.reason((1, 0)).startswith("N-butane: T = 430.0 K is at or above its Tc")
+        assert s.reason((1, 0)).startswith("N-butane: T = 430 K is at or above its Tc")
         assert s.reason((0, -1)) == ""
         one = pure.psat([300.0, 430.0], 0)
         assert one.p.shape == (2,) and one.reason(-1) == s.reason((1, 0))
@@ -164,7 +164,7 @@ def test_a_point_without_an_answer_leaves_the_others(fl):
     assert r.h[0] == alone.h
     assert r.reason(0) == ""
     assert r.reason(1) == "T = nan K: a temperature must be finite and above 0"
-    assert r.reason(2) == "P = 0.0 Pa: a pressure must be finite and above 0"
+    assert r.reason(2) == "P = 0 Pa: a pressure must be finite and above 0"
     assert r.reason(-2) == "z[0] = -0.1: amounts must be finite and not negative"
     assert r.reason(4) == "z adds up to 0.0: it must be finite and above 0"
     with pytest.raises(IndexError):
@@ -178,8 +178,8 @@ def test_beyond_the_model_is_no_answer(fl):
     # are NaN; at 1e-300 Pa the vapour's volume is past what a float holds.
     r = fl.props([300.0, 1e10, 300.0], [1e5, 1e5, 1e-300], [0.5, 0.5])
     assert r.status.tolist() == [Status.OK, Status.NOT_FINITE, Status.NO_VOLUME_ROOT]
-    assert r.reason(1).startswith("h is nan at T = 1e+10 K")
-    assert r.reason(2).startswith("no volume root at T = 300.0 K")
+    assert r.reason(1).startswith("h is nan at T = 1e10 K")
+    assert r.reason(2).startswith("no volume root at T = 300 K, P = 1e-300 Pa")
     assert np.all(np.isnan(r.z[1:])) and np.all(r.phase[1:] == Phase.NONE)
 
 

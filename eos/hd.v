@@ -11,10 +11,10 @@ import thermo
 // so that f(x + h₁ε₁ + h₂ε₂) = f + h₁f′ε₁ + h₂f′ε₂ + h₁h₂f″ε₁ε₂ exactly: a
 // formula evaluated once on hyper-duals gives its value, its first
 // derivatives along two directions and its mixed second derivative, each to
-// rounding, with no step size. CPA's and PC-SAFT's F are written once, on
-// Hd, and every derivative thermo.Model asks for is a sweep of directions
-// (residual_of, residual2_of). Like numeric.Jet, the real part is computed
-// as f64 arithmetic computes it.
+// rounding, with no step size. It's the tests' second opinion on CPA's and
+// PC-SAFT's derivatives (hyper.v): F is written on Hd, and every derivative
+// thermo.Model asks for is a sweep of it. Like numeric.Jet, the real part is
+// computed as f64 arithmetic computes it.
 pub struct Hd {
 pub:
 	re  f64
@@ -132,47 +132,6 @@ fn seed(t f64, v f64, n []f64, p int, q int) (Hd, Hd, []Hd) {
 	th := Hd{t, if p == 0 { 1.0 } else { 0.0 }, if q == 0 { 1.0 } else { 0.0 }, 0.0}
 	vh := Hd{v, if p == 1 { 1.0 } else { 0.0 }, if q == 1 { 1.0 } else { 0.0 }, 0.0}
 	return th, vh, nh
-}
-
-// volume_derivs_of is F, F_V and F_VV: one evaluation, both directions V.
-fn volume_derivs_of(f HdFunction, t f64, v f64, n []f64) thermo.VolumeDerivs {
-	th, vh, nh := seed(t, v, n, 1, 1)
-	r := f.f_hd(th, vh, nh)
-	return thermo.VolumeDerivs{
-		f:    r.re
-		f_v:  r.e1
-		f_vv: r.e12
-	}
-}
-
-// residual_of is thermo.Residual: F, F_V and F_VV from one evaluation, then
-// F_T and each F_nᵢ two at a time, 1 + ⌈(nc + 1)/2⌉ evaluations in all.
-fn residual_of(f HdFunction, t f64, v f64, n []f64) thermo.Residual {
-	vd := volume_derivs_of(f, t, v, n)
-	nc := n.len
-	mut first := []f64{len: nc + 2}
-	first[1] = vd.f_v
-	mut rest := [0]
-	for i in 0 .. nc {
-		rest << 2 + i
-	}
-	for k := 0; k < rest.len; k += 2 {
-		p := rest[k]
-		q := if k + 1 < rest.len { rest[k + 1] } else { 1 }
-		th, vh, nh := seed(t, v, n, p, q)
-		r := f.f_hd(th, vh, nh)
-		first[p] = r.e1
-		if q != 1 {
-			first[q] = r.e2
-		}
-	}
-	return thermo.Residual{
-		f:    vd.f
-		f_v:  vd.f_v
-		f_vv: vd.f_vv
-		f_t:  first[0]
-		f_n:  first[2..].clone()
-	}
 }
 
 // residual2_of is thermo.Residual2: every pair of variables, (nc + 2)(nc +

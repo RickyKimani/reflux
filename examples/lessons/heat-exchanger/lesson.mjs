@@ -27,7 +27,7 @@ export const runs = {
 
 /** What reflux must refuse, and what it must say. */
 export const refused = {
-  colder: { change: change(outlet, 'hot_outlet_T = "15 degC"'), says: 'temperatures cross' },
+  colder: { change: change(outlet, 'hot_outlet_T = "15 degC"'), says: 'what would cool it' },
   cocurrent: { change: change(outlet, 'hot_outlet_T = "40 degC"\nflow = "co"'), says: 'temperatures cross' },
 };
 
@@ -99,14 +99,14 @@ export async function tries(app) {
 
   await open();
   await type(app, box(form, 'Hot outlet temperature'), '15');
-  await refusal(/temperatures cross.* 288\.15 K.* 293\.15 K/);
+  await refusal(/asked for at 15 degC.* what would cool it comes in at 20 degC/);
 
   await open();
   await type(app, box(form, 'Hot outlet temperature'), '40');
   await app.solved();
   await open();
   await form.getByRole('combobox', { name: 'Flow', exact: true }).selectOption({ label: 'Cocurrent' });
-  await refusal(/temperatures cross.* 313\.15 K/);
+  await refusal(/temperatures cross.* the hot side at 40 degC/);
   await open();
   await type(app, box(form, 'Hot outlet temperature'), '44');
   await app.solved();

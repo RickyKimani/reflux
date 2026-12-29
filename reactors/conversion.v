@@ -5,6 +5,7 @@ import flowsheet
 import kinetics
 import math
 import numeric
+import quantity
 import thermo
 
 // Conversion is one step of a conversion reactor: a reaction, the reactant
@@ -128,7 +129,7 @@ fn (c ConversionReactor) conversion_at(s Conversion, t f64) !f64 {
 	x[0] = t
 	v := e.eval(&c.defs, x)
 	if !(v >= 0 && v <= 1) {
-		return spec_error(c.name, "${s.reaction.name}'s conversion is ${kinetics.sig(v)} at ${kinetics.sig(t)} K, not from 0 to 1")
+		return spec_error(c.name, "${s.reaction.name}'s conversion is ${kinetics.sig(v)} at ${quantity.said(t, .temperature)}, not from 0 to 1")
 	}
 	return v
 }
@@ -172,7 +173,7 @@ fn (c ConversionReactor) flows_out(flows []f64, t f64) ![]f64 {
 				n[j] = 0
 				continue
 			}
-			return spec_error(c.name, '${r.name} needs more ${c.species[j].name} than there is: converting ${x} of its ${c.species[s.key].name} would leave ${n[j]} mol/s')
+			return spec_error(c.name, '${r.name} needs more ${c.species[j].name} than there is: converting ${x} of its ${c.species[s.key].name} would leave ${quantity.said(n[j], .molar_flow)}')
 		}
 	}
 	return n
@@ -212,7 +213,7 @@ struct ConversionAt {
 
 fn (a ConversionAt) outlet_at(t f64) !flowsheet.Stream {
 	if !(math.is_finite(t) && t > 0) {
-		return failed(a.c.name, 'no outlet at ${t} K')
+		return failed(a.c.name, 'no outlet at ${quantity.said(t, .temperature)}')
 	}
 	return at_tp(a.c.name, a.fl, a.c.flows_out(a.flows, t)!, t, a.p)
 }
@@ -261,7 +262,7 @@ fn (c ConversionReactor) past_equilibrium(outlet flowsheet.Stream) []string {
 		gap := ln_q - std.ln_k
 		if gap > equilibrium_tol && extent_past(st, r, total, ln_p, std.ln_k) > extent_tol * total {
 			ratio := if gap < 700 { kinetics.sig(math.exp(gap)) } else { 'beyond 1e304' }
-			out << '${r.name} is past equilibrium at the outlet: Q/K = ${ratio} at ${kinetics.sig(st.t)} K and ${kinetics.sig(st.p / 1e5)} bar, so no reactor could convert this much'
+			out << '${r.name} is past equilibrium at the outlet: Q/K = ${ratio} at ${quantity.said(st.t, .temperature)} and ${kinetics.sig(st.p / 1e5)} bar, so no reactor could convert this much'
 		}
 	}
 	return out

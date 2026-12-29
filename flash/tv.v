@@ -2,6 +2,7 @@ module flash
 
 import math
 import numeric
+import quantity
 import thermo
 
 // VolumeParams are the TV and UV flashes' options.
@@ -50,7 +51,7 @@ pub:
 // .more_phases: TV and UV take two (M6's D10).
 pub fn tv(m thermo.Model, t f64, v f64, z []f64, params VolumeParams) !FlashResult {
 	if !(t > 0.0) || !math.is_finite(t) {
-		return fail(.bad_input, 'T = ${t} K is not a temperature')
+		return fail(.bad_input, 'T = ${quantity.said(t, .temperature)} is not a temperature')
 	}
 	s := volume_flash(m, t, v, z, params)!
 	if s.present.len == 1 {
@@ -61,7 +62,7 @@ pub fn tv(m thermo.Model, t f64, v f64, z []f64, params VolumeParams) !FlashResu
 	// minimises A over two phases. Their search may pass through three on
 	// the way to two, but an answer of three is refused.
 	if r.phases.len > 2 {
-		return fail(.more_phases, '${s.what()}: ${r.phases.len} phases at ${r.p} Pa, and the TV and UV flashes take two')
+		return fail(.more_phases, '${s.what()}: ${r.phases.len} phases at ${quantity.said(r.p, .pressure)}, and the TV and UV flashes take two')
 	}
 	return r
 }
@@ -79,7 +80,7 @@ struct VolumeFlash {
 
 fn volume_flash(m thermo.Model, t f64, v f64, z []f64, params VolumeParams) !VolumeFlash {
 	if !(v > 0.0) || !math.is_finite(v) {
-		return fail(.bad_input, 'V = ${v} m³/mol is not a volume')
+		return fail(.bad_input, 'V = ${quantity.figures(v, 6)} m³/mol is not a volume')
 	}
 	if !(params.tol > 0.0) || !(params.vtol > 0.0) || !(params.etol > 0.0) || params.max_steps < 1 {
 		return fail(.bad_input, 'tol, vtol, etol and max_steps must be positive')
@@ -91,7 +92,7 @@ fn volume_flash(m thermo.Model, t f64, v f64, z []f64, params VolumeParams) !Vol
 	check_feed(roots, z)!
 	feed := normalised(z)
 	if !(v > thermo.min_volume_at(m, t, feed)) {
-		return fail(.bad_input, "V = ${v} m³/mol is below the model's smallest volume for this feed, ${thermo.min_volume_at(m, t, feed)}")
+		return fail(.bad_input, "V = ${quantity.figures(v, 6)} m³/mol is below the model's smallest volume for this feed, ${quantity.figures(thermo.min_volume_at(m, t, feed), 6)}")
 	}
 	return VolumeFlash{
 		m:       m
@@ -105,7 +106,7 @@ fn volume_flash(m thermo.Model, t f64, v f64, z []f64, params VolumeParams) !Vol
 }
 
 fn (s VolumeFlash) what() string {
-	return 'the TV flash to V = ${s.v} m³/mol at ${s.t} K'
+	return 'the TV flash to V = ${quantity.figures(s.v, 6)} m³/mol at ${quantity.said(s.t, .temperature)}'
 }
 
 // residual is (V − V_spec)/V_spec for a flash result.
@@ -213,7 +214,7 @@ fn (s VolumeFlash) mixture() !FlashResult {
 	}
 	res := s.residual(r)
 	if math.abs(res) > s.params.vtol {
-		return fail(.no_convergence, '${s.what()}: stopped at ${r.p} Pa with V off by ${res} relatively (vtol ${s.params.vtol})')
+		return fail(.no_convergence, '${s.what()}: stopped at ${quantity.said(r.p, .pressure)} with V off by ${res} relatively (vtol ${s.params.vtol})')
 	}
 	return FlashResult{
 		...r
@@ -465,11 +466,11 @@ fn (s VolumeFlash) pure() !FlashResult {
 fn (s VolumeFlash) single(root thermo.Root) !FlashResult {
 	p := thermo.pressure(s.m, s.t, s.v, s.z)
 	if !(p > 0.0) || !math.is_finite(p) {
-		return fail(.no_convergence, '${s.what()}: the one phase there has P = ${p} Pa')
+		return fail(.no_convergence, '${s.what()}: the one phase there has P = ${quantity.said(p, .pressure)}')
 	}
 	st := thermo.solve_tp(s.m, s.t, p, s.z, root)!
 	if math.abs(st.v - s.v) > s.params.vtol * s.v {
-		return fail(.no_convergence, '${s.what()}: at ${p} Pa the root found has V = ${st.v}, not this one')
+		return fail(.no_convergence, '${s.what()}: at ${quantity.said(p, .pressure)} the root found has V = ${st.v}, not this one')
 	}
 	label := thermo.phase_label(s.m, st)
 	return FlashResult{
@@ -520,14 +521,14 @@ struct EnergyFlash {
 }
 
 fn (e EnergyFlash) what() string {
-	return 'the UV flash to U = ${e.u} J/mol, V = ${e.tvs.v} m³/mol'
+	return 'the UV flash to U = ${quantity.said(e.u, .molar_enthalpy)}, V = ${quantity.figures(e.tvs.v, 6)} m³/mol'
 }
 
 // at is the TV flash at temperature T.
 fn (e EnergyFlash) at(lnt f64) !FlashResult {
 	t := math.exp(lnt)
 	if !(t >= state_t_min && t <= state_t_max) {
-		return fail(.bad_input, "${e.what()}: no temperature from ${state_t_min} K to ${state_t_max} K reaches it, so the specification is outside the model's range")
+		return fail(.bad_input, "${e.what()}: no temperature from ${quantity.said(state_t_min, .temperature)} to ${quantity.said(state_t_max, .temperature)} reaches it, so the specification is outside the model's range")
 	}
 	return tv(e.tvs.m, t, e.tvs.v, e.tvs.z,
 		tol:    e.tvs.params.tol
@@ -653,7 +654,7 @@ fn (e EnergyFlash) solve() !FlashResult {
 	}
 	res := e.residual(r)
 	if math.abs(res) > e.tvs.params.etol {
-		return fail(.no_convergence, '${e.what()}: stopped at ${r.t} K with the energy balance off by ${res} (etol ${e.tvs.params.etol})')
+		return fail(.no_convergence, '${e.what()}: stopped at ${quantity.said(r.t, .temperature)} with the energy balance off by ${res} (etol ${e.tvs.params.etol})')
 	}
 	return FlashResult{
 		...r

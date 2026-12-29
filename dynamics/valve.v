@@ -3,6 +3,7 @@ module dynamics
 import flash
 import flowsheet
 import math
+import quantity
 import thermo
 
 // A valve's flow by its opening and the pressures either side (D20), by IEC
@@ -345,7 +346,7 @@ fn ideal_cp(fl thermo.Fluid, t f64, n []f64, dt []f64, dn []f64, m int) (f64, []
 fn vapour_pressure(fl thermo.Fluid, t f64, n []f64, near f64) !f64 {
 	total := total_of(n)
 	r := flash.tvf(fl.model, t, 0.0, n.map(it / total), estimate: near) or {
-		return error("its liquid's vapour pressure at ${t} K, which says when it chokes, couldn't be found: ${err.msg()}")
+		return error("its liquid's vapour pressure at ${quantity.said(t, .temperature)}, which says when it chokes, couldn't be found: ${err.msg()}")
 	}
 	return r.p
 }

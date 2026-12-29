@@ -11,7 +11,7 @@ import thermo
 import toml
 import toml.ast
 
-// A file's fits (M8's D14, D15): [fit.NAME], in a format-3 file with the
+// A file's fits (M8's D14, D15): [fit.NAME], in a file with the
 // reactions they fit, the model whose kᵢⱼ they fit, or both. The fit module
 // runs them. docs/flowsheet-format.md describes the keys.
 
@@ -87,9 +87,6 @@ pub:
 	line       int
 }
 
-// The sections a fits file may have that its reader leaves to others.
-const fit_others = ['feed', 'unit', 'solver', 'estimate', 'spec', 'study', 'optimize', 'transport']
-
 // load_fits reads a file's fits. See load_fits_text.
 pub fn load_fits(path string, params LoadParams) !FitFile {
 	text := os.read_file(path) or { return file_error(0, path, "it can't be read: ${err.msg()}", []) }
@@ -99,7 +96,7 @@ pub fn load_fits(path string, params LoadParams) !FitFile {
 	})
 }
 
-// load_fits_text reads a format-3 file's components, its [model] and its
+// load_fits_text reads a file's components, its [model] and its
 // reactions if it has them, and its [fit.NAME]: each fit's parameters
 // found among the reactions' named constants or the model's pairs, every
 // key checked and every refusal at its line. A flowsheet's own sections are
@@ -117,10 +114,10 @@ pub fn load_fits_text(text string, params LoadParams) !FitFile {
 		text:  text
 	}
 	given := top.integer('format')!
-	if given !in [i64(3), 4, 5] {
-		return top.fail('format', 'fits need format 3, or 4 or 5 for an activity model, not ${given}',
-			[])
+	if given in [i64(1), 2] {
+		return top.fail('format', 'fits need format 3 or later, not ${given}', [])
 	}
+	top.known_format(given)!
 	mut names := top.child('components')!
 	component_names := names.strings('names')!
 	if component_names.len == 0 {
@@ -152,7 +149,7 @@ pub fn load_fits_text(text string, params LoadParams) !FitFile {
 	if top.has('reaction') {
 		k = read_reactions(mut top, species)!
 	}
-	for s in fit_others {
+	for s, _ in other_sections {
 		if top.has(s) {
 			top.used << s
 		}

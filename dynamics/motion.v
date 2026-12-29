@@ -3,6 +3,7 @@ module dynamics
 import flash
 import flowsheet
 import math
+import quantity
 import reactors
 import thermo
 
@@ -424,7 +425,7 @@ fn (mut r Motion) along(k int, mut out Instant, kept []Kept, moving []flowsheet.
 		}
 	}
 	if !(w >= 0.0) || !math.is_finite(w) {
-		return error('${p.name} would flow at ${w} mol/s')
+		return error('${p.name} would flow at ${quantity.said(w, .molar_flow)}')
 	}
 	out.flows[k] = w
 	out.starved[k] = src.share < 1.0 && wants
@@ -541,8 +542,7 @@ fn (mut r Motion) passed(k int, e Entry, src Source, at Setting, mut out Instant
 		s := opened(r.l.sheet.units[p.valve].unit) or { flowsheet.Sizing{} }
 		share, _ := s.opening_share(s.opening)
 		if !(one.w * share > 0.0) {
-			return refuse(r.l.sheet.units[p.valve].unit.name, 'it would pass nothing at the start, ${s.opening * 100:.3g}% open from ${(e.p +
-				at.head) / 1e5:.5g} to ${at.p2 / 1e5:.5g} bar, so no size gives it the steady flow: give it its Kv')
+			return refuse(r.l.sheet.units[p.valve].unit.name, 'it would pass nothing at the start, ${s.opening * 100:.3g}% open from ${quantity.said(e.p + at.head, .pressure)} to ${quantity.said(at.p2, .pressure)}, so no size gives it the steady flow: give it its Kv')
 		}
 		r.sizes[k] = r.guess[k] * src.mw / (one.w * share)
 		use = Setting{

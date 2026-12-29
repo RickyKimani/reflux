@@ -14,6 +14,6 @@ Throwaway code from step 0 (2026-12-29). What each one found is in
 
 - `loops/chiller.toml` and `loops/fridge_closed.toml` are closed loops, and
   `loops/feed_effluent.toml` is a feed warmed by its own product. 0.13.0 refuses
-  all three. It should have solved the last.
+  all three. It should have solved the last, and does since step 2.
 - `installer/window.nsi` installs nothing. It was built with the NSIS 3.13 that
   Tauri downloads. `/light=1` and `/dark=1` choose its theme.

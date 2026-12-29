@@ -135,7 +135,7 @@ fn test_a_point_without_a_phase_or_values_says_why() {
 		assert r.status[k * 3 + 1] == point_no_value && math.is_nan(r.out[k * 3 + 1])
 		assert r.status[k * 3 + 2] == point_ok
 	}
-	assert r.reason.starts_with('T = -1.0 K'), r.reason
+	assert r.reason.starts_with('T = -1 K'), r.reason
 	// The second point alone gives its own reasons.
 	one := call_transport(fl, liquid, 2, [250.0], [20e5], [0.3, 0.7])
 	assert one.reason == "no viscosity, thermal conductivity or surface tension: Methane, above its Tc, is 0.3 of the liquid's moles, more than 0.1 (D9)", one.reason

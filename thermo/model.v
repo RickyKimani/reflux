@@ -2,6 +2,7 @@ module thermo
 
 import math
 import numeric
+import quantity
 
 // Model is anything that can supply the reduced residual Helmholtz energy
 //
@@ -251,7 +252,7 @@ fn gibbs_residual(fx Fixed, p f64, v f64) f64 {
 }
 
 fn no_root(t f64, p f64) IError {
-	return error('no volume root at T = ${t} K, P = ${p} Pa')
+	return error('no volume root at T = ${quantity.said(t, .temperature)}, P = ${quantity.said(p, .pressure)}')
 }
 
 // The volume solvers below use plain Newton steps, started on the side of

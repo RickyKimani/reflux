@@ -3,6 +3,7 @@ module envelope
 import math
 import numeric
 import numeric.continuation
+import quantity
 import thermo
 
 // Saturated is a pure fluid's liquid and vapour in equilibrium.
@@ -100,7 +101,7 @@ pub fn saturation_line(model thermo.Model, t0 f64) !SaturationLine {
 	}
 	crit := pure_critical(model)!
 	if !(t0 > 0.0) || !(t0 < crit.t) {
-		return refuse('saturation', 'T = ${t0} K is not below the critical point, ${crit.t} K')
+		return refuse('saturation', 'T = ${quantity.said(t0, .temperature)} is not below the critical point, ${quantity.said(crit.t, .temperature)}')
 	}
 	s0 := saturation_pressure(model, t0)!
 	b := model.min_volume([1.0])
@@ -177,11 +178,11 @@ pub fn saturation_pressure(model thermo.Model, t f64) !Saturated {
 		return refuse('saturation', "a saturation pressure is a pure fluid's")
 	}
 	if !(t > 0.0) || !math.is_finite(t) {
-		return refuse('saturation', 'T = ${t} K')
+		return refuse('saturation', 'T = ${quantity.said(t, .temperature)}')
 	}
 	crit := pure_critical(model)!
 	if !(t < crit.t) {
-		return refuse('saturation', 'T = ${t} K is not below the critical point, ${crit.t} K')
+		return refuse('saturation', 'T = ${quantity.said(t, .temperature)} is not below the critical point, ${quantity.said(crit.t, .temperature)}')
 	}
 	b := model.min_volume([1.0])
 	t1 := 0.85 * crit.t
@@ -206,7 +207,7 @@ pub fn saturation_pressure(model thermo.Model, t f64) !Saturated {
 			}
 		}
 	}
-	return refuse('saturation', 'no convergence approaching ${t} K from ${last.t} K')
+	return refuse('saturation', 'no convergence approaching ${quantity.said(t, .temperature)} from ${quantity.said(last.t, .temperature)}')
 }
 
 // start_near_critical is [ln Vᴸ, ln Vⱽ] at T from the √ law: their mean
@@ -225,14 +226,14 @@ fn start_near_critical(last Saturated, crit Critical, t f64) []f64 {
 fn saturated_from_zero(model thermo.Model, b f64, t f64) !Saturated {
 	// the liquid at (nearly) zero pressure, and its fugacity
 	st := thermo.solve_tp(model, t, 1.0, [1.0], .liquid) or {
-		return refuse('saturation', 'no liquid at ${t} K: ${err.msg()}')
+		return refuse('saturation', 'no liquid at ${quantity.said(t, .temperature)}: ${err.msg()}')
 	}
 	vl := st.v
 	r := model.residual(t, vl, [1.0])
 	ln_f := r.f_n[0] + math.log(thermo.r_gas * t / vl)
 	ln_vv := math.log(thermo.r_gas * t) - ln_f
 	if ln_vv > 700.0 {
-		return refuse('saturation', 'Psat at ${t} K is about exp(${ln_f:.1f}) Pa, below the smallest double')
+		return refuse('saturation', 'Psat at ${quantity.said(t, .temperature)} is about exp(${ln_f:.1f}) Pa, below the smallest double')
 	}
 	return newton_at(model, b, t, [math.log(vl), ln_vv])
 }
@@ -250,16 +251,16 @@ fn (s AtT) eval(x []f64, mut f []f64, mut jac []f64) ! {
 
 fn newton_at(model thermo.Model, b f64, t f64, x0 []f64) !Saturated {
 	sol := numeric.newton(AtT{model, b, t}, x0, ftol: 1e-13, xtol: 1e-15, max_iter: 100) or {
-		return refuse('saturation', 'no convergence at ${t} K: ${err.msg()}')
+		return refuse('saturation', 'no convergence at ${quantity.said(t, .temperature)}: ${err.msg()}')
 	}
 	vl, vv := math.exp(sol.x[0]), math.exp(sol.x[1])
 	// the two volumes apart: not the trivial solution
 	if !(sol.x[1] - sol.x[0] > 1e-7) {
-		return refuse('saturation', 'Newton reached one volume twice at ${t} K')
+		return refuse('saturation', 'Newton reached one volume twice at ${quantity.said(t, .temperature)}')
 	}
 	p := thermo.pressure(model, t, vv, [1.0])
 	if !(p > 0.0) {
-		return refuse('saturation', 'Psat at ${t} K is below the smallest double')
+		return refuse('saturation', 'Psat at ${quantity.said(t, .temperature)} is below the smallest double')
 	}
 	return Saturated{
 		t:        t

@@ -204,9 +204,9 @@ column "Column"
 shortcut_column "Shortcut column"
   The split
     light_key "Light key" component
-    recoveries[0] "Of it, to the distillate" fraction (hint: 0 to 1)
+    recoveries[0] "Light key distilled" fraction (hint: 0 to 1)
     heavy_key "Heavy key" component
-    recoveries[1] "Of it, to the distillate" fraction (hint: 0 to 1)
+    recoveries[1] "Heavy key distilled" fraction (hint: 0 to 1)
   The column
     "Given by" one of
       reflux_factor "Reflux over the least" number

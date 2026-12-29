@@ -38,8 +38,9 @@ From 0.2.0 on:
 3. Tag on `main`, and push the tag.
 4. When CI has passed on that commit, make the GitHub release from the tag, and
    give it what that run built and tried: the application's installers
-   (`installers-Windows`, `installers-Linux`) and the command line and the wheels
-   (`downloads-Windows`, `downloads-Linux`).
+   (`installers-Windows`, `installers-Linux`) with the licences of what's in them
+   (`licences`), and the command line and the wheels (`downloads-Windows`,
+   `downloads-Linux`).
 5. Run the **PyPI** workflow with that run's number, which uploads its two wheels.
 
 ## [0.13.0] — 2026-12-29

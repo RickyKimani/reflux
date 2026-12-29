@@ -372,7 +372,7 @@ pub fn shortcut(fluid thermo.Fluid, feed []f64, feed_h f64, spec ShortcutSpec) !
 		return refuse('the pressure must be positive')
 	}
 	if spec.reflux_factor != 0.0 && !(spec.reflux_factor > 1.0) {
-		return refuse('the reflux factor R/R_min must be above 1, not ${spec.reflux_factor}')
+		return refuse('the reflux over the least, R/R_min, must be above 1, not ${spec.reflux_factor}')
 	}
 	ftot := sum(feed)
 	z := feed.map(it / ftot)

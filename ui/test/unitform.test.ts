@@ -31,6 +31,7 @@ import {
   shownQuantity,
   sourcesFor,
   splitRest,
+  fractionOf,
   startFractions,
   takePortOps,
   toDo,
@@ -916,12 +917,33 @@ describe("a form's parts", () => {
     expect(splitRest(2, [], 1, 0.1)).toEqual([0.9, 0.1]);
     expect(splitRest(2, [], 0, 1)).toEqual([1, 0]);
     expect(splitRest(2, [], 0, 0)).toEqual([0, 1]);
-    // Out of range, not a number, or of three: only the one typed.
+    // Out of range or not a number: only the one typed.
     expect(splitRest(2, [0.5, 0.5], 0, 1.2)).toEqual([1.2, 0.5]);
     expect(splitRest(2, [0.5, 0.5], 0, -0.1)).toEqual([-0.1, 0.5]);
     expect(splitRest(2, [0.5, 0.5], 0, null)).toEqual(['', 0.5]);
     expect(splitRest(2, [0.5, 0.5], 0, 'a')).toEqual(['a', 0.5]);
-    expect(splitRest(3, [0.2, 0.3], 0, 0.5)).toEqual([0.5, 0.3, '']);
+  });
+
+  it("splits three outlets or more so, the one left empty or the last of the others taking what's left", () => {
+    expect(splitRest(3, [0.2, 0.3], 0, 0.5)).toEqual([0.5, 0.3, 0.2]);
+    expect(splitRest(3, [0.2, 0.3, 0.5], 0, 0.4)).toEqual([0.4, 0.3, 0.3]);
+    expect(splitRest(3, [0.2, 0.3, 0.5], 2, 0.6)).toEqual([0.2, 0.2, 0.6]);
+    expect(splitRest(4, [0.1, '', 0.2, 0.3], 3, 0.4)).toEqual([0.1, 0.3, 0.2, 0.4]);
+    expect(splitRest(3, ['20 %', '30 %', '50 %'], 0, 0.1)).toEqual([0.1, '30 %', 0.6]);
+    // Rounding over 1 is nothing left, not less.
+    expect(splitRest(4, [0.5, 0.2, 0.1, 0.2], 0, 0.7)).toEqual([0.7, 0.2, 0.1, 0]);
+    expect(splitRest(4, [0.5, 0.56, 0.11, 0.2], 0, 0.33)).toEqual([0.33, 0.56, 0.11, 0]);
+    // Two empty, one that isn't a number, or more than there is: only the one typed.
+    expect(splitRest(3, [], 0, 0.5)).toEqual([0.5, '', '']);
+    expect(splitRest(3, [0.2, 'a', 0.5], 0, 0.4)).toEqual([0.4, 'a', 0.5]);
+    expect(splitRest(3, [0.2, 0.7, 0.1], 0, 0.4)).toEqual([0.4, 0.7, 0.1]);
+    expect(splitRest(3, [0.2, 0.3, 0.5], 1, null)).toEqual([0.2, '', 0.5]);
+    expect(splitRest(1, [], 0, 1)).toEqual([1]);
+  });
+
+  it('reads a fraction as a number or a percentage', () => {
+    expect(['0.5', ' 50% ', '50 %', '1e-3', '0'].map(fractionOf)).toEqual([0.5, 0.5, 0.5, 1e-3, 0]);
+    for (const s of ['', 'x', '5 K', '%', '1/2']) expect(fractionOf(s)).toBeNaN();
   });
 
   it('typesets a reaction that reads, and none that does not', () => {

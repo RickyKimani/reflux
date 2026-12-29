@@ -2,6 +2,7 @@ module columns
 
 import math
 import numeric
+import quantity
 import thermo
 
 // Russell's inside-out method (D7; Russell, Comp. Chem. Eng. 7, 1983;
@@ -322,7 +323,7 @@ fn (inn &Inner) state(z []f64) !InnerState {
 		for j in 0 .. n {
 			if !(l[j] > 0.0) || !math.is_finite(l[j]) {
 				return InsideOutError{
-					reason: "stage ${j + 1}'s liquid flow of component ${col.active[k]} is ${l[j]} mol/s"
+					reason: "stage ${j + 1}'s liquid flow of component ${col.active[k]} is ${quantity.said(l[j], .molar_flow)}"
 				}
 			}
 			x[col.l_at(j, k)] = l[j]

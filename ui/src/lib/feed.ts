@@ -5,7 +5,7 @@
 // no unit takes loads in format 9, as an open port does, and only a solve
 // refuses it, so it may be joined after by a drag from its tag.
 import type { Operation, Table, Value } from './basis';
-import { tableAt, text } from './basis';
+import { tableAt } from './basis';
 import {
   connectOp,
   endOf,
@@ -18,7 +18,7 @@ import {
   type SheetPort,
 } from './diagram';
 import type { Cell } from './route';
-import { shownQuantity } from './unitform';
+import { fractionOf, shownQuantity } from './unitform';
 import type { Units } from './units';
 
 /** The two of T, P, H and the vapour fraction that give a feed's state. */
@@ -73,6 +73,15 @@ export const blankFeed = (name: string, set: Units): FeedEntry => ({
   fractions: {},
 });
 
+/** A fraction of the file as its field has it: a number, or a percentage as one. */
+const fractionText = (v: Value | undefined): string => {
+  const q = shownQuantity(v);
+  return q.unit ? `${q.text} ${q.unit}` : q.text;
+};
+
+/** A fraction's field as the file has it: a percentage stays one. */
+const fractionValue = (s: string): Value => (isNumber(s) ? Number(s) : fractionText(s));
+
 /** A feed of the file as the form holds it, each number in the unit the file has it in. */
 export function feedEntry(name: string, table: Table, set: Units): FeedEntry {
   const e = blankFeed(name, set);
@@ -89,7 +98,7 @@ export function feedEntry(name: string, table: Table, set: Units): FeedEntry {
   take(table.P, 'P', 'Punit');
   take(table.H, 'H', 'Hunit');
   take(table.flow, 'flow', 'flowUnit');
-  e.V = text(table.vapour_fraction);
+  e.V = fractionText(table.vapour_fraction);
   const has = (k: string) => table[k] !== undefined;
   e.state = has('H') ? 'PH' : has('vapour_fraction') ? (has('T') ? 'TV' : 'PV') : 'TP';
   for (const b of ['mole_fractions', 'mass_fractions', 'molar_flows', 'mass_flows'] as const) {
@@ -97,9 +106,9 @@ export function feedEntry(name: string, table: Table, set: Units): FeedEntry {
     if (!t) continue;
     e.basis = b;
     const each = Object.entries(t).map(([c, v]) => [c, shownQuantity(v)] as const);
-    const unit = each[0]?.[1].unit ?? '';
-    if (byFlows(b) && unit) e.flowUnit = unit;
-    // One in a unit of its own keeps it, beside its number.
+    const unit = byFlows(b) ? (each[0]?.[1].unit ?? '') : '';
+    if (unit) e.flowUnit = unit;
+    // One in a unit of its own keeps it, beside its number; so does a percentage.
     e.fractions = Object.fromEntries(
       each.map(([c, q]) => [c, q.unit && q.unit !== unit ? `${q.text} ${q.unit}` : q.text]),
     );
@@ -152,15 +161,14 @@ export function fractionSum(e: FeedEntry, names: readonly string[]): number {
   for (const n of names) {
     const v = (e.fractions[n] ?? '').trim();
     if (v === '') continue;
-    if (!isNumber(v)) return NaN;
-    sum += Number(v);
+    sum += fractionOf(v);
   }
   return sum;
 }
 
 /**
  * The entry checked as the file will be: a name no unit or stream has, each
- * of T, P and flow a number, each fraction a number from 0 to 1, at least
+ * of T, P and flow a number, each fraction from 0 to 1 or a percentage, at least
  * one given, summing to 1 within the reader's 1e-6. What the numbers mean
  * (a T with no state, a flow below 0) is the service's to say.
  */
@@ -178,7 +186,7 @@ export function feedProblems(
   else if (name !== own && (sheet.units.some((u) => u.name === name) || streamNames(sheet).has(name)))
     out.name = `${name} is taken: a unit or a stream has it.`;
   for (const k of [...keysOfState(e.state), ...(flows ? [] : (['flow'] as const))])
-    if (!isNumber(e[k])) out[k] = e[k].trim() ? 'Not a number.' : 'Needed.';
+    if (k === 'V' ? Number.isNaN(fractionOf(e.V)) : !isNumber(e[k])) out[k] = e[k].trim() ? 'Not a number.' : 'Needed.';
   const each: Record<string, string> = {};
   let given = false;
   for (const n of names) {
@@ -186,10 +194,11 @@ export function feedProblems(
     if (v === '') continue;
     given = true;
     // A flow may keep a unit of its own beside its number.
-    const x = flows ? shownQuantity(v).text : v;
-    if (!isNumber(x)) each[n] = 'Not a number.';
-    else if (!(Number(x) >= 0)) each[n] = flows ? 'Not below 0.' : 'From 0 to 1.';
-    else if (!flows && !(Number(x) <= 1)) each[n] = 'From 0 to 1.';
+    const q = shownQuantity(v).text;
+    const x = !flows ? fractionOf(v) : isNumber(q) ? Number(q) : NaN;
+    if (Number.isNaN(x)) each[n] = 'Not a number.';
+    else if (x < 0) each[n] = flows ? 'Not below 0.' : 'From 0 to 1.';
+    else if (!flows && x > 1) each[n] = 'From 0 to 1.';
   }
   if (Object.keys(each).length) out.each = each;
   else if (!given) out.fractions = `Give at least one compound its ${flows ? 'flow' : 'fraction'}.`;
@@ -202,17 +211,17 @@ export function feedProblems(
 
 export const hasProblems = (p: FeedProblems): boolean => Object.keys(p).length > 0;
 
-/** The entry as `[feed.NAME]`'s values: quantities as their text, fractions as numbers. */
+/** The entry as `[feed.NAME]`'s values: quantities as their text, fractions as numbers or percentages. */
 export function feedValues(e: FeedEntry, names: readonly string[]): Table {
   const flows = byFlows(e.basis);
   const each: Table = {};
   for (const n of names) {
     const v = (e.fractions[n] ?? '').trim();
-    if (v !== '') each[n] = !flows ? Number(v) : isNumber(v) ? `${v} ${e.flowUnit}` : v;
+    if (v !== '') each[n] = !flows ? fractionValue(v) : isNumber(v) ? `${v} ${e.flowUnit}` : v;
   }
   const out: Table = {};
   for (const k of keysOfState(e.state))
-    if (k === 'V') out.vapour_fraction = Number(e.V);
+    if (k === 'V') out.vapour_fraction = fractionValue(e.V);
     else out[k] = `${e[k].trim()} ${e[`${k}unit`]}`;
   if (!flows) out.flow = `${e.flow.trim()} ${e.flowUnit}`;
   out[e.basis] = each;

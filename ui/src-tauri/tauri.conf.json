@@ -4,9 +4,9 @@
   "version": "0.13.0",
   "identifier": "dev.reflux.app",
   "build": {
-    "beforeDevCommand": "pnpm dev",
+    "beforeDevCommand": "node tools/licences.ts --dev && pnpm dev",
     "devUrl": "http://127.0.0.1:1420",
-    "beforeBuildCommand": "pnpm build",
+    "beforeBuildCommand": "pnpm build && node tools/licences.ts",
     "frontendDist": "../dist"
   },
   "app": {
@@ -31,6 +31,7 @@
     "targets": ["nsis", "appimage", "deb"],
     "externalBin": ["binaries/reflux"],
     "resources": {
+      "licences/THIRD-PARTY-LICENSES.txt": "THIRD-PARTY-LICENSES.txt",
       "../../data/components/": "data/components/",
       "../../data/parameters/": "data/parameters/",
       "../../data/vendor/chemsep/": "data/vendor/chemsep/"

@@ -219,7 +219,7 @@
           "thermal_conductivity": 0.21898689145927686,
           "surface_tension": 0.026712023619525863,
           "transport_notes": [
-            "Methanol's surface_tension at 240.0 K, outside its fitted range, 273.1 K to 503.15 K"
+            "Methanol's surface_tension at 240 K, outside its fitted range, 273.1 K to 503.15 K"
           ]
         }
       ]
@@ -361,7 +361,7 @@
           "surface_tension": 0.024869757580855602,
           "transport_notes": [
             "Methane, above its Tc, left out: 0.0394062 of the liquid's moles (D9)",
-            "Methanol's surface_tension at 240.0 K, outside its fitted range, 273.1 K to 503.15 K"
+            "Methanol's surface_tension at 240 K, outside its fitted range, 273.1 K to 503.15 K"
           ]
         }
       ]
@@ -432,7 +432,7 @@
           "surface_tension": 0.024869757580855602,
           "transport_notes": [
             "Methane, above its Tc, left out: 0.0394062 of the liquid's moles (D9)",
-            "Methanol's surface_tension at 240.0 K, outside its fitted range, 273.1 K to 503.15 K"
+            "Methanol's surface_tension at 240 K, outside its fitted range, 273.1 K to 503.15 K"
           ]
         }
       ]

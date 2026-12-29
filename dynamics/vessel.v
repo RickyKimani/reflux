@@ -4,6 +4,7 @@ import flash
 import flowsheet
 import math
 import numeric
+import quantity
 import reactors
 import thermo
 
@@ -188,7 +189,7 @@ fn (v Vessel) from_steady(sol flowsheet.Solution, l flowsheet.Loaded) !Contents 
 	level := if v.holds.assumed && liquid == 0.0 { 0.0 } else { v.holds.level }
 	if v.holds.open {
 		if vapour > 0.0 {
-			return refuse(v.name, 'it boils in the steady answer, ${first.beta * 100:.3g}% of it vapour at ${first.t} K, and a tank open to the air holds a liquid')
+			return refuse(v.name, 'it boils in the steady answer, ${first.beta * 100:.3g}% of it vapour at ${quantity.said(first.t, .temperature)}, and a tank open to the air holds a liquid')
 		}
 		return v.contents(first.result, v.shape.share(level) * v.holds.volume / molar_volume(first.result))
 	}
@@ -254,7 +255,7 @@ fn (v Vessel) from_own(l flowsheet.Loaded) !Contents {
 		}
 		r := flash.pt(m, own.t, p, own.z)!
 		if r.beta > 0.0 {
-			return refuse(v.name, 'its start boils at ${own.t} K and ${p} Pa, and a tank open to the air holds a liquid')
+			return refuse(v.name, 'its start boils at ${quantity.said(own.t, .temperature)} and ${quantity.said(p, .pressure)}, and a tank open to the air holds a liquid')
 		}
 		total := if own.amount > 0.0 {
 			own.amount
@@ -283,7 +284,7 @@ fn (v Vessel) from_own(l flowsheet.Loaded) !Contents {
 		}
 		return v.contents(r, own.amount)
 	}
-	return refuse(v.name, 'its start, ${own.amount} mol at ${own.t} K in ${v.holds.volume} m³, has no state that could be found: ${why}')
+	return refuse(v.name, 'its start, ${quantity.figures(own.amount, 6)} mol at ${quantity.said(own.t, .temperature)} in ${quantity.figures(v.holds.volume, 6)} m³, has no state that could be found: ${why}')
 }
 
 // first_try is a state near a vessel's own start: the gas it would be, one halfway
@@ -424,7 +425,7 @@ fn (v Vessel) state(y []f64, m int, exact bool, held Kept, near flash.FlashResul
 		if x < 0.0 {
 			// Rounding, or a step too long, where none is left.
 			if x < -1e-9 * math.abs(numeric.sum(now.n)) {
-				return error('${v.name} would hold ${x} mol of component ${i + 1}')
+				return error('${v.name} would hold ${quantity.figures(x, 6)} mol of component ${i + 1}')
 			}
 			now.n[i] = 0.0
 		}
@@ -456,14 +457,14 @@ fn (v Vessel) state(y []f64, m int, exact bool, held Kept, near flash.FlashResul
 	}
 	if v.holds.open {
 		if gas > 0.0 {
-			return error('${v.name} boils, at ${now.r.t} K and ${now.r.p / 1e5} bar, and a tank open to the air holds a liquid')
+			return error('${v.name} boils, at ${quantity.said(now.r.t, .temperature)} and ${quantity.said(now.r.p, .pressure)}, and a tank open to the air holds a liquid')
 		}
 		if vol > v.holds.volume * (1.0 + 1e-9) {
 			return error('${v.name} overflows')
 		}
 	}
 	if v.holds.full && now.r.phases.len > 1 {
-		return error('${v.name} is in ${now.r.phases.len} phases, at ${now.r.t} K and ${now.r.p / 1e5} bar, and a stirred reactor takes one')
+		return error('${v.name} is in ${now.r.phases.len} phases, at ${quantity.said(now.r.t, .temperature)} and ${quantity.said(now.r.p, .pressure)}, and a stirred reactor takes one')
 	}
 	now.vol = vol
 	now.liquid = if v.holds.full { 1.0 } else { (vol - gas) / v.holds.volume }

@@ -1,6 +1,7 @@
 module thermo
 
 import math
+import quantity
 
 const sat_max_iter = 500
 const sat_tol = 1e-10
@@ -17,7 +18,7 @@ pub fn saturation_pressure(m Model, t f64) !f64 {
 	c := comps[0]
 	c.check()!
 	if t <= 0.0 || t >= c.tc {
-		return error('${c.name}: T = ${t} K is not between 0 and Tc = ${c.tc} K, so there is no saturation pressure')
+		return error('${c.name}: T = ${quantity.said(t, .temperature)} is not between 0 and Tc = ${quantity.said(c.tc, .temperature)}, so there is no saturation pressure')
 	}
 	n := [1.0]
 	// Start from the definition of the acentric factor (Edmister):
@@ -46,7 +47,7 @@ pub fn saturation_pressure(m Model, t f64) !f64 {
 			continue
 		}
 		if math.abs(vl - vv) <= 1e-8 * vv {
-			return error('${c.name}: lost the two-phase region at T = ${t} K (too close to Tc?)')
+			return error('${c.name}: lost the two-phase region at T = ${quantity.said(t, .temperature)} (too close to Tc?)')
 		}
 		diff := gibbs_residual(fx, p, vl) - gibbs_residual(fx, p, vv)
 		p *= math.exp(diff)
@@ -54,5 +55,5 @@ pub fn saturation_pressure(m Model, t f64) !f64 {
 			return p
 		}
 	}
-	return error('${c.name}: saturation pressure at ${t} K did not converge in ${sat_max_iter} iterations')
+	return error('${c.name}: saturation pressure at ${quantity.said(t, .temperature)} did not converge in ${sat_max_iter} iterations')
 }

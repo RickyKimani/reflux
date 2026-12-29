@@ -2,6 +2,7 @@ module flowsheet
 
 import flash
 import math
+import quantity
 import thermo
 
 // HeaterMode says what a heater's value is.
@@ -42,7 +43,7 @@ pub fn new_heater(name string, params HeaterParams) !Heater {
 		return bad_spec(name, 'a heater with ${params.mode} ${params.value}')
 	}
 	if !(params.pressure_drop >= 0.0) || !math.is_finite(params.pressure_drop) {
-		return bad_spec(name, 'the pressure drop is ${params.pressure_drop} Pa')
+		return bad_spec(name, 'the pressure drop is ${quantity.said(params.pressure_drop, .pressure_difference)}')
 	}
 	return Heater{
 		name:          name
@@ -74,7 +75,7 @@ pub fn (h Heater) calculate(fl thermo.Fluid, inlets []Stream) !Outcome {
 	inlet := inlets[0]
 	p := inlet.p - h.pressure_drop
 	if !(p > 0.0) {
-		return bad_spec(h.name, 'a drop of ${h.pressure_drop} Pa from ${inlet.p} Pa leaves no pressure')
+		return bad_spec(h.name, 'a drop of ${quantity.said(h.pressure_drop, .pressure_difference)} from ${quantity.said(inlet.p, .pressure)} leaves no pressure')
 	}
 	total := inlet.total()
 	if h.mode == .duty && total == 0.0 {

@@ -607,7 +607,7 @@
           "thermal_conductivity": 0.09137213667985135,
           "surface_tension": null,
           "transport_notes": [
-            "Methane's vapor_thermal_conductivity at 846.052 K, outside its fitted range, 90.694 K to 600.0 K"
+            "Methane's vapor_thermal_conductivity at 846.052 K, outside its fitted range, 90.694 K to 600 K"
           ]
         }
       ]
@@ -676,8 +676,8 @@
           "thermal_conductivity": 0.1281758780012981,
           "surface_tension": null,
           "transport_notes": [
-            "Methane's vapor_viscosity at 1073.15 K, outside its fitted range, 90.0 K to 1000.0 K",
-            "Methane's vapor_thermal_conductivity at 1073.15 K, outside its fitted range, 90.694 K to 600.0 K"
+            "Methane's vapor_viscosity at 1073.15 K, outside its fitted range, 90 K to 1000 K",
+            "Methane's vapor_thermal_conductivity at 1073.15 K, outside its fitted range, 90.694 K to 600 K"
           ]
         }
       ]
@@ -746,8 +746,8 @@
           "thermal_conductivity": 0.2594443447353291,
           "surface_tension": null,
           "transport_notes": [
-            "Methane's vapor_viscosity at 1073.15 K, outside its fitted range, 90.0 K to 1000.0 K",
-            "Methane's vapor_thermal_conductivity at 1073.15 K, outside its fitted range, 90.694 K to 600.0 K"
+            "Methane's vapor_viscosity at 1073.15 K, outside its fitted range, 90 K to 1000 K",
+            "Methane's vapor_thermal_conductivity at 1073.15 K, outside its fitted range, 90.694 K to 600 K"
           ]
         }
       ]
@@ -883,8 +883,8 @@
           "thermal_conductivity": 0.2052962430644921,
           "surface_tension": null,
           "transport_notes": [
-            "Methane's vapor_viscosity at 1073.15 K, outside its fitted range, 90.0 K to 1000.0 K",
-            "Methane's vapor_thermal_conductivity at 1073.15 K, outside its fitted range, 90.694 K to 600.0 K"
+            "Methane's vapor_viscosity at 1073.15 K, outside its fitted range, 90 K to 1000 K",
+            "Methane's vapor_thermal_conductivity at 1073.15 K, outside its fitted range, 90.694 K to 600 K"
           ]
         }
       ]
@@ -953,8 +953,8 @@
           "thermal_conductivity": 0.12682641480083434,
           "surface_tension": null,
           "transport_notes": [
-            "Methane's vapor_viscosity at 1073.15 K, outside its fitted range, 90.0 K to 1000.0 K",
-            "Methane's vapor_thermal_conductivity at 1073.15 K, outside its fitted range, 90.694 K to 600.0 K"
+            "Methane's vapor_viscosity at 1073.15 K, outside its fitted range, 90 K to 1000 K",
+            "Methane's vapor_thermal_conductivity at 1073.15 K, outside its fitted range, 90.694 K to 600 K"
           ]
         }
       ]

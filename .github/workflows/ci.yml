@@ -246,6 +246,17 @@ jobs:
             ui/src-tauri/target/release/bundle/deb/*.deb
           if-no-files-found: error
 
+      # The licences of all that the installers hold (ui/tools/licences.ts), which
+      # the build writes and puts inside each. A release has it beside them too, and
+      # one is enough: it lists both systems' crates.
+      - name: Keep the licences (Linux)
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v5
+        with:
+          name: licences
+          path: ui/src-tauri/licences/THIRD-PARTY-LICENSES.txt
+          if-no-files-found: error
+
       - name: Install and run (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -256,6 +267,8 @@ jobs:
           foreach ($f in 'reflux-app.exe', 'reflux.exe', 'data\components', 'data\parameters', 'data\vendor\chemsep') {
             if (-not (Test-Path (Join-Path $dir $f))) { Write-Error "not installed: $f"; exit 1 }
           }
+          $licences = 'THIRD-PARTY-LICENSES.txt'
+          if ((Get-FileHash (Join-Path $dir $licences)).Hash -ne (Get-FileHash "src-tauri/licences/$licences").Hash) { Write-Error 'the licences installed are not those written'; exit 1 }
           $env:REFLUX_DATA = Join-Path $dir 'data'
           & (Join-Path $dir 'reflux.exe') solve ../testdata/flowsheets/reference.toml --json reference.json
           if ($LASTEXITCODE -ne 0) { exit 1 }
@@ -298,6 +311,9 @@ jobs:
             cd /w
             REFLUX_DATA=${data%/components} /tmp/squashfs-root/usr/bin/reflux solve testdata/flowsheets/reference.toml --json /tmp/appimage.json
             cmp /tmp/deb.json /tmp/appimage.json
+            written=ui/src-tauri/licences/THIRD-PARTY-LICENSES.txt
+            cmp "$written" "$(dpkg -L reflux | grep -m1 "/THIRD-PARTY-LICENSES.txt$")"
+            cmp "$written" "$(find /tmp/squashfs-root -name THIRD-PARTY-LICENSES.txt | head -1)"
             echo "the .deb and the AppImage solved the reference flowsheet alike"'
 
   # M15 steps 11 and 12 (D14 to D16, criteria 8 and 9): the command line's

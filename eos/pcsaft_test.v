@@ -121,10 +121,16 @@ fn saft_component(x SaftComp) PcSaftComponent {
 }
 
 fn saft_of(c SaftCase) !PcSaft {
+	return saft_made(c, false)!
+}
+
+// saft_made is the case's fluid, its kᵢⱼ the text's expressions or plain numbers.
+fn saft_made(c SaftCase, as_number bool) !PcSaft {
 	comps := c.comps.map(saft_component(it))
 	mut pairs := []PcSaftPair{}
 	for p in c.kij {
-		pairs << PcSaftPair{p.i, p.j, param(p.k, expr.Definitions{}, quantity.Dim{}, 'kᵢⱼ')!}
+		k := param(p.k, expr.Definitions{}, quantity.Dim{}, 'kᵢⱼ')!
+		pairs << PcSaftPair{p.i, p.j, if as_number { constant(k.at(300.0).v) } else { k }}
 	}
 	mut cross := []CrossPair{}
 	for p in c.cross {
@@ -171,6 +177,28 @@ fn test_against_mpmath() {
 		}
 	}
 	println('PC-SAFT against mpmath: ${worst}')
+}
+
+// Acceptors alone have sites and nothing to bond with: such a compound is an inert one to
+// the bit, by itself and in a mixture.
+fn test_sites_with_nothing_to_bond_with() {
+	inert := PcSaftComponent{
+		comp:  thermo.Component{'dimethyl ether', 400.4, 5.4e6, 0.2, 0.046}
+		m:     2.3071
+		sigma: 3.2528
+		eps:   211.06
+	}
+	acceptor := PcSaftComponent{
+		...inert
+		assoc: AssocComponent{Sites{0, 2, 0}, 0.0, 0.0}
+	}
+	for n in [[1.0], [0.3, 0.7]] {
+		a := pcsaft([]PcSaftComponent{len: n.len, init: inert}, [], [])!
+		b := pcsaft([]PcSaftComponent{len: n.len, init: acceptor}, [], [])!
+		assert b.assoc.groups.len == n.len && !b.assoc.associates()
+		assert saft_families(a.residual2(350.0, 1e-4, n)) == saft_families(b.residual2(350.0,
+			1e-4, n))
+	}
 }
 
 // FeOS 0.11.0 against mpmath on FeOS's own universal constants, Gross's
@@ -233,21 +261,140 @@ fn test_against_teqp() {
 	assert worst <= 1e-12
 }
 
-// The volume function is the residual at each V, to the bit.
+// One volume function, walked from a gas to a liquid and back as the volume solver does,
+// gives what the model gives at each volume alone: the association's fractions are found from
+// the last volume's there and from X = 1 here. The bound grows with V over the least volume:
+// ln(1 − B/V), and ln X beside it, keep B/V's digits only down to 1's. Measured: see the
+// println, each over what V allows.
 fn test_volume_function() {
 	f := saft_fixture()!
+	mut worst := 0.0
 	for c in f.cases {
 		m := saft_of(c)!
 		for s in c.states {
 			vf := m.volume_function(s.t, s.n)
-			for k in [1.0, 1.3, 3.0] {
-				d := vf.at(k * s.v)
-				r := m.residual(s.t, k * s.v, s.n)
-				assert d.f == r.f && d.f_v == r.f_v && d.f_vv == r.f_vv
-				assert vf.residual(k * s.v).f_n == r.f_n
+			for k in [1e4, 30.0, 3.0, 1.0, 1.3, 1.301, 1e6, 1.0] {
+				v := math.max(k * s.v, 1.01 * m.min_volume(s.n))
+				d := vf.at(v)
+				r := m.residual(s.t, v, s.n)
+				q := vf.residual(v)
+				for pair in [[[d.f], [r.f]], [[d.f_v], [r.f_v]], [[d.f_vv], [r.f_vv]],
+					[[q.f_t], [r.f_t]], [q.f_n, r.f_n]] {
+					w := saft_rel(pair[0], pair[1])
+					allows := math.max(1.0, 1e-3 * v / m.min_volume(s.n))
+					assert w <= 1e-12 * allows, '${c.name} at ${s.t} K, ${v} m³: ${pair[0]} against ${pair[1]}'
+					worst = math.max(worst, w / allows)
+				}
 			}
 		}
 	}
+	println('PC-SAFT, one volume function against each volume alone: ${worst}')
+}
+
+// A kᵢⱼ that's a number is worked in ahead, and one that's an expression at each T: the
+// same number either way.
+fn test_a_kij_as_a_number() {
+	mut looked := 0
+	for c in saft_fixture()!.cases {
+		if c.kij.all(it.k.contains('T')) {
+			continue
+		}
+		m, plain := saft_of(c)!, saft_made(c, true)!
+		for s in c.states {
+			a := saft_families(m.residual2(s.t, s.v, s.n))
+			for i, family in saft_families(plain.residual2(s.t, s.v, s.n)) {
+				assert saft_rel(family, a[i]) <= 1e-12, '${c.name}, family ${i}: ${family} against ${a[i]}'
+			}
+		}
+		looked++
+	}
+	assert looked >= 3
+}
+
+// Where a strength overflows, at 1 K, there's no answer and every number is NaN: never the
+// fractions the search was left at. And one volume with none leaves the next one's as it was.
+fn test_no_answer_is_nan() {
+	mut looked := 0
+	for c in saft_fixture()!.cases {
+		m := saft_of(c)!
+		if !m.assoc.associates() || c.states[0].n.any(it == 0.0) {
+			continue
+		}
+		s := c.states[0]
+		for family in saft_families(m.residual2(1.0, s.v, s.n)) {
+			assert family.all(math.is_nan(it)), '${c.name}: ${family}'
+		}
+		r := m.residual(1.0, s.v, s.n)
+		assert r.f_n.all(math.is_nan(it)) && [r.f, r.f_t, r.f_v, r.f_vv].all(math.is_nan(it)), c.name
+		vf := m.volume_function(s.t, s.n)
+		first := vf.at(s.v)
+		assert math.is_nan(vf.at(math.nan()).f)
+		again := vf.at(s.v)
+		assert math.abs(again.f - first.f) <= 1e-13 * math.abs(first.f)
+		assert math.abs(again.f_vv - first.f_vv) <= 1e-12 * math.abs(first.f_vv)
+		looked++
+	}
+	assert looked >= 3
+}
+
+// A volume near the last one takes its fractions from there: the volume solver's steps down
+// to a root cost at least half of Newton's fewer than each volume by itself, and as many
+// volumes. Measured: see the println.
+fn test_the_last_volumes_fractions_begin_the_next() {
+	mut near, mut alone, mut volumes := 0, 0, 0
+	for c in saft_fixture()!.cases {
+		m := saft_of(c)!
+		if !m.assoc.associates() {
+			continue
+		}
+		for s in c.states {
+			vf := m.at_tn(s.t, s.n)
+			mut v := 1.5 * s.v
+			for _ in 0 .. 12 {
+				v = s.v + 0.5 * (v - s.v)
+				vf.at(v)
+				one := m.at_tn(s.t, s.n)
+				one.at(v)
+				alone += one.bond.steps
+				volumes++
+			}
+			near += vf.bond.steps
+		}
+	}
+	println("PC-SAFT: ${f64(near) / volumes:.2f} of Newton's steps a volume from the last one's fractions, ${f64(alone) / volumes:.2f} from none")
+	assert f64(near) <= 0.8 * f64(alone)
+}
+
+// Every derivative against the same F on hyper-duals (hyper.v), where nothing is
+// differentiated by hand: from a hundredth above the least volume to a gas at a few pascals,
+// at each fixture's compositions, its kᵢⱼ in T, solvation and absent components among them.
+// The bound grows with V as test_volume_function's does. Measured: see the println.
+fn test_second_opinion() {
+	f := saft_fixture()!
+	mut worst := []f64{len: 10}
+	mut states := 0
+	for c in f.cases {
+		m := saft_of(c)!
+		for s in c.states {
+			for at, t in [0.7 * s.t, s.t, 1.9 * s.t] {
+				// The fixtures are all of one mole.
+				n := s.n.map(it * [2.6, 1.0, 0.01][at])
+				for k in [1.01, 1.2, 1.7, 3.0, 12.0, 400.0, 3e5] {
+					v := k * m.min_volume(n)
+					ours := saft_families(m.residual2(t, v, n))
+					theirs := saft_families(m.second_opinion(t, v, n))
+					states++
+					for i in 0 .. ours.len {
+						w := saft_rel(ours[i], theirs[i])
+						allows := math.max(1.0, 1e-3 * k)
+						assert w <= 1e-11 * allows, '${c.name} at ${t} K, ${v} m³, family ${i}: ${ours[i]} against ${theirs[i]}'
+						worst[i] = math.max(worst[i], w / allows)
+					}
+				}
+			}
+		}
+	}
+	println('PC-SAFT against hyper-duals at ${states} states (F, F_T, F_V, F_n, F_TT, F_TV, F_VV, F_Tn, F_Vn, F_nn): ${worst}')
 }
 
 // SaftUnfloored is PC-SAFT without its Branches: the solvers' own answers,

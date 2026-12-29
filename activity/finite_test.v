@@ -205,7 +205,7 @@ fn test_an_overflowing_g_is_refused_by_name() {
 	} else {
 		assert err is activity.ActivityError, err.msg()
 		assert err.msg().contains('G of water with oil'), err.msg()
-		assert err.msg().contains('at 1.0 K'), err.msg()
+		assert err.msg().contains('at 1 K'), err.msg()
 	}
 }
 

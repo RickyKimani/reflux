@@ -3,6 +3,7 @@ module flowsheet
 import flash
 import math
 import numeric
+import quantity
 import thermo
 
 // The heat exchanger (M7's D17): a hot and a cold stream, counter- or
@@ -34,8 +35,9 @@ pub:
 	flow      ExchangerFlow
 	mode      ExchangerMode
 	value     f64
-	hot_drop  f64 // Pa
-	cold_drop f64 // Pa
+	hot_drop  f64  // Pa
+	cold_drop f64  // Pa
+	past      bool // both streams go past each other, exchanging nothing (stand_in)
 }
 
 // ExchangerParams are an exchanger's specification.
@@ -60,7 +62,7 @@ pub fn new_heat_exchanger(name string, params ExchangerParams) !HeatExchanger {
 	}
 	for d in [params.hot_drop, params.cold_drop] {
 		if !(d >= 0.0) || !math.is_finite(d) {
-			return bad_spec(name, 'a pressure drop of ${d} Pa')
+			return bad_spec(name, 'a pressure drop of ${quantity.said(d, .pressure_difference)}')
 		}
 	}
 	return HeatExchanger{
@@ -252,10 +254,16 @@ fn (x HeatExchanger) duty(fl thermo.Fluid, s Sides) !f64 {
 			x.value
 		}
 		.hot_outlet_t {
+			if x.value <= s.cold.t {
+				return bad_spec(x.name, 'its hot outlet is asked for at ${quantity.said(x.value, .temperature)}, and what would cool it comes in at ${quantity.said(s.cold.t, .temperature)}')
+			}
 			out := feed_tp(fl, s.hot.flows, x.value, s.p_hot) or { return flash_failed(x.name, err) }
 			s.fh * (s.hot.h - out.h)
 		}
 		.cold_outlet_t {
+			if x.value >= s.hot.t {
+				return bad_spec(x.name, 'its cold outlet is asked for at ${quantity.said(x.value, .temperature)}, and what would heat it comes in at ${quantity.said(s.hot.t, .temperature)}')
+			}
 			out := feed_tp(fl, s.cold.flows, x.value, s.p_cold) or {
 				return flash_failed(x.name, err)
 			}
@@ -265,7 +273,7 @@ fn (x HeatExchanger) duty(fl thermo.Fluid, s Sides) !f64 {
 			cap := x.limit(fl, s)!
 			g := ExchangerGap{x, fl, s, x.value, false}
 			if !(g.at(0.0)! > 0.0) {
-				return bad_spec(x.name, 'the inlets are ${s.hot.t - s.cold.t} K apart, no more than the approach of ${x.value} K')
+				return bad_spec(x.name, 'the inlets are ${quantity.said(s.hot.t - s.cold.t, .temperature_difference)} apart, no more than the approach of ${quantity.said(x.value, .temperature_difference)}')
 			}
 			numeric.brent(g, 0.0, cap, xtol: 1e-9 * cap)!.x
 		}
@@ -283,7 +291,7 @@ fn (x HeatExchanger) duty(fl thermo.Fluid, s Sides) !f64 {
 			g := ExchangerGap{x, fl, s, x.value, true}
 			top := pinch * (1.0 - 1e-9)
 			if !(g.at(top)! > 0.0) {
-				return bad_spec(x.name, 'a UA of ${x.value} W/K is more than any duty short of the curves touching reaches')
+				return bad_spec(x.name, 'a UA of ${quantity.figures(x.value, 6)} W/K is more than any duty short of the curves touching reaches')
 			}
 			numeric.brent(g, 0.0, top, xtol: 1e-12 * top)!.x
 		}
@@ -293,12 +301,17 @@ fn (x HeatExchanger) duty(fl thermo.Fluid, s Sides) !f64 {
 // calculate exchanges its spec's duty from the hot side to the cold.
 pub fn (x HeatExchanger) calculate(fl thermo.Fluid, inlets []Stream) !Outcome {
 	check_inlets(x.name, fl, inlets, 2)!
+	if x.past {
+		return Outcome{
+			outlets: inlets.clone()
+		}
+	}
 	hot, cold := inlets[0], inlets[1]
 	if hot.total() == 0.0 || cold.total() == 0.0 {
 		return bad_spec(x.name, 'an inlet has no flow, so there is nothing to exchange')
 	}
 	if !(hot.t > cold.t) {
-		return bad_spec(x.name, 'its hot inlet, at ${hot.t} K, is no hotter than its cold, at ${cold.t} K')
+		return bad_spec(x.name, 'its hot inlet, at ${quantity.said(hot.t, .temperature)}, is no hotter than its cold, at ${quantity.said(cold.t, .temperature)}')
 	}
 	s := Sides{
 		hot:    hot
@@ -309,7 +322,7 @@ pub fn (x HeatExchanger) calculate(fl thermo.Fluid, inlets []Stream) !Outcome {
 		p_cold: cold.p - x.cold_drop
 	}
 	if !(s.p_hot > 0.0) || !(s.p_cold > 0.0) {
-		return bad_spec(x.name, 'a pressure drop takes an outlet to ${math.min(s.p_hot, s.p_cold)} Pa')
+		return bad_spec(x.name, 'a pressure drop takes an outlet to ${quantity.said(math.min(s.p_hot, s.p_cold), .pressure)}')
 	}
 	q := x.duty(fl, s) or {
 		if err is FlowsheetError {
@@ -318,7 +331,7 @@ pub fn (x HeatExchanger) calculate(fl thermo.Fluid, inlets []Stream) !Outcome {
 		return bad_spec(x.name, err.msg())
 	}
 	if !(q > 0.0) {
-		return bad_spec(x.name, 'its spec gives a duty of ${q} W: heat would go from the cold side to the hot')
+		return bad_spec(x.name, 'its spec gives a duty of ${quantity.said(q, .power)}: heat would go from the cold side to the hot')
 	}
 	hot_out := feed_ph(fl, hot.flows, s.p_hot, hot.h - q / s.fh) or {
 		return flash_failed(x.name, err)
@@ -330,7 +343,7 @@ pub fn (x HeatExchanger) calculate(fl thermo.Fluid, inlets []Stream) !Outcome {
 	c := x.curves(fl, s, q)!
 	least, at := c.approach()
 	if !(least > 0.0) {
-		return bad_spec(x.name, 'its temperatures cross inside it, at ${c.fractions[at] * 100.0:.1f}% of the duty from the hot inlet: the hot side at ${c.hot[at]:.2f} K, the cold at ${c.cold[at]:.2f} K')
+		return bad_spec(x.name, 'its temperatures cross inside it, at ${c.fractions[at] * 100.0:.1f}% of the duty from the hot inlet: the hot side at ${quantity.said(c.hot[at], .temperature)}, the cold at ${quantity.said(c.cold[at], .temperature)}')
 	}
 	return Outcome{
 		outlets:   [hot_out, cold_out]

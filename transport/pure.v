@@ -7,6 +7,7 @@
 module transport
 
 import math
+import quantity
 import tdep
 
 // Quantity is one of a compound's correlations transport uses.
@@ -108,11 +109,11 @@ pub fn (p Pure) value(q Quantity, t f64) !Reading {
 		return error(s.why)
 	}
 	if q.saturated() && !(t < p.tc) {
-		return error("${p.name}'s ${q.key()} is the saturated liquid's, and ${shown(t)} K isn't below its Tc, ${p.tc} K")
+		return error("${p.name}'s ${q.key()} is the saturated liquid's, and ${quantity.said(t, .temperature)} isn't below its Tc, ${quantity.said(p.tc, .temperature)}")
 	}
 	v := s.c.at(t)
 	if !(v > 0) || math.is_inf(v, 1) {
-		return error("${p.name}'s ${q.key()} at ${shown(t)} K is ${v}, which isn't one")
+		return error("${p.name}'s ${q.key()} at ${quantity.said(t, .temperature)} is ${quantity.figures(v, 6)}, which isn't one")
 	}
 	return Reading{
 		value:    v
@@ -123,25 +124,5 @@ pub fn (p Pure) value(q Quantity, t f64) !Reading {
 // outside is a note that q was taken at T beyond its fitted range.
 fn (p Pure) outside(q Quantity, t f64) string {
 	c := p.sources[int(q)].c.c
-	return "${p.name}'s ${q.key()} at ${shown(t)} K, outside its fitted range, ${c.tmin} K to ${c.tmax} K"
-}
-
-// shown is x to 6 significant digits, for a message (M5b's D16): a report's
-// note then reads the same from tcc's build and gcc's, whose last bits of a
-// state can differ, and reads as a number a person would write. Rounded by
-// math.round on an exact power of ten, never printf (whose ties differ).
-pub fn shown(x f64) f64 {
-	if x == 0.0 || !math.is_finite(x) {
-		return x
-	}
-	k := 5 - int(math.floor(math.log10(math.abs(x))))
-	if k > 0 && k <= 22 {
-		f := math.pow10(k)
-		return math.round(x * f) / f
-	}
-	if k <= 0 && k >= -22 {
-		f := math.pow10(-k)
-		return math.round(x / f) * f
-	}
-	return x
+	return "${p.name}'s ${q.key()} at ${quantity.said(t, .temperature)}, outside its fitted range, ${quantity.said(c.tmin, .temperature)} to ${quantity.said(c.tmax, .temperature)}"
 }

@@ -463,7 +463,7 @@ fn test_an_envelope_is_the_v_apis() {
 		ZCase{[1.0, 0.0, 0.0], 1.0, 1e5, 'z has one compound'},
 		ZCase{z, 1.5, 1e5, 'beta is 1.5'},
 		ZCase{z, math.nan(), 1e5, 'beta is nan'},
-		ZCase{z, 1.0, 0.0, 'p_start is 0.0 Pa'},
+		ZCase{z, 1.0, 0.0, 'p_start is 0 Pa'},
 	] {
 		code, got := refusal(fn [fl, c] (o &char, l i32, n &i32, b &char, bl i32) i32 {
 			return reflux_envelope(fl, unsafe { &f64(c.z.data) }, c.beta, c.p0, o, l, n, b, bl)

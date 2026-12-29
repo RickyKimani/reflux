@@ -877,7 +877,7 @@ fn (mut s Solver) together() ! {
 	if s.raised()! {
 		return s.not_converged('the recycle holds a pressure below its feed')
 	}
-	s.solved_by = 'broyden'
+	s.closed('broyden')!
 }
 
 // spec_results checks each spec in a solution from scratch, as every

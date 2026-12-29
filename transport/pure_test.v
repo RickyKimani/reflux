@@ -138,29 +138,6 @@ fn test_constants() {
 	}
 }
 
-// A number in a message is to 6 significant figures, the double nearest
-// that decimal, so it prints as the decimal; 0, NaN and ±∞ as they are.
-fn test_a_messages_number_is_shown_to_6_figures() {
-	for x, want in {
-		0.13192658013779612: 0.131927
-		320.00000000000006:  320.0
-		318.15000000000003:  318.15
-		1.2345649999e-5:     1.23456e-5
-		1.2345650001e-5:     1.23457e-5
-		-98765.4321:         -98765.4
-		6.02214076e23:       6.02214e23
-		1e-300:              1e-300
-		0.0:                 0.0
-		999999.5:            1e6
-	} {
-		got := transport.shown(x)
-		assert got == want, '${x}: ${got}, not ${want}'
-		assert got.str() == want.str()
-	}
-	assert math.is_nan(transport.shown(math.nan()))
-	assert transport.shown(math.inf(1)) == math.inf(1)
-}
-
 // How many compounds have each quantity reflux can use, and all six: numbers
 // that can change only with the data (D3, step 1's coverage). Of the 638
 // liquid viscosities in the files, 15 have impossible ranges and one is

@@ -2,6 +2,7 @@ module flash
 
 import math
 import numeric
+import quantity
 import thermo
 
 // The most phases a PT flash gives (M6's D8). A phase found unstable in a
@@ -40,7 +41,7 @@ struct MultiSplit {
 
 fn (mu Multi) state(x []f64) !thermo.State {
 	return mu.m.phase(mu.t, mu.p, x, .stable) or {
-		return fail(.no_volume_root, 'a phase at ${mu.t} K and ${mu.p} Pa: ${err}')
+		return fail(.no_volume_root, 'a phase at ${quantity.said(mu.t, .temperature)} and ${quantity.said(mu.p, .pressure)}: ${err}')
 	}
 }
 
@@ -368,7 +369,7 @@ fn (mu Multi) newton(beta []f64, x [][]f64) !MultiSplit {
 // multiphase Rachford–Rice underflowing and its Hessian overflowing.
 fn (mu Multi) grown(x [][]f64, beta []f64, w []f64, stab Stability) !FlashResult {
 	if x.len >= max_phases {
-		return fail(.more_phases, 'a phase of the ${x.len}-phase split at ${mu.t} K and ${mu.p} Pa is unstable: a ${x.len + 1}th phase, and the flash finds ${max_phases} at most')
+		return fail(.more_phases, 'a phase of the ${x.len}-phase split at ${quantity.said(mu.t, .temperature)} and ${quantity.said(mu.p, .pressure)} is unstable: a ${x.len + 1}th phase, and the flash finds ${max_phases} at most')
 	}
 	mut xs := x.map(it.clone())
 	xs << w.clone()
@@ -390,7 +391,7 @@ fn (mu Multi) result(s MultiSplit, stab Stability) !FlashResult {
 			)!
 			if !check.stable {
 				inc := check.incipient() or {
-					return fail(.more_phases, 'a phase of the split at ${mu.t} K and ${mu.p} Pa is unstable')
+					return fail(.more_phases, 'a phase of the split at ${quantity.said(mu.t, .temperature)} and ${quantity.said(mu.p, .pressure)} is unstable')
 				}
 				return mu.grown(s.x, s.beta, inc.w, stab)
 			}
@@ -433,7 +434,7 @@ fn labelled(m thermo.PhaseModel, t f64, p f64, z []f64, states []thermo.State, f
 		} else {
 			liquids++
 			if liquids > 2 {
-				return fail(.more_phases, 'three liquids at ${t} K and ${p} Pa, and D9 names two')
+				return fail(.more_phases, 'three liquids at ${quantity.said(t, .temperature)} and ${quantity.said(p, .pressure)}, and D9 names two')
 			}
 			label = if liquids == 1 { thermo.PhaseLabel.liquid } else { .liquid2 }
 		}

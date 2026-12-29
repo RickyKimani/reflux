@@ -10,7 +10,7 @@ models per unit and the splitter by an outlet's flow, format 7 (M10b) the
 `python` unit, format 8 (M12) the equations of state, format 9 (M14)
 `[diagram]`, the layout, and open ports, and format 10 (M13) Newton's method
 for the recycles and reconciliations. A file of reactions alone may be format
-2 or 3. Each reads every earlier format's sections as that format does.
+2 or later. Each reads every earlier format's sections as that format does.
 [testdata/flowsheets/reference.toml](../testdata/flowsheets/reference.toml) is
 a complete example:
 
@@ -320,7 +320,9 @@ bases are converted to moles with the components' molar masses.
 
 A first value for a stream, with the same keys as a feed. The stream is then
 torn, so it has to be in a loop. A tear needs one when its first pass would
-otherwise fail, as when a gas guess would reach a pump.
+otherwise fail, as when a gas guess would reach a pump, or when a column on the loop is
+asked for more than its fresh feed alone brings. A heat exchanger on it needs none: until
+the loop has filled, it passes on what it can't exchange.
 
 ## `[unit.NAME]`
 
@@ -1054,9 +1056,9 @@ An expression in a controller or a record may name what a vessel is, `drum.T`,
 ## Fits (format 3)
 
 A fit finds a file's constants that best match measured data, with each
-constant's standard error and 95% interval (M8's D14, D15). It's in a
-format-3 file with the reactions whose constants it fits, the `[model]`
-whose kᵢⱼ it fits, or both, or in format 4 or 5 with the activity model
+constant's standard error and 95% interval (M8's D14, D15). It's in a file
+of format 3 or later with the reactions whose constants it fits, the `[model]`
+whose kᵢⱼ it fits, or both, or, from format 4, with the activity model
 whose pairs it fits (M6's D16); a flowsheet file's fits read too.
 `reflux fit file.toml [NAME]` runs it ([report-format.md](report-format.md)).
 
