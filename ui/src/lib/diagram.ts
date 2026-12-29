@@ -6,6 +6,7 @@
 // Plain functions over plain data, so Vitest runs them.
 
 import type { Operation } from './basis';
+import { loopRadius, type Controller, type Loop } from './loops';
 import { corners as cornersOf, dedupe, route, type Box, type Cell, type End, type Routed } from './route';
 import { cell, flipped, symbolOf, tagOf, type Drawn, type Flip, type PortPlace, type Side } from './symbols';
 
@@ -36,6 +37,8 @@ export interface Sheet {
   feeds: string[];
   products: string[];
   layout: Layout;
+  /** Its controllers (file format 10). */
+  controllers?: Controller[];
   stale: boolean;
   why?: string;
 }
@@ -398,8 +401,8 @@ export const overlapping = (a: Box, b: Box): boolean =>
 
 /**
  * The places a unit's name tries in turn, px: where its symbol puts it, then
- * below, above, beside its middle, its top or its foot, further below or
- * above.
+ * below, above, above and clear of its state's mark, beside its middle, its
+ * top or its foot, further below or above.
  */
 export function unitTries(n: Node): Label[] {
   const x = n.x * cell;
@@ -410,6 +413,7 @@ export function unitTries(n: Node): Label[] {
     { x: x + n.d.label.x, y: y + n.d.label.y, anchor: n.d.label.anchor },
     { x: x + W / 2, y: y + H + 12, anchor: 'middle' },
     { x: x + W / 2, y: y - 5, anchor: 'middle' },
+    { x: x + W, y: y - 5, anchor: 'end' },
     { x: x + W + 5, y: y + H / 2 + 4, anchor: 'start' },
     { x: x - 5, y: y + H / 2 + 4, anchor: 'end' },
     { x: x + W + 5, y: y + 12, anchor: 'start' },
@@ -437,9 +441,17 @@ export function namesOf(
   dr: Drawing,
   lines: Routed[],
   untold: ReadonlySet<string> = new Set(),
-): { units: Map<string, Label>; streams: Map<string, Label> } {
+  loops: readonly Loop[] = [],
+): { units: Map<string, Label>; streams: Map<string, Label>; loops: Map<string, Label> } {
   const taken: Box[] = dr.nodes.map((n) => ({ x: n.x * cell, y: n.y * cell, w: n.d.w * cell, h: n.d.h * cell }));
-  for (const l of lines)
+  // Each unit's and feed's state is marked at its corner, 6 px of it.
+  for (const n of dr.nodes)
+    if (n.kind !== 'product') taken.push({ x: (n.x + n.d.w) * cell + 2, y: n.y * cell - 8, w: 6, h: 6 });
+  for (const l of loops) {
+    const r = loopRadius;
+    taken.push({ x: l.x * cell - r, y: l.y * cell - r, w: 2 * r, h: 2 * r });
+  }
+  for (const l of [...lines, ...loops.flatMap((x) => x.signals)])
     for (let i = 1; i < l.points.length; i++) {
       const a = l.points[i - 1] as Cell;
       const b = l.points[i] as Cell;
@@ -462,6 +474,22 @@ export function namesOf(
     const at = tries.find((t) => free(t, n.name.length)) ?? own;
     units.set(n.id, at);
     taken.push(textBox(at, n.name.length));
+  }
+  const circles = new Map<string, Label>();
+  for (const l of loops) {
+    const [x, y, r] = [l.x * cell, l.y * cell, loopRadius];
+    const tries: Label[] = [
+      { x: x + r, y: y - r + 2, anchor: 'start' },
+      { x: x + r + 4, y: y + 4, anchor: 'start' },
+      { x: x - r, y: y - r + 2, anchor: 'end' },
+      { x: x - r - 4, y: y + 4, anchor: 'end' },
+      { x, y: y - r - 4, anchor: 'middle' },
+      { x, y: y + r + 12, anchor: 'middle' },
+      { x: x - r, y: y + r + 6, anchor: 'end' },
+    ];
+    const at = tries.find((t) => free(t, l.name.length)) ?? (tries[0] as Label);
+    circles.set(l.name, at);
+    taken.push(textBox(at, l.name.length));
   }
   const streams = new Map<string, Label>();
   for (const l of lines) {
@@ -497,22 +525,26 @@ export function namesOf(
     streams.set(l.id, at);
     taken.push(textBox(at, l.id.length));
   }
-  return { units, streams };
+  return { units, streams, loops: circles };
 }
 
-/** The drawing's bounds, cells: its blocks and its lines. */
-export function boundsOf(dr: Drawing, lines: Routed[]): Box {
+/** The drawing's bounds, cells: its blocks and its lines, a controller's too. */
+export function boundsOf(dr: Drawing, lines: Routed[], loops: readonly Loop[] = []): Box {
   const xs: number[] = [];
   const ys: number[] = [];
   for (const n of dr.nodes) {
     xs.push(n.x, n.x + n.d.w);
     ys.push(n.y, n.y + n.d.h);
   }
-  for (const l of lines)
+  for (const l of [...lines, ...loops.flatMap((x) => x.signals)])
     for (const p of l.points) {
       xs.push(p.x);
       ys.push(p.y);
     }
+  for (const l of loops) {
+    xs.push(l.x - 2, l.x + 2);
+    ys.push(l.y - 2, l.y + 2);
+  }
   if (!xs.length) return { x: 0, y: 0, w: 0, h: 0 };
   const x = Math.min(...xs);
   const y = Math.min(...ys);

@@ -24,8 +24,70 @@ Keep this section current: update it whenever a step is committed.
   and merged into `main` (PRs #1 to #8, #10, #11 with #12 for M5b, #14
   for M7, #15 for M10b, #16 for M12, #17 for M14, #20 and #22 for M15), with one fix after M6
   (PR #9, below) and CI's 60-minute limit for every job (PR #13), raised to
-  90 after M12 and back to 60 in M15's step 3 (below). M11 and
-  M13 are left.
+  90 after M12 and back to 60 in M15's step 3 (below). M13 is
+  built (next), and M11 is left.
+- **M13 (Newton on whole flowsheets, data reconciliation, dynamics) is built,** its exit
+  review and "What waits for the owner" at the end of its plan, on branch `m13` from `main` at `9ad9435`. Its plan, `docs/m13-plan.md`, was approved on
+  2026-12-27: one milestone by the owner's word, criteria 1–15, decisions D1–D23, steps
+  0–19 in bundles A (0), B (1–4), C (5–8), D (9–10), E (11–15), F (16–19), ending in
+  v0.13.0. No IPOPT, KLU or SUNDIALS (the plan's "Does it need IPOPT?").
+  - **Step 0 is done** (2026-12-27; `spike/m13/`, mockups in `reflux-extras/m13-forms`),
+    D13, D17, D20 and D21 amended, D23 settled, all approved that day.
+  - **Bundle B (steps 1–4) is done and committed** (2026-12-28): every unit's exact
+    derivatives, `flash/derivs.v` and a `tangents.v` in each module of units. An answer's
+    `Tangent` is each flow, P and F·h, a column for each thing that moves. A unit with none
+    is differenced alone (`flowsheet/differences.v`).
+  - **Bundle C (steps 5–8) is done and committed** (2026-12-28). D9, D10, D11 and M4's D8
+    amended and D12 settled (no infeasible path), approved the same day.
+    - `flowsheet/newton.v` (`method = "newton"`, file format 10; the ammonia loop in 5
+      passes, 52 by default), `carry.v` (the chain rule), `slopes.v` (`Loaded.slopes`, any
+      expression's derivatives by any input). A slow Wegstein hands over to Newton. Studies'
+      derivatives (their report format 2) and optimisations' gradients are exact.
+    - A fault in v0.4.0 to v0.12.0, fixed in `flowsheet/raise.v`: a recycle that sets no
+      pressure of its own kept a neighbour's lower one, and said nothing.
+    - The full tcc check: 231 test files in 65 minutes. Python 272, the lessons right,
+      no default solve over 10% slower. Planted mistakes: B 252, 229 caught, 19 after
+      tests, 4 whose code went; C 113, 60 caught, 39 after tests, 9 whose code went, 5
+      explained.
+    - All nineteen goldens written again: report format 9's number, `solved_by` and
+      `iterations` alone. What 0.13.0's CHANGELOG entry must say is in the plan.
+  - **Bundle D (steps 9 and 10, reconciliation) is done and committed** (2026-12-29), D13 clarified:
+    `numeric.least_squares` within bounds, `study/reconcile.v`, `[reconcile.NAME]`, `reflux
+    reconcile`. `tools/gen_m13_reconcile.py` writes its references. The full tcc check passed
+    (234 test files, 93 minutes).
+  - **Bundle E (steps 11 to 15, dynamics) is done and committed** (2026-12-29), D18 and D20 to D22 clarified.
+    - `flash/holding.v`, a vessel's state from its amounts and U or H; the `dynamics` module; a
+      drum or CSTR with a `volume`, a `tank`, a valve's `Kv` and `opening`,
+      `[controller.NAME]`, `[dynamic.NAME]`; `reflux dynamic`, report format 1.
+    - The paper's four examples, closed forms and DWSIM's vessel of gas (`tools/gen_m13_dwsim.py`):
+      DWSIM keeps a closed vessel's H where it keeps its U, 5 K in three minutes.
+  - **Bundle F (steps 16 to 19: Python, the application, speed, 0.13.0) is done and committed**
+    (2026-12-29), D15 clarified. The owner approved the six decisions and what the application has
+    beyond the mockups the same day. Pushed, PR #26; whether a 0.12.1 is wanted is still open.
+    - Python: a unit's own `jacobian`, held to differences; `derivatives()`, `run_reconcile()`,
+      `run_dynamic()` over four C functions more, ABI 2 still.
+    - The application: forms for a reconciliation, a run and a controller, controllers on the
+      diagram (`lib/loops.ts`, held to `test/fixtures/loops.txt`), a run's plots and any moment
+      of it (`lib/moments.ts`), the Solver section. `ui/tools/moments.mjs` writes their fixture.
+    - Found in released versions and fixed: the diagram stopped following the flowsheet once a
+      study's page had covered it, a file closed unsaved opened as it had been, a unit put on a
+      product with a place was refused, Lay out just after an undo did nothing, a unit's form
+      jumped across its unit as a line in it came or went, and names ran into the state marks.
+    - Speed (`tools/gen_m13_bench.py`): 40 flowsheets by their own method at 1.00 times v0.12.0's
+      time, the slowest 1.07; the ammonia loop's study with derivatives 37.9 s to 4.0, 0.22 by
+      Newton; DWSIM's three minutes of a vessel 106 s against 0.05. Time a quick solve for 0.3 s
+      a round and swap the order each round, or noise passes for 11%.
+    - 0.13.0 everywhere, its entry undated. The lessons' PDFs name the version, so each release
+      makes them again (`make.mjs --pictures`, `shrink.py`, `make.mjs`), keeping only the
+      pictures whose window changed; the shipped examples stay format 9.
+    - What CI found ("What CI found" in the plan): `flash/holding_test.v` held Windows' tcc's own
+      count of states found (now the least of the compilers', 163), and a real loss of typing in
+      v0.11.0 and v0.12.0 too: a field given back what the file has while more is typed in it. A
+      text field that shows the file's value takes `use:shows={…}` (`lib/shows.ts`), never `value={…}`.
+    - Checked: the full tcc check on E and F (245 test files, 99 minutes), Python 296, Vitest
+      1,717, the browser tests 85 with the parity table, the built application's 4, the lessons
+      18. Planted mistakes: E 246; F, V 234 (155 caught, 70 after tests, 5 whose code went, 4
+      explained), Python 35 (10 after tests), Stryker 2,646 (40 explained).
 - **M15 is done,** merged in PRs #20 (`23e1d90`) and #22 (`cc7a5df`), 0.12.0's entry dated
   2026-12-27. Its plan, `docs/m15-plan.md`, was approved on 2026-12-24, on branch
   `m15` (from `main` at `8d6f71d`). V upgraded, CI's slow
@@ -159,7 +221,7 @@ Keep this section current: update it whenever a step is committed.
 - **The examples' lessons are in the repository** (2026-12-27; plan and exit review
   `docs/lessons-plan.md`, approved the same day, no version of its own): eighteen of the
   twenty-five examples have a write-up in `examples/lessons/`, a PDF each and the Typst,
-  steps and pictures it's made from. Committed on 2026-12-27; CI's part first runs at the push.
+  steps and pictures it's made from. Committed on 2026-12-27; merged in PR #23 (`9ad9435`).
   - `tools/lessons/make.mjs` solves each lesson's runs, compiles it, and with `--steps` does
     its steps in the window; CI does all of it in `ubuntu / package`. No answer of reflux's
     is typed: numbers are read from reports, a claim in words is a `sure`, and what reflux
@@ -1927,6 +1989,8 @@ v run . solve testdata/flowsheets/reference.toml --json out.json   # the CLI (do
 v run . study testdata/flowsheets/methanol_study.toml              # a study: its points, and why an output has no value
 v run . optimize testdata/flowsheets/series.toml best              # an optimisation: its optimum, multipliers and iterates
 v run . fit testdata/m8_fit/ethylene.toml                          # a fit: each constant with its interval, written back
+v run . reconcile testdata/m13_reconcile/plant.toml monday          # plant readings reconciled: the inputs that explain them, and a bad one named
+v run . dynamic testdata/m13_dynamic/separator.toml step           # a run through time: vessels, valves, controllers, scheduled changes
 v run . water T=450degC P=40bar [--if97] [--json out.json]         # a steam table: water at a state, by IAPWS-95 or IF97
 v run . envelope testdata/flowsheets/lkp_gas.toml [--stream NAME] [--json out.json]   # a stream's phase envelope on the file's model
 v run . envelope FILE --binary A B --at "1 atm"                  # a binary's T–x–y (or P–x–y at "300 K") and its azeotropes
@@ -2042,6 +2106,12 @@ REFLUX_EOS_SWEEP=1 v -cc gcc -cflags -O2 -W -stats test -timeout 3600 eos/flash_
     PYTHONIOENCODING=utf-8 uv run --python "C:/Users/Ricky/AppData/Roaming/uv/python/cpython-3.13.17-windows-x86_64-none/python.exe" tools/gen_m3_fixtures.py
     ```
 
+  - `tools/gen_m13_reconcile.py` (SciPy, mpmath, and V, whose solves SciPy fits) writes
+    `testdata/m13_reconcile.json`. `tools/gen_m13_dwsim.py` (DWSIM, ten minutes) writes
+    `testdata/m13_dwsim.json`, its vessel through time, a process a run: each step leaves windows
+    behind. `tools/gen_m13_bench.py [--exe DIR]` (DWSIM and V, an hour) writes
+    `testdata/m13_bench.json`, against v0.12.0 built from its tag; then `v run
+    tools/benchmarks.vsh`.
   - `tools/gen_m6_henry.py` (the `iapws` package) writes
     `testdata/m6_henry_iapws.json`, IAPWS's Henry's constants for gases in
     water; `tools/gen_m6_gamma_phi.py` (thermo, chemicals, mpmath, SciPy)
@@ -2268,7 +2338,9 @@ its report (`Loaded.transport`, report format 5) and `capi` serves it as
 `reflux_transport`. Its tests are external, so they import `components`.
 `components` uses `chem` for a compound's formula. `study` (M8) runs a file's studies
 and optimisations over `flowsheet`, the latter on `numeric.sqp`, and `main`
-uses it for `reflux study` and `reflux optimize`. `fit` (M8) fits a file's
+uses it for `reflux study` and `reflux optimize`. `study` (M13) also
+reconciles readings, on `numeric.least_squares`. `dynamics` (M13) runs a file through time over
+`flowsheet`, `flash` and `numeric.rodas4`; `main`, `service` and `capi` use it. `fit` (M8) fits a file's
 constants to data over `flowsheet` (which reads `[fit.NAME]`), `kinetics`,
 `flash`, `thermo` and `numeric.least_squares`; `main` uses it for
 `reflux fit`. `capi` (M10a) is the C API
@@ -2383,9 +2455,12 @@ over the rest, built into a shared library for the Python package in
     unit type. Later unit families add makers, so `flowsheet` needn't import
     them (D1).
   - `solve` iterates each block's tears, whose variables are flows, P and
-    molar H, by direct substitution, Wegstein or Broyden. A `Solution` is only
-    returned with every balance checked: each unit to 1e-10 on the inlets it
-    used, and the whole to the gap the tears left.
+    molar H, by direct substitution, Wegstein, Broyden or Newton (M13). A
+    `Solution` is only returned with every balance checked: each unit to 1e-10
+    on the inlets it used, and the whole to the gap the tears left.
+  - A unit's `tangents` (M13) carry its inlets' derivatives to its outlets
+    (`Differentiable`); `Carry` takes them through a solved flowsheet, and
+    `Loaded.slopes` closes the recycles and specs.
   - A `Section` notes every number its maker reads (`Readings`), so a key
     such as `unit.cooler.outlet_T` can be varied: `Loaded.with` remakes the
     feed or unit by its maker (M8's D4). `Variables` names each stream's and
@@ -2404,6 +2479,14 @@ over the rest, built into a shared library for the Python package in
     struct, and its stream table rounds by `math.round`, never printf.
     `main.v` is the command line over it, tested in process by
     `main_test.v`.
+- **`dynamics`** is M13's: what the vessels hold, by `rodas4`, with everything between them
+  worked out afresh at each instant by the units' own `calculate` (`flowsheet/passing.v`).
+  - A vessel's state is `flash.holding`'s, from its amounts and energy, by Newton from the
+    state before. The Jacobian is exact, through the units' tangents.
+  - `network.v` finds the one thing that sets each flow (a feed, a valve, a held pressure, a
+    flow given), or refuses the run with the keys that would.
+  - A run that can't go on keeps what it has, with why; one whose balances don't close is an
+    error.
 - **`cmdline`** is the command line's framework, and knows nothing of
   reflux: a `Command` tree as data, `parse` against it, help rendered from
   it, dispatch to a `Handler`, and `Diagnostic`s. It prints nothing and never

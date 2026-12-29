@@ -23,10 +23,10 @@ name unit:butanol column 299,92 end
 name unit:water column 299,308 end
 name unit:overheads 453,260 start
 name unit:condenser 544,294 middle
-name condensate 368,84 middle
+name condensate 288,68 middle
 name organic 264,156 middle
 name aqueous 252,372 middle
-name butanol overhead 364,60 middle
+name butanol overhead 381.6,60 middle
 name water overhead 316,288 end
 name vapours 488,276 middle
 # cat1.toml
@@ -64,7 +64,7 @@ name unit:anode mix 288,166 middle
 name unit:fuel cell 404,180 middle
 name unit:afterburner 524,180 middle
 name unit:separator 640,174 middle
-name unit:splitter 752,107 middle
+name unit:splitter 768,107 end
 name steam 804,116 middle
 name reformer feed 920,44 middle
 name hot feed 1032,44 middle
@@ -474,7 +474,7 @@ joined 23,4 33,4
 wet 37,4 47,4
 out 51,5 61,5
 name unit:join 168,11 middle
-name unit:condense 280,11 middle
+name unit:condense 296,11 end
 name unit:share 392,11 middle
 name back 280,68 middle
 name joined 224,28 middle

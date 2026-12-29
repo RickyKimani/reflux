@@ -21,7 +21,8 @@ const hides = (x: number, y: number, box: { w: number; h: number }, others: read
  * A w × h box's corner beside `of` in a W × H view: of the sides with room
  * for it, the one where it hides the fewest `others`, the first of `order`
  * where they're even; level with the block, and pushed along that side to
- * stay in view. With room on none, at the view's right foot.
+ * stay in view. With room on none, at the view's right foot. One that's in use
+ * keeps the side it's on (`kept`) while it has room there, however it grows.
  */
 export function beside(
   of: Rect,
@@ -29,6 +30,7 @@ export function beside(
   view: { w: number; h: number },
   others: readonly Rect[] = [],
   order: readonly Side[] = ['right', 'left', 'below', 'above'],
+  kept: Side | null = null,
 ): { x: number; y: number } {
   const within = (v: number, size: number, room: number) => Math.max(gap, Math.min(v, room - size - gap));
   const x = within(of.l, box.w, view.w);
@@ -41,13 +43,24 @@ export function beside(
     below: { x, y: of.b + gap },
     above: { x, y: of.t - gap - box.h },
   };
+  const fits = (p: { x: number; y: number }): boolean =>
+    p.x >= gap && p.y >= gap && p.x + box.w + gap <= view.w && p.y + box.h + gap <= view.h;
+  if (kept && fits(spots[kept])) return spots[kept];
   for (const s of order) {
     const p = spots[s];
-    if (p.x < gap || p.y < gap || p.x + box.w + gap > view.w || p.y + box.h + gap > view.h) continue;
+    if (!fits(p)) continue;
     const n = hides(p.x, p.y, box, others);
     if (n < least) [best, least] = [p, n];
   }
   return best ?? { x: Math.max(gap, view.w - box.w - gap), y: Math.max(gap, view.h - box.h - gap) };
+}
+
+/** Which side of `of` a box beside it is on, by its corner; none for one over it. */
+export function sideOf(p: { x: number; y: number }, box: { w: number; h: number }, of: Rect): Side | null {
+  if (p.x >= of.r) return 'right';
+  if (p.x + box.w <= of.l) return 'left';
+  if (p.y >= of.b) return 'below';
+  return p.y + box.h <= of.t ? 'above' : null;
 }
 
 /** The view of a drawing: its corner, px, and its scale. */

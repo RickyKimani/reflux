@@ -25,6 +25,7 @@ import {
   type Inputs,
   type PlanKind,
 } from './lib/planform';
+import { notReady, startLacks, type Flows } from './lib/flows';
 import type { Scope, Variable } from './lib/naming';
 import { sentence } from './lib/diagram';
 import { pointer } from './lib/pointer';
@@ -63,7 +64,7 @@ export type EquationReading =
   | { reads: true; met: boolean | null; latex: string; solve: SolveState }
   | { reads: false; why: string; column: number; suggestions: string[] };
 
-/** One specification, study or optimisation: the file's, or one on its way there. */
+/** One specification, study, optimisation, …: the file's, or one on its way there. */
 export class PlanEdit<K extends PlanKind = PlanKind> {
   readonly plans: Plans;
   readonly kind: K;
@@ -337,7 +338,7 @@ export class Plans {
     try {
       const [v, i] = await Promise.all([
         this.app.service.request<{ values: Table | null }>('reflux/values', { textDocument }).result,
-        this.app.service.request<{ feeds: Inputs[] | null; units: Inputs[] | null; why?: string }>('reflux/inputs', {
+        this.app.service.request<Parameters<typeof inputGroups>[0] & { why?: string }>('reflux/inputs', {
           textDocument,
         }).result,
       ]);
@@ -410,6 +411,31 @@ export class Plans {
   equation(text: string): EquationReading | null {
     return (this.readings[this.key(text, true)] as EquationReading | undefined) ?? null;
   }
+
+  /** What sets each flow in a run through time, as was last said; null before anything was. */
+  flows = $state.raw<Flows | null>(null);
+  async readFlows(): Promise<void> {
+    try {
+      this.flows = await this.once('its flows', async () => {
+        if (this.app.serviceState !== 'ready') throw new Error('The service is stopped.');
+        const answer = await this.app.service.request<Flows>('reflux/flows', { textDocument: { uri: this.uri } })
+          .result;
+        await pointer.released();
+        return answer;
+      });
+    } catch {
+      // Read again once the service is back.
+    }
+  }
+
+  /** What a run from each vessel's own start still needs given. */
+  readonly startLacks = $derived.by(() => startLacks(this.flows, this.values, this.inputs));
+  /** Why each run through time the file has can't be made yet, by its name; '' for one that can. */
+  readonly unready = $derived.by((): Readonly<Record<string, string>> => {
+    const runs = tableAt(this.values ?? undefined, 'dynamic') ?? {};
+    const why = (name: string) => notReady(this.flows, tableAt(runs, name)?.from === 'start' ? this.startLacks : []);
+    return Object.fromEntries(Object.keys(runs).map((name) => [name, why(name)]));
+  });
 
   /** The service asked of an expression, once for each state of the file. */
   async ask(text: string, equation = false): Promise<Reading | EquationReading | null> {

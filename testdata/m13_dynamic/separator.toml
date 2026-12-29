@@ -1,0 +1,67 @@
+# A flash drum held at its pressure and level by two controllers, each on a valve.
+format = 10
+[components]
+names = ["methane", "n-butane", "n-hexane"]
+
+[model]
+equation = "PR"
+
+[feed.feed]
+T = "310 K"
+P = "20 bar"
+flow = "10 mol/s"
+mole_fractions = { methane = 0.5, n-butane = 0.3, n-hexane = 0.2 }
+
+[unit.drum]
+type = "flash_drum"
+in = "feed"
+vapour = "gas"
+liquid = "oil"
+P = "10 bar"
+duty = "0 W"
+volume = "0.5 m3"
+level = 0.5
+
+[unit.gas_valve]
+type = "valve"
+in = "gas"
+out = "fuel"
+outlet_P = "4 bar"
+opening = 0.4
+
+[unit.oil_valve]
+type = "valve"
+in = "oil"
+out = "product"
+outlet_P = "4 bar"
+opening = 0.5
+
+[controller.pressure]
+reads = "drum.P"
+set_point = "10 bar"
+moves = "unit.gas_valve.opening"
+action = "direct"
+range = ["0 bar", "20 bar"]
+gain = 4
+integral_time = "60 s"
+
+[controller.level]
+reads = "drum.level"
+set_point = 0.5
+moves = "unit.oil_valve.opening"
+action = "direct"
+gain = 4
+integral_time = "5 min"
+
+[dynamic.quiet]
+lasts = "10 min"
+every = "1 min"
+
+[dynamic.step]
+lasts = "30 min"
+every = "1 min"
+changes = [
+	{ at = "5 min", set = "controller.pressure.set_point", to = "12 bar" },
+	{ at = "15 min", set = "feed.feed.flow", to = "12 mol/s", over = "2 min" },
+]
+record = { gas = "gas.F", split = "fuel.F/(fuel.F + product.F)" }

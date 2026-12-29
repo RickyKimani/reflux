@@ -252,10 +252,15 @@ fn make_cstr(mut s flowsheet.Section) !flowsheet.Unit {
 		0.0
 	}
 	dp := drop(mut s)!
+	mut holds := ?flowsheet.Holdup(none)
+	if s.context.format >= 10 {
+		holds = s.full_vessel(size)!
+	}
 	if which.len == 0 {
 		return unfinished(s, h)
 	}
 	return new_cstr(s.name,
+		holds:     holds
 		k:         k
 		reactions: which
 		volume:    size

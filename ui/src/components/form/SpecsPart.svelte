@@ -24,6 +24,7 @@
     type Spec,
     type SpecRow,
   } from '../../lib/columnform';
+  import { shows } from '../../lib/shows';
   import { shownQuantity, typedQuantity, unitsFor } from '../../lib/unitform';
   import Icon from '../Icon.svelte';
   import FormRow from './FormRow.svelte';
@@ -142,7 +143,7 @@
         <input
           class="stage mono"
           autocomplete="off"
-          value={s.stage}
+          use:shows={s.stage}
           aria-label="Stage"
           placeholder="stage"
           onchange={(e) => void change(i, { ...s, stage: e.currentTarget.value.trim() })}
@@ -153,7 +154,7 @@
           class="equation mono"
           autocomplete="off"
           spellcheck="false"
-          value={s.value}
+          use:shows={s.value}
           aria-label="The equation"
           placeholder="distillate.T = 330 K"
           onchange={(e) => void change(i, { ...s, value: e.currentTarget.value })}

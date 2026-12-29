@@ -18,6 +18,8 @@ const handlers = {
 	'solve':            CommandFn(solve)
 	'study':            study_command
 	'optimize':         optimize_command
+	'reconcile':        reconcile_command
+	'dynamic':          dynamic_command
 	'fit':              fit_command
 	'kinetics check':   kinetics_command
 	'kinetics explain': kinetics_command
@@ -184,6 +186,50 @@ and print its optimum and its iterations. It exits 0 only with an optimum.'
 				]
 				examples:    [
 					'reflux optimize plant.toml --json optimum.json',
+				]
+			},
+			cmdline.Command{
+				name:        'reconcile'
+				summary:     'Reconcile plant readings with a flowsheet'
+				description: 'Run a reconciliation in a flowsheet file, by NAME if it has more than one:
+move its inputs so that the flowsheet comes nearest what the instruments of a
+plant read, and say what each should have read and whether one is wrong. It
+exits 0 with an answer, whether or not the readings agree, which its first
+lines say.'
+				usage:       'reflux reconcile FILE [NAME] [--json OUT] [--csv OUT]'
+				arguments:   [
+					file_argument('The flowsheet, with its reconciliations'),
+					name_argument('reconciliation'),
+				]
+				flags:       [
+					report_flag('json', 'Write the reconciliation as JSON (docs/report-format.md)'),
+					report_flag('csv', 'Write the readings as CSV'),
+				]
+				examples:    [
+					'reflux reconcile plant.toml',
+					'reflux reconcile plant.toml monday --json monday.json',
+				]
+			},
+			cmdline.Command{
+				name:        'dynamic'
+				summary:     'Run a flowsheet through time'
+				description: "Run a flowsheet through time, as a [dynamic.NAME] in its file says, by NAME if
+it has more than one: from its steady answer or its vessels' own start, with
+what changes when, its controllers moving what they may. It exits 0 when the
+run reached its end, and 1 when it couldn't start or stopped on the way,
+which it says with what it had by then."
+				usage:       'reflux dynamic FILE [NAME] [--json OUT] [--csv OUT]'
+				arguments:   [
+					file_argument('The flowsheet, with its runs'),
+					name_argument('run'),
+				]
+				flags:       [
+					report_flag('json', 'Write the run as JSON (docs/report-format.md)'),
+					report_flag('csv', 'Write a row for each time it kept as CSV'),
+				]
+				examples:    [
+					'reflux dynamic separator.toml',
+					'reflux dynamic separator.toml step --csv step.csv',
 				]
 			},
 			cmdline.Command{

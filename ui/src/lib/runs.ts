@@ -4,7 +4,9 @@
 // text, which is the run's own --csv (criterion 7), never the screen's
 // rounding. Plain functions, so Vitest runs them alone.
 
+import { counted, formatNumber, scientific } from './format';
 import { binaryParts } from './plots';
+import { clock } from './time';
 
 /** A table the service gives with a run: streams, points, states (docs/service.md). */
 export interface ResultTable {
@@ -14,7 +16,7 @@ export interface ResultTable {
   rows: { label: string; values: (number | string | null)[] }[];
 }
 
-export type RunKind = 'solve' | 'study' | 'optimize' | 'fit' | 'envelope' | 'binary';
+export type RunKind = 'solve' | 'study' | 'optimize' | 'fit' | 'envelope' | 'binary' | 'reconcile' | 'dynamic';
 
 // --- convergence ---------------------------------------------------------
 
@@ -72,7 +74,7 @@ export interface Progress {
   kind: RunKind;
   name: string;
   passes: number;
-  /** A study's or optimisation's points done, of total; 0 of 0 for a solve. */
+  /** A study's or optimisation's points done, of total, or a dynamic run's seconds; 0 of 0 for a solve. */
   done: number;
   total: number;
 }
@@ -90,18 +92,26 @@ const verb: Record<RunKind, string> = {
   fit: 'Fitting',
   envelope: 'Tracing the envelope of',
   binary: 'Tracing',
+  reconcile: 'Reconciling',
+  dynamic: 'Running',
 };
 
 /** The status bar's words for a run: what, which, and how far. */
 export function progressText(p: Progress): string {
   const what =
     p.kind === 'solve' ? verb.solve : `${verb[p.kind]} ${p.kind === 'binary' ? binaryWords(p.name) : p.name}`;
-  if (p.total > 0) return `${what}, ${p.done} of ${p.total} points…`;
+  if (p.total > 0) return `${what}, ${howFar(p)}`;
   if (p.passes > 0) return `${what}, pass ${p.passes}…`;
   return `${what}…`;
 }
 
-/** How much of a run is done, 0 to 1, where that's known (points); null for a solve's passes. */
+/** How far a run is, in its own document: its points, or the time it has reached. */
+export function howFar(p: Progress): string {
+  if (p.total <= 0) return 'Running…';
+  return p.kind === 'dynamic' ? `${clock(p.done)} of ${clock(p.total)}…` : `${p.done} of ${p.total} points…`;
+}
+
+/** How much of a run is done, 0 to 1, where that's known (points, time); null for a solve's passes. */
 export const fractionDone = (p: Progress): number | null => (p.total > 0 ? Math.min(1, p.done / p.total) : null);
 
 // --- Auto-solve ----------------------------------------------------------
@@ -264,6 +274,8 @@ const kindTitle: Record<RunKind, string> = {
   fit: 'Fit',
   envelope: 'Phase envelope',
   binary: 'Binary diagram',
+  reconcile: 'Reconciliation',
+  dynamic: 'Dynamic run',
 };
 
 /** A run document's tab title: `Study temperature`. */
@@ -283,6 +295,43 @@ export function pointNotes(report: Json | null): { status: string; why: string }
   });
 }
 
+/**
+ * Where a study's derivatives come from (M13): every one exact, or how many are from
+ * differences and how good those are; then what was differenced and why, once
+ * each, as `reflux study` says it. Null for a study that asked for none.
+ */
+export function derivativesSaid(report: Json | null): { whole: string; notes: string[] } | null {
+  const points = list(report?.points);
+  const made = points
+    .flatMap((p) => list(p.derivatives))
+    .filter((d) => d.source === 'exact' || d.source === 'differences');
+  if (!made.length) return null;
+  const by = made.filter((d) => d.source === 'differences');
+  // Its error's estimate as a part of it, the worst of them; one that's 0 has no part.
+  const part = Math.max(0, ...by.map((d) => (count(d.value) === 0 ? 0 : Math.abs(count(d.error) / count(d.value)))));
+  const good = part > 0 ? `, good to ${scientific(part, 2)} of their size or better` : '';
+  const said = new Map<string, number>();
+  const names = list(report?.sensitivities).map((s) => `d(${String(s.output)})/d(${String(s.input)})`);
+  for (const p of points)
+    for (const [k, d] of list(p.derivatives).entries()) {
+      if (typeof d.note !== 'string' || d.note === '') continue;
+      const key = `${names[k] ?? ''}\n${d.note}`;
+      said.set(key, (said.get(key) ?? 0) + 1);
+    }
+  return {
+    whole: !by.length
+      ? 'Every derivative is exact, from the units’ own.'
+      : by.length === made.length
+        ? `Every derivative is from differences${good}.`
+        : `Of ${made.length} derivatives, ${by.length} ${by.length === 1 ? 'is' : 'are'} from differences${good}; the rest are exact.`,
+    notes: [...said].map(([key, n]) => {
+      const [name = '', note = ''] = key.split('\n');
+      const where = n === points.length ? 'at every point' : `at ${counted(n, 'point')}`;
+      return `${name}, ${where}: ${note}`;
+    }),
+  };
+}
+
 /** What a finished run did, in words: its points, iterations or measurements, or why it failed. */
 export function outcomeText(
   kind: Exclude<RunKind, 'solve'>,
@@ -290,6 +339,7 @@ export function outcomeText(
   report: Json | null,
   message: string,
 ): string {
+  if (kind === 'dynamic' && report && report.status !== 'failed') return ranText(report, status === 'cancelled');
   if (status === 'cancelled') return 'Stopped';
   if (status === 'failed') return message ? `Failed: ${message}` : 'Failed';
   if (kind === 'study') {
@@ -311,9 +361,38 @@ export function outcomeText(
     const a = list(report?.azeotropes).length;
     return `${n} points, ${a} ${a === 1 ? 'azeotrope' : 'azeotropes'}`;
   }
+  if (kind === 'reconcile') {
+    const all = list(report?.readings);
+    const used = all.filter((r) => r.used).length;
+    const out = used < all.length ? `, ${all.length - used} left out` : '';
+    return `${used} ${used === 1 ? 'reading' : 'readings'}${out}, ${count(report?.iterations)} iterations, ${count(report?.solves)} solves`;
+  }
   if (kind === 'optimize') {
     const its = list(report?.iterations).length;
     return `Optimal after ${its} ${its === 1 ? 'iteration' : 'iterations'}, ${count(report?.solves)} solves`;
   }
   return `Fitted on ${count(report?.measurements)} measurements, ${count(report?.dof)} degrees of freedom, ${count(report?.iterations)} iterations`;
 }
+
+/** How far a dynamic run got, in how many steps, how well its balances close, and why it stopped if it did. */
+function ranText(report: Json, cancelled: boolean): string {
+  const times = Array.isArray(report.times) ? (report.times as number[]) : [];
+  const ran = `${clock(times.at(-1) ?? 0)} in ${count(report.steps)} steps`;
+  const c = report.closure as { material?: number; energy?: number } | null;
+  const off = Math.max(Math.abs(c?.material ?? 0), Math.abs(c?.energy ?? 0));
+  const closed = c ? `, balances closed to ${formatNumber(off, 1)}` : '';
+  if (cancelled) return `Stopped at ${ran}${closed}`;
+  if (report.status !== 'stopped') return ran + closed;
+  const at = typeof report.stopped_at === 'number' ? report.stopped_at : (times.at(-1) ?? 0);
+  return `Stopped at ${clock(at)}: ${typeof report.reason === 'string' ? report.reason : ''}`;
+}
+
+/** A moment's stream table as it's shown, a column to each stream, for the clipboard: a run has no CSV of one moment. */
+export const momentCsv = (view: { streams: string[]; rows: StreamRow[] }): string[][] => [
+  ['stream', 'unit', ...view.streams],
+  ...view.rows.map((r) => [
+    r.name,
+    r.unit === '1' ? '' : r.unit,
+    ...r.values.map((v) => (v === null ? '' : String(v))),
+  ]),
+];

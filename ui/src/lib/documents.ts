@@ -101,7 +101,7 @@ export function windowTitle(d: Doc | null): string {
  * simulation asks for it (components, then the model).
  */
 export const newFlowsheet = `# A new flowsheet: its components and model first, then its units.
-format = 9
+format = 10
 
 [components]
 names = []

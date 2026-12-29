@@ -36,7 +36,7 @@ export function specMarks(
 }
 
 /** The middle of a line's longest piece: where it's easiest to see one end on it. */
-function middle(points: readonly Cell[]): Cell | null {
+export function middle(points: readonly Cell[]): Cell | null {
   let best: Cell | null = null;
   let most = 0;
   for (let i = 1; i < points.length; i++) {

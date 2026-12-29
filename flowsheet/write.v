@@ -7,7 +7,8 @@ import toml.ast
 // then those it has by name, [unit.NAME] and the like. The reader refuses
 // any other, [fit.NAME] among them: fits are a fit file's (load_fits).
 const single_tables = ['components', 'model', 'transport', 'solver', 'definitions']
-const named_tables = ['feed', 'estimate', 'unit', 'site', 'reaction', 'spec', 'study', 'optimize']
+const named_tables = ['feed', 'estimate', 'unit', 'site', 'reaction', 'spec', 'study', 'optimize',
+	'reconcile', 'controller', 'dynamic']
 
 // write is the file again, in a fixed order, with its numbers and units as
 // they were given, so that loading it gives the same flowsheet (criterion 6).

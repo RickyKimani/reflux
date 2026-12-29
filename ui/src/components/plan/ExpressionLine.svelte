@@ -36,7 +36,7 @@
     /** Whether the last solve meets it, for a constraint. */
     met?: boolean | null;
     /** What's before the field, for what's said of it to be under it. */
-    inset?: '' | 'name' | 'goal';
+    inset?: '' | 'name' | 'goal' | 'tick';
     /** The one being worked on, of all in the setup. */
     on?: string;
     ondrop?: () => void;
@@ -82,5 +82,8 @@
   }
   .goal {
     padding-left: var(--field);
+  }
+  .tick {
+    padding-left: calc(var(--s4) + var(--s2));
   }
 </style>

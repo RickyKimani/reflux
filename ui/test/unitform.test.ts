@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Table } from '../src/lib/basis';
-import { drawingOf, type LoadedSheet, type SheetPort, type SheetUnit } from '../src/lib/diagram';
+import { drawingOf, moveOps, type LoadedSheet, type SheetPort, type SheetUnit } from '../src/lib/diagram';
 import { typeNames } from '../src/lib/symbols';
 import {
   addPortOps,
@@ -27,21 +27,24 @@ import {
   pathOf,
   portLabel,
   setOps,
+  shownFields,
   shownQuantity,
   sourcesFor,
   splitRest,
+  startFractions,
   takePortOps,
   toDo,
   typedQuantity,
   unitsFor,
   valueAt,
+  writeOps,
   type Field,
   type Lack,
   type Measure,
   type OneOfField,
   type QuantityField,
 } from '../src/lib/unitform';
-import { builtIn } from '../src/lib/units';
+import { builtIn, type Choices } from '../src/lib/units';
 import keys from './fixtures/unit_keys.json';
 import { must } from './must';
 
@@ -102,7 +105,7 @@ const quantities = (type: string): QuantityField[] =>
 describe("each type's form against what its maker reads", () => {
   it('there is one for every type the palette has', () => {
     expect(Object.keys(forms).sort()).toEqual(Object.keys(read).sort());
-    expect(Object.keys(forms).length).toBe(19);
+    expect(Object.keys(forms).length).toBe(20);
     for (const t of Object.keys(forms)) expect(typeNames[t], t).toBeTruthy();
   });
 
@@ -123,6 +126,7 @@ describe("each type's form against what its maker reads", () => {
       length: 'm',
       density: 'kg/m³',
       conductance: 'kg·m²/(s³·K)',
+      volume_flow: 'm³/s',
     };
     let seen = 0;
     for (const [type, all] of Object.entries(read))
@@ -130,7 +134,7 @@ describe("each type's form against what its maker reads", () => {
         const k = all.find((x) => x.key === f.key.replace(/\[\d+\]$/, ''));
         // A table's own keys (catalyst.loading) are inside it.
         if (!k) {
-          expect(f.key, type).toMatch(/^(catalyst|estimates)\./);
+          expect(f.key, type).toMatch(/^(catalyst|estimates|start)\./);
           continue;
         }
         seen++;
@@ -139,7 +143,7 @@ describe("each type's form against what its maker reads", () => {
         else if (k.kind === 'number') expect(f.measure, `${type}.${f.key}`).toBe('number');
         else expect([type, f.key]).toEqual(['pfr', 'pressure_drop']);
       }
-    expect(seen).toBe(64);
+    expect(seen).toBe(81);
   });
 
   it('offers together the settings any one of which will do', () => {
@@ -161,6 +165,7 @@ describe('the forms as they read', () => {
     const more = [
       'none' in f && f.none !== undefined ? `none: ${f.none}` : '',
       'hint' in f && f.hint !== undefined ? `hint: ${f.hint}` : '',
+      'holds' in f && f.holds ? `holds: ${f.holds.join(', ')}` : '',
       'standard' in f && f.standard !== undefined ? `left out: ${f.standard}` : '',
     ].filter((s) => s);
     const end = more.length ? ` (${more.join('; ')})` : '';
@@ -179,7 +184,11 @@ describe('the forms as they read', () => {
     for (const [type, sections] of Object.entries(forms)) {
       out.push(`${type} "${typeNames[type]}"`);
       for (const s of sections)
-        out.push(`  ${s.label}${s.folded ? ' (folded)' : ''}`, ...s.fields.map((f) => line(f, '    ')));
+        out.push(
+          `  ${s.label}${s.folded ? ' (folded)' : ''}${s.after ? ` (after ${s.after})` : ''}`,
+          ...s.fields.map((f) => line(f, '    ')),
+          ...(s.note ? [`    “${s.note}”`] : []),
+        );
     }
     await expect(out.join('\n') + '\n').toMatchFileSnapshot('fixtures/forms.txt');
   });
@@ -194,7 +203,7 @@ describe('the forms as they read', () => {
         expect(f.options.map((o) => o.value).sort(), `${type}.${f.key}`).toEqual([...words].sort());
         if (f.standard !== undefined) expect(words, `${type}.${f.key}`).toContain(f.standard);
       }
-    expect(seen).toBe(4);
+    expect(seen).toBe(9);
   });
 
   it('has none for a type there is not', () => {
@@ -663,6 +672,109 @@ describe('the connections', () => {
   });
 });
 
+describe('what a run through time needs', () => {
+  const set = (key: string, value: unknown) => ({ op: 'set', key: ['unit', 'u', ...key.split('/')], value });
+  const drum = must(forms.flash_drum);
+  const section = (label: string) => must(drum.find((s) => s.label === label));
+  const volume = quantities('flash_drum').find((f) => f.key === 'volume') as QuantityField;
+
+  it('shows a vessel once it has a volume, and until then the volume alone', () => {
+    const holdsIt = section('Holds material in a dynamic run');
+    const keysIn = (table: Table | null) =>
+      drum.flatMap((s) => (s.after ? shownFields(s, table) : [])).map((f) => ('key' in f ? f.key : f.kind));
+    expect(keysIn({ type: 'flash_drum' })).toEqual(['volume']);
+    expect(keysIn(null)).toEqual(['volume']);
+    expect(keysIn({ volume: '' })).toEqual(['volume']);
+    expect(keysIn({ volume: '2 m3' })).toEqual([
+      'volume',
+      'shape',
+      'height_to_diameter',
+      'pressure',
+      'level',
+      'vapour_flow',
+      'liquid_flow',
+      'start.T',
+      'oneof',
+      'part',
+    ]);
+    expect(shownFields(must(drum[0]), null)).toBe(must(drum[0]).fields);
+    expect(shownFields(holdsIt, { volume: '2 m3' })).toBe(holdsIt.fields);
+  });
+
+  it('takes what a vessel is with its volume, and nothing else with anything', () => {
+    const table = { volume: '2 m3', level: 0.4, start: { T: '300 K' }, liquid_flow: '1 mol/s', P: '1 bar' };
+    expect(writeOps('u', table, volume, null)).toEqual([
+      set('level', null),
+      set('start', null),
+      set('liquid_flow', null),
+      set('volume', null),
+    ]);
+    expect(writeOps('u', table, volume, '3 m3')).toEqual([set('volume', '3 m3')]);
+    expect(writeOps('u', null, volume, null)).toEqual([set('volume', null)]);
+    const level = quantities('flash_drum').find((f) => f.key === 'level') as QuantityField;
+    expect(writeOps('u', table, level, null)).toEqual([set('level', null)]);
+    // Every key that means nothing without another is one of its form's, and the makers refuse each.
+    for (const type of Object.keys(forms))
+      for (const f of quantities(type))
+        for (const k of f.holds ?? []) expect(keysOf(type).has(k), `${type}.${k}`).toBe(true);
+  });
+
+  it('says how full a vessel starts by its amount or its pressure, its other settings kept', () => {
+    const by = oneOf('flash_drum', 'Filled by');
+    expect(chooseOps('u', { start: { P: '1 bar' } }, by, 0)).toEqual([set('start/P', null), set('start/amount', '')]);
+    expect(chooseOps('u', { start: { T: '300 K', amount: '1 mol' } }, by, 1)).toEqual([
+      set('start/amount', null),
+      set('start/P', ''),
+    ]);
+    expect(chooseOps('u', {}, by, 0)).toEqual([set('start', { amount: '' })]);
+    // Given no way, the table with nothing left in it goes; as it does for one given outside it.
+    expect(chooseOps('u', { start: { amount: '1 mol' } }, by, null)).toEqual([set('start', null)]);
+    const level = { ...must(by.options[0]), key: 'level' };
+    const either = { ...by, options: [level, must(by.options[1])] };
+    expect(chooseOps('u', { start: { P: '1 bar' } }, either, 0)).toEqual([set('start', null), set('level', '')]);
+  });
+
+  it('starts with fractions that add up to 1, the other of two worked out', () => {
+    const two = ['a', 'b'];
+    expect(startFractions(two, { a: '0.3', b: '' }, 'a')).toEqual({ a: 0.3, b: 0.7 });
+    expect(startFractions(two, { a: '0.3', b: '40 %' }, 'b')).toEqual({ a: 0.6, b: 0.4 });
+    expect(startFractions(two, { a: '1', b: '' }, 'a')).toEqual({ a: 1, b: 0 });
+    expect(startFractions(two, { a: '0', b: '' }, 'a')).toEqual({ a: 0, b: 1 });
+    expect(startFractions(two, { a: '1.1', b: '' }, 'a')).toEqual({ a: 1.1, b: '' });
+    expect(startFractions(two, { a: '-1', b: '' }, 'a')).toEqual({ a: -1, b: '' });
+    expect(startFractions(two, { a: 'x', b: '0.2' }, 'a')).toEqual({ a: 'x', b: 0.2 });
+    expect(startFractions(two, { a: '', b: '0.2' }, 'a')).toEqual({ a: '', b: 0.2 });
+    expect(startFractions(two, { a: '', b: '' }, 'a')).toBeNull();
+    expect(startFractions(['a', 'b', 'c'], { a: '0.3', c: '0.5' }, 'a')).toEqual({ a: 0.3, b: '', c: 0.5 });
+    expect(startFractions(['a'], { a: '1' }, 'a')).toEqual({ a: 1 });
+  });
+
+  it('lets a tank have no inlet, or as many as it takes', () => {
+    const tank = (...ins: SheetPort[]): SheetUnit => ({
+      name: 't',
+      type: 'tank',
+      ports: [...ins, port('out', 'out', 'x')],
+    });
+    expect(mayAdd(tank(), {}, 'in')).toBe(true);
+    expect(mayTake(tank(), 'in')).toBe(false);
+    expect(mayTake(tank(port('in1', 'in', 'a', 'in')), 'in')).toBe(true);
+    expect(mayTake(tank(port('in1', 'in', 'a', 'in', 0)), 'in')).toBe(true);
+    expect(mayTake(tank(port('in1', 'in', 'a', 'in')), 'out')).toBe(false);
+    const one = tank(port('in1', 'in', 'a', 'in'));
+    expect(takePortOps(sheet, one, {}, must(one.ports[0]))).toEqual([{ op: 'remove', key: ['unit', 't', 'in'] }]);
+    expect(addPortOps(tank(), {}, 'in')).toEqual([{ op: 'set', key: ['unit', 't', 'in'], value: [''] }]);
+  });
+
+  it('says what is still needed of a vessel by its own names', () => {
+    const lack = (key: string, one_of: string[] = []) => ({ unit: 'u', key, one_of });
+    expect(toDo(lack('start.T'), 'flash_drum', '')).toBe('Give u its starting temperature.');
+    expect(toDo(lack('start.mole_fractions'), 'tank', '')).toBe('Give u what it starts with.');
+    expect(toDo(lack('volume'), 'tank', '')).toBe('Give u its volume.');
+    expect(unitsFor('amount', must(builtIn[2]).units, {} as Choices)).toEqual(['lbmol', 'mol', 'kmol']);
+    expect(unitsFor('amount', must(builtIn[0]).units, {} as Choices)).toEqual(['mol', 'kmol', 'lbmol']);
+  });
+});
+
 describe('a unit put down', () => {
   const dr = drawingOf(sheet);
   const values = (type: string, stream: string | null) => newUnit(sheet, type, stream).values;
@@ -683,6 +795,7 @@ describe('a unit put down', () => {
           'cstr',
           'pfr',
           'python',
+          'tank',
         ].map((t) => [t, { type: t, in: '', out: '' }]),
       ),
       mixer: { type: 'mixer', in: ['', ''], out: '' },
@@ -763,8 +876,27 @@ describe('a unit put down', () => {
         { op: 'move', unit: 'column1', at: [3, 4] },
       ],
     });
-    // On a product nothing took it, so nothing is joined.
-    expect(insertOps(sheet, dr, 'valve', 's2', { x: 3, y: 4 }, false).ops.map((o) => o.op)).toEqual(['add', 'move']);
+    // On a product nothing took it, so nothing is joined, and the tag is its own product's.
+    const s2 = must(dr.nodes.find((n) => n.id === 'product:s2'));
+    const end = must(s2.d.ports[0]);
+    const tag = { op: 'move', stream: 'valve1_out', at: [s2.x + end.x, s2.y + end.y] };
+    const alone = insertOps(sheet, dr, 'valve', 's2', { x: 3, y: 4 }, false).ops;
+    expect(alone.map((o) => o.op)).toEqual(['add', 'move', 'move']);
+    expect(alone.slice(1)).toEqual([tag, { op: 'move', unit: 'valve1', at: [3, 4] }]);
+    // Every place written: s2 has none now, and every other block's is its own.
+    const whole = insertOps(sheet, dr, 'valve', 's2', { x: 3, y: 4 }, true).ops;
+    const was = moveOps(dr, new Map(), true);
+    expect(whole.slice(1, -1)).toEqual(was.map((o) => (o.stream === 's2' ? tag : o)));
+    // Of two products, the one it's put on the way to; and a feed nothing takes keeps its own tag's place.
+    const two = { ...sheet, feeds: [...sheet.feeds, 'spare'], products: ['s0', ...sheet.products] };
+    const on = drawingOf(two);
+    const ops = (stream: string) => insertOps(two, on, 'valve', stream, { x: 3, y: 4 }, false).ops;
+    const s2on = must(on.nodes.find((n) => n.id === 'product:s2'));
+    expect(ops('s2')[1]).toEqual({ op: 'move', stream: 'valve1_out', at: [s2on.x + must(s2on.d.ports[0]).x, s2on.y + must(s2on.d.ports[0]).y] }); // prettier-ignore
+    expect(on.nodes.some((n) => n.id === 'feed:spare')).toBe(true);
+    expect(ops('spare').map((o) => o.op)).toEqual(['add', 'move']);
+    // On nothing, every tag is where it was.
+    expect(insertOps(sheet, dr, 'valve', null, { x: 3, y: 4 }, true).ops.slice(1, -1)).toEqual(was);
   });
 
   it('names its outlets by the unit and port, numbered where taken, spelled as a bare name', () => {

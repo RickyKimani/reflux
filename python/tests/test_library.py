@@ -110,7 +110,8 @@ def test_the_library_exports_exactly_the_header():
 C_TYPES = [(ctypes.c_int32, "int32_t"), (ctypes.c_int64, "int64_t"), (ctypes.c_double, "double"),
            (ctypes.c_char_p, "char*"), (ctypes.POINTER(ctypes.c_char_p), "char**"),
            (ctypes.POINTER(ctypes.c_int32), "int32_t*"), (ctypes.POINTER(ctypes.c_int64), "int64_t*"),
-           (ctypes.POINTER(ctypes.c_double), "double*"), (_native.UNIT_FN, "reflux_unit_fn")]
+           (ctypes.POINTER(ctypes.c_double), "double*"), (_native.UNIT_FN, "reflux_unit_fn"),
+           (_native.JACOBIAN_FN, "reflux_jacobian_fn")]
 
 
 def c_type(t):
@@ -135,17 +136,19 @@ def test_the_header_takes_fixed_widths_and_ctypes_declares_them_so():
         assert (c_type(restype), [c_type(t) for t in argtypes]) == (result, params), name
 
 
-def test_the_unit_callback_is_the_headers():
-    # reflux_unit_fn as ctypes declares it, type for type (M10b step 8): its
-    # text, a buffer the callback writes, a void pointer to ctypes (a
-    # c_char_p would be read as bytes) and char* to C.
-    m = re.search(r"typedef int32_t \(\*reflux_unit_fn\)\(([^)]*)\);", HEADER)
+@pytest.mark.parametrize("name, declared", [("reflux_unit_fn", _native.UNIT_FN),
+                                            ("reflux_jacobian_fn", _native.JACOBIAN_FN)])
+def test_the_unit_callbacks_are_the_headers(name, declared):
+    # reflux_unit_fn as ctypes declares it, type for type (M10b step 8), and
+    # M13's reflux_jacobian_fn: its text, a buffer the callback writes, a void
+    # pointer to ctypes (a c_char_p would be read as bytes) and char* to C.
+    m = re.search(rf"typedef int32_t \(\*{name}\)\(([^)]*)\);", HEADER)
     params = [re.match(r"^(.*?)\w+$", " ".join(p.split()))[1].replace(" ", "")
               for p in m[1].split(",")]
-    got = [c_type(t) for t in _native.UNIT_FN._argtypes_]
+    got = [c_type(t) for t in declared._argtypes_]
     assert got.count(repr(ctypes.c_void_p)) == 1 and params[got.index(repr(ctypes.c_void_p))] == "char*"
     got[got.index(repr(ctypes.c_void_p))] = "char*"
-    assert (c_type(_native.UNIT_FN._restype_), got) == ("int32_t", params)
+    assert (c_type(declared._restype_), got) == ("int32_t", params)
 
 
 def test_a_reason_is_cut_to_fit():

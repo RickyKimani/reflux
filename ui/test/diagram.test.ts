@@ -641,6 +641,7 @@ describe('the rest', () => {
       { x: 32, y: 70, anchor: 'middle' },
       { x: 32, y: 68, anchor: 'middle' },
       { x: 32, y: 19, anchor: 'middle' },
+      { x: 48, y: 19, anchor: 'end' },
       { x: 53, y: 44, anchor: 'start' },
       { x: 11, y: 44, anchor: 'end' },
       { x: 53, y: 36, anchor: 'start' },
@@ -679,6 +680,30 @@ describe('the rest', () => {
       });
       expect(namesOf({ nodes: [n], wires: [] }, dots).units.get(n.id), `try ${k}`).toEqual(tries[k] ?? tries[0]);
     }
+  });
+
+  it("puts a name longer than its unit above it and clear of its state's mark", () => {
+    const n = { ...node('unit:splitter1', 5, 5, 'splitter'), name: 'splitter1' };
+    // A line just under it: there's no room below.
+    const under: Routed = { id: 's', points: [{ x: 0, y: 5 + n.d.h + 1 }, { x: 20, y: 5 + n.d.h + 1 }], blocked: false }; // prettier-ignore
+    const at = namesOf({ nodes: [n], wires: [] }, [under]).units.get(n.id);
+    expect(at).toEqual({ x: (5 + n.d.w) * cell, y: 35, anchor: 'end' });
+    const box = at && textBox(at, 9);
+    expect(box && box.x + box.w <= (5 + n.d.w) * cell + 2).toBe(true);
+  });
+
+  it('keeps a name off the mark of the feed it leaves', () => {
+    const tag = { ...node('unit:x', 0, 0, 'heater'), id: 'feed:x', kind: 'feed' as const };
+    const [from, to] = [
+      { x: tag.d.w, y: 1 },
+      { x: tag.d.w + 6, y: 1 },
+    ];
+    const out: Routed = { id: 'abcdefg', points: [from, to], blocked: false };
+    const at = (n: Node) => namesOf({ nodes: [n], wires: [] }, [out]).streams.get('abcdefg') as Label;
+    const mark = { x: tag.d.w * cell + 2, y: -8, w: 6, h: 6 };
+    // A product's tag has no mark, so the name goes where the feed's would be.
+    expect(overlapping(textBox(at({ ...tag, kind: 'product' }), 7), mark)).toBe(true);
+    expect(overlapping(textBox(at(tag), 7), mark)).toBe(false);
   });
 
   it('tells overlapping from touching: sharing an edge is neither for names', () => {
@@ -742,7 +767,9 @@ describe('the rest', () => {
     ]);
     const moved = blocked.units.get('unit:cooler') as Label;
     expect(moved).not.toEqual(own);
-    expect(clashes(dr, [...lines], { units: new Map([['unit:cooler', moved]]), streams: new Map() })).toEqual([]);
+    expect(
+      clashes(dr, [...lines], { units: new Map([['unit:cooler', moved]]), streams: new Map(), loops: new Map() }),
+    ).toEqual([]);
     // Blocks all round it: its symbol's place regardless.
     const walled = {
       ...dr,
@@ -851,8 +878,13 @@ describe('editing on the diagram: the edits it sends', () => {
       values: { type: 'mixer', in: ['mixed', ''], out: 'mixer1_out' },
     });
     const drum = insertOps(reference, dr, 'flash_drum', 'gas', { x: 0, y: 0 }, false);
-    // `gas` is a product: nothing takes it, so nothing is connected.
-    expect(drum?.ops.map((o) => o.op)).toEqual(['add', 'move']);
+    // `gas` is a product: nothing takes it, so nothing is connected, and its
+    // tag's place is the drum's first outlet's, the product there now.
+    expect(drum?.ops.map((o) => [o.op, o.stream ?? o.unit])).toEqual([
+      ['add', undefined],
+      ['move', 'drum1_vapour'],
+      ['move', 'drum1'],
+    ]);
     expect(drum?.ops[0]).toMatchObject({
       values: { type: 'flash_drum', in: 'gas', vapour: 'drum1_vapour', liquid: 'drum1_liquid' },
     });

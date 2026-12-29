@@ -110,7 +110,7 @@ fn test_the_reports_model() {
 	assert m.pairs.all(it.source.starts_with('nrtl.ipd line '))
 	assert (m.eos or { panic('no eos') }).mixing == 'MHV2'
 	rep := mhv2.report(mhv2.solve()!)
-	assert rep.format == 8
+	assert rep.format == flowsheet.report_format
 	assert rep.table().contains("SRK with MHV2: a mixed from NRTL's Gᴱ.")
 	assert !rep.table().contains('the vapour')
 	// Every other model's report leaves model.eos out, as format 7 had it.

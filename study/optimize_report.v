@@ -4,7 +4,6 @@ import encoding.csv
 import expr
 import flowsheet
 import json2
-import math
 import strings
 
 // The optimisation report's own format (M8's D17), which
@@ -239,7 +238,7 @@ pub fn (r OptimizeReport) table() string {
 			if v.bound == '' { '—' } else { v.bound },
 			if v.bound == '' { '—' } else { flowsheet.figures(v.multiplier) }]
 	}
-	write_rows(mut b, rows)
+	flowsheet.write_rows(mut b, rows)
 	if r.constraints.len > 0 {
 		b.writeln('')
 		mut c_rows := [['constraint', 'left', 'right', 'active', 'multiplier']]
@@ -253,7 +252,7 @@ pub fn (r OptimizeReport) table() string {
 					'no'
 				}, if x := c.multiplier { flowsheet.figures(x) } else { '—' }]
 		}
-		write_rows(mut b, c_rows)
+		flowsheet.write_rows(mut b, c_rows)
 	}
 	if r.iterations.len > 0 {
 		b.writeln('')
@@ -267,7 +266,7 @@ pub fn (r OptimizeReport) table() string {
 				flowsheet.figures(it.stationarity), flowsheet.figures(it.step)]
 			i_rows << row
 		}
-		write_rows(mut b, i_rows)
+		flowsheet.write_rows(mut b, i_rows)
 	}
 	return b.str()
 }
@@ -275,21 +274,4 @@ pub fn (r OptimizeReport) table() string {
 // with_unit_value is a value to 5 significant figures, with its unit.
 fn with_unit_value(v f64, unit string) string {
 	return if unit == '' { flowsheet.figures(v) } else { '${flowsheet.figures(v)} ${unit}' }
-}
-
-// write_rows writes rows as columns, the first row their titles.
-fn write_rows(mut b strings.Builder, rows [][]string) {
-	mut widths := []int{len: rows[0].len}
-	for row in rows {
-		for i, cell in row {
-			widths[i] = math.max(widths[i], cell.runes().len)
-		}
-	}
-	for row in rows {
-		mut cells := []string{}
-		for i, cell in row {
-			cells << pad(cell, widths[i])
-		}
-		b.writeln(cells.join('  ').trim_right(' '))
-	}
 }

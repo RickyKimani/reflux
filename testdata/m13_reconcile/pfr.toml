@@ -1,0 +1,67 @@
+# M8's series reactions in a PFR (testdata/flowsheets/series.toml), and what its
+# instruments read. The outlet has a closed form (tools/gen_m13_reconcile.py, which
+# writes this file).
+format = 10
+
+[components]
+names = ["n-pentane", "isopentane", "neopentane"]
+
+[model]
+equation = "PR"
+
+[feed.f]
+T = "400 K"
+P = "1 bar"
+flow = "1 mol/s"
+mole_fractions = { n-pentane = 1, isopentane = 0, neopentane = 0 }
+
+[reaction.first]
+equation = "n-pentane = isopentane"
+law = "power_law"
+k = { A = "70 mol/(m^3*s*Pa)", Ea = "50 kJ/mol" }
+orders = { n-pentane = 1 }
+K = "none"
+per = "volume"
+
+[reaction.second]
+equation = "isopentane = neopentane"
+law = "power_law"
+k = { A = "0.09 mol/(m^3*s*Pa)", Ea = "30 kJ/mol" }
+orders = { isopentane = 1 }
+K = "none"
+per = "volume"
+
+[unit.tube]
+type = "pfr"
+in = "f"
+out = "product"
+volume = "1 m^3"
+rtol = 1e-12
+
+[reconcile.all]
+readings = [
+    { of = "f.F", value = "1.07654 mol/s", error = "0.02 mol/s" },
+    { of = "f.T", value = "400.922 K", error = "1.0 K" },
+    { of = "product.n['n-pentane']", value = "0.139703 mol/s", error = "0.01 mol/s" },
+    { of = "product.n[isopentane]", value = "0.47885 mol/s", error = "0.01 mol/s" },
+    { of = "product.n[neopentane]", value = "0.438315 mol/s", error = "0.005 mol/s" },
+]
+vary = [
+    { key = "feed.f.flow" },
+    { key = "feed.f.T" },
+    { key = "unit.tube.volume" },
+]
+
+[reconcile.without_neopentane]
+readings = [
+    { of = "f.F", value = "1.07654 mol/s", error = "0.02 mol/s" },
+    { of = "f.T", value = "400.922 K", error = "1.0 K" },
+    { of = "product.n['n-pentane']", value = "0.139703 mol/s", error = "0.01 mol/s" },
+    { of = "product.n[isopentane]", value = "0.47885 mol/s", error = "0.01 mol/s" },
+    { of = "product.n[neopentane]", value = "0.438315 mol/s", error = "0.005 mol/s", use = false },
+]
+vary = [
+    { key = "feed.f.flow" },
+    { key = "feed.f.T" },
+    { key = "unit.tube.volume" },
+]

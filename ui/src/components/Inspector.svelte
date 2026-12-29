@@ -8,9 +8,14 @@
     const t = activeTab(app.area);
     return i && t?.kind === 'simulation' && t.uri === i.uri && app.sectionOf(t.uri) === i.kind ? i : null;
   }
+  /** The moment of a run through time that's looked at, while its document is the one in front. */
+  export const momentShown = (app: App) =>
+    app.watched && !app.watched.steady && app.watched.outcome.uri === app.current?.uri ? app.watched : null;
   /** Whether there's anything for the pane to say: it takes no room otherwise. */
   export const hasResults = (app: App): boolean =>
-    !!basisOf(app) || (!!app.solved && app.solved.uri === app.current?.uri && app.solved.status !== 'cancelled');
+    !!basisOf(app) ||
+    momentShown(app) !== null ||
+    (!!app.solved && app.solved.uri === app.current?.uri && app.solved.status !== 'cancelled');
 </script>
 
 <script lang="ts">
@@ -35,9 +40,11 @@
     type Row,
   } from '../lib/unitresults';
   import Mark from './Mark.svelte';
+  import MomentPane from './MomentPane.svelte';
   let { app }: { app: App } = $props();
 
   const basis = $derived(basisOf(app));
+  const moment = $derived(momentShown(app));
   const doc = $derived(app.current);
   const solved = $derived(app.solved && app.solved.uri === doc?.uri ? app.solved : null);
   const stale = $derived(!!solved && !!doc && solved.version !== doc.version);
@@ -88,6 +95,8 @@
       {/each}
       {#if s.note}<p class="note secondary">{s.note}</p>{/if}
     {/each}
+  {:else if moment}
+    <MomentPane {app} {moment} />
   {:else if solved}
     <div class="head">
       <span class="name">Results</span>

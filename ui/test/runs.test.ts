@@ -5,8 +5,10 @@ import {
   csvCells,
   csvName,
   csvRows,
+  derivativesSaid,
   fractionDone,
   heard,
+  howFar,
   iterated,
   largest,
   outcomeText,
@@ -19,6 +21,7 @@ import {
   type Block,
   type ResultTable,
 } from '../src/lib/runs';
+import { must } from './must';
 
 const table = (name: string, columns: [string, string][], rows: [string, (number | null)[]][]): ResultTable => ({
   name,
@@ -140,6 +143,13 @@ describe('progress', () => {
     );
     expect(progressText({ ...p, kind: 'optimize', name: 'best', passes: 2 })).toBe('Optimising best, pass 2…');
     expect(progressText({ ...p, kind: 'fit', name: 'k' })).toBe('Fitting k…');
+    expect(progressText({ ...p, kind: 'reconcile', name: 'monday', passes: 3 })).toBe('Reconciling monday, pass 3…');
+    // A run through time says its own time.
+    const run = { ...p, kind: 'dynamic' as const, name: 'step', done: 220, total: 1800 };
+    expect(progressText(run)).toBe('Running step, 3 min 40 s of 30 min…');
+    expect(howFar(run)).toBe('3 min 40 s of 30 min…');
+    expect(howFar({ ...run, kind: 'study' })).toBe('220 of 1800 points…');
+    expect(howFar({ ...run, total: 0 })).toBe('Running…');
   });
   it('knows how much is done only by points', () => {
     expect(fractionDone(p)).toBe(null);
@@ -279,6 +289,33 @@ describe("a run's document", () => {
     expect(outcomeText('fit', 'done', { measurements: 24, dof: 22, iterations: 7 }, '')).toBe(
       'Fitted on 24 measurements, 22 degrees of freedom, 7 iterations',
     );
+    const read = { readings: [{ used: true }, { used: true }], iterations: 4, solves: 5 };
+    expect(outcomeText('reconcile', 'done', read, '')).toBe('2 readings, 4 iterations, 5 solves');
+    const out = { ...read, readings: [{ used: true }, { used: false }, { used: false }] };
+    expect(outcomeText('reconcile', 'done', out, '')).toBe('1 reading, 2 left out, 4 iterations, 5 solves');
+    expect(outcomeText('reconcile', 'cancelled', null, '')).toBe('Stopped');
+    expect(outcomeText('reconcile', 'failed', null, 'too few readings')).toBe('Failed: too few readings');
+    const ran = { status: 'finished', times: [0, 900, 1800], steps: 53, closure: { material: -4e-14, energy: 3e-13 } };
+    expect(outcomeText('dynamic', 'done', ran, '')).toBe('30 min in 53 steps, balances closed to 3×10⁻¹³');
+    expect(outcomeText('dynamic', 'done', { ...ran, closure: { material: -4e-13, energy: 3e-13 } }, '')).toBe(
+      '30 min in 53 steps, balances closed to 4×10⁻¹³',
+    );
+    expect(outcomeText('dynamic', 'done', { ...ran, closure: null }, '')).toBe('30 min in 53 steps');
+    // One stopped keeps what it did, and says how far it got; one that couldn't go on says why.
+    expect(outcomeText('dynamic', 'cancelled', { ...ran, status: 'stopped' }, 'cancelled')).toBe(
+      'Stopped at 30 min in 53 steps, balances closed to 3×10⁻¹³',
+    );
+    expect(outcomeText('dynamic', 'cancelled', null, 'cancelled')).toBe('Stopped');
+    const stopped = { ...ran, status: 'stopped', stopped_at: 1234, reason: 'the drum is full of liquid' };
+    expect(outcomeText('dynamic', 'done', stopped, '')).toBe('Stopped at 20 min 34 s: the drum is full of liquid');
+    expect(outcomeText('dynamic', 'done', { ...stopped, stopped_at: null, reason: null }, '')).toBe(
+      'Stopped at 30 min: ',
+    );
+    expect(outcomeText('dynamic', 'failed', { status: 'failed' }, 'nothing sets the flow of gas')).toBe(
+      'Failed: nothing sets the flow of gas',
+    );
+    expect(runTitle('reconcile', 'monday')).toBe('Reconciliation monday');
+    expect(runTitle('dynamic', 'step')).toBe('Dynamic run step');
     expect(outcomeText('fit', 'failed', null, 'no data')).toBe('Failed: no data');
     expect(outcomeText('fit', 'failed', null, '')).toBe('Failed');
     expect(outcomeText('study', 'cancelled', study, 'cancelled')).toBe('Stopped');
@@ -302,6 +339,54 @@ describe("a run's document", () => {
     // A stream's name is its own, bars and all.
     expect(progressText({ ...tracing, name: 'a|b|c' })).toBe('Tracing the envelope of a|b|c…');
     expect(outcomeText('binary', 'done', null, '')).toBe('0 points, 0 azeotropes');
+  });
+});
+
+describe("where a study's derivatives come from", () => {
+  type Made = [source: string, value: number | null, error: number | null, note?: string];
+  const report = (...points: Made[][]) => ({
+    sensitivities: [
+      { output: 'T', input: 'feed.a.P' },
+      { output: 'P', input: 'feed.a.P' },
+    ],
+    points: points.map((ds) => ({
+      derivatives: ds.map(([source, value, error, note = '']) => ({ source, value, error, note })),
+    })),
+  });
+  const exact: Made = ['exact', 2, null];
+  it('is nothing where none was asked for, or none was made', () => {
+    expect(derivativesSaid(null)).toBeNull();
+    expect(derivativesSaid({ points: [{ outputs: [] }] })).toBeNull();
+    expect(derivativesSaid(report([['', null, null]]))).toBeNull();
+  });
+  it('says nothing of one with no note at all', () => {
+    const [p] = report([exact, exact]).points;
+    const bare = { points: [{ derivatives: must(p).derivatives.map(({ source, value }) => ({ source, value })) }] };
+    expect(derivativesSaid(bare)?.notes).toEqual([]);
+  });
+  it('is the units’ own where every one is exact, those with no value apart', () => {
+    expect(derivativesSaid(report([exact, exact], [exact, ['', null, null]]))).toEqual({
+      whole: 'Every derivative is exact, from the units’ own.',
+      notes: [],
+    });
+  });
+  it('counts those from differences, with how good the worst of them is', () => {
+    const one: Made = ['differences', -4, 2e-8, 'a corner'];
+    expect(derivativesSaid(report([exact, exact], [one, exact]))).toEqual({
+      whole: 'Of 4 derivatives, 1 is from differences, good to 5.0×10⁻⁹ of their size or better; the rest are exact.',
+      notes: ['d(T)/d(feed.a.P), at 1 point: a corner'],
+    });
+    const worse: Made = ['differences', 1, 3e-7, 'a corner'];
+    // One of 0 has no part of itself to be good to.
+    const none: Made = ['differences', 0, 1e-3, 'a corner'];
+    const all = derivativesSaid(report([one, none], [worse, none], [one, ['differences', 5, 0]]));
+    expect(all).toEqual({
+      whole: 'Every derivative is from differences, good to 3.0×10⁻⁷ of their size or better.',
+      notes: ['d(T)/d(feed.a.P), at every point: a corner', 'd(P)/d(feed.a.P), at 2 points: a corner'],
+    });
+    expect(derivativesSaid(report([none, none], [exact, none]))?.whole).toBe(
+      'Of 4 derivatives, 3 are from differences; the rest are exact.',
+    );
   });
 });
 

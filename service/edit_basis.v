@@ -34,7 +34,7 @@ fn (mut s Server) op_compound(mut e Editing, op json2.Any) ! {
 		if at < 0 || at > listed.len {
 			return refuse('at is a place in the list, 0 to ${listed.len}')
 		}
-		e.change([insert_item(spans, c, at, flowsheet.basic_string(name))])
+		e.change([insert_item(e.text, spans, c, at, flowsheet.basic_string(name))])
 		return
 	}
 	if m := field(op, 'move') {
@@ -54,7 +54,7 @@ fn (mut s Server) op_compound(mut e Editing, op json2.Any) ! {
 		e.change([remove_item(spans, kids[k])])
 		after := scan(e.text) or { return refuse("the file doesn't scan") }
 		c2 := value_span(after, 'components.names') or { return refuse('the list went') }
-		e.change([insert_item(after, c2, to, item)])
+		e.change([insert_item(e.text, after, c2, to, item)])
 		return
 	}
 	if r := field(op, 'remove') {

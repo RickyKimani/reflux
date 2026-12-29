@@ -5,7 +5,7 @@
   // Right and Left open and close, Enter shows.
   import type { App } from '../app.svelte';
   import { tick, untrack } from 'svelte';
-  import { groupsOf, type TreeNode } from '../lib/tree';
+  import { flatten, groupsOf, type TreeNode } from '../lib/tree';
   import { planWords } from '../lib/planform';
   import Icon from './Icon.svelte';
   import Mark from './Mark.svelte';
@@ -35,6 +35,16 @@
       }),
   );
   const rows = $derived(sections.flatMap((x) => x.rows));
+
+  // A run through time has a ring while it can't be made, whether its page is open or not.
+  const timed = $derived(flatten(tree).some((n) => n.id.startsWith('dynamic.')));
+  $effect(() => {
+    if (!timed || !app.current) return;
+    const plans = app.plansOf(app.current.uri);
+    void plans.state;
+    void plans.readFlows();
+    void plans.read();
+  });
   const selected = $derived(app.selected && app.selected.uri === app.current?.uri ? app.selected.id : null);
 
   function keys(e: KeyboardEvent) {

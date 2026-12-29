@@ -9,11 +9,12 @@
   import ComponentsDoc from './ComponentsDoc.svelte';
   import ModelsDoc from './ModelsDoc.svelte';
   import ReactionsDoc from './ReactionsDoc.svelte';
+  import SolverDoc from './SolverDoc.svelte';
   import UnitsDoc from './UnitsDoc.svelte';
   import Mark from './Mark.svelte';
   let { app, doc }: { app: App; doc: Doc } = $props();
 
-  const order: Section[] = ['components', 'models', 'reactions', 'units'];
+  const order: Section[] = ['components', 'models', 'reactions', 'solver', 'units'];
   // The tree's Basis rows: the same states, counts and details it showed.
   const rows = $derived.by(() => {
     const basis = app.tree(doc).find((s) => s.id === 'basis');
@@ -55,6 +56,7 @@
     {#if section === 'components'}<ComponentsDoc {app} {doc} />
     {:else if section === 'models'}<ModelsDoc {app} {doc} />
     {:else if section === 'reactions'}<ReactionsDoc {app} {doc} />
+    {:else if section === 'solver'}<SolverDoc {app} {doc} />
     {:else}<UnitsDoc {app} />{/if}
   </div>
 </div>

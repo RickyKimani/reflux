@@ -79,7 +79,7 @@ fn open_doc(mut s Server, name string, text string) Doc {
 // and undo, and sends the new text.
 fn step(mut s Server, mut d Doc, request string) !Edited {
 	got := s.edit(d.uri, ops(request))!
-	assert apart(got.edits, d.text.len), request
+	assert are_apart(got.edits, d.text.len), request
 	after := apply_edits(d.text, got.edits)
 	assert apply_edits(after, undo_edits(d.text, got.edits)) == d.text, request
 	kept_outside(d.text, after, got.edits)
@@ -89,8 +89,8 @@ fn step(mut s Server, mut d Doc, request string) !Edited {
 	return got
 }
 
-// apart: sorted, apart, inside the text.
-fn apart(edits []TextEdit, n int) bool {
+// are_apart is whether edits are sorted, apart and inside the text.
+fn are_apart(edits []TextEdit, n int) bool {
 	mut at := 0
 	for e in edits {
 		if e.start < at || e.end < e.start || e.end > n {
@@ -249,7 +249,7 @@ fn test_fold_keeps_edits_on_the_original() {
 				at = b + 1
 			}
 			e.change(edits)
-			assert apart(e.done, original.len)
+			assert are_apart(e.done, original.len)
 			assert apply_edits(original, e.done) == e.text
 		}
 		assert apply_edits(e.text, undo_edits(original, e.done)) == original
@@ -731,6 +731,99 @@ fn test_a_rename_reaches_every_reference_quoted_as_each_needs() {
 	}
 }
 
+// A reconciliation's readings and inputs name streams and units as a study's outputs do, so
+// they follow a rename (M13's D13); its limits keep their values, and a new study goes
+// before it, where the file's order has it.
+fn test_a_rename_reaches_a_reconciliation() {
+	mut s, _ := session()
+	text := os.read_file(os.join_path(@VMODROOT, 'testdata', 'm13_reconcile', 'plant.toml'))!
+	before := load(text)!
+	mut d := open_doc(mut s, 'plant.toml', text)
+	step(mut s, mut d, '[{"op":"rename","kind":"unit","from":"cooler","to":"chiller"}]')!
+	step(mut s, mut d, '[{"op":"rename","kind":"stream","from":"gas","to":"gas out"}]')!
+	step(mut s, mut d, '[{"op":"rename","kind":"stream","from":"feed","to":"raw"}]')!
+	after := load(d.text)!
+	assert after.reconciliations.len == 3
+	for k, r in after.reconciliations {
+		was := before.reconciliations[k]
+		assert r.vary.map(it.input.key) == was.vary.map(it.input.key.replace('unit.cooler.', 'unit.chiller.').replace('feed.feed.',
+			'feed.raw.'))
+		assert r.readings.map(it.value) == was.readings.map(it.value)
+		names := r.readings.map(it.expr.plain())
+		assert !names.any(it.starts_with('gas.') || it.starts_with('feed.') || it.starts_with('cooler.')), '${names}'
+		assert names.any(it.starts_with("'gas out'.")) && names.any(it.starts_with('raw.')), '${names}'
+	}
+	step(mut s, mut d, '[{"op":"add","table":["study","s"],"values":{"vary":[{"key":"feed.raw.T","from":"300 K","to":"310 K","points":2}],"report":{"F":"raw.F"}}}]')!
+	assert d.text.index('[study.s]')? < d.text.index('[reconcile.monday]')?
+}
+
+// What a controller reads and moves, and what a run changes and records, follow a unit's,
+// a stream's or a controller's new name (M13's D21 and D22); and each of the three kinds of
+// table is renamed itself, where [reconcile.NAME] is one too.
+fn test_a_rename_reaches_controllers_and_runs() {
+	mut s, _ := session()
+	text := os.read_file(os.join_path(@VMODROOT, 'testdata', 'm13_dynamic', 'separator.toml'))!
+	mut d := open_doc(mut s, 'separator.toml', text)
+	for op in [
+		'{"op":"rename","kind":"unit","from":"drum","to":"big drum"}',
+		'{"op":"rename","kind":"unit","from":"gas_valve","to":"PV"}',
+		'{"op":"rename","kind":"stream","from":"feed","to":"raw"}',
+		'{"op":"rename","kind":"stream","from":"gas","to":"top"}',
+		'{"op":"rename","kind":"controller","from":"pressure","to":"PC"}',
+		'{"op":"rename","kind":"dynamic","from":"step","to":"up"}',
+	] {
+		step(mut s, mut d, '[${op}]')!
+	}
+	l := load(d.text)!
+	assert l.controllers.map(it.name) == ['PC', 'level']
+	assert l.controllers.map(it.reads.plain()) == ["'big drum'.P", "'big drum'.level"]
+	assert l.controllers.map(it.moves.key) == ['unit.PV.opening', 'unit.oil_valve.opening']
+	assert l.dynamics.map(it.name) == ['quiet', 'up']
+	run := l.dynamics[1]
+	assert run.changes.map(it.key) == ['controller.PC.set_point', 'feed.raw.flow']
+	assert run.record.map(it.expr.plain())[0] == 'top.F'
+	// The rest of the text is as it was.
+	assert d.text.count('\n') == text.count('\n')
+	assert d.text.contains('{ at = "5 min", set = "controller.PC.set_point", to = "12 bar" },')
+
+	for kind, why in {
+		'controller': "there's no controller pressure"
+		'dynamic':    "there's no run step"
+		'reconcile':  "there's no reconciliation monday"
+	} {
+		from := {
+			'controller': 'pressure'
+			'dynamic':    'step'
+			'reconcile':  'monday'
+		}[kind]
+		if _ := s.edit(d.uri, ops('[{"op":"rename","kind":"${kind}","from":"${from}","to":"x"}]')) {
+			assert false, kind
+		} else {
+			assert err.msg().starts_with(why), err.msg()
+		}
+	}
+	if _ := s.edit(d.uri, ops('[{"op":"rename","kind":"controller","from":"PC","to":"level"}]')) {
+		assert false, 'two controllers of one name'
+	} else {
+		assert err.msg() == "there's already a controller level"
+	}
+	// A new one goes in a table of its own, whichever comes first in the file; and a name
+	// that's no name is refused.
+	step(mut s, mut d, '[{"op":"add","table":["dynamic","long"],"values":{"lasts":"2 h"}},{"op":"set","key":["dynamic","long","every"],"value":"5 min"}]')!
+	assert load(d.text)!.dynamics.map(it.every) == [60.0, 60.0, 300.0]
+	step(mut s, mut d, '[{"op":"add","table":["reconcile","monday"],"values":{"vary":[{"key":"feed.raw.T"}],"readings":[{"of":"raw.T","value":"311 K","error":"1 K"}]}}]')!
+	assert d.text.index('[reconcile.monday]')? < d.text.index('[controller.PC]')?
+	for table in ['controller', 'dynamic', 'reconcile'] {
+		if _ := s.edit(d.uri, ops('[{"op":"add","table":["${table}"," x"],"values":{}}]')) {
+			assert false, table
+		} else {
+			assert err.msg() == 'a name has no space at its start or end', '${table}: ${err.msg()}'
+		}
+	}
+	step(mut s, mut d, '[{"op":"rename","kind":"reconcile","from":"monday","to":"tuesday"}]')!
+	assert load(d.text)!.reconciliations.map(it.name) == ['tuesday']
+}
+
 fn test_a_model_changed_takes_out_the_keys_it_no_longer_reads() {
 	mut s, _ := session()
 	text := file('decanter.toml').replace('liquid = "NRTL"\n', 'liquid = "NRTL"\nvapour = "PR"\npoynting = false\nmissing = "ideal"\n')
@@ -1077,6 +1170,43 @@ fn test_a_product_placed_then_taken_by_a_unit_has_no_end_to_place() {
 	} else {
 		assert !err.msg().contains('diagram'), err.msg()
 	}
+}
+
+// A unit added on the way to a product takes the stream, by whichever of its ports: the
+// tag's place goes to the product it makes now.
+fn test_a_unit_added_on_the_way_to_a_product() {
+	mut s, _ := session()
+	start := 'format = 9\n\n[components]\nnames = ["methane"]\n\n[model]\nequation = "PR"\n\n[feed.feed1]\nT = "300 K"\nP = "1 bar"\nflow = "10 mol/s"\nmole_fractions = { methane = 1 }\n\n[unit.heater1]\ntype = "heater"\nin = "feed1"\nout = "mid"\nduty = "0 W"\n\n[diagram.stream.feed1]\nat = [2, 6]\n\n[diagram.stream.mid]\nat = [30, 6]\n'
+	for values in [
+		'{"type":"valve","in":"mid","out":"made"}',
+		'{"type":"mixer","in":["","mid"],"out":"made"}',
+		'{"type":"heat_exchanger","hot_in":"mid","cold_in":"","hot_out":"made","cold_out":""}',
+		'{"type":"heat_exchanger","hot_in":"","cold_in":"mid","hot_out":"","cold_out":"made"}',
+		'{"type":"column","top":"mid","distillate":"made","bottoms":"low","feeds":{"top":""}}',
+	] {
+		mut d := open_doc(mut s, 'on.toml', start)
+		step(mut s, mut d, '[{"op":"add","table":["unit","new"],"values":${values}},{"op":"move","stream":"made","at":[30,6]},{"op":"move","unit":"new","at":[16,4]}]') or {
+			assert false, '${values}: ${err.msg()}'
+		}
+		assert !d.text.contains('diagram.stream.mid') && d.text.contains('[diagram.stream.made]\nat = [30, 6]\n'), d.text
+		assert d.text.contains('[diagram.stream.feed1]\nat = [2, 6]\n')
+		assert 'made' in load(d.text)!.sheet.products()
+	}
+	// Added on nothing, no tag moves.
+	mut d := open_doc(mut s, 'off.toml', start)
+	step(mut s, mut d, '[{"op":"add","table":["unit","new"],"values":{"type":"valve","in":"","out":""}}]')!
+	assert d.text.contains('[diagram.stream.mid]\nat = [30, 6]\n')
+}
+
+// Drawn on, a file of a later format than [diagram]'s keeps its own.
+fn test_a_file_drawn_on_keeps_its_format() {
+	mut s, _ := session()
+	text := os.read_file(os.join_path(@VMODROOT, 'testdata', 'm13_dynamic', 'separator.toml'))!
+	mut d := open_doc(mut s, 'separator.toml', text)
+	got := step(mut s, mut d, '[{"op":"move","unit":"drum","at":[30,4]}]')!
+	assert d.text.contains('format = 10\n') && d.text.contains('[diagram.unit.drum]')
+	assert !got.notes.any(it.contains('format')), got.notes.str()
+	load(d.text)!
 }
 
 fn test_open_ports_are_added_drawn_joined_and_opened() {

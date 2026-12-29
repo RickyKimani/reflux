@@ -23,7 +23,9 @@
 // against DWSIM, FeOS and teqp (criterion 12), which tools/gen_m12_bench.py
 // writes, and testdata/m14_bench.json and testdata/m14_dwsim_app.json, M14's
 // application beside DWSIM's (criterion 13), which ui/e2e/speed.test.ts and
-// tools/watch_dwsim.ps1 write:
+// tools/watch_dwsim.ps1 write, and testdata/m13_bench.json, M13's Newton,
+// derivatives and runs through time against v0.12.0 and DWSIM (criterion
+// 14), which tools/gen_m13_bench.py writes:
 //
 //     v run tools/benchmarks.vsh          # write the report
 //     v -prod -cc gcc run tools/benchmarks.vsh --time
@@ -47,11 +49,12 @@ cf := benchmarks.load_m7()!
 nf := benchmarks.load_m10b()!
 qf := benchmarks.load_m12()!
 af, aw := benchmarks.load_m14()!
+df := benchmarks.load_m13()!
 write_file(benchmarks.report_path, benchmarks.report(fx) + benchmarks.flowsheet_section(ff) +
 	benchmarks.reactor_section(rf) + benchmarks.m8_section(mf) + benchmarks.m6_section(gf) +
 	benchmarks.m5_section(wf) + benchmarks.m5b_section(tf) + benchmarks.m7_section(cf) +
 	benchmarks.python_section(pf) + benchmarks.m10b_section(nf) + benchmarks.m12_section(qf) +
-	benchmarks.m14_section(af, aw))!
+	benchmarks.m14_section(af, aw) + benchmarks.m13_section(df))!
 println('wrote ${benchmarks.report_path}')
 if '--time' in arguments() {
 	$if !prod {

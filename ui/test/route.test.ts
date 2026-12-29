@@ -210,6 +210,33 @@ describe('the router', () => {
     // Under a second alone; several under Stryker's instrumentation.
   }, 60_000);
 
+  // A controller's signals (loops.ts) keep to these costs over the streams as they're drawn.
+  it('gives lines over a drawing the least cost past every line in it', () => {
+    let past = 0;
+    for (let seed = 1; seed <= 150; seed++) {
+      const { boxes, requests } = caseOf(seed);
+      const half = requests.length >> 1;
+      const drawn = route(boxes, requests.slice(0, half));
+      const before = JSON.stringify(drawn);
+      const rest = requests.slice(half);
+      const lines = route(boxes, rest, 6, drawn);
+      expect(JSON.stringify(drawn)).toBe(before);
+      // Its grid takes in the drawing as well, as an end of a line would be.
+      const corners = drawn.flatMap((l) => l.points.map((p) => ({ ...p, side: 'top' as const })));
+      const m = new Model(boxes, [...rest, ...corners.map((c) => ({ id: '', from: c, to: c, via: [] }))]);
+      for (const l of drawn) m.mark(cellsOf(l.points));
+      lines.forEach((l, i) => {
+        const r = rest[i] as Request;
+        if (l.blocked) return;
+        const cells = cellsOf(l.points);
+        if (cells.some((c) => m.used[m.at(c.x, c.y)])) past++;
+        expect(m.cost(cells, outward[r.from.side]), `seed ${seed}, ${l.id}`).toBe(m.cheapest(r.from, r.to));
+        m.mark(cells);
+      });
+    }
+    expect(past).toBeGreaterThan(200);
+  }, 60_000);
+
   it('reaches round a block past its ends: the grid takes the blocks in, to the margin and no further', () => {
     // A tall block (at negative cells, so its bounds' signs matter) and a
     // stream from its right side back to its left: over the top where that's

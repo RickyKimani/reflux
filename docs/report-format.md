@@ -1,7 +1,7 @@
 # The report format
 
 `reflux solve plant.toml --json results.json` writes a flowsheet's results as
-JSON, and `--csv streams.csv` its streams as CSV. This is format 8 of the
+JSON, and `--csv streams.csv` its streams as CSV. This is format 9 of the
 JSON, and of the CSV, which is format 1's. It changes only with a new
 `format` number, so that what reads a report can rely on it. Format 2 (M9)
 adds a reactor's profile to its unit, a unit's warnings, an element balance
@@ -19,7 +19,9 @@ models of their own and each stream that crosses between two
 (M10b) adds the failure `"unit_failed"`, a unit written in Python
 failing, and nothing else: a `python` unit reports as any unit does.
 Format 8 (M12) adds `model.eos`, how one of M12's models was built, which
-is left out for every other model.
+is left out for every other model. Format 9 (M13) adds what each block was
+solved by, and Newton's steps (`solved_by`, `iterations`), and the method
+`"newton"`.
 
 - **Every number is SI:** K, Pa, mol/s, kg/s, m³/s, J/mol, J/(mol·K), m³/mol
   and W.
@@ -48,7 +50,7 @@ table = pd.read_csv("streams.csv", index_col="stream")
 
 | Key | |
 |---|---|
-| `format` | 7. |
+| `format` | 9. |
 | `reflux` | The version of reflux that wrote it. |
 | `file` | The flowsheet file, as the command line named it. |
 | `status` | `"solved"` or `"failed"`. |
@@ -328,7 +330,7 @@ models' residual enthalpies' difference (both share the ideal gas).
 
 | Key | |
 |---|---|
-| `method` | `"direct"`, `"wegstein"` or `"broyden"`. |
+| `method` | `"direct"`, `"wegstein"`, `"broyden"` or `"newton"`: what the file asks for. |
 | `tol` | How far a tear variable may move in a pass, converged, as a fraction of its scale. |
 | `max_iterations` | The most passes a loop may take. |
 
@@ -339,6 +341,8 @@ models' residual enthalpies' difference (both share the ideal gas).
 | `units` | Its units, in the order they were calculated. |
 | `tears` | The streams torn, or none for a block of one unit. |
 | `cycles` | Its elementary cycles. |
+| `solved_by` | What finished it, which may not be the file's method (format 9). Of its tears: `"direct"`, `"wegstein"`, `"broyden"` or `"newton"`, whichever converged them. Of a block with specs: `"newton"` or `"broyden"` on everything together, `"brent"` for one spec alone, or `"nested"`, the specs met around tears converged at each try. `""` for a block calculated once, and for one that failed. |
+| `iterations` | Newton's steps, whichever method finished it (format 9): 0 if it didn't run. |
 | `residuals` | A row for each pass, holding each tear's largest change in that pass as a fraction of its scale: a component's flow against the stream's total flow, P against itself, and H against RT. It converged when the last row is within `tol`. Empty for a block with no tears, which is calculated once, and for one in which a failure came before a pass finished. |
 | `specs` | The specs met with the block, by name: those whose links put the block together (D5 in [m8-plan.md](m8-plan.md)). |
 | `spec_residuals` | A row for each evaluation of the block's specs, each one's residual as a fraction of its scale (`specs[].residual`). Empty for a block without specs. |
@@ -416,16 +420,17 @@ reflux: plant.toml:26: unit.cooler.type: no unit type heatr (did you mean heater
 ## The study report
 
 `reflux study plant.toml --json study.json --csv study.csv` writes a
-study's results (M8's D17): a format of its own, format 1, which changes
-only with a new number. Every number is SI. A point that fails, or an
-output with no value, is reported with its reason, and the study's other
-points stand.
+study's results (M8's D17): a format of its own, format 2, which changes
+only with a new number. Format 2 (M13) says whether each derivative is exact
+(`source`, `note`), and gives no error's estimate for one that is. Every number
+is SI. A point that fails, or an output with no value, is reported with its
+reason, and the study's other points stand.
 
 #### The study
 
 | Key | |
 |---|---|
-| `format` | 1. |
+| `format` | 2. |
 | `reflux` | The version of reflux that wrote it. |
 | `file` | The flowsheet file, as the command line named it. |
 | `study` | The study's name. |
@@ -466,15 +471,18 @@ points stand.
 
 | Key | |
 |---|---|
-| `value` | The derivative, by central differences of solves at 1e-12 over steps of 1e-4 and 5e-5 of the input, Richardson's extrapolation of the two; or `null`. |
-| `error` | Its error's estimate: the two differences' gap, and the solves' own noise over the step from a fourth difference; or `null`. |
+| `value` | The derivative, or `null`. |
+| `source` | `"exact"`: the chain rule over every unit's own exact derivatives, from the point's own solution, so as close as that is. `"differences"`: part of it, or all, came from differences. `""` with no value. |
+| `error` | For one from differences, its error's estimate: the gap between two steps' differences, and their own noise over the step from a fourth difference, carried to the output. `null` for an exact one, and with no value. |
+| `note` | What was differenced: a unit alone, which has no exact derivatives there or for that input, or the whole flowsheet solved again, and why. And where it's the derivative of one side alone, a phase just appearing on the other. Otherwise `""`. |
 | `reason` | Why it has no value, or `""`. |
 
 The CSV has a row for each point: `point`, each input as `KEY [unit]`,
 each output as `NAME [unit]`, NaN where it has no value, each derivative as
-`d(NAME)/d(KEY) [unit]` and its error as `error of d(NAME)/d(KEY) [unit]`,
-and `status`.
-`reflux study` prints the points to 5 significant figures, each output's
+`d(NAME)/d(KEY) [unit]`, its error as `error of d(NAME)/d(KEY) [unit]`, NaN for
+an exact one, and its source as `source of d(NAME)/d(KEY)`, and `status`.
+`reflux study` prints the points to 5 significant figures, whether the
+derivatives are exact and each one's notes, each output's
 reasons once, and each failed point's. `--workers N` runs it on N threads,
 as many as the processors by default; the report is the same bits whatever
 N is.
@@ -548,6 +556,128 @@ The CSV has a row for each iterate: `iteration` from 0, each input as
 bound it's on, each constraint, and each iterate, to 5 significant figures.
 `--workers N` differentiates by N inputs at once, as many as the processors
 by default; the report is the same bits whatever N is.
+
+## The reconciliation report
+
+`reflux reconcile plant.toml monday --json monday.json --csv readings.csv`
+writes a reconciliation's outcome (M13's D13): a format of its own, format 1,
+which changes only with a new number. Every number is SI.
+
+#### The reconciliation
+
+| Key | |
+|---|---|
+| `format` | 1. |
+| `reflux` | The version of reflux that wrote it. |
+| `file` | The file, as the command line named it. |
+| `reconcile` | The reconciliation's name. |
+| `status` | `"agree"` or `"disagree"`: whether chance explains how far the readings are from the flowsheet, by both tests. `"unchecked"`, where there are only as many readings as it takes to find the inputs. Or `"failed"`, with `reason`, or `error` if the file didn't load. |
+| `error` | Why the file didn't load, as the solve's `error`, or `null`. |
+| `reason` | Why there's no answer, or `""`. |
+| `message` | What the tests say, in words. |
+| `readings` | Each reading, as below, in the file's order. |
+| `inputs` | Each input that could move, as below, in the file's order. |
+| `sum_of_squares` | Σ((reconciled − read)/error)² over the readings in use, or `null`. |
+| `degrees_of_freedom` | The readings in use less the inputs no limit holds. |
+| `limit` | What chance alone keeps `sum_of_squares` under 95 times in 100; `null` with no degrees of freedom. |
+| `standard_errors_limit` | What chance alone keeps every reading's `standard_errors` within 95 times in 100, or `null` where nothing is checked. |
+| `specs` | The file's specs: `name`, and `value`, what each varies at the answer. |
+| `iterations` | Levenberg–Marquardt's iterations. |
+| `evaluations` | The points it solved the flowsheet at. |
+| `solves` | Every solve, with any its derivatives took. |
+
+#### `readings[]`
+
+| Key | |
+|---|---|
+| `of` | What the instrument measures. |
+| `unit` | Its SI unit, `""` for a pure number. |
+| `read` | What it read. |
+| `error` | Its error, one standard deviation. |
+| `used` | Whether it had a say in the answer. |
+| `reconciled` | What it should have read, or `null` where that has no value, with why in `note`. |
+| `standard_error` | How well `reconciled` is known. |
+| `check` | How much the other readings check this one, from 0, not at all, to 1: the share of its error's variance left in the difference. 1 for one left out. |
+| `standard_errors` | The difference, `reconciled` less `read`, over its own standard error; `null` where nothing else checks it. |
+| `suspect` | Whether it's the furthest out and past `standard_errors_limit`. Several are, where the readings can't tell which of them is wrong. |
+| `note` | Why a value is missing, or `""`. |
+
+#### `inputs[]`
+
+| Key | |
+|---|---|
+| `key` | The input, `"unit.cooler.outlet_T"`. |
+| `unit` | Its SI unit, `""` for a pure number. |
+| `start` | The file's value. |
+| `least`, `most` | Its limits, or `null`. |
+| `value` | Its value at the answer, or `null`. |
+| `standard_error` | How well the readings settle it, or `null` where a limit holds it. |
+| `lower`, `upper` | Its 95% interval, or `null` where a limit holds it. |
+| `at` | `"least"` or `"most"` where that limit holds it and the readings would take it further, else `""`. |
+
+The CSV has a row for each reading: `reading`, `unit`, `used`, `read`, `error`,
+`reconciled`, `its standard error`, `check`, `standard errors off` and `suspect`.
+`reflux reconcile` prints what the tests say, then each reading and each input, to
+5 significant figures.
+
+## The dynamic report
+
+`reflux dynamic separator.toml step --json step.json --csv step.csv` writes a run
+through time (M13's D22): a format of its own, format 1, which changes only with a new
+number. Every number is SI, and every list of values has one for each of `times`.
+
+#### The run
+
+| Key | |
+|---|---|
+| `format` | 1. |
+| `reflux` | The version of reflux that wrote it. |
+| `file` | The file, as the command line named it. |
+| `dynamic` | The run's name. |
+| `status` | `"finished"`; `"stopped"`, where it couldn't go on or `reflux serve` was told to cancel it, with everything it had by then; or `"failed"`, with `reason`, or `error` if the file didn't load. |
+| `error` | Why the file didn't load, as the solve's `error`, or `null`. |
+| `reason` | Why it stopped or failed, or `""`. |
+| `stopped_at` | When it stopped, s, or `null`. |
+| `from` | `"steady"` or `"start"`. |
+| `lasts`, `tolerance` | The file's, or its defaults. |
+| `times` | s: every `every`, and the end. A time at which something is changed at once is there twice, just before and just after. |
+| `records` | What the file asks to keep: `name`, `of` (the expression), `unit`, `values`, each `null` where it has none, and `note`, why not the last time. |
+| `vessels` | Each vessel, as below. |
+| `controllers` | Each controller: `name`, `reads`, `unit`, `moves`, `moves_unit`, and its `reading`, `set_point`, `output` and whether it's `limited`, at an end of what it may move. |
+| `valves` | Each valve that sets a flow: `name`, `kv` (m³/s of water at 1 bar), whether that was `sized` from the steady answer, and its `opening`, `flow` (mol/s) and whether it's `choked`. |
+| `streams` | Each stream: `name`, `T`, `P`, `flow` (mol/s), `vapour_fraction`, `null` where it has none, and `flows`, each component's (`component`, `values`). |
+| `energies` | Each unit's heat or work, W, above 0 into what's in it: `unit`, `name`, `rate`. |
+| `warnings` | What to know about the answer: a valve that's choked, a phase that ran out. |
+| `settled` | The units taken as settled at each moment, holding nothing. |
+| `closure` | The run's balance, as below, or `null`. |
+| `steps`, `rejected`, `evaluations` | The integrator's. |
+
+#### `vessels[]`
+
+| Key | |
+|---|---|
+| `name`, `type`, `volume` | m³. |
+| `T`, `P` | K, Pa. |
+| `level` | Its liquid's height over its whole height. |
+| `amount` | mol. |
+| `vapour_volume` | m³. |
+| `phases` | How many. |
+| `holds` | mol of each component: `component`, `values`. |
+
+#### `closure`
+
+| Key | |
+|---|---|
+| `material` | How far the worst component, or element where something reacts, is from closing, over all that was held or passed. |
+| `energy` | The same for the energy, over that times R·T. |
+| `heat` | J, taken by the units. |
+| `components` | mol of each: `before` and `after`, what was held; `in` and `out`, what came and went; and `made` by reactions. |
+
+The CSV has a row for each time: the time, then what's recorded, each vessel's,
+controller's, valve's and stream's values, and each unit's heat or work, each column with
+its unit and `NaN` where there's no value. `reflux dynamic` prints a row for each time
+with each vessel's T, P and level, what each controller moved and what's recorded, to 5
+significant figures.
 
 ## The fit report
 
@@ -740,6 +870,15 @@ there included.
 
 `reflux optimize` exits 0 with an optimum; 1 when its file didn't load or
 has no optimisations, when it found no optimum, or when a report couldn't be
+written; and 2 for a wrong command.
+
+`reflux reconcile` exits 0 with an answer, whether or not the readings agree,
+which its report's `status` says; 1 when its file didn't load or has no
+reconciliations, when it found no answer, or when a report couldn't be written;
+and 2 for a wrong command.
+
+`reflux dynamic` exits 0 when the run reached its end; 1 when its file didn't load or
+has no runs, when it couldn't start or stopped on the way, or when a report couldn't be
 written; and 2 for a wrong command.
 
 `reflux fit` exits 0 with a fit; 1 when its file didn't load or has no

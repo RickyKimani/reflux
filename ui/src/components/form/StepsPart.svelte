@@ -6,6 +6,7 @@
   import type { Value } from '../../lib/basis';
   import { reactionsOf, text } from '../../lib/basis';
   import { parseEquation, reactants, setSteps, stepsOf, withoutStep, type Step } from '../../lib/reaction';
+  import { shows } from '../../lib/shows';
   import { equationOf, typedQuantity } from '../../lib/unitform';
   import { typeset } from '../../typeset';
   import Icon from '../Icon.svelte';
@@ -82,7 +83,7 @@
         autocomplete="off"
         spellcheck="false"
         placeholder="0 to 1, or in T"
-        value={text(s.conversion)}
+        use:shows={text(s.conversion)}
         onchange={(e) => change(i, 'conversion', typedQuantity(e.currentTarget.value, '', 'fraction') ?? '')}
       />
     </FormRow>

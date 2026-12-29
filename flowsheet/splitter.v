@@ -47,7 +47,7 @@ pub fn new_splitter(name string, fractions []f64) !Splitter {
 	}
 	sum := numeric.sum(fractions)
 	if math.abs(sum - 1.0) > 1e-9 {
-		return bad_spec(name, 'the split fractions sum to ${sum}, not 1')
+		return bad_spec(name, 'the split fractions sum to ${to_figures(sum, 12)}, not 1')
 	}
 	return Splitter{
 		name:      name

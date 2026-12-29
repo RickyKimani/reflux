@@ -229,7 +229,7 @@ fn sub(a string, b string) string {
 fn test_a_wrong_field_is_refused_with_its_line_and_reason() {
 	feed := '[feed.feed]\n'
 	// The format.
-	refused(sub('format = 1', 'format = 10'), lined('format = 1'), 'format', 'reads format 1, 2, 3, 4, 5, 6, 7, 8 or 9, not 10',
+	refused(sub('format = 1', 'format = 11'), lined('format = 1'), 'format', 'reads format 1, 2, 3, 4, 5, 6, 7, 8, 9 or 10, not 11',
 		'')
 	refused(sub('format = 1', 'format = "1"'), lined('format = 1'), 'format', 'a whole number',
 		'')
@@ -330,6 +330,11 @@ fn test_a_wrong_field_is_refused_with_its_line_and_reason() {
 		'')
 	refused(sub('fractions = [0.5, 0.5]', 'fractions = [0.5, 0.4]'), lined('[unit.split]'), 'unit.split',
 		'sum to 0.9', '')
+	// Said to twelve figures: 0.7 + 0.1 is 0.7999999999999999 in doubles.
+	refused(sub('fractions = [0.5, 0.5]', 'fractions = [0.7, 0.1]'), lined('[unit.split]'), 'unit.split',
+		'sum to 0.8, not 1', '')
+	refused(sub('methane = 0.7', 'methane = 0.6'), lined('mole_fractions = {'), 'feed.feed.mole_fractions',
+		'they sum to 0.9, not 1', '')
 	refused(sub('fractions = [0.5, 0.5]', 'fractions = 0.5'), lined('fractions = ['), 'unit.split.fractions',
 		'a list of fractions', '')
 	// A temperature rise isn't a temperature, and a cooler's is below zero.

@@ -406,7 +406,7 @@ int32_t reflux_transport(int64_t fluid, int32_t label, int64_t n, double *t, int
 
 /* ---- Flowsheets (M10b) ----
 
-   A flowsheet crosses as a flowsheet file's text, formats 1 to 7
+   A flowsheet crosses as a flowsheet file's text, formats 1 to 10
    (docs/flowsheet-format.md), read by the file's own reader with every
    unit type the command line knows, and its results cross as the command
    line's reports, JSON (docs/report-format.md): `reflux solve`'s, and
@@ -457,6 +457,37 @@ int32_t reflux_flowsheet_load(int64_t db, char *text, char *dir, char *file,
                               reflux_unit_fn unit_fn, char **classes, int64_t *contexts,
                               int32_t n_classes, int64_t *flowsheet, char *buf, int32_t len,
                               int32_t *needed, char *err, int32_t err_len);
+
+/* reflux_jacobian_fn is a `python` unit's own derivatives (M13's D15, new in
+   ABI 2), asked for by Newton's method, a study's derivatives, an
+   optimisation's and a reconciliation's. context, unit, nc, n_in, inlets,
+   n_params, names and params are what its reflux_unit_fn was called with, and
+   n_out, outlets, specs and duty what that call gave (duty NaN where it gave
+   none). It writes jacobian, row by row: a row for each outlet's nc molar
+   flows and its state's two values, as specs gives them, in the outlets'
+   order, then one for the duty, n_out * (nc + 2) + 1 rows; and a column for
+   each inlet's nc molar flows, T, P and molar H, each moving alone, then one
+   for each parameter, n_in * (nc + 3) + n_params columns. It comes all NaN. The
+   duty's row is read only where duty is given, and a parameter whose whole
+   column is left NaN is differenced by reflux. It returns 0, or else its
+   failure, the reason in text, which is the unit's failure. The first one of
+   each unit is checked against differences of its reflux_unit_fn, and one that
+   isn't its derivative is the unit's failure too, saying where. */
+typedef int32_t (*reflux_jacobian_fn)(int64_t context, char *unit, int32_t nc, int32_t n_in,
+                                      double *inlets, int32_t n_params, char **names,
+                                      double *params, int32_t n_out, double *outlets,
+                                      int32_t *specs, double duty, double *jacobian, char *text,
+                                      int32_t text_len);
+
+/* reflux_flowsheet_jacobians says which of the classes a flowsheet was loaded
+   with have derivatives of their own: jacobian_fn is called for classes[k], n
+   of them, with the context each was registered with, and the others are
+   differenced, as they all are before this is called. It replaces what an
+   earlier call said; n_classes 0 is none. A class that wasn't registered is
+   REFLUX_BAD_ARGUMENT. New in ABI 2. */
+int32_t reflux_flowsheet_jacobians(int64_t flowsheet, reflux_jacobian_fn jacobian_fn,
+                                   char **classes, int32_t n_classes, char *err,
+                                   int32_t err_len);
 
 /* reflux_flowsheet_solve solves a flowsheet with its file's solver and
    specs. warm 1 starts it from its last solution, and the one before for a
@@ -552,6 +583,34 @@ int32_t reflux_flowsheet_study(int64_t flowsheet, char *name, char *text, int32_
    none. */
 int32_t reflux_flowsheet_optimize(int64_t flowsheet, char *name, int32_t workers, char *buf,
                                   int32_t len, int32_t *needed, char *err, int32_t err_len);
+
+/* reflux_flowsheet_reconcile runs one of the file's reconciliations (M13's
+   D13), named name (or its only one), and writes its report, `reflux
+   reconcile --json`'s: each reading reconciled, those that disagree with the
+   rest, and each input moved, or why there's none. New in ABI 2. */
+int32_t reflux_flowsheet_reconcile(int64_t flowsheet, char *name, char *buf, int32_t len,
+                                   int32_t *needed, char *err, int32_t err_len);
+
+/* reflux_flowsheet_dynamic runs one of the file's runs through time (M13's
+   D22), named name (or its only one), and writes its report, `reflux dynamic
+   --json`'s: every record, vessel, controller, valve and stream at each moment
+   it was written, and when and why it stopped, if it did. New in ABI 2. */
+int32_t reflux_flowsheet_dynamic(int64_t flowsheet, char *name, char *buf, int32_t len,
+                                 int32_t *needed, char *err, int32_t err_len);
+
+/* reflux_flowsheet_derivatives writes how n_outputs expressions, as a study's
+   outputs are written, move with n_keys inputs, by their keys, at the last
+   solution, as JSON: "inputs", each one's "key" and SI "unit"; "outputs", each
+   one's "name", "expression" and "unit"; and "derivatives", a row for each
+   output of one for each input, as a study's report writes them ("value",
+   "source", "error", "note", "reason"). They're exact, with nothing solved
+   again, but for what only differences can give, on workers threads. An
+   expression or a key the file refuses, or an input a spec varies, is
+   REFLUX_FLOWSHEET_ERROR with its reason. Before a solve, after one that failed,
+   or with inputs set since, it's REFLUX_BAD_ARGUMENT. New in ABI 2. */
+int32_t reflux_flowsheet_derivatives(int64_t flowsheet, char **outputs, int32_t n_outputs,
+                                     char **keys, int32_t n_keys, int32_t workers, char *buf,
+                                     int32_t len, int32_t *needed, char *err, int32_t err_len);
 
 /* reflux_fit reads a file's fits from its text, as reflux_flowsheet_load
    reads a flowsheet (db, dir and file alike), runs the one named name (or

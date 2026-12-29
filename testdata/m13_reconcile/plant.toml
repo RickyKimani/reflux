@@ -1,0 +1,116 @@
+# The reference flowsheet, and what a plant's instruments read, drawn at random about
+# one whose feed is 103 mol/s, its cooler at 231.5 K and its valve at 5.2 bar
+# (tools/gen_m13_reconcile.py, which writes this file). On monday they agree. On
+# tuesday the recycle's meter reads 6.5 of its errors high, and on wednesday it's left
+# out.
+format = 10
+
+[components]
+names = ["methane", "ethane", "propane", "n-butane", "n-pentane"]
+
+[model]
+equation = "PR"
+
+[solver]
+method = "wegstein"
+
+[feed.feed]
+T = "300 K"
+P = "30 bar"
+flow = "100 mol/s"
+mole_fractions = { methane = 0.7, ethane = 0.1, propane = 0.08, n-butane = 0.07, n-pentane = 0.05 }
+
+[unit.mixer]
+type = "mixer"
+in = ["feed", "recycle"]
+out = "mixed"
+
+[unit.cooler]
+type = "heater"
+in = "mixed"
+out = "cold"
+outlet_T = "230 K"
+
+[unit.drum]
+type = "flash_drum"
+in = "cold"
+vapour = "gas"
+liquid = "liquid"
+duty = "0 W"
+
+[unit.split]
+type = "splitter"
+in = "liquid"
+out = ["back", "on"]
+fractions = [0.5, 0.5]
+
+[unit.pump]
+type = "pump"
+in = "back"
+out = "recycle"
+outlet_P = "31 bar"
+efficiency = 0.75
+
+[unit.valve]
+type = "valve"
+in = "on"
+out = "let down"
+outlet_P = "5 bar"
+
+[unit.second]
+type = "flash_drum"
+in = "let down"
+vapour = "flash gas"
+liquid = "product"
+duty = "0 W"
+
+[reconcile.monday]
+readings = [
+    { of = "feed.F", value = "102.022 mol/s", error = "1.5 mol/s" },
+    { of = "gas.F", value = "67.6649 mol/s", error = "1.0 mol/s" },
+    { of = "recycle.F", value = "36.1586 mol/s", error = "0.6 mol/s" },
+    { of = "'flash gas'.F", value = "9.90391 mol/s", error = "0.15 mol/s" },
+    { of = "product.F", value = "24.6988 mol/s", error = "0.4 mol/s" },
+    { of = "cold.T", value = "231.497 K", error = "0.5 K" },
+    { of = "product.T", value = "210.291 K", error = "0.5 K" },
+    { of = "gas.y[CH4]", value = 0.917982, error = 0.004 },
+]
+vary = [
+    { key = "feed.feed.flow" },
+    { key = "unit.cooler.outlet_T" },
+    { key = "unit.valve.outlet_P" },
+]
+
+[reconcile.tuesday]
+readings = [
+    { of = "feed.F", value = "102.022 mol/s", error = "1.5 mol/s" },
+    { of = "gas.F", value = "67.6649 mol/s", error = "1.0 mol/s" },
+    { of = "recycle.F", value = "40.0586 mol/s", error = "0.6 mol/s" },
+    { of = "'flash gas'.F", value = "9.90391 mol/s", error = "0.15 mol/s" },
+    { of = "product.F", value = "24.6988 mol/s", error = "0.4 mol/s" },
+    { of = "cold.T", value = "231.497 K", error = "0.5 K" },
+    { of = "product.T", value = "210.291 K", error = "0.5 K" },
+    { of = "gas.y[CH4]", value = 0.917982, error = 0.004 },
+]
+vary = [
+    { key = "feed.feed.flow" },
+    { key = "unit.cooler.outlet_T" },
+    { key = "unit.valve.outlet_P" },
+]
+
+[reconcile.wednesday]
+readings = [
+    { of = "feed.F", value = "102.022 mol/s", error = "1.5 mol/s" },
+    { of = "gas.F", value = "67.6649 mol/s", error = "1.0 mol/s" },
+    { of = "recycle.F", value = "40.0586 mol/s", error = "0.6 mol/s", use = false },
+    { of = "'flash gas'.F", value = "9.90391 mol/s", error = "0.15 mol/s" },
+    { of = "product.F", value = "24.6988 mol/s", error = "0.4 mol/s" },
+    { of = "cold.T", value = "231.497 K", error = "0.5 K" },
+    { of = "product.T", value = "210.291 K", error = "0.5 K" },
+    { of = "gas.y[CH4]", value = 0.917982, error = 0.004 },
+]
+vary = [
+    { key = "feed.feed.flow" },
+    { key = "unit.cooler.outlet_T" },
+    { key = "unit.valve.outlet_P" },
+]

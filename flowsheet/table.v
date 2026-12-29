@@ -68,6 +68,19 @@ fn method_name(m Method) string {
 		.direct { 'direct substitution' }
 		.wegstein { 'Wegstein' }
 		.broyden { 'Broyden' }
+		.newton { 'Newton' }
+	}
+}
+
+// finished says what a loop was solved by where that isn't the file's method.
+fn finished(b BlockReport, asked Method) string {
+	return match b.solved_by {
+		'', asked.str() { '' }
+		'nested' { ', its specs met around it' }
+		'newton' {
+			', finished by Newton in ${b.iterations} step${if b.iterations == 1 { '' } else { 's' }}'
+		}
+		else { ', finished by ${b.solved_by[..1].to_upper()}${b.solved_by[1..]}' }
 	}
 }
 
@@ -81,7 +94,7 @@ fn (r Report) summary(mut b strings.Builder) {
 		b.writeln("${what}: solved by ${method_name(solver.method)}, to ${scientific(solver.tol, 2)} of each tear variable's scale.")
 	}
 	for blk in loops {
-		b.writeln('  The loop of ${blk.units.join(', ')}: torn at ${blk.tears.join(', ')}, ${blk.residuals.len} passes.')
+		b.writeln('  The loop of ${blk.units.join(', ')}: torn at ${blk.tears.join(', ')}, ${blk.residuals.len} passes${finished(blk, solver.method)}.')
 	}
 	for s in r.specs {
 		evaluations := r.blocks.filter(s.name in it.specs).map(it.spec_residuals.len)
@@ -214,6 +227,23 @@ fn (r Report) unit_table(mut b strings.Builder) {
 				b.writeln('  ${u.name}: ${w}')
 			}
 		}
+	}
+}
+
+// write_rows writes rows as columns, the first row their titles.
+pub fn write_rows(mut b strings.Builder, rows [][]string) {
+	mut widths := []int{len: rows[0].len}
+	for row in rows {
+		for i, cell in row {
+			widths[i] = math.max(widths[i], cell.runes().len)
+		}
+	}
+	for row in rows {
+		mut cells := []string{}
+		for i, cell in row {
+			cells << pad_left(cell, widths[i])
+		}
+		b.writeln(cells.join('  ').trim_right(' '))
 	}
 }
 

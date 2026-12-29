@@ -65,6 +65,34 @@ fn toml_value(v json2.Any) !string {
 	}
 }
 
+// most_across is how long a list of tables may be and stay on its key's line.
+const most_across = 100
+
+// written_value is a key's value as a file has it: toml_value's, but for a list of
+// tables too long to read across, a reconciliation's readings say, a row to each.
+fn written_value(text string, v json2.Any) !string {
+	across := toml_value(v)!
+	if across.len > most_across && v is []json2.Any {
+		if v.len > 1 {
+			return in_rows(text, v) or { across }
+		}
+	}
+	return across
+}
+
+// in_rows is a list of tables, a row to each, or none if it's of anything else.
+fn in_rows(text string, list []json2.Any) ?string {
+	if list.len == 0 || !list.all(it is map[string]json2.Any) {
+		return none
+	}
+	mut rows := ['[']
+	for x in list {
+		rows << '    ${toml_value(x) or { return none }},'
+	}
+	rows << ']'
+	return rows.join(eol(text))
+}
+
 // expression_name is a unit's or stream's name as an expression writes it,
 // inside a TOML string opened by quote: bare if it's an identifier, else
 // quoted by the quote the TOML string doesn't use.

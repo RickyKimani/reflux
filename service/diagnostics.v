@@ -257,7 +257,8 @@ fn is_reactions_file(spans []Span) bool {
 			continue
 		}
 		top := sp.keys[0].name
-		if top in ['model', 'unit', 'feed', 'spec', 'study', 'optimize', 'fit', 'solver'] {
+		if top in ['model', 'unit', 'feed', 'spec', 'study', 'optimize', 'reconcile', 'controller',
+			'dynamic', 'fit', 'solver'] {
 			return false
 		}
 		if top in ['reaction', 'site', 'definitions'] {

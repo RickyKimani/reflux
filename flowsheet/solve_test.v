@@ -160,7 +160,7 @@ fn test_a_recycle_has_its_exact_answer() {
 	// state doesn't change, since nothing heats it. A single gas at one P.
 	fl := fluid()!
 	f := recycle(fl, 0.6)!
-	for m in [flowsheet.Method.direct, .wegstein, .broyden] {
+	for m in [flowsheet.Method.direct, .wegstein, .broyden, .newton] {
 		s := solved(fl, f, method: m)!
 		// The loop's flow goes to 1e-9 of itself, in what moved in the last pass,
 		// and direct substitution's error is 1.5 times that at a gain of 0.6.
@@ -276,8 +276,10 @@ fn test_every_method_gets_the_reference_flowsheet_to_one_answer() {
 	d := solved(fl, f, method: .direct)!
 	w := solved(fl, f, method: .wegstein)!
 	b := solved(fl, f, method: .broyden)!
-	println('reference flowsheet: direct ${passes(d)}, Wegstein ${passes(w)}, Broyden ${passes(b)}; balance ${w.balance.component} ${w.balance.energy}, worst unit ${w.worst.component} ${w.worst.energy}')
-	assert passes(d) <= 29 && passes(w) <= 4 && passes(b) <= 9, '${passes(d)} ${passes(w)} ${passes(b)}'
+	n := solved(fl, f, method: .newton)!
+	println('reference flowsheet: direct ${passes(d)}, Wegstein ${passes(w)}, Broyden ${passes(b)}, Newton ${passes(n)}; balance ${w.balance.component} ${w.balance.energy}, worst unit ${w.worst.component} ${w.worst.energy}')
+	assert passes(d) <= 29 && passes(w) <= 4 && passes(b) <= 9 && passes(n) <= 3, '${passes(d)} ${passes(w)} ${passes(b)} ${passes(n)}'
+	assert [d, w, b, n].map(it.history[0].solved_by) == ['direct', 'wegstein', 'broyden', 'newton']
 	assert w.plan.blocks.map(it.tears) == [['recycle'], [], []]
 	// Within the tear tolerance. Direct substitution stops with up to g/(1 − g)
 	// of its last move still to go, which at this loop's gain of 0.5 is tol of
@@ -286,8 +288,9 @@ fn test_every_method_gets_the_reference_flowsheet_to_one_answer() {
 	same(d, w, 1e-8, 'direct and Wegstein')
 	same(d, b, 1e-8, 'direct and Broyden')
 	same(w, b, 1e-9, 'Wegstein and Broyden')
+	same(w, n, 1e-9, 'Wegstein and Newton')
 	// Every residual history ends within tol, and no sooner.
-	for s in [d, w, b] {
+	for s in [d, w, b, n] {
 		rows := s.history[0].residuals
 		assert rows.last()[0] <= 1e-9
 		assert rows[rows.len - 2][0] > 1e-9
@@ -314,14 +317,16 @@ fn test_a_loop_that_is_truly_nonlinear_gets_one_answer_too() {
 	d := solved(fl, f, method: .direct, max_iterations: 200)!
 	w := solved(fl, f, method: .wegstein)!
 	b := solved(fl, f, method: .broyden)!
-	println('with the duty fixed: direct ${passes(d)}, Wegstein ${passes(w)}, Broyden ${passes(b)}')
-	assert passes(w) <= 14 && passes(b) <= 16, '${passes(w)} ${passes(b)}'
+	n := solved(fl, f, method: .newton)!
+	println('with the duty fixed: direct ${passes(d)}, Wegstein ${passes(w)}, Broyden ${passes(b)}, Newton ${passes(n)}')
+	assert passes(w) <= 14 && passes(b) <= 16 && passes(n) <= 5, '${passes(w)} ${passes(b)} ${passes(n)}'
 	assert passes(w) < passes(d) && passes(b) < passes(d)
 	// As for the reference flowsheet, whose gain this loop's 29 direct passes
 	// share: 1.5e-9 and 5.3e-11 measured.
 	same(d, w, 1e-8, 'direct and Wegstein')
 	same(d, b, 1e-8, 'direct and Broyden')
 	same(w, b, 1e-9, 'Wegstein and Broyden')
+	same(w, n, 1e-9, 'Wegstein and Newton')
 }
 
 // replace_cooler is the cooler on a duty, on the same ports.
@@ -395,7 +400,7 @@ fn test_interlocking_loops_have_their_exact_answer() {
 	fl := fluid()!
 	f := two_loops(fl, 0.5, 0.3)!
 	want := 10.0 / (1.0 - 0.5 - 0.3 * 0.5)
-	for m in [flowsheet.Method.direct, .wegstein, .broyden] {
+	for m in [flowsheet.Method.direct, .wegstein, .broyden, .newton] {
 		s := solved(fl, f, method: m)!
 		assert s.plan.blocks[0].tears.len == 1
 		assert math.abs(s.streams['mixed'].total() - want) <= 1e-6, '${m}'
@@ -423,7 +428,7 @@ fn test_loops_in_series_solve_in_order() {
 		'out1': 'back2'
 		'out2': 'end'
 	})!
-	for m in [flowsheet.Method.direct, .wegstein, .broyden] {
+	for m in [flowsheet.Method.direct, .wegstein, .broyden, .newton] {
 		s := solved(fl, f, method: m)!
 		assert s.history.len == 2 && s.history[1].tears == ['back2']
 		// Each block's history is its own: the second loop's gain is a quarter, so
@@ -456,7 +461,7 @@ fn test_an_empty_recycle_converges_at_once() {
 	// it: the recycle's state settles, though it has no flow.
 	fl := fluid()!
 	f := recycle(fl, 0.0)!
-	for m in [flowsheet.Method.direct, .wegstein, .broyden] {
+	for m in [flowsheet.Method.direct, .wegstein, .broyden, .newton] {
 		s := solved(fl, f, method: m)!
 		assert s.streams['back'].total() == 0.0, '${m}'
 		assert math.abs(s.streams['product'].total() - 10.0) <= 1e-12, '${m}'
@@ -469,15 +474,19 @@ fn test_a_loop_with_no_steady_state_is_a_typed_failure() {
 	// no answer, and no method may claim one. The history comes with the error.
 	fl := fluid()!
 	f := recycle(fl, 1.0)!
-	for i, m in [flowsheet.Method.direct, .wegstein, .broyden, .wegstein] {
-		// The last with passes enough to go on by Broyden halfway through them.
-		most := [20, 20, 20, 40][i]
-		f.solve(fl, method: m, max_iterations: most) or {
+	for i, m in [flowsheet.Method.direct, .wegstein, .broyden, .wegstein, .newton] {
+		// The fourth with passes enough to go on by Newton, then Broyden, halfway
+		// through them. Newton's matrix is singular, so Wegstein tries from the
+		// start with as many passes, and those Newton took are kept before its.
+		given := [20, 20, 20, 40, 20][i]
+		most := if m == .newton { 2 * given } else { given }
+		f.solve(fl, method: m, max_iterations: given) or {
 			assert err is FlowsheetError, err.msg()
 			e := err as FlowsheetError
 			assert e.kind == .no_convergence, '${m}: ${err.msg()}'
 			assert e.history.len == 1 && e.history[0].tears == ['back']
-			assert e.history[0].residuals.len >= 2 && e.history[0].residuals.len <= most, '${m}'
+			assert e.history[0].residuals.len >= 2 && e.history[0].residuals.len <= most, '${m}: ${e.history[0].residuals.len} passes'
+			assert e.history[0].solved_by == ''
 			continue
 		}
 		assert false, '${m}: an answer with no steady state'
@@ -793,7 +802,7 @@ fn test_an_estimate_is_where_a_tear_starts() {
 	fl := fluid()!
 	f := reference(fl)!
 	s := f.solve(fl, tol: 1e-11)!
-	for m in [flowsheet.Method.direct, .wegstein, .broyden] {
+	for m in [flowsheet.Method.direct, .wegstein, .broyden, .newton] {
 		again := solved(fl, f,
 			method:    m
 			tol:       1e-9

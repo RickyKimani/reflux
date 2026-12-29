@@ -263,6 +263,37 @@ fractions = [0.2, 0.8]
 	assert sol.balance.component <= 1e-9 && sol.balance.energy <= 1e-9, '${sol.balance}'
 	c := sol.units[1].column or { panic('no column') }
 	assert c.method == 'Naphtali–Sandholm, from the last answer', c.method
+	// By Newton (M13): the same answer, the column's derivatives its own
+	// matrix's, and with the reflux ratio varied to a purity too.
+	newton := load(text.replace('format = 6', 'format = 10') + '[solver]\nmethod = "newton"\n')!.solve()!
+	b := newton.history[0]
+	println('a column in a recycle: ${sol.history[0].residuals.len} passes, ${b.residuals.len} by Newton')
+	assert b.solved_by == 'newton' && b.residuals.len <= 5
+	same_streams(sol, newton, 1e-8)
+	want := sol.streams['top'].result.z[1] + 0.002
+	spec := '
+[spec.purity]
+vary = "unit.column.specs[0]"
+between = [1.5, 8]
+until = "top.y[propane] = ${want}"
+'
+	old := load(text + spec)!.solve()!
+	both := load(text.replace('format = 6', 'format = 10') + spec + '[solver]\nmethod = "newton"\n')!.solve()!
+	t := both.history[0]
+	println('with a purity: ${old.history[0].spec_residuals.len} evaluations, ${t.spec_residuals.len} by Newton')
+	assert t.solved_by == 'newton' && t.spec_residuals.len <= 7
+	assert math.abs(both.specs[0].value - old.specs[0].value) <= 1e-6 * old.specs[0].value, '${both.specs[0].value} against ${old.specs[0].value}'
+	same_streams(old, both, 1e-6)
+}
+
+fn same_streams(a flowsheet.Solution, b flowsheet.Solution, tol f64) {
+	for name, s in a.streams {
+		o := b.streams[name]
+		for i, x in s.flows {
+			assert math.abs(x - o.flows[i]) <= tol * (1.0 + s.total()), '${name} ${i}: ${x} against ${o.flows[i]}'
+		}
+		assert math.abs(s.t - o.t) <= tol * s.t && math.abs(s.p - o.p) <= tol * s.p, name
+	}
 }
 
 // A study over the column's reflux ratio (criterion 10): the spec's right
@@ -316,6 +347,11 @@ until = "top.y[propane] = 0.74"
 	sol := l.solve()!
 	assert math.abs(sol.streams['top'].result.z[1] - 0.74) <= 1e-9
 	assert sol.specs[0].value > 1.5 && sol.specs[0].value < 6.0
+	newton := load(text.replace('format = 6', 'format = 10') + '[solver]\nmethod = "newton"\n')!.solve()!
+	b := newton.history[0]
+	println('a purity by the reflux ratio: ${sol.history[0].spec_residuals.len} evaluations, ${b.spec_residuals.len} by Newton')
+	assert b.solved_by == 'newton' && b.spec_residuals.len <= 7
+	assert math.abs(newton.specs[0].value - sol.specs[0].value) <= 1e-7 * sol.specs[0].value
 }
 
 // Every number a column reads can be varied: made again at its own value,

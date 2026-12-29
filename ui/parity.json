@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "about": "M14's D19 and criterion 2: every action the application takes through reflux serve, and its twin on the command line or in Python. parity_test.v runs each pair: a run's service answer holds the command's --json with the whitespace outside its strings dropped, byte for byte; a run with a --csv twin (solve, study, optimize, fit) holds the command's CSV byte for byte in its csv, and one without has none; an edit's twin is its text, so the edited document solved by the service is the edited file solved by the command line, and where the row has a run, so is that. Every method docs/service.md lists, and every reflux/edit operation, is here: an action with its twin, a read, or the protocol's. A method or operation missing from this file fails the test. {file} is the flowsheet's path as the service names it, from its file:// URI.",
+  "about": "M14's D19 and criterion 2: every action the application takes through reflux serve, and its twin on the command line or in Python. parity_test.v runs each pair: a run's service answer holds the command's --json with the whitespace outside its strings dropped, byte for byte; a run with a --csv twin (solve, study, optimize, reconcile, dynamic, fit) holds the command's CSV byte for byte in its csv, and one without has none; an edit's twin is its text, so the edited document solved by the service is the edited file solved by the command line, and where the row has a run, so is that. Every method docs/service.md lists, and every reflux/edit operation, is here: an action with its twin, a read, or the protocol's. A method or operation missing from this file fails the test. {file} is the flowsheet's path as the service names it, from its file:// URI.",
   "actions": [
     {
       "action": "Solve, and Auto-solve",
@@ -32,6 +32,29 @@
       "params": { "name": "impossible" },
       "command": ["optimize", "{file}", "impossible"],
       "on": ["testdata/flowsheets/series.toml"]
+    },
+    {
+      "action": "Run a reconciliation",
+      "method": "reflux/reconcile",
+      "params": { "name": "all" },
+      "command": ["reconcile", "{file}", "all"],
+      "python": "test_a_reconciliation_is_the_command_lines",
+      "on": ["testdata/m13_reconcile/bypass.toml"]
+    },
+    {
+      "action": "Run a reconciliation whose readings disagree",
+      "method": "reflux/reconcile",
+      "params": { "name": "wrong" },
+      "command": ["reconcile", "{file}", "wrong"],
+      "on": ["testdata/m13_reconcile/bypass.toml"]
+    },
+    {
+      "action": "Run a flowsheet through time",
+      "method": "reflux/dynamic",
+      "params": { "name": "quiet" },
+      "command": ["dynamic", "{file}", "quiet"],
+      "python": "test_a_run_through_time_is_the_command_lines",
+      "on": ["testdata/m13_dynamic/separator.toml"]
     },
     {
       "action": "Run a fit",
@@ -465,6 +488,102 @@
       "twin": "text",
       "command": ["solve", "{file}"],
       "on": ["testdata/flowsheets/series.toml"]
+    },
+    {
+      "action": "Add a reconciliation",
+      "method": "reflux/edit",
+      "operations": [
+        {
+          "op": "add",
+          "table": ["reconcile", "meters"],
+          "values": {
+            "readings": [
+              { "of": "f2.F", "value": "62 mol/s", "error": "1 mol/s" },
+              { "of": "f3.F", "value": "39 mol/s", "error": "2 %" },
+              { "of": "f1.F", "value": "100.5 mol/s", "error": "1.5 mol/s" },
+              { "of": "f6.F", "value": "99.5 mol/s", "error": "1.5 mol/s", "use": false }
+            ],
+            "vary": [{ "key": "unit.split.flows.f2" }, { "key": "feed.f1.flow", "least": "90 mol/s" }]
+          }
+        }
+      ],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "run": {
+        "method": "reflux/reconcile",
+        "params": { "name": "meters" },
+        "command": ["reconcile", "{file}", "meters"]
+      },
+      "on": ["testdata/m13_reconcile/bypass.toml"]
+    },
+    {
+      "action": "Leave a reading out",
+      "method": "reflux/edit",
+      "operations": [{ "op": "set", "key": ["reconcile", "wrong", "readings", 2, "use"], "value": false }],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "run": {
+        "method": "reflux/reconcile",
+        "params": { "name": "wrong" },
+        "command": ["reconcile", "{file}", "wrong"]
+      },
+      "on": ["testdata/m13_reconcile/bypass.toml"]
+    },
+    {
+      "action": "Add a controller",
+      "method": "reflux/edit",
+      "operations": [
+        {
+          "op": "add",
+          "table": ["controller", "heat"],
+          "values": {
+            "reads": "gas.T",
+            "set_point": "300 K",
+            "moves": "unit.drum.duty",
+            "action": "reverse",
+            "between": ["-50 kW", "50 kW"],
+            "range": ["250 K", "350 K"],
+            "gain": 1
+          }
+        }
+      ],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "run": { "method": "reflux/dynamic", "params": { "name": "quiet" }, "command": ["dynamic", "{file}", "quiet"] },
+      "on": ["testdata/m13_dynamic/separator.toml"]
+    },
+    {
+      "action": "Rename a controller",
+      "method": "reflux/edit",
+      "operations": [{ "op": "rename", "kind": "controller", "from": "pressure", "to": "drum pressure" }],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "run": { "method": "reflux/dynamic", "params": { "name": "quiet" }, "command": ["dynamic", "{file}", "quiet"] },
+      "on": ["testdata/m13_dynamic/separator.toml"]
+    },
+    {
+      "action": "Add a run through time",
+      "method": "reflux/edit",
+      "operations": [
+        {
+          "op": "add",
+          "table": ["dynamic", "less feed"],
+          "values": {
+            "lasts": "5 min",
+            "every": "30 s",
+            "changes": [{ "at": "1 min", "set": "feed.feed.flow", "to": "9 mol/s", "over": "1 min" }],
+            "record": { "gas": "gas.F" }
+          }
+        }
+      ],
+      "twin": "text",
+      "command": ["solve", "{file}"],
+      "run": {
+        "method": "reflux/dynamic",
+        "params": { "name": "less feed" },
+        "command": ["dynamic", "{file}", "less feed"]
+      },
+      "on": ["testdata/m13_dynamic/separator.toml"]
     }
   ],
   "reads": [
@@ -495,6 +614,10 @@
     {
       "method": "reflux/variables",
       "why": "what an expression over the flowsheet may name, at the last solve: choosing one is an edit"
+    },
+    {
+      "method": "reflux/flows",
+      "why": "what sets each flow in a run through time, before it's run: a change is an edit"
     },
     {
       "method": "reflux/expression",

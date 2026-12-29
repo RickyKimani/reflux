@@ -1,7 +1,7 @@
 # reflux
 
-An open-source steady-state chemical process simulator written in
-[V](https://vlang.io). The long-term goal is to be faster and nicer to use
+An open-source chemical process simulator, at steady state and through
+time, written in [V](https://vlang.io). The long-term goal is to be faster and nicer to use
 than DWSIM. The short-term goal is to learn V by building it.
 
 ```bash
@@ -46,6 +46,14 @@ v run . study testdata/flowsheets/methanol_study.toml   # a study: every point, 
 
 ```bash
 v run . optimize testdata/flowsheets/series.toml best   # an optimum, its multipliers and its iterates
+```
+
+```bash
+v run . reconcile testdata/m13_reconcile/plant.toml tuesday   # a plant's readings against its flowsheet, and which instrument is wrong
+```
+
+```bash
+v run . dynamic testdata/m13_dynamic/separator.toml step   # a flash drum through time, two controllers on its valves
 ```
 
 ```bash
@@ -116,7 +124,8 @@ v run tools/python.vsh build   # the C API's library, for reflux from Python: do
   twin on the command line, which `ui/parity.json` lists.
 - [docs/flowsheet-format.md](docs/flowsheet-format.md) is the flowsheet file
   format, and [docs/report-format.md](docs/report-format.md) the results
-  `reflux solve`, `study`, `optimize` and `fit` write: JSON and CSV.
+  `reflux solve`, `study`, `optimize`, `reconcile`, `dynamic` and `fit` write:
+  JSON and CSV.
 - [docs/spike-dwsim.md](docs/spike-dwsim.md) is what we learned driving
   DWSIM 9 from Python, and how M3 compares reflux with it.
   [docs/spike-dwsim-flowsheet.md](docs/spike-dwsim-flowsheet.md) does the
@@ -139,7 +148,7 @@ These goals come from what went wrong with DWSIM:
 | The UI gets in the way | CLI and plain-text flowsheet files come first. They can be diffed, reviewed and scripted. A GUI comes later, as a separate layer over a stable core. |
 | Docs are years behind the code (8.x docs for 9.x/10.x) | Docs are generated from the code (`v doc`). Every example in the docs is compiled and run by the test suite, so it can't drift from the release. |
 | 10.x didn't work, so we had to go back to 9.x | A regression suite of reference cases runs on every commit. Flowsheet files carry a format version and are migrated, never silently reinterpreted. |
-| Flowsheets, especially sensitivity analyses, solve slowly | Analytic derivatives throughout, Newton/Broyden recycle convergence, warm-started and parallel sensitivity cases, and later exact sensitivities from the Jacobian. |
+| Flowsheets, especially sensitivity analyses, solve slowly | Analytic derivatives throughout, Newton/Broyden recycle convergence, warm-started and parallel sensitivity cases, and exact sensitivities from the units' own derivatives. |
 | Every equation is a text box: LHHW rates, equilibrium constants, specifications. Nothing checks it, a rate names its species by their place in the reaction, and every adsorption term is typed in again for each reaction | Equations are data reflux understands: parsed, never evaluated as text, every name bound to the model, units checked, rendered back as a formula and differentiated exactly. Kinetics is the first user ([docs/kinetics.md](docs/kinetics.md)): adsorption terms are defined once per catalyst site and shared by every reaction on it, and `reflux kinetics check` renders each rate back and checks element balance, units and consistency with equilibrium. |
 | Scripting is awkward, and you can't bring NumPy, pandas or Jupyter to your own analysis | A Python package over reflux's C API, available from the first flash onwards. NumPy arrays go in and come out without copying, calls are vectorised over many states, and flowsheets are Python objects. The CLI also writes JSON and CSV that pandas reads directly. |
 
@@ -148,8 +157,9 @@ These goals come from what went wrong with DWSIM:
 ```
 v.mod               module manifest (Go's go.mod), with reflux's version
 CHANGELOG.md        every release, what a version promises, how to make one
-main.v              the command line: reflux solve, study, optimize, fit,
-                    kinetics, water, envelope, serve, demo, version, help
+main.v              the command line: reflux solve, study, optimize,
+                    reconcile, dynamic, fit, kinetics, water, envelope, serve,
+                    demo, version, help
 commands.v          the command tree, which is parsed against and rendered as
                     help, and each command's function
 kinetics_command.v  reflux kinetics check and explain
@@ -157,7 +167,8 @@ water_command.v     reflux water (M5a): a state from two of T, P, h, s, x and
                     rho, by IAPWS-95 or IF97, and the ice that bounds it
 envelope_command.v  reflux envelope (M12): a stream's phase envelope, or a
                     binary's P–x–y or T–x–y, on the file's model
-study_command.v     reflux study and reflux optimize (M8)
+study_command.v     reflux study and reflux optimize (M8), and reflux
+                    reconcile and reflux dynamic (M13)
 fit_command.v       reflux fit (M8)
 serve_command.v     reflux serve (M14): the service on stdin and stdout, and
                     the runs it takes from main (envelopes, steam, kinetics)
@@ -185,8 +196,10 @@ numeric/
                     BFGS, an ℓ1 merit function, the first-order conditions
                     checked at the answer (M8)
   least_squares.v   nonlinear least squares: Levenberg–Marquardt on QR, with
-                    (JᵀJ)⁻¹ for the intervals (M8)
+                    (JᵀJ)⁻¹ for the intervals (M8), within bounds, and each
+                    residual's leverage (M13)
   student_t.v       Student's t, for the intervals (M8)
+  chi_squared.v     χ², for a reconciliation's tests (M13)
   jet.v             a value with its first two derivatives, whose arithmetic
                     differentiates as it goes: forward mode (M6)
   rachford_rice.v   two-phase Rachford–Rice, negative flash, extreme K
@@ -353,6 +366,10 @@ flash/
   azeotrope.v       an azeotrope at a given T or P, by Newton on x and T or P
                     (M6)
   tv.v              TV and UV flashes, in the model's own variables (T, V, n)
+  derivs.v          every flash's exact derivatives, by one linear system at its
+                    answer, and whether a phase is at its edge there (M13)
+  holding.v         a vessel's state from what it holds, its amounts and energy in a
+                    volume or at a pressure, started from the state before (M13)
   wilson.v          Wilson's K-values
   error.v           FlashError: every failure, typed, never a panic
 chem/               the elements (M9): symbols and standard atomic weights,
@@ -415,6 +432,7 @@ equilibrium/        chemical equilibrium (M9), one phase, ideal gas or a cubic
                     equilibrium over chosen reactions, each shown right
   consistency.v     each reversible rate held to the equilibrium from a
                     state: where it stops along its reaction
+  tangents.v        how an equilibrium moves with its feed, T and P (M13)
 columns/            columns (M7)
   shortcut.v        the shortcut column: Fenske, Underwood's distributing
                     non-keys, Molokanov's Gilliland, Kirkbride; α's iterated
@@ -445,6 +463,8 @@ columns/            columns (M7)
   unit.v            a column and a shortcut column as flowsheet units: feeds
                     from inlets, products as their stages' phases, warm
   makers.v          the columns' tables in a flowsheet file (format 6)
+  tangents.v, shortcut_tangents.v  a column's exact derivatives, by the
+                    Jacobian it's solved with, and the shortcut's (M13)
   idealised/        test-only phase models for the column tests: constant α,
                     constant K, one phase twice, a model's K with constant
                     molar overflow, its departures scaled (columns.idealised)
@@ -467,6 +487,24 @@ reactors/           the reactors (M9): flowsheet units with makers for the file
   viscosity.v       the gas viscosity Ergun takes, as an interface: Wilke's
                     rule, from transport (M5b)
   makers.v          the reactors' tables in a flowsheet file (format 2)
+  tangents.v, pfr_tangents.v  the reactors' exact derivatives; a PFR's
+                    followed along its steps by Radau IIA (M13)
+  holding.v         a CSTR through time: what its reactions make of what it holds
+                    (M13)
+dynamics/           a flowsheet through time (M13), for reflux dynamic
+  level.v           a cylinder's level, upright or lying
+  valve.v           a valve's flow by the pressures either side: IEC 60534-2-1's gas
+                    and liquid, choked or not, with how it moves
+  network.v         what sets each flow, one thing on each path from a vessel or a
+                    feed, and the order everything is calculated in
+  vessel.v          a drum, tank or CSTR with something in it: its start, its state
+                    from what it holds, what leaves it
+  controller.v      PID in the ISA standard's form, without windup
+  motion.v          the flowsheet at an instant, with its exact Jacobian: rodas4's
+                    problem
+  run.v             a run from its start to its end: its changes, its times, its
+                    balances
+  report.v          the dynamic report: JSON, CSV and the table
 flowsheet/
   stream.v          material streams, each with the flash that gave its state
   unit.v            the Unit interface, and energy streams
@@ -476,11 +514,25 @@ flowsheet/
                     it replaced, remade by its maker (M8)
   spec.v            design specs: read, linked in planning, and met by Brent
                     or Broyden with the tears, each checked again (M8)
+  tangents.v, exchanger_tangents.v  each unit's exact derivatives, by its
+                    inlets and its own numbers: Tangent, Differentiable (M13)
+  differences.v     a unit differenced alone, with its error's estimate (M13)
+  chain.v           a file's feeds' and units' derivatives, each input exact
+                    or by differences of that unit (M13)
+  external_tangents.v  a python unit's own jacobian, checked against differences the
+                    first time each unit's is used (M13)
+  tangentcheck/     the tests' own: a unit's derivatives held to its
+                    differences and to what it conserves (M13)
   warm.v            a solve started from a neighbouring point's: Start, and
                     the Warm interface for units (M8); Resumes, a unit
                     starting each pass from its last (M7)
   studies.v         a file's [study.NAME], read (M8)
   optimize.v        a file's [optimize.NAME], read (M8)
+  reconcile.v       a file's [reconcile.NAME], read (M13)
+  dynamic.v         a file's [controller.NAME] and [dynamic.NAME], read (M13)
+  holdup.v          what a unit holds in a run, a vessel's shape, level and start,
+                    and a valve's size, read (M13)
+  passing.v         the units taken one at a time, as a run takes them (M13)
   fits.v            a file's [fit.NAME], with its reactions and its model
                     (M8)
   eos_model.v       format 8's [model]: LKP, CPA, PC-SAFT, PSRK, a cubic
@@ -497,6 +549,8 @@ flowsheet/
   pump.v            pump: v·ΔP/η, liquid only
   compressor.v      compressor and expander: isentropic by PS, then η
   drum.v            flash drum: mixed inlets, saturated vapour and liquid out
+  tank.v            a liquid open to the air: a heater, until it's run through time
+                    (M13)
   decanter.v        decanter: a flash drum with vapour, light and heavy outlets (M6)
   separator.v       component separator: a fraction of each component
   exchanger.v       heat exchanger: outlet T, duty, approach or UA by zones
@@ -509,6 +563,13 @@ flowsheet/
   graph.v           strongly connected components, elementary cycles, order
   tear.v            tear selection: fewest streams, fewest second breaks
   solve.v           Solution: tears converged, every balance checked
+  newton.v          Newton on a block's tears and specs together (M13)
+  carry.v           derivatives carried through a solved flowsheet, a unit at
+                    a time, to any expression over it (M13)
+  slopes.v          a solution's exact derivatives by the file's inputs,
+                    recycles closed and specs met (M13)
+  raise.v           a recycle that would hold its own pressure, raised to its
+                    feed's (M13)
   watch.v           a solve watched pass by pass, and stopped; --trace as
                     it happens (M14)
   file.v, section.v the TOML file format: load, with every field checked
@@ -530,14 +591,21 @@ study/              studies (M8): one or two inputs over their values, in
                     chunks, each point from its neighbour, every output at
                     every point or why it has none
   study.v           the order, the chunks and each point's outcome
-  sensitivity.v     each point's derivatives, Richardson's from five solves,
-                    about the point or to one side of it
+  sensitivity.v     each point's derivatives, exact (M13), or where they
+                    can't be, Richardson's from five solves, about the point
+                    or to one side of it
   report.v          the study's report: JSON, CSV and the table
   watch.v           a study's points heard as they're done, and stopped
                     (M14)
   optimize.v        an optimisation (M8): the SQP on the flowsheet, scaled,
                     every evaluation a converged solve
   optimize_report.v the optimisation's report: JSON, CSV and the table
+  reconcile.v       a reconciliation (M13): the inputs that bring the
+                    flowsheet nearest a plant's readings, and the tests of
+                    whether chance explains what's left
+  reconcile_report.v the reconciliation's report: JSON, CSV and the table
+  slopes_report.v   any outputs' derivatives by any inputs at a solution, for Python
+                    (M13)
 fit/                fits (M8): rate constants to rates, and kᵢⱼ or an
                     activity model's pairs (M6) to bubble points, each with
                     its 95% interval
@@ -622,10 +690,11 @@ capi/               the C API (M10a): reflux.h, and the functions it declares,
                     many points at once, each value with its status (M5b)
   flowsheet.v       flowsheets (M10b): a file's text loaded into a handle,
                     solved cold or warm, its inputs set by key, its studies,
-                    optimisations and fits run, each result the command
-                    line's report
+                    optimisations, reconciliations, runs and fits run, each result
+                    the command line's report, and derivatives at a solution (M13)
   units.v           python units' callback (M10b): inlets in reflux_flash's
-                    layout, outlets and text read back and checked
+                    layout, outlets and text read back and checked; and their
+                    jacobians' (M13)
   gc_threads.h      registering a thread the collector doesn't know
 examples/           the flowsheets that ship (M15), from one flash drum to a
                     fuel cell with its reformer: index.json, each one's title,
@@ -639,7 +708,8 @@ python/             the Python package over the C API (M10a): reflux/
                     (Database, Fluid, and points.py's results on NumPy arrays,
                     over _native's ctypes; flowsheet.py's Flowsheet, read or
                     built, and results.py's Solution, streams as arrays, and
-                    study, optimisation and fit results, and units.py's
+                    study, optimisation and fit results, and M13's derivatives,
+                    reconciliations and runs through time, and units.py's
                     reflux.Unit, a unit written in Python, M10b; envelopes.py's
                     Envelope, CriticalPoint and BinaryDiagram, M12), with the
                     library built into reflux/_lib/; tests/; and examples/:
@@ -662,7 +732,7 @@ ui/                 the application (M14), Svelte 5 and TypeScript in Tauri 2:
                     the chart: scales, ticks, gaps, the nearest point, zoom,
                     labels' places, a plot's CSV (chart.ts); each plot from
                     the service's tables (plots.ts); a chart as SVG and PNG
-                    (exports.ts); the diagram: the 19 unit types' symbols,
+                    (exports.ts); the diagram: the 20 unit types' symbols,
                     ports and flips (symbols.ts), the drawing, names' places
                     and the edits it makes (diagram.ts), the layered layout
                     on elkjs (layout.ts), the orthogonal router (route.ts);
@@ -676,22 +746,27 @@ ui/                 the application (M14), Svelte 5 and TypeScript in Tauri 2:
                     the edit it makes (planform.ts), a variable named as it's
                     typed (naming.ts), what a spec marks on the diagram
                     (marks.ts), Esc in a field (typing.ts), the field a refusal
-                    is taken to (goto.ts); diagram.svelte.ts, a document's
+                    is taken to (goto.ts); M13's: what sets each flow of a
+                    run (flows.ts), a run plotted and at a moment (moments.ts,
+                    time.ts), what a reconciliation found (reconciled.ts),
+                    controllers and their signals on the diagram (loops.ts),
+                    how recycles are solved (solver.ts); diagram.svelte.ts, a document's
                     diagram: its view, selection and edits; unitedit.svelte.ts,
                     a unit's settings read and edited; plans.svelte.ts, a
-                    document's specs, studies and optimisations, those not in
-                    the file yet among them;
+                    document's specs, studies, optimisations, reconciliations,
+                    runs and controllers, those not in the file yet among them;
                     editor/, Monaco and its features over the service;
                     components/, the documents among them: the text, the
-                    Simulation tab (Components, Models, Reactions, Units of
-                    measure), the start page and the examples (StartPage,
-                    ExamplesDoc, over Sketch), a study's, optimisation's or
-                    fit's run (RunDoc), the steam table (WaterDoc), a plot
+                    Simulation tab (Components, Models, Reactions, Solver,
+                    Units of measure), the start page and the examples
+                    (StartPage, ExamplesDoc, over Sketch), a study's,
+                    optimisation's, fit's, reconciliation's or dynamic run
+                    (RunDoc, with ReconcileFound, and DynamicFound over RunPlots), the steam table (WaterDoc), a plot
                     (PlotDoc, over Chart), the diagram (DiagramDoc, its
                     toolbar, Palette, UnitForm over form/, FeedForm and
-                    ContextMenu, over Symbol), plan/ (SpecForm on the diagram,
-                    a study's and an optimisation's setup in RunDoc, and the
-                    pickers they share), the symbols' sheet
+                    ContextMenu, over Symbol), plan/ (SpecForm and
+                    ControllerForm on the diagram, each other kind's setup in
+                    RunDoc, and the pickers they share), the symbols' sheet
                     (SymbolsDoc), New plot, and the results panes (Results,
                     Inspector);
                     tokens.css, the design
@@ -701,7 +776,8 @@ ui/                 the application (M14), Svelte 5 and TypeScript in Tauri 2:
                     .deb);
                     tools/ (bridge.ts, the shell for a browser, its tap the
                     record of what the application sends; sidecar.mjs;
-                    outline.mjs and sheets.mjs, the fixtures from the service);
+                    outline.mjs, sheets.mjs and moments.mjs, the fixtures from
+                    the service);
                     test/ (Vitest, contrast.test.ts every theme's text on its
                     grounds and its phases apart, version.test.ts the version v.mod's; fixtures/, the goldens: the tree's rows, the
                     grammar's corpus and Monaco's tokens of it, the basis
@@ -752,6 +828,10 @@ tools/              check.vsh (the CI checks), affected.vsh (the checks a
                     critical curves, run from a scratch tree),
                     gen_m12_bench.py and bench_m12.v (M12's flashes and
                     envelopes against DWSIM, FeOS and teqp),
+                    gen_m13_bench.py, bench_m13.v and bench_m13_new.v (every
+                    flowsheet against the release before, and Newton's method,
+                    exact derivatives, runs and a reconciliation against
+                    DWSIM),
                     gen_m14_dwsim.py and watch_dwsim.ps1 (the reference
                     flowsheet saved as DWSIM builds it, and DWSIM's
                     application timed by its windows' titles),
@@ -1066,8 +1146,8 @@ And from M8, specifications, studies, optimisation and fitting:
       solved, failed with its reason, or with an output that has no value
       saying why, never −∞; each point started from its neighbour's
       answer, and the same bits on any number of workers.
-- [x] Each point's derivatives by differences of tight solves, each with
-      an estimate of its error, held against closed forms.
+- [x] Each point's derivatives, held against closed forms: by differences of
+      tight solves, each with an estimate of its error, and since M13 exact.
 - [x] `reflux optimize`: an SQP written in V, on Goldfarb and Idnani's QP,
       with bounds, equations and inequalities over flowsheet variables.
       Every optimum's first-order conditions are checked, and 21 of Hock
@@ -1250,8 +1330,25 @@ And from M15:
 - [x] V at 0.5.3, no answer moved by it, and every CI job under 45 minutes.
 - [x] A twelfth release, v0.12.0 ([CHANGELOG.md](CHANGELOG.md)).
 
-M11 (CAPE-OPEN and FMI) and M13 (equation-oriented solving and dynamics) come
-next.
+And from M13, whole flowsheets by Newton's method, reconciliation and runs
+through time:
+
+- [x] Every unit's exact derivatives, carried through a whole flowsheet: a
+      recycle and its specifications solved by Newton's method
+      (`method = "newton"`), an ammonia loop in 5 passes where the default takes
+      52; a study's sensitivities and an optimisation's gradients exact.
+- [x] `reflux reconcile`: a plant's readings, each with its error, against the
+      flowsheet they come from. The nearest flowsheet to them all, an interval
+      for each number, whether they agree, and which instrument is out.
+- [x] `reflux dynamic`: flash drums, tanks and stirred reactors that fill, empty,
+      heat and react, with valves by IEC 60534 and PID controllers, held against
+      closed forms, a published paper's vessels and DWSIM's.
+- [x] All of it in the application, with controllers on the diagram and any moment
+      of a run shown in it, and from Python, where a unit of your own may give
+      its derivatives.
+- [ ] A thirteenth release, v0.13.0 ([CHANGELOG.md](CHANGELOG.md)).
+
+M11 (CAPE-OPEN and FMI) comes next.
 
 ## Roadmap
 
@@ -1267,7 +1364,8 @@ activity models and liquid–liquid equilibrium ✓, **M5a** water and steam ✓
 **M5b** transport of mixtures ✓, **M7** columns ✓ and **M10b** flowsheets
 from Python ✓ build on M4, **M12** advanced thermodynamics ✓ on M3,
 **M14** the application ✓ on M10b, and **M15** forms, examples and downloads ✓
-on M14. **M11** CAPE-OPEN and FMI and **M13** equation-oriented solving follow.
+on M14. **M13** Newton on whole flowsheets, reconciliation and runs through
+time ✓ builds on them all, and **M11** CAPE-OPEN and FMI follows.
 
 ## Development
 

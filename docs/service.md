@@ -88,7 +88,7 @@ dropped).
   and the session isn't begun.
 - **Result:** `{"capabilities": {...}, "reflux": {"units": {...},
   "unitChoices": {...}}, "serverInfo": {"name": "reflux", "version":
-  "0.12.0"}}`, the capabilities being the position encoding chosen,
+  "0.13.0"}}`, the capabilities being the position encoding chosen,
   `textDocumentSync` (open and close, changes by range: 2), semantic tokens
   in full with their legend, hover, completion (triggered by `"`, space,
   `.` and `[`), definition, references and document symbols; `reflux.units`
@@ -284,7 +284,7 @@ parse answers its last that did, `stale` true; one that never has,
 
 ### `reflux/flowsheet`
 
-`{"textDocument"}` → `{"units", "feeds", "products", "layout", "stale"}`:
+`{"textDocument"}` → `{"units", "feeds", "products", "controllers", "layout", "stale"}`:
 the flowsheet as the document's text last loaded, `stale` true when it no
 longer loads. Each unit is `{"name", "type", "ports"}` in the file's order,
 its ports `{"name", "dir", "stream", "key", "index"}` in the unit's order,
@@ -297,16 +297,22 @@ is `in` at index 1 where `in` is a list, a column's feed its place among
 the feeds), else the port's own key (`vapour`, a column's feed by its
 name); `index` null for a key of one stream.
 `feeds` are the feeds by name; `products` the streams a unit makes and
-none takes (an open outlet makes none). `layout` is the file's `[diagram]` (file format 9),
+none takes (an open outlet makes none). `controllers` are the file's
+(format 10), each `{"name", "reads", "measures", "streams", "units",
+"moves": {"key", "table", "name"}}`: the expression it reads, what that
+measures (`"level"`, a unit set's quantity, or `""`), the streams and units it
+names, and the input it moves with its `"feed"` or `"unit"` and its name.
+`layout` is the file's `[diagram]` (file format 9),
 `{"units": [{"name", "at", "flip"}], "streams": [{"name", "bends", "at"}]}`,
 a flip `"none"`, `"horizontal"`, `"vertical"` or `"both"`, cells `[x, y]`, a stream's `at` null but for a feed's or product's end.
 A document that has never loaded answers `{"units": null, "why"}`, `why`
 its first error's message (`the file has not loaded yet: a flowsheet
 needs at least one component`).
 
-## The forms for specs, studies and optimisations
+## The forms for specs, studies and the rest
 
-What the application's forms for `[spec]`, `[study]` and `[optimize]` tables
+What the application's forms for `[spec]`, `[study]`, `[optimize]`,
+`[reconcile]`, `[controller]` and `[dynamic]` tables
 ask, from the code the solver itself uses. Each answers from the text's last
 load, `stale` true when the text no longer loads, and one that has never
 loaded says why in `why`. A value is the document's last solve's, which its
@@ -317,12 +323,14 @@ leaves the one before it.
 ### `reflux/inputs`
 
 `{"textDocument"}` → `{"feeds": [{"name", "inputs"}], "units": [{"name",
-"type", "inputs"}], "stale"}`: every number the file gives a feed or a unit,
+"type", "inputs"}], "controllers": [{"name", "inputs"}], "stale"}`: every number the file gives a feed or a unit,
 in the file's order, which a spec, a study or an optimisation may vary.
 They're Python's `inputs()`. Each is `{"key", "path", "text", "value", "unit",
-"quantity", "shown": {"value", "unit"}, "why", "spec", "found"}`. With
+"quantity", "shown": {"value", "unit"}, "why", "spec", "found", "still",
+"controller"}`. With
 `"of": "NAME"` it's that feed's or unit's alone, which a large flowsheet
-answers sooner. Of an input:
+answers sooner. A controller's one input is its set point, which only a run
+through time may change. Of an input:
 
 - `key` is what `vary` takes (`unit.cooler.outlet_T`), `path` the same without
   its table and name;
@@ -335,7 +343,10 @@ answers sooner. Of an input:
   fractions can't, since they must sum to 1. reflux finds the second by
   reading the unit again with a value a little either side;
 - `found` is what the last solve found it to be, as `shown` is, where a
-  specification varies it, or `null`.
+  specification varies it, or `null`;
+- `still` is why a run through time can't change it, nor a controller move it, or
+  `""`: a specification varies it, or it's what a vessel is;
+- `controller` is the controller that moves it, or `""`.
 
 ### `reflux/variables`
 
@@ -347,11 +358,33 @@ work left out, and the components as the file names them.
 With `"of": "NAME"` → `{"of", "variables", "families": [{"name",
 "members"}], "solve", "stale"}`, one stream's or unit's own: `T`, `P`, `F`,
 `h` and `vf`, and the families `n` and `y` with a member for each
-component; or a unit's `duty`, `work` and the rest. Each is `{"name",
+component; or a unit's `duty`, `work` and the rest, and a vessel's `T`, `P`,
+`level` and `amount`, the last two with no value but in a run through time. Each is `{"name",
 "component", "text", "words", "quantity", "value", "unit", "shown", "why"}`:
 `text` names it in an expression (`'let down'.T`), `words` says it (`"the
 temperature of let down"`), and `value` is `null` with `why` where it has
 none.
+
+### `reflux/flows`
+
+`{"textDocument"}` → `{"flows", "unit", "why", "stale"}`: what sets each flow
+in a run through time, by the rules `reflux dynamic` runs by. There's a flow
+for each feed and for each outlet of each vessel, each `{"stream", "from",
+"feed", "along", "into", "setter", "key", "controller", "why", "gives"}`:
+
+- `stream` is the one it begins with and `along` all it goes on as, `from` the
+  feed or vessel it leaves (`feed` true for a feed) and `into` the vessel it
+  reaches, `""` where it leaves the flowsheet;
+- `setter` is `"feed"` (a feed's own flow), `"given"` (a flow the vessel is
+  given), `"valve"` (a valve's opening), `"pressure"` (whatever holds the
+  vessel at its pressure), or `""` where nothing does, or too much, which `why`
+  says in the words the run would refuse it with;
+- `key` is the input that says how much (`unit.letdown.opening`), `""` for a
+  pressure's, `controller` the controller that moves it, or `""`, and `gives`
+  the vessel's own keys that could set it.
+
+`why` is why no run could be made whatever set the flows, with the `unit` it's
+of, else `""`. A document that has never loaded answers `{"flows": null, "why"}`.
 
 ### `reflux/expression`
 
@@ -407,7 +440,12 @@ is JSON, written as TOML writes it: a quantity is its text with its unit
 
 `{"op": "add", "table", "values", "array"}`: a table (`[[...]]` with
 `"array": true`) with its values, placed after the last table of its kind,
-or before the first of a later kind, a blank line between tables.
+or before the first of a later kind, a blank line between tables. A list of
+tables too long for one line (over 100 characters, as a reconciliation's
+readings are) is written a table to a row. A list the file has already keeps
+its layout, whichever it is, when it's set whole or one more is put into it. A unit put on the way to a product
+takes the stream, so the product's place in `[diagram]` goes, as it does by
+`connect`.
 
 #### `remove`
 
@@ -434,7 +472,8 @@ optimum put in the flowsheet is one of these for each input it varied.
 #### `rename`
 
 `{"op": "rename", "kind", "from", "to"}`: a `unit`, `stream`, `definition`,
-`reaction`, `spec`, `study` or `optimize` table renamed at every use, its
+`reaction`, `spec`, `study`, `optimize`, `reconcile`, `controller` or `dynamic`
+table renamed at every use, its
 headers, strings and expressions, quoted where it needs to be. A unit and a
 stream can't share a name. With `"kind": "output"` and `"study": "NAME"`, one
 of that study's reported outputs, in `report` and in its sensitivities.
@@ -507,7 +546,8 @@ command has no `--csv`.
 A run on a document takes `{"textDocument": {"uri"}}` and uses the model its
 text last loaded to; one that doesn't load is refused (RequestFailed, with
 its first diagnostic's line). `name` names one of the file's studies,
-optimisations or fits; a file with only one needs none.
+optimisations, reconciliations, runs through time or fits; a file with only one
+needs none.
 
 ### `reflux/solve`
 
@@ -544,6 +584,25 @@ each derivative the study asks for, `d(OUTPUT)/d(INPUT)`, in SI.
 report, and its tables: `inputs` (lower, upper, start and optimum, an input
 a column), `objective` at the optimum, `constraints` (each one's two sides)
 and `iterations`.
+
+### `reflux/reconcile`
+
+`{"textDocument", "name"}` → `reflux reconcile FILE NAME --json`'s report, and
+its tables. `readings` and `differences` have a reading a column, in its own
+unit: what was read and what the reconciled flowsheet has; and, as
+differences, its error, the change and the reconciled value's standard error.
+`checks` has a reading a row: how many standard errors off it is, and how much
+the others check it, 0 to 1. `inputs` and `input differences` have an input a
+column: the file's value, its least and most, what it comes to and its 95%
+interval; and its change and standard error. Each is null where there's none.
+
+### `reflux/dynamic`
+
+`{"textDocument", "name"}` → `reflux dynamic FILE NAME --json`'s report,
+finished, stopped part-way or failed, and its one table, `run`: a row for each
+time it kept, with the columns of the command's `--csv` in its order, each in
+the session's unit (`time` in s). A run that couldn't start has no table and no
+CSV. Cancelled, it answers with what it had done, its report `"stopped"`.
 
 ### `reflux/fit`
 
@@ -604,6 +663,7 @@ request's.
 | `pass` | `block`, `number`, `tears`, `specs` | each pass, with each tear's and spec's residual |
 | `ended` | `block` | the block is solved |
 | `point` | `index`, `status`, `done`, `total` | a study's or optimisation's point, solved, failed or not reached |
+| `time` | `at`, `lasts` | how far a run through time has got, s, at each hundredth of it at most |
 
 ### `$/cancelRequest`
 
@@ -612,7 +672,7 @@ answers RequestCancelled with its reason (`"cancelled, after 12 passes"`,
 `"cancelled, 30 of 50 points not solved"`, `"cancelled before it began"`)
 and, where it had a report, `data: {"report", "tables"}` with what it had
 done (the report's failure `"cancelled"`). A solve answers within a pass, a
-study within a point, an envelope within a step. A request that isn't a run,
+study within a point, an envelope or a run through time within a step. A request that isn't a run,
 or is already answered, is ignored.
 
 ## Every method
@@ -625,8 +685,8 @@ or is already answered, is ignored.
 | `textDocument/semanticTokens/full`, `hover`, `completion`, `definition`, `references`, `documentSymbol` | request | reads |
 | `reflux/compounds`, `reflux/model`, `reflux/reaction`, `reflux/values` | request | reads for the basis editors |
 | `reflux/flowsheet` | request | reads for the diagram |
-| `reflux/inputs`, `reflux/variables`, `reflux/expression` | request | reads for the forms; `inputs` is Python's `inputs()` |
+| `reflux/inputs`, `reflux/variables`, `reflux/flows`, `reflux/expression` | request | reads for the forms; `inputs` is Python's `inputs()` |
 | `reflux/edit` | request | the edited text |
-| `reflux/solve`, `study`, `optimize`, `fit`, `envelope`, `binary`, `water`, `kinetics`, `rates` | request, on the worker | the command line's `--json` |
+| `reflux/solve`, `study`, `optimize`, `reconcile`, `dynamic`, `fit`, `envelope`, `binary`, `water`, `kinetics`, `rates` | request, on the worker | the command line's `--json` |
 | `$/cancelRequest` | notification | stopping the command |
 | `textDocument/publishDiagnostics`, `window/logMessage`, `reflux/progress` | sent by reflux | |

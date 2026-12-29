@@ -1,0 +1,389 @@
+module columns
+
+import flash
+import flowsheet
+import math
+import thermo
+
+// A column's derivatives (M13 step 3), from the Jacobian it's solved with.
+// At its answer every row of the bordered system is 0, and stays 0 as
+// anything the column was given moves, so
+//
+//     J·(∂x, ∂u) = −∂(F, G)
+//
+// with the right side the rows' own derivative in what moved: a feed's flows
+// and enthalpy, a pressure, a draw, a heater, a subcooling, a spec's number.
+// One factorisation serves every column of it.
+//
+// A component in no feed has no variables here (D5 of M7), but a recycle may
+// ask what it does as it begins to flow. The Jacobian has a limit there: the
+// component's own flows only enter its own rows, by v/l = K·V/L. So the
+// column is laid out with a trace of it, small enough that every other entry
+// keeps its bits, and the linear system is solved as it stands.
+
+// trace_of is such a trace, over a stage's flow: its square is still a
+// double, and nothing added to it notices.
+const trace_of = 1e-60
+
+// exact_inputs are all the numbers a column reads. An estimate only starts
+// the solver, so its derivative is 0, not a difference of rounding.
+pub fn (u ColumnUnit) exact_inputs() []string {
+	return ['pressure', 'pressure_drop', 'bottom_pressure', 'condenser_pressure', 'reflux_T',
+		'subcooling', 'draws', 'heaters', 'specs', 'estimates']
+}
+
+// tangents is the column's, at the answer it has.
+pub fn (u ColumnUnit) tangents(at flowsheet.Moving) !flowsheet.UnitTangents {
+	answer := at.outcome.column or { return u.no_derivative('it was calculated with no answer') }
+	posed := u.column(at.fl, at.inlets)!
+	col, x := u.with_traces(posed, answer.x, at) or { return u.no_derivative(err.msg()) }
+	m := at.m
+	mv := col.moves(u.config, at)
+	mut w := col.work()
+	col.jacobian(x, answer.u, mut w.jac) or { return u.no_derivative(err.msg()) }
+	rf, rg := col.rows_moved(x, answer.u, mv) or { return u.no_derivative(err.msg()) }
+	col.factor(x, answer.u, true, mut w) or { return u.no_derivative(err.msg()) }
+
+	defs := col.product_defs()
+	mut outlets := []flowsheet.Tangent{len: defs.len, init: flowsheet.still(col.nc, m)}
+	mut energy := [][]f64{len: at.outcome.energy.len, init: []f64{len: m}}
+	mut d_t := [][]f64{len: defs.len, init: []f64{len: m}}
+	mut deps := [][][]Dep{len: defs.len, init: [][]Dep{len: col.c}}
+	mut flows := [][]f64{len: defs.len, init: []f64{len: col.c}}
+	for q, d in defs {
+		for k in 0 .. col.c {
+			flows[q][k], deps[q][k] = col.product_flow(x, answer.u, d, k)
+		}
+	}
+	for j in 0 .. m {
+		dx, du := col.solve_step(rf[j], rg[j], mut w) or { return u.no_derivative(err.msg()) }
+		for q, d in defs {
+			for k, i in col.active {
+				mut dn := mv.drawn(col, q, j) * flows[q][k]
+				for e in deps[q][k] {
+					dn += e.d * if e.i < col.nvar { dx[e.i] } else { du[e.i - col.nvar] }
+				}
+				outlets[q].n[i * m + j] = dn
+			}
+			outlets[q].p[j] = mv.p[d.stage][j]
+			d_t[q][j] = dx[col.t_at(d.stage)]
+			if col.config.condenser == .total && d.kind == .liquid_distillate {
+				d_t[q][j] = mv.t_out[j] + if col.config.subcool_t != 0.0 { 0.0 } else { d_t[q][j] }
+			}
+		}
+		mut e := 0
+		for border in [col.qc, col.qr] {
+			if border >= 0 {
+				energy[e][j] = du[border]
+				e++
+			}
+		}
+		for h in mv.heaters {
+			energy[e][j] = h[j]
+			e++
+		}
+	}
+	// Each product's enthalpy, by its phase's T, P and flows.
+	for q, s in at.outcome.outlets {
+		ph := s.result.phases[0]
+		g := flash.phase_derivs(at.fl, ph.state, s.total(), ph.label) or {
+			return u.no_derivative(err.msg())
+		}
+		for j in 0 .. m {
+			mut dh := g.h_t * d_t[q][j] + g.h_p * outlets[q].p[j]
+			for i in 0 .. col.nc {
+				dh += g.h_n[i] * outlets[q].n[i * m + j]
+			}
+			outlets[q].h[j] = dh
+		}
+	}
+	return flowsheet.UnitTangents{
+		outlets: outlets
+		energy:  energy
+	}
+}
+
+fn (u ColumnUnit) no_derivative(reason string) IError {
+	return flowsheet.FlowsheetError{
+		kind:   .column_failed
+		unit:   u.name
+		reason: 'its derivatives: ${reason}'
+	}
+}
+
+// with_traces is the column and its answer with a trace of each component
+// that isn't in its feeds and begins to be: v/l = K·V/L at every stage, K by
+// that stage's phases, where the component is infinitely dilute.
+fn (u ColumnUnit) with_traces(col Column, x []f64, at flowsheet.Moving) !(Column, []f64) {
+	mut grows := []int{}
+	for i in 0 .. col.nc {
+		if i !in col.active && at.tangents.any(moves_row(it.n, i, at.m)) {
+			grows << i
+		}
+	}
+	if grows.len == 0 {
+		return col, x
+	}
+	mut feeds := col.config.feeds.clone()
+	mut flows := feeds[0].flows.clone()
+	for i in grows {
+		flows[i] = trace_of * col.fref
+	}
+	feeds[0] = Feed{
+		...feeds[0]
+		flows: flows
+	}
+	wide := new_column(col.fluid, Config{
+		...col.config
+		feeds: feeds
+	})!
+	mut y := []f64{len: wide.nvar}
+	for j in 0 .. col.n {
+		t := x[col.t_at(j)]
+		l := x[col.l_at(j, 0)..col.l_at(j, 0) + col.c]
+		v := x[col.v_at(j, 0)..col.v_at(j, 0) + col.c]
+		liq := col.fluid.model.phase(t, col.p[j], col.full(l), .liquid)!
+		vap := col.fluid.model.phase(t, col.p[j], col.full(v), .vapor)!
+		y[wide.t_at(j)] = t
+		for k, i in wide.active {
+			old := col.active.index(i)
+			y[wide.l_at(j, k)] = if old >= 0 { l[old] } else { trace_of * sum(l) }
+			y[wide.v_at(j, k)] = if old >= 0 {
+				v[old]
+			} else {
+				trace_of * sum(v) * math.exp(liq.ln_phi[i] - vap.ln_phi[i])
+			}
+		}
+	}
+	return wide, y
+}
+
+fn moves_row(n []f64, i int, m int) bool {
+	return n[i * m..(i + 1) * m].any(it != 0.0)
+}
+
+// ColumnMoves is how what the column was given moves, a row of m for each.
+struct ColumnMoves {
+	m      int
+	feed   [][]f64 // each stage's feeds' flows, of the active components: c rows of m
+	feed_h [][]f64 // each stage's feeds' enthalpy
+	p      [][]f64 // each stage's pressure
+	// The liquid and the vapour drawn from each stage over what flows on, where
+	// the file gives them: by a rate, U/L's own part, and by a fraction, U/L.
+	liq     [][]f64
+	vap     [][]f64
+	heaters [][]f64 // each heater's duty
+	t_out   []f64   // a total condenser's liquid's T, its own part
+	specs   [][]f64 // each spec's number
+}
+
+// moves reads a column's moves from the unit's.
+fn (col &Column) moves(config Config, at flowsheet.Moving) ColumnMoves {
+	m, n := at.m, col.n
+	mut feed := [][]f64{len: n, init: []f64{len: col.c * m}}
+	mut feed_h := [][]f64{len: n, init: []f64{len: m}}
+	for f, d in config.feeds {
+		g := at.tangents[f]
+		for j in 0 .. m {
+			for k, i in col.active {
+				feed[d.stage - 1][k * m + j] += g.n[i * m + j]
+			}
+			feed_h[d.stage - 1][j] += g.h[j]
+		}
+	}
+	// The pressures, as layout gives them to the stages.
+	pr := config.pressure
+	first := if config.condenser != .none { 1 } else { 0 }
+	mut p := [][]f64{len: n, init: []f64{len: m}}
+	for s in 0 .. n {
+		if s < first && pr.condenser > 0.0 {
+			p[s] = at.input('condenser_pressure').clone()
+			continue
+		}
+		top := at.input('pressure')
+		if s < first {
+			p[s] = top.clone()
+		} else if pr.bottom > 0.0 && n - 1 > first {
+			way := f64(s - first) / f64(n - 1 - first)
+			bottom := at.input('bottom_pressure')
+			p[s] = []f64{len: m, init: top[index] + (bottom[index] - top[index]) * way}
+		} else {
+			drop := at.input('pressure_drop')
+			p[s] = []f64{len: m, init: top[index] + drop[index] * f64(s - first)}
+		}
+	}
+	mut liq := [][]f64{len: n, init: []f64{len: m}}
+	mut vap := [][]f64{len: n, init: []f64{len: m}}
+	for q, d in config.draws {
+		rate := at.input('draws[${q}].rate')
+		// A fraction φ of a phase is φ/(1 − φ) of what flows on.
+		by := if d.rate > 0.0 { 1.0 } else { 1.0 / ((1.0 - d.fraction) * (1.0 - d.fraction)) }
+		if d.phase == .liquid {
+			liq[d.stage - 1] = rate.map(it * by)
+		} else {
+			vap[d.stage - 1] = rate.map(it * by)
+		}
+	}
+	t_out := if config.subcool_t != 0.0 {
+		at.input('reflux_T').clone()
+	} else {
+		at.input('subcooling').map(-it)
+	}
+	return ColumnMoves{
+		m:       m
+		feed:    feed
+		feed_h:  feed_h
+		p:       p
+		liq:     liq
+		vap:     vap
+		heaters: [][]f64{len: config.heaters.len, init: at.input('heaters[${index}].duty').clone()}
+		t_out:   t_out
+		specs:   [][]f64{len: config.specs.len, init: at.input('specs[${index}]').clone()}
+	}
+}
+
+// drawn is what a draw's own rate or fraction adds to product q's flows,
+// over those flows.
+fn (mv ColumnMoves) drawn(col &Column, q int, j int) f64 {
+	d := col.product_defs()[q]
+	s := d.stage
+	if d.kind == .liquid_draw {
+		by := if col.liq_rate[s] > 0.0 { col.liq_rate[s] } else { col.liq_s[s] }
+		return if col.liq_free[s] >= 0 { 0.0 } else { mv.liq[s][j] / by }
+	}
+	if d.kind == .vapour_draw {
+		by := if col.vap_rate[s] > 0.0 { col.vap_rate[s] } else { col.vap_s[s] }
+		return if col.vap_free[s] >= 0 { 0.0 } else { mv.vap[s][j] / by }
+	}
+	return 0.0
+}
+
+// pressed is ∂H/∂P of a phase at its T and flows: V − T·∂V/∂T, and 0 where the
+// model's ln φ doesn't feel the pressure through its volume.
+fn (col &Column) pressed(st thermo.State) f64 {
+	m := col.fluid.model
+	if m is thermo.OwnVolumes {
+		if _ := m.own_volumes(st) {
+			return 0.0
+		}
+	}
+	return st.v - st.t * m.phase_residual(st).dv_dt
+}
+
+// rows_moved is how each row of F and of G moves with what the column was
+// given, its own variables held still: a vector of each for each column of m.
+fn (col &Column) rows_moved(x []f64, u []f64, mv ColumnMoves) !([][]f64, [][]f64) {
+	m, c, n := mv.m, col.c, col.n
+	sd := col.sides(x, u)!
+	mut f := [][]f64{len: m, init: []f64{len: col.nvar}}
+	mut g := [][]f64{len: m, init: []f64{len: col.nb}}
+	leaves := []Leaving{len: n, init: col.leaving(x, u, index)}
+	// Each stage's liquid and vapour drawn, over what flows on.
+	mut da := [][]f64{len: n}
+	mut db := [][]f64{len: n}
+	mut out_p := []f64{len: n}
+	mut vap_p := []f64{len: n}
+	for s in 0 .. n {
+		by_l := if col.liq_rate[s] > 0.0 { 1.0 / leaves[s].l } else { 1.0 }
+		by_v := if col.vap_rate[s] > 0.0 { 1.0 / leaves[s].v } else { 1.0 }
+		da[s] = mv.liq[s].map(it * by_l)
+		db[s] = mv.vap[s].map(it * by_v)
+		out_p[s], vap_p[s] = col.pressed(sd[s].out.st), col.pressed(sd[s].vap.st)
+	}
+	total := col.config.condenser == .total
+	for j in 0 .. m {
+		for s in 0 .. n {
+			o := col.offsets[s]
+			lv := leaves[s]
+			for k in 0 .. c {
+				i := col.active[k]
+				f[j][o + k] = (da[s][j] * x[col.l_at(s, k)] + db[s][j] * x[col.v_at(s, k)] - mv.feed[s][k * m + j]) / col.fref
+				f[j][o + c + k] = (sd[s].vap.d.dp[i] - sd[s].liq.d.dp[i]) * mv.p[s][j]
+			}
+			// The liquid leaving moves with P, and a total condenser's with the
+			// T it's subcooled to.
+			mut h := da[s][j] * sd[s].out.h + lv.a * out_p[s] * mv.p[s][j] - mv.feed_h[s][j]
+			if s == 0 && total {
+				h += lv.a * sd[0].out.cp * mv.t_out[j]
+			}
+			if lv.vout {
+				h += db[s][j] * sd[s].vap.h + lv.b * vap_p[s] * mv.p[s][j]
+			}
+			if s > 0 {
+				h -= out_p[s - 1] * mv.p[s - 1][j]
+			}
+			if s == 1 && total {
+				h -= sd[0].out.cp * mv.t_out[j]
+			}
+			if s < n - 1 {
+				h -= vap_p[s + 1] * mv.p[s + 1][j]
+			}
+			for q, d in col.config.heaters {
+				if d.stage - 1 == s {
+					h -= mv.heaters[q][j]
+				}
+			}
+			if s == 0 && total {
+				g[j][0] = h / col.href
+			} else {
+				f[j][o + 2 * c] = h / col.href
+			}
+		}
+	}
+	col.specs_moved(x, u, mv, mut g)
+	return f, g
+}
+
+// specs_moved is the same of the specs' rows: each spec's number, and the
+// names in it that aren't the column's variables alone.
+fn (col &Column) specs_moved(x []f64, u []f64, mv ColumnMoves, mut g [][]f64) {
+	sp, m := col.specs, mv.m
+	defs := col.product_defs()
+	values, _ := col.name_values(x, u, sp.slots)
+	inputs := values.len
+	mut buf := sp.tape.buffer()
+	sp.tape.eval(values, mut buf)
+	mut grad := []f64{len: 2 * sp.specs.len * inputs}
+	sp.tape.gradient(mut buf, mut grad)
+	first := if col.config.condenser == .total { 1 } else { 0 }
+	for k, spec in sp.specs {
+		for j in 0 .. m {
+			g[j][first + k] -= mv.specs[k][j] / spec.scale
+		}
+	}
+	for s, sl in sp.slots {
+		for j in 0 .. m {
+			mut moved := 0.0
+			match sl.kind {
+				.feeds_f, .feeds_n {
+					k := if sl.kind == .feeds_n { col.active.index(sl.comp) } else { -1 }
+					if k < 0 && sl.kind == .feeds_n {
+						continue
+					}
+					for stage in mv.feed {
+						for q in 0 .. col.c {
+							if k < 0 || q == k {
+								moved += stage[q * m + j]
+							}
+						}
+					}
+				}
+				.product_f, .product_n {
+					moved = mv.drawn(col, sl.product, j) * values[s]
+				}
+				.product_t {
+					if defs[sl.product].kind == .liquid_distillate && col.config.condenser == .total {
+						moved = mv.t_out[j]
+					}
+				}
+				else {}
+			}
+			if moved == 0.0 {
+				continue
+			}
+			for k, spec in sp.specs {
+				g[j][first + k] += (grad[2 * k * inputs + s] - grad[(2 * k + 1) * inputs + s]) / spec.scale * moved
+			}
+		}
+	}
+}

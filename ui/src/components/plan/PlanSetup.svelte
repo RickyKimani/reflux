@@ -1,5 +1,6 @@
 <script lang="ts">
-  // A study's or an optimisation's setup, at the top of its own document
+  // The setup of a study, an optimisation, a reconciliation or a run through
+  // time, at the top of its own document
   // (M15's D7): its name, then its own rows, folded away to a line where the
   // results want the room. Each change is one edit of the file once the
   // whole can be one (D10); a ring marks what's still needed till then.
@@ -7,19 +8,30 @@
   import type { App } from '../../app.svelte';
   import { goToField } from '../../lib/goto';
   import { isFieldsKey } from '../../lib/keys';
-  import { inputName, summary, type StudyDraft, type BestDraft } from '../../lib/planform';
+  import { inputName, summary, type DraftOf, type RunPlan } from '../../lib/planform';
   import { Typing } from '../../lib/typing';
   import type { PlanEdit } from '../../plans.svelte';
   import BestSetup from './BestSetup.svelte';
+  import DynamicSetup from './DynamicSetup.svelte';
   import Fold from './Fold.svelte';
+  import ReconcileSetup from './ReconcileSetup.svelte';
   import StudySetup from './StudySetup.svelte';
-  let { app, edit: e }: { app: App; edit: PlanEdit<'study' | 'optimize'> } = $props();
+  let {
+    app,
+    edit: e,
+    folded = false,
+  }: {
+    app: App;
+    edit: PlanEdit<RunPlan>;
+    /** Closed till it's opened by hand: what it found wants the room. */
+    folded?: boolean;
+  } = $props();
   const uid = $props.id();
   const plans = $derived(e.plans);
-  const d = $derived(e.shown as StudyDraft | BestDraft | null);
+  const d = $derived(e.shown as DraftOf<RunPlan> | null);
   /** The parts opened or closed by hand. */
   let open = $state.raw<Record<string, boolean>>({});
-  const whole = $derived(open.setup ?? true);
+  const whole = $derived(open.setup ?? !folded);
 
   $effect(() => {
     void plans.state;
@@ -37,7 +49,12 @@
     open = {
       ...open,
       setup: true,
-      ...(at === 'of' || at.startsWith('by') ? { sens: true } : at === 'chunk' ? { solving: true } : {}),
+      ...(at === 'of' || at.startsWith('by')
+        ? { sens: true }
+        : at === 'chunk' || at === 'tol'
+          ? { solving: true }
+          : {}),
+      ...(at.startsWith('record') ? { record: true } : {}),
     };
     void tick().then(() => el && goToField(el, at));
   });
@@ -102,8 +119,12 @@
     {#if whole}
       {#if d.kind === 'study'}
         <StudySetup edit={e as unknown as PlanEdit<'study'>} {d} bind:open />
-      {:else}
+      {:else if d.kind === 'optimize'}
         <BestSetup edit={e as unknown as PlanEdit<'optimize'>} {d} />
+      {:else if d.kind === 'reconcile'}
+        <ReconcileSetup edit={e as unknown as PlanEdit<'reconcile'>} {d} />
+      {:else}
+        <DynamicSetup edit={e as unknown as PlanEdit<'dynamic'>} {d} bind:open />
       {/if}
     {/if}
   </div>

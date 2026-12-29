@@ -1,6 +1,7 @@
 module service
 
 import components
+import dynamics
 import envelope
 import fit
 import flowsheet
@@ -10,8 +11,9 @@ import quantity
 import study
 import sync
 
-// Runs (M14 step 5, D14): solves, studies, optimisations, fits, envelopes,
-// binary diagrams, steam tables and kinetics checks, each on the service's
+// Runs (M14 step 5, D14): solves, studies, optimisations, reconciliations,
+// runs through time, fits, envelopes, binary diagrams, steam tables and
+// kinetics checks, each on the service's
 // worker thread so the reader keeps reading. A run's answer comes when it's
 // done, as the command line's own JSON report and its tables in the
 // session's unit set (D12). Its progress comes as reflux/progress
@@ -82,8 +84,9 @@ pub fn (mut f Flag) cancel() {
 }
 
 // The methods that run on the worker.
-const run_methods = ['reflux/solve', 'reflux/study', 'reflux/optimize', 'reflux/fit', 'reflux/envelope',
-	'reflux/binary', 'reflux/water', 'reflux/kinetics', 'reflux/rates']
+const run_methods = ['reflux/solve', 'reflux/study', 'reflux/optimize', 'reflux/reconcile',
+	'reflux/dynamic', 'reflux/fit', 'reflux/envelope', 'reflux/binary', 'reflux/water',
+	'reflux/kinetics', 'reflux/rates']
 
 // Job is a run as the reader prepared it: everything it needs, taken from
 // the session while the reader held it, so the worker touches nothing the
@@ -99,7 +102,7 @@ struct Job {
 	text    string
 	loaded  ?flowsheet.Loaded
 	db      ?components.Database
-	name    string // the study's, optimisation's or fit's
+	name    string // the study's, or whatever else the file names
 	workers int = 1 // a study's or optimisation's
 	args    []string // the envelope's stream; the binary's two and at; water's two and IF97; a kinetics state
 	// the document's, for keeping what its solve gave (M15 step 4)
@@ -264,6 +267,12 @@ fn (mut s Server) job(m Message) !&Job {
 		'reflux/optimize' {
 			name = pick_run('optimisation', l.optimizations.map(it.name), p)!
 		}
+		'reflux/reconcile' {
+			name = pick_run('reconciliation', l.reconciliations.map(it.name), p)!
+		}
+		'reflux/dynamic' {
+			name = pick_run('run through time', l.dynamics.map(it.name), p)!
+		}
 		'reflux/envelope' {
 			args = [if v := field(p, 'stream') { v.str() } else { '' }]
 		}
@@ -281,7 +290,7 @@ fn (mut s Server) job(m Message) !&Job {
 	}
 }
 
-// pick_run is the study or optimisation named, or the file's only one.
+// pick_run is the study named, or whatever else it is, or the file's only one.
 fn pick_run(what string, names []string, p json2.Any) !string {
 	if v := field(p, 'name') {
 		n := v.str()
@@ -312,9 +321,10 @@ fn strings_of(v json2.Any) []string {
 
 // Progress tells the client a run's progress, as reflux/progress
 // notifications, and stops it when its flag is set. It's every watcher a
-// run takes: a solve's (flowsheet.Watcher), a study's and an
-// optimisation's (study.Watcher), a trace's (envelope.Stops). A study's
-// workers share it, so what it counts is behind a lock.
+// run takes: a solve's (flowsheet.Watcher), a study's, an optimisation's and
+// a reconciliation's (study.Watcher), a run through time's
+// (dynamics.Watcher), a trace's (envelope.Stops). A study's workers share
+// it, so what it counts is behind a lock.
 @[heap]
 struct Progress {
 mut:
@@ -324,6 +334,8 @@ mut:
 	mu    &sync.Mutex = sync.new_mutex()
 	done  int
 	total int
+	lasts f64 // s, a run through time's
+	said  f64 = -1 // how far it had got when last told
 }
 
 fn (mut p Progress) say(fields string) {
@@ -348,6 +360,15 @@ fn (mut p Progress) point(q study.Point) {
 	done := p.done
 	p.mu.unlock()
 	p.say('"kind":"point","index":${q.index},"status":"${q.status}","done":${done},"total":${p.total}')
+}
+
+// at is how far a run through time has got, told at each hundredth of it.
+fn (mut p Progress) at(t f64) {
+	if t - p.said < 0.01 * p.lasts && t < p.lasts {
+		return
+	}
+	p.said = t
+	p.say('"kind":"time","at":${json_number(t)},"lasts":${json_number(p.lasts)}')
 }
 
 fn (mut p Progress) stop() bool {
@@ -420,6 +441,8 @@ fn run_job(j &Job, mut out Sink, tools Tools) string {
 		'reflux/solve' { run_solve(j, mut prog) }
 		'reflux/study' { run_study(j, mut prog) }
 		'reflux/optimize' { run_optimize(j, mut prog) }
+		'reflux/reconcile' { run_reconcile(j, mut prog) }
+		'reflux/dynamic' { run_dynamic(j, mut prog) }
 		'reflux/fit' { run_fit(j, mut prog) }
 		'reflux/envelope' { run_envelope(j, tools, mut prog) }
 		'reflux/binary' { run_binary(j, tools, mut prog) }
@@ -498,6 +521,41 @@ fn run_optimize(j &Job, mut prog Progress) string {
 	r := o.report(j.file, l.specs.map(it.name))
 	tables := optimize_tables(r, plan, j.units)
 	if o.cancelled {
+		return cancelled_answer(j.id, 'cancelled', r.json(), tables, r.csv())
+	}
+	return answered(j.id, r.json(), tables, r.csv())
+}
+
+fn run_reconcile(j &Job, mut prog Progress) string {
+	l := j.loaded or { return error_response(j.id, internal_error, 'no flowsheet') }
+	k := l.reconciliations.map(it.name).index(j.name)
+	plan := l.reconciliations[k] or {
+		return error_response(j.id, internal_error, 'no reconciliation ${j.name}')
+	}
+	done := study.reconcile(l, plan, watch: prog)
+	r := done.report(j.file, l.specs.map(it.name))
+	if done.cancelled {
+		return cancelled_answer(j.id, 'cancelled', r.json(), [], none)
+	}
+	return answered(j.id, r.json(), reconcile_tables(r, plan, j.units), r.csv())
+}
+
+fn run_dynamic(j &Job, mut prog Progress) string {
+	l := j.loaded or { return error_response(j.id, internal_error, 'no flowsheet') }
+	k := l.dynamics.map(it.name).index(j.name)
+	plan := l.dynamics[k] or {
+		return error_response(j.id, internal_error, 'no run through time ${j.name}')
+	}
+	prog.lasts = plan.lasts
+	done := dynamics.run_watched(l, plan, mut prog) or {
+		if prog.stop() {
+			return cancelled_answer(j.id, 'cancelled before it moved', '', [], none)
+		}
+		return answered(j.id, dynamics.failure(plan, j.file, err).json(), [], none)
+	}
+	r := done.report(l, j.file)
+	tables := [run_table(r, l, plan, j.units)]
+	if done.cancelled {
 		return cancelled_answer(j.id, 'cancelled', r.json(), tables, r.csv())
 	}
 	return answered(j.id, r.json(), tables, r.csv())

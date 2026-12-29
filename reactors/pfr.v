@@ -340,11 +340,9 @@ pub fn (r Pfr) calculate_from(fl thermo.Fluid, inlets []flowsheet.Stream, last f
 	return r.integrate(fl, inlets, h0)
 }
 
-// integrate solves the PFR, from a first step of h0 m³, or one the
-// integrator chooses where h0 is 0.
-fn (r Pfr) integrate(fl thermo.Fluid, inlets []flowsheet.Stream, h0 f64) !flowsheet.Outcome {
+// ode is the PFR's equations from an inlet, with the workspace they need.
+fn (r Pfr) ode(fl thermo.Fluid, inlet flowsheet.Stream) !PfrOde {
 	n := r.k.species.len
-	inlet := one_inlet(r.name, fl, inlets, n)!
 	src := new_source(r.name, r.k, r.reactions, r.catalyst.loading, fl.helmholtz()!)!
 	has_t := r.thermal != .isothermal
 	has_p := r.drop == .ergun
@@ -375,6 +373,16 @@ fn (r Pfr) integrate(fl thermo.Fluid, inlets []flowsheet.Stream, h0 f64) !flowsh
 			o.wilke = visc.room()
 		}
 	}
+	return o
+}
+
+// integrate solves the PFR, from a first step of h0 m³, or one the
+// integrator chooses where h0 is 0.
+fn (r Pfr) integrate(fl thermo.Fluid, inlets []flowsheet.Stream, h0 f64) !flowsheet.Outcome {
+	n := r.k.species.len
+	inlet := one_inlet(r.name, fl, inlets, n)!
+	mut o := r.ode(fl, inlet)!
+	has_t, has_p := o.has_t, o.has_p
 	if r.drop == .given && !(inlet.p - r.pressure_drop > 0) {
 		return spec_error(r.name, 'a drop of ${r.pressure_drop} Pa from ${inlet.p} Pa leaves no pressure')
 	}

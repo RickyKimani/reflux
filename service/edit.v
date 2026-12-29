@@ -49,7 +49,7 @@ pub fn undo_edits(text string, edits []TextEdit) []TextEdit {
 
 // Edited is a request's answer: the edits on the text as it was, sorted
 // and apart, and notes on what they did beyond what was asked (a format
-// moved to 9, fractions scaled to sum to 1).
+// moved to a newer one, fractions scaled to sum to 1).
 pub struct Edited {
 pub:
 	edits []TextEdit
@@ -70,7 +70,8 @@ mut:
 	prune []string
 	// set is every key this request set: prune never takes one out.
 	set []string
-	// joined are the streams this request's connects gave a port.
+	// joined are the streams this request gave a port: its connects', and what a
+	// unit it added takes.
 	joined []string
 	// state is a check of text, once it's no longer the original.
 	state ?&State
@@ -221,23 +222,27 @@ pub fn (mut s Server) edit(uri string, ops []json2.Any) !Edited {
 	if before.checked.clean && !after.checked.clean {
 		// An older file's unit with a setting or a port still to be given
 		// loads in format 9 alone, and its first spec, study or optimisation
-		// in 3 or later: the file moves to 9, as it does for a layout, if
-		// that's all that stops it.
+		// in 3 or later, and what a run through time needs in 10: the file
+		// moves to the first that reads it, if that's all that stops it.
 		d := after.checked.diagnostics[0] or { Diagnostic{} }
-		what := if d.message.contains('need format') {
-			'since ${d.message.all_after_last(': ')}'
-		} else {
-			'for what is still to do'
-		}
-		mut newer := Editing{
-			...e
-			done:  e.done.clone()
-			notes: e.notes.clone()
-			state: none
-		}
-		newer.to_format_9(what) or {}
-		if newer.text != e.text && s.state_of(mut newer).checked.clean {
-			return Edited{newer.done, newer.notes}
+		for format in [9, 10] {
+			what := if d.message.contains('need format') || d.message.contains('needs format') {
+				'since ${d.message.all_after_last(': ').all_before(', and this file is').replace(' (M13)', '')}'
+			} else if format == 9 {
+				'for what is still to do'
+			} else {
+				'for what a run through time needs'
+			}
+			mut newer := Editing{
+				...e
+				done:  e.done.clone()
+				notes: e.notes.clone()
+				state: none
+			}
+			newer.to_format(format, what) or {}
+			if newer.text != e.text && s.state_of(mut newer).checked.clean {
+				return Edited{newer.done, newer.notes}
+			}
 		}
 		line := e.text[..d.start].count('\n') + 1
 		return EditError{

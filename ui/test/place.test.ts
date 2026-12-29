@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { atPointer, beside, broughtIn, dropped, type Rect } from '../src/lib/place';
+import { atPointer, beside, broughtIn, dropped, sideOf, type Rect, type Side } from '../src/lib/place';
 
 // Where a unit's form and a menu open (the owner's review of 2026-12-23):
 // beside the block and whole in view, hiding as little as they can.
@@ -61,6 +61,29 @@ describe('a form beside its block', () => {
     // Below to the foot, exactly.
     expect(beside(wide(20), box, { w: 400, h: 276 })).toEqual({ x: 20, y: 68 });
     expect(beside(wide(20), box, { w: 400, h: 275 })).toEqual({ x: 92, y: 67 });
+  });
+
+  it('keeps the side it is on while there is room there, whatever it hides', () => {
+    const of = at(400, 300);
+    const order: Side[] = ['right', 'left', 'below', 'above'];
+    const spots = { right: { x: 448, y: 300 }, left: { x: 92, y: 300 }, below: { x: 400, y: 348 }, above: { x: 400, y: 92 } }; // prettier-ignore
+    for (const side of order) {
+      // Over a block there, and with every other side free.
+      const p = spots[side];
+      const on = at(p.x + 100, p.y + 60);
+      expect(beside(of, box, view, [on], order), side).not.toEqual(p);
+      expect(beside(of, box, view, [on], order, side), side).toEqual(p);
+      expect(sideOf(p, box, of)).toBe(side);
+    }
+    // Grown too tall for above, it goes where there's room.
+    expect(beside(of, { w: 300, h: 284 }, view, [], order, 'above')).toEqual({ x: 400, y: 8 });
+    expect(beside(of, { w: 300, h: 285 }, view, [], order, 'above')).toEqual({ x: 448, y: 300 });
+    // Touching the block, it's still beside it; over it, it's on no side.
+    expect(sideOf({ x: 440, y: 300 }, box, of)).toBe('right');
+    expect(sideOf({ x: 100, y: 300 }, box, of)).toBe('left');
+    expect(sideOf({ x: 400, y: 340 }, box, of)).toBe('below');
+    expect(sideOf({ x: 400, y: 100 }, box, of)).toBe('above');
+    expect(sideOf({ x: 400, y: 101 }, box, of)).toBe(null);
   });
 
   it('takes the side where it hides the fewest others, the first where they are even', () => {

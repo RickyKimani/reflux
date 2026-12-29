@@ -52,6 +52,25 @@ class Unit:
     from several threads (one at a time, as Python runs), so calculate
     should give the same outlets for the same inlets and keep nothing from
     one call to the next: what it needs is in its inlets and parameters.
+
+    Newton's method, a study's derivatives, an optimisation and a
+    reconciliation ask how a unit's outlets move with its inlets. reflux finds
+    that by calling calculate at steps either side, unless the class says it
+    itself, exactly, in a second method, jacobian (M13's D15):
+
+        def jacobian(self, inlets, **parameters):
+
+    It's given what calculate is, and returns a 2-D array, the derivatives of
+    everything calculate gives, a row each, by everything it's given, a column
+    each. The rows are each outlet's molar flows then its state's two values,
+    T and P or P and H, as calculate gave them, outlet after outlet; and last
+    the duty, where calculate gives one. The columns are each inlet's vector
+    (its molar flows, T, P and H, as if each could move alone), inlet after
+    inlet, then each parameter in the file's order, which may be left out, or
+    one of them left NaN, for reflux to difference. With JAX, it's jax.jacobian
+    of calculate's own arithmetic. The first time each unit's is used it's
+    checked against differences of calculate, and one that isn't its derivative
+    fails the unit, saying where.
     """
 
     def __init__(self, name):
@@ -100,6 +119,12 @@ class Inlet:
             at += 4 + nc
             if not math.isnan(values[0]):
                 self.phases[label] = InletPhase(label, values, x)
+
+    @property
+    def vector(self):
+        """What a jacobian's columns are by, for this inlet: its molar flows,
+        then T, P and H, one array."""
+        return np.concatenate([self.molar_flows, [self.T, self.P, self.H]])
 
     @property
     def F(self):
@@ -257,6 +282,24 @@ def _outcome(result, n_out, nc):
     return outlets, duty, warnings
 
 
+def _jacobian(j, height, width, n_params, duty):
+    """jacobian's answer as the whole matrix, height rows with the duty's by
+    width columns with the parameters', checked: what it may leave out, the
+    duty's row where calculate gave no duty and the parameters' columns, NaN."""
+    a = np.array(j, dtype=np.float64)
+    rows = {height} if duty else {height - 1, height}
+    columns = {width - n_params, width}
+    if a.ndim != 2 or a.shape[0] not in rows or a.shape[1] not in columns:
+        want = (f"{height} rows, the last the duty's" if duty else f"{height - 1} rows",
+                f"{width - n_params} columns" + (f", or {width} with the parameters'"
+                                                 if n_params else ""))
+        raise ValueError(f"jacobian gave an array of shape {a.shape}: it should have "
+                         f"{want[0]}, and {want[1]}")
+    out = np.full((height, width), math.nan)
+    out[:a.shape[0], :a.shape[1]] = a
+    return out
+
+
 class _Raised(Exception):
     """calculate's own exception, as its traceback from calculate down."""
 
@@ -265,15 +308,38 @@ class _Raised(Exception):
         self.message = message
 
 
-def _call(obj, given, kw):
-    """obj.calculate(given, **kw), an exception it raises (a KeyboardInterrupt
-    too) as its traceback from calculate's frame: the user's code, not this
-    package's."""
+def _call(method, given, kw):
+    """method(given, **kw), a unit's calculate or jacobian, an exception it
+    raises (a KeyboardInterrupt too) as its traceback from its own frame: the
+    user's code, not this package's."""
     try:
-        return obj.calculate(given, **kw)
+        return method(given, **kw)
     except BaseException as e:  # noqa: BLE001
         tb = e.__traceback__.tb_next if e.__traceback__ is not None else None
         raise _Raised("".join(traceback.format_exception(type(e), e, tb)).rstrip()) from None
+
+
+def _given(context, unit, nc, n_in, inlets, n_params, names, params):
+    """A call's unit, its inlets and its parameters."""
+    obj = _contexts[context].instance(unit.decode("utf-8"))
+    row = nc + len(_native.FLASH_VALUES) + _native.PHASES * (len(_native.PHASE_VALUES) + nc)
+    a = np.ctypeslib.as_array(inlets, shape=(n_in * row,)).copy() if n_in > 0 else np.zeros(0)
+    given = [Inlet(a[k * row:(k + 1) * row], nc) for k in range(n_in)]
+    return obj, given, {names[k].decode("utf-8"): params[k] for k in range(n_params)}
+
+
+def _refuse(e, text, text_len):
+    """Write why a call failed: the user's traceback, or what's wrong with what
+    it returned, a line. It returns 1, the call's own answer."""
+    try:
+        if isinstance(e, _Raised):
+            message = e.message
+        else:
+            message = "".join(traceback.format_exception_only(type(e), e)).rstrip()
+        _write(text, text_len, message)
+    except BaseException:  # noqa: BLE001
+        pass
+    return 1
 
 
 def _dispatch(context, unit, nc, n_in, inlets, n_params, names, params, n_out, outlets, specs,
@@ -282,14 +348,8 @@ def _dispatch(context, unit, nc, n_in, inlets, n_params, names, params, n_out, o
     It returns 0, or 1 with the reason in text: calculate's traceback, or
     what's wrong with what it returned, a line. Nothing escapes it."""
     try:
-        binding = _contexts[context]
-        obj = binding.instance(unit.decode("utf-8"))
-        row = nc + len(_native.FLASH_VALUES) + _native.PHASES * (len(_native.PHASE_VALUES) + nc)
-        a = np.ctypeslib.as_array(inlets, shape=(n_in * row,)).copy() if n_in > 0 else \
-            np.zeros(0)
-        given = [Inlet(a[k * row:(k + 1) * row], nc) for k in range(n_in)]
-        kw = {names[k].decode("utf-8"): params[k] for k in range(n_params)}
-        result = _call(obj, given, kw)
+        obj, given, kw = _given(context, unit, nc, n_in, inlets, n_params, names, params)
+        result = _call(obj.calculate, given, kw)
         outs, q, warnings = _outcome(result, n_out, nc)
         o = np.ctypeslib.as_array(outlets, shape=(n_out * (nc + 2),))
         for j, out in enumerate(outs):
@@ -305,15 +365,28 @@ def _dispatch(context, unit, nc, n_in, inlets, n_params, names, params, n_out, o
         _write(text, text_len, "\n".join(warnings))
         return 0
     except BaseException as e:  # noqa: BLE001: nothing may cross into the library
-        try:
-            if isinstance(e, _Raised):
-                message = e.message
-            else:
-                message = "".join(traceback.format_exception_only(type(e), e)).rstrip()
-            _write(text, text_len, message)
-        except BaseException:  # noqa: BLE001
-            pass
-        return 1
+        return _refuse(e, text, text_len)
+
+
+def _dispatch_jacobian(context, unit, nc, n_in, inlets, n_params, names, params, n_out, outlets,
+                       specs, duty, jacobian, text, text_len):
+    """reflux_jacobian_fn: find the class, call its jacobian, write it whole.
+    As _dispatch, nothing escapes it."""
+    try:
+        obj, given, kw = _given(context, unit, nc, n_in, inlets, n_params, names, params)
+        height, width = n_out * (nc + 2) + 1, n_in * (nc + 3) + n_params
+        j = _jacobian(_call(obj.jacobian, given, kw), height, width, n_params,
+                      not math.isnan(duty))
+        np.ctypeslib.as_array(jacobian, shape=(height, width))[:] = j
+        return 0
+    except BaseException as e:  # noqa: BLE001
+        return _refuse(e, text, text_len)
 
 
 UNIT_FN_POINTER = _native.UNIT_FN(_dispatch)
+JACOBIAN_FN_POINTER = _native.JACOBIAN_FN(_dispatch_jacobian)
+
+
+def with_jacobian(named):
+    """Which of a load's classes have a jacobian of their own, by name."""
+    return [name for name, cls in named.items() if callable(getattr(cls, "jacobian", None))]

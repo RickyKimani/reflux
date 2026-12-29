@@ -108,14 +108,7 @@ pub fn (u ExternalUnit) energy_ports() []string {
 pub fn (u ExternalUnit) calculate(fl thermo.Fluid, inlets []Stream) !Outcome {
 	check_inlets(u.name, fl, inlets, u.n_in)!
 	ports := u.outlet_ports()
-	ans := u.classes.run(u.class, ExternalCall{
-		unit:   u.name
-		fluid:  fl
-		inlets: inlets
-		names:  u.names
-		values: u.values
-		ports:  ports
-	}) or { return unit_failed(u.name, err.msg()) }
+	ans := u.classes.run(u.class, u.call(fl, inlets)) or { return unit_failed(u.name, err.msg()) }
 	if ans.outlets.len != u.n_out {
 		return unit_failed(u.name, 'its calculate gave ${ans.outlets.len} outlets, for ${u.n_out}')
 	}

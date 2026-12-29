@@ -77,9 +77,9 @@ pub:
 // Sheet is a flowsheet as the SQP's problem (numeric.Constrained): each input
 // scaled over its bounds to [0, 1], the objective and the constraints as
 // Optimum says, the equalities first. Each evaluation is a converged solve
-// at a tolerance of 1e-12, specs and all, started from the last (D6); the
-// gradients are D10's differences, one-sided where a bound is within the
-// step.
+// at a tolerance of 1e-12, specs and all, started from the last (D6). The
+// gradients are exact, from that solve (M13's D12), or where they can't be,
+// D10's differences, one-sided where a bound is within the step.
 struct Sheet {
 	l          flowsheet.Loaded
 	plan       flowsheet.OptimizePlan
@@ -179,47 +179,35 @@ fn (mut s Sheet) values(u []f64, mut c []f64) !f64 {
 
 // raw is the gradient of the objective and of each constraint's sides, by
 // each input in turn, at the last evaluation: g[k][j] is the j-th's by
-// input k. Each input's five solves are on a worker of their own, where
-// there are workers; each starts from the point's solution, so the bits are
-// the same.
+// input k.
 fn (mut s Sheet) raw(x []f64) ![][]f64 {
 	sol := s.here or { return error('no solution to differentiate at') }
 	exprs, names := s.exprs()
-	n := x.len
-	mut out := [][]f64{len: n}
-	if s.workers > 1 && n > 1 {
-		mut threads := []thread []Derivative{}
-		for k in 0 .. n {
-			threads << spawn s.slope(sol, exprs, names, k, x[k])
-		}
-		results := threads.wait()
-		for k in 0 .. n {
-			out[k] = s.checked(results[k], k)!
-		}
-	} else {
-		for k in 0 .. n {
-			out[k] = s.checked(s.slope(sol, exprs, names, k, x[k]), k)!
-		}
+	mut steps := []Step{}
+	for k, v in s.plan.vary {
+		h, side := step_of(x[k], v.lo, v.hi)
+		steps << Step{s.at.input(v.input.key)!, h, side}
 	}
-	s.solves += 5 * n
+	found := derivatives_by(s.at, sol, exprs, names, steps, s.workers)
+	s.solves += found.solves
+	mut out := [][]f64{}
+	for k, ds in found.by {
+		out << s.checked(ds, k)!
+	}
 	return out
-}
-
-// slope is one input's derivatives: by central differences over a step of
-// 1e-4 of the largest value its bounds allow, so that one at 0 has a step,
-// or to one side where a bound is within it.
-fn (s Sheet) slope(sol flowsheet.Solution, exprs []expr.Expr, names []string, k int, x f64) []Derivative {
-	v := s.plan.vary[k]
-	input := s.at.input(v.input.key) or { return missing(exprs.len, err.msg()) }
-	h, side := step_of(x, v.lo, v.hi)
-	return differences(s.at, sol, exprs, names, input, h, side)
 }
 
 // step_of is an input's step at x within [lo, hi], and the side its
 // differences go: 1e-4 of the largest value the bounds allow, at most a
-// quarter of the range, about x unless a bound is within the step.
+// quarter of the range, about x unless a bound is within the step. A bound may
+// be infinite, and has no size then.
 fn step_of(x f64, lo f64, hi f64) (f64, Side) {
-	scale := math.max(math.abs(x), math.max(math.abs(lo), math.abs(hi)))
+	mut scale := math.abs(x)
+	for bound in [lo, hi] {
+		if math.is_finite(bound) {
+			scale = math.max(scale, math.abs(bound))
+		}
+	}
 	h := math.min(sensitivity_step * scale, 0.25 * (hi - lo))
 	side := if x - h < lo {
 		Side.above

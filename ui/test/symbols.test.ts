@@ -49,9 +49,9 @@ function faults(d: Drawn, ins: string[], outs: string[]): string[] {
 const many = (base: string, n: number) => Array.from({ length: n }, (_, i) => `${base}${i + 1}`);
 
 describe('the symbols', () => {
-  it('are the 19 unit types, each once in the palette, each named', () => {
-    expect(types.length).toBe(19);
-    expect(new Set(types).size).toBe(19);
+  it('are the unit types, each once in the palette, each named', () => {
+    expect(types.length).toBe(20);
+    expect(new Set(types).size).toBe(20);
     for (const t of types) {
       expect(typeNames[t], t).toBeTruthy();
       expect(typicalPorts[t], t).toBeTruthy();
@@ -61,7 +61,7 @@ describe('the symbols', () => {
       'Mixing and splitting',
       'Heat transfer',
       'Pressure change',
-      'Separation',
+      'Separation and storage',
       'Reactors',
       'Columns',
       'Your own',
@@ -72,7 +72,13 @@ describe('the symbols', () => {
 
   it('are found in the palette by name, by group and by what else they are called', async () => {
     const of = (q: string) => found(q).flatMap((g) => g.types);
-    expect(found('')).toEqual([{ group: 'Streams', types: ['feed'] }, ...palette]);
+    expect(found('')).toEqual([
+      { group: 'Streams', types: ['feed'] },
+      ...palette,
+      { group: 'Control', types: ['controller'] },
+    ]);
+    expect(of('pid')).toEqual(['controller']);
+    expect(paletteName('controller')).toBe('Controller');
     expect(found('  ')).toEqual(found(''));
     expect(found(' pump  liquid ')).toEqual(found('pump liquid'));
     expect(of('turbine')).toEqual(['expander']);
@@ -184,6 +190,7 @@ describe('the symbols', () => {
       }
     }
     expect(symbolOf('mixer', many('in', 7), ['out']).h).toBeGreaterThanOrEqual(8);
+    expect([1, 3, 4, 6].map((n) => symbolOf('tank', many('in', n), ['out']).h)).toEqual([6, 6, 8, 10]);
   });
 
   it('draw every unit of every testdata flowsheet with its own ports', () => {

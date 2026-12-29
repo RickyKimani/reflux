@@ -1,7 +1,7 @@
 source: feed
 inlet: feed
 stream: feed
-mix: mixer, splitter
+mix: mixer, splitter, tank
 tee: mixer, splitter
 join: mixer
 combine: mixer
@@ -22,8 +22,8 @@ throttle: valve
 letdown: valve
 let: feed, valve
 down: valve
-pressure: valve, pump, compressor, expander
-liquid: pump, flash_drum, decanter
+pressure: valve, pump, compressor, expander, controller
+liquid: pump, flash_drum, decanter, tank
 compress: compressor
 blower: compressor
 fan: compressor
@@ -33,7 +33,7 @@ turboexpander: expander
 power: expander
 turbine: expander
 separator: flash_drum, decanter, component_separator
-vessel: flash_drum
+vessel: flash_drum, tank
 knockout: flash_drum
 vapour: flash_drum
 three: decanter
@@ -41,16 +41,16 @@ phase: decanter
 settler: decanter
 splitter: splitter, component_separator
 membrane: component_separator, python
-separation: flash_drum, decanter, component_separator
+separation: flash_drum, decanter, component_separator, tank
 reaction: conversion_reactor, equilibrium_reactor, gibbs_reactor, cstr, pfr
 reformer: gibbs_reactor
 minimisation: gibbs_reactor
 stirred: cstr
-tank: cstr
+tank: tank, cstr
 reactor: conversion_reactor, equilibrium_reactor, gibbs_reactor, cstr, pfr
 kinetic: cstr, pfr
 plug: pfr
-flow: pfr
+flow: pfr, controller
 tubular: pfr
 packed: pfr
 bed: pfr

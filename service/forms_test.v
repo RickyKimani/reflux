@@ -615,7 +615,7 @@ subject_to = ["cooler.duty >= -2 MW", "gas.y[CH4] >= 0.5"]
 		'{"op":"rename","kind":"output","study":"first","from":"gas","to":"warmth"}': 'study first already reports warmth'
 		'{"op":"rename","kind":"output","study":"first","from":"nothing","to":"x"}':  'study first reports no nothing'
 		'{"op":"rename","kind":"output","from":"gas","to":"x"}':                      'study'
-		'{"op":"rename","kind":"thing","from":"gas","to":"x"}':                       'kind is unit, stream, definition, reaction, spec, study, optimize or output, not thing'
+		'{"op":"rename","kind":"thing","from":"gas","to":"x"}':                       'kind is unit, stream, definition, reaction, spec, study, optimize, reconcile, controller, dynamic or output, not thing'
 	} {
 		f.edit('[${request}]') or {
 			assert err.msg().contains(why), '${request}: ${err.msg()}'
@@ -888,9 +888,11 @@ fn unit_words(text string) string {
 	return text.all_after('=').trim_space().fields()#[1..].join(' ')
 }
 
+const plan_kinds = ['spec', 'study', 'optimize', 'reconcile', 'controller', 'dynamic']
+
 // What the forms hold is what the readers read: every key they ask for, there
 // or not, in files with a table of each kind and each way of giving an input.
-fn test_the_three_tables_keys_are_the_forms_fixture() {
+fn test_each_tables_keys_are_the_forms_fixture() {
 	mut keys := map[string][]string{}
 	for tables in [
 		'[spec.x]
@@ -912,11 +914,37 @@ vary = [{ key = "unit.cooler.outlet_T", between = ["200 K", "260 K"] }]
 maximize = "gas.F"
 subject_to = ["gas.F <= 1 mol/s"]
 ',
+		'[reconcile.x]
+readings = [{ of = "gas.F", value = "60 mol/s", error = "1 mol/s" }, { of = "gas.T", value = "230 K", error = "1 K", use = false }]
+vary = [{ key = "unit.cooler.outlet_T", least = "200 K", most = "260 K" }]
+',
+		'[controller.x]
+reads = "gas.P"
+set_point = "20 bar"
+moves = "unit.valve.outlet_P"
+action = "direct"
+between = ["1 bar", "20 bar"]
+range = ["0 bar", "50 bar"]
+gain = 2
+integral_time = "1 min"
+derivative_time = "1 s"
+lag = "5 s"
+',
+		'[dynamic.x]
+lasts = "10 min"
+every = "1 min"
+changes = [{ at = "1 min", set = "unit.cooler.outlet_T", to = "240 K", over = "1 min" }]
+record = { x = "gas.F" }
+',
+		'[dynamic.x]
+lasts = "10 min"
+from = "start"
+',
 	] {
 		mut reads := &flowsheet.Reads{
 			asking: true
 		}
-		flowsheet.load_text(reference() + '\n' + tables,
+		flowsheet.load_text(reference().replace('format = 9', 'format = 10') + '\n' + tables,
 			dir:    sheets
 			makers: all_makers()
 			db:     forms_db
@@ -925,7 +953,7 @@ subject_to = ["gas.F <= 1 mol/s"]
 		mut all := reads.list.map(it.key)
 		all << reads.asked
 		for key in all {
-			for kind in ['spec', 'study', 'optimize'] {
+			for kind in plan_kinds {
 				if key.starts_with('${kind}.x.') {
 					// Every input's and output's alike.
 					k := key.all_after('${kind}.x.').replace('[0]', '[]').replace('[1]', '[]')
@@ -937,7 +965,7 @@ subject_to = ["gas.F <= 1 mol/s"]
 		}
 	}
 	mut out := []string{}
-	for kind in ['spec', 'study', 'optimize'] {
+	for kind in plan_kinds {
 		mut own := keys[kind].clone()
 		own.sort()
 		out << '\t"${kind}": [${own.map(json2.encode(it)).join(', ')}]'
@@ -998,4 +1026,295 @@ fn test_the_equations_fixture_is_the_services() {
 		out << '\t{ "equation": ${str_json(text)}, "reads": true, "relation": "${pick(a, 'relation').str()}", ${parts} }'
 	}
 	fixture('equations.json', '[\n${out.join(',\n')}\n]\n')!
+}
+
+const held_file = os.join_path(@VMODROOT, 'testdata', 'm13_dynamic', 'separator.toml')
+
+fn held() string {
+	return os.read_file(held_file) or { panic(err) }
+}
+
+// What a run through time needs takes an older file to format 10, saying what for: a
+// table of its own, a vessel's volume, a valve's opening, a tank, and Newton's method.
+// What the file loads with as it is leaves its format, and what format 10 refuses too is
+// refused.
+fn test_what_a_run_needs_moves_the_file_to_format_10() {
+	old := sheet_text('reference.toml')
+	nine := old.replace('format = 1\n', 'format = 9\n')
+	for request, want in {
+		'[{"op":"add","table":["reconcile","x"],"values":{"readings":[{"of":"gas.F","value":"60 mol/s","error":"1 mol/s"}],"vary":[{"key":"unit.cooler.outlet_T"}]}}]': 'since reconciliations need format 10'
+		'[{"op":"add","table":["dynamic","x"],"values":{"lasts":"10 min"}}]':                                                                                           'since runs through time need format 10'
+		'[{"op":"set","key":["unit","flash","volume"],"value":"2 m3"}]':                                                                                                'for what a run through time needs'
+		'[{"op":"set","key":["unit","let down","opening"],"value":0.5}]':                                                                                               'for what a run through time needs'
+		'[{"op":"set","key":["solver","method"],"value":"newton"}]':                                                                                                    "since Newton's method needs format 10"
+		'[{"op":"add","table":["unit","tank"],"values":{"type":"tank"}}]':                                                                                              'since a tank needs format 10'
+	} {
+		for text, format in {
+			old:  1
+			nine: 9
+		} {
+			mut f := forms_of('reference.toml', text, 'SI')
+			mut asked := request
+			if request.contains('"flash"') || request.contains('"let down"') {
+				kind := if request.contains('"flash"') { 'flash_drum' } else { 'valve' }
+				l := load(text)!
+				asked = request.replace('"flash"', str_json(l.sheet.units[l.types.index(kind)].unit.name)).replace('"let down"',
+					str_json(l.sheet.units[l.types.index(kind)].unit.name))
+			}
+			got := f.edit(asked) or { panic('${asked} in ${format}: ${err.msg()}') }
+			assert got.notes == ['format ${format} moved to 10, ${want}'], '${got.notes}'
+			assert f.text.contains('format = 10\n')
+			load(f.text)!
+		}
+	}
+	mut f := forms_of('reference.toml', nine, 'SI')
+	f.edit('[{"op":"add","table":["dynamic","x"],"values":{"lasts":"10 bar"}}]') or {
+		assert err.msg().starts_with('it would leave the file not loading: line '), err.msg()
+		return
+	}
+	assert false, 'a run of ten bars'
+}
+
+// What sets each flow, asked of the document: the runs' own answer, with the controller
+// that moves what does.
+fn test_the_flows_are_the_runs() {
+	mut f := forms_of('separator.toml', held(), 'SI')
+	a := f.ask('reflux/flows', '')
+	flows := pick(a, 'flows').as_array().map(it.as_map())
+	assert pick(a, 'why').str() == '' && !pick(a, 'stale').bool()
+	assert flows.map(pick(it, 'stream').str()) == ['feed', 'gas', 'oil']
+	assert flows.map(pick(it, 'setter').str()) == ['feed', 'valve', 'valve']
+	assert flows.map(pick(it, 'controller').str()) == ['', 'pressure', 'level']
+	assert flows.map(pick(it, 'feed').bool()) == [true, false, false]
+	assert flows.map(pick(it, 'from').str()) == ['feed', 'drum', 'drum'] && flows.map(pick(it, 'into').str()) == [
+		'drum',
+		'',
+		'',
+	]
+	assert texts(pick(flows[1], 'along')) == ['gas', 'fuel']
+	assert texts(pick(flows[1], 'gives')) == ['vapour_flow', 'pressure']
+	assert flows.map(pick(it, 'key').str()) == ['feed.feed.flow', 'unit.gas_valve.opening',
+		'unit.oil_valve.opening']
+	assert pick(a, 'unit').str() == ''
+	f.change(held().all_before('[controller.pressure]').replace('opening = 0.4\n', ''))
+	open := pick(f.ask('reflux/flows', ''), 'flows').as_array()[1].as_map()
+	assert pick(open, 'setter').str() == '' && pick(open, 'why').str().contains('nothing sets the flow of gas')
+	// While the text doesn't load, they're those of the last that did.
+	f.change(held() + '[unit.')
+	old := f.ask('reflux/flows', '')
+	assert pick(old, 'stale').bool() && pick(old, 'flows').as_array().len == 3
+	// A fault that's a unit's own names it.
+	mut trays := forms_of('depropanizer.toml', sheet_text('depropanizer.toml').replace('\r\n', '\n').replace('format = 6', 'format = 10') + '
+[unit.store]
+type = "tank"
+in = "bottom"
+out = "sold"
+volume = "10 m3"
+level = 0.5
+duty = "0 W"
+outlet_flow = "60 mol/s"
+', 'SI')
+	c := trays.ask('reflux/flows', '')
+	assert pick(c, 'unit').str() == 'column' && pick(c, 'why').str().contains("a column's trays"), '${c}'
+	// A flowsheet nothing holds anything in, and a text that doesn't load.
+	mut plain := forms_of('reference.toml', reference(), 'SI')
+	none_ := plain.ask('reflux/flows', '')
+	assert pick(none_, 'flows').as_array() == [] && pick(none_, 'why').str().contains('nothing here holds anything')
+	mut bad := forms_of('bad.toml', 'format = 10\n[unit.a]\ntype = "tonk"\n', 'SI')
+	b := bad.ask('reflux/flows', '')
+	assert pick(b, 'flows') is json2.Null && pick(b, 'why').str() != '' && pick(b, 'stale').bool()
+}
+
+// The drawing's controllers: what each reads and where, and whose input it moves.
+fn test_the_drawing_has_the_controllers() {
+	mut f := forms_of('separator.toml', held().all_before('[dynamic.').replace('[controller.level]', '[controller.warm]
+reads = "gas.T - feed.T"
+set_point = "0 K"
+moves = "feed.feed.flow"
+action = "reverse"
+between = ["1 mol/s", "20 mol/s"]
+range = ["-50 K", "50 K"]
+gain = 1
+
+[controller.level]'), 'SI')
+	all := pick(f.ask('reflux/flowsheet', ''), 'controllers').as_array().map(it.as_map())
+	assert all.map(pick(it, 'name').str()) == ['pressure', 'warm', 'level']
+	assert all.map(pick(it, 'measures').str()) == ['pressure', '', 'level'], all.str()
+	assert all.map(texts(pick(it, 'units')).join(' ')) == ['drum', '', 'drum']
+	assert all.map(texts(pick(it, 'streams')).join(' ')) == ['', 'gas feed', '']
+	assert all.map(pick(it, 'moves', 'key').str()) == ['unit.gas_valve.opening', 'feed.feed.flow',
+		'unit.oil_valve.opening']
+	assert all.map(pick(it, 'moves', 'table').str()) == ['unit', 'feed', 'unit']
+	assert all.map(pick(it, 'moves', 'name').str()) == ['gas_valve', 'feed', 'oil_valve']
+	mut none_ := forms_of('reference.toml', reference(), 'SI')
+	assert pick(none_.ask('reflux/flowsheet', ''), 'controllers').as_array() == []
+}
+
+// What a run may change: every input but what a vessel is, what a spec varies and what a
+// controller moves, and each controller's set point, in the units it would be typed in.
+fn test_what_a_run_may_change() {
+	mut f := forms_of('separator.toml', held().replace('pressure.set_point", to = "12 bar"',
+		'pressure.set_point", to = "12e5 Pa"'), 'engineering')
+	a := f.ask('reflux/inputs', '')
+	all := every_input(a)
+	at := fn [all] (key string) map[string]json2.Any {
+		return all.filter(pick(it, 'key').str() == key)[0]
+	}
+	assert pick(at('unit.gas_valve.opening'), 'controller').str() == 'pressure'
+	assert pick(at('unit.gas_valve.opening'), 'still').str() == ''
+	assert pick(at('unit.drum.volume'), 'still').str().contains('what the vessel is')
+	assert pick(at('feed.feed.flow'), 'still').str() == '' && pick(at('feed.feed.flow'), 'controller').str() == ''
+	groups := pick(a, 'controllers').as_array().map(it.as_map())
+	assert groups.map(pick(it, 'name').str()) == ['pressure', 'level']
+	p := pick(groups[0], 'inputs').as_array()[0].as_map()
+	assert pick(p, 'key').str() == 'controller.pressure.set_point' && pick(p, 'path').str() == 'set_point'
+	assert pick(p, 'text').str() == '10 bar' && pick(p, 'value').f64() == 10e5
+	assert pick(p, 'quantity').str() == 'pressure' && pick(p, 'shown', 'unit').str() == 'bar'
+	assert pick(p, 'why').str() == '' && pick(p, 'still').str() == ''
+	level := pick(groups[1], 'inputs').as_array()[0].as_map()
+	assert pick(level, 'text').str() == '0.5' && pick(level, 'quantity').str() == ''
+	// One a spec varies is the spec's, in a run as in a study.
+	mut s := forms_of('separator.toml', held().replace('[dynamic.quiet]', '[spec.s]
+vary = "unit.drum.duty"
+between = ["-50 kW", "50 kW"]
+until = "gas.T = 300 K"
+
+[dynamic.quiet]'), 'SI')
+	duty := every_input(s.ask('reflux/inputs', '')).filter(pick(it, 'key').str() == 'unit.drum.duty')[0]
+	assert pick(duty, 'still').str().starts_with('spec s varies it')
+	// A unit's own are its own.
+	assert pick(s.ask('reflux/inputs', ',"of":"drum"'), 'controllers').as_array() == []
+}
+
+// A vessel's level and amount are named beside a stream's, in words, and a steady solve
+// says why they have no value.
+fn test_a_vessels_variables_in_words() {
+	mut f := forms_of('separator.toml', held(), 'SI')
+	f.ask('reflux/solve', '')
+	drum := pick(f.ask('reflux/variables', ',"of":"drum"'), 'variables').as_array().map(it.as_map())
+	names := drum.map(pick(it, 'name').str())
+	for name, words in {
+		'level':  'the level in drum'
+		'amount': 'the amount held in drum'
+		'T':      'the temperature of drum'
+		'P':      'the pressure of drum'
+	} {
+		v := drum[names.index(name)]
+		assert pick(v, 'words').str() == words
+		if name in ['level', 'amount'] {
+			assert pick(v, 'value') is json2.Null && pick(v, 'why').str() != ''
+		} else {
+			assert pick(v, 'value').f64() > 0.0
+		}
+	}
+}
+
+// A list of tables too long to read across is a row to each, by the file's own line
+// ends, and one that isn't stays on its key's line.
+fn test_a_long_list_of_tables_is_a_row_to_each() {
+	base := sheet_text('reference.toml').replace('\r\n', '\n').replace('format = 1',
+		'format = 10')
+	add := '[{"op":"add","table":["reconcile","noon"],"values":{"readings":[{"of":"gas.F","value":"60 mol/s","error":"1 mol/s"},{"of":"gas.T","value":"230 K","error":"1 K"}],"vary":[{"key":"unit.cooler.outlet_T"},{"key":"feed.feed.flow"}]}}]'
+	want := '
+[reconcile.noon]
+readings = [
+    { of = "gas.F", value = "60 mol/s", error = "1 mol/s" },
+    { of = "gas.T", value = "230 K", error = "1 K" },
+]
+vary = [{ key = "unit.cooler.outlet_T" }, { key = "feed.feed.flow" }]
+'
+	for nl in ['\n', '\r\n'] {
+		mut f := forms_of('reference.toml', base.replace('\n', nl), 'SI')
+		f.edit(add)!
+		assert f.text == (base + want).replace('\n', nl)
+		// Set again it's written so too, and one more reading is one more row.
+		f.edit('[{"op":"set","key":["reconcile","noon","readings"],"value":[{"of":"gas.F","value":"61 mol/s","error":"1 mol/s"},{"of":"gas.T","value":"230 K","error":"1 K"}]}]')!
+		f.edit('[{"op":"set","key":["reconcile","noon","readings",2],"value":{"of":"gas.P","value":"30 bar","error":"1 bar"}}]')!
+		assert f.text == (base + want.replace('"60 mol', '"61 mol').replace('error = "1 K" },\n', 'error = "1 K" },\n    { of = "gas.P", value = "30 bar", error = "1 bar" },\n')).replace('\n', nl)
+	}
+	// One alone has no rows to make, however long.
+	alone := '{ key = "unit.cooler.outlet_T", least = "200.00000000000001 K", most = "300.000000000000000006 K" }'
+	mut f := forms_of('reference.toml', base + want, 'SI')
+	f.edit('[{"op":"set","key":["reconcile","noon","vary"],"value":[{"key":"unit.cooler.outlet_T","least":"200.00000000000001 K","most":"300.000000000000000006 K"}]}]')!
+	assert alone.len + 2 > most_across
+	assert f.text.ends_with('\nvary = [${alone}]\n')
+}
+
+// A list set whole is laid out as the file had it: along one line however long, and a row
+// to each however short. One that was short enough for a line goes to rows as it outgrows it.
+fn test_a_list_keeps_the_files_layout() {
+	base := sheet_text('reference.toml').replace('\r\n', '\n').replace('format = 1', 'format = 10')
+	reading := '{ of = "gas.F", value = "60 mol/s", error = "1 mol/s" }'
+	other := '{ of = "gas.T", value = "230 K", error = "1 K" }'
+	third := '{ of = "gas.P", value = "30 bar", error = "1 bar" }'
+	both := '{"of":"gas.F","value":"60 mol/s","error":"1 mol/s"},{"of":"gas.T","value":"230 K","error":"1 K"}'
+	for was, sets in {
+		'[${third}, ${other}]':               ['[${reading}, ${other}]', '[${reading}]']
+		'[\n    ${third},\n    ${other},\n]': ['[\n    ${reading},\n    ${other},\n]',
+			'[\n    ${reading},\n]']
+		'[${third}]':                         ['[\n    ${reading},\n    ${other},\n]', '[${reading}]']
+	} {
+		table := fn [base] (readings string) string {
+			return '${base}\n[reconcile.noon]\nreadings = ${readings}\nvary = [{ key = "unit.cooler.outlet_T" }]\n'
+		}
+		for k, list in [both, both.all_before(',{')] {
+			mut f := forms_of('reference.toml', table(was), 'SI')
+			f.edit('[{"op":"set","key":["reconcile","noon","readings"],"value":[${list}]}]')!
+			assert f.text == table(sets[k])
+		}
+	}
+	// One of anything but tables goes along its line.
+	mut f := forms_of('reference.toml', base.replace('names = ["methane", ', 'names = [\n    "methane",\n    '), 'SI')
+	f.edit('[{"op":"set","key":["components","names"],"value":["methane","ethane","propane","n-butane","n-pentane"]}]')!
+	assert f.text == base
+}
+
+// Compounds a row to each stay so, wherever one is moved to or put, and so do
+// those along one line.
+fn test_compounds_stay_as_they_are_listed() {
+	base := sheet_text('reference.toml').replace('\r\n', '\n')
+	listed := base.find_between('names = [', ']').split(', ')
+	assert listed.len == 5
+	for by_row in [true, false] {
+		with := fn [base, listed, by_row] (names []string) string {
+			list := if by_row { '\n    ' + names.join(',\n    ') + ',\n' } else { names.join(', ') }
+			return base.replace('names = [' + listed.join(', ') + ']', 'names = [' + list + ']')
+		}
+		for op, want in {
+			'"move":"n-pentane","to":0': [4, 0, 1, 2, 3]
+			'"move":"methane","to":2':   [1, 2, 0, 3, 4]
+			'"move":"methane","to":4':   [1, 2, 3, 4, 0]
+		} {
+			mut f := forms_of('reference.toml', with(listed), 'SI')
+			f.edit('[{"op":"compound",${op}}]')!
+			assert f.text == with(want.map(listed[it])), op
+		}
+		mut f := forms_of('reference.toml', with(listed), 'SI')
+		f.edit('[{"op":"compound","add":"nitrogen","at":1}]')!
+		mut six := listed.clone()
+		six.insert(1, '"nitrogen"')
+		assert f.text == with(six)
+	}
+}
+
+// A row put in a list that has one to each keeps what's said beside each, with a comma
+// after the last or none, and with its bracket on a line of its own or not.
+fn test_a_row_put_among_rows() {
+	base := sheet_text('reference.toml').replace('\r\n', '\n').replace('format = 1', 'format = 10')
+	gas, more := '{ of = "gas.F", value = "60 mol/s", error = "1 mol/s" }', '{ of = "gas.T", value = "230 K", error = "1 K" }'
+	added := '{ of = "gas.P", value = "30 bar", error = "1 bar" }'
+	for was, want in {
+		'[\n\t${gas}, # the meter\n\t${more}, # the probe\n]': '[\n\t${gas}, # the meter\n\t${more}, # the probe\n\t${added},\n]'
+		'[\n  ${gas},\n  ${more} # the probe\n]':              '[\n  ${gas},\n  ${more}, # the probe\n  ${added}\n]'
+		'[\n  ${gas},\n  ${more}]':                            '[\n  ${gas},\n  ${more},\n  ${added}]'
+		'[${gas},\n  ${more}]':                                '[${gas},\n  ${more}, ${added}]'
+		'[${gas}, ${more}]':                                   '[${gas}, ${more}, ${added}]'
+	} {
+		table := fn [base] (readings string) string {
+			return '${base}\n[reconcile.noon]\nreadings = ${readings}\nvary = [{ key = "unit.cooler.outlet_T" }]\n'
+		}
+		mut f := forms_of('reference.toml', table(was), 'SI')
+		f.edit('[{"op":"set","key":["reconcile","noon","readings",2],"value":{"of":"gas.P","value":"30 bar","error":"1 bar"}}]')!
+		assert f.text == table(want)
+	}
 }

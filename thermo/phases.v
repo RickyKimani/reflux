@@ -45,6 +45,19 @@ pub interface Saturates {
 	saturated(t f64, p f64, n []f64) ![]State
 	// saturation_gap is how far apart the two phases' ln φ may be on it.
 	saturation_gap() f64
+	// saturation_slope is the line's own dP/dT at T, Pa/K, or why there's
+	// none: Clapeyron's, from the phases, is off it by that gap's slope.
+	saturation_slope(t f64) !f64
+}
+
+// OwnVolumes is a phase model whose phase may have a volume that its ln φ
+// don't know of: a γ–φ liquid without Poynting's term, whose fugacities
+// don't move with the pressure, though it takes up room. Its partial molar
+// volumes then can't be had from ∂ln φ/∂P, nor do its H and S move with P.
+pub interface OwnVolumes {
+	// own_volumes are such a phase's partial molar volumes, m³/mol, or none
+	// for a phase whose ln φ have them.
+	own_volumes(st State) ?[]f64
 }
 
 // NoState is a phase model that knows where it has no state at all, outside

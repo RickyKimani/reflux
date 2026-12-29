@@ -517,6 +517,21 @@ pub fn (g GammaPhi) ln_phi_derivs(st State) !LnPhiDerivs {
 	}
 }
 
+// own_volumes implements OwnVolumes: without Poynting's term the liquid's
+// ln φ don't feel the pressure through its volume, Σ nᵢVᵢᴸ (M13 step 1).
+pub fn (g GammaPhi) own_volumes(st State) ?[]f64 {
+	if g.poynting || !g.is_liquid(st) {
+		return none
+	}
+	mut w := g.workspace()
+	g.at_t(st.t, mut w) or { return none }
+	mut out := []f64{len: g.comps.len}
+	for i in g.solvents {
+		out[i] = w.vl[i].v
+	}
+	return out
+}
+
 // phase_label implements PhaseModel: by the model that made the phase (D9).
 pub fn (g GammaPhi) phase_label(st State) PhaseLabel {
 	return if g.is_liquid(st) { .liquid } else { .vapor }

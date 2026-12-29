@@ -6,6 +6,7 @@
   import type { UnitEdit } from '../../unitedit.svelte';
   import { tableAt } from '../../lib/basis';
   import { isLoaded, makerOf, takerOf, type SheetPort } from '../../lib/diagram';
+  import { shows } from '../../lib/shows';
   import {
     addPortOps,
     joinOps,
@@ -102,7 +103,7 @@
           class="mono"
           autocomplete="off"
           spellcheck="false"
-          value={p.stream}
+          use:shows={p.stream}
           placeholder="name its stream"
           onchange={(e) => {
             const v = e.currentTarget.value;

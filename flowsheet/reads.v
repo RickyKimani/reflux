@@ -154,6 +154,16 @@ pub fn (mut s Section) word(key string, words []string) !string {
 	return s.fail(key, 'it should be a string', [])
 }
 
+// chosen is one of words, any other refused.
+fn (mut s Section) chosen(key string, words []string) !string {
+	got := s.word(key, words)!
+	if got !in words {
+		return s.fail(key, "it's ${words[..words.len - 1].join(', ')} or ${words.last()}, not ${got}",
+			quantity.closest(got, words))
+	}
+	return got
+}
+
 fn (s Section) mark_named(key string, kind ReadAs, d quantity.Dimension) {
 	if s.reads.off {
 		return

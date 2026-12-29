@@ -1,14 +1,15 @@
 # The flowsheet file format
 
-A flowsheet is a [TOML](https://toml.io) file, format 1 to 9:
+A flowsheet is a [TOML](https://toml.io) file, format 1 to 10:
 format 2 (M9) adds reactions and reactors, format 3 (M8) adds specs,
 studies, optimisations and fits, format 4 (M6) adds γ–φ fluids, whose liquid
 is an activity model, and the decanter, and (M5a) water by IAPWS-95,
 format 5 (M5b) adds water by IF97 and `[transport]`, a liquid pair's
 viscosity parameter, and format 6 (M7) adds columns, the heat exchanger,
 models per unit and the splitter by an outlet's flow, format 7 (M10b) the
-`python` unit, format 8 (M12) the equations of state, and format 9 (M14)
-`[diagram]`, the layout, and open ports. A file of reactions alone may be format
+`python` unit, format 8 (M12) the equations of state, format 9 (M14)
+`[diagram]`, the layout, and open ports, and format 10 (M13) Newton's method
+for the recycles and reconciliations. A file of reactions alone may be format
 2 or 3. Each reads every earlier format's sections as that format does.
 [testdata/flowsheets/reference.toml](../testdata/flowsheets/reference.toml) is
 a complete example:
@@ -90,8 +91,10 @@ specs, 4 for a file with an activity model, a decanter or IAPWS-95, 5
 for a file with IF97 or `[transport]`, 6 for a file with a column, 7
 for a file with a `python` unit, a unit written in Python (M10b's D11), as
 the Python package writes every file, or 8 for a file with one of M12's
-models: LKP, CPA, PC-SAFT, PSRK, or a cubic with an EoS/Gᴱ `mixing` rule, or 9 for a
-file with a `[diagram]`. The application moves a file to 9 when the user
+models: LKP, CPA, PC-SAFT, PSRK, or a cubic with an EoS/Gᴱ `mixing` rule, 9 for a
+file with a `[diagram]`, or 10 for a file solved by Newton's method, with a
+`[reconcile]`, or with what runs through time: a tank, a vessel's volume, a valve's
+opening, a `[controller]` or a `[dynamic]`. The application moves a file to 9 when the user
 first moves something on its diagram. A later format will come with a way
 to migrate.
 
@@ -276,10 +279,16 @@ Optional, as is each key.
 
 | Key | |
 |---|---|
-| `method` | `"wegstein"` by default, `"direct"` or `"broyden"`. A loop too slow for Wegstein goes on by Broyden, halfway through its passes, if it's allowed 40 or more. |
+| `method` | `"wegstein"` by default, `"direct"`, `"broyden"`, or from format 10 `"newton"`. A loop too slow for Wegstein goes on by Newton, halfway through its passes, if it's allowed 40 or more, and by Broyden if Newton fails. |
 | `tol` | `1e-9` by default: how far a tear variable may move in a pass, as a fraction of its scale. |
 | `max_iterations` | 100 by default. |
 | `tears` | A list of streams to tear, whatever the search would choose. Others are added if the loops need them. |
+
+`"newton"` finds a block's tears and its specs' values together, from every
+unit's exact derivatives, in 1 to 6 steps where Wegstein may take dozens of
+passes. A step is halved while a unit refuses it or it leaves the tears more than
+twice as far apart. If it fails, the block is solved from the start as it is
+by default, and the report's `solved_by` says so.
 
 ## `[feed.NAME]`
 
@@ -381,7 +390,16 @@ Any number of inlets, at least 2.
 
 ### `valve`
 
-One of `outlet_P` or `delta_P`, the drop. Isenthalpic.
+One of `outlet_P` or `delta_P`, the drop. Isenthalpic. In format 10 it may also be a
+real valve, whose flow in a run is what its opening and the pressures either side let
+through ([Runs](#runs-through-time-format-10)). A steady solve reads past these keys.
+
+| Key | |
+|---|---|
+| `opening` | From 0, shut, to 1, wide open. With it, the valve sets the flow. |
+| `Kv` | Its size: the water it passes wide open at a 1 bar drop, `"12 m3/h"`. Without it, whatever passes the steady answer's flow at `opening`. |
+| `characteristic` | `"linear"` by default, or `"equal percentage"`, 50 to 1, which shuts at 0. |
+| `xT`, `FL` | Its maker's pressure drop ratio for choked gas, 0.7 by default, and its liquid pressure recovery, 0.9. |
 
 ### `heater`
 
@@ -411,6 +429,32 @@ expander finds its isentropic outlet, then applies the efficiency.
 | `vapour`, `liquid` | The two outlets. With one phase, the other is empty. Two liquids both leave by `liquid`, as from a vessel without a boot, and the unit's report warns of it. |
 | `T` or `duty` | One of these. A duty of `"0 W"` is adiabatic. |
 | `P` | The drum's pressure, at most the lowest inlet's. By default, the lowest inlet's. |
+
+In format 10 a drum may have a vessel, which a run needs to know how much it holds. A
+steady solve reads past it.
+
+| Key | |
+|---|---|
+| `volume` | The vessel's. With it, the drum holds what's in it. |
+| `level` | Its liquid's height, over the vessel's, in the steady answer: 0.5 by default, or 0 where that has no liquid. |
+| `shape`, `height_to_diameter` | A cylinder, `"upright"` by default or `"lying"`, three times as tall (or long) as it's wide unless this says. |
+| `pressure` | `"free"` by default: it moves with what the vessel holds. `"held"`: whatever vapour that takes leaves, so nothing else may set the vapour's flow. |
+| `vapour_flow`, `liquid_flow` | An outlet's flow in a run, given outright rather than by a valve. |
+| `start` | What it holds when a run starts from each vessel's own start: `{ T, mole_fractions, amount }`, or `P` in place of `amount`, with the vessel filled at that pressure. |
+
+### `tank` (format 10)
+
+A vessel open above its liquid, at its own pressure whatever its level. Steady, it
+mixes its inlets, as a drum that keeps its phases together. In a run its level moves,
+and it stops if it overflows or its liquid boils.
+
+| Key | |
+|---|---|
+| `in`, `out` | One inlet, a list, or none, `[]`, and one outlet. |
+| `T` or `duty`, `P` | As a flash drum's. |
+| `volume` | Required. |
+| `level`, `shape`, `height_to_diameter`, `start` | As a flash drum's. |
+| `outlet_flow` | Its outlet's flow in a run. |
 
 ### `decanter`
 
@@ -535,6 +579,7 @@ plus V times what its reactions make, is zero, solved by Newton.
 |---|---|
 | `volume` | The reactor's volume, `"0.2 m^3"`. |
 | `catalyst_loading` | kg of catalyst per m³ of reactor, for rates per mass of catalyst. |
+| `pressure`, `outlet_flow`, `start` | Format 10, for a run, in which what's in it changes with time. `pressure` is `"held"` by default, whatever that takes leaving by its outlet; `"free"` where a valve or `outlet_flow` sets that. `start` is a flash drum's, with its `P`. |
 
 #### `pfr`
 
@@ -851,7 +896,7 @@ report = { CO_conversion = "(syngas.n[CO] - product.n[CO]) / syngas.n[CO]", T_ou
 | `vary` | Required. A list of one input or two, each `{ key, from, to, points }`, evenly spaced from `from` to `to`, or `{ key, values }`, a list. A key is as a spec's (above), and a key a spec varies can't be. Each value is read as the key's maker reads it, in a unit of its own. |
 | `report` | Required. Named expressions over the flowsheet's variables, as a spec's `until`'s sides. |
 | `chunk` | How many points run from one cold start, 8 by default: each chunk's first point is solved cold, and the rest from their neighbours. |
-| `sensitivities` | `{ outputs = [...], inputs = [...] }`: at each point, the derivative of each of these outputs, by name, with respect to each of these keys, by central differences of solves at 1e-12, with its error's estimate ([design.md](design.md#sensitivities)). Each input costs five more solves a point. A key a spec varies can't be one. |
+| `sensitivities` | `{ outputs = [...], inputs = [...] }`: at each point, the derivative of each of these outputs, by name, with respect to each of these keys. It's exact, with nothing solved again, wherever every unit it passes has exact derivatives; a unit that hasn't, one written in Python say, is differenced alone, and the report says so with an error's estimate ([design.md](design.md#sensitivities)). A key a spec varies can't be one. |
 
 Two inputs make a grid: the first's values outer, the second's inner. An
 expression that has no value at a point, such as a product's conversion
@@ -890,6 +935,121 @@ constraints or its iterations run out, says why, and its report gives each
 iterate. [testdata/flowsheets/series.toml](../testdata/flowsheets/series.toml)
 has series reactions in a PFR, whose optimum sits on a bound and a
 constraint at once.
+
+## Reconciliations (format 10)
+
+A plant's instruments never agree exactly with each other or with a flowsheet's
+balances. A reconciliation (M13's D13) moves chosen inputs so that the flowsheet
+comes nearest what they read, each weighed by its own error, and then says what
+each should have read, how well the inputs are known, and whether any instrument
+is further out than chance explains
+([design.md](design.md#reconciling-a-flowsheet)). `reflux reconcile plant.toml
+[NAME]` runs it ([report-format.md](report-format.md#the-reconciliation-report)).
+
+```toml
+[reconcile.monday]
+readings = [
+    { of = "feed.F", value = "102 mol/s", error = "1.5 mol/s" },
+    { of = "gas.F", value = "67.7 mol/s", error = "2 %" },
+    { of = "cold.T", value = "-41.6 degC", error = "0.5 degC" },
+    { of = "recycle.F", value = "40.1 mol/s", error = "0.6 mol/s", use = false },
+]
+vary = [
+    { key = "feed.feed.flow" },
+    { key = "unit.cooler.outlet_T", least = "200 K", most = "260 K" },
+]
+```
+
+| Key | |
+|---|---|
+| `readings` | Required. A list, one for each instrument, as below. There must be at least as many in use as inputs that vary, and more for anything to check them. |
+| `vary` | Required. The inputs that may move, each `{ key }` as a spec's (above), and optionally `least` and `most`, limits it stays within. Each starts from the file's value, which must be within them. A key a spec varies can't be here: the spec is met at every point. |
+
+| A reading's key | |
+|---|---|
+| `of` | What the instrument measures: an expression over the flowsheet's variables, `"gas.F"` or `"product.y[CH4]"`. Two instruments may read the same thing. |
+| `value` | What it read, with its unit; a plain number for a pure number, such as a mole fraction. |
+| `error` | How far off the instrument usually is, one standard deviation: with a unit, as a difference (`"0.5 degC"` is half a kelvin), or as a percentage of the reading, `"2 %"`. A pure number's error is a plain number, since 2 % of a fraction could be of it or of the whole. |
+| `use` | `false` leaves the reading out: it has no say in the answer, and the report still says what it should have read. `true` by default. |
+
+An input that no reading depends on, or two that the readings can't tell apart,
+is refused when it runs, by name, with what to do about it.
+
+## Runs through time (format 10)
+
+A run takes the flowsheet through time: what its vessels hold changes, its controllers
+move what they may, and what the run changes, changes when it says (M13's D17 to D22,
+[design.md](design.md#runs-through-time)). `reflux dynamic plant.toml [NAME]` runs it
+([report-format.md](report-format.md#the-dynamic-report)).
+
+What holds something is a flash drum with a `volume`, a tank, and a `cstr` from format
+10, whose contents fill its volume. Every other unit is settled at each moment, as in a
+steady solve. A column can't be in a run: its trays hold minutes of liquid.
+
+**What sets each flow.** A steady solve finds the flows out of a vessel from its
+balance. In a run something has to set each one, once: a feed's own flow, a valve with an
+`opening`, a flow the vessel is given (`vapour_flow`, `liquid_flow`, `outlet_flow`), or
+the vessel itself, where it's held at its pressure. A run refuses a flow that nothing
+sets, or that two things would, and says which. A flow never reverses.
+
+```toml
+[controller.pressure]
+reads = "drum.P"
+set_point = "10 bar"
+moves = "unit.gas_valve.opening"
+action = "direct"
+range = ["0 bar", "20 bar"]
+gain = 4
+integral_time = "60 s"
+
+[dynamic.step]
+lasts = "30 min"
+every = "1 min"
+changes = [
+    { at = "5 min", set = "controller.pressure.set_point", to = "12 bar" },
+    { at = "15 min", set = "feed.feed.flow", to = "12 mol/s", over = "2 min" },
+]
+record = { gas = "gas.F" }
+```
+
+### `[controller.NAME]`
+
+A PID controller in the ISA standard's form. It starts from the file's value of what it
+moves, whatever the error is then, so a run that begins steady begins without a jump.
+
+| Key | |
+|---|---|
+| `reads` | Required. What it measures: an expression, `"drum.P"`, `"drum.level"`, `"product.y[CH4]"`. |
+| `set_point` | Required. Where it should be, with its unit. |
+| `moves` | Required. The input it moves, a key as a spec's `vary`. |
+| `action` | Required. `"direct"`: what it moves rises as the reading does. `"reverse"`: it falls. |
+| `between` | The least and the most of what it moves, `["0 kW", "50 kW"]`. 0 to 1 by default for a pure number, and required for anything else. |
+| `range` | The least and the most its instrument reads, in the same way. A gain is of the reading over its range. |
+| `gain` | Required, above 0: how far what it moves goes, over `between`, for an error, over `range`. |
+| `integral_time`, `derivative_time` | None by default. The integral stops at an end of `between` rather than winding up, and the derivative is the reading's, not the set point's. |
+| `lag` | How slowly it hears a reading that isn't of what a vessel holds: 1 s by default. |
+
+### `[dynamic.NAME]`
+
+| Key | |
+|---|---|
+| `lasts` | Required. How long, `"30 min"`. |
+| `every` | How often it keeps its answer: a hundredth of `lasts` by default. It has no say in the steps the integrator takes. |
+| `from` | `"steady"` by default, the flowsheet's own answer, its specs met. Or `"start"`, each vessel's own `start`. |
+| `changes` | What changes when, as below. |
+| `record` | Expressions to keep, by name, as a study's `report`. |
+| `tol` | The error each step may make, relative: 1e-6 by default, from 1e-10 to 1e-2. |
+
+| A change's key | |
+|---|---|
+| `at` | When it starts, from the run's start. |
+| `set` | An input, `"feed.feed.flow"`, or a controller's set point, `"controller.pressure.set_point"`. Not what a controller or a spec moves, nor what a vessel is: its volume, its shape or its start. A feed's composition is changed by its `molar_flows`, since fractions that change one at a time don't sum to 1. |
+| `to` | Its new value. |
+| `over` | How long it takes, in a straight line. At once by default, which a T or P a vessel is held at can't do. |
+
+An expression in a controller or a record may name what a vessel is, `drum.T`,
+`drum.P`, `drum.level` and `drum.amount` (mol), beside the variables a spec's may
+([Specs](#specs-format-3)).
 
 ## Fits (format 3)
 

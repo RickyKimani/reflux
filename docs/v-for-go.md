@@ -696,6 +696,14 @@ needs (`fn [srk, nrtl] () !GeCubic { return ge_cubic(srk, nrtl, .hv) }`),
 and the loop runs `if m := tr.make() { … } else { … }`. Closures are fine
 in a test; it's per-flash code that mustn't make them (§3).
 
+**A `match` as one of several returned values** type-checks and then doesn't
+build: `return match m { .t { a } else { b } }, ''` gives C that gcc and tcc
+both refuse, "incompatible types when returning type 'double' but
+'multi_return_double_string' was expected". `v -check` says nothing, so only a
+build finds it. An `if` in the same place is fine. Put the match in a local
+first (a probe, V 0.5.3; `held_value` in
+[flowsheet/variables.v](../flowsheet/variables.v), M13 step 13).
+
 ## 5. Interfaces vs sum types
 
 V has both, and reflux uses each where it fits.
@@ -867,6 +875,12 @@ pub fn (a Alpha) eval(tr f64) (f64, f64) {
   like a Go `case A, B:`. There's no smart cast in such a branch, since `a`
   could be any of them, so it stays an `Alpha`. That's enough for `eval`,
   which only calls `a.root(tr)` there.
+- **Don't test further inside a shared branch of an interface.** With
+  `match u { Mixer, Drum { if u is Drum { u.label } } }`, `u` an interface, V
+  0.5.3 checks it and then writes C that casts `u` to a `Mixer` first and to a
+  `Drum` from there: tcc and gcc both refuse it ("`main__Mixer` has no member
+  named `_object`"). One branch for each type builds and runs (probed in M13's
+  step 0, `spike/m13/chain`). A report to make upstream.
 
 Rule of thumb: interface when others will add implementations, sum type
 when you own the list and want the compiler to check you've handled every
@@ -921,6 +935,10 @@ A `match` on an enum is exhaustive too. See `CubicKind.consts()` in
 Forget to name the type in an array literal, as in `for kind in [.pr, .srk]`,
 and the error is misleading: `cannot use int as thermo.CubicKind`. Nothing
 tells V which enum `.pr` belongs to, so the elements fall back to ints.
+
+**An enum's name can't be one capital letter:** `enum K { a b }` is refused,
+since a single capital is a generic's type parameter. Go has no such rule (a
+probe, V 0.5.3; M13 step 16).
 
 **A flag enum** is a set of bits, as Go's `const ( T Want = 1 << iota; N )`:
 
@@ -1027,7 +1045,11 @@ thermo.new_cubic(.pr, [hexane], alphas: [thermo.prsv(0.2975, 0.05104)])!
 | `fmt.Sprintf("%-20s", s)`         | `'${s:-20}'`                        |
 | `strconv.ParseFloat(s, 64)`       | `strconv.atof64(s)!`                |
 
-`it` is the implicit element name inside `filter`, `map`, `any` and `all`.
+`it` is the implicit element name inside `filter`, `map`, `any` and `all`, but not in an
+array's `init:`, where it's an old name for `index`, the `any`'s own `it` too:
+`[]bool{len: 2, init: rows.any(it[index] != 0.0)}` warns, then writes C that no compiler
+takes, and `v fmt -w` turns that `it` into `index`. Name the element there,
+`rows.any(|r| r[index] != 0.0)`, or fill the array in a loop.
 
 **An index can say what to do when there's nothing there.** In Go, `s[i]`
 past the end panics, and a map gives the zero value for a missing key, so you
@@ -1786,6 +1808,8 @@ json2.encode(r, prettify: true, indent_string: '  ')
 ```
 
 Where it differs from Go's `encoding/json`:
+- In a list, `[]?f64`, a `none` is written `null`, and needs no attribute (probed in V
+  0.5.3; `RecordReport` in [dynamics/report.v](../dynamics/report.v)).
 - `@[json: 'T']` renames a key, as a Go tag does. An Option that's `none` is
   left out unless the field has `@[json_null]`, which writes `null`. Go writes
   a nil pointer as `null` unless the tag says `omitempty`: the defaults are the

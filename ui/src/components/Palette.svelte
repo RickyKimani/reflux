@@ -8,6 +8,7 @@
   import { tick } from 'svelte';
   import type { App } from '../app.svelte';
   import { cell, found, paletteName, symbolOf, tagOf, typicalPorts, type Drawn } from '../lib/symbols';
+  import { loopSymbol } from '../lib/loops';
   import Icon from './Icon.svelte';
   import Symbol from './Symbol.svelte';
 
@@ -42,13 +43,16 @@
 
   const symbol = (type: string): Drawn => {
     if (type === 'feed') return tagOf('', 'feed');
+    if (type === 'controller') return loopSymbol();
     const [ins, outs] = typicalPorts[type] ?? [['in'], ['out']];
     return symbolOf(type, ins, outs);
   };
   const says = (type: string): string =>
     type === 'feed'
       ? "Feed: drag it onto the drawing, or onto a unit's open inlet to join them"
-      : `${paletteName(type)}: drag it onto the drawing, or onto a stream to put it in that stream`;
+      : type === 'controller'
+        ? 'Controller: drag it onto the valve it moves, or anywhere to choose what it moves'
+        : `${paletteName(type)}: drag it onto the drawing, or onto a stream to put it in that stream`;
 
   /** The search taken up, the names shown for it (Add a unit…, Insert a unit…). */
   export async function find(): Promise<void> {

@@ -11,7 +11,16 @@
   import { isFieldsKey } from '../lib/keys';
   import { typeNames } from '../lib/symbols';
   import { Typing } from '../lib/typing';
-  import { forms, holds, modelNames, needed, setOps, type FormSection } from '../lib/unitform';
+  import {
+    forms,
+    holds,
+    modelNames,
+    needed,
+    sectionKeys,
+    setOps,
+    shownFields,
+    type FormSection,
+  } from '../lib/unitform';
   import { freedoms, specsOf } from '../lib/columnform';
   import { text } from '../lib/basis';
   import { UnitEdit } from '../unitedit.svelte';
@@ -92,6 +101,9 @@
     // Once its fields are there, and the service has said what it lacks.
     if (went || !form || !edit.table || !edit.unit || doc.checked !== doc.version) return;
     went = true;
+    // The setting asked for may be in a section that's folded: that opens for it.
+    const its = key ? sections.find((s) => s.folded && sectionKeys(s).includes(key)) : undefined;
+    if (its) turned[its.label] = true;
     if (focus || key) void tick().then(toField);
   });
   function toField() {
@@ -187,22 +199,29 @@
         <ConnectionsPart {edit} {onfeed} />
       </section>
       {#each sections as s (s.label)}
-        <section>
-          {#if s.folded}
-            <button type="button" class="fold" aria-expanded={isOpen(s)} onclick={() => (turned[s.label] = !isOpen(s))}>
-              <span class="turn" class:open={isOpen(s)}><Icon name="right" /></span>{s.label}
-            </button>
-          {:else}
-            <h3 class="label">
-              {s.label}{#if type === 'column' && s.label === 'Specifications'}<span class="count">
-                  {freedoms(edit.table) ? `${specsOf(edit.table).length} of ${freedoms(edit.table)}` : ''}
-                </span>{/if}
-            </h3>
-          {/if}
-          {#if isOpen(s)}
-            {#each s.fields as f, i (i)}<FormField {edit} field={f} />{/each}
-          {/if}
-        </section>
+        {@const fields = shownFields(s, edit.table)}
+        {#if fields.length}<section>
+            {#if s.folded}
+              <button
+                type="button"
+                class="fold"
+                aria-expanded={isOpen(s)}
+                onclick={() => (turned[s.label] = !isOpen(s))}
+              >
+                <span class="turn" class:open={isOpen(s)}><Icon name="right" /></span>{s.label}
+              </button>
+            {:else}
+              <h3 class="label">
+                {s.label}{#if type === 'column' && s.label === 'Specifications'}<span class="count">
+                    {freedoms(edit.table) ? `${specsOf(edit.table).length} of ${freedoms(edit.table)}` : ''}
+                  </span>{/if}
+              </h3>
+            {/if}
+            {#if isOpen(s)}
+              {#each fields as f, i (i)}<FormField {edit} field={f} />{/each}
+              {#if s.note}<p class="secondary note">{s.note}</p>{/if}
+            {/if}
+          </section>{/if}
       {/each}
       {#if models.length}
         <section>
@@ -289,6 +308,9 @@
     gap: var(--s1);
   }
   h3 {
+    margin: 0;
+  }
+  .note {
     margin: 0;
   }
   .count {

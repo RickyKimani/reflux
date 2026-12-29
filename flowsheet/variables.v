@@ -23,6 +23,12 @@ enum Measure {
 	n      // a component's molar flow, mol/s
 	y      // a component's mole fraction, of the whole stream
 	energy // a unit's energy stream, W
+	// What a vessel holds (M13's D18): its T and P, which a steady solve has too,
+	// and its level and amount, which only a run through time does.
+	held_t
+	held_p
+	level
+	amount
 }
 
 // Slot is where one of an expression's inputs comes from.
@@ -39,7 +45,8 @@ struct Slot {
 // - each stream's T, P, F (its molar flow), h (its molar enthalpy) and vf
 //   (its vapour fraction), and each component's flow n[…] and mole
 //   fraction y[…], product.n[CH4];
-// - each unit's energy streams by their names, reactor.duty, pump.work.
+// - each unit's energy streams by their names, reactor.duty, pump.work;
+// - each vessel's T, P, level and amount, drum.level.
 pub struct Variables {
 pub:
 	context expr.Context
@@ -64,7 +71,8 @@ pub fn (f Flowsheet) variables(members []string, keys map[string]int) Variables 
 	// unit, it was O(units × streams), most of a 1,050-unit file's load
 	// (M14 step 2).
 	mut scope_of := map[string]int{}
-	for name in f.stream_names() {
+	streams := f.stream_names()
+	for name in streams {
 		scope_of[name] = scopes.len
 		scopes << expr.Scope{name, 'stream'}
 		for v in [
@@ -105,6 +113,27 @@ pub fn (f Flowsheet) variables(members []string, keys map[string]int) Variables 
 			}
 		}
 	}
+	for i, p in f.units {
+		u, name := p.unit, p.unit.name
+		if u is Holds {
+			vessel := u.holdup() or { continue }
+			mut own := [amount_measure]
+			if !vessel.full {
+				own << level_measure
+			}
+			if name !in streams {
+				own << held_t_measure
+				own << held_p_measure
+			}
+			for x in own {
+				variables << expr.Variable{'${name}.${x.name}', x.dim}
+				scalar << Slot{
+					unit:    i
+					measure: x.measure
+				}
+			}
+		}
+	}
 	mut slots := scalar.clone()
 	for fam in families {
 		measure := if fam.name.ends_with('.n') { Measure.n } else { Measure.y }
@@ -125,6 +154,19 @@ pub fn (f Flowsheet) variables(members []string, keys map[string]int) Variables 
 		slots:   slots
 	}
 }
+
+// HeldMeasure is one of a vessel's own variables.
+struct HeldMeasure {
+	name    string
+	dim     quantity.Dim
+	measure Measure
+}
+
+const held_measures = [Measure.held_t, .held_p, .level, .amount]
+const held_t_measure = HeldMeasure{'T', quantity.Dimension.temperature.dim(), .held_t}
+const held_p_measure = HeldMeasure{'P', quantity.Dimension.pressure.dim(), .held_p}
+const level_measure = HeldMeasure{'level', quantity.Dim{}, .level}
+const amount_measure = HeldMeasure{'amount', amount_dim, .amount}
 
 // stream_names is every stream once: the feeds, then each unit's outlets,
 // unit by unit, as a report lists them.
@@ -210,6 +252,10 @@ fn slot_value(s Slot, streams map[string]Stream, runs []UnitResult) (f64, string
 		}
 		return math.nan(), "it wasn't calculated, or reported no ${s.energy}"
 	}
+	if s.measure in held_measures {
+		r := runs[s.unit] or { return math.nan(), 'it was not calculated' }
+		return held_value(s.measure, r)
+	}
 	st := streams[s.stream] or { return math.nan(), '${s.stream} was not calculated' }
 	return match s.measure {
 		.t {
@@ -238,10 +284,29 @@ fn slot_value(s Slot, streams map[string]Stream, runs []UnitResult) (f64, string
 				math.nan(), '${s.stream} has no flow'
 			}
 		}
-		.energy {
+		else {
 			math.nan(), ''
 		}
 	}
+}
+
+// held_value is one of a vessel's own variables: in a run what it holds, and in a
+// steady solution its outlets' T and P, which are its own.
+fn held_value(measure Measure, r UnitResult) (f64, string) {
+	if v := r.vessel {
+		x := match measure {
+			.held_t { v.t }
+			.held_p { v.p }
+			.level { v.level }
+			else { v.amount }
+		}
+		return x, ''
+	}
+	if measure in [.level, .amount] {
+		return math.nan(), 'only a run through time has it'
+	}
+	out := r.outlets[0] or { return math.nan(), 'it was not calculated' }
+	return if measure == .held_t { out.t } else { out.p }, ''
 }
 
 // expression reads an expression over the file's flowsheet (M8's D3): a

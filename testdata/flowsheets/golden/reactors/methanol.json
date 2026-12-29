@@ -1,6 +1,6 @@
 {
-  "format": 8,
-  "reflux": "0.12.0",
+  "format": 9,
+  "reflux": "0.13.0",
   "file": "testdata/flowsheets/methanol.toml",
   "status": "solved",
   "error": null,
@@ -276,6 +276,8 @@
       ],
       "tears": [],
       "cycles": 0,
+      "solved_by": "",
+      "iterations": 0,
       "residuals": [],
       "specs": [],
       "spec_residuals": []

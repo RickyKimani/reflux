@@ -72,6 +72,20 @@ def test_an_optimisation_is_the_command_lines(tmp_path):
         assert fs.run_optimize("best", workers=3).json == want
 
 
+def test_a_reconciliation_is_the_command_lines(tmp_path):
+    file = "testdata/m13_reconcile/bypass.toml"
+    want = command(tmp_path / "out.json", "reconcile", file, "wrong")
+    with read(file) as fs:
+        assert fs.run_reconcile("wrong").json == want
+
+
+def test_a_run_through_time_is_the_command_lines(tmp_path):
+    file = "testdata/m13_dynamic/separator.toml"
+    want = command(tmp_path / "out.json", "dynamic", file, "step")
+    with read(file) as fs:
+        assert fs.run_dynamic("step").json == want
+
+
 def test_a_fit_is_the_command_lines(tmp_path):
     file = "testdata/m8_fit/ethylene.toml"
     want = command(tmp_path / "out.json", "fit", file)

@@ -128,13 +128,13 @@ fn plan_of(l flowsheet.Loaded, name string) flowsheet.OptimizePlan {
 }
 
 // The solves each optimisation took, measured, which can't grow: one an
-// evaluation, five an input for each gradient, the start's gradient taken
-// once for the scales and the SQP's first both.
+// evaluation, and none for its exact gradients (M13 step 8). M8's differences
+// took five an input for each gradient: 45, 112, 52 and 37 solves for these.
 const optimize_solves = {
-	'interior':   45
-	'bound':      112
-	'constraint': 52
-	'equality':   37
+	'interior':   10
+	'bound':      12
+	'constraint': 12
+	'equality':   7
 }
 
 // The iterations each optimisation took, measured, which can't grow.
@@ -268,6 +268,13 @@ fn test_the_step_and_its_side() {
 	assert narrow == 0.25 * (1000.0001 - 1000.0)
 	zero, _ := step_of(0.0, 0.0, 2.0)
 	assert zero == 2e-4
+	// A limit that isn't there (a reconciliation's) has no size and is never near.
+	free, both := step_of(-2.0, math.inf(-1), math.inf(1))
+	assert free == 2e-4 && both == .both
+	one, up := step_of(2.0, 2.0, math.inf(1))
+	assert one == 2e-4 && up == .above
+	far, down := step_of(2.0, math.inf(-1), 3.0)
+	assert far == 1e-4 * 3.0 && down == .both
 }
 
 // No point has more neopentane than the feed has of anything.
@@ -435,8 +442,55 @@ minimize = "pump.work"
 	assert math.abs(o.upper[0] - w) <= 1e-6 * w, '${o.upper[0]} against ${w}'
 	assert o.lower == [0.0]
 	println('the pump: ${o.iterations.len} iterations, ${o.solves} solves')
-	// Measured: 2 iterations and 13 solves, which can't grow.
-	assert o.iterations.len <= 2 && o.solves <= 13
+	// Measured: 2 iterations and 3 solves, which can't grow. M8's took 13.
+	assert o.iterations.len <= 2 && o.solves <= 3
+}
+
+// Three inputs of the reference flowsheet, its recycle solved at every point.
+// M8's differences reached this optimum, to the digits here, in 194 solves,
+// and by either method the exact gradients take 14, none of them for a
+// gradient. The optimum is a stationary point by the objective itself: up and
+// down each input that's free, it falls, and up the third, held at its bound,
+// by the bound's multiplier.
+fn test_an_optimum_with_a_recycle() {
+	text := os.read_file(os.join_path(@VMODROOT, 'testdata', 'flowsheets', 'reference.toml'))!
+	f := "gas.n[methane] - 3*gas.n['n-butane'] - 2*gas.n[propane] + 1e-5 [mol/J]*cooler.duty + 0.5*'flash gas'.n[methane] - 'flash gas'.n[propane]"
+	for method in ['wegstein', 'newton'] {
+		l := flowsheet.load_text(
+			text.replace('format = 1\n', 'format = 10\n').replace('method = "wegstein"', 'method = "${method}"') + '
+[optimize.o]
+vary = [{ key = "unit.cooler.outlet_T", between = ["200 K", "280 K"] }, { key = "unit.valve.outlet_P", between = ["2 bar", "25 bar"] }, { key = "unit.pump.outlet_P", between = ["30.5 bar", "60 bar"] }]
+maximize = "${f}"
+',
+			makers: reactors.makers()
+		)!
+		plan := l.optimizations[0]
+		o := optimize(l, plan)
+		assert o.ok, o.error
+		println('three inputs and a recycle, by ${method}: ${o.iterations.len} iterations, ${o.evaluations} evaluations, ${o.solves} solves')
+		assert o.solves == o.evaluations && o.solves <= 14 && o.iterations.len <= 12
+		m8 := [240.83607993983057, 303779.0909872353, 3.05e6]
+		for j, x in o.inputs {
+			assert math.abs(x - m8[j]) <= 1e-9 * m8[j], '${method}: ${x} against ${m8[j]}'
+		}
+		assert math.abs(o.objective - 55.23916177950468) <= 1e-10
+		assert o.inputs[2] == 3.05e6 && o.lower[0] == 0.0 && o.lower[1] == 0.0 && o.upper == [
+			0.0,
+			0.0,
+			0.0,
+		]
+		at := fn [l, plan, o] (j int, by f64) !f64 {
+			mut x := o.inputs.clone()
+			x[j] += by * x[j]
+			solved := l.with(plan.vary.map(it.input), x)!
+			return solved.value(plan.objective.expr, solved.solve()!)!
+		}
+		for j in 0 .. 2 {
+			assert at(j, 1e-3)! < o.objective && at(j, -1e-3)! < o.objective
+		}
+		up := (o.objective - at(2, 1e-3)!) / (1e-3 * o.inputs[2])
+		assert math.abs(o.lower[2] - up) <= 2e-3 * up, '${o.lower[2]} against ${up}'
+	}
 }
 
 // x_of puts an input on its bound exactly at 0 and 1, which lo + u·(hi − lo)

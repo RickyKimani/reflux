@@ -4,6 +4,7 @@ basis | Basis |  | - | complete |  | null
   basis.models | Models | Peng–Robinson | 1 | complete |  | {"doc":"models"}
     model.model | model |  | - | complete |  | {"line":7}
   basis.reactions | Reactions |  | 0 | complete |  | {"doc":"reactions"}
+  basis.solver | Solver | Wegstein | - | complete |  | {"doc":"solver"}
   basis.units | Units of measure | SI | - | complete |  | {"doc":"units"}
 flowsheet | Flowsheet |  | - | unsolved |  | null
   flowsheet.diagram | Diagram |  | - | complete |  | {"doc":"diagram"}
@@ -19,10 +20,13 @@ flowsheet | Flowsheet |  | - | unsolved |  | null
     unit.second | second | flash_drum | - | unsolved | Not solved yet | {"line":56}
   flowsheet.streams | Streams |  | 0 | complete |  | null
   flowsheet.specs | Specifications |  | 0 | complete |  | null
+  flowsheet.controllers | Controllers |  | 0 | complete |  | null
 analysis | Analysis |  | - | complete |  | null
   analysis.studies | Studies |  | 0 | complete |  | null
   analysis.optimisations | Optimisations |  | 0 | complete |  | null
   analysis.fits | Fits |  | 0 | complete |  | null
+  analysis.reconciliations | Reconciliations |  | 0 | complete |  | null
+  analysis.dynamics | Dynamic runs |  | 0 | complete |  | null
   analysis.plots | Plots |  | 0 | complete |  | null
 
 # reference, solved
@@ -31,6 +35,7 @@ basis | Basis |  | - | complete |  | null
   basis.models | Models | Peng–Robinson | 1 | complete |  | {"doc":"models"}
     model.model | model |  | - | complete |  | {"line":7}
   basis.reactions | Reactions |  | 0 | complete |  | {"doc":"reactions"}
+  basis.solver | Solver | Wegstein | - | complete |  | {"doc":"solver"}
   basis.units | Units of measure | SI | - | complete |  | {"doc":"units"}
 flowsheet | Flowsheet |  | - | solved |  | null
   flowsheet.diagram | Diagram |  | - | complete |  | {"doc":"diagram"}
@@ -49,10 +54,13 @@ flowsheet | Flowsheet |  | - | solved |  | null
     stream.mixed | mixed |  | - | solved |  | null
     stream.cold | cold |  | - | solved |  | null
   flowsheet.specs | Specifications |  | 0 | complete |  | null
+  flowsheet.controllers | Controllers |  | 0 | complete |  | null
 analysis | Analysis |  | - | complete |  | null
   analysis.studies | Studies |  | 0 | complete |  | null
   analysis.optimisations | Optimisations |  | 0 | complete |  | null
   analysis.fits | Fits |  | 0 | complete |  | null
+  analysis.reconciliations | Reconciliations |  | 0 | complete |  | null
+  analysis.dynamics | Dynamic runs |  | 0 | complete |  | null
   analysis.plots | Plots |  | 0 | complete |  | null
 
 # reference, failed at second, drum warned
@@ -61,6 +69,7 @@ basis | Basis |  | - | complete |  | null
   basis.models | Models | Peng–Robinson | 1 | complete |  | {"doc":"models"}
     model.model | model |  | - | complete |  | {"line":7}
   basis.reactions | Reactions |  | 0 | complete |  | {"doc":"reactions"}
+  basis.solver | Solver | Wegstein | - | complete |  | {"doc":"solver"}
   basis.units | Units of measure | SI | - | complete |  | {"doc":"units"}
 flowsheet | Flowsheet |  | - | failed |  | null
   flowsheet.diagram | Diagram |  | - | complete |  | {"doc":"diagram"}
@@ -79,10 +88,13 @@ flowsheet | Flowsheet |  | - | failed |  | null
     stream.mixed | mixed |  | - | unsolved |  | null
     stream.cold | cold |  | - | unsolved |  | null
   flowsheet.specs | Specifications |  | 0 | complete |  | null
+  flowsheet.controllers | Controllers |  | 0 | complete |  | null
 analysis | Analysis |  | - | complete |  | null
   analysis.studies | Studies |  | 0 | complete |  | null
   analysis.optimisations | Optimisations |  | 0 | complete |  | null
   analysis.fits | Fits |  | 0 | complete |  | null
+  analysis.reconciliations | Reconciliations |  | 0 | complete |  | null
+  analysis.dynamics | Dynamic runs |  | 0 | complete |  | null
   analysis.plots | Plots |  | 0 | complete |  | null
 
 # reference, solved then changed
@@ -91,6 +103,7 @@ basis | Basis |  | - | complete |  | null
   basis.models | Models | Peng–Robinson | 1 | complete |  | {"doc":"models"}
     model.model | model |  | - | complete |  | {"line":7}
   basis.reactions | Reactions |  | 0 | complete |  | {"doc":"reactions"}
+  basis.solver | Solver | Wegstein | - | complete |  | {"doc":"solver"}
   basis.units | Units of measure | SI | - | complete |  | {"doc":"units"}
 flowsheet | Flowsheet |  | - | unsolved |  | null
   flowsheet.diagram | Diagram |  | - | complete |  | {"doc":"diagram"}
@@ -109,10 +122,13 @@ flowsheet | Flowsheet |  | - | unsolved |  | null
     stream.mixed | mixed |  | - | unsolved |  | null
     stream.cold | cold |  | - | unsolved |  | null
   flowsheet.specs | Specifications |  | 0 | complete |  | null
+  flowsheet.controllers | Controllers |  | 0 | complete |  | null
 analysis | Analysis |  | - | complete |  | null
   analysis.studies | Studies |  | 0 | complete |  | null
   analysis.optimisations | Optimisations |  | 0 | complete |  | null
   analysis.fits | Fits |  | 0 | complete |  | null
+  analysis.reconciliations | Reconciliations |  | 0 | complete |  | null
+  analysis.dynamics | Dynamic runs |  | 0 | complete |  | null
   analysis.plots | Plots |  | 0 | complete |  | null
 
 # reference, a unit with no unit and a loose diagnostic
@@ -121,6 +137,7 @@ basis | Basis |  | - | complete |  | null
   basis.models | Models | Peng–Robinson | 1 | complete |  | {"doc":"models"}
     model.model | model |  | - | complete |  | {"line":7}
   basis.reactions | Reactions |  | 0 | complete |  | {"doc":"reactions"}
+  basis.solver | Solver | Wegstein | - | complete |  | {"doc":"solver"}
   basis.units | Units of measure | SI | - | complete |  | {"doc":"units"}
 flowsheet | Flowsheet |  | - | error | format 1 is old | null
   flowsheet.diagram | Diagram |  | - | complete |  | {"doc":"diagram"}
@@ -136,10 +153,13 @@ flowsheet | Flowsheet |  | - | error | format 1 is old | null
     unit.second | second | flash_drum | - | unsolved | Not solved yet | {"line":56}
   flowsheet.streams | Streams |  | 0 | complete |  | null
   flowsheet.specs | Specifications |  | 0 | complete |  | null
+  flowsheet.controllers | Controllers |  | 0 | complete |  | null
 analysis | Analysis |  | - | complete |  | null
   analysis.studies | Studies |  | 0 | complete |  | null
   analysis.optimisations | Optimisations |  | 0 | complete |  | null
   analysis.fits | Fits |  | 0 | complete |  | null
+  analysis.reconciliations | Reconciliations |  | 0 | complete |  | null
+  analysis.dynamics | Dynamic runs |  | 0 | complete |  | null
   analysis.plots | Plots |  | 0 | complete |  | null
 
 # reformer, engineering units
@@ -152,6 +172,7 @@ basis | Basis |  | - | complete |  | null
     reaction.reforming | reforming |  | - | complete |  | {"line":36}
     reaction.shift | shift |  | - | complete |  | {"line":46}
     reaction.overall | overall |  | - | complete |  | {"line":56}
+  basis.solver | Solver | Wegstein | - | complete |  | {"doc":"solver"}
   basis.units | Units of measure | SI, °C, bar | - | complete |  | {"doc":"units"}
 flowsheet | Flowsheet |  | - | unsolved |  | null
   flowsheet.diagram | Diagram |  | - | complete |  | {"doc":"diagram"}
@@ -161,10 +182,13 @@ flowsheet | Flowsheet |  | - | unsolved |  | null
     unit.reformer | reformer | pfr | - | unsolved | Not solved yet | {"line":17}
   flowsheet.streams | Streams |  | 0 | complete |  | null
   flowsheet.specs | Specifications |  | 0 | complete |  | null
+  flowsheet.controllers | Controllers |  | 0 | complete |  | null
 analysis | Analysis |  | - | complete |  | null
   analysis.studies | Studies |  | 0 | complete |  | null
   analysis.optimisations | Optimisations |  | 0 | complete |  | null
   analysis.fits | Fits |  | 0 | complete |  | null
+  analysis.reconciliations | Reconciliations |  | 0 | complete |  | null
+  analysis.dynamics | Dynamic runs |  | 0 | complete |  | null
   analysis.plots | Plots |  | 0 | complete |  | null
 
 # series, field units
@@ -175,6 +199,7 @@ basis | Basis |  | - | complete |  | null
   basis.reactions | Reactions |  | 2 | complete |  | {"doc":"reactions"}
     reaction.first | first |  | - | complete |  | {"line":21}
     reaction.second | second |  | - | complete |  | {"line":29}
+  basis.solver | Solver | Wegstein | - | complete |  | {"doc":"solver"}
   basis.units | Units of measure | Field | - | complete |  | {"doc":"units"}
 flowsheet | Flowsheet |  | - | unsolved |  | null
   flowsheet.diagram | Diagram |  | - | complete |  | {"doc":"diagram"}
@@ -184,12 +209,15 @@ flowsheet | Flowsheet |  | - | unsolved |  | null
     unit.tube | tube | pfr | - | unsolved | Not solved yet | {"line":37}
   flowsheet.streams | Streams |  | 0 | complete |  | null
   flowsheet.specs | Specifications |  | 0 | complete |  | null
+  flowsheet.controllers | Controllers |  | 0 | complete |  | null
 analysis | Analysis |  | - | complete |  | null
   analysis.studies | Studies |  | 0 | complete |  | null
   analysis.optimisations | Optimisations |  | 2 | complete |  | {"run":"optimize","name":"best","line":44}
     optimize.best | best |  | - | complete |  | {"run":"optimize","name":"best","line":44}
     optimize.impossible | impossible |  | - | complete |  | {"run":"optimize","name":"impossible","line":53}
   analysis.fits | Fits |  | 0 | complete |  | null
+  analysis.reconciliations | Reconciliations |  | 0 | complete |  | null
+  analysis.dynamics | Dynamic runs |  | 0 | complete |  | null
   analysis.plots | Plots |  | 0 | complete |  | null
 
 # methanol study, an unknown unit set
@@ -199,6 +227,7 @@ basis | Basis |  | - | complete |  | null
     model.model | model |  | - | complete |  | {"line":11}
   basis.reactions | Reactions |  | 1 | complete |  | {"doc":"reactions"}
     reaction.synthesis | synthesis |  | - | complete |  | {"line":26}
+  basis.solver | Solver | Wegstein | - | complete |  | {"doc":"solver"}
   basis.units | Units of measure | imperial | - | complete |  | {"doc":"units"}
 flowsheet | Flowsheet |  | - | unsolved |  | null
   flowsheet.diagram | Diagram |  | - | complete |  | {"doc":"diagram"}
@@ -208,11 +237,14 @@ flowsheet | Flowsheet |  | - | unsolved |  | null
     unit.reactor | reactor | conversion_reactor | - | unsolved | Not solved yet | {"line":20}
   flowsheet.streams | Streams |  | 0 | complete |  | null
   flowsheet.specs | Specifications |  | 0 | complete |  | null
+  flowsheet.controllers | Controllers |  | 0 | complete |  | null
 analysis | Analysis |  | - | complete |  | null
   analysis.studies | Studies |  | 1 | complete |  | {"run":"study","name":"temperature","line":29}
     study.temperature | temperature |  | - | complete |  | {"run":"study","name":"temperature","line":29}
   analysis.optimisations | Optimisations |  | 0 | complete |  | null
   analysis.fits | Fits |  | 0 | complete |  | null
+  analysis.reconciliations | Reconciliations |  | 0 | complete |  | null
+  analysis.dynamics | Dynamic runs |  | 0 | complete |  | null
   analysis.plots | Plots |  | 0 | complete |  | null
 
 # every kind of table, failed with no unit named
@@ -223,6 +255,7 @@ basis | Basis |  | - | error |  | null
     transport.transport | transport |  | - | complete |  | {"line":3}
   basis.reactions | Reactions |  | 0 | error |  | {"doc":"reactions"}
     definitions.definitions | definitions |  | - | error | no unit s | {"line":8}
+  basis.solver | Solver | Wegstein | - | complete |  | {"doc":"solver"}
   basis.units | Units of measure | SI | - | complete |  | {"doc":"units"}
 flowsheet | Flowsheet |  | - | error | format 9 is new / a header unclosed | null
   flowsheet.diagram | Diagram |  | - | complete |  | {"doc":"diagram"}
@@ -232,13 +265,19 @@ flowsheet | Flowsheet |  | - | error | format 9 is new / a header unclosed | nul
   flowsheet.units | Units |  | 1 | unsolved |  | {"line":14}
     unit.mix | mix |  | - | unsolved | The solve failed | {"line":14}
   flowsheet.streams | Streams |  | 0 | complete |  | null
-  flowsheet.specs | Specifications |  | 1 | unsolved |  | {"spec":"purity","line":16}
-    spec.purity | purity |  | - | unsolved | The solve failed | {"spec":"purity","line":16}
+  flowsheet.specs | Specifications |  | 1 | unsolved |  | {"form":"spec","name":"purity","line":16}
+    spec.purity | purity |  | - | unsolved | The solve failed | {"form":"spec","name":"purity","line":16}
+  flowsheet.controllers | Controllers |  | 1 | complete |  | {"form":"controller","name":"level","line":21}
+    controller.level | level |  | - | complete |  | {"form":"controller","name":"level","line":21}
 analysis | Analysis |  | - | complete |  | null
   analysis.studies | Studies |  | 0 | complete |  | null
   analysis.optimisations | Optimisations |  | 0 | complete |  | null
   analysis.fits | Fits |  | 1 | complete |  | {"run":"fit","name":"k","line":18}
     fit.k | k |  | - | complete |  | {"run":"fit","name":"k","line":18}
+  analysis.reconciliations | Reconciliations |  | 1 | complete |  | {"run":"reconcile","name":"monday","line":23}
+    reconcile.monday | monday |  | - | complete |  | {"run":"reconcile","name":"monday","line":23}
+  analysis.dynamics | Dynamic runs |  | 1 | complete |  | {"run":"dynamic","name":"start_up","line":25}
+    dynamic.start_up | start_up |  | - | complete |  | {"run":"dynamic","name":"start_up","line":25}
   analysis.plots | Plots |  | 0 | complete |  | null
 
 # an empty text
@@ -246,6 +285,7 @@ basis | Basis |  | - | complete |  | null
   basis.components | Components |  | 0 | complete |  | {"doc":"components"}
   basis.models | Models |  | 0 | complete |  | {"doc":"models"}
   basis.reactions | Reactions |  | 0 | complete |  | {"doc":"reactions"}
+  basis.solver | Solver | Wegstein | - | complete |  | {"doc":"solver"}
   basis.units | Units of measure | SI | - | complete |  | {"doc":"units"}
 flowsheet | Flowsheet |  | - | complete |  | null
   flowsheet.diagram | Diagram |  | - | complete |  | {"doc":"diagram"}
@@ -253,10 +293,13 @@ flowsheet | Flowsheet |  | - | complete |  | null
   flowsheet.units | Units |  | 0 | complete |  | null
   flowsheet.streams | Streams |  | 0 | complete |  | null
   flowsheet.specs | Specifications |  | 0 | complete |  | null
+  flowsheet.controllers | Controllers |  | 0 | complete |  | null
 analysis | Analysis |  | - | complete |  | null
   analysis.studies | Studies |  | 0 | complete |  | null
   analysis.optimisations | Optimisations |  | 0 | complete |  | null
   analysis.fits | Fits |  | 0 | complete |  | null
+  analysis.reconciliations | Reconciliations |  | 0 | complete |  | null
+  analysis.dynamics | Dynamic runs |  | 0 | complete |  | null
   analysis.plots | Plots |  | 0 | complete |  | null
 
 # every kind of table, failed with no error
@@ -267,6 +310,7 @@ basis | Basis |  | - | complete |  | null
     transport.transport | transport |  | - | complete |  | {"line":3}
   basis.reactions | Reactions |  | 0 | complete |  | {"doc":"reactions"}
     definitions.definitions | definitions |  | - | complete |  | {"line":8}
+  basis.solver | Solver | Wegstein | - | complete |  | {"doc":"solver"}
   basis.units | Units of measure | SI | - | complete |  | {"doc":"units"}
 flowsheet | Flowsheet |  | - | unsolved |  | null
   flowsheet.diagram | Diagram |  | - | complete |  | {"doc":"diagram"}
@@ -276,11 +320,17 @@ flowsheet | Flowsheet |  | - | unsolved |  | null
   flowsheet.units | Units |  | 1 | unsolved |  | {"line":14}
     unit.mix | mix |  | - | unsolved | The solve failed | {"line":14}
   flowsheet.streams | Streams |  | 0 | complete |  | null
-  flowsheet.specs | Specifications |  | 1 | unsolved |  | {"spec":"purity","line":16}
-    spec.purity | purity |  | - | unsolved | The solve failed | {"spec":"purity","line":16}
+  flowsheet.specs | Specifications |  | 1 | unsolved |  | {"form":"spec","name":"purity","line":16}
+    spec.purity | purity |  | - | unsolved | The solve failed | {"form":"spec","name":"purity","line":16}
+  flowsheet.controllers | Controllers |  | 1 | complete |  | {"form":"controller","name":"level","line":21}
+    controller.level | level |  | - | complete |  | {"form":"controller","name":"level","line":21}
 analysis | Analysis |  | - | complete |  | null
   analysis.studies | Studies |  | 0 | complete |  | null
   analysis.optimisations | Optimisations |  | 0 | complete |  | null
   analysis.fits | Fits |  | 1 | complete |  | {"run":"fit","name":"k","line":18}
     fit.k | k |  | - | complete |  | {"run":"fit","name":"k","line":18}
+  analysis.reconciliations | Reconciliations |  | 1 | complete |  | {"run":"reconcile","name":"monday","line":23}
+    reconcile.monday | monday |  | - | complete |  | {"run":"reconcile","name":"monday","line":23}
+  analysis.dynamics | Dynamic runs |  | 1 | complete |  | {"run":"dynamic","name":"start_up","line":25}
+    dynamic.start_up | start_up |  | - | complete |  | {"run":"dynamic","name":"start_up","line":25}
   analysis.plots | Plots |  | 0 | complete |  | null

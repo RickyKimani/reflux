@@ -145,7 +145,16 @@ fn (mut s Server) inputs_request(params json2.Any) !string {
 		}
 		from = to
 	}
-	return '{"feeds":[${feeds.join(',')}],"units":[${units.join(',')}],"stale":${is_stale(st)}}'
+	// A controller's set point is none of what a spec or a study may vary: a run
+	// through time changes it.
+	mut controllers := []string{}
+	if of == '' {
+		for c in l.controllers {
+			i := c.input()
+			controllers << '{"name":${str_json(c.name)},"inputs":[${s.item_json(l, i, '', '', 'null')}]}'
+		}
+	}
+	return '{"feeds":[${feeds.join(',')}],"units":[${units.join(',')}],"controllers":[${controllers.join(',')}],"stale":${is_stale(st)}}'
 }
 
 // input_json is one input as reflux/inputs gives it: its value as the file
@@ -154,13 +163,37 @@ fn (mut s Server) inputs_request(params json2.Any) !string {
 // it. its is its feed's or unit's.
 fn (s &Server) input_json(l flowsheet.Loaded, i flowsheet.Input, its []flowsheet.Input, found map[string]f64) string {
 	why, by := fixed(l, i, its)
+	met := if by != '' && i.key in found {
+		shown_json(i, found[i.key], s.shown_in(i))
+	} else {
+		'null'
+	}
+	return s.item_json(l, i, why, by, met)
+}
+
+// item_json is an input with why it can't be varied, the spec that varies it, and
+// what that found it to be; and of a run through time, why it can't be moved in one,
+// and the controller that moves it.
+fn (s &Server) item_json(l flowsheet.Loaded, i flowsheet.Input, why string, by string, met string) string {
+	mut mover := ''
+	for c in l.controllers {
+		if c.moves.key == i.key {
+			mover = c.name
+		}
+	}
 	// An equation's number, a column's "reflux_ratio = 2", is its right side.
 	text := if i.text.contains('=') { i.text.all_after('=').trim_space() } else { i.text }
 	si := if i.dim.is_dimensionless() { '' } else { flowsheet.si_text(i.dim) }
 	quantity_ := if n := i.named { quantity_key(n) } else { '' }
-	unit := if n := i.named { display_unit(s.units, n) } else { si }
-	met := if by != '' && i.key in found { shown_json(i, found[i.key], unit) } else { 'null' }
-	return '{"key":${str_json(i.key)},"path":${str_json(i.path)},"text":${str_json(text)},"value":${json_number(i.value)},"unit":${str_json(si)},"quantity":${str_json(quantity_)},"shown":${shown_json(i, i.value, unit)},"why":${str_json(why)},"spec":${str_json(by)},"found":${met}}'
+	return '{"key":${str_json(i.key)},"path":${str_json(i.path)},"text":${str_json(text)},"value":${json_number(i.value)},"unit":${str_json(si)},"quantity":${str_json(quantity_)},"shown":${shown_json(i, i.value, s.shown_in(i))},"why":${str_json(why)},"spec":${str_json(by)},"found":${met},"still":${str_json(l.still_in_a_run(i))},"controller":${str_json(mover)}}'
+}
+
+// shown_in is the unit the session shows an input in.
+fn (s &Server) shown_in(i flowsheet.Input) string {
+	if n := i.named {
+		return display_unit(s.units, n)
+	}
+	return if i.dim.is_dimensionless() { '' } else { flowsheet.si_text(i.dim) }
 }
 
 // shown_json is a value an input may have, in SI, in the session's unit for it.
@@ -535,6 +568,8 @@ fn variable_words(dotted string, component string) string {
 		'F' { 'the molar flow of ${of}' }
 		'h' { 'the molar enthalpy of ${of}' }
 		'vf' { 'the vapour fraction of ${of}' }
+		'level' { 'the level in ${of}' }
+		'amount' { 'the amount held in ${of}' }
 		'n' { 'the molar flow of ${component} in ${of}' }
 		'y' { 'the mole fraction of ${component} in ${of}' }
 		'duty' { 'the heat added in ${of}' }

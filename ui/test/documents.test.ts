@@ -59,7 +59,7 @@ describe('names', () => {
     expect(modelName({})).toBe('');
   });
   it("of a new flowsheet's text: the basis first", () => {
-    expect(newFlowsheet).toMatch(/^# .*\nformat = 9\n\n\[components\]\nnames = \[\]\n\n\[model\]\n/);
+    expect(newFlowsheet).toMatch(/^# .*\nformat = 10\n\n\[components\]\nnames = \[\]\n\n\[model\]\n/);
   });
   it('a new one has nothing but its text, and one with no file has nothing saved', () => {
     const d = newDoc('untitled:a', null, 'a', 'text', null);

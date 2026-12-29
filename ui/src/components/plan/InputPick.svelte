@@ -3,7 +3,18 @@
   // or a unit (reflux/inputs), each with its value; one that can't be varied
   // says why in its place. The button says the one chosen in words.
   import type { Plans } from '../../plans.svelte';
-  import { amountText, finds, inputAt, inputName, inputWords, tableOfUnit, type Input } from '../../lib/planform';
+  import {
+    amountText,
+    finds,
+    groupsFor,
+    inputAt,
+    inputName,
+    inputWords,
+    tableOfUnit,
+    whyNot,
+    type Input,
+    type InputUse,
+  } from '../../lib/planform';
   import { shownQuantity } from '../../lib/unitform';
   import { pointer } from '../../lib/pointer';
   import Icon from '../Icon.svelte';
@@ -16,6 +27,8 @@
     label,
     more = '',
     invalid = false,
+    use = 'vary',
+    own = '',
     taken = () => '',
     onpick,
   }: {
@@ -27,6 +40,10 @@
     /** A row more, by these words, in place of the choice made. */
     more?: string;
     invalid?: boolean;
+    /** Varied from solve to solve, or moved while a run goes on: by a controller, or by a change. */
+    use?: InputUse;
+    /** The controller that's to move it, which may keep what it moves already. */
+    own?: string;
     /** Why one can't be chosen here, beside what the service says: it's the other input. */
     taken?: (i: Input) => string;
     onpick: (i: Input) => void;
@@ -40,10 +57,14 @@
 
   const groups = $derived.by(() => {
     if (!shown) return [];
-    return plans.inputs.flatMap((g) => {
+    return groupsFor(plans.inputs, use).flatMap((g) => {
       const table = tableOfUnit(plans.values, g.name);
       const items = g.inputs
-        .map((i) => ({ i, words: inputWords(g.type, i.path, table), why: i.key === key ? '' : i.why || taken(i) }))
+        .map((i) => ({
+          i,
+          words: inputWords(g.type, i.path, table),
+          why: i.key === key ? '' : whyNot(i, use, own) || taken(i),
+        }))
         .filter((x) => finds(q, `${g.name}: ${x.words}`));
       // The ones to choose first: a feed's five fractions come before its T otherwise.
       return items.length ? [{ g, items: [...items.filter((x) => !x.why), ...items.filter((x) => x.why)] }] : [];
@@ -82,6 +103,11 @@
     e.preventDefault();
   }
   const was = $derived(inputAt(plans.inputs, key)?.input);
+  const hints: Record<InputUse, string> = {
+    vary: 'Choose what to vary…',
+    move: 'Choose what it moves…',
+    change: 'Choose what changes…',
+  };
 </script>
 
 <button
@@ -97,7 +123,7 @@
 >
   {#if more}{more}{:else}
     <span class="w" class:none={!key}>
-      {key ? inputName(plans.inputs, key, plans.values) : 'Choose what to vary…'}
+      {key ? inputName(plans.inputs, key, plans.values) : hints[use]}
     </span>
     <Icon name="down" />
   {/if}
@@ -108,7 +134,7 @@
     <div class="in" onkeydown={keys}>
       <PopupSearch bind:value={q} label="Find a number the file gives" list="{uid}-list" {active} />
       <div class="list" id="{uid}-list" role="listbox" aria-label={label}>
-        {#each groups as { g, items } (g.type === 'feed' ? `feed ${g.name}` : g.name)}
+        {#each groups as { g, items } (`${['feed', 'controller'].includes(g.type) ? g.type : 'unit'} ${g.name}`)}
           <div class="group" role="presentation">
             <b>{g.name}</b><span class="secondary">{g.type.replace(/_/g, ' ')}</span>
           </div>

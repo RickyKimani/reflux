@@ -5,6 +5,7 @@
   import type { UnitEdit } from '../../unitedit.svelte';
   import type { Table, Value } from '../../lib/basis';
   import { tableAt } from '../../lib/basis';
+  import { shows } from '../../lib/shows';
   import { shownQuantity, typedQuantity } from '../../lib/unitform';
   import Icon from '../Icon.svelte';
   let { edit }: { edit: UnitEdit } = $props();
@@ -44,7 +45,7 @@
       autocomplete="off"
       spellcheck="false"
       aria-label="Parameter's name"
-      value={name}
+      use:shows={name}
       onchange={(e) => {
         const to = e.currentTarget.value.trim();
         if (to) void change(i, ([, now]) => [to, now]);
@@ -56,7 +57,7 @@
       autocomplete="off"
       spellcheck="false"
       aria-label="{name}'s value"
-      value={s.text}
+      use:shows={s.text}
       onchange={(e) => {
         const typed = e.currentTarget.value;
         void change(i, ([n, now]) => [n, typedQuantity(typed, shownQuantity(now).unit) ?? '']);
@@ -67,7 +68,7 @@
       autocomplete="off"
       spellcheck="false"
       aria-label="{name}'s unit"
-      value={s.unit}
+      use:shows={s.unit}
       placeholder="no unit"
       onchange={(e) => {
         const unit = e.currentTarget.value.trim();

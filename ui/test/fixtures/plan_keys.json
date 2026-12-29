@@ -1,5 +1,8 @@
 {
 	"spec": ["between", "until", "vary"],
 	"study": ["chunk", "report", "report.x", "sensitivities", "sensitivities.inputs", "sensitivities.outputs", "vary[].from", "vary[].key", "vary[].points", "vary[].to", "vary[].values"],
-	"optimize": ["maximize", "minimize", "subject_to", "vary[].between", "vary[].key", "vary[].start"]
+	"optimize": ["maximize", "minimize", "subject_to", "vary[].between", "vary[].key", "vary[].start"],
+	"reconcile": ["readings[].error", "readings[].of", "readings[].use", "readings[].value", "vary[].key", "vary[].least", "vary[].most"],
+	"controller": ["action", "between", "derivative_time", "gain", "integral_time", "lag", "moves", "range", "reads", "set_point"],
+	"dynamic": ["changes", "changes[].at", "changes[].over", "changes[].set", "changes[].to", "every", "from", "lasts", "record", "record.x", "tol"]
 }

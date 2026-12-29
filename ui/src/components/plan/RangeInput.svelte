@@ -14,6 +14,7 @@
     ends,
     words,
     labels,
+    hint = '',
     at,
     invalid = '',
     onchange,
@@ -25,6 +26,8 @@
     /** What's written before each. */
     words: readonly [string, string];
     labels: readonly [string, string];
+    /** What's said in one left empty, where it may be. */
+    hint?: string;
     /** Its line's own field name: `vary.0`. */
     at: string;
     /** The field refused, by its name. */
@@ -46,6 +49,7 @@
     amount={amount(k)}
     {units}
     label={labels[i]}
+    {hint}
     at="{at}.{String(k)}"
     size="line"
     bare={i === 0 && one}

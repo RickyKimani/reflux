@@ -14,8 +14,9 @@ import v.vmod
 // (M8) adds the specs, and each block's; format 4 (M6) adds the model, and a
 // phase may be liquid2; format 5 (M5b) adds each phase's transport, and how
 // it was had; format 6 (M7) adds a column's stages, specs and solve, and a
-// shortcut column's design, to its unit.
-pub const report_format = 8
+// shortcut column's design, to its unit; format 9 (M13) adds what each block
+// was solved by, and Newton's steps.
+pub const report_format = 9
 
 // Report is a solve's results, or its failure: what the command line writes as
 // JSON and CSV, and prints as a stream table. Every number is SI, and every
@@ -327,6 +328,12 @@ pub:
 	units  []string // in calculation order
 	tears  []string
 	cycles int
+	// solved_by is what finished it (format 9): 'direct', 'wegstein',
+	// 'broyden' or 'newton'; 'brent' for one spec alone, 'nested' for specs met
+	// around their tears converged at each try; and '' for a block calculated
+	// once, or that failed. iterations are Newton's steps, whichever finished it.
+	solved_by  string
+	iterations int
 	// residuals has a row for each pass, with each tear's largest change as a
 	// fraction of its scale (D7). It's empty for a block with no tears, which is
 	// calculated once, and for one in which a failure came before a pass finished.
@@ -733,15 +740,19 @@ fn block_reports(f Flowsheet, plan Plan, history []TearHistory, specs []Spec) []
 	for b in plan.blocks {
 		mut rows := [][]f64{}
 		mut spec_rows := [][]f64{}
+		mut by, mut iterations := '', 0
 		if (b.tears.len > 0 || b.specs.len > 0) && next < history.len {
 			rows = history[next].residuals.clone()
 			spec_rows = history[next].spec_residuals.clone()
+			by, iterations = history[next].solved_by, history[next].iterations
 			next++
 		}
 		out << BlockReport{
 			units:          b.units.map(f.units[it].unit.name)
 			tears:          b.tears
 			cycles:         b.cycles
+			solved_by:      by
+			iterations:     iterations
 			residuals:      rows
 			specs:          b.specs.map(specs[it].name)
 			spec_residuals: spec_rows

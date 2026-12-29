@@ -237,8 +237,11 @@ are open together.
   notes of 2026-12-23: one home for each control.
 - **Left, the model tree** (232 px), in two sections, each row with its
   state (below):
-  - *Flowsheet:* Diagram, Feeds, Units, Streams, Specifications;
-  - *Analysis:* Studies, Optimisations, Fits, Plots.
+  - *Flowsheet:* Diagram, Feeds, Units, Streams, Specifications,
+    Controllers;
+  - *Analysis:* Studies, Optimisations, Fits, Reconciliations, Dynamic
+    runs, Plots. A run that can't start yet has a ring, its reason on
+    hover, whether its page has been opened or not.
 
   The basis, once the tree's third section, is the Simulation tab's (the
   owner's notes, 2026-12-21).
@@ -259,7 +262,11 @@ are open together.
     optimisation's setup is at its top, above the results (M15's D7), since
     it's something you run and read: a line for each thing it varies, reports
     or holds, folding away to one line that says it whole ("varies cooler and
-    valve · 5 × 3 points · reports 2").
+    valve · 5 × 3 points · reports 2"). Under a study's points it says where its
+    derivatives came from: all of them exact, or how many are differences and
+    how good those are, then what `reflux study` says of them (M13).
+  - *A reconciliation* and *a run through time* are documents of the same kind
+    (M13; "Reconciling and running through time", below).
   - *Tools › Steam table:* water at two of T, P, h, s, x and ρ, each typed
     with its unit, by IAPWS-95 or IF97, as `reflux water` gives it. A document has its own
   toolbar: the diagram's holds the grid, snap, align (six), distribute
@@ -273,9 +280,10 @@ are open together.
 - **The diagram's palette** on its left edge, 168 px (the owner's review,
   2026-12-23: symbols alone were hard for someone new): a field to find a
   unit by its name or what it's called elsewhere (cooler, turbine,
-  throttle), then the feed's tag and all nineteen types, each its symbol
+  throttle), then the feed's tag and all twenty types, each its symbol
   and its name, under their groups (mixing and splitting; heat transfer;
-  pressure change; separation; reactors; columns; your own). « folds it to
+  pressure change; separation and storage; reactors; columns; your own), and
+  last a controller, which goes in by its form and on no stream. « folds it to
   the 40 px strip of symbols, named on hover, and is kept. Drag one onto a
   stream, or click it (it stays outlined) and then click where it goes;
   Esc or another button puts it back. While it's carried, its symbol
@@ -287,7 +295,8 @@ are open together.
 - **A block's form** beside it (the owner's review, 2026-12-23), 368 px, a
   column's 400: at every click on it, new or not, on the diagram, not in a
   pane, so what's being set is beside what it sets. Its heading is the
-  unit's name and type; it's dragged by it. *Connections*, then *Settings*,
+  unit's name and type; it's dragged by it. Once it's in use it keeps the
+  side of the block it's on, however it grows or shrinks. *Connections*, then *Settings*,
   a row each: the label left, the field, its unit's list, and at the end a
   hollow ring where it's still needed (the foot says what the ring
   means). Where any one of several keys will do, the row's label is the
@@ -333,8 +342,9 @@ are open together.
   streams shown as the solve's CSV cells, tab-separated for a
   spreadsheet; Export CSV…, `reflux solve --csv`'s file byte for byte),
   Messages (with F8 and Shift+F8), Convergence (each block that iterated,
-  its units named, a pass a row and a column for each tear and spec by
-  name, the largest last), Plots (the plots asked for by *New plot…*, none
+  its units named and what finished it, "by Broyden, after 5 steps by
+  Newton", a pass a row and a column for each tear and spec by name, the
+  largest last; *How it's solved…* opens the Simulation tab's Solver), Plots (the plots asked for by *New plot…*, none
   until then, each with a cross to take it off, and a small preview of one
   chosen). *New plot* lists every kind with what it's of, or what it needs
   before it can be made ("needs a heat exchanger"). Hidden and brought back by Ctrl+J (as in VS Code) or the double
@@ -377,8 +387,9 @@ are open together.
 
 The basis is the components, the models, the reactions and the units of
 measure: what DWSIM puts in its configuration window and HYSYS in its
-properties environment. In reflux they are the four sections of one
-document, the flowsheet's **Simulation** tab, pinned first among its tabs
+properties environment. In reflux they are the first four sections of one
+document, the flowsheet's **Simulation** tab (its fifth is how recycles are
+solved, below), pinned first among its tabs
 (the owner's notes, 2026-12-21): the sections listed on its left (Up and
 Down move between them), each opened from the basis chip, Ctrl+Shift+,
 (Ctrl+, stays the application's settings), the Basis menu or Ctrl+P,
@@ -479,6 +490,13 @@ taken, refused with why), each quantity's unit chosen from the service's
 list for it (quantity's common units that show a difference too, so no
 gauge pressure), and removed with Remove, SI shown in its place. Your sets
 are kept with the settings, in every window.
+
+### Solver
+
+How recycles are solved (M13): the four methods, each with a line saying when
+it's the one to choose, the tolerance, the most passes, and the streams torn,
+which can only be read here. What's left at its default isn't written, and
+with everything at its default the file has no `[solver]`.
 
 ### A new flowsheet
 
@@ -582,8 +600,9 @@ modal wizard. The diagram is next, empty, with its palette.
 - **Names:** a unit's below it, a vessel's beside it, where its symbol
   puts it; a stream's above its longest straight run across, else below
   it, else beside a run down. Every name is kept off every line, block
-  and other name: a unit's tries below, above, beside its middle, top or
-  foot, then further out; a stream with no free place is unnamed on the
+  and other name, and off each state's mark: a unit's tries below, above,
+  above and clear of its own mark, beside its middle, top or foot, then
+  further out; a stream with no free place is unnamed on the
   drawing, and named on hover over its line. A stream whose tag names it
   isn't named again.
 - **The grid:** 8 px minor, 40 px major lines, shown or hidden; blocks and
@@ -614,6 +633,44 @@ modal wizard. The diagram is next, empty, with its palette.
   top right corner in the state's colour (a dot solved, a ring unsolved,
   a triangle warned, a square failed), its reason on hover; never a
   recoloured symbol.
+- **A controller** (M13) is ISO 14617's circle with the letters of what it
+  reads and does (LC, PC, TC, FC, AC for a composition), as wide as a valve,
+  as near as it can be to what it reads and what it moves without covering
+  anything. Two dashed lines are its signals: one from what it reads, one to
+  what it moves. They cross streams and never a block, and each meets a block
+  at a place of its own, straight across if it can. A click opens its form,
+  the look and the keys of a specification's. It's on no stream and has no
+  place of its own in the file: it follows the two.
+
+## Reconciling and running through time
+
+Both are documents opened from the tree, their setup at the top and what they
+found beneath (M13; the owner approved the mockups on 2026-12-27).
+
+- **A reconciliation's setup:** a row to each reading, what was read, its
+  value, its error, and beside them what the last solve has there; a tick
+  leaves one out and keeps it in the file. *Paste a table…* takes the rows as
+  copied from a spreadsheet and says what it read before anything's added.
+  Then what may move, each between limits if it has them.
+- **What it found** begins with the verdict in a sentence ("The readings
+  don't agree"), and names the instrument to look at. Then each reading:
+  measured, reconciled, and by how many of its own errors they differ, drawn
+  as a bar on one scale. Then each input with its interval. *Use these
+  values* writes the inputs it found, one edit and one undo.
+- **A run's setup:** how long it lasts and from what, what changes and when,
+  and **what sets each flow,** a line to each path from vessel to vessel. A
+  flow nothing sets has its remedies beside it as buttons (put a valve on it,
+  give the valve an opening, give it a flow), and so has a vessel with no
+  start, or a valve with no size, where the run starts from the vessels' own.
+  Each button goes to the field itself, on the diagram.
+- **What it found** is plots over time on one time axis, pressures, levels
+  and flows apart, since they share no unit. A line down all of them is the
+  moment shown: drag it, or use the arrows, or *Go to the next change*. The
+  results at the right and the Streams table are then of that moment, and the
+  table says so ("start at 3.2 min") beside *Show the steady solution*. Two
+  variables that are the same throughout (a valve's flow in and out) are one
+  line with both names. From the fifth line of a plot a colour comes round
+  again, dashed.
 
 ## Plots
 

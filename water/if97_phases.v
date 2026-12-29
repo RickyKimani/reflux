@@ -235,6 +235,12 @@ pub fn (m If97Phases) saturation_gap() f64 {
 	return 5e-4
 }
 
+// saturation_slope implements thermo.Saturates: region 4's dP/dT, below Tc.
+pub fn (m If97Phases) saturation_slope(t f64) !f64 {
+	m.saturation_p(t)!
+	return if97.dpsat97(t)
+}
+
 // no_state implements thermo.NoState: outside IF97's range.
 pub fn (m If97Phases) no_state(t f64, p f64) bool {
 	return !(t >= if97.t_min && t <= if97.t_max) || !(p > 0 && p <= if97.p_max)

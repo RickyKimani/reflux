@@ -17,8 +17,9 @@ def actions():
 
 def test_each_python_twin_is_a_test_of_the_command_lines_bytes():
     named = [a for a in actions() if "python" in a]
-    # Solve, study, optimisation and fit: Python runs each, as the service does.
-    assert {a["method"] for a in named} == {"reflux/solve", "reflux/study", "reflux/optimize", "reflux/fit"}
+    # Whatever a file has to run: Python runs each, as the service does.
+    kinds = ["solve", "study", "optimize", "fit", "reconcile", "dynamic"]
+    assert {a["method"] for a in named} == {f"reflux/{kind}" for kind in kinds}
     for a in named:
         test = getattr(test_command_line, a["python"], None)
         assert callable(test), f"{a['action']}: test_command_line.py has no {a['python']}"

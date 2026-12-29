@@ -21,6 +21,7 @@ pub fn built_in_makers() map[string]Maker {
 		'compressor':          make_compressor
 		'expander':            make_expander
 		'flash_drum':          make_flash_drum
+		'tank':                make_tank
 		'decanter':            make_decanter
 		'component_separator': make_component_separator
 		'heat_exchanger':      make_heat_exchanger
@@ -112,7 +113,27 @@ fn make_splitter(mut s Section) !Unit {
 
 fn make_valve(mut s Section) !Unit {
 	mode, value := pressure_spec(mut s)!
-	return new_valve(s.name, mode: mode, value: value)!
+	mut sizing := ?Sizing(none)
+	if s.context.format >= 10 {
+		if s.has('opening') {
+			sizing = read_sizing(mut s)!
+		}
+		s.only_with('opening', ['Kv', 'characteristic', 'xT', 'FL'], "a valve's size is read with its opening")!
+	}
+	return new_valve(s.name, mode: mode, value: value, sizing: sizing)!
+}
+
+// only_with refuses each key that means nothing without another, where that isn't
+// given.
+fn (s Section) only_with(key string, others []string, why string) ! {
+	if s.has(key) || s.probe.on {
+		return
+	}
+	for x in others {
+		if s.has(x) {
+			return s.fail(x, '${why}: give ${key} too', [])
+		}
+	}
 }
 
 fn make_heater(mut s Section) !Unit {
@@ -144,15 +165,35 @@ fn make_expander(mut s Section) !Unit {
 }
 
 fn make_flash_drum(mut s Section) !Unit {
-	inlets := s.inlets(1)!
+	params := drum_params(mut s, s.inlets(1)!.len)!
+	mut holds := ?Holdup(none)
+	if s.context.format >= 10 {
+		if s.has('volume') {
+			holds = drum_holdup(mut s)!
+		}
+		s.only_with('volume', ['level', 'shape', 'height_to_diameter', 'pressure', 'start',
+			'vapour_flow', 'liquid_flow'], 'a drum holds nothing in a run without its volume')!
+	}
+	return new_flash_drum(s.name, DrumParams{
+		...params
+		holds: holds
+	})!
+}
+
+// drum_params reads a drum's T or duty, and its P.
+fn drum_params(mut s Section, inlets int) !DrumParams {
 	key := s.one_of(['T', 'duty'])!
 	mode, value := if key == 'T' {
 		DrumMode.outlet_t, s.quantity(key, .temperature)!
 	} else {
 		DrumMode.duty, s.quantity(key, .power)!
 	}
-	p := if s.has('P') { s.quantity('P', .pressure)! } else { 0.0 }
-	return new_flash_drum(s.name, inlets: inlets.len, mode: mode, value: value, outlet_p: p)!
+	return DrumParams{
+		inlets:   inlets
+		mode:     mode
+		value:    value
+		outlet_p: if s.has('P') { s.quantity('P', .pressure)! } else { 0.0 }
+	}
 }
 
 // make_decanter reads a decanter (M6's D11): its specification is a flash

@@ -115,6 +115,46 @@ pub fn (w Wilke) mixed(k &WilkeAt, y []f64) f64 {
 	return out
 }
 
+// WilkeSlopes is how the mixture's viscosity moves: with T, Pa·s/K, and with
+// each mole fraction alone, Pa·s.
+pub struct WilkeSlopes {
+pub:
+	t f64
+	y []f64
+}
+
+// slopes is mixed's derivatives at mole fractions y, from what at filled at
+// that T. Each compound's viscosity moves with T by its correlation, and each
+// pair's root by half their logs' difference.
+pub fn (w Wilke) slopes(k &WilkeAt, y []f64) WilkeSlopes {
+	n := w.pure.len
+	mut dln := []f64{len: n}
+	for i, c in w.pure {
+		dln[i] = c.scale * c.c.deriv(k.t) / k.mu[i]
+	}
+	mut by_t := 0.0
+	mut by_y := []f64{len: n}
+	for i in 0 .. n {
+		mut den, mut dden := 0.0, 0.0
+		for j in 0 .. n {
+			a := k.a[i * n + j]
+			den += y[j] * a * a / k.root[i * n + j]
+			dden += y[j] * a * (a - 1.0) * (dln[i] - dln[j]) / k.root[i * n + j]
+		}
+		by_y[i] += k.mu[i] / den
+		if y[i] == 0 {
+			continue
+		}
+		own := y[i] * k.mu[i] / den
+		by_t += own * (dln[i] - dden / den)
+		for j in 0 .. n {
+			a := k.a[i * n + j]
+			by_y[j] -= own * a * a / k.root[i * n + j] / den
+		}
+	}
+	return WilkeSlopes{by_t, by_y}
+}
+
 // conductivity is the gas's thermal conductivity at low pressure, W/(m·K),
 // by Wassiljewa's form with Mason and Saxena's Aᵢⱼ at ε = 1 (D4),
 //

@@ -146,18 +146,50 @@ fn remove_item(spans []Span, sp Span) TextEdit {
 }
 
 // insert_item puts an item into an array or inline table at its k-th place.
-fn insert_item(spans []Span, c Span, k int, item string) TextEdit {
+fn insert_item(text string, spans []Span, c Span, k int, item string) TextEdit {
 	kids := kids_of(spans, c)
 	if kids.len == 0 {
 		inner := if c.value == .inline_table { ' ${item} ' } else { item }
 		return TextEdit{c.start + 1, c.end - 1, inner}
 	}
+	starts := kids.map(item_start(it))
+	indent, apart := own_rows(text, starts)
+	nl := eol(text)
 	if k < kids.len {
-		at := item_start(kids[k])
-		return TextEdit{at, at, '${item}, '}
+		return TextEdit{starts[k], starts[k], if apart {
+			'${item},${nl}${indent}'
+		} else {
+			'${item}, '
+		}}
 	}
-	last := kids.last()
-	return TextEdit{last.end, last.end, ', ${item}'}
+	end := kids.last().end
+	if !apart {
+		return TextEdit{end, end, ', ${item}'}
+	}
+	next := line_after(text, end)
+	if next >= c.end {
+		return TextEdit{end, end, ',${nl}${indent}${item}'}
+	}
+	// Below its line, so that what's said after it there stays beside it.
+	rest := text[end..next]
+	if rest.trim_left(' \t').starts_with(',') {
+		return TextEdit{next, next, '${indent}${item},${nl}'}
+	}
+	return TextEdit{end, next, ',${rest}${indent}${item}${nl}'}
+}
+
+// own_rows is whether each of a list's items begins a line of its own, and how far in
+// the last one does.
+fn own_rows(text string, starts []int) (string, bool) {
+	mut indent := ''
+	for at in starts {
+		from := if k := text[..at].last_index('\n') { k + 1 } else { 0 }
+		indent = text[from..at]
+		if indent.trim_space() != '' {
+			return '', false
+		}
+	}
+	return indent, true
 }
 
 // line_after is the start of the line after offset i's.
@@ -189,7 +221,8 @@ fn entry_place(text string, spans []Span, h Span) int {
 // The order of the file's tables, as flowsheet's write keeps it, [diagram]
 // last (D6).
 const table_order = ['components', 'model', 'transport', 'solver', 'definitions', 'feed', 'estimate',
-	'unit', 'site', 'reaction', 'spec', 'study', 'optimize', 'diagram.unit', 'diagram.stream']
+	'unit', 'site', 'reaction', 'spec', 'study', 'optimize', 'reconcile', 'controller', 'dynamic',
+	'diagram.unit', 'diagram.stream']
 
 fn group_rank(path string) int {
 	for k, g in table_order {
@@ -282,14 +315,17 @@ fn nested(rest []Part, value string) !string {
 	return '${toml_key(rest[0].name)} = ${v}'
 }
 
+// named_tables are the tables each of whose own has a name, [feed.NAME].
+const named_tables = ['feed', 'estimate', 'unit', 'site', 'reaction', 'spec', 'study', 'optimize',
+	'reconcile', 'controller', 'dynamic']
+
 // table_depth is how many of a key's parts a new table for it takes: one for
 // [model] and the like, two for [unit.NAME], three for [diagram.unit.NAME].
 fn table_depth(parts []Part) int {
 	first := parts[0].name
 	return if first == 'diagram' {
 		3
-	} else if first in ['feed', 'estimate', 'unit', 'site', 'reaction', 'spec', 'study', 'optimize']
-		|| (first == 'model' && parts.len >= 3) {
+	} else if first in named_tables || (first == 'model' && parts.len >= 3) {
 		2
 	} else {
 		1
@@ -320,7 +356,7 @@ fn (mut e Editing) set_text(parts []Part, value string) ! {
 		if parts.last().index != n {
 			return refuse('${array} has ${n} elements: ${parts.last().index} is past the next')
 		}
-		e.change([insert_item(spans, c, n, value)])
+		e.change([insert_item(e.text, spans, c, n, value)])
 		return
 	}
 	for j := parts.len - 1; j >= 1; j-- {
@@ -345,7 +381,7 @@ fn (mut e Editing) set_text(parts []Part, value string) ! {
 				return refuse("${up} isn't a table")
 			}
 			item := nested(parts[j..], value)!
-			e.change([insert_item(spans, c, kids_of(spans, c).len, item)])
+			e.change([insert_item(e.text, spans, c, kids_of(spans, c).len, item)])
 			return
 		}
 	}
@@ -414,8 +450,7 @@ fn (mut s Server) op_add(mut e Editing, op json2.Any) ! {
 		return refuse('table names a table, with no index')
 	}
 	array := if a := field(op, 'array') { a is bool && a } else { false }
-	if !array && parts.len >= 2 && parts[0].name in ['feed', 'unit', 'estimate', 'site', 'reaction',
-		'spec', 'study', 'optimize', 'model'] {
+	if !array && parts.len >= 2 && (parts[0].name in named_tables || parts[0].name == 'model') {
 		why := name_problem(parts[1].name)
 		if why != '' {
 			return refuse(why)
@@ -445,13 +480,37 @@ fn (mut s Server) op_add(mut e Editing, op json2.Any) ! {
 	if v := field(op, 'values') {
 		if v is map[string]json2.Any {
 			for k, x in v {
-				entries << '${toml_key(k)} = ${toml_value(x)!}'
+				entries << '${toml_key(k)} = ${written_value(e.text, x)!}'
+			}
+			if parts.len == 2 && parts[0].name == 'unit' {
+				e.joined << taken_by(v)
 			}
 		} else if v !is json2.Null {
 			return refuse('values is an object of keys and their values')
 		}
 	}
 	e.change([new_table(e.text, spans, parts, array, entries)])
+}
+
+// taken_by are the streams a new unit's table takes.
+fn taken_by(values map[string]json2.Any) []string {
+	mut out := []string{}
+	mut ports := ['in', 'hot_in', 'cold_in']
+	// A column's feeds are ports of their own names.
+	if feeds := values['feeds'] {
+		if feeds is map[string]json2.Any {
+			ports << feeds.keys()
+		}
+	}
+	for key in ports {
+		x := values[key] or { continue }
+		if x is []json2.Any {
+			out << x.map(it.str())
+		} else if x is string {
+			out << x
+		}
+	}
+	return out
 }
 
 // remove: key, a table (with its sub-tables, and a unit's or feed's place on
@@ -484,6 +543,25 @@ fn (mut s Server) op_remove(mut e Editing, op json2.Any) ! {
 	}
 }
 
+// in_its_style is a value written as the one its key has: a list of tables that's a row to
+// each stays so however short, and one along a line longer than reflux would write stays
+// along it, since that's how whoever wrote the file wants it.
+fn (e Editing) in_its_style(path string, v json2.Any) !string {
+	if spans := scan(e.text) {
+		if sp := value_span(spans, path) {
+			had := e.text[sp.start..sp.end]
+			if had.contains('\n') {
+				if v is []json2.Any {
+					return in_rows(e.text, v) or { toml_value(v)! }
+				}
+			} else if had.len > most_across {
+				return toml_value(v)
+			}
+		}
+	}
+	return written_value(e.text, v)
+}
+
 // set: key, value (null takes the key out), and prune: the keys of its
 // table the file then doesn't read are taken out (a model's family changed).
 fn (mut s Server) op_set(mut e Editing, op json2.Any) ! {
@@ -494,7 +572,7 @@ fn (mut s Server) op_set(mut e Editing, op json2.Any) ! {
 	} else {
 		apart := if v is map[string]json2.Any { e.next_table(parts, v)! } else { false }
 		if !apart {
-			e.set_text(parts, toml_value(v)!)!
+			e.set_text(parts, e.in_its_style(path_text(parts), v)!)!
 		}
 		e.set << path_text(parts)
 	}
@@ -604,7 +682,7 @@ fn (mut s Server) op_draw(mut e Editing, op json2.Any, kind string) ! {
 			return refuse("there's no stream ${stream}")
 		}
 	}
-	e.to_format_9('for [diagram]')!
+	e.to_format(9, 'for [diagram]')!
 	table := if unit != '' {
 		names_parts('diagram', 'unit', unit)
 	} else {
@@ -659,20 +737,20 @@ fn (mut s Server) op_draw(mut e Editing, op json2.Any, kind string) ! {
 	}
 }
 
-// to_format_9 moves an older file's format to 9, which reads every older
+// to_format moves an older file's format to a newer one, which reads every older
 // format's tables as it did (D6). what is what it's moved for, for the note.
-fn (mut e Editing) to_format_9(what string) ! {
+fn (mut e Editing) to_format(format int, what string) ! {
 	spans := scan(e.text) or { return refuse("the file doesn't scan") }
 	sp := value_span(spans, 'format') or { return refuse('the file has no format') }
 	old := e.text[sp.start..sp.end]
-	if sp.value == .number && old.int() < 9 {
-		e.change([TextEdit{sp.start, sp.end, '9'}])
-		e.notes << 'format ${old} moved to 9, ${what}'
+	if sp.value == .number && old.int() < format {
+		e.change([TextEdit{sp.start, sp.end, format.str()}])
+		e.notes << 'format ${old} moved to ${format}, ${what}'
 	}
 }
 
 // rename_kinds are the kinds rename takes, by the words it takes them in: a
-// spec's, study's and optimisation's its table's (M15 step 4).
+// spec's, study's and optimisation's its table's (M15 step 4), as M13's three are.
 const rename_kinds = {
 	'unit':       NameKind.unit
 	'stream':     .stream
@@ -681,6 +759,9 @@ const rename_kinds = {
 	'spec':       .spec
 	'study':      .study
 	'optimize':   .optimize
+	'reconcile':  .reconcile
+	'controller': .controller
+	'dynamic':    .dynamic
 }
 
 // kind_word is a kind for a message.
@@ -688,12 +769,14 @@ fn kind_word(k NameKind) string {
 	return match k {
 		.spec { 'specification' }
 		.optimize { 'optimisation' }
+		.reconcile { 'reconciliation' }
+		.dynamic { 'run' }
 		else { k.str() }
 	}
 }
 
-// rename: kind (unit, stream, definition, reaction, spec, study or
-// optimize), from and to, at every place the file writes it (occurrences,
+// rename: kind (unit, stream, definition, reaction, spec, study, optimize,
+// reconcile, controller or dynamic), from and to, at every place the file writes it (occurrences,
 // step 3); or a study's output, by kind output and its study.
 fn (mut s Server) op_rename(mut e Editing, op json2.Any) ! {
 	kind_text := need_string(op, '', 'kind') or { return refuse(err.msg()) }

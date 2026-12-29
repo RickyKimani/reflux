@@ -8,12 +8,14 @@ module service
 import columns
 import envelope
 import components
+import dynamics
 import fit
 import flowsheet
 import json2
 import math
 import os
 import reactors
+import study
 import time
 
 const sheets = os.join_path(@VMODROOT, 'testdata', 'flowsheets')
@@ -315,11 +317,13 @@ fn test_a_run_that_cannot_begin_is_refused() {
 		'type = "heatr"'))
 	uri := opened(mut s, path, good)
 	cases := {
-		'reflux/solve':    [doc_params(bad, ''), "doesn't load: line 26: "]
-		'reflux/study':    [doc_params(uri, ''), 'the file has no study']
-		'reflux/optimize': [doc_params(uri, ',"name":"x"'), 'name: the file has no optimisation x']
-		'reflux/water':    ['{"a":"T=450degC","b":"P=40bar"}', "they're reflux serve's"]
-		'reflux/fit':      [doc_params('file:///nowhere.toml', ''), 'is not open']
+		'reflux/solve':     [doc_params(bad, ''), "doesn't load: line 26: "]
+		'reflux/study':     [doc_params(uri, ''), 'the file has no study']
+		'reflux/optimize':  [doc_params(uri, ',"name":"x"'), 'name: the file has no optimisation x']
+		'reflux/water':     ['{"a":"T=450degC","b":"P=40bar"}', "they're reflux serve's"]
+		'reflux/fit':       [doc_params('file:///nowhere.toml', ''), 'is not open']
+		'reflux/reconcile': [doc_params(uri, ''), 'the file has no reconciliation']
+		'reflux/dynamic':   [doc_params(uri, ',"name":"x"'), 'name: the file has no run through time x']
 	}
 	for k, method in cases.keys() {
 		c := cases[method]!
@@ -818,4 +822,256 @@ fn test_a_binary_diagrams_tables_are_its_branches_and_azeotropes() {
 	assert tables[0].rows == [[0.0, 0, 373.1, 101325], [0.1, 0.4, 360, 101325]]
 	assert tables[1].labels == ['minimum-boiling azeotrope', 'maximum-boiling azeotrope']
 	assert tables[1].rows == [[0.89, 351.3, 101325], [0.3, 380, 101325]]
+}
+
+// table_column is a table's column by its name: its unit and its values.
+fn table_column(res map[string]json2.Any, table string, name string) (string, []f64) {
+	for t in res['tables'] or { panic('no tables') }.as_array() {
+		m := t.as_map()
+		if m['name'] or { json2.Any('') }.str() != table {
+			continue
+		}
+		heads := m['columns'] or { panic('no columns') }.as_array().map(it.as_map())
+		k := heads.map(it['name'] or { json2.Any('') }.str()).index(name)
+		assert k >= 0, '${table} has no ${name}'
+		rows := m['rows'] or { panic('no rows') }.as_array().map(it.as_map()['values'] or { panic('no values') }.as_array())
+		return heads[k]['unit'] or { json2.Any('') }.str(), rows.map(if it[k] is json2.Null {
+			math.nan()
+		} else {
+			it[k].f64()
+		})
+	}
+	panic('no table ${table}')
+}
+
+const time_file = os.join_path(@VMODROOT, 'testdata', 'm13_dynamic', 'separator.toml')
+
+// A run through time is its report, told as it goes, and its table is its CSV's
+// columns in the session's units: a temperature on its scale, a difference of two not.
+fn test_a_run_through_time_is_its_report() {
+	mut s, rec := session('engineering')
+	text := os.read_file(time_file)!.replace('record = { gas = "gas.F",', 'record = { warmer = "gas.T - feed.T", hot = "gas.T", more = "gas.P - fuel.P", gas = "gas.F",').replace('(fuel.F + product.F)" }', '(fuel.F + product.F)", last = "oil.T - feed.T" }')
+	uri := opened(mut s, time_file, text)
+	ask(mut s, 1, 'reflux/dynamic', doc_params(uri, ',"name":"step"'))
+	res := answer_to(mut s, rec, 1)['result']!.as_map()
+	l := flowsheet.load_text(text, makers: all_makers(), dir: os.dir(time_file))!
+	plan := l.dynamics.filter(it.name == 'step')[0]
+	want := dynamics.run(l, plan)!.report(l, uri_path(uri)?)
+	assert same_json(res['report']!, want.json())
+	assert res['csv']!.str() == want.csv()
+	assert res['tables']!.as_array().len == 1
+	_, secs := table_column(res, 'run', 'time')
+	assert secs == want.times
+	t_unit, t := table_column(res, 'run', 'gas.T')
+	assert t_unit == 'degC'
+	hot_unit, hot := table_column(res, 'run', 'hot')
+	warmer_unit, warmer := table_column(res, 'run', 'warmer')
+	more_unit, more := table_column(res, 'run', 'more')
+	reading_unit, reading := table_column(res, 'run', 'pressure.reading')
+	point_unit, point := table_column(res, 'run', 'pressure.set_point')
+	open_unit, open := table_column(res, 'run', 'pressure.output')
+	last_unit, _ := table_column(res, 'run', 'last')
+	assert last_unit == 'K'
+	assert hot_unit == 'degC' && warmer_unit == 'K' && more_unit == 'bar', '${hot_unit} ${warmer_unit} ${more_unit}'
+	assert reading_unit == 'bar' && point_unit == 'bar' && open_unit == ''
+	gas := want.streams.filter(it.name == 'gas')[0]
+	fed := want.streams.filter(it.name == 'feed')[0]
+	fuel := want.streams.filter(it.name == 'fuel')[0]
+	for k in 0 .. want.times.len {
+		assert math.abs(t[k] - (gas.temperature[k] - 273.15)) <= 1e-12 && hot[k] == t[k]
+		assert math.abs(warmer[k] - (gas.temperature[k] - fed.temperature[k])) <= 1e-12
+		assert math.abs(more[k] - (gas.pressure[k] - fuel.pressure[k]) / 1e5) <= 1e-13
+		assert math.abs(reading[k] - want.controllers[0].reading[k] / 1e5) <= 1e-13
+		assert math.abs(point[k] - want.controllers[0].set_point[k] / 1e5) <= 1e-13
+		assert open[k] == want.controllers[0].output[k]
+	}
+	// It says how far it's got, at each hundredth at most, and at its end.
+	mut before := -1.0
+	mut told := 0
+	mut short := 0
+	for m in written(mut s, rec).filter(it.contains('"kind":"time"')) {
+		q := decoded(m)['params']!.as_map()
+		at := q['at']!.f64()
+		assert q['lasts']!.f64() == 1800.0 && (at >= before + 18.0 || at == 1800.0 || before < 0.0)
+		before = at
+		told++
+		if at < 1800.0 {
+			short++
+		}
+	}
+	assert before == 1800.0 && told > 10 && told <= 101, '${told}'
+	assert short > 10, '${short} told before its end'
+	// Its end is told however near the last was.
+	mut prog := &Progress{
+		out:   s.out
+		id:    '7'
+		flag:  &Flag{}
+		lasts: 100.0
+	}
+	for moment in [0.0, 0.5, 99.5, 99.9, 100.0] {
+		prog.at(moment)
+	}
+	ats := written(mut s, rec).filter(it.contains('"kind":"time"') && it.contains('"id":7,')).map(decoded(it)['params']!.as_map()['at']!.f64())
+	assert ats == [0.0, 99.5, 100.0]
+}
+
+// What a controller moves is in its own quantity's unit, a feed's temperature here.
+fn test_a_controllers_output_is_in_its_inputs_unit() {
+	mut s, rec := session('engineering')
+	text := os.read_file(time_file)! + '
+[controller.warm]
+reads = "gas.T"
+set_point = "300 K"
+moves = "feed.feed.T"
+between = ["290 K", "330 K"]
+action = "reverse"
+range = ["250 K", "350 K"]
+gain = 0.5
+integral_time = "5 min"
+
+[dynamic.short]
+lasts = "1 min"
+every = "10 s"
+'
+	uri := opened(mut s, time_file, text)
+	ask(mut s, 1, 'reflux/dynamic', doc_params(uri, ',"name":"short"'))
+	res := answer_to(mut s, rec, 1)['result']!.as_map()
+	unit, fed := table_column(res, 'run', 'warm.output')
+	_, t := table_column(res, 'run', 'feed.T')
+	assert unit == 'degC' && fed.len == 7 && math.abs(fed[0] - 36.85) <= 1e-9, '${unit} ${fed}'
+	for k in 0 .. t.len {
+		assert math.abs(fed[k] - t[k]) <= 1e-9, '${fed} ${t}'
+	}
+}
+
+// One stopped answers with what it had done; one that can't start says why, as its
+// command's report does.
+fn test_a_run_through_time_stopped_or_refused() {
+	mut s, rec := session('SI')
+	text := os.read_file(time_file)!
+	uri := opened(mut s, time_file, text.replace('lasts = "30 min"\nevery = "1 min"', 'lasts = "300 min"\nevery = "1 s"'))
+	ask(mut s, 1, 'reflux/dynamic', doc_params(uri, ',"name":"step"'))
+	deadline := time.now().add(120 * time.second)
+	for time.now() < deadline {
+		if written(mut s, rec).filter(it.contains('"kind":"time"')).len >= 2 {
+			break
+		}
+		time.sleep(2 * time.millisecond)
+	}
+	s.handle('{"jsonrpc":"2.0","method":"$/cancelRequest","params":{"id":1}}')
+	e := answer_to(mut s, rec, 1)['error']!.as_map()
+	assert e['code']!.int() == request_cancelled && e['message']!.str() == 'cancelled'
+	data := e['data']!.as_map()
+	report := data['report']!.as_map()
+	assert report['status']!.str() == 'stopped' && report['reason']!.str() == 'the run was stopped'
+	_, secs := table_column(data, 'run', 'time')
+	assert secs.len > 100 && secs.last() < 18000.0 && secs.last() == report['stopped_at']!.f64()
+	assert data['csv']!.str().trim_right('\n').split('\n').len == secs.len + 1
+
+	shut := opened(mut s, time_file.replace('separator', 'shut'), text.all_before('[controller.pressure]').replace('opening = 0.4\n', '') +
+		'[dynamic.run]\nlasts = "10 min"\n')
+	ask(mut s, 2, 'reflux/dynamic', doc_params(shut, ''))
+	res := answer_to(mut s, rec, 2)['result']!.as_map()
+	failed := res['report']!.as_map()
+	assert failed['status']!.str() == 'failed' && failed['reason']!.str().contains('nothing sets the flow of gas'), failed.str()
+	assert failed['file']!.str() == uri_path(shut)?
+	assert res['tables']!.as_array().len == 0 && res['csv']! is json2.Null
+	// Stopped before it moved at all, it was stopped, and didn't fail.
+	mut flag := &Flag{}
+	flag.cancel()
+	mut prog := &Progress{
+		out:  s.out
+		id:   '9'
+		flag: flag
+	}
+	said := run_dynamic(&Job{
+		id:     '9'
+		loaded: flowsheet.load_text(text, makers: all_makers(), dir: os.dir(time_file))!
+		name:   'step'
+	}, mut prog)
+	none_ := decoded(said)['error']!.as_map()
+	assert none_['code']!.int() == request_cancelled && none_['message']!.str() == 'cancelled before it moved'
+}
+
+// A reconciliation is its report, and its tables are its numbers in the session's units:
+// what's read on its scale, an error and a change as differences.
+fn test_a_reconciliation_is_its_report() {
+	mut s, rec := session('engineering')
+	path := os.join_path(@VMODROOT, 'testdata', 'm13_reconcile', 'bypass.toml')
+	text := os.read_file(path)! + '
+[reconcile.warm]
+readings = [
+	{ of = "f4.T", value = "48 degC", error = "0.5 degC" },
+	{ of = "f6.T", value = "315 K", error = "1 K", use = false },
+	{ of = "f1.F", value = "101 mol/s", error = "2 %" },
+	{ of = "f5.P", value = "3.9 barg", error = "0.1 bar" },
+]
+vary = [
+	{ key = "unit.exchanger.outlet_T", least = "310 K" },
+	{ key = "unit.bypass.outlet_P", most = "9 bar" },
+]
+'
+	uri := opened(mut s, path, text)
+	ask(mut s, 1, 'reflux/reconcile', doc_params(uri, ',"name":"warm"'))
+	res := answer_to(mut s, rec, 1)['result']!.as_map()
+	l := flowsheet.load_text(text, makers: all_makers(), dir: os.dir(path))!
+	plan := l.reconciliations.filter(it.name == 'warm')[0]
+	want := study.reconcile(l, plan).report(uri_path(uri)?, []string{})
+	assert want.reason == '', want.reason
+	assert same_json(res['report']!, want.json()) && res['csv']!.str() == want.csv()
+	unit, warm := table_column(res, 'readings', 'f4.T')
+	assert unit == 'degC' && math.abs(warm[0] - 48.0) <= 1e-12 && math.abs(warm[1] - (want.readings[0].reconciled? - 273.15)) <= 1e-12
+	by_unit, by := table_column(res, 'differences', 'f4.T')
+	assert by_unit == 'degC' && math.abs(by[0] - 0.5) <= 1e-12
+	assert math.abs(by[1] - (want.readings[0].reconciled? - want.readings[0].read)) <= 1e-12
+	assert math.abs(by[2] - want.readings[0].standard_error?) <= 1e-12
+	p_unit, p := table_column(res, 'readings', 'f5.P')
+	q_unit, q := table_column(res, 'differences', 'f5.P')
+	assert p_unit == 'bar' && q_unit == 'bar' && math.abs(p[0] - 4.91325) <= 1e-12 && math.abs(q[0] - 0.1) <= 1e-14
+	_, off := table_column(res, 'checks', 'standard errors')
+	_, check := table_column(res, 'checks', 'check')
+	for k, r in want.readings {
+		assert off[k] == r.standard_errors or { math.nan() } || (r.standard_errors == none && math.is_nan(off[k])), r.of
+		assert check[k] == r.check or { math.nan() } || (r.check == none && math.is_nan(check[k])), r.of
+	}
+	key_unit, moved := table_column(res, 'inputs', 'unit.exchanger.outlet_T')
+	i := want.inputs[0]
+	assert key_unit == 'degC' && moved.len == 6
+	assert math.abs(moved[0] - 46.85) <= 1e-12 && math.abs(moved[1] - 36.85) <= 1e-12 && math.is_nan(moved[2])
+	for k, x in [i.value?, i.lower?, i.upper?] {
+		assert math.abs(moved[3 + k] - (x - 273.15)) <= 1e-12
+	}
+	_, held := table_column(res, 'inputs', 'unit.bypass.outlet_P')
+	assert math.is_nan(held[1]) && math.abs(held[2] - 9.0) <= 1e-14
+	d_unit, d := table_column(res, 'input differences', 'unit.exchanger.outlet_T')
+	assert d_unit == 'degC' && math.abs(d[0] - (i.value? - i.start)) <= 1e-12 && math.abs(d[1] - i.standard_error?) <= 1e-13
+}
+
+// A reconciliation that has no answer says so in its report, with no numbers made up.
+fn test_a_reconciliation_cancelled_or_with_no_answer() {
+	mut s, rec := session('SI')
+	path := os.join_path(@VMODROOT, 'testdata', 'm13_reconcile', 'bypass.toml')
+	text := os.read_file(path)! + '\n[reconcile.few]\nreadings = [{ of = "f1.F", value = "101 mol/s", error = "1 mol/s" }]\nvary = [{ key = "feed.f1.flow" }, { key = "unit.split.flows.f2" }]\n'
+	uri := opened(mut s, path, text)
+	ask(mut s, 1, 'reflux/reconcile', doc_params(uri, ',"name":"few"'))
+	res := answer_to(mut s, rec, 1)['result']!.as_map()
+	assert res['report']!.as_map()['status']!.str() == 'failed'
+	unit, read := table_column(res, 'readings', 'f1.F')
+	assert unit == 'mol/s' && read[0] == 101.0 && math.is_nan(read[1])
+	// Stopped as it began, it has no answer to keep.
+	l := flowsheet.load_text(text, makers: all_makers(), dir: os.dir(path))!
+	mut flag := &Flag{}
+	flag.cancel()
+	mut prog := &Progress{
+		out:  s.out
+		id:   '9'
+		flag: flag
+	}
+	said := run_reconcile(&Job{
+		id:     '9'
+		loaded: l
+		name:   'all'
+	}, mut prog)
+	e := decoded(said)['error']!.as_map()
+	assert e['code']!.int() == request_cancelled && e['data']!.as_map()['report']!.as_map()['status']!.str() == 'failed'
 }
