@@ -1,0 +1,33 @@
+format = 9
+[components]
+names = ["propane", "methane"]
+[model]
+equation = "PR"
+[feed.gas]
+T = "20 degC"
+P = "20 bar"
+flow = "100 kmol/h"
+mole_fractions = { methane = 1 }
+[unit.valve]
+type = "valve"
+in = "liquid"
+out = "cold"
+outlet_P = "2.5 bar"
+[unit.chiller]
+type = "heat_exchanger"
+hot_in = "gas"
+cold_in = "cold"
+hot_out = "chilled"
+cold_out = "suction"
+hot_outlet_T = "0 degC"
+[unit.compressor]
+type = "compressor"
+in = "suction"
+out = "hot"
+outlet_P = "12 bar"
+efficiency = 0.75
+[unit.condenser]
+type = "heater"
+in = "hot"
+out = "liquid"
+outlet_T = "30 degC"

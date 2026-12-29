@@ -1,0 +1,406 @@
+# M16 plan — everyday gaps, known faults, and a faster PC-SAFT
+
+Status: **approved as drafted on 2026-12-29.** Built on branch `m16`, from `main` at
+`0c214e0` (0.13.0), and ending in v0.14.0. Its open choices were left to the plan by
+the owner the same day, and are settled below. Step 0 is done (2026-12-29). It settles D9,
+amends criterion 3, D6, D8, D10, D14, D22 and step 2, and has its mockups, all approved on
+2026-12-29.
+
+## Goal
+
+1. Faults we know of, fixed first.
+2. PC-SAFT's flash as fast as FeOS's, and CPA's faster the same way.
+3. Closed loops: a fridge or a steam cycle drawn as a loop, with no feed.
+4. Petroleum cuts, from a boiling point and a density or from a distillation curve.
+5. Tray efficiencies in columns.
+6. Three new units: a pipe, a liquid–liquid extractor and a yield reactor.
+7. A Windows installer that's reflux's own, in place of the stock wizard.
+8. Beside them: the seven lessons still to write, and a look at vulpi.
+
+## Why FeOS is faster
+
+It was PC-SAFT, not CPA: FeOS has no CPA in our benchmark. M12 measured its flash
+at 6.9 times reflux's speed and left the reason open. It's settled now, with a
+prototype (`spike/m16/pcsaft/`).
+
+**FeOS has no better method. reflux does the same sums about twenty times over.**
+
+One flash of a five-component gas (200 K, 30 bar) asks PC-SAFT for:
+
+| Call | How many | Each |
+|---|---|---|
+| F and its two slopes in V, for the volume solver | 3,415 | 3.6 µs |
+| F's gradient, at each volume found | 162 | 15 µs |
+| F's second derivatives | 1 | 90 µs |
+
+- **The volume solver takes about 20 steps a root,** and each step costs a whole
+  PC-SAFT. Only the volume changes between steps. The segment diameters, the
+  sums over pairs and the 14 polynomial coefficients depend on T and the
+  composition alone, and are worked out again every time.
+- **`thermo.Model` already asks for the split:** "whatever depends only on T and n
+  belongs here, computed once". The cubics do it. `PcSaftVolume` and `CpaVolume`
+  keep nothing.
+- **The sums run on hyper-dual numbers,** four doubles each, in arrays allocated
+  on the heap at every call.
+
+The prototype computes the fixed part once and takes the gradient by hand. All
+three were timed in turns on the laptop:
+
+| PT flash, µs | Turn 1 | Turn 2 |
+|---|---|---|
+| reflux 0.13.0 | 17,848 | 14,678 |
+| **The prototype** | **1,925** | **1,413** |
+| FeOS 0.11.0, from Python | 1,537 | 1,513 |
+
+Its F and first derivatives agree with today's to 1.6e-13, and the vapour
+fractions to 1e-14.
+
+**What it doesn't cover:** association, the second derivatives (which the
+envelope leans on: 655 ms against FeOS's 194 in M12), and CPA. CPA has the same
+fault. One of its flashes makes 1,604 volume evaluations at 17 µs each, solving
+the association from scratch every time.
+
+**What's left after it:** the 20 steps a root are now over half of the flash. See
+D4.
+
+## What else the research found
+
+### Closed loops
+
+- **Two closed loops, refused two ways.** The fridge says "nothing feeds the loop of
+  valve1, heater1, compressor1, heater2", which is right. A chiller, the same
+  loop with its cold side in a heat exchanger that also cools a gas, says "chiller:
+  an inlet has no flow, so there is nothing to exchange". The gas feeds the
+  exchanger, so reflux takes the loop as fed.
+- **So the check has to follow the material, not the units.** An exchanger's two sides
+  never mix.
+- **What's missing is small.** In a closed loop the flow and the composition can't be
+  found, so they have to be given. P and enthalpy can be, by M13's Newton.
+
+### Petroleum cuts
+
+- **Seader's absorbers can't be the check** that the path-to-1.0 draft made them
+  (examples 10.4 and 10.8). The book says only "a high-molecular-weight oil" (example
+  5.3), with no boiling point or density. They can be solved with an oil we choose,
+  and compared, not matched.
+- **DWSIM is a second source, already installed.** Its library has Lee–Kesler's,
+  Riazi–Daubert's and Farah's correlations as functions a script can call.
+- **NeqSim needs Java,** which isn't on this machine.
+- **reflux's own compounds can test the correlations.** 637 of them have a boiling point,
+  a specific gravity, Tc, Pc and ω, some 210 of them hydrocarbons.
+
+### The units
+
+- **The extractor has a fine reference:** Seader's example 10.5, benzene from
+  *n*-heptane with DMF and water. It prints its NRTL constants, five stages'
+  flows and compositions to four figures, and a second case.
+- **`fluids` 1.3.1 has Beggs and Brill's two-phase pressure drop** and the friction
+  factors. It already comes with `chemicals`, which our fixtures use. DWSIM has Beggs
+  and Brill and Lockhart–Martinelli.
+- **M7 skipped one of ChemSep's examples for its stage efficiency.** It can be
+  compared now.
+- **ChemSep's help says it does liquid–liquid extraction.** None of its shipped examples
+  is one, so whether its solver runs from a script on such a case isn't known.
+
+### The Windows installer
+
+- **`tauri.conf.json` says nothing about it,** so it's NSIS's wizard as it comes: a
+  welcome, a folder, a Start menu page, a progress list and a finish, with Next between them.
+- **Pictures alone won't make it ours.** Tauri takes a header, a side picture and icons, but
+  the pages, their order and most of their words stay. NSIS also scales pictures crudely, so
+  they blur on a sharp screen. Its hooks run before and after the files are copied, and can't
+  change a page.
+- **Tauri takes a whole script of our own** (`nsis.template`). NSIS still does the work
+  underneath, so the silent install, the uninstaller and the WebView2 download stay.
+- **Updating is the worst of it.** With another version there, it says "Already Installed" and
+  asks you to choose an operation. With reflux open, it says "Click OK to kill it", and Windows
+  is then told to force it shut, whatever hasn't been saved.
+- **It doesn't carry reflux's own licence,** nor those of what the window is built from (on the
+  deferred list since M15).
+
+## Exit criteria
+
+1. **The faults in steps 1 to 4 are fixed,** each with a test that fails on v0.13.0.
+2. **PC-SAFT is as fast as FeOS.**
+   - Its PT flash takes no more than 1.25 times FeOS's time, in turns on one machine.
+   - Its envelope takes no more than half of v0.13.0's time.
+   - Its values stay within M12's bounds of mpmath's. The hyper-dual form stays, as the
+     test's second opinion.
+   - CPA's flash takes no more than half of v0.13.0's time.
+3. **Closed loops solve.**
+   - The fridge and the steam cycle, drawn as loops, give their answers as lines, each
+     flow, P and enthalpy within 1e-9.
+   - So does a chiller through an exchanger, and two fridges in cascade.
+   - A specification can size one: the flow that takes 10 kW from the cold side.
+   - A loop with nothing to set its pressure, or its energy, is refused with what would
+     settle it. **Amended in step 0:** the loop's own equations say whether something is
+     left open, not the kinds of its units. It used to say "only duties to set its
+     energy", but a fridge with both duties given does close.
+4. **Cuts are right.**
+   - Each correlation gives its source's worked figures, and DWSIM's to rounding.
+   - Against reflux's own hydrocarbons, each property's deviation is recorded as a
+     number that can't grow.
+   - A distillation curve cut up and put together again is the curve, and the cuts'
+     mass and volume add up to the whole's.
+   - Seader's 10.4 and 10.8 solve with a stated oil, their products recorded beside the
+     book's.
+5. **Tray efficiencies are right.** At 100% every column golden is unmoved. ChemSep's
+   example agrees within M7's bounds. The final check is made from scratch, as now.
+6. **The pipe is right.** Each formula is `fluids`' to 1e-12. A gas at constant T follows
+   its closed form, and a pipe standing full of liquid gives ρgh. DWSIM's pipe is
+   compared by state, each difference explained.
+7. **The extractor is right.**
+   - Seader's 10.5, both cases, to the figures printed.
+   - One stage is the decanter's answer. Five stages are five decanters joined in
+     reflux, to 1e-9.
+   - Every stage's two liquids are in balance, and each is stable, checked from
+     scratch.
+8. **The yield reactor conserves mass** to 1e-12, and says by how much each element is out.
+9. **Everything new is in every place:** the file, the report, the diagram and its
+   forms, the command line, Python, a study's inputs and exact or estimated derivatives.
+   A run through time takes each or refuses it with why.
+10. **Nobody needs the text** to make a closed loop, a cut, a curve or any new unit.
+    The mockups come first, for your approval.
+11. **No answer moves** but `cpa_decanter`'s, and that only in rounding. No solve is
+    more than 10% slower.
+12. **The installer is reflux's own.**
+    - Installing takes one press, with the folder and the shortcut under Options. Updating
+      takes one press, and says from which version to which.
+    - It never closes reflux over unsaved work.
+    - It's sharp at 100, 150 and 200%, right in Windows' light, dark and contrast themes, and
+      can be used from the keyboard alone.
+    - The uninstaller matches it, and says what it leaves behind.
+    - `/S` installs just what it did, and CI's install test and the Sandbox's still pass.
+13. **Released as v0.14.0,** with its docs and the exit review.
+
+The lessons and vulpi aren't criteria, so neither can hold up the release.
+
+## Decisions
+
+| # | Decision | Choice | Why |
+|---|---|---|---|
+| D1 | Scope | The eight above. Not a crude tower: its pumparounds and side strippers need sparse matrices, and it goes after 1.0. | M13 turned out not to need them, so nothing has built them. |
+| D2 | Order | Faults and speed first, in a pull request of their own. | People have the faults now. If one can't wait, that part can be released alone as 0.13.1. |
+| D3 | PC-SAFT and CPA | What depends on T and n is computed once, in `volume_function`. The gradient is written once, for plain numbers and for duals, so the second derivatives are nc + 2 sweeps of it: 7 for five compounds, where today's are 28 evaluations of F. CPA's association starts from the last volume's answer. | The prototype, for the first half. The second is `activity`'s way of doing it, not yet measured here: step 5 does. |
+| D4 | The volume solver's 20 steps | **Left alone.** A better start would help every model, PR's flash too, but it would move every golden in its last digits. | It gets a change of its own after M16, so that nothing else can hide in it. Until then it's on the deferred list. |
+| D5 | A closed loop in the file | `[loop.NAME]`, with the `stream` it's told at, its `flow` and its `mole_fractions`. A first guess at T and P is optional. | It's what a feed gives, less the two things the loop decides. |
+| D6 | Solving one | Newton on P and enthalpy at that stream, its flows held. The answer stands only if the stream comes back as it left, and heat and work around the loop add to zero. **Amended in step 0:** the scaled matrix's smallest singular value says whether anything is left open. Zero is refused by naming what's free to move, and nearly zero is refused too, since rounding would choose the answer. A specification on the loop's flow falls back on M8's nested solve. | M13's solver, with fewer unknowns. |
+| D7 | What counts as closed | Paths of material: an optional interface by which a unit says which outlets each inlet reaches. The exchanger is the one that needs it. | The chiller, above. |
+| D8 | Cuts in the file | `[cut.NAME]`: `boiling_point`, `specific_gravity`, and `molar_mass` if known. It's then a component like any other. `[assay.NAME]`: a curve's points, its kind, the whole's density and how many cuts. A feed takes the assay by name. **Amended in step 0:** the density is a specific gravity or an API gravity (`api_gravity`), each typed as it was measured. An assay `kerosene`'s cuts are `kerosene_1`, `kerosene_2` and so on, and its name stands in a feed's fractions beside other compounds. | Nothing downstream has to know what a cut is. |
+| D9 | Which correlations | **Settled in step 0:** Kesler and Lee's for Tc, Pc, ω and the gas's Cp, and Riazi and Daubert's of 1987 for the molar mass. One default, and any value can be typed over it. Every estimated value says so, and by what. DWSIM is the second source, not NeqSim. | Measured, as M5b chose its transport. DWSIM is already here, and NeqSim would need Java installed. |
+| D10 | Which curves | True boiling point (TBP) and ASTM D86, turned into TBP by the API's method. **Amended in step 0:** the method stops at 95%, so the last 5% carry on in a straight line, and the application says so. Every cut takes one Watson K, chosen so that their densities add up to the whole's. | The two an assay usually gives. |
+| D11 | What a cut can't do | No formula, so no reaction by elements, and no heat of formation: a reactor that needs either refuses it by name. No UNIFAC groups. | An invented value would look like a measured one. |
+| D12 | Tray efficiency | Murphree's, on the vapour: one for the column, or one for a range of stages. Never on the condenser or reboiler. K at the stage's own compositions, as Naphtali and Sandholm take it. | The textbook's, and ChemSep's. |
+| D13 | The pipe | One phase: Darcy, with Colebrook's friction factor and laminar flow. Two phases: Beggs and Brill, at any slope. Length, diameter, roughness, rise and fittings. Heat by a U and the surroundings' T, by a duty, or none. P and enthalpy integrated along it. Two liquids refused, and so is a flow at the speed of sound. | One method that covers every slope, with an independent reference. |
+| D14 | The extractor | Counter-current stages in a new unit, `extractor`, in the `columns` module. Each stage is two liquids in balance, at a given T or adiabatic. Solved by Newton on M7's block solver. A stage where the two would mix fully is refused by number. **Amended in step 0:** it starts from the two liquids that all the feed and solvent together make, then from a perfect separation if that fails. Stage 1 is where the feed enters. | An extractor's stage is a column's with a second liquid for its vapour, but its start and its failures are its own. |
+| D15 | The yield reactor | Each product's yield as mass per mass of feed, or of one named reactant. They must add up in mass, or it's refused. Elements that don't balance are a warning, with how much. | Measured yields never balance to the atom, and cuts have no atoms. |
+| D16 | Refusals' numbers | An error carries its numbers with their dimensions. The command line writes them in SI, the application in your units, both rounded to six figures. | The deferred list: "above the lowest inlet, 1e+07 Pa" with bar chosen. |
+| D17 | Derivatives | Exact for the yield reactor, the efficiencies and the extractor, from the matrix it solves with. The pipe is differenced alone. | Beggs and Brill's flow patterns have edges, where an exact slope would be one side's. |
+| D18 | Runs through time | A pipe and a yield reactor settle at once. An extractor is refused, as columns are. A closed loop is refused too. | Its trays hold liquid. A closed loop's flow would need its own dynamics. |
+| D19 | Formats | File format 11, report format 10. ABI 2 stays. | New tables, and new tables in the report. |
+| D20 | Lessons | One at a time, for you to accept, in `docs/lessons-plan.md`'s order, between steps. `fuel-cell`'s cites published books and papers only, never your coursework or its files. | They wait on you, so they shouldn't wait on a bundle. A reader can look up a published source. |
+| D21 | Vulpi | A look in January, timed: does the stub start with its sidecar, and what would moving cost? A written answer and no move. | You put it off to then. |
+| D22 | The installer | Our own NSIS script through Tauri's `template`, with our own pages: one window with the logo, **Install**, Options, the progress in words, then **Open reflux**. Ordinary Windows controls. Pictures made from `brand/` at each scale. A running reflux is asked to close, so that it can ask about saving, and is never forced. It carries every licence. A test holds our copy to the pinned Tauri's script, so an upgrade can't drift unseen. **Amended in step 0,** at the owner's word: the installer, the updater and the uninstaller speak as other programs' do ("Create a desktop shortcut", "Installation complete"). | Not a program of our own: that would mean writing the uninstaller, the updating and the WebView2 download again, all of which NSIS has right. |
+| D23 | Checks | `affected.vsh` in a bundle. A full tcc check at the end of B, and at the end of G. | It takes over an hour and a half now. |
+
+## Steps
+
+| Bundle | Steps | Ends with |
+|---|---|---|
+| A | 0 | Spikes, and mockups for you |
+| B | 1 to 6 | Faults and speed; a full check; the first pull request |
+| C | 7 to 8 | Closed loops |
+| D | 9 to 10 | Petroleum cuts |
+| E | 11 to 13 | Efficiencies, the pipe, the yield reactor |
+| F | 14 | The extractor |
+| G | 15 to 19 | Python, the application, the installer, the examples, the release; a full check; the second pull request |
+
+B doesn't wait for A. C, D, E and F don't need each other, so their order can change.
+
+0. **Spikes and mockups — done** (2026-12-29; "Step 0, written up", below). The FeOS
+   question was done before it, above. The rest:
+   - Lee–Kesler's and Riazi–Daubert's correlations on reflux's own hydrocarbons (D9);
+   - whether ChemSep's solver runs an extractor from a script;
+   - a closed loop by hand, on M13's Newton, the chiller among them;
+   - Seader's 10.5 by a prototype, and what start it needs;
+   - **mockups:** a loop's form and how the diagram shows one, a cut's and a curve's in
+     Components, the three units' forms and symbols, and the installer's window: installing,
+     updating, done and uninstalling.
+1. **Reactions, reactors and vessels.** `reflux kinetics check` and `explain` read any format
+   (they refuse 4 and later, so nothing the application writes). A Gibbs reactor whose
+   feed can't change gives it back. A vessel's second start no longer begins from two
+   identical phases, where rounding decides what comes of it (found by M13's CI).
+2. **Asked for the impossible.** A column asked for more product than its feeds, which now
+   takes 17 s and never says why, and an exchanger's outlet past the other side's inlet:
+   both refused before anything's solved. **Added in step 0:** a feed warmed by its own
+   product, which v0.13.0 refuses though it has an answer ("Step 0, written up").
+3. **Refusals in your units** (D16).
+4. **The application's small ones.** A whole phase envelope no longer sounds cut short, a
+   splitter's third outlet can be changed, a feed's percentages can be edited, Models fits
+   a narrow window, and a shortcut column's design says which stages it counts.
+5. **PC-SAFT** (D3), its second derivatives and its association among them.
+6. **CPA** the same way, then the timings against FeOS and DWSIM.
+7. **Closed loops solved** (D5 to D7), their refusals, and the report.
+8. **Closed loops varied:** specs and studies on a loop's flow, and their derivatives.
+9. **Cuts** (D8, D9, D11).
+10. **Curves** (D10), their cuts, and Seader's two absorbers with a stated oil.
+11. **Tray efficiencies** (D12).
+12. **The pipe** (D13), its profile and its plot.
+13. **The yield reactor** (D15).
+14. **The extractor** (D14), its stages in the report and a plot.
+15. **Python and the command line** for all of it.
+16. **The application:** symbols, forms, the palette, the loop on the diagram, cuts and
+    curves in Components.
+17. **The Windows installer** (D22). It needs nothing from the other steps, so it can move.
+18. **Four new examples:** a chiller with a closed loop, acetic acid taken from water, a
+    pipeline, and an oil cut up.
+19. **Speed, the release and the exit review.**
+
+**Beside the steps:**
+
+- **Lessons:** `natural-gas`, `depropanizer`, `co2-wash`, `water-butanol`, `methanol-plant`,
+  `steam-reformer`, `fuel-cell`.
+- **Vulpi,** in January (D21).
+
+## Step 0, written up
+
+The code is in `spike/m16/`, and the mockups in `reflux-extras/m16-forms`.
+
+### A fault it found: a feed warmed by its own product
+
+**v0.13.0 can't solve the commonest way to save heat.** A feed passes through an
+exchanger, then a furnace, and the furnace's product goes back through the exchanger to
+warm it (`loops/feed_effluent.toml`). Every method stops at the first pass with
+"economiser: an inlet has no flow, so there is nothing to exchange".
+
+- **Why:** a recycle starts empty, and the exchanger refuses an empty side.
+- **The cure, tried in the worktree and taken out again:** an exchanger that can't exchange
+  yet passes both streams through unchanged. All five methods then solved it in two passes,
+  with balances to 4.6e-11.
+- **What the real fix needs besides:** a refusal if an exchanger is still idle in the
+  answer, and its derivatives for Newton.
+- It goes in step 2.
+
+### Closed loops
+
+M13's exact derivatives close them. The unknowns are P and enthalpy at one stream.
+
+| Loop | Iterations | What came of it |
+|---|---|---|
+| A propane fridge | 2 | 12.020 kW taken in, 4.318 kW of work |
+| The same, begun 60 K and 9 bar off | 5 | the same answer |
+| Sized to take 10 kW | 4 | 0.83193 mol/s |
+| Both its duties given | 2 | closes: the work makes up the difference |
+| A chiller, its cold side a gas's exchanger | 2 | |
+| Two fridges in cascade | 2 | |
+| A steam cycle, on IF97 and on IAPWS-95 | 2 | |
+| Pressures given only as differences | refused | singular value 0: P is free |
+| Hot water, with a pump and two duties | refused | singular value 2.5e-5: rounding would choose |
+
+- Heat and work around each loop add up to between 1e-7 and 1e-11 W.
+- **The hot water needs a message of its own.** Left to run, it fails with "no temperature
+  from 10 K to 10000 K", which tells nobody what's wrong.
+- **Sizing can start where nothing moves.** With the suction wet, its T doesn't change with
+  the flow. Newton stops there, so M8's nested solve has to follow.
+- **A fridge whose liquid warms its own suction** meets the fault above. Cut at a second
+  stream, it closes in 2. Step 7 has to show it closing with one.
+
+### Petroleum cuts
+
+Four sets of correlations, tried on the 140 of reflux's hydrocarbons that boil at 300 K or
+above and have data worth trusting. Mean errors, %:
+
+| | Kesler–Lee | Riazi–Daubert 1980 | Riazi–Daubert 1987 | Twu |
+|---|---|---|---|---|
+| Tc | 0.72 | 0.74 | 0.68 | 0.66 |
+| Pc | 4.19 | 3.33 | 3.41 | 3.88 |
+| Molar mass | 4.71 | 3.17 | 3.97 | |
+| PR's vapour pressure, 50 K below Tb | **2.80** | 4.92 | 4.12 | 3.28 |
+| PR's vapour pressure, 100 K below Tb | **7.0** | 13.7 | 11.7 | 8.8 |
+
+- **Kesler and Lee's win where it counts.** A cut is used for its vapour pressure, and
+  there their errors in Tc, Pc and ω cancel best.
+- **Their molar mass drifts with boiling point,** to 8.6% high at 500 to 600 K. Riazi and
+  Daubert's of 1987 is 2.7% there. Their 1980 one does better over the whole set, but was
+  made for lighter cuts.
+- The gas's Cp is within 3.2% at 300 K and 5.4% at 900 K, on average.
+- Each formula gives DWSIM's own numbers to 3e-16.
+
+**For step 9 to record:**
+
+- **DWSIM's second copy of these** gives one Pc 9.87 times too high, and its molar mass by
+  Lee and Kesler comes out negative for *n*-heptane.
+- **ChemSep's data has faults:** the density of biphenyl and of the 2-methyl-1-alkenes, and
+  squalane's vapour pressure (0.17 atm at its boiling point), among others. They go in
+  `data-quality.md`.
+- **The D86 conversion's constants** in the mockup are from memory. Step 10 needs a source.
+
+### The extractor
+
+- **The prototype gives Seader's example 10.5,** both cases, to one in the last figure
+  printed at every stage. Balances close to 1.7e-13, and each stage's own two-liquid flash
+  agrees to 2e-9.
+- **The start matters.** Over 108 cases, the two liquids of everything together solved 92,
+  in 5 or 6 iterations on the book's. A perfect separation solved 82, in 17 and 19.
+- **13 cases were solved by neither.** Nearly all are dry DMF with a feed of 60% benzene,
+  where everything together is one liquid. With one stage that means no answer. With more
+  it isn't proved.
+- **ChemSep's solver can't be a second reference.** It takes the case from a script, then
+  stops on a number that isn't one. No criterion needed it.
+
+### The installer
+
+**NSIS can draw a window of our own.** `installer/window.nsi`, built with the NSIS that
+Tauri downloads, is one window at our size with Windows 11's own buttons, the logo, and a
+light and a dark theme. It installs nothing. What it showed:
+
+- Windows gives the default button a blue edge, not a blue fill. The mockup follows it.
+- A colour held in a variable is read as black, so each theme's colours are written out.
+- NSIS brings its Back button back on every page after the first, so it's moved out of sight.
+- The laptop's screen is at 100%. The other scales and the contrast themes wait for step 17.
+- reflux's settings are in the web view's store, `AppData\Local\dev.reflux.app`, so that
+  folder is what an uninstall leaves.
+
+### The mockups
+
+`reflux-extras/m16-forms/index.html`, with a picture of each page in `img/`. Approved on
+2026-12-29, but for the installer's wording, which the owner wanted professional, as other
+programs' is. Its ten pages were reworded the same day, and step 17 takes its words from
+them. The README lists the choices approved. The lines and symbols are drawn by the application's own code,
+and the numbers are reflux 0.13.0's and these spikes'.
+
+No code of reflux's changed in step 0, so no tests ran. The V probes pass `v fmt -verify`
+and `v vet`.
+
+## What you can give
+
+- **Papers,** if your university has them:
+  - Kesler and Lee, *Hydrocarbon Processing*, March 1976;
+  - Riazi and Daubert, *Ind. Eng. Chem. Res.* 26, 755 (1987);
+  - Beggs and Brill, *J. Petroleum Technology*, May 1973.
+- **A real crude's assay,** or any measured distillation curve with its density.
+- **An extraction you've done in a lab,** with its measurements.
+
+## Risks
+
+| Risk | Effect | Fallback |
+|---|---|---|
+| The second derivatives gain less than the first did | The envelope misses criterion 2 | They're written by hand, as the prototype's gradient is |
+| A closed loop has several answers, or none near the start | Newton stops, or finds the wrong one | The optional guess at T and P, and every balance checked |
+| An extractor's stage falls to one liquid during Newton | It finds the trivial answer, both phases alike | The start from a two-liquid flash, and the check from scratch, which refuses it |
+| Correlations for heavy oils are poor | Wrong cuts that look right | Each one's range stated, and a warning outside it |
+| Beggs and Brill jumps between flow patterns | The integrator crawls at an edge | It stops at the edge and starts afresh, as runs through time do |
+| Windows still says "Windows protected your PC" before the installer opens | The first thing a new user sees isn't ours | Only signing the release changes that. It costs money, and it's yours to decide |
+| It's many small things | It drags | Each of C to F leaves `main` whole, and any one can move to a later release |
+
+## Not in M16
+
+- **The user guide.** Your friend is writing it.
+- **Signing the installer,** and an updater inside the application.
+- **Crude towers, pumparounds and side strippers** (D1).
+- **Heat and power streams between units:** M18, with the electrolyzer.
+- **Rate-based extraction and column sizing.**
+- **A pipe that finds its flow from two pressures.** A specification does it.
+- **From the deferred list, still there:** the volume solver's steps (D4), the 48
+  unexplained columns, envelopes that end short, `flash.uv` below 100 K, Models' "Fit…",
+  and the reports to other projects.

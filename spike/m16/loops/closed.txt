@@ -1,0 +1,96 @@
+
+The fridge, cut where T and P are set
+  0: off by 1.6e-01, least singular value 9.9e-01
+  1: off by 1.7e-05, least singular value 9.9e-01
+  2: off by 0.0e+00, least singular value 9.9e-01
+  closed in 0.03 s: {'back.T': 303.15, 'back.P': 1200000.0, 'evaporator.duty': 12020.2, 'compressor.work': 4318.24} heat and work in, all told: 0.0e+00 W
+
+The same, begun 60 K and 9 bar off
+  0: off by 8.1e+00, least singular value 9.5e-01
+  1: off by 6.8e+00, least singular value 9.2e-01
+  2: off by 4.7e+00, least singular value 8.8e-01
+  3: off by 1.7e+00, least singular value 8.2e-01
+  4: off by 1.4e-03, least singular value 7.8e-01
+  5: off by 2.9e-14, least singular value 7.8e-01
+  closed in 0.04 s: {'back.T': 303.15, 'back.P': 1200000.0, 'evaporator.duty': 12020.2, 'compressor.work': 4318.24} heat and work in, all told: 5.8e-11 W
+
+Its condenser given a duty in place of a T
+  0: off by 1.1e-01, least singular value 9.9e-01
+  1: off by 1.7e-05, least singular value 9.9e-01
+  2: off by 0.0e+00, least singular value 9.9e-01
+  closed in 0.02 s: {'back.T': 297.931, 'back.P': 1200000.0, 'evaporator.duty': 12681.8, 'compressor.work': 4318.24} heat and work in, all told: 1.5e-11 W
+
+Its flow found: what takes 10 kW from the cold side
+  0: off by 2.4e-01, least singular value 9.5e-01
+  1: off by 3.1e-02, least singular value 8.2e-01
+  2: off by 2.0e-04, least singular value 8.3e-01
+  3: off by 8.7e-09, least singular value 8.3e-01
+  4: off by 1.2e-14, least singular value 8.3e-01
+  closed in 0.04 s: {'back.T': 303.15, 'back.P': 1200000.0, 'evaporator.duty': 10000.0, 'compressor.work': 3592.49, 'liquid.F': 0.831933} heat and work in, all told: -2.4e-11 W
+
+Both duties fixed: the compressor's work must make up the difference, and that sets the energy
+  0: off by 2.0e-01, least singular value 3.0e-01
+  1: off by 4.8e-03, least singular value 2.8e-01
+  2: off by 5.8e-15, least singular value 2.8e-01
+  closed in 0.02 s: {'back.T': 286.2, 'back.P': 1200000.0, 'evaporator.duty': 13000.0, 'compressor.work': 4000.0} heat and work in, all told: -1.5e-11 W
+
+Every pressure a difference: nothing sets its pressure
+  0: off by 1.6e-01, least singular value 0.0e+00
+  SINGULAR: free to move: {'feed.loop_start.P': -1.0, 'unit.loop_move.duty': 0.004}
+
+Hot water round a radiator at a T
+  0: off by 6.7e-04, least singular value 1.0e+00
+  1: off by 9.3e-14, least singular value 1.0e+00
+  closed in 0.01 s: {'back.T': 320.02, 'back.P': 300000.0, 'pump.work': 2.87341, 'radiator.duty': -1002.87} heat and work in, all told: -1.4e-07 W
+
+The same with both duties given, 1 kW in and 1 kW out
+  0: off by 1.2e-03, least singular value 2.5e-05
+  nearly singular: an answer would hang on the rounding of feed.loop_start.P and unit.loop_move.duty
+  stopped: flowsheet: loop_move: flash: the PH flash to H = -398579.31815623265 J/mol at 300000.0 Pa: no temperature from 10.0 K to 10000.0 K reaches it, so the specification is outside the model's range
+
+A chiller: the cold side is a gas's exchanger
+  0: off by 1.6e-01, least singular value 9.9e-01
+  1: off by 1.7e-05, least singular value 9.9e-01
+  2: off by 0.0e+00, least singular value 9.9e-01
+  closed in 0.05 s: {'suction.T': 253.791, 'chilled.T': 273.15, 'compressor.work': 7748.89} heat and work in, all told: -2.1e+04 W
+
+The chiller's flow found, for a dry suction, from too little propane
+  0: off by 1.6e-01, least singular value 7.3e-01
+  1: off by 1.6e-02, least singular value 6.6e-01
+  2: off by 1.6e-04, least singular value 6.5e-01
+  3: off by 1.6e-08, least singular value 6.5e-01
+  4: off by 4.4e-16, least singular value 6.5e-01
+  closed in 0.07 s: {'liquid.F': 1.6834, 'suction.vf': 1.0, 'compressor.work': 7492.71} heat and work in, all told: -2.1e+04 W
+
+A fridge whose liquid warms its own suction, as one loop
+  stopped: flowsheet: exchanger: an inlet has no flow, so there is nothing to exchange
+
+The same, cut at the vapour as well
+  0: off by 4.5e-01, least singular value 9.3e-01
+  1: off by 1.7e-05, least singular value 9.3e-01
+  2: off by 0.0e+00, least singular value 9.3e-01
+  closed in 0.98 s: {'suction.T': 289.07, 'cooled.T': 287.313, 'evaporator.duty': 13968.6, 'compressor.work': 5054.32} heat and work in, all told: -1.5e-11 W
+
+Two fridges in cascade
+  0: off by 1.6e-01, least singular value 9.9e-01
+  1: off by 1.7e-05, least singular value 9.9e-01
+  2: off by 0.0e+00, least singular value 9.9e-01
+  closed in 0.11 s: {'cold_room.duty': 10769.6, 'e4.T': 238.15, 'p2.T': 234.869, 'comp1.work': 5519.15, 'comp2.work': 10311.5} heat and work in, all told: -1.5e-11 W
+
+The steam cycle, IF97
+  0: off by 5.5e-01, least singular value 1.0e+00
+  1: off by 1.9e-10, least singular value 1.0e+00
+  2: off by 0.0e+00, least singular value 1.0e+00
+  closed in 0.03 s: {'pump.work': 9691.27, 'boiler.duty': 2882600.0, 'turbine.work': -971767.0, 'condenser.duty': -1920530.0} heat and work in, all told: 2.3e-10 W
+
+The steam cycle, IAPWS-95
+  0: off by 5.5e-01, least singular value 1.0e+00
+  1: off by 2.6e-10, least singular value 1.0e+00
+  2: off by 2.3e-14, least singular value 1.0e+00
+  closed in 0.02 s: {'pump.work': 9691.37, 'boiler.duty': 2882710.0, 'turbine.work': -971810.0, 'condenser.duty': -1920590.0} heat and work in, all told: -3.1e-09 W
+
+The steam cycle to water just boiling
+  0: off by 5.7e-01, least singular value 1.0e+00
+  1: off by 2.1e-10, least singular value 1.0e+00
+  2: off by 0.0e+00, least singular value 1.0e+00
+  closed in 0.03 s: {'back.T': 318.956, 'back.vf': 0.0, 'pump.work': 9694.7, 'condenser.duty': -1917560.0} heat and work in, all told: -2.3e-10 W

@@ -24,7 +24,26 @@ Keep this section current: update it whenever a step is committed.
   and merged into `main` (PRs #1 to #8, #10, #11 with #12 for M5b, #14
   for M7, #15 for M10b, #16 for M12, #17 for M14, #20 and #22 for M15, #26 for M13), with one fix after M6
   (PR #9, below) and CI's 60-minute limit for every job (PR #13), raised to
-  90 after M12 and back to 60 in M15's step 3 (below). M11 is left.
+  90 after M12 and back to 60 in M15's step 3 (below). M16 is being built
+  (next), and M11 is left.
+- **M16 (everyday gaps, known faults, a faster PC-SAFT) is being built,** on branch `m16`
+  from `main` at `0c214e0`. Its plan,
+  `docs/m16-plan.md`, was approved as drafted on 2026-12-29: criteria 1–13, decisions
+  D1–D23, steps 0–19 in bundles A (0), B (1–6, faults and speed, a pull request of its
+  own), C (7–8, closed loops), D (9–10, petroleum cuts), E (11–13, tray efficiencies, the
+  pipe, the yield reactor), F (14, the extractor), G (15–19), ending in v0.14.0. Full tcc
+  checks at B's end and G's.
+  - **Step 0 is done and committed** (2026-12-29; `spike/m16/`, mockups in
+    `reflux-extras/m16-forms`). It settles D9 and amends criterion 3, D6, D8, D10, D14, D22
+    and step 2, all approved that day with the mockups. The installer, the updater and the
+    uninstaller speak as other programs' do, the owner's word.
+    - A fault in v0.13.0, for step 2: a feed warmed by its own product (a feed–effluent
+      exchanger) isn't solved by any method, since a recycle starts empty and the exchanger
+      refuses an empty side. One that passes both through until it can exchange solves it.
+    - Closed loops close in 2 to 5 of Newton's iterations on M13's derivatives; the scaled
+      matrix's least singular value says whether anything is left open.
+    - Cuts: Kesler–Lee for Tc, Pc, ω and Cp, Riazi–Daubert 1987 for M. ChemSep's solver
+      won't run an extractor. NSIS can draw the installer's window (`spike/m16/installer`).
 - **M13 (Newton on whole flowsheets, data reconciliation, dynamics) is done,** merged in PR #26
   (`d353d09`), 0.13.0's entry dated 2026-12-29, its exit review at the end of its plan; built on
   branch `m13` from `main` at `9ad9435`. Its plan, `docs/m13-plan.md`, was approved on

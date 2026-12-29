@@ -1,0 +1,22 @@
+format = 10
+[components]
+names = ["methane", "ethane"]
+[model]
+equation = "PR"
+[feed.feed]
+T = "25 degC"
+P = "20 bar"
+flow = "100 mol/s"
+mole_fractions = { methane = 0.8, ethane = 0.2 }
+[unit.economiser]
+type = "heat_exchanger"
+hot_in = "hot"
+cold_in = "feed"
+hot_out = "product"
+cold_out = "warmed"
+min_approach = "20 K"
+[unit.furnace]
+type = "heater"
+in = "warmed"
+out = "hot"
+outlet_T = "400 degC"
