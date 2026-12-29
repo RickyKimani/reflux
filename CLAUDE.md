@@ -20,14 +20,14 @@ before they're written. He works on Windows with nushell. His Go package
 
 Keep this section current: update it whenever a step is committed.
 
-- **M0 to M4, M10a, M9, M8, M6, M5a, M5b, M7, M10b, M12, M14 and M15 are done**
+- **M0 to M4, M10a, M9, M8, M6, M5a, M5b, M7, M10b, M12, M14, M15 and M13 are done**
   and merged into `main` (PRs #1 to #8, #10, #11 with #12 for M5b, #14
-  for M7, #15 for M10b, #16 for M12, #17 for M14, #20 and #22 for M15), with one fix after M6
+  for M7, #15 for M10b, #16 for M12, #17 for M14, #20 and #22 for M15, #26 for M13), with one fix after M6
   (PR #9, below) and CI's 60-minute limit for every job (PR #13), raised to
-  90 after M12 and back to 60 in M15's step 3 (below). M13 is
-  built (next), and M11 is left.
-- **M13 (Newton on whole flowsheets, data reconciliation, dynamics) is built,** its exit
-  review and "What waits for the owner" at the end of its plan, on branch `m13` from `main` at `9ad9435`. Its plan, `docs/m13-plan.md`, was approved on
+  90 after M12 and back to 60 in M15's step 3 (below). M11 is left.
+- **M13 (Newton on whole flowsheets, data reconciliation, dynamics) is done,** merged in PR #26
+  (`d353d09`), 0.13.0's entry dated 2026-12-29, its exit review at the end of its plan; built on
+  branch `m13` from `main` at `9ad9435`. Its plan, `docs/m13-plan.md`, was approved on
   2026-12-27: one milestone by the owner's word, criteria 1–15, decisions D1–D23, steps
   0–19 in bundles A (0), B (1–4), C (5–8), D (9–10), E (11–15), F (16–19), ending in
   v0.13.0. No IPOPT, KLU or SUNDIALS (the plan's "Does it need IPOPT?").
@@ -63,7 +63,7 @@ Keep this section current: update it whenever a step is committed.
       DWSIM keeps a closed vessel's H where it keeps its U, 5 K in three minutes.
   - **Bundle F (steps 16 to 19: Python, the application, speed, 0.13.0) is done and committed**
     (2026-12-29), D15 clarified. The owner approved the six decisions and what the application has
-    beyond the mockups the same day. Pushed, PR #26; whether a 0.12.1 is wanted is still open.
+    beyond the mockups the same day. There's no 0.12.1: its fixes are in 0.13.0.
     - Python: a unit's own `jacobian`, held to differences; `derivatives()`, `run_reconcile()`,
       `run_dynamic()` over four C functions more, ABI 2 still.
     - The application: forms for a reconciliation, a run and a controller, controllers on the
@@ -77,7 +77,7 @@ Keep this section current: update it whenever a step is committed.
       time, the slowest 1.07; the ammonia loop's study with derivatives 37.9 s to 4.0, 0.22 by
       Newton; DWSIM's three minutes of a vessel 106 s against 0.05. Time a quick solve for 0.3 s
       a round and swap the order each round, or noise passes for 11%.
-    - 0.13.0 everywhere, its entry undated. The lessons' PDFs name the version, so each release
+    - 0.13.0 everywhere. The lessons' PDFs name the version, so each release
       makes them again (`make.mjs --pictures`, `shrink.py`, `make.mjs`), keeping only the
       pictures whose window changed; the shipped examples stay format 9.
     - What CI found ("What CI found" in the plan): `flash/holding_test.v` held Windows' tcc's own
@@ -1492,8 +1492,8 @@ Keep this section current: update it whenever a step is committed.
   on 2026-11-25 at `862cd2c`, v0.6.0 (M5a), tagged on 2026-11-27, and
   v0.7.0 (M5b) and v0.8.0 (M7), both tagged on 2026-12-01, and v0.9.0
   (M10b), tagged on 2026-12-08 at `42caf80`, v0.10.0 (M12), tagged on
-  2026-12-15 at `ad86a9e`, v0.11.0 (M14), dated 2026-12-24, and v0.12.0 (M15),
-  dated 2026-12-27, all on `main`:
+  2026-12-15 at `ad86a9e`, v0.11.0 (M14), dated 2026-12-24, v0.12.0 (M15),
+  dated 2026-12-27, and v0.13.0 (M13), dated 2026-12-29, all on `main`:
   source releases, annotated tags, pushed. v0.7.0 came after M7 had moved
   `main` to 0.8.0, so its entry was dated on a commit on top of `main`'s
   last 0.7.0 commit (`90b169d`), tagged there (`b3a1ba3`, the owner's

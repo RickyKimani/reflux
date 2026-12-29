@@ -1346,7 +1346,7 @@ through time:
 - [x] All of it in the application, with controllers on the diagram and any moment
       of a run shown in it, and from Python, where a unit of your own may give
       its derivatives.
-- [ ] A thirteenth release, v0.13.0 ([CHANGELOG.md](CHANGELOG.md)).
+- [x] A thirteenth release, v0.13.0 ([CHANGELOG.md](CHANGELOG.md)).
 
 M11 (CAPE-OPEN and FMI) comes next.
 

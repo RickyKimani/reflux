@@ -42,7 +42,7 @@ From 0.2.0 on:
    (`downloads-Windows`, `downloads-Linux`).
 5. Run the **PyPI** workflow with that run's number, which uploads its two wheels.
 
-## [0.13.0] — unreleased
+## [0.13.0] — 2026-12-29
 
 Flowsheets through time, measurements reconciled with their balances, and whole
 flowsheets solved by Newton's method on exact derivatives: the roadmap's M13. A

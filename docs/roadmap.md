@@ -569,7 +569,7 @@ PH flash at 1 atm, converges.
 **Exit:** equation-oriented and sequential-modular solutions agree on every
 golden flowsheet; a dynamic flash drum step test matches a reference.
 
-**M13 is done.** Its plan, with its decisions and the criterion-by-criterion
+**M13 is done,** released as 0.13.0. Its plan, with its decisions and the criterion-by-criterion
 exit review, is in [m13-plan.md](m13-plan.md). Some of the entry above changed
 in planning. "All at once" is Newton's method on a block's tears and
 specifications, with every unit's exact derivatives carried through in the order

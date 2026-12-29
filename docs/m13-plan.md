@@ -1117,7 +1117,7 @@ the owner confirmed with the approval:
 
 Each criterion against what was built and measured. Amended on the way and approved: D13, D17,
 D20 and D21 (step 0), D9, D10, D11 and M4's D8 (bundle C). What was approved on
-2026-12-29, and what still waits for the owner, are listed at the end.
+2026-12-29, what CI found and the release are at the end.
 
 1. **The same answers: met** (step 5). Newton and the default method agree on every golden and
    every example that iterates, each solved to 1e-12 (`flowsheet/newton_test.v`), and every balance is
@@ -1150,9 +1150,11 @@ D20 and D21 (step 0), D9, D10, D11 and M4's D8 (bundle C). What was approved on
 14. **Speed is measured: met** (step 18). By its own method no flowsheet takes more than 1.07 times
     v0.12.0's time, and half take no more than it did. DWSIM takes 106 s over three minutes of its
     vessel, reflux 0.05 s.
-15. **Released as v0.13.0: waits for the owner's word.** Its entry is written, undated. The planted mistakes of each
-    step are caught, tested for or explained (their counts are in each write-up). CI's jobs are
-    read after the push.
+15. **Released as v0.13.0:** dated 2026-12-29, at the owner's word. The GitHub release and PyPI's
+    upload come after, from what CI builds of that commit. The planted mistakes of each
+    step are caught, tested for or explained (their counts are in each write-up). Every CI job
+    passes, but not each time within 45 minutes: on `6f0b9ac` Ubuntu's gcc took 48 in one run
+    and 32 in the other, and the rest at most 40.
 
 ### Approved at the end
 
@@ -1190,8 +1192,8 @@ passed. An example in `docs/python.md` printed a derivative found by differences
 is 2 on Linux and 3 on Windows. The page says such a number is good to six or seven digits, so it now
 prints seven. Reproduced in WSL, and both pages' examples then ran there and on Windows.
 
-### What waits for the owner
+### The release
 
-- **The release:** the merge, the entry's date and the tag.
-- **Whether a 0.12.1 is wanted** for the faults in released versions, or they wait for 0.13.0: the
-  recycle solved at the wrong pressure (v0.4.0 to v0.12.0), and the application's seven (v0.11.0 and v0.12.0).
+PR #26 merged into `main` on 2026-12-29 (`d353d09`), all 24 of its checks passing, and the owner asked for
+0.13.0 the same day. There's no 0.12.1: the faults found in released versions are fixed in 0.13.0. They are
+the recycle solved at the wrong pressure (v0.4.0 to v0.12.0), and the application's seven (v0.11.0 and v0.12.0).
