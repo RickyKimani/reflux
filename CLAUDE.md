@@ -2016,8 +2016,7 @@ Keep this section current: update it whenever a step is committed.
 - **Finishing a step** means all of:
   - marking it "— done" in the plan, with what was built, the tests,
     measured numbers, bugs found and the planted-mistake results;
-  - updating `docs/design.md` (every formula the code uses), the README
-    layout block, `testdata/README.md` (one row per fixture) and
+  - updating `docs/design.md` (every formula the code uses), `docs/layout.md`, `testdata/README.md` (one row per fixture) and
     `docs/v-for-go.md` (V lessons);
   - at the end of a bundle, before its commit and only if V source
     changed, one full tcc check. No local gcc check: CI runs both
