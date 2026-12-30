@@ -2168,3 +2168,21 @@ M15 step 2).
 `cond && 'two words' !in xs` is refused in V 0.5.3 ("only `c`, `r`, `js` are
 recognized string prefixes"). Swap the halves, or put the test in brackets. It's
 fixed on V's `master` (`c6ab515bf`, 2026-12-16), after the commit reflux pins.
+
+## 15. Exercises
+
+Three small ones to do in this repo while learning V.
+
+1. **Boston–Mathias α.** Boston & Mathias (1980) replace the Soave form
+   above Tc with an exponential that stays positive. Add it as a new `Alpha`
+   variant. The compiler will list every `match` that needs a branch, and
+   [thermo/alpha_test.v](../thermo/alpha_test.v) shows what to check: α(1) = 1,
+   α′ and α″ against finite differences, and continuity with Soave at
+   Tr = 1.
+2. **Second virial coefficient.** Write
+   `fn second_virial(m Model, t f64) f64` for a pure component, using
+   B = lim_(V→∞) V·F/n² (evaluate at a very large V). Then check something
+   [design.md](design.md) says: at zero pressure the Joule–Thomson
+   coefficient tends to (T·dB/dT − B)/Cp⁰, not to zero.
+3. **Benchmark.** Time one million `solve_tp` calls under tcc, then under
+   `v -prod -cc gcc`. Compare the same loop written in Go.
