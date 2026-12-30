@@ -186,10 +186,10 @@ The lessons and vulpi aren't criteria, so neither can hold up the release.
 | D5 | A closed loop in the file | `[loop.NAME]`, with the `stream` it's told at, its `flow` and its `mole_fractions`. A first guess at T and P is optional.<br>**Clarified in step 7:** what goes round is given in any way a feed's flow is, by mass or by each compound's own flow too. | It's what a feed gives, less the two things the loop decides. |
 | D6 | Solving one | Newton on P and enthalpy at that stream, its flows held. The answer stands only if the stream comes back as it left, and heat and work around the loop add to zero. **Amended in step 0:** the scaled matrix's smallest singular value says whether anything is left open. Zero is refused by naming what's free to move, and nearly zero is refused too, since rounding would choose the answer. A specification on the loop's flow falls back on M8's nested solve.<br>**Clarified in step 7:** nearly zero is below 1e-4 of the loop's own scale. A fridge is 0.3 to 1, and the hot water 2.5e-5. | M13's solver, with fewer unknowns. |
 | D7 | What counts as closed | Paths of material: an optional interface by which a unit says which outlets each inlet reaches. The exchanger is the one that needs it. | The chiller, above. |
-| D8 | Cuts in the file | `[cut.NAME]`: `boiling_point`, `specific_gravity`, and `molar_mass` if known. It's then a component like any other. `[assay.NAME]`: a curve's points, its kind, the whole's density and how many cuts. A feed takes the assay by name. **Amended in step 0:** the density is a specific gravity or an API gravity (`api_gravity`), each typed as it was measured. An assay `kerosene`'s cuts are `kerosene_1`, `kerosene_2` and so on, and its name stands in a feed's fractions beside other compounds. | Nothing downstream has to know what a cut is. |
-| D9 | Which correlations | **Settled in step 0:** Kesler and Lee's for Tc, Pc, ω and the gas's Cp, and Riazi and Daubert's of 1987 for the molar mass. One default, and any value can be typed over it. Every estimated value says so, and by what. DWSIM is the second source, not NeqSim. | Measured, as M5b chose its transport. DWSIM is already here, and NeqSim would need Java installed. |
-| D10 | Which curves | True boiling point (TBP) and ASTM D86, turned into TBP by the API's method. **Amended in step 0:** the method stops at 95%, so the last 5% carry on in a straight line, and the application says so. Every cut takes one Watson K, chosen so that their densities add up to the whole's. | The two an assay usually gives. |
-| D11 | What a cut can't do | No formula, so no reaction by elements, and no heat of formation: a reactor that needs either refuses it by name. No UNIFAC groups. | An invented value would look like a measured one. |
+| D8 | Cuts in the file | `[cut.NAME]`: `boiling_point`, `specific_gravity`, and `molar_mass` if known. It's then a component like any other. `[assay.NAME]`: a curve's points, its kind, the whole's density and how many cuts. A feed takes the assay by name. **Amended in step 0:** the density is a specific gravity or an API gravity (`api_gravity`), each typed as it was measured. An assay `kerosene`'s cuts are `kerosene_1`, `kerosene_2` and so on, and its name stands in a feed's fractions beside other compounds.<br>**Clarified in step 10:** the name stands for its cuts in every table by component and every expression. An amount by moles is shared as the curve's moles are, one by mass as its mass, and anything else is each cut's alike. What a cut or a curve is made from can be varied by a study, an optimisation or a reconciliation, with derivatives by differences. A specification, a controller and a run can't vary it, and nothing can vary the number of cuts. | Nothing downstream has to know what a cut is. |
+| D9 | Which correlations | **Settled in step 0:** Kesler and Lee's for Tc, Pc, ω and the gas's Cp, and Riazi and Daubert's of 1987 for the molar mass. One default, and any value can be typed over it. Every estimated value says so, and by what. DWSIM is the second source, not NeqSim.<br>**Clarified in step 9:** ω comes from Lee and Kesler's vapour pressure up to a reduced boiling point of 0.8, and from Kesler and Lee's own fit above it. The range warned of is Riazi and Daubert's, 20 to 560 °C and a specific gravity of 0.630 to 0.973, the only one we've found stated. | Measured, as M5b chose its transport. DWSIM is already here, and NeqSim would need Java installed. |
+| D10 | Which curves | True boiling point (TBP) and ASTM D86, turned into TBP by the API's method. **Amended in step 0:** the method stops at 95%, so the last 5% carry on in a straight line, and the application says so. Every cut takes one Watson K, chosen so that their densities add up to the whole's.<br>**Clarified in step 10:** a curve that starts late carries on in a straight line at its beginning too. What a D86 curve has past 95% is left out, and one so flat that the method makes it fall is refused. A curve is cut into 1 to 50 parts of equal volume. | The two an assay usually gives. |
+| D11 | What a cut can't do | No formula, so no reaction by elements, and no heat of formation: a reactor that needs either refuses it by name. No UNIFAC groups.<br>**Clarified in step 9:** it works with the cubics and LKP, and every other model refuses it. A Gibbs reactor takes it only if it's named in `inert`. It has no viscosity, conductivity or surface tension either, so a report leaves them out and Ergun's drop is refused. | An invented value would look like a measured one. |
 | D12 | Tray efficiency | Murphree's, on the vapour: one for the column, or one for a range of stages. Never on the condenser or reboiler. K at the stage's own compositions, as Naphtali and Sandholm take it. | The textbook's, and ChemSep's. |
 | D13 | The pipe | One phase: Darcy, with Colebrook's friction factor and laminar flow. Two phases: Beggs and Brill, at any slope. Length, diameter, roughness, rise and fittings. Heat by a U and the surroundings' T, by a duty, or none. P and enthalpy integrated along it. Two liquids refused, and so is a flow at the speed of sound. | One method that covers every slope, with an independent reference. |
 | D14 | The extractor | Counter-current stages in a new unit, `extractor`, in the `columns` module. Each stage is two liquids in balance, at a given T or adiabatic. Solved by Newton on M7's block solver. A stage where the two would mix fully is refused by number. **Amended in step 0:** it starts from the two liquids that all the feed and solvent together make, then from a perfect separation if that fails. Stage 1 is where the feed enters. | An extractor's stage is a column's with a second liquid for its vapour, but its start and its failures are its own. |
@@ -243,8 +243,8 @@ B doesn't wait for A. C, D, E and F don't need each other, so their order can ch
 7. **Closed loops solved — done** (2026-12-30; "Bundle C, written up", below) (D5 to D7), their
    refusals, and the report.
 8. **Closed loops varied — done:** specs and studies on a loop's flow, and their derivatives.
-9. **Cuts** (D8, D9, D11).
-10. **Curves** (D10), their cuts, and Seader's two absorbers with a stated oil.
+9. **Cuts — done** (2026-12-30; "Bundle D, written up", below) (D8, D9, D11).
+10. **Curves — done** (D10), their cuts, and Seader's two absorbers with a stated oil.
 11. **Tray efficiencies** (D12).
 12. **The pipe** (D13), its profile and its plot.
 13. **The yield reactor** (D15).
@@ -672,6 +672,145 @@ as open.
 - **Golden reports:** every one is written again for the format's number and its empty `loops`, and
   no other number moved. Four are new: `fridge.json`, `chiller.json`, `cascade.json` and
   `steam_cycle.json`.
+## Bundle D, written up
+
+Steps 9 and 10, built together (2026-12-30). Nothing in them amends a decision. D8 to D11 are
+clarified in their table, approved the same day: what a curve's name stands for, what can be
+varied, where each estimate holds, and what a cut can't do. M7's D7 gains a last way into a column
+with one end, approved with them.
+
+### Step 9: cuts
+
+- **An oil's cut is a component like any other.** `[cut."gas oil"]` gives where it boils and how
+  dense it is, by specific gravity or API gravity, and the rest is estimated (D9). Whatever has
+  been measured is typed beside them, and used in the estimates that rest on it.
+- **Criterion 4's correlations are met.** Each is within 1.3e-15 of mpmath's at 30 digits, and
+  4.4e-16 of DWSIM's own functions. The critical points of eight published petroleum fractions
+  come out as their source prints them, to 0.1 °F and 0.1 psi, and nine measured molar masses
+  within 5.9% on average.
+- **On 141 of reflux's own hydrocarbons,** each taken for a cut, the mean errors are:
+
+  | Molar mass | Tc | Pc | ω | Cp at 300 K | PR's vapour pressure at Tb | 50 K below |
+  |---|---|---|---|---|---|---|
+  | 4.0% | 0.71% | 4.3% | 0.030 | 5.8% | 0.73% | 2.8% |
+
+  They're held as numbers that can't grow, and `data-quality.md` has them with each one's worst.
+  So are the 14 hydrocarbons whose data in ChemSep disagree with themselves, step 0's to record.
+- **What it can't do, it says by name** (D11). It has no formula, heat of formation, groups or
+  viscosity. The cubics and LKP take one, and every other model refuses. A Gibbs reactor wants it
+  in `inert`. A report leaves its transport properties out, and Ergun's drop is refused.
+- **Beyond what the correlations were made for,** it solves with a warning.
+- **DWSIM differs in three places,** none of them in what's compared: its ω above a reduced
+  boiling point of 0.8, its Cp for a Watson K from 10 to 12.8, and a second copy of its
+  correlations with a Pc 9.87 times too high and a negative molar mass for *n*-heptane.
+
+### Step 10: curves
+
+- **`[assay.naphtha]` is a distillation curve,** true boiling points or ASTM D86, cut into up to 50
+  parts of equal volume. The D86 method's constants have a source now: Wauquier's book, whose
+  worked example comes out to the figures printed, but at 10%, where it prints 33.4 °C and the
+  method gives 33.47.
+- **A curve cut up and put together again is the curve** (criterion 4). The cuts' mean boiling
+  point is the curve's, their densities add up to the whole's, and in fifty cuts each is on the
+  curve but where it bends.
+- **Its name stands for its cuts everywhere:** in a feed, by moles or by mass, a separator, a
+  pair's kᵢⱼ, an expression, and a column's specifications. `distillate.x[naphtha] = 0.01` solves
+  as the same thing written out cut by cut.
+- **What an oil is made from can be varied,** by a study, an optimisation or a reconciliation:
+  `assay.naphtha.temperatures[3]`. All the flowsheet's properties move with it, so the file is
+  read again at each value, to the same bits as the file typed so, and the derivatives by it are
+  differences that say they are. The rest stay exact.
+- **Seader's two absorbers solve** (criterion 4), on an oil of ours, since the book says nothing of
+  its own but the name: 200 °C and a specific gravity of 0.80, 159 g/mol.
+
+  | Lean gas of Example 10.4, lbmol/h | Methane | Ethane | Propane | *n*-Butane | *n*-Pentane | Oil |
+  |---|---|---|---|---|---|---|
+  | reflux | 148.1 | 278.3 | 107.4 | 1.73 | 0.265 | 0.366 |
+  | the book | 147.64 | 276.03 | 105.42 | 1.18 | 0.21 | 0.05 |
+
+  Its gas leaves at 149.97 °F against 150, and its oil at 143.74 against 143.7. Example 10.8's
+  reboiler takes 11.45 MBtu/h, where the book has 11.35, 10.98 and 15.64 by three ways, and its
+  bottoms leave at 344.6 °F against 346.4, 338.5 and 380.8. The differences are numbers that can't
+  grow.
+- **A new golden besides,** `naphtha_stabiliser`: propane, butane and a naphtha by its D86 curve, in
+  a column of 14 stages, with a study of the butane left in it.
+
+### A way into a column with one end
+
+Example 10.8 didn't solve at first, with the cut or with *n*-undecane in its place. Asked for
+its bottoms' flow, Newton wandered. Asked for a boil-up ratio, a duty or a purity, it came home
+in a few steps.
+
+- So a column with a reboiler or a condenser alone, which nothing else solves, is solved with a
+  boil-up ratio of 1, or a reflux ratio of 2. Its own specification is then walked in from there.
+- It solves any flow of bottoms from 600 to 1000 lbmol/h. At 550 and below, and at 1200, there's
+  nothing to find, or it isn't found, and the refusal says how far it got. That takes up to half a
+  minute on tcc.
+- **Every column solved before has the same answer to the bit,** since it runs last.
+
+### In the editor's service
+
+The application's forms are step 16's. What they'll ask is here: cuts and curves put in, renamed
+with all that names them, and taken out with their table; what each one is, on hover; completion;
+the Components list with each number's source; and what a study may vary.
+
+### What it found
+
+- **In released versions:** `kij_overrides` with an unknown second compound pointed at the
+  first. It's said at its own key now. And the compounds a pair names are coloured, hovered and
+  completed as compounds, which they weren't.
+- **In its own first version,** each put right with a test:
+  - A curve renamed took quotes it didn't need into a study's expressions.
+  - Columns that fail took up to 100 seconds, since each shorter column tried its own walk.
+  - A report quoted a solver's residuals, which differ from compiler to compiler.
+
+### Planted mistakes
+
+| | Planted | Caught | After a test | Code went | Explained |
+|---|---|---|---|---|---|
+| V, steps 9 and 10 | 147 | 118 | 21 | 3 | 5 |
+
+- **What got through first** was mostly what a refusal, a note or a warning says, and a D86 curve
+  measured over part of the way.
+- **The three whose code went** were checks nothing could reach.
+- **The five explained:** a check that a number written into the file reads back the same, which it
+  always has; a curve's shares in a unit's own derivatives, which are all 1 until step 13's reactor; and
+  three that change only how long something takes.
+
+### Checked
+
+- **Everything the change can reach:** 167 V test files in 76 minutes, by `affected.vsh`. 159 passed,
+  and the other eight once put right. None had found a wrong answer:
+  - Six held a count, a list or a message's words that the two new flowsheets, or `cut` and `assay`,
+    add to.
+  - Two took one thing for another: a curve's cut for a name the file lists, and a suggestion at a
+    message's end for another message.
+  - One of them, the report's, now holds the keys of `components[].cut` and `assays` to
+    `report-format.md` as well, which had packed several into a row.
+  - The derivatives' test took in what the lessons' script leaves on this machine, 198 flowsheets
+    where CI has 55. It takes the same 55 everywhere now.
+- **Format, vet, the build and the smoke runs** pass. No full tcc check, by D23.
+- **From Python:** 320 tests.
+- **The application:** Vitest 1,750, the browser tests 88 on a fresh build, and all eighteen lessons.
+- **The goldens:** no old one moved. `tools/gen_m16_cuts.py` writes its fixture again byte for byte.
+
+### For 0.14.0's CHANGELOG entry, from this
+
+- **Added:** petroleum cuts. An oil can be given by where it boils and how dense it is, a `[cut]`, or
+  by its distillation curve, an `[assay]`, true boiling points or ASTM D86. A curve's name stands for
+  all its cuts wherever a component is named. A study, an optimisation or a reconciliation can vary
+  what one is made from. From Python, `cut()` and `assay()` write them.
+- **File format 11** has them too, and **report format 10** gives each cut's numbers, with which are
+  estimates (`components[].cut`), and each curve (`assays`).
+- **Added:** a column with only a reboiler, or only a condenser, that couldn't reach its specification
+  from its own start is now led to it from an easier one. Its report's `method` ends "from
+  boilup_ratio = 1" or "from reflux_ratio = 2".
+- **Fixed:** a `kij_overrides` pair whose second compound isn't known is refused at that name, where it
+  was at the first.
+- **Changed:** the compounds a pair names are coloured, explained and completed in the editor, as
+  they are elsewhere.
+- **Golden reports:** two are new, `oil_absorber.json` and `naphtha_stabiliser.json`. No other moved.
+
 ## What you can give
 
 - **Papers,** if your university has them:

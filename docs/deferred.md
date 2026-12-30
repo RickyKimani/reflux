@@ -103,8 +103,6 @@ Items marked "the owner's" wait for his decision.
 
 ## Speed
 
-- **A faster PC-SAFT F:** FeOS's PC-SAFT flash is 6.9 times reflux's (M12
-  step 17).
 - **PH for 10 components** was a little slower than DWSIM's, 5.9 ms
   against 5.2 (M4); not measured again since.
 - **V's code inside the shared library** runs 1.3 to 1.8 times slower in a
@@ -118,8 +116,13 @@ Items marked "the owner's" wait for his decision.
 ## Features put off
 
 - **The yield reactor** (M9).
-- **Pseudo-components for petroleum fractions** (D6 in the roadmap):
-  Seader's absorber examples 10.4 and 10.8 wait for them (M7).
+- **A petroleum cut's viscosity, thermal conductivity and surface tension** (M16 step 9,
+  2026-12-30). It has none, so a report leaves them out with why, and Ergun's drop and the
+  pipe of M16's step 12 can't be worked out for a stream with a cut in it. Correlations from a
+  boiling point and a density exist (the API's Technical Data Book has them); each needs a
+  source we can read and measured oils to be held to.
+- **Other distillation curves** (M16's D10): ASTM D1160 and D2887, a cut by its own mass or
+  boiling range in place of equal volumes, and a density measured for each cut.
 - **`reflux water`'s other pairs,** two of h, s and ρ (M5a).
 - **Fits to an integral reactor's outlets** (M8).
 - **A kᵢⱼ fit against DWSIM's regression,** if a run of DWSIM's
@@ -131,7 +134,7 @@ Items marked "the owner's" wait for his decision.
   controller moves only what the file gives a feed or a unit.
 - **Columns through time** (M13's D19): their trays' liquid. A run refuses one.
 - **From "Not in M13":** crude towers, pumparounds and side strippers, with their sparse
-  matrices, which wait for the pseudo-components above; FMI's model exchange, which waits for
+  matrices; FMI's model exchange, which waits for
   M11's FMI; and optimising a start-up over time, which needs a large optimiser (D3).
 - **From "Not in M14":** vulpi, macOS, code
   signing (the owner's), an updater.

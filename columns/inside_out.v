@@ -591,9 +591,21 @@ pub:
 pub fn (col &Column) solve(params SolveParams) !Solution {
 	return col.solve_from(params.start, params) or {
 		first := err
-		if params.method != .auto || !params.second_start || col.config.condenser == .none
-			|| col.config.reboiler == .none {
+		ends := int(col.config.condenser != .none) + int(col.config.reboiler != .none)
+		if params.method != .auto || !params.second_start || ends == 0 {
 			return first
+		}
+		if ends == 1 {
+			return col.from_an_easier_spec(params) or {
+				if first is SolveError {
+					e := first as SolveError
+					return SolveError{
+						...e
+						reason: '${e.reason}; and ${err.msg()}'
+					}
+				}
+				return first
+			}
 		}
 		other := if params.start == .products { StartKind.linear_t } else { StartKind.products }
 		sol := col.solve_from(other, SolveParams{

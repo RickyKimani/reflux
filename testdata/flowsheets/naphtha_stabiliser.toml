@@ -1,0 +1,40 @@
+# A stabiliser on a naphtha known by its ASTM D86 distillation (M16's step 10): propane and
+# butane, dissolved in it by the units before, are taken off the top as LPG, and the
+# bottoms are stable enough to store. The curve is cut into six, and its own name,
+# naphtha, stands for all of them wherever a component is named: in the feed, in the
+# column's specifications and in the study's outputs.
+format = 11
+
+[components]
+names = ["propane", "n-butane", "naphtha"]
+
+[assay.naphtha]
+kind = "D86"
+distilled = ["0 %", "10 %", "30 %", "50 %", "70 %", "90 %", "95 %"]
+temperatures = ["55 degC", "78 degC", "95 degC", "110 degC", "127 degC", "149 degC", "157 degC"]
+specific_gravity = 0.735
+cuts = 6
+
+[model]
+equation = "PR"
+
+[feed.raw]
+T = "110 degC"
+P = "9 bar"
+molar_flows = { propane = "4 mol/s", n-butane = "11 mol/s", naphtha = "85 mol/s" }
+
+[unit.stabiliser]
+type = "column"
+stages = 14
+feeds = { raw = 6 }
+raw = "raw"
+distillate = "LPG"
+bottoms = "stable naphtha"
+condenser = "total"
+reboiler = "partial"
+pressure = "9 bar"
+specs = ["distillate.x[naphtha] = 0.01", "bottoms.x['n-butane'] = 0.01"]
+
+[study.butane]
+vary = [{ key = "unit.stabiliser.specs[1]", from = 0.005, to = 0.03, points = 6 }]
+report = { duty = "stabiliser.reboiler", lpg = "LPG.F", lost = "LPG.n[naphtha]" }

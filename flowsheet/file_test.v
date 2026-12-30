@@ -260,7 +260,7 @@ fn test_a_wrong_field_is_refused_with_its_line_and_reason() {
 	refused(sub('equation = "PR"', 'equation = "SRK"\nalpha = "mathias_copeman"'), eq, 'model.equation',
 		'fitted for PR', '')
 	refused(sub('equation = "PR"', 'equation = "PR"\nkij_overrides = [{ a = "methane", b = "ethan", k = 0.1 }]'),
-		eq + 1, 'model.kij_overrides[0].a', 'ethan is not one of the components', 'ethane')
+		eq + 1, 'model.kij_overrides[0].b', 'ethan is not one of the components', 'ethane')
 	refused(sub('equation = "PR"', 'equation = "PR"\nequaton = "SRK"'), eq + 1, 'model.equaton',
 		'no key equaton', 'equation')
 	// The solver.

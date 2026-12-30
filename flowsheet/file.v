@@ -19,7 +19,7 @@ import transport
 // (D14); 7, M10b's (its D11), which the Python package writes, and which
 // adds its `python` unit from M10b step 7; 8, M12's equations of state; 9,
 // M14's [diagram], the layout (D6); 10, M13's Newton (its D14); and 11, M16's
-// closed loops (its D5). A later one comes with a migration.
+// closed loops and petroleum cuts (its D5 and D8). A later one comes with a migration.
 const file_formats = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
 
 // known_format refuses a file's format if this reflux doesn't read it.
@@ -85,11 +85,18 @@ pub:
 	names []string
 	types []string
 	plan  Plan
+	// petroleum is the file's cuts and curves (M16's D8), and spreads the curves' names
+	// among the components.
+	petroleum Petroleum
+	spreads   []Spread
 	// What remaking a feed or unit needs (M8's D4): the file's text, for its
 	// lines, the makers and what they're given.
 	text    string
 	makers  map[string]Maker
 	context Context
+	// source is what reading the whole file again needs, for one of the numbers its
+	// components are made from.
+	source ?&Source
 	// What an expression over the flowsheet may name (M8's D3), and the
 	// file's specs (D5).
 	variables Variables
@@ -125,6 +132,13 @@ pub:
 	transport ?transport.Model
 }
 
+// Source is what a file was read with: its options, and its data, open.
+@[heap]
+struct Source {
+	params LoadParams
+	data   components.Database
+}
+
 // load reads a flowsheet file. See load_text.
 pub fn load(path string, params LoadParams) !Loaded {
 	text := os.read_file(path) or { return file_error(0, path, "it can't be read: ${err.msg()}", []) }
@@ -157,13 +171,18 @@ const fluid_free = ['feed', 'loop', 'unit', 'estimate', 'spec', 'study', 'optimi
 // load_checked is load_text, the feeds' flashes kept in flashes when the
 // caller keeps them (params.flashes).
 fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
-	keeping := params.flashes != none
 	check_text(text)!
 	doc := toml.parse_text(text) or {
 		line, reason := syntax_error(err.msg(), text)
 		return file_error(line, '', reason, [])
 	}
-	root := doc.ast.table as map[string]ast.Value
+	return load_root(doc.ast.table as map[string]ast.Value, text, params, none, mut flashes)
+}
+
+// load_root is load_checked from the file's tables, on data already open if it is: a
+// file read, or read again with one of its cuts' numbers another.
+fn load_root(root map[string]ast.Value, text string, params LoadParams, opened ?components.Database, mut flashes Flashes) !Loaded {
+	keeping := params.flashes != none
 	mut top := Section{
 		path:  ''
 		table: root
@@ -176,20 +195,8 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 	}
 	given := top.integer('format')!
 	top.known_format(given)!
-	mut names := top.child('components')!
-	component_names := names.strings('names')!
-	names.mark('names', .species)
-	if component_names.len == 0 {
-		return names.fail('names', 'a flowsheet needs at least one component', [])
-	}
-	for i, name in component_names {
-		if name in component_names[..i] {
-			return names.fail('names', '${name} is listed twice', [])
-		}
-	}
-	data := if names.has('data') { names.strings('data')! } else { []string{} }
-	names.finish()!
-	db := database(params, data) or { return top.fail('components', err.msg(), []) }
+	listed := read_components(mut top, given, params, opened, 'a flowsheet')!
+	component_names, db, names_line, spreads := listed.names, listed.db, listed.line, listed.spreads
 	if keeping {
 		mut models := ['${given}', params.dir]
 		for key, v in root {
@@ -205,6 +212,7 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 	}
 
 	mut model := top.child('model')!
+	model.spreads = spreads
 	// [model.NAME]: each a model of its own (M7's D16), which a unit takes
 	// by name, read before [model]'s own keys.
 	mut own := []string{}
@@ -220,7 +228,8 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 				[])
 		}
 		mut ms := model.child(key)!
-		m := read_model(mut ms, db, component_names, names.line('names'), int(given))!
+		ms.spreads = spreads
+		m := listed.noted(read_model(mut ms, db, component_names, names_line, int(given))!)
 		named << NamedModel{
 			name:      key
 			fluid:     m.fluid
@@ -231,7 +240,7 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 			transport: m.transport
 		}
 	}
-	modelled := read_model(mut model, db, component_names, names.line('names'), int(given))!
+	modelled := listed.noted(read_model(mut model, db, component_names, names_line, int(given))!)
 	fl := modelled.fluid
 	mut transported := modelled.transport
 	mut given_pairs := []GivenPair{}
@@ -260,7 +269,7 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 	mut records := []components.Record{}
 	mut species := []kinetics.Species{}
 	for name in component_names {
-		r := db.find(name) or { return names.fail('names', err.msg(), []) }
+		r := db.find(name) or { return file_error(names_line, 'components.names', err.msg(), []) }
 		records << r
 		species << species_of(r)
 	}
@@ -296,7 +305,7 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 	}
 	for name in feeds.table.keys() {
 		mut s := feeds.child(name)!
-		s.components = component_names
+		s.components, s.spreads = component_names, spreads
 		stream := read_stream(mut s, fl, '', cache) or { return s.located(err) }
 		sheet.add_feed(name, stream) or { return s.located(err) }
 	}
@@ -306,7 +315,7 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 		mut es := top.child('estimate')!
 		for name in es.table.keys() {
 			mut s := es.child(name)!
-			s.components = component_names
+			s.components, s.spreads = component_names, spreads
 			estimates[name] = read_stream(mut s, fl, '', cache) or { return s.located(err) }
 		}
 	}
@@ -326,7 +335,7 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 	mut types := []string{}
 	for name in units.table.keys() {
 		mut s := units.child(name)!
-		s.components = component_names
+		s.components, s.spreads = component_names, spreads
 		s.context = context
 		types << read_unit(mut s, name, makers, named, mut sheet)!
 	}
@@ -338,7 +347,7 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 		for k, f in sheet.feeds {
 			if fl2 := sheet.taker_fluid(f.name) {
 				mut s := feeds.child(f.name)!
-				s.components = component_names
+				s.components, s.spreads = component_names, spreads
 				sheet.feeds[k] = Feed{f.name, read_stream(mut s, fl2, sheet.taker_model(f.name),
 					cache) or { return s.located(err) }}
 			}
@@ -349,7 +358,7 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 		for name, _ in estimates {
 			if fl2 := sheet.maker_fluid(name) {
 				mut s := es.child(name)!
-				s.components = component_names
+				s.components, s.spreads = component_names, spreads
 				estimates[name] = read_stream(mut s, fl2, sheet.maker_model(name), cache) or {
 					return s.located(err)
 				}
@@ -364,7 +373,7 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 		mut loops := top.child('loop')!
 		for name in loops.table.keys() {
 			mut s := loops.child(name)!
-			s.components = component_names
+			s.components, s.spreads = component_names, spreads
 			x := read_loop(mut s, name, fl)!
 			made := sheet.stream_order()
 			if x.stream !in made {
@@ -397,10 +406,13 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 		root:      root
 		names:     component_names
 		types:     types
+		petroleum: listed.petroleum
+		spreads:   spreads
 		text:      text
 		makers:    makers
 		context:   context
-		variables: sheet.variables(members, keys)
+		source:    listed.source(params)
+		variables: sheet.variables(members, keys, spreads)
 	}
 	if top.has('spec') {
 		if given < 3 {
@@ -839,6 +851,7 @@ const liquid_models = {
 // read_model builds the fluid from [model]: an equation of state, or in
 // format 4 a γ–φ fluid, whose liquid is an activity model (D12).
 fn read_model(mut s Section, db components.Database, names []string, names_line int, format int) !Modelled {
+	s.cuts_allowed(db, names)!
 	if s.has('mixing') {
 		return read_ge_cubic(mut s, db, names, names_line, format)
 	}
@@ -899,20 +912,16 @@ fn read_model(mut s Section, db components.Database, names []string, names_line 
 	mut pairs := []components.Kij{}
 	if s.has('kij_overrides') {
 		for mut t in s.tables('kij_overrides')! {
-			a := t.text('a')!
-			b := t.text('b')!
+			a := t.species('a')!
+			b := t.species('b')!
 			k := t.number('k')!
 			t.finish()!
-			for name in [a, b] {
-				if name !in names {
-					return t.fail('a', '${name} is not one of the components', quantity.closest(name,
-						names))
+			for p in s.pairs_of(t, a, b, names)! {
+				pairs << components.Kij{
+					cas1: (db.find(p[0]) or { return t.fail('a', err.msg(), []) }).ids.cas
+					cas2: (db.find(p[1]) or { return t.fail('b', err.msg(), []) }).ids.cas
+					k:    k
 				}
-			}
-			pairs << components.Kij{
-				cas1: (db.find(a) or { return t.fail('a', err.msg(), []) }).ids.cas
-				cas2: (db.find(b) or { return t.fail('b', err.msg(), []) }).ids.cas
-				k:    k
 			}
 		}
 	}
@@ -1012,8 +1021,8 @@ fn read_transport(mut s Section, names []string) ![]GivenPair {
 	mut out := []GivenPair{}
 	if s.has('pairs') {
 		for mut t in s.tables('pairs')! {
-			a := t.text('a')!
-			b := t.text('b')!
+			a := t.species('a')!
+			b := t.species('b')!
 			for k, name in [a, b] {
 				if name !in names {
 					return t.fail(['a', 'b'][k], '${name} is not one of the components',

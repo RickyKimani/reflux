@@ -7,14 +7,16 @@ import toml.ast
 // which a spec, a study or an optimiser may vary: 'feed.syngas.T',
 // 'unit.cooler.outlet_T', 'unit.reactor.volume',
 // 'feed.syngas.molar_flows.methane', 'unit.split.fractions[0]'; or what goes
-// round a closed loop (M16), 'loop.refrigerant.flow'. Its value and dimension
-// are as the feed's, unit's or loop's maker read them.
+// round a closed loop (M16), 'loop.refrigerant.flow'; or what a petroleum cut or a
+// curve is made from, 'cut.gas oil.boiling_point', which the whole flowsheet moves
+// with. Its value and dimension are as the feed's, unit's, loop's or cut's maker read
+// them.
 pub struct Input {
 pub:
 	key   string
-	table string // 'feed', 'unit' or 'loop'
-	name  string // the feed's, unit's or loop's
-	index int    // into the flowsheet's feeds, units or loops
+	table string // 'feed', 'unit', 'loop', 'cut' or 'assay'
+	name  string // the feed's, unit's, loop's, cut's or curve's
+	index int    // into the flowsheet's feeds, units or loops, or the file's cuts or curves
 	path  string // the key within its table: 'outlet_T', 'fractions[0]'
 	dim   quantity.Dim
 	value f64    // the file's, in SI
@@ -29,14 +31,16 @@ pub:
 // at its line, with the keys like it that can be varied.
 pub fn (l Loaded) input(key string) !Input {
 	table := key.all_before('.')
-	if table !in ['feed', 'unit', 'loop'] || !key.contains('.') {
-		return file_error(0, key, 'a key to vary starts with feed., unit. or loop., as unit.cooler.outlet_T',
+	if table !in ['feed', 'unit', 'loop', 'cut', 'assay'] || !key.contains('.') {
+		return file_error(0, key, 'a key to vary starts with feed., unit., loop., cut. or assay., as unit.cooler.outlet_T',
 			[])
 	}
 	rest := key.all_after('.')
 	names := match table {
 		'feed' { l.sheet.feeds.map(it.name) }
 		'loop' { l.sheet.loops.map(it.name) }
+		'cut' { l.petroleum.cuts.map(it.name) }
+		'assay' { l.petroleum.assays.map(it.name) }
 		else { l.sheet.units.map(it.unit.name) }
 	}
 	mut name := ''
@@ -100,6 +104,9 @@ pub fn (l Loaded) with(inputs []Input, values []f64) !Loaded {
 	if inputs.len != values.len {
 		return bad_spec('', 'got ${values.len} values for ${inputs.len} inputs')
 	}
+	if inputs.any(it.of_petroleum()) {
+		return l.read_again(inputs, values)
+	}
 	mut root := l.root.clone()
 	mut sheet := Flowsheet{
 		units: l.sheet.units.clone()
@@ -138,6 +145,42 @@ pub fn (l Loaded) with(inputs []Input, values []f64) !Loaded {
 	}
 }
 
+// of_petroleum is whether an input is one the file's components are made from.
+pub fn (i Input) of_petroleum() bool {
+	return i.table in petroleum_tables
+}
+
+// read_again is `with` where a cut's or a curve's number is among the inputs. Every
+// stream and unit rests on the components, so the whole file is read again at these
+// values, on data that's open.
+fn (l Loaded) read_again(inputs []Input, values []f64) !Loaded {
+	source := l.source or { return bad_spec('', "it wasn't read from a file") }
+	mut root := l.root.clone()
+	for i, input in inputs {
+		mut all := (root[input.table] or { ast.Value(map[string]ast.Value{}) }) as map[string]ast.Value
+		all = all.clone()
+		own := all[input.name] or { return file_error(0, input.key, 'it is not in the file', []) }
+		old := value_at(own, steps(input.path)) or {
+			return file_error(0, input.key, 'it is not in the file', [])
+		}
+		all[input.name] = replaced(own, steps(input.path), written(old, values[i], input.dim))!
+		root[input.table] = ast.Value(all)
+	}
+	mut none_kept := Flashes{}
+	out := load_root(root, l.text, source.params, source.data, mut none_kept)!
+	for i, input in inputs {
+		got := out.readings(input.table, input.name, out.table_of(input.table, input.name))!.filter(it.key == input.key)
+		if got.len == 0 || got.any(it.value != values[i]) {
+			return bad_spec(input.name, '${input.key} was made ${got.map(it.value)} from ${values[i]}')
+		}
+	}
+	// What a caller has set since, a tolerance for one, stays set.
+	return Loaded{
+		...out
+		params: l.params
+	}
+}
+
 // takes is whether an input can be this value with every other as it is: its
 // maker's refusal if not, as `with` gives it. It remakes that one feed or
 // unit and copies nothing else, so a form can ask it of every input there is.
@@ -171,7 +214,11 @@ fn (l Loaded) remade(whose Input, inputs []Input, values []f64) !Remade {
 	mut stream := Stream{}
 	mut made := ?Made(none)
 	mut loop := Loop{}
-	if whose.table == 'loop' {
+	if whose.table == 'cut' {
+		read_cut(mut s, whose.name)!
+	} else if whose.table == 'assay' {
+		read_assay(mut s, whose.name)!
+	} else if whose.table == 'loop' {
 		loop = read_loop(mut s, whose.name, l.fluid)!
 	} else if whose.table == 'feed' {
 		stream = read_stream(mut s, l.sheet.taker_fluid(whose.name) or { l.fluid }, '', unkept()) or {
@@ -211,6 +258,7 @@ fn (l Loaded) section(table string, name string, tree map[string]ast.Value) Sect
 		table:      tree
 		name:       if table == 'unit' { name } else { '' }
 		components: l.names
+		spreads:    l.spreads
 		context:    l.context
 		log:        &Readings{}
 	}
@@ -224,7 +272,11 @@ fn (l Loaded) readings(table string, name string, tree map[string]ast.Value) ![]
 		read_loop(mut s, name, l.fluid)!
 		return s.log.list.filter(it.key !in loop_guess.map('loop.${name}.' + it))
 	}
-	if table == 'feed' {
+	if table == 'cut' {
+		read_cut(mut s, name)!
+	} else if table == 'assay' {
+		read_assay(mut s, name)!
+	} else if table == 'feed' {
 		read_stream(mut s, l.sheet.taker_fluid(name) or { l.fluid }, '', unkept()) or { return s.located(err) }
 	} else {
 		make_unit(mut s, name, l.makers)!
@@ -448,7 +500,7 @@ fn text_of(v ast.Value) string {
 	}
 }
 
-// readings_of is every number a feed's, unit's or loop's maker reads from the
+// readings_of is every number a feed's, unit's, loop's or cut's maker reads from the
 // file, each at its key: what can be varied there.
 pub fn (l Loaded) readings_of(table string, name string) []Reading {
 	return l.readings(table, name, l.table_of(table, name)) or { []Reading{} }
@@ -456,7 +508,7 @@ pub fn (l Loaded) readings_of(table string, name string) []Reading {
 
 // inputs is every number the file's feeds, units and loops read, each as
 // input gives it: the feeds in the file's order, then the units, then the
-// loops, each one's in the order its maker reads them. What a study, or a
+// loops, then its cuts and curves, each one's in the order its maker reads them. What a study, or a
 // caller of with, may vary (M10b step 4).
 pub fn (l Loaded) inputs() []Input {
 	mut out := []Input{}
@@ -468,6 +520,12 @@ pub fn (l Loaded) inputs() []Input {
 	}
 	for x in l.sheet.loops {
 		out << l.inputs_in('loop', x.name)
+	}
+	for x in l.petroleum.cuts {
+		out << l.inputs_in('cut', x.name)
+	}
+	for x in l.petroleum.assays {
+		out << l.inputs_in('assay', x.name)
 	}
 	return out
 }

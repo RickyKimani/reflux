@@ -96,17 +96,112 @@ models: LKP, CPA, PC-SAFT, PSRK, or a cubic with an EoS/Gᴱ `mixing` rule, 9 fo
 file with a `[diagram]`, 10 for a file solved by Newton's method, with a
 `[reconcile]`, or with what runs through time: a tank, a vessel's volume, a valve's
 opening, a `[controller]` or a `[dynamic]`, or 11 for a file with a closed loop, a
-`[loop]`. The application moves a file to the first format that reads what an edit puts
+`[loop]`, or with petroleum cuts, a `[cut]` or an `[assay]`. The application moves a file to the first format that reads what an edit puts
 in it. A later format will come with a way to migrate.
 
 ## `[components]`
 
 | Key | |
 |---|---|
-| `names` | Required. A list of compounds, by name, alias or CAS number. |
+| `names` | Required. A list of compounds, by name, alias or CAS number, and of the file's own petroleum cuts and distillation curves, by theirs (below). |
 | `data` | A list of directories of your own component files, which are read after the data root's compounds and override them. A relative path is from the flowsheet file. The data root is `$REFLUX_DATA`, or the `data` folder reflux came with ([data-format.md](data-format.md#your-own-components)). |
 
 [data-format.md](data-format.md) describes a component file.
+
+## `[cut.NAME]` (format 11)
+
+A petroleum cut: a part of an oil, known by where it boils and how dense it is, in place of
+a list of compounds (M16's D8). Listed in `[components]` by its name, it's a component like
+any other.
+
+```toml
+[components]
+names = ["methane", "n-butane", "gas oil"]
+
+[cut."gas oil"]
+boiling_point = "287 degC"
+specific_gravity = 0.862
+```
+
+| Key | |
+|---|---|
+| `boiling_point` | Required. At 1 atm. |
+| `specific_gravity`, `api_gravity` | Required, one of them: its density at 60 °F over water's, or the API's measure of the same. |
+| `molar_mass` | If it's been measured. |
+| `critical_temperature`, `critical_pressure`, `acentric_factor` | If they're known. |
+
+What isn't given is estimated: Tc, Pc, ω and the gas's heat capacity by Kesler and Lee's
+correlations, and the molar mass by Riazi and Daubert's of 1987
+([design.md](design.md#petroleum-cuts), and [data-quality.md](data-quality.md) for how far off
+they are). A value given is used as it is, and in the estimates that rest on it. The report
+says which are which. One that boils outside 20 to 560 °C, or whose specific gravity is
+outside 0.630 to 0.973, solves with a warning, since the correlations weren't made for it.
+
+**A cut works with** `PR`, `SRK`, `RK`, `vdW` and `LKP`, with no interaction parameter with any
+other component unless the file gives the pair one. Any other model is refused, having no
+parameters for it: a cut has no UNIFAC groups, and no activity model's pairs.
+
+**It can't react.** It has no formula and no heat of formation, and inventing either would
+pass for a measurement (D11). A Gibbs reactor wants it named in `inert`, and passes it
+through. Nor has it a viscosity, a thermal conductivity or a surface tension, so those are
+left out of the report with why, and a `pfr`'s drop by Ergun's equation is refused.
+
+## `[assay.NAME]` (format 11)
+
+A distillation curve, cut into parts of the same volume (M16's D10). It's listed in
+`[components]` by its name, which stands for all of its cuts.
+
+```toml
+[components]
+names = ["propane", "n-butane", "naphtha"]
+
+[assay.naphtha]
+kind = "D86"
+distilled = ["0 %", "10 %", "30 %", "50 %", "70 %", "90 %", "95 %"]
+temperatures = ["55 degC", "78 degC", "95 degC", "110 degC", "127 degC", "149 degC", "157 degC"]
+specific_gravity = 0.735
+cuts = 6
+
+[feed.raw]
+T = "110 degC"
+P = "9 bar"
+molar_flows = { propane = "4 mol/s", n-butane = "11 mol/s", naphtha = "85 mol/s" }
+```
+
+| Key | |
+|---|---|
+| `kind` | Required. What its temperatures are: `"TBP"`, true boiling points, or `"D86"`, ASTM D86's, which are turned into true ones by the method of the API's Technical Data Book of 1987. |
+| `distilled` | Required. How much had distilled at each point, by volume, as percentages or fractions, each more than the last. |
+| `temperatures` | Required. The temperature at each, at 1 atm, none below the last. |
+| `specific_gravity`, `api_gravity` | Required, one of them: the whole's. |
+| `cuts` | Required. How many, 1 to 50. Each is a compound in every flash, so more of them take longer. |
+
+- **Its cuts are `naphtha_1`, `naphtha_2`** and so on, lightest first, in the report and wherever
+  one of them is wanted alone. Each boils at the mean of its part of the curve. Its density
+  comes from Watson's K, one for the whole curve, chosen so that the cuts' densities add up to
+  the whole's.
+- **The curve's name stands for all of them** in a table by component. In a composition its
+  flow or fraction is shared out as the curve says: by moles in `molar_flows` and
+  `mole_fractions`, by mass in `mass_flows` and `mass_fractions`. In a
+  `component_separator`'s fractions each cut takes the whole value. In a pair of
+  `kij_overrides` or `[[model.eos_pairs]]` it's each cut against the other compound. In an
+  expression, `gas.n[naphtha]` is all of them together, in a column's specifications too.
+- **Where the curve stops short,** it carries on in a straight line to 0 and to 100 %, and
+  the report says so. The API's method has no temperature past 95 %, so what a D86 curve has
+  there is left out.
+- **A D86 curve can be too flat for the method,** which would then give true boiling points that
+  fall. It's refused, saying where.
+- A name is one thing alone: a cut or a curve can't be called what a compound in the data
+  is, or what another curve's cut is.
+
+**What a cut or a curve is made from can be varied,** by a study, an optimisation or a
+reconciliation: `cut.gas oil.boiling_point`, `assay.naphtha.temperatures[3]`. The number of cuts
+can't. Every property in the flowsheet moves with it, so the file is read again at each value,
+and the derivatives by it are differences. A specification, a controller and a run through
+time can't vary one.
+
+[testdata/flowsheets/naphtha_stabiliser.toml](../testdata/flowsheets/naphtha_stabiliser.toml) has
+a curve, and [oil_absorber.toml](../testdata/flowsheets/oil_absorber.toml) a cut.
 
 ## `[model]`
 
@@ -579,7 +674,7 @@ balance puts it.
 
 | Key | |
 |---|---|
-| `inert` | Components that pass through, by name. A component without a formula does anyway. |
+| `inert` | Components that pass through, by name. A component without a formula does anyway, but for a petroleum cut or a curve, which has to be named. |
 
 #### `equilibrium_reactor`
 
@@ -710,7 +805,8 @@ name: `column.condenser` in an expression.
 | `stage5.T` | A stage's T. |
 
 A component goes by the file's name, its own, or a key; one with a hyphen
-is quoted, `bottoms.x['n-butane']`. A spec whose right side is a number
+is quoted, `bottoms.x['n-butane']`. A distillation curve's name is its cuts together,
+`distillate.x[naphtha]`. A spec whose right side is a number
 with its unit can be varied by a study or a flowsheet's spec as
 `unit.column.specs[0]`.
 
@@ -884,7 +980,7 @@ until = "gas.F = 60 mol/s"
 
 | Key | |
 |---|---|
-| `vary` | Required. A key the file gives a feed, a unit or a closed loop, as below. |
+| `vary` | Required. A key the file gives a feed, a unit or a closed loop, as below. A cut's or a curve's is for studies, optimisations and reconciliations. |
 | `between` | Required. The least and the most it may take, each in a unit of its own (or a plain number for a fraction). The file's value must be between them: the spec starts from it. |
 | `until` | Required. An equation, two expressions with `=` between them, of one dimension, over the flowsheet's variables, below. |
 
@@ -913,8 +1009,8 @@ outputs, a name with one dot:
 |---|---|
 | `gas.T`, `gas.P` | a stream's temperature and pressure |
 | `gas.F` | its molar flow |
-| `gas.n[methane]` | a component's molar flow |
-| `gas.y[CH4]` | a component's mole fraction, of the whole stream |
+| `gas.n[methane]` | a component's molar flow, or a distillation curve's, all its cuts' |
+| `gas.y[CH4]` | a component's mole fraction, or a curve's, of the whole stream |
 | `gas.h` | its molar enthalpy |
 | `gas.vf` | its vapour fraction |
 | `cooler.duty`, `pump.work` | a unit's duty or work: an adiabatic reactor has none |

@@ -402,6 +402,22 @@ fn test_edits_that_reach_past_one_table() {
 	assert !p.text.contains('[[model.pairs]]') && !p.text.all_after('format = 4').contains('methanol'), p.text
 }
 
+// listed_in is the components as the file lists them: a distillation curve once, by its
+// own name, where Loaded.names has each of its cuts.
+fn listed_in(flat_file map[string]string) []string {
+	mut out := []string{}
+	for {
+		name := flat_file['components.names[${out.len}]'] or { break }
+		out << name.trim('"')
+	}
+	return out
+}
+
+// components_of are the components a listed name stands for.
+fn components_of(name string, listed []string, names []string) []string {
+	return names.filter(it == name || (it !in listed && it.starts_with('${name}_')))
+}
+
 fn test_every_kind_of_edit_on_every_golden_flowsheet() {
 	// REFLUX_EDIT_QUICK=1 skips this loop (about a minute and a half) for
 	// the planted mistakes' first pass; a mistake the rest miss runs it.
@@ -546,15 +562,18 @@ fn test_every_kind_of_edit_on_every_golden_flowsheet() {
 		kinds += 2
 		// The basis: a compound moved, added and removed with its uses; a pair
 		// set by hand.
-		if base.names.len >= 2 {
-			last := base.names.last()
+		listed := listed_in(flat0)
+		assert listed.len > 0, name
+		of_last := components_of(listed.last(), listed, base.names)
+		if listed.len >= 2 {
+			last := listed.last()
 			step(mut s, mut d, '[{"op":"compound","move":${str_json(last)},"to":0}]') or {
 				panic('${name}: move compound: ${err}')
 			}
-			mut order := [last]
-			order << base.names[..base.names.len - 1]
+			mut order := of_last.clone()
+			order << base.names[..base.names.len - of_last.len]
 			assert load(d.text)!.names == order
-			step(mut s, mut d, '[{"op":"compound","move":${str_json(last)},"to":${base.names.len - 1}}]')!
+			step(mut s, mut d, '[{"op":"compound","move":${str_json(last)},"to":${listed.len - 1}}]')!
 			assert load(d.text)!.names == base.names
 		} else {
 			refused << '${name}: move compound: one compound'
@@ -571,15 +590,27 @@ fn test_every_kind_of_edit_on_every_golden_flowsheet() {
 		}
 		kinds += 2
 		if base.names.len >= 2 {
-			gone := base.names.last()
+			gone := listed.last()
 			before := d.text
 			step(mut s, mut d, '[{"op":"compound","remove":${str_json(gone)},"uses":true}]') or {
 				refused << '${name}: remove compound: ${err.msg()}'
 			}
 			if d.text != before {
 				l8 := load(d.text)!
-				assert l8.names == base.names[..base.names.len - 1]
-				assert !flat(l8.root).keys().any(it.ends_with('.${gone}'))
+				assert l8.names == base.names[..base.names.len - of_last.len]
+				// Nor anything that names it, its own table among them; a column's inlet
+				// may be called the same.
+				mut ports := map[string]bool{}
+				for u in base.sheet.units {
+					if gone in u.unit.inlet_ports() {
+						ports['unit.${u.unit.name}.${gone}'] = true
+						ports['unit.${u.unit.name}.feeds.${gone}'] = true
+					}
+				}
+				left := flat(l8.root).keys()
+				named := left.filter(it.ends_with('.${gone}') && it !in ports)
+				assert named == [], name
+				assert !left.any(it.starts_with('cut.${gone}.') || it.starts_with('assay.${gone}.')), name
 				// Undone, by the editor: the file's own text again.
 				d.text = original
 			}
@@ -603,39 +634,40 @@ fn test_every_kind_of_edit_on_every_golden_flowsheet() {
 	// Every kind of edit on every golden flowsheet, each refusal the model's
 	// or the file's own, with its reason: file, kind, and a piece of why.
 	expected := {
-		'butanol.toml: kij':                     "kij_overrides is an equation of state's"
-		'cascade.toml: add':                     'no product'
-		'cascade.toml: remove compound':         'loop.low.mole_fractions is ethane alone'
-		'cat1.toml: remove compound':            'feed.oxygen.mole_fractions is oxygen alone'
-		'chiller.toml: remove compound':         'feed.gas.mole_fractions is methane alone'
-		'cpa_decanter.toml: add compound':       'no CPA parameters for Nitrogen'
-		'cpa_decanter.toml: kij':                "a cubic's, and CPA has none"
-		'decanter.toml: kij':                    "kij_overrides is an equation of state's"
-		'fridge.toml: add':                      'no product'
-		'fridge.toml: move compound':            'one compound'
-		'fridge.toml: kij':                      'a pair is two compounds'
-		'lkp_gas.toml: kij':                     "a cubic's, and LKP has none"
-		'methanol.toml: set':                    'no unit quantity'
-		'methanol.toml: remove compound':        'no reaction synthesis'
-		'methanol_column.toml: remove compound': 'feed.water.mole_fractions is water alone'
-		'mhv2_nrtl.toml: add compound':          "nrtl.ipd doesn't list Acetone with Nitrogen"
-		'mhv2_nrtl.toml: kij':                   'in place of kᵢⱼ'
-		'psrk_absorber.toml: remove compound':   'feed.solvent.mole_fractions is methanol alone'
-		'psrk_absorber.toml: kij':               "a cubic's, and PSRK has none"
-		'rankine.toml: move compound':           'one compound'
-		'rankine.toml: add compound':            "IAPWS-95 is water's alone"
-		'rankine.toml: kij':                     'a pair is two compounds'
-		'rankine_if97.toml: move compound':      'one compound'
-		'rankine_if97.toml: add compound':       "IF97 is water's alone"
-		'rankine_if97.toml: kij':                'a pair is two compounds'
-		'reformer.toml: set':                    'no unit quantity'
-		'saturated_loop.toml: set':              'no unit quantity'
-		'saturated_loop.toml: move compound':    'one compound'
-		'saturated_loop.toml: kij':              'a pair is two compounds'
-		'steam_cycle.toml: add':                 'no product'
-		'steam_cycle.toml: move compound':       'one compound'
-		'steam_cycle.toml: add compound':        "IF97 is water's alone"
-		'steam_cycle.toml: kij':                 'a pair is two compounds'
+		'butanol.toml: kij':                        "kij_overrides is an equation of state's"
+		'cascade.toml: add':                        'no product'
+		'cascade.toml: remove compound':            'loop.low.mole_fractions is ethane alone'
+		'cat1.toml: remove compound':               'feed.oxygen.mole_fractions is oxygen alone'
+		'chiller.toml: remove compound':            'feed.gas.mole_fractions is methane alone'
+		'cpa_decanter.toml: add compound':          'no CPA parameters for Nitrogen'
+		'cpa_decanter.toml: kij':                   "a cubic's, and CPA has none"
+		'decanter.toml: kij':                       "kij_overrides is an equation of state's"
+		'fridge.toml: add':                         'no product'
+		'fridge.toml: move compound':               'one compound'
+		'fridge.toml: kij':                         'a pair is two compounds'
+		'lkp_gas.toml: kij':                        "a cubic's, and LKP has none"
+		'methanol.toml: set':                       'no unit quantity'
+		'methanol.toml: remove compound':           'no reaction synthesis'
+		'methanol_column.toml: remove compound':    'feed.water.mole_fractions is water alone'
+		'mhv2_nrtl.toml: add compound':             "nrtl.ipd doesn't list Acetone with Nitrogen"
+		'mhv2_nrtl.toml: kij':                      'in place of kᵢⱼ'
+		'naphtha_stabiliser.toml: remove compound': 'no naphtha in distillate.x[ ]'
+		'psrk_absorber.toml: remove compound':      'feed.solvent.mole_fractions is methanol alone'
+		'psrk_absorber.toml: kij':                  "a cubic's, and PSRK has none"
+		'rankine.toml: move compound':              'one compound'
+		'rankine.toml: add compound':               "IAPWS-95 is water's alone"
+		'rankine.toml: kij':                        'a pair is two compounds'
+		'rankine_if97.toml: move compound':         'one compound'
+		'rankine_if97.toml: add compound':          "IF97 is water's alone"
+		'rankine_if97.toml: kij':                   'a pair is two compounds'
+		'reformer.toml: set':                       'no unit quantity'
+		'saturated_loop.toml: set':                 'no unit quantity'
+		'saturated_loop.toml: move compound':       'one compound'
+		'saturated_loop.toml: kij':                 'a pair is two compounds'
+		'steam_cycle.toml: add':                    'no product'
+		'steam_cycle.toml: move compound':          'one compound'
+		'steam_cycle.toml: add compound':           "IF97 is water's alone"
+		'steam_cycle.toml: kij':                    'a pair is two compounds'
 	}
 	mut got := map[string]string{}
 	for r in refused {
@@ -713,7 +745,8 @@ fn test_a_rename_reaches_every_reference_quoted_as_each_needs() {
 	assert d.text.contains('vapour = "gas out"') && d.text.contains('until = "\'gas out\'.F = 60 mol/s"')
 	step(mut s, mut d, '[{"op":"rename","kind":"stream","from":"let down","to":"letdown"}]')!
 	assert d.text.contains('out = "letdown"') && d.text.contains('in = "letdown"')
-	assert d.text.contains('until = "\'letdown\'.T = 220 K"')
+	// In quotes no longer, needing none.
+	assert d.text.contains('until = "letdown.T = 220 K"')
 	l := load(d.text)!
 	assert l.specs.len == 2
 	// Refused, with why.

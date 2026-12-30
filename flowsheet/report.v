@@ -41,6 +41,9 @@ pub:
 	worst_unit ?Balance @[json_null] // the worst unit's, for each balance
 	specs      []SpecReport // each spec as met (format 3)
 	loops      []LoopReport // each closed loop (format 10)
+	// The distillation curves the components were cut from (format 10, M16's D10): left
+	// out where there are none.
+	assays ?[]AssayReport
 	// The file's [model.NAME], each a unit's by name, and each stream that
 	// enters a unit of another model than its own (format 6, M7's D16).
 	models    []NamedModelReport
@@ -174,9 +177,52 @@ pub:
 
 pub struct ComponentReport {
 pub:
-	name       string // as the file names it
-	compound   string // as the database does
-	molar_mass f64    // kg/mol
+	name       string     // as the file names it
+	compound   string     // as the database does
+	molar_mass f64        // kg/mol
+	cut        ?CutReport // what a petroleum cut is (format 10, M16's D8)
+}
+
+// CutReport is a petroleum cut as the flowsheet had it: what was measured, and what was
+// estimated from it.
+pub struct CutReport {
+pub:
+	assay                string // the curve it was cut from, or ''
+	boiling_point        f64    // K, at 1 atm
+	specific_gravity     f64    // at 60 °F
+	watson_k             f64
+	critical_temperature f64 // K
+	critical_pressure    f64 // Pa
+	acentric_factor      f64
+	estimated            []string // those of its numbers that are, by their names here
+}
+
+// AssayReport is a distillation curve and what it was cut into (format 10, M16's D10).
+pub struct AssayReport {
+pub:
+	name             string
+	kind             string // 'TBP' or 'D86'
+	specific_gravity f64
+	watson_k         f64
+	molar_mass       f64 // kg/mol
+	// The curve as it was measured, and the true boiling points it was cut up by, from
+	// nothing distilled to all of it.
+	distilled         []f64
+	temperatures      []f64 // K
+	true_distilled    []f64
+	true_temperatures []f64 // K
+	cuts              []AssayCutReport
+	notes             []string
+}
+
+// AssayCutReport is one of a curve's cuts, by its component's name.
+pub struct AssayCutReport {
+pub:
+	name          string
+	from          f64 // the volume distilled where it begins
+	to            f64
+	mass_fraction f64 // of the whole
+	mole_fraction f64
 }
 
 // StreamReport is a stream: its state and flows, on both bases (D9).
@@ -404,6 +450,7 @@ pub fn (l Loaded) report(sol Solution) Report {
 		reflux:     version()
 		status:     'solved'
 		components: l.component_reports()
+		assays:     l.assay_reports()
 		model:      l.model
 		streams:    streams
 		units:      units
@@ -627,6 +674,7 @@ pub fn (l Loaded) failure(err IError) Report {
 		status:     'failed'
 		error:      error_report(err)
 		components: l.component_reports()
+		assays:     l.assay_reports()
 		model:      l.model
 		solver:     l.solver_report()
 		blocks:     block_reports(l.sheet, l.plan, history, l.specs)
@@ -652,6 +700,7 @@ fn (l Loaded) component_reports() []ComponentReport {
 			name:       l.names[i] or { c.name }
 			compound:   c.name
 			molar_mass: c.mw
+			cut:        l.petroleum.report_of(l.names[i] or { c.name })
 		}
 	}
 	return out

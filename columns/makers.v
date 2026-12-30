@@ -226,6 +226,7 @@ fn make_column(mut s flowsheet.Section) !flowsheet.Unit {
 		subcool_margin: margin
 		specs:          specs
 		keys:           keys
+		groups:         s.spreads.map(Group{it.name, it.first, it.mole.len})
 		estimates:      estimates
 	}
 	unit := ColumnUnit{

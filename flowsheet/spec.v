@@ -46,6 +46,10 @@ fn read_specs(mut specs Section, l Loaded) ![]Spec {
 		key := t.text('vary')!
 		t.mark('vary', .input)
 		input := l.input(key) or { return at_key(err, t.line('vary'), t.full('vary')) }
+		if input.of_petroleum() {
+			return t.fail('vary', "${key} is what the components are made from, which the whole flowsheet moves with, so a spec can't vary it: a study, an optimisation or a reconciliation can",
+				[])
+		}
 		t.mark_dim('between', .quantity, input.dim)
 		v := t.require('between')!
 		if v !is []ast.Value || (v as []ast.Value).len != 2 {

@@ -615,7 +615,7 @@ subject_to = ["cooler.duty >= -2 MW", "gas.y[CH4] >= 0.5"]
 		'{"op":"rename","kind":"output","study":"first","from":"gas","to":"warmth"}': 'study first already reports warmth'
 		'{"op":"rename","kind":"output","study":"first","from":"nothing","to":"x"}':  'study first reports no nothing'
 		'{"op":"rename","kind":"output","from":"gas","to":"x"}':                      'study'
-		'{"op":"rename","kind":"thing","from":"gas","to":"x"}':                       'kind is unit, stream, definition, reaction, spec, study, optimize, reconcile, controller, dynamic, loop or output, not thing'
+		'{"op":"rename","kind":"thing","from":"gas","to":"x"}':                       'kind is unit, stream, definition, reaction, spec, study, optimize, reconcile, controller, dynamic, loop, cut, assay or output, not thing'
 	} {
 		f.edit('[${request}]') or {
 			assert err.msg().contains(why), '${request}: ${err.msg()}'

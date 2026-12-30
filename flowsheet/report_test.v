@@ -515,8 +515,19 @@ fn test_the_json_is_as_documented() {
 	doc := documented()
 	_, _, r := solved(read_flowsheet('every_unit.toml'))!
 	j := parse(r.json())
-	assert j.keys() == doc['']
-	assert list(j['components']!)[0].keys() == doc['components[]']
+	// A curve's report and a cut's are left out where there are none (format 10).
+	assert j.keys() == doc[''].filter(it != 'assays')
+	assert list(j['components']!)[0].keys() == doc['components[]'].filter(it != 'cut')
+	_, _, oil := solved(read_flowsheet('naphtha_stabiliser.toml').all_before('[unit.') +
+		'[unit.drum]\ntype = "flash_drum"\nin = "raw"\nvapour = "gas"\nliquid = "liquid"\nduty = "0 W"\n')!
+	jo := parse(oil.json())
+	assert jo.keys() == doc['']
+	cut := list(jo['components']!).last()
+	assert cut.keys() == doc['components[]']
+	assert cut['cut']!.as_map().keys() == doc['components[].cut']
+	assay := list(jo['assays']!)[0]
+	assert assay.keys() == doc['assays[]']
+	assert list(assay['cuts']!)[0].keys() == ['name', 'from', 'to', 'mass_fraction', 'mole_fraction']
 	stream := list(j['streams']!)[0]
 	assert stream.keys() == doc['streams[]']
 	assert list(stream['phases']!)[0].keys() == doc['streams[].phases[]']
@@ -565,17 +576,17 @@ until = "gas.F = 60 mol/s"
 	assert list(e['pairs']!)[0].keys() == doc['model.pairs[]']
 	load('format = 2') or {
 		f := parse(flowsheet.load_failure(err).json())
-		assert f.keys() == doc['']
+		assert f.keys() == doc[''].filter(it != 'assays')
 		assert f['error']!.as_map().keys() == doc['error']
 		mut all := doc.keys()
 		all.sort()
 		// A profile's keys are checked with a reactor's report, in
 		// reactors/flowsheet_test.v, and a column's with a column's, in
 		// columns/flowsheet_test.v.
-		assert all == ['', 'balance', 'blocks[]', 'components[]', 'crossings[]', 'error', 'loops[]',
-			'model', 'model.eos', 'model.eos.components[]', 'model.pairs[]', 'model.transport',
-			'model.transport.methods[]', 'models[]', 'solver', 'specs[]', 'streams[]',
-			'streams[].phases[]', 'units[]', 'units[].balance', 'units[].column',
+		assert all == ['', 'assays[]', 'balance', 'blocks[]', 'components[]', 'components[].cut',
+			'crossings[]', 'error', 'loops[]', 'model', 'model.eos', 'model.eos.components[]',
+			'model.pairs[]', 'model.transport', 'model.transport.methods[]', 'models[]', 'solver',
+			'specs[]', 'streams[]', 'streams[].phases[]', 'units[]', 'units[].balance', 'units[].column',
 			'units[].column.specs[]', 'units[].column.stages[]', 'units[].energy[]', 'units[].exchanger',
 			'units[].exchanger.curves[]', 'units[].profile[]', 'units[].shortcut', 'worst_unit']
 		return

@@ -61,7 +61,8 @@ fn emptied(text string, sp Span) string {
 fn elsewhere(message string) bool {
 	return message.contains('comes from no feed or outlet') || message.contains('no stream')
 		|| message.contains("can't be varied") || message.contains('in the file: it gives')
-		|| (message.starts_with('no key ') && message.ends_with(' here'))
+		|| (message.starts_with('no key ')
+			&& message.all_before(' (did you mean').ends_with(' here'))
 }
 
 // The types no flowsheet in testdata has: a python unit is still to be solved

@@ -69,7 +69,7 @@ fn (mut s Server) op_compound(mut e Editing, op json2.Any) ! {
 		uses := if u := field(op, 'uses') { u is bool && u } else { false }
 		e.change([remove_item(spans, kids[k])])
 		if uses {
-			s.remove_uses(mut e, before, name, k)!
+			s.remove_uses(mut e, before, name)!
 		}
 		return
 	}
@@ -81,13 +81,28 @@ fn (mut s Server) op_compound(mut e Editing, op json2.Any) ! {
 // scaled to sum to 1), a unit's table by compound, a pair, a reaction (and a
 // reactor's list naming it). before is the check from before the compound
 // went, for what each key was read as.
-fn (mut s Server) remove_uses(mut e Editing, before &State, name string, k int) ! {
+//
+// A cut's or a curve's own table goes with it, since nothing else is made of it.
+fn (mut s Server) remove_uses(mut e Editing, before &State, name string) ! {
 	// Every other way the file may write it (CAS number, alias, formula)
-	// is kinetics.find's.
-	words := [name]
+	// is kinetics.find's, but of a cut or a curve, which has no other but a
+	// curve's cuts' own names.
+	mut words := [name]
 	mut species := []kinetics.Species{}
+	mut k := -2
 	if l := before.loaded {
 		species = l.context.species
+		at := l.names.index(name)
+		if at >= 0 {
+			k = at
+		}
+		for a in l.petroleum.assays.filter(it.name == name) {
+			words << a.cuts.map(it.name)
+		}
+	}
+	if table := petroleum_names(before.checked.spans)[name] {
+		e.remove_key(path_text(names_parts(table, name)))!
+		e.notes << '[${header_text(names_parts(table, name))}] taken out with it'
 	}
 	mut reactions := []string{}
 	for _ in 0 .. 10000 {

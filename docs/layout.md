@@ -121,6 +121,10 @@ components/
   database.v        load and look up compounds, with suggestions for misses
   build.v           records → thermo.Component, thermo.IdealGas, and
                     correlations in SI per mol
+  petroleum.v       a petroleum cut made a compound's record: Tc, Pc, ω, Cp and
+                    molar mass from its boiling point and density (M16)
+  assay.v           a distillation curve, TBP or ASTM D86, cut into parts of
+                    equal volume (M16)
   params.v, kij.v   ChemSep's kᵢⱼ (PR, SRK) and Mathias–Copeman (PR) files,
                     and kᵢⱼ matrices with a report of where each value came from
   activity.v        ChemSep's NRTL, UNIQUAC, Wilson and Henry's-law banks and
@@ -368,9 +372,12 @@ columns/            columns (M7)
                     passes
   inside_out.v      Russell's inside-out method, and the strategy (solve):
                     inside-out, then Naphtali–Sandholm, or it from the start,
-                    or from fewer stages; all again from the second start
+                    or from fewer stages; all again from the second start, or
+                    from an easier spec
   continuation.v    continuation in the stages: a shorter column solved, its
-                    answer stretched back through its pinches
+                    answer stretched back through its pinches; and, for a
+                    column with one end, from a boil-up or reflux ratio to
+                    the spec asked for (M16)
   check.v           D9's check of an answer, from scratch; its products and
                     duties
   unit.v            a column and a shortcut column as flowsheet units: feeds
@@ -465,6 +472,8 @@ flowsheet/
   diagram.v         format 9's [diagram]: blocks' cells and flips, streams'
                     bends (M14)
   makers.v          a unit type's table in a file, to the unit
+  petroleum.v       a file's [cut.NAME] and [assay.NAME], and a curve's name in
+                    every table by component (M16, format 11)
   reactions.v       a file's [definitions], [site.NAME] and [reaction.NAME],
                     to kinetics (format 2)
   write.v           a file back, in a fixed order
@@ -551,6 +560,8 @@ service/            reflux serve (M14): the application's engine, JSON-RPC 2.0
                     bends
   loops.v           a closed loop's table kept with it as its streams are
                     renamed and taken out (M16)
+  petroleum.v       cuts and curves for the editor: a curve's cut found by its
+                    name, what each is made from (M16)
   edit_basis.v      compounds added, moved, removed with their uses; pairs
   toml_text.v       JSON values, keys and names as the file writes them
   units.v           the session's unit sets (D12): reflux's three and the

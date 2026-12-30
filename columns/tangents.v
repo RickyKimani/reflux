@@ -356,13 +356,10 @@ fn (col &Column) specs_moved(x []f64, u []f64, mv ColumnMoves, mut g [][]f64) {
 			mut moved := 0.0
 			match sl.kind {
 				.feeds_f, .feeds_n {
-					k := if sl.kind == .feeds_n { col.active.index(sl.comp) } else { -1 }
-					if k < 0 && sl.kind == .feeds_n {
-						continue
-					}
+					ks := if sl.kind == .feeds_n { col.places(sl) } else { []int{} }
 					for stage in mv.feed {
 						for q in 0 .. col.c {
-							if k < 0 || q == k {
+							if sl.kind == .feeds_f || q in ks {
 								moved += stage[q * m + j]
 							}
 						}

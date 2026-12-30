@@ -147,7 +147,7 @@ pub fn (mut s Server) hover(uri string, offset int) ?Hovered {
 			return Hovered{stream_text(c.str(), st), a, b}
 		}
 		.species {
-			return Hovered{s.species_text(c.str()), a, b}
+			return Hovered{s.species_text(c.str(), st), a, b}
 		}
 		else {
 			return Hovered{what_read(r), a, b}
@@ -216,7 +216,11 @@ fn port_word(stream string) string {
 }
 
 // species_text is a compound's record: its name, CAS number and source.
-fn (s &Server) species_text(name string) string {
+fn (s &Server) species_text(name string, st &State) string {
+	oils := petroleum_names(st.checked.spans)
+	if x := oil_of(name, oils) {
+		return s.oil_text(name, if x.tail == '' { oils[name] } else { 'cut' }, st)
+	}
 	db := s.db or { return '**${name}**' }
 	r := db.find(name) or { return '**${name}**: ${err.msg()}' }
 	return '**${r.name}** (CAS ${r.ids.cas})\n\n${source_line(r)}'
@@ -234,6 +238,9 @@ fn (s &Server) hover_header(st &State, h Span, k int) ?Hovered {
 	}
 	if k == 1 && top == 'loop' {
 		return Hovered{loop_text(key.name, st), key.start, key.end}
+	}
+	if k == 1 && top in flowsheet.petroleum_tables {
+		return Hovered{s.oil_text(key.name, top, st), key.start, key.end}
 	}
 	if k == 1 && top == 'unit' {
 		mut what := '**unit ${key.name}**'
@@ -306,7 +313,7 @@ fn (s &Server) hover_expression(text string, sp Span, r flowsheet.Read, st &Stat
 				}
 			}
 			t_species {
-				return Hovered{s.species_text(word.trim('\'"')), t.start, t.end}
+				return Hovered{s.species_text(word.trim('\'"'), st), t.start, t.end}
 			}
 			t_namespace {
 				return Hovered{stream_text(word.trim('\'"'), st), t.start, t.end}

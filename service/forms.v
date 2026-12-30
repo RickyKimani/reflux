@@ -108,12 +108,12 @@ fn (mut s Server) state_for(params json2.Any) !(string, &State) {
 // --- reflux/inputs ---
 
 // inputs_request is reflux/inputs: the numbers the file gives each feed, each
-// unit and each closed loop, in the order `Loaded.inputs` has them, which is
+// unit, each closed loop, and each petroleum cut and curve, in the order `Loaded.inputs` has them, which is
 // Python's `inputs()`.
 fn (mut s Server) inputs_request(params json2.Any) !string {
 	uri, st := s.state_for(params)!
 	l := st.loaded or {
-		return '{"feeds":null,"units":null,"loops":null,"stale":true,"why":${str_json(not_loaded(st))}}'
+		return '{"feeds":null,"units":null,"loops":null,"petroleum":null,"stale":true,"why":${str_json(not_loaded(st))}}'
 	}
 	mut found := map[string]f64{}
 	if last := s.solves.get(uri) {
@@ -122,6 +122,7 @@ fn (mut s Server) inputs_request(params json2.Any) !string {
 	mut feeds := []string{}
 	mut units := []string{}
 	mut loops := []string{}
+	mut petroleum := []string{}
 	mut types := map[string]string{}
 	for k, p in l.sheet.units {
 		types[p.unit.name] = l.types[k] or { '' }
@@ -143,6 +144,8 @@ fn (mut s Server) inputs_request(params json2.Any) !string {
 			feeds << '{"name":${str_json(name)},"inputs":[${items}]}'
 		} else if these[0].table == 'loop' {
 			loops << '{"name":${str_json(name)},"inputs":[${items}]}'
+		} else if these[0].of_petroleum() {
+			petroleum << '{"name":${str_json(name)},"table":${str_json(these[0].table)},"inputs":[${items}]}'
 		} else {
 			units << '{"name":${str_json(name)},"type":${str_json(types[name])},"inputs":[${items}]}'
 		}
@@ -157,7 +160,7 @@ fn (mut s Server) inputs_request(params json2.Any) !string {
 			controllers << '{"name":${str_json(c.name)},"inputs":[${s.item_json(l, i, '', '', 'null')}]}'
 		}
 	}
-	return '{"feeds":[${feeds.join(',')}],"units":[${units.join(',')}],"loops":[${loops.join(',')}],"controllers":[${controllers.join(',')}],"stale":${is_stale(st)}}'
+	return '{"feeds":[${feeds.join(',')}],"units":[${units.join(',')}],"loops":[${loops.join(',')}],"petroleum":[${petroleum.join(',')}],"controllers":[${controllers.join(',')}],"stale":${is_stale(st)}}'
 }
 
 // input_json is one input as reflux/inputs gives it: its value as the file

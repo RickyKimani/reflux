@@ -118,21 +118,11 @@ pub fn load_fits_text(text string, params LoadParams) !FitFile {
 		return top.fail('format', 'fits need format 3 or later, not ${given}', [])
 	}
 	top.known_format(given)!
-	mut names := top.child('components')!
-	component_names := names.strings('names')!
-	if component_names.len == 0 {
-		return names.fail('names', 'a file needs at least one component', [])
-	}
-	names_line := names.line('names')
-	data := if names.has('data') { names.strings('data')! } else { []string{} }
-	names.finish()!
-	db := database(params, data) or { return top.fail('components', err.msg(), []) }
+	listed := read_components(mut top, given, params, none, 'a file')!
+	component_names, names_line, db := listed.names, listed.line, listed.db
 	mut species := []kinetics.Species{}
-	for i, name in component_names {
-		if name in component_names[..i] {
-			return names.fail('names', '${name} is listed twice', [])
-		}
-		r := db.find(name) or { return names.fail('names', err.msg(), []) }
+	for name in component_names {
+		r := db.find(name) or { return file_error(names_line, 'components.names', err.msg(), []) }
 		species << species_of(r)
 	}
 	mut fluid := ?thermo.Fluid(none)
@@ -140,6 +130,7 @@ pub fn load_fits_text(text string, params LoadParams) !FitFile {
 	mut liquid := ''
 	if top.has('model') {
 		mut m := top.child('model')!
+		m.spreads = listed.spreads
 		modelled := read_model(mut m, db, component_names, names_line, int(given))!
 		fluid = modelled.fluid
 		gamma = modelled.gamma_phi

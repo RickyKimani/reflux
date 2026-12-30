@@ -251,13 +251,17 @@ its file lacks it; and its `file`, relative to the data root.
 order, each with `as`, the name the file gives it: from the text's load,
 its own data directories included, or where the text doesn't load each
 looked up in the data root, a name that isn't one answered
-`{"as", "why"}`.
+`{"as", "why"}`. A petroleum cut has `"table": "cut"`, no CAS number or formula, and
+its boiling point, specific gravity and Watson K before its other constants, each
+with whose estimate it is in `source`, or `"the file"`. A distillation curve is one entry,
+`"table": "assay"`, with `cuts`, each as a cut's.
 
 ### `reflux/model`
 
 `{"textDocument"}` → `{"model", "models", "pairs", "streams", "stale"}`:
 the report's `model` section for the file's default model, each named
-model's (`{"name", "report"}`), each pair of the file's compounds with
+model's (`{"name", "report"}`), each pair of the file's compounds, a
+distillation curve's cuts each by its own name, with
 whether it has binary parameters and their source, and the streams by name,
 the feeds and then each unit's outlets, as a report lists them. `stale` is true when the text no
 longer loads and this is its last clean load's. A document that has never
@@ -330,9 +334,11 @@ leaves the one before it.
 ### `reflux/inputs`
 
 `{"textDocument"}` → `{"feeds": [{"name", "inputs"}], "units": [{"name",
-"type", "inputs"}], "loops": [{"name", "inputs"}], "controllers": [{"name", "inputs"}],
-"stale"}`: every number the file gives a feed, a unit or a closed loop,
-in the file's order, which a spec, a study or an optimisation may vary.
+"type", "inputs"}], "loops": [{"name", "inputs"}], "petroleum": [{"name", "table", "inputs"}],
+"controllers": [{"name", "inputs"}], "stale"}`: every number the file gives a feed, a unit or a
+closed loop, in the file's order, which a spec, a study or an optimisation may vary, and in
+`petroleum` what each cut and curve is made from (`table` is `cut` or `assay`), which a spec
+can't.
 They're Python's `inputs()`. Each is `{"key", "path", "text", "value", "unit",
 "quantity", "shown": {"value", "unit"}, "why", "spec", "found", "still",
 "controller"}`. With
@@ -481,11 +487,12 @@ optimum put in the flowsheet is one of these for each input it varied.
 #### `rename`
 
 `{"op": "rename", "kind", "from", "to"}`: a `unit`, `stream`, `definition`,
-`reaction`, `spec`, `study`, `optimize`, `reconcile`, `controller`, `dynamic` or `loop`
-table renamed at every use, its
+`reaction`, `spec`, `study`, `optimize`, `reconcile`, `controller`, `dynamic`, `loop`,
+`cut` or `assay` table renamed at every use, its
 headers, strings and expressions, quoted where it needs to be. A unit and a
-stream can't share a name. With `"kind": "output"` and `"study": "NAME"`, one
-of that study's reported outputs, in `report` and in its sensitivities.
+stream can't share a name, nor a cut and a curve. A curve's cuts go with it: with `naphtha`
+now `heavy`, `naphtha_2` is `heavy_2` wherever the file has it. With `"kind": "output"` and
+`"study": "NAME"`, one of that study's reported outputs, in `report` and in its sensitivities.
 
 #### `connect`
 
@@ -525,7 +532,9 @@ through these cells; `[]` takes them out.
 (never the last). With `"uses": true` its uses go too: its entry in each
 composition and power (a feed's or estimate's other fractions scaled to sum
 to 1, with a note; a feed of it alone refused), pairs naming it, reactions
-whose equations name it, and a reactor's `reactions` element naming one.
+whose equations name it, and a reactor's `reactions` element naming one. A petroleum
+cut's or a distillation curve's own table goes with it, with a note, and what names one of
+the curve's cuts.
 
 #### `pair`
 

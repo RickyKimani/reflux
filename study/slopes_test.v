@@ -25,16 +25,20 @@ fn solved_to(l flowsheet.Loaded, tol f64) flowsheet.Loaded {
 
 // Every flowsheet's streams and duties, by a few of the numbers its file has:
 // each derivative is the differences' within what those may be off, one side's
-// where it says it's one side's, and none is refused but an empty stream's state
-// and what comes after two inlets at one pressure moved apart. Which few moves on from one flowsheet to the next, so that
+// where it says it's one side's, and none is refused but an empty stream's state,
+// what comes after two inlets at one pressure moved apart, and all of them by what a
+// petroleum cut or a distillation curve is made from (M16's D8). Which few moves on from one flowsheet to the next, so that
 // every kind of key has its turn; REFLUX_SLOPES=1 takes them all.
 fn test_every_flowsheet() {
 	mut paths := os.walk_ext(os.join_path(@VMODROOT, 'testdata', 'flowsheets'), '.toml')
 	paths << os.walk_ext(os.join_path(@VMODROOT, 'examples'), '.toml')
+	// Not what the lessons' script wrote on this machine alone (examples/lessons/*/results),
+	// so that which numbers have their turn is the same everywhere.
+	paths = paths.filter(os.file_name(os.dir(it)) != 'results')
 	paths.sort()
 	every := if os.getenv('REFLUX_SLOPES') != '' { 1 } else { 31 }
 	mut checked, mut turn, mut flowsheets, mut worst, mut at := 0, 0, 0, 0.0, ''
-	mut empty, mut edges, mut tied := 0, 0, 0
+	mut empty, mut edges, mut tied, mut made := 0, 0, 0, 0
 	mut makers := reactors.makers()
 	for name, maker in columns.makers() {
 		makers[name] = maker
@@ -81,6 +85,9 @@ fn test_every_flowsheet() {
 					// By differences instead, as a study has them.
 					if s.reason.ends_with('has no flow, so its state has none') {
 						empty++
+					} else if input.table in ['cut', 'assay'] {
+						assert s.reason == "every stream's properties move with ${input.key}, which no unit's own derivatives follow", '${what}: ${s}'
+						made++
 					} else {
 						assert s.reason.contains('at its lowest pressure'), '${what}: ${s}'
 						tied++
@@ -110,8 +117,8 @@ fn test_every_flowsheet() {
 			}
 		}
 	}
-	println('${checked} derivatives of ${flowsheets} flowsheets, ${edges} one-sided, ${empty} of an empty stream and ${tied} behind two pressures the same left to differences; ${worst:.1e} apart at most, ${at}')
-	assert flowsheets >= 45 && checked >= 250
+	println('${checked} derivatives of ${flowsheets} flowsheets, ${edges} one-sided, ${empty} of an empty stream, ${tied} behind two pressures the same and ${made} by what a cut is made from left to differences; ${worst:.1e} apart at most, ${at}')
+	assert flowsheets >= 47 && checked >= 250 && made > 0
 }
 
 // Plain is a heater with nothing but what it calculates, as a unit written in

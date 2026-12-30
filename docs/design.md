@@ -1701,6 +1701,112 @@ the flash returns the first split it found, which is the one the verified
 flash found first and refused. One of its phases must have a tpd below
 −1e-8.
 
+## Petroleum cuts
+
+An oil isn't a list of compounds, so a part of it is known by where it boils and how dense it
+is, and made into a compound's record from those two (M16's D8 to D11). Nothing after the
+reader knows it isn't one. [components/petroleum.v](../components/petroleum.v) has the
+estimates, [assay.v](../components/assay.v) the curves, and
+[flowsheet/petroleum.v](../flowsheet/petroleum.v) their tables in a file.
+
+### The estimates
+
+Tb is the normal boiling point in K, S the specific gravity at 60 °F, S = 141.5/(API + 131.5)
+from an API gravity, and Watson's K = (1.8·Tb)^⅓/S.
+
+**The critical point,** by Kesler and Lee (1976), Tc in K and Pc in bar:
+
+    Tc = 189.8 + 450.6·S + (0.4244 + 0.1174·S)·Tb + (0.1441 − 1.0069·S)·10⁵/Tb
+
+    ln Pc = 5.689 − 0.0566/S
+            − (0.43639 + 4.1216/S + 0.21343/S²)·10⁻³·Tb
+            + (0.47579 + 1.182/S + 0.15302/S²)·10⁻⁶·Tb²
+            − (2.4505 + 9.9099/S²)·10⁻¹⁰·Tb³
+
+**The acentric factor,** with θ = Tb/Tc. Up to θ = 0.8 it's the ω that makes Lee and Kesler's
+vapour pressure 1 atm at Tb, P in atm:
+
+    ω = (−ln Pc − 5.92714 + 6.09648/θ + 1.28862·ln θ − 0.169347·θ⁶)
+        / (15.2518 − 15.6875/θ − 13.4721·ln θ + 0.43577·θ⁶)
+
+and above it Kesler and Lee's own fit, for the heaviest cuts:
+
+    ω = −7.904 + 0.1352·K − 0.007465·K² + 8.359·θ + (1.408 − 0.01063·K)/θ
+
+**The molar mass,** by Riazi and Daubert (1987), g/mol:
+
+    M = 42.965·exp(2.097·10⁻⁴·Tb − 7.78712·S + 2.08476·10⁻³·Tb·S)·Tb^1.26007·S^4.98308
+
+**The gas's heat capacity,** by Kesler and Lee, kJ/(kg·K), which M makes molar. It's a
+`Polynomial`, its range 200 to 1000 K:
+
+    Cp = −1.41779 + 0.11828·K − (6.99724 − 8.69326·K + 0.27715·K²)·10⁻⁴·T − 2.2582·10⁻⁶·T²
+         − F·[1.09223 − 2.48245·ω − (3.434 − 7.14·ω)·10⁻³·T − (7.2661 − 9.2561·ω)·10⁻⁷·T²]
+
+    F = [(12.8 − K)·(10 − K)/(10·ω)]² for K from 10 to 12.8, and 0 outside
+
+A number the file gives takes its estimate's place, here and in the estimates after it: a
+measured Tc moves ω.
+
+**Why these.** Step 0 of M16 tried four sets on reflux's own hydrocarbons. A cut is used for its
+vapour pressure, and there Kesler and Lee's errors in Tc, Pc and ω cancel best: 2.8 % on
+average 50 K below the boiling point, against 3.3 to 4.9 %. Their molar mass drifts with
+the boiling point, and Riazi and Daubert's of 1987 doesn't.
+[data-quality.md](data-quality.md#petroleum-cuts-estimates-m16) has each one's error.
+
+**What's refused:** estimates that aren't a fluid's. Tc has to be above Tb and Pc above 1 atm,
+and the heat capacity positive from 200 to 1000 K. A cut outside the ranges Riazi and Daubert
+give, 20 to 560 °C and S from 0.630 to 0.973, solves with a warning.
+
+**What a cut hasn't got,** and isn't given (D11): a formula, a heat of formation or an entropy,
+groups, or a transport property. `Props.absolute` is false with one in the mixture, and
+differences between states of one composition are right.
+
+### Curves cut up
+
+A distillation curve is temperatures T against the volume distilled v, straight between its
+points.
+
+**ASTM D86** boils a sample in a flask, without the stages a true boiling point needs. The method
+of the API's Technical Data Book of 1987 (Riazi and Daubert's) makes each into the other, both
+in K, at seven volumes:
+
+    TBP = a·T^b
+
+| v, % | 0 | 10 | 30 | 50 | 70 | 90 | 95 |
+|---|---|---|---|---|---|---|---|
+| a | 0.9177 | 0.5564 | 0.7617 | 0.9013 | 0.8821 | 0.9552 | 0.8177 |
+| b | 1.0019 | 1.0900 | 1.0425 | 1.0176 | 1.0226 | 1.0110 | 1.0355 |
+
+T there is read off the measured curve, so its points needn't be at those volumes. At least two
+of the seven must lie within what was measured. Past 95 % there's no method, and what was
+measured there is left out. Each volume is converted alone, so a curve that's nearly flat can
+come out falling, which is refused.
+
+**Both ends** carry on in the straight line of the curve's last two points, to v = 0 and to 1.
+
+**The cuts** are n parts of equal volume. Each boils at its part's mean,
+
+    Tbₖ = n·∫ T dv, from (k − 1)/n to k/n,
+
+exact, since the curve is straight between its points. The means put together again are the
+curve's own. One Watson K does for them all, which makes each one's density Sₖ = (1.8·Tbₖ)^⅓/K.
+The whole weighs what its parts do, ΣSₖ/n = S, so
+
+    K = Σ (1.8·Tbₖ)^⅓ / (n·S).
+
+Of equal volumes, a cut's share of the mass is Sₖ/ΣSⱼ, and of the moles (Sₖ/Mₖ)/Σ(Sⱼ/Mⱼ).
+
+**A curve's name stands for its cuts** wherever a table goes by component (`Spread`): an amount by
+moles is shared by the moles' shares, one by mass by the mass's, and anything else is each
+one's alike. So F·zₖ is linear in what the file gives, and the derivatives by it are exact:
+the row of the curve's number is each cut's row times its share.
+
+**Varied.** Every property rests on what a cut is made from. `Loaded.with` reads the whole file
+again for one, on the data it has open, and `slopes` has no exact derivative by it, so a study's
+and an optimiser's are whole solves differenced (M8's D10). A specification would need the
+components remade inside a block's iteration, and is refused.
+
 ## Units of measure
 
 `quantity` is where numbers with units come in (M4's D10). Since M9 (its
@@ -4297,7 +4403,8 @@ step 5.
   7 one way, 58 the other), and the products' first keeps every answer it
   gave before. `method` forces Naphtali–Sandholm alone, or inside-out with
   no fallback; `start` and `second_start` choose the starts, for
-  comparisons.
+  comparisons. A column with one end alone has no second start, and is taken from an easier
+  specification instead, last of all (below).
 
 ### Continuation in the stages
 
@@ -4313,6 +4420,25 @@ copy of the run's interior stage whose liquid composition differs least
 (Σ|Δxᵢ|) from the next stage's, where a long column is pinched; the border
 unchanged. Naphtali–Sandholm then runs from it. A spec naming a stage
 (stageK.T) can't move with it, so such a column isn't shortened.
+
+### Continuation in a specification
+
+A reboiled absorber's start knows nothing of what its liquid takes up on the way down. Asked for a
+flow of bottoms, Newton wanders from it. Asked for a boil-up ratio, a duty or a purity, it
+finds its way from the same start. So where nothing else solves a column with a reboiler or a
+condenser alone, `from_an_easier_spec` ([continuation.v](../columns/continuation.v), M16's step
+10) solves it with `boilup_ratio = 1`, or `reflux_ratio = 2`, in place of its one specification.
+At that answer its own, l = r, is off by g = l − r. Naphtali–Sandholm then solves
+
+    l − r = g·(1 − λ)
+
+for λ from 0 to 1, each from the last one's answer. It tries the whole way first. A step that
+takes over 15 iterations is halved, down to 1/64, and one that's met is followed by one twice as
+long, 24 tried in all. The answer at λ = 1 is the specification's own, and passes the same check
+as any other. A failure says how far it got: `from boilup_ratio = 1, its spec was met 62 % of
+the way`. Seader, Henley and Roper's Example 10.8 is solved so, and so is any flow of
+bottoms from 600 to 1000 lbmol/h there. Every column solved before this way was added has the
+same answer to the bit.
 
 ### Block-tridiagonal LU
 

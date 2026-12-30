@@ -211,6 +211,80 @@ pub fn loop_keys() []UnitKey {
 	return out
 }
 
+// cut_keys are the keys a petroleum cut reads (read_cut).
+pub fn cut_keys() []UnitKey {
+	mut out := [
+		UnitKey{
+			key:   'boiling_point'
+			kind:  .quantity
+			dim:   quantity.Dimension.temperature.dim()
+			named: quantity.Dimension.temperature
+		},
+	]
+	out << density_keys()
+	out << [
+		UnitKey{
+			key:  'molar_mass'
+			kind: .expression
+			dim:  molar_mass_dim
+		},
+		UnitKey{
+			key:   'critical_temperature'
+			kind:  .quantity
+			dim:   quantity.Dimension.temperature.dim()
+			named: quantity.Dimension.temperature
+		},
+		UnitKey{
+			key:   'critical_pressure'
+			kind:  .quantity
+			dim:   quantity.Dimension.pressure.dim()
+			named: quantity.Dimension.pressure
+		},
+		UnitKey{
+			key:  'acentric_factor'
+			kind: .number
+		},
+	]
+	return out
+}
+
+// assay_keys are the keys a distillation curve reads (read_assay).
+pub fn assay_keys() []UnitKey {
+	mut out := [
+		UnitKey{
+			key:  'kind'
+			kind: .choice
+		},
+		UnitKey{
+			key:   'distilled'
+			kind:  .quantity
+			named: quantity.Dimension.fraction
+		},
+		UnitKey{
+			key:   'temperatures'
+			kind:  .quantity
+			dim:   quantity.Dimension.temperature.dim()
+			named: quantity.Dimension.temperature
+		},
+	]
+	out << density_keys()
+	out << UnitKey{
+		key:  'cuts'
+		kind: .number
+	}
+	return out
+}
+
+// density_keys are the two ways a cut's or a curve's density is given (read_density).
+fn density_keys() []UnitKey {
+	either := ['specific_gravity', 'api_gravity']
+	return either.map(UnitKey{
+		key:    it
+		kind:   .number
+		one_of: either
+	})
+}
+
 // stream_keys are the keys a feed or an estimate reads (read_stream): its
 // flows by one of four bases, a total flow with fractions, and two of T, P,
 // H and vapour_fraction.

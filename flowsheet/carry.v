@@ -322,7 +322,7 @@ fn (s Solver) slot_row(slot Slot, mut c Carry) ![]f64 {
 	name := slot.stream
 	g, x := c.stream(name, s.nc), s.streams[name]
 	if slot.measure == .n {
-		return g.n[slot.component * c.m..(slot.component + 1) * c.m]
+		return slot.flow_row(g.n, c.m)
 	}
 	if slot.measure == .p {
 		return g.p
@@ -344,8 +344,9 @@ fn (s Solver) slot_row(slot Slot, mut c Carry) ![]f64 {
 			molar(g, x)
 		}
 		.y {
-			y := x.flows[slot.component] / total
-			[]f64{len: c.m, init: (g.n[slot.component * c.m + index] - y * df[index]) / total}
+			y := slot.flow(x.flows) / total
+			dn := slot.flow_row(g.n, c.m)
+			[]f64{len: c.m, init: (dn[index] - y * df[index]) / total}
 		}
 		.vf {
 			mut vapour := []f64{len: c.m}

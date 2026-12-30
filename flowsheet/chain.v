@@ -30,7 +30,9 @@ pub fn (l Loaded) unit_tangents(i int, at Moving, inputs []MovingInput) !UnitTan
 	mut rest := []MovingInput{}
 	for x in inputs {
 		if base_key(x.input.path) in exact {
-			own[l.placed_key(x.input.path)] = x.row
+			for p in l.placed(x.input.path) {
+				own[p.key] = x.row.map(it * p.share)
+			}
 		} else {
 			rest << x
 		}
@@ -107,17 +109,6 @@ fn whole_unit(u Unit, at Moving) !UnitTangents {
 // base_key is a key without its component's name or its place in a list.
 fn base_key(path string) string {
 	return path.all_before('.').all_before('[')
-}
-
-// placed_key is a key with a component's place for its name, as a unit knows
-// its components: fractions.methane is fractions[0]. A Python unit's parameter keeps
-// its own name, a component's or not.
-fn (l Loaded) placed_key(path string) string {
-	if path.starts_with('parameters.') {
-		return path
-	}
-	i := l.names.index(path.all_after('.'))
-	return if path.contains('.') && i >= 0 { '${path.all_before('.')}[${i}]' } else { path }
 }
 
 // of_unit is a unit's tangents, its own where it has them.
@@ -270,14 +261,18 @@ fn (l Loaded) given_flows(table string, name string, m int, inputs []MovingInput
 	mut rows := map[string][]f64{}
 	mut by_mass_flow := false
 	for x in l.inputs_in(table, name) {
-		given[l.placed_key(x.path)] = x.value
-		rows[l.placed_key(x.path)] = []f64{len: m}
+		for p in l.placed(x.path) {
+			given[p.key] = x.value * p.share
+			rows[p.key] = []f64{len: m}
+		}
 		if x.path == 'flow' {
 			by_mass_flow = x.dim.eq(quantity.Dimension.mass_flow.dim())
 		}
 	}
 	for x in inputs {
-		rows[l.placed_key(x.input.path)] = x.row
+		for p in l.placed(x.input.path) {
+			rows[p.key] = x.row.map(it * p.share)
+		}
 	}
 	return given, rows, flow_tangent(given, rows, l.fluid.model.components().map(it.mw),
 		by_mass_flow, m)

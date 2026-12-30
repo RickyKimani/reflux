@@ -171,7 +171,7 @@ def _keys(mapping, kwargs, where):
 # The tables, in the order to_toml writes them: those a file has one of, then
 # those it has by name (Loaded.write's order).
 _SINGLE = ("components", "model", "transport", "solver", "definitions")
-_NAMED = ("feed", "loop", "estimate", "unit", "site", "reaction", "spec", "study", "optimize",
+_NAMED = ("cut", "assay", "feed", "loop", "estimate", "unit", "site", "reaction", "spec", "study", "optimize",
           "fit", "reconcile", "controller", "dynamic")
 # The layout's tables, [diagram.unit.NAME] and [diagram.stream.NAME] (format 9,
 # M14's D6), written last, as Loaded.write puts them.
@@ -275,6 +275,16 @@ class Flowsheet:
     def definitions(self, mapping=None, /, **keys):
         """[definitions]: named expressions the reactions use (format 2)."""
         return self.table("definitions", None, mapping, **keys)
+
+    def cut(self, name, mapping=None, /, **keys):
+        """[cut.NAME]: a petroleum cut, by where it boils and how dense it is
+        (format 11). It's a component by its name, listed among them."""
+        return self.table("cut", name, mapping, **keys)
+
+    def assay(self, name, mapping=None, /, **keys):
+        """[assay.NAME]: a distillation curve cut up (format 11). Its name,
+        listed among the components, stands for all of its cuts."""
+        return self.table("assay", name, mapping, **keys)
 
     def feed(self, name, mapping=None, /, **keys):
         """[feed.NAME]: a feed stream."""

@@ -22,7 +22,8 @@ Format 8 (M12) adds `model.eos`, how one of M12's models was built, which
 is left out for every other model. Format 9 (M13) adds what each block was
 solved by, and Newton's steps (`solved_by`, `iterations`), and the method
 `"newton"`. Format 10 (M16) adds the closed loops (`loops`), and which are in each
-block.
+block; and petroleum cuts, what each was made from (`components[].cut`) and the
+distillation curves they were cut from (`assays`).
 
 - **Every number is SI:** K, Pa, mol/s, kg/s, m³/s, J/mol, J/(mol·K), m³/mol
   and W.
@@ -67,6 +68,7 @@ table = pd.read_csv("streams.csv", index_col="stream")
 | `worst_unit` | The worst unit's, for each balance, or `null` on a failure. |
 | `specs` | Each spec of the file as it was met, in the file's order. Empty without specs, and on a failure. |
 | `loops` | Each closed loop, in the file's order (format 10). Empty without any, and on a failure. |
+| `assays` | Each distillation curve among the components, in their order (format 10). Left out where there are none. |
 | `models` | The file's `[model.NAME]`, each a unit's by its `model` (format 6, M7's D16). Empty for a file with `[model]` alone. |
 | `crossings` | Each stream that enters a unit of another model than the one it was made in (format 6). Empty with one model, and on a failure. |
 
@@ -77,6 +79,38 @@ table = pd.read_csv("streams.csv", index_col="stream")
 | `name` | As the file names it. |
 | `compound` | As the database does. |
 | `molar_mass` | kg/mol. |
+| `cut` | What a petroleum cut is (format 10). Left out for a compound. |
+
+### `components[].cut`
+
+| Key | |
+|---|---|
+| `assay` | The distillation curve it was cut from, or `""` for a `[cut.NAME]`. |
+| `boiling_point` | K, at 1 atm. |
+| `specific_gravity` | At 60 °F. |
+| `watson_k` | Watson's K: about 12.7 for a paraffin, 10 for an aromatic. |
+| `critical_temperature` | K. |
+| `critical_pressure` | Pa. |
+| `acentric_factor` | ω. |
+| `estimated` | Which of its numbers are estimates, `molar_mass` among them, by their names here. The model's `notes` say whose. |
+
+### `assays[]`
+
+A distillation curve and what it was cut into (format 10).
+
+| Key | |
+|---|---|
+| `name` | As the file names it. |
+| `kind` | `"TBP"` or `"D86"`. |
+| `specific_gravity` | The whole's, at 60 °F. |
+| `watson_k` | The whole's, and each cut's. |
+| `molar_mass` | The whole's, kg/mol. |
+| `distilled` | How much had distilled at each point the file gives, as fractions of the volume. |
+| `temperatures` | The temperature at each, K. |
+| `true_distilled` | The same of the true boiling points it was cut up by, from nothing distilled to all of it. |
+| `true_temperatures` | The temperature at each, K. |
+| `cuts` | Its cuts, lightest first, each `{"name", "from", "to", "mass_fraction", "mole_fraction"}`: the volumes distilled it lies between, and its share of the whole. |
+| `notes` | What was done to the curve: turned into true boiling points, or carried on past its ends. |
 
 ### `model`
 
@@ -237,12 +271,12 @@ each heater's by its name.
 |---|---|
 | `stages` | Each stage, from the top: a condenser is stage 1, a reboiler the last. |
 | `specs` | Each spec as met, in the file's order. |
-| `method` | What finished it: `"inside-out, then Naphtali–Sandholm"`, `"Naphtali–Sandholm"` (from D8's start, or forced), `"Naphtali–Sandholm, from fewer stages (N)"` (continuation in the stages, from a column of N), any of these followed by `", from the linear-T start"` (D8's second start, where everything from the first failed), or `"Naphtali–Sandholm, from the last answer"` (a warm start, in a study or a recycle). |
+| `method` | What finished it: `"inside-out, then Naphtali–Sandholm"`, `"Naphtali–Sandholm"` (from D8's start, or forced), `"Naphtali–Sandholm, from fewer stages (N)"` (continuation in the stages, from a column of N), any of these followed by `", from the linear-T start"` (D8's second start, where everything from the first failed), `"Naphtali–Sandholm, from boilup_ratio = 1"` or `"…, from reflux_ratio = 2"` (a column with a reboiler or a condenser alone, walked to its spec from that one), or `"Naphtali–Sandholm, from the last answer"` (a warm start, in a study or a recycle). |
 | `iterations` | Naphtali–Sandholm's iterations. |
 | `residuals` | Naphtali–Sandholm's worst row at each iteration, over the size of its terms, and at the end. |
 | `outer` | Inside-out's outer iterations, 0 if it didn't run. |
 | `inner` | Its inner iterations, in all. |
-| `fallback` | Why inside-out didn't give the start, if Naphtali–Sandholm ran from D8's start after it; else `""`. |
+| `fallback` | Why inside-out didn't give the start, if Naphtali–Sandholm ran from D8's start after it, or that nothing reached the spec from its own start; else `""`. |
 
 ### `units[].column.stages[]`
 

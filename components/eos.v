@@ -383,7 +383,7 @@ pub fn (f &PsrkFile) psrk_groups(r Record) !map[int]int {
 		}
 	}
 	if r.groups.unifac_vle.len == 0 {
-		return error('${r.name} (${r.ids.cas}) has no UNIFAC groups, and no PSRK molecule group')
+		return error('${r.called()} has no UNIFAC groups, and no PSRK molecule group')
 	}
 	mut out := map[int]int{}
 	for k, n in r.groups.unifac_vle {
@@ -548,7 +548,7 @@ fn (db Database) eos_records(names []string) !([]Record, []thermo.Component, []t
 	for name in names {
 		r := db.find(name)!
 		if records.any(it.ids.cas == r.ids.cas) {
-			return error('${r.name} (${r.ids.cas}) is in the component list twice')
+			return error('${r.called()} is in the component list twice')
 		}
 		comps << r.component()!
 		ideal << r.ideal_gas()!
@@ -561,8 +561,8 @@ fn (db Database) eos_records(names []string) !([]Record, []thermo.Component, []t
 fn (db Database) overrides(pairs []EosPair, cas []string) !map[string]EosPair {
 	mut out := map[string]EosPair{}
 	for p in pairs {
-		ra := db.find(p.a)!
-		rb := db.find(p.b)!
+		ra := db.known(p.a)!
+		rb := db.known(p.b)!
 		i, j := cas.index(ra.ids.cas), cas.index(rb.ids.cas)
 		if i < 0 || j < 0 {
 			return error("a pair names ${if i < 0 { ra.name } else { rb.name }}, which isn't one of the compounds")
@@ -721,7 +721,7 @@ fn pcsaft_record(file PcSaftFile, r Record) !PcSaftRecord {
 			return error('PC-SAFT refuses ${r.name}: ${c.why}')
 		}
 	}
-	return error('${file.file} has no PC-SAFT parameters for ${r.name} (${r.ids.cas})')
+	return error('${file.file} has no PC-SAFT parameters for ${r.called()}')
 }
 
 // cross_of is a pair's own cross association, where it gives one.
@@ -844,7 +844,7 @@ fn cpa_record(file CpaFile, r Record) !CpaRecord {
 			return c
 		}
 	}
-	return error('${file.file} has no CPA parameters for ${r.name} (${r.ids.cas}): Kontogeorgis et al. 2006 give none')
+	return error('${file.file} has no CPA parameters for ${r.called()}: Kontogeorgis et al. 2006 give none')
 }
 
 // GeCubicOptions say how a cubic with an EoS/Gᴱ mixing rule is built.

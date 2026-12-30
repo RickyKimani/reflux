@@ -28,6 +28,9 @@ pub:
 // where a unit has no derivative at its answer. An input that a spec varies is
 // the spec's to say, so nothing moves with it.
 pub fn (l Loaded) slopes(sol Solution, inputs []Input, exprs []expr.Expr) ![][]Slope {
+	if inputs.any(it.of_petroleum()) {
+		return l.slopes_but_petroleum(sol, inputs, exprs)
+	}
 	mut s := l.at_solution(sol)!
 	np := inputs.len
 	mut moving := []MovingInput{}
@@ -123,6 +126,24 @@ pub fn (l Loaded) slopes(sol Solution, inputs []Input, exprs []expr.Expr) ![][]S
 				notes:       notes
 			}
 		}
+	}
+	return out
+}
+
+// slopes_but_petroleum are slopes where some of the inputs are what petroleum cuts are
+// made from: every stream's properties move with those, which nothing here follows.
+fn (l Loaded) slopes_but_petroleum(sol Solution, inputs []Input, exprs []expr.Expr) ![][]Slope {
+	rest := inputs.filter(!it.of_petroleum())
+	found := if rest.len > 0 { l.slopes(sol, rest, exprs)! } else { [][]Slope{} }
+	mut out := [][]Slope{cap: inputs.len}
+	mut next := 0
+	for input in inputs {
+		if input.of_petroleum() {
+			out << []Slope{len: exprs.len, init: no_slope("every stream's properties move with ${input.key}, which no unit's own derivatives follow")}
+			continue
+		}
+		out << found[next]
+		next++
 	}
 	return out
 }

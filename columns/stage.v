@@ -102,8 +102,19 @@ pub:
 	short bool
 	// keys are more names for the fluid's components in specs, beyond
 	// their own names (lower-cased too): a formula, a CAS number.
-	keys      map[string]int
+	keys map[string]int
+	// groups are names for several of them together, a distillation curve's for its
+	// cuts, whose flow or mole fraction in a spec is theirs added up.
+	groups    []Group
 	estimates Estimates
+}
+
+// Group is a name for n of the fluid's components, from the first on.
+pub struct Group {
+pub:
+	name  string
+	first int
+	n     int
 }
 
 // Column is a Config made ready to solve: its stages' pressures, its feeds,

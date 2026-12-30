@@ -1,0 +1,1837 @@
+{
+ "generator": "tools/gen_m16_cuts.py",
+ "date": "2026-12-30",
+ "dwsim": "9.0.5",
+ "mpmath": "1.3.0",
+ "published": {
+  "fractions": [
+   {
+    "name": "light naphtha",
+    "Tb_F": 196,
+    "API": "60.6",
+    "M_measured": "102.4",
+    "M": "97.9",
+    "Tc_F_measured": null,
+    "Tc_F": null,
+    "Pc_psia_measured": null,
+    "Pc_psia": null
+   },
+   {
+    "name": "Alaska naphtha",
+    "Tb_F": 283,
+    "API": "50.5",
+    "M_measured": "131",
+    "M": "124.5",
+    "Tc_F_measured": "626.5",
+    "Tc_F": "616.9",
+    "Pc_psia_measured": "414.7",
+    "Pc_psia": "414.9"
+   },
+   {
+    "name": "jet naphtha",
+    "Tb_F": 322,
+    "API": "44.4",
+    "M_measured": "144",
+    "M": "135.9",
+    "Tc_F_measured": "665",
+    "Tc_F": "664.0",
+    "Pc_psia_measured": "440",
+    "Pc_psia": "403.9"
+   },
+   {
+    "name": "aromatic naphtha",
+    "Tb_F": 255,
+    "API": "34.5",
+    "M_measured": "126",
+    "M": "106.1",
+    "Tc_F_measured": "626",
+    "Tc_F": "624.4",
+    "Pc_psia_measured": "709",
+    "Pc_psia": "551.9"
+   },
+   {
+    "name": "low-boiling naphtha",
+    "Tb_F": 267,
+    "API": "59.9",
+    "M_measured": "120",
+    "M": "123",
+    "Tc_F_measured": "605",
+    "Tc_F": "585.4",
+    "Pc_psia_measured": "463",
+    "Pc_psia": "384.0"
+   },
+   {
+    "name": "high-boiling naphtha",
+    "Tb_F": 318,
+    "API": "54.2",
+    "M_measured": "142.4",
+    "M": "139.5",
+    "Tc_F_measured": "646",
+    "Tc_F": "640.0",
+    "Pc_psia_measured": "371",
+    "Pc_psia": "356.0"
+   },
+   {
+    "name": "kerosine",
+    "Tb_F": 407,
+    "API": "43.5",
+    "M_measured": "162.3",
+    "M": "169.9",
+    "Tc_F_measured": "739",
+    "Tc_F": "737.4",
+    "Pc_psia_measured": "361",
+    "Pc_psia": "323.4"
+   },
+   {
+    "name": "fuel oil",
+    "Tb_F": 547,
+    "API": "33.0",
+    "M_measured": "227.5",
+    "M": "229.5",
+    "Tc_F_measured": "879",
+    "Tc_F": "876.1",
+    "Pc_psia_measured": "290",
+    "Pc_psia": "264.7"
+   },
+   {
+    "name": "gas oil",
+    "Tb_F": 539,
+    "API": "35.3",
+    "M_measured": "214",
+    "M": "227.3",
+    "Tc_F_measured": "868",
+    "Tc_F": "862.9",
+    "Pc_psia_measured": "280",
+    "Pc_psia": "259.4"
+   }
+  ],
+  "d86": [
+   {
+    "distilled": 0.0,
+    "D86_C": "36.5",
+    "TBP_C": "14.1"
+   },
+   {
+    "distilled": 0.1,
+    "D86_C": "54.1",
+    "TBP_C": "33.4"
+   },
+   {
+    "distilled": 0.3,
+    "D86_C": "76.9",
+    "TBP_C": "68.9"
+   },
+   {
+    "distilled": 0.5,
+    "D86_C": "101.5",
+    "TBP_C": "101.6"
+   },
+   {
+    "distilled": 0.7,
+    "D86_C": "131.0",
+    "TBP_C": "135.1"
+   },
+   {
+    "distilled": 0.9,
+    "D86_C": "171.0",
+    "TBP_C": "180.5"
+   },
+   {
+    "distilled": 0.95,
+    "D86_C": "186.5",
+    "TBP_C": "194.1"
+   }
+  ]
+ },
+ "dwsim_d86": {
+  "D86": [
+   309.65,
+   327.25,
+   350.04999999999995,
+   374.65,
+   404.15,
+   444.15,
+   459.65
+  ],
+  "TBP": [
+   287.2793907662668,
+   306.6238592680805,
+   342.01059970790755,
+   374.7925253429886,
+   408.2895529250422,
+   453.67704607260094,
+   467.23721873136793
+  ]
+ },
+ "cuts": [
+  {
+   "Tb": 310.0,
+   "SG": 0.64,
+   "watson": 12.863666110451677,
+   "M": 70.7994147402011,
+   "Tc": 471.64790193548384,
+   "Pc": 3269044.161544958,
+   "omega": 0.23233072575324315,
+   "Cp": [
+    [
+     298.15,
+     117.60787384715363
+    ],
+    [
+     450.0,
+     162.8413212830755
+    ],
+    [
+     900.0,
+     253.58792226339705
+    ]
+   ],
+   "dwsim": {
+    "M": 70.79941474020109,
+    "Tc": 471.6479019354839,
+    "Pc": 3269044.1615449563,
+    "omega": 0.23233072575324323
+   }
+  },
+  {
+   "Tb": 350.0,
+   "SG": 0.7,
+   "watson": 12.246598403304851,
+   "M": 89.80396078682,
+   "Tc": 522.3144285714286,
+   "Pc": 3144775.157037594,
+   "omega": 0.2918207260708899,
+   "Cp": [
+    [
+     298.15,
+     140.98685445826516
+    ],
+    [
+     450.0,
+     201.0910009447439
+    ],
+    [
+     900.0,
+     326.2983965780541
+    ]
+   ],
+   "dwsim": {
+    "M": 89.80396078682001,
+    "Tc": 522.3144285714286,
+    "Pc": 3144775.1570375925,
+    "omega": 0.29182072607088905
+   }
+  },
+  {
+   "Tb": 353.24,
+   "SG": 0.8829,
+   "watson": 9.739483890305625,
+   "M": 79.98228673579706,
+   "Tc": 563.2897949563586,
+   "Pc": 4985352.133129602,
+   "omega": 0.20662027022222326,
+   "Cp": [
+    [
+     298.15,
+     85.21131038165467
+    ],
+    [
+     450.0,
+     127.09578932790018
+    ],
+    [
+     900.0,
+     202.30169807618708
+    ]
+   ],
+   "dwsim": {
+    "M": 79.98228673579706,
+    "Tc": 563.2897949563585,
+    "Pc": 4985352.133129601,
+    "omega": 0.20662027022222304
+   }
+  },
+  {
+   "Tb": 371.57,
+   "SG": 0.6868,
+   "watson": 12.733293884068248,
+   "M": 100.15193333779554,
+   "Tc": 539.5948936905879,
+   "Pc": 2642211.6285502655,
+   "omega": 0.33930760933790866,
+   "Cp": [
+    [
+     298.15,
+     164.2252107445184
+    ],
+    [
+     450.0,
+     227.95277509951003
+    ],
+    [
+     900.0,
+     355.58626905716704
+    ]
+   ],
+   "dwsim": {
+    "M": 100.15193333779551,
+    "Tc": 539.594893690588,
+    "Pc": 2642211.6285502673,
+    "omega": 0.3393076093379085
+   }
+  },
+  {
+   "Tb": 400.0,
+   "SG": 0.95,
+   "watson": 9.4345363085414,
+   "M": 93.01648850982907,
+   "Tc": 629.12825,
+   "Pc": 4658270.826461449,
+   "omega": 0.2312637619066691,
+   "Cp": [
+    [
+     298.15,
+     92.88482579114427
+    ],
+    [
+     450.0,
+     140.13945348052582
+    ],
+    [
+     900.0,
+     223.28789470939768
+    ]
+   ],
+   "dwsim": {
+    "M": 93.01648850982909,
+    "Tc": 629.12825,
+    "Pc": 4658270.826461448,
+    "omega": 0.23126376190666964
+   }
+  },
+  {
+   "Tb": 423.15,
+   "SG": 0.775,
+   "watson": 11.783851139260213,
+   "M": 127.50960952884633,
+   "Tc": 606.7403612611663,
+   "Pc": 2686629.971336547,
+   "omega": 0.4053294102694206,
+   "Cp": [
+    [
+     298.15,
+     190.58973986937073
+    ],
+    [
+     450.0,
+     271.27064629563995
+    ],
+    [
+     900.0,
+     434.8076147061747
+    ]
+   ],
+   "dwsim": {
+    "M": 127.50960952884641,
+    "Tc": 606.7403612611663,
+    "Pc": 2686629.9713365473,
+    "omega": 0.4053294102694195
+   }
+  },
+  {
+   "Tb": 450.0,
+   "SG": 0.8,
+   "watson": 11.652121897326971,
+   "M": 142.83724920948518,
+   "Tc": 636.5417777777777,
+   "Pc": 2537930.596114148,
+   "omega": 0.4485349315216698,
+   "Cp": [
+    [
+     298.15,
+     210.01886440888862
+    ],
+    [
+     450.0,
+     298.0884289880192
+    ],
+    [
+     900.0,
+     473.87363403584527
+    ]
+   ],
+   "dwsim": {
+    "M": 142.8372492094851,
+    "Tc": 636.5417777777777,
+    "Pc": 2537930.596114146,
+    "omega": 0.4485349315216703
+   }
+  },
+  {
+   "Tb": 500.0,
+   "SG": 0.76,
+   "watson": 12.703807692179339,
+   "M": 181.73215009148663,
+   "Tc": 664.8392,
+   "Pc": 1692677.374450599,
+   "omega": 0.6120369980104774,
+   "Cp": [
+    [
+     298.15,
+     297.10781526121735
+    ],
+    [
+     450.0,
+     412.466022216632
+    ],
+    [
+     900.0,
+     643.1923361749747
+    ]
+   ],
+   "dwsim": {
+    "M": 181.7321500914867,
+    "Tc": 664.8392000000001,
+    "Pc": 1692677.374450598,
+    "omega": 0.6120369980104766
+   }
+  },
+  {
+   "Tb": 500.0,
+   "SG": 0.84,
+   "watson": 11.493921245305115,
+   "M": 174.45705024227166,
+   "Tc": 689.4728,
+   "Pc": 2259233.82504645,
+   "omega": 0.5349427276413405,
+   "Cp": [
+    [
+     298.15,
+     250.97489778018263
+    ],
+    [
+     450.0,
+     354.6376467255299
+    ],
+    [
+     900.0,
+     556.5951731181286
+    ]
+   ],
+   "dwsim": {
+    "M": 174.45705024227172,
+    "Tc": 689.4728000000001,
+    "Pc": 2259233.8250464485,
+    "omega": 0.534942727641341
+   }
+  },
+  {
+   "Tb": 560.0,
+   "SG": 0.86,
+   "watson": 11.658832406894383,
+   "M": 222.96076727056519,
+   "Tc": 742.6209114285714,
+   "Pc": 1817666.1868359847,
+   "omega": 0.673712130031778,
+   "Cp": [
+    [
+     298.15,
+     326.55514603250333
+    ],
+    [
+     450.0,
+     457.79344671199885
+    ],
+    [
+     900.0,
+     710.8413520913003
+    ]
+   ],
+   "dwsim": {
+    "M": 222.96076727056538,
+    "Tc": 742.6209114285714,
+    "Pc": 1817666.1868359847,
+    "omega": 0.6737121300317775
+   }
+  },
+  {
+   "Tb": 620.0,
+   "SG": 0.88,
+   "watson": 11.78705724463809,
+   "M": 281.48298242479336,
+   "Tc": 793.8365367741935,
+   "Pc": 1474893.7327846026,
+   "omega": 0.8226419726474974,
+   "Cp": [
+    [
+     298.15,
+     417.9122088095015
+    ],
+    [
+     450.0,
+     584.082038005818
+    ],
+    [
+     900.0,
+     904.2362690514748
+    ]
+   ],
+   "dwsim": {
+    "M": 281.48298242479336,
+    "Tc": 793.8365367741935,
+    "Pc": 1474893.732784602,
+    "omega": 0.8226419726474985
+   }
+  },
+  {
+   "Tb": 700.0,
+   "SG": 0.93,
+   "watson": 11.613788153282696,
+   "M": 370.7497180350468,
+   "Tc": 869.1772571428571,
+   "Pc": 1234431.7888694503,
+   "omega": 0.986299585283257,
+   "Cp": [
+    [
+     298.15,
+     538.3637441992964
+    ],
+    [
+     450.0,
+     753.8511709560441
+    ],
+    [
+     900.0,
+     1164.9845126371172
+    ]
+   ],
+   "dwsim": {
+    "M": 370.74971803504695,
+    "Tc": 869.1772571428573,
+    "Pc": 1234431.7888694499,
+    "omega": 0.9920448206679116
+   }
+  },
+  {
+   "Tb": 800.0,
+   "SG": 0.96,
+   "watson": 11.762950361012855,
+   "M": 530.2060719587566,
+   "Tc": 949.2437,
+   "Pc": 887952.257663831,
+   "omega": 1.220509424193301,
+   "Cp": [
+    [
+     298.15,
+     783.1105364680625
+    ],
+    [
+     450.0,
+     1095.2183411583096
+    ],
+    [
+     900.0,
+     1694.5647725484957
+    ]
+   ],
+   "dwsim": {
+    "M": 530.2060719587574,
+    "Tc": 949.2437,
+    "Pc": 887952.2576638316,
+    "omega": 1.269883327991605
+   }
+  }
+ ],
+ "curves": [
+  {
+   "kind": "D86",
+   "distilled": [
+    0.0,
+    0.1,
+    0.3,
+    0.5,
+    0.7,
+    0.9,
+    0.95
+   ],
+   "T": [
+    438.15,
+    453.15,
+    469.15,
+    483.15,
+    499.15,
+    521.15,
+    529.15
+   ],
+   "SG": 0.8,
+   "n": 6,
+   "curve": [
+    [
+     0.0,
+     406.76411396093994
+    ],
+    [
+     0.1,
+     437.2108028866785
+    ],
+    [
+     0.3,
+     464.1158757967661
+    ],
+    [
+     0.5,
+     485.502195139032
+    ],
+    [
+     0.7,
+     506.6743509446357
+    ],
+    [
+     0.9,
+     533.2656945677251
+    ],
+    [
+     0.95,
+     540.579840293585
+    ],
+    [
+     1.0,
+     547.8939860194449
+    ]
+   ],
+   "watson": 11.93612919158842,
+   "Tb": [
+    429.8704677362961,
+    457.29762834311384,
+    476.5912287464212,
+    494.3239267247002,
+    513.4125066473662,
+    535.8814257617017
+   ],
+   "cut_SG": [
+    0.769142000636085,
+    0.7851638705836906,
+    0.7960542635034026,
+    0.8058073077535658,
+    0.8160488157352678,
+    0.8277837417879882
+   ],
+   "M": [
+    132.00935478282682,
+    148.97592796658085,
+    161.76441216996608,
+    174.18263811295952,
+    188.30458698921655,
+    205.99401264747783
+   ],
+   "mass": [
+    0.16023791679918437,
+    0.1635758063716022,
+    0.16584463822987555,
+    0.16787652244865953,
+    0.17001016994484744,
+    0.17245494620583088
+   ],
+   "mole": [
+    0.20093690178814722,
+    0.18176158049374638,
+    0.16971396160117974,
+    0.15954537537729183,
+    0.14945591991542362,
+    0.13858626082421122
+   ],
+   "whole_M": 165.53853973498843
+  },
+  {
+   "kind": "D86",
+   "distilled": [
+    0.05,
+    0.2,
+    0.4,
+    0.6,
+    0.8,
+    1.0
+   ],
+   "T": [
+    368.15,
+    391.15,
+    414.15,
+    436.15,
+    463.15,
+    509.15
+   ],
+   "SG": 0.7575,
+   "n": 9,
+   "curve": [
+    [
+     0.0,
+     336.93830076663994
+    ],
+    [
+     0.1,
+     356.5422499867523
+    ],
+    [
+     0.3,
+     395.7501484269771
+    ],
+    [
+     0.5,
+     426.25932894826605
+    ],
+    [
+     0.7,
+     455.3521439670774
+    ],
+    [
+     0.9,
+     497.0717447502582
+    ],
+    [
+     0.95,
+     507.2929285251045
+    ],
+    [
+     1.0,
+     517.5141122999509
+    ]
+   ],
+   "watson": 12.067186042524431,
+   "Tb": [
+    347.82938366670237,
+    369.6115494668272,
+    391.1762473189787,
+    409.3097842142166,
+    426.1609702328162,
+    442.4220039587168,
+    460.3033248093178,
+    483.16521115586454,
+    506.1549223676666
+   ],
+   "cut_SG": [
+    0.7089358125686408,
+    0.7234358132434962,
+    0.7372401610431704,
+    0.7484604712432865,
+    0.7585939663903042,
+    0.7681223456853965,
+    0.7783343496220237,
+    0.7910125589353025,
+    0.8033645212683791
+   ],
+   "M": [
+    88.78976597610794,
+    99.35715105110974,
+    110.51716029168557,
+    120.47128139950361,
+    130.21442544669543,
+    140.09003356571762,
+    151.5150635972259,
+    167.03675205613865,
+    183.75050392328703
+   ],
+   "mass": [
+    0.10398765127519484,
+    0.10611453072878564,
+    0.10813937089008734,
+    0.10978518096711207,
+    0.11127157556146743,
+    0.11266921095495366,
+    0.11416712132336249,
+    0.11602677798830988,
+    0.11783858031072666
+   ],
+   "mole": [
+    0.14867870922132193,
+    0.1355831288695621,
+    0.12421786074957812,
+    0.11568848041655554,
+    0.10848134541117667,
+    0.10210051619946622,
+    0.09565664892304215,
+    0.08818122338737935,
+    0.08141208682191793
+   ],
+   "whole_M": 126.94918709583328
+  },
+  {
+   "kind": "TBP",
+   "distilled": [
+    0.0,
+    0.1,
+    0.3,
+    0.5,
+    0.7,
+    0.9,
+    1.0
+   ],
+   "T": [
+    308.15,
+    368.15,
+    478.15,
+    583.15,
+    693.15,
+    833.15,
+    913.15
+   ],
+   "SG": 0.865,
+   "n": 12,
+   "curve": [
+    [
+     0.0,
+     308.15
+    ],
+    [
+     0.1,
+     368.15
+    ],
+    [
+     0.3,
+     478.15
+    ],
+    [
+     0.5,
+     583.15
+    ],
+    [
+     0.7,
+     693.15
+    ],
+    [
+     0.9,
+     833.15
+    ],
+    [
+     1.0,
+     913.15
+    ]
+   ],
+   "watson": 11.701077467676319,
+   "Tb": [
+    333.15,
+    381.81666666666666,
+    427.73333333333335,
+    473.4,
+    517.525,
+    561.275,
+    606.0666666666667,
+    651.9,
+    699.9833333333333,
+    757.3166666666667,
+    815.8166666666667,
+    879.8166666666667
+   ],
+   "cut_SG": [
+    0.7206840651657244,
+    0.7541943495882365,
+    0.783290175056406,
+    0.8102289030957788,
+    0.8346583806630907,
+    0.8575449226772024,
+    0.8797753306572206,
+    0.901416093305239,
+    0.923054931555815,
+    0.9475980360786993,
+    0.9713949429625333,
+    0.9961598691940542
+   ],
+   "M": [
+    81.9197468448877,
+    104.90710018042236,
+    129.79937339109048,
+    158.1064128295217,
+    189.33087365240087,
+    224.62094003364203,
+    265.90544460590456,
+    314.39779806735396,
+    373.1782565225015,
+    455.7756234323728,
+    556.8818656386051,
+    691.2980670449881
+   ],
+   "mass": [
+    0.06943006408147634,
+    0.07265841518191103,
+    0.07546148121930694,
+    0.07805673440229083,
+    0.08041024861879487,
+    0.082615117791638,
+    0.08475677559318118,
+    0.08684162748605384,
+    0.08892629398418256,
+    0.09129075492087661,
+    0.09358332783839433,
+    0.09596915888189346
+   ],
+   "mole": [
+    0.17849896314625904,
+    0.1458672419854701,
+    0.12244173161801186,
+    0.10397708215396735,
+    0.08944718948721701,
+    0.07746152079224675,
+    0.0671311256935066,
+    0.05817349966884504,
+    0.05018692596891248,
+    0.04218445453664456,
+    0.035392573464706575,
+    0.029237691484212628
+   ],
+   "whole_M": 210.608906479718
+  },
+  {
+   "kind": "TBP",
+   "distilled": [
+    0.1,
+    0.5
+   ],
+   "T": [
+    393.15,
+    433.15
+   ],
+   "SG": 0.75,
+   "n": 1,
+   "curve": [
+    [
+     0.0,
+     383.15
+    ],
+    [
+     0.1,
+     393.15
+    ],
+    [
+     0.5,
+     433.15
+    ],
+    [
+     1.0,
+     483.15
+    ]
+   ],
+   "watson": 12.271820980310572,
+   "Tb": [
+    433.15
+   ],
+   "cut_SG": [
+    0.75
+   ],
+   "M": [
+    134.90703031432653
+   ],
+   "mass": [
+    1.0
+   ],
+   "mole": [
+    1.0
+   ],
+   "whole_M": 134.90703031432653
+  }
+ ],
+ "hydrocarbons": {
+  "used": [
+   [
+    "100-18-5",
+    "P-diisopropylbenzene",
+    "aromatic"
+   ],
+   [
+    "100-41-4",
+    "Ethylbenzene",
+    "aromatic"
+   ],
+   [
+    "103-65-1",
+    "N-propylbenzene",
+    "aromatic"
+   ],
+   [
+    "104-51-8",
+    "N-butylbenzene",
+    "aromatic"
+   ],
+   [
+    "105-05-5",
+    "P-diethylbenzene",
+    "aromatic"
+   ],
+   [
+    "106-42-3",
+    "P-xylene",
+    "aromatic"
+   ],
+   [
+    "1067-08-9",
+    "3-Methyl-3-ethylpentane",
+    "paraffin"
+   ],
+   [
+    "1067-20-5",
+    "3,3-Diethylpentane",
+    "paraffin"
+   ],
+   [
+    "107-83-5",
+    "2-Methylpentane",
+    "paraffin"
+   ],
+   [
+    "1070-87-7",
+    "2,2,4,4-Tetramethylpentane",
+    "paraffin"
+   ],
+   [
+    "1071-26-7",
+    "2,2-Dimethylheptane",
+    "paraffin"
+   ],
+   [
+    "1074-43-7",
+    "1-Methyl-3-n-propylbenzene",
+    "aromatic"
+   ],
+   [
+    "1074-55-1",
+    "1-Methyl-4-n-propylbenzene",
+    "aromatic"
+   ],
+   [
+    "108-08-7",
+    "2,4-Dimethylpentane",
+    "paraffin"
+   ],
+   [
+    "108-38-3",
+    "M-xylene",
+    "aromatic"
+   ],
+   [
+    "108-67-8",
+    "Mesitylene",
+    "aromatic"
+   ],
+   [
+    "108-87-2",
+    "Methylcyclohexane",
+    "naphthene"
+   ],
+   [
+    "108-88-3",
+    "Toluene",
+    "aromatic"
+   ],
+   [
+    "109-66-0",
+    "N-pentane",
+    "paraffin"
+   ],
+   [
+    "110-54-3",
+    "N-hexane",
+    "paraffin"
+   ],
+   [
+    "110-82-7",
+    "Cyclohexane",
+    "naphthene"
+   ],
+   [
+    "110-83-8",
+    "Cyclohexene",
+    "olefin"
+   ],
+   [
+    "111-65-9",
+    "N-octane",
+    "paraffin"
+   ],
+   [
+    "111-66-0",
+    "1-Octene",
+    "olefin"
+   ],
+   [
+    "111-84-2",
+    "N-nonane",
+    "paraffin"
+   ],
+   [
+    "112-40-3",
+    "N-dodecane",
+    "paraffin"
+   ],
+   [
+    "112-41-4",
+    "1-Dodecene",
+    "olefin"
+   ],
+   [
+    "1120-21-4",
+    "N-undecane",
+    "paraffin"
+   ],
+   [
+    "1120-36-1",
+    "1-Tetradecene",
+    "olefin"
+   ],
+   [
+    "1186-53-4",
+    "2,2,3,4-Tetramethylpentane",
+    "paraffin"
+   ],
+   [
+    "119-64-2",
+    "1,2,3,4-Tetrahydronaphthalene",
+    "aromatic"
+   ],
+   [
+    "124-11-8",
+    "1-Nonene",
+    "olefin"
+   ],
+   [
+    "124-18-5",
+    "N-decane",
+    "paraffin"
+   ],
+   [
+    "135-01-3",
+    "O-diethylbenzene",
+    "aromatic"
+   ],
+   [
+    "135-98-8",
+    "Sec-butylbenzene",
+    "aromatic"
+   ],
+   [
+    "141-93-5",
+    "M-diethylbenzene",
+    "aromatic"
+   ],
+   [
+    "142-82-5",
+    "N-heptane",
+    "paraffin"
+   ],
+   [
+    "15869-85-9",
+    "5-Methylnonane",
+    "paraffin"
+   ],
+   [
+    "15869-87-1",
+    "2,2-Dimethyloctane",
+    "paraffin"
+   ],
+   [
+    "15870-10-7",
+    "2-Methyl-1-heptene",
+    "olefin"
+   ],
+   [
+    "1638-26-2",
+    "1,1-Dimethylcyclopentane",
+    "naphthene"
+   ],
+   [
+    "1640-89-7",
+    "Ethylcyclopentane",
+    "naphthene"
+   ],
+   [
+    "16747-30-1",
+    "2,4,4-Trimethylhexane",
+    "paraffin"
+   ],
+   [
+    "16747-38-9",
+    "2,3,3,4-Tetramethylpentane",
+    "paraffin"
+   ],
+   [
+    "16747-50-5",
+    "1-Methyl-1-ethylcyclopentane",
+    "naphthene"
+   ],
+   [
+    "1678-91-7",
+    "Ethylcyclohexane",
+    "naphthene"
+   ],
+   [
+    "1678-92-8",
+    "N-propylcyclohexane",
+    "naphthene"
+   ],
+   [
+    "1678-93-9",
+    "N-butylcyclohexane",
+    "naphthene"
+   ],
+   [
+    "17301-94-9",
+    "4-Methylnonane",
+    "paraffin"
+   ],
+   [
+    "1758-88-9",
+    "2-Ethyl-p-xylene",
+    "aromatic"
+   ],
+   [
+    "2040-95-1",
+    "N-butylcyclopentane",
+    "naphthene"
+   ],
+   [
+    "2040-96-2",
+    "N-propylcyclopentane",
+    "naphthene"
+   ],
+   [
+    "2177-47-1",
+    "2-Methylindene",
+    "aromatic"
+   ],
+   [
+    "2216-33-3",
+    "3-Methyloctane",
+    "paraffin"
+   ],
+   [
+    "2216-34-4",
+    "4-Methyloctane",
+    "paraffin"
+   ],
+   [
+    "287-92-3",
+    "Cyclopentane",
+    "naphthene"
+   ],
+   [
+    "2870-04-4",
+    "2-Ethyl-m-xylene",
+    "aromatic"
+   ],
+   [
+    "3178-22-1",
+    "Tert-butylcyclohexane",
+    "naphthene"
+   ],
+   [
+    "3221-61-2",
+    "2-Methyloctane",
+    "paraffin"
+   ],
+   [
+    "3522-94-9",
+    "2,2,5-Trimethylhexane",
+    "paraffin"
+   ],
+   [
+    "3875-51-2",
+    "Isopropylcyclopentane",
+    "naphthene"
+   ],
+   [
+    "4050-45-7",
+    "Trans-2-hexene",
+    "olefin"
+   ],
+   [
+    "464-06-2",
+    "2,2,3-Trimethylbutane",
+    "paraffin"
+   ],
+   [
+    "488-23-3",
+    "1,2,3,4-Tetramethylbenzene",
+    "aromatic"
+   ],
+   [
+    "503-17-3",
+    "Dimethylacetylene",
+    "olefin"
+   ],
+   [
+    "513-35-9",
+    "2-Methyl-2-butene",
+    "olefin"
+   ],
+   [
+    "526-73-8",
+    "1,2,3-Trimethylbenzene",
+    "aromatic"
+   ],
+   [
+    "527-53-7",
+    "1,2,3,5-Tetramethylbenzene",
+    "aromatic"
+   ],
+   [
+    "527-84-4",
+    "O-cymene",
+    "aromatic"
+   ],
+   [
+    "535-77-3",
+    "M-cymene",
+    "aromatic"
+   ],
+   [
+    "538-93-2",
+    "Isobutylbenzene",
+    "aromatic"
+   ],
+   [
+    "540-84-1",
+    "2,2,4-Trimethylpentane",
+    "paraffin"
+   ],
+   [
+    "560-21-4",
+    "2,3,3-Trimethylpentane",
+    "paraffin"
+   ],
+   [
+    "562-49-2",
+    "3,3-Dimethylpentane",
+    "paraffin"
+   ],
+   [
+    "563-16-6",
+    "3,3-Dimethylhexane",
+    "paraffin"
+   ],
+   [
+    "563-46-2",
+    "2-Methyl-1-butene",
+    "olefin"
+   ],
+   [
+    "564-02-3",
+    "2,2,3-Trimethylpentane",
+    "paraffin"
+   ],
+   [
+    "565-59-3",
+    "2,3-Dimethylpentane",
+    "paraffin"
+   ],
+   [
+    "565-75-3",
+    "2,3,4-Trimethylpentane",
+    "paraffin"
+   ],
+   [
+    "583-48-2",
+    "3,4-Dimethylhexane",
+    "paraffin"
+   ],
+   [
+    "584-94-1",
+    "2,3-Dimethylhexane",
+    "paraffin"
+   ],
+   [
+    "589-34-4",
+    "3-Methylhexane",
+    "paraffin"
+   ],
+   [
+    "589-43-5",
+    "2,4-Dimethylhexane",
+    "paraffin"
+   ],
+   [
+    "589-53-7",
+    "4-Methylheptane",
+    "paraffin"
+   ],
+   [
+    "589-81-1",
+    "3-Methylheptane",
+    "paraffin"
+   ],
+   [
+    "590-35-2",
+    "2,2-Dimethylpentane",
+    "paraffin"
+   ],
+   [
+    "590-66-9",
+    "1,1-Dimethylcyclohexane",
+    "naphthene"
+   ],
+   [
+    "590-73-8",
+    "2,2-Dimethylhexane",
+    "paraffin"
+   ],
+   [
+    "591-76-4",
+    "2-Methylhexane",
+    "paraffin"
+   ],
+   [
+    "5911-04-6",
+    "3-Methylnonane",
+    "paraffin"
+   ],
+   [
+    "592-13-2",
+    "2,5-Dimethylhexane",
+    "paraffin"
+   ],
+   [
+    "592-27-8",
+    "2-Methylheptane",
+    "paraffin"
+   ],
+   [
+    "592-76-7",
+    "1-Heptene",
+    "olefin"
+   ],
+   [
+    "593-45-3",
+    "N-octadecane",
+    "paraffin"
+   ],
+   [
+    "609-26-7",
+    "2-Methyl-3-ethylpentane",
+    "paraffin"
+   ],
+   [
+    "611-14-3",
+    "O-ethyltoluene",
+    "aromatic"
+   ],
+   [
+    "617-78-7",
+    "3-Ethylpentane",
+    "paraffin"
+   ],
+   [
+    "619-99-8",
+    "3-Ethylhexane",
+    "paraffin"
+   ],
+   [
+    "620-14-4",
+    "M-ethyltoluene",
+    "aromatic"
+   ],
+   [
+    "622-96-8",
+    "P-ethyltoluene",
+    "aromatic"
+   ],
+   [
+    "627-20-3",
+    "Cis-2-pentene",
+    "olefin"
+   ],
+   [
+    "628-71-7",
+    "1-Heptyne",
+    "olefin"
+   ],
+   [
+    "629-50-5",
+    "N-tridecane",
+    "paraffin"
+   ],
+   [
+    "629-59-4",
+    "N-tetradecane",
+    "paraffin"
+   ],
+   [
+    "629-62-9",
+    "N-pentadecane",
+    "paraffin"
+   ],
+   [
+    "629-73-2",
+    "1-Hexadecene",
+    "olefin"
+   ],
+   [
+    "629-78-7",
+    "N-heptadecane",
+    "paraffin"
+   ],
+   [
+    "629-92-5",
+    "N-nonadecane",
+    "paraffin"
+   ],
+   [
+    "630-01-3",
+    "N-hexacosane",
+    "paraffin"
+   ],
+   [
+    "646-04-8",
+    "Trans-2-pentene",
+    "olefin"
+   ],
+   [
+    "646-31-1",
+    "N-tetracosane",
+    "paraffin"
+   ],
+   [
+    "674-76-0",
+    "4-Methyl-trans-2-pentene",
+    "olefin"
+   ],
+   [
+    "691-38-3",
+    "4-Methyl-cis-2-pentene",
+    "olefin"
+   ],
+   [
+    "71-43-2",
+    "Benzene",
+    "aromatic"
+   ],
+   [
+    "7154-79-2",
+    "2,2,3,3-Tetramethylpentane",
+    "paraffin"
+   ],
+   [
+    "7154-80-5",
+    "3,3,5-Trimethylheptane",
+    "paraffin"
+   ],
+   [
+    "75-83-2",
+    "2,2-Dimethylbutane",
+    "paraffin"
+   ],
+   [
+    "763-29-1",
+    "2-Methyl-1-pentene",
+    "olefin"
+   ],
+   [
+    "7642-09-3",
+    "Cis-3-hexene",
+    "olefin"
+   ],
+   [
+    "767-59-9",
+    "1-Methylindene",
+    "aromatic"
+   ],
+   [
+    "7688-21-3",
+    "Cis-2-hexene",
+    "olefin"
+   ],
+   [
+    "78-78-4",
+    "Isopentane",
+    "paraffin"
+   ],
+   [
+    "78-79-5",
+    "Isoprene",
+    "olefin"
+   ],
+   [
+    "79-29-8",
+    "2,3-Dimethylbutane",
+    "paraffin"
+   ],
+   [
+    "80-56-8",
+    "Alpha-pinene",
+    "olefin"
+   ],
+   [
+    "821-95-4",
+    "1-Undecene",
+    "olefin"
+   ],
+   [
+    "871-83-0",
+    "2-Methylnonane",
+    "paraffin"
+   ],
+   [
+    "872-05-9",
+    "1-Decene",
+    "olefin"
+   ],
+   [
+    "874-41-9",
+    "4-Ethyl-m-xylene",
+    "aromatic"
+   ],
+   [
+    "90-12-0",
+    "1-Methylnaphthalene",
+    "aromatic"
+   ],
+   [
+    "934-80-5",
+    "4-Ethyl-o-xylene",
+    "aromatic"
+   ],
+   [
+    "95-13-6",
+    "Indene",
+    "aromatic"
+   ],
+   [
+    "95-47-6",
+    "O-xylene",
+    "aromatic"
+   ],
+   [
+    "95-63-6",
+    "1,2,4-Trimethylbenzene",
+    "aromatic"
+   ],
+   [
+    "95-93-2",
+    "1,2,4,5-Tetramethylbenzene",
+    "aromatic"
+   ],
+   [
+    "96-14-0",
+    "3-Methylpentane",
+    "paraffin"
+   ],
+   [
+    "96-37-7",
+    "Methylcyclopentane",
+    "naphthene"
+   ],
+   [
+    "98-06-6",
+    "Tert-butylbenzene",
+    "aromatic"
+   ],
+   [
+    "98-82-8",
+    "Cumene",
+    "aromatic"
+   ],
+   [
+    "98-83-9",
+    "Alpha-methylstyrene",
+    "aromatic"
+   ],
+   [
+    "99-87-6",
+    "P-cymene",
+    "aromatic"
+   ]
+  ],
+  "left_out": [
+   [
+    "100-42-5",
+    "Styrene",
+    "its vapour pressure at its boiling point is 0.94 atm"
+   ],
+   [
+    "109-67-1",
+    "1-Pentene",
+    "its specific gravity is 0.638723, and its liquid density's is 0.6458"
+   ],
+   [
+    "111-01-3",
+    "Squalane",
+    "its vapour pressure at its boiling point is 0.17 atm"
+   ],
+   [
+    "112-88-9",
+    "1-Octadecene",
+    "no liquid density at 60 F to check its specific gravity by"
+   ],
+   [
+    "112-95-8",
+    "N-eicosane",
+    "no liquid density at 60 F to check its specific gravity by"
+   ],
+   [
+    "129-00-0",
+    "Pyrene",
+    "no liquid density at 60 F to check its specific gravity by"
+   ],
+   [
+    "15869-80-4",
+    "3-Ethylheptane",
+    "its vapour pressure at its boiling point is 1.08 atm"
+   ],
+   [
+    "18094-01-4",
+    "2-Methyl-1-tridecene",
+    "no liquid density at 60 F to check its specific gravity by"
+   ],
+   [
+    "18516-37-5",
+    "2-Methyl-1-undecene",
+    "a specific gravity of 0.881962, denser than an open chain can be"
+   ],
+   [
+    "206-44-0",
+    "Fluoranthene",
+    "no liquid density at 60 F to check its specific gravity by"
+   ],
+   [
+    "218-01-9",
+    "Chrysene",
+    "no liquid density at 60 F to check its specific gravity by"
+   ],
+   [
+    "2980-71-4",
+    "2-Methyl-1-nonene",
+    "a specific gravity of 0.83064, denser than an open chain can be"
+   ],
+   [
+    "29833-69-0",
+    "2-Methyl-1-pentadecene",
+    "no liquid density at 60 F to check its specific gravity by"
+   ],
+   [
+    "3452-07-1",
+    "1-Eicosene",
+    "no liquid density at 60 F to check its specific gravity by"
+   ],
+   [
+    "42764-74-9",
+    "2-Methyl-1-heptadecene",
+    "no liquid density at 60 F to check its specific gravity by"
+   ],
+   [
+    "493-01-6",
+    "Cis-decahydronaphthalene",
+    "its vapour pressure at its boiling point is 1.07 atm"
+   ],
+   [
+    "496-11-7",
+    "Indane",
+    "its specific gravity is 0.862893, and its liquid density's is 0.9686"
+   ],
+   [
+    "52254-50-9",
+    "2-Methyl-1-nonadecene",
+    "a specific gravity of 1.06819, denser than an open chain can be"
+   ],
+   [
+    "544-76-3",
+    "N-hexadecane",
+    "no liquid density at 60 F to check its specific gravity by"
+   ],
+   [
+    "544-85-4",
+    "N-dotriacontane",
+    "no liquid density at 60 F to check its specific gravity by"
+   ],
+   [
+    "592-41-6",
+    "1-Hexene",
+    "its specific gravity is 0.671653, and its liquid density's is 0.6796"
+   ],
+   [
+    "593-49-7",
+    "N-heptacosane",
+    "no liquid density at 60 F to check its specific gravity by"
+   ],
+   [
+    "594-82-1",
+    "2,2,3,3-Tetramethylbutane",
+    "no liquid density at 60 F to check its specific gravity by"
+   ],
+   [
+    "605-02-7",
+    "1-Phenylnaphthalene",
+    "no liquid density at 60 F to check its specific gravity by"
+   ],
+   [
+    "629-94-7",
+    "N-heneicosane",
+    "no liquid density at 60 F to check its specific gravity by"
+   ],
+   [
+    "629-97-0",
+    "N-docosane",
+    "no liquid density at 60 F to check its specific gravity by"
+   ],
+   [
+    "629-99-2",
+    "N-pentacosane",
+    "no liquid density at 60 F to check its specific gravity by"
+   ],
+   [
+    "630-02-4",
+    "N-octacosane",
+    "its vapour pressure at its boiling point is 1.19 atm"
+   ],
+   [
+    "630-03-5",
+    "N-nonacosane",
+    "no liquid density at 60 F to check its specific gravity by"
+   ],
+   [
+    "630-06-8",
+    "N-hexatriacontane",
+    "no liquid density at 60 F to check its specific gravity by"
+   ],
+   [
+    "638-67-5",
+    "N-tricosane",
+    "its vapour pressure at its boiling point is 1.09 atm"
+   ],
+   [
+    "77-73-6",
+    "Dicyclopentadiene",
+    "no liquid density at 60 F to check its specific gravity by"
+   ],
+   [
+    "83-32-9",
+    "Acenaphthene",
+    "no liquid density at 60 F to check its specific gravity by"
+   ],
+   [
+    "85-01-8",
+    "Phenanthrene",
+    "no liquid density at 60 F to check its specific gravity by"
+   ],
+   [
+    "86-73-7",
+    "Fluorene",
+    "no liquid density at 60 F to check its specific gravity by"
+   ],
+   [
+    "91-20-3",
+    "Naphthalene",
+    "no liquid density at 60 F to check its specific gravity by"
+   ],
+   [
+    "91-57-6",
+    "2-Methylnaphthalene",
+    "its specific gravity is 1.0073, and its liquid density's is 1.0174"
+   ],
+   [
+    "92-52-4",
+    "Biphenyl",
+    "no liquid density at 60 F to check its specific gravity by"
+   ],
+   [
+    "99-86-5",
+    "Alpha-terpinene",
+    "its specific gravity is 0.836, and its liquid density's is 0.8456"
+   ]
+  ]
+ }
+}

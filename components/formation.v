@@ -38,7 +38,7 @@ const element_entropies = {
 // as from ΔH°f and S°. Refused for a compound without the three, a
 // formula, or an element whose entropy isn't held.
 pub fn (r Record) formation_gap() !f64 {
-	what := '${r.name} (${r.ids.cas})'
+	what := r.called()
 	dhf := r.constants.dhf or { return error('${what} has no ΔH°f') }
 	dgf := r.constants.dgf or { return error('${what} has no ΔG°f') }
 	s0 := r.constants.s0 or { return error('${what} has no S°') }

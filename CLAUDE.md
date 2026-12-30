@@ -80,6 +80,24 @@ Keep this section current: update it whenever a step is committed.
     - Checked: 134 V test files by `affected.vsh`, Python 312, Vitest 1,750, the browser tests 88, the lessons 18.
     - **For step 19:** an optimised build is 5 to 15% slower on some flowsheets, since the program outgrew
       gcc's limit on inlining; with it raised, v0.13.0's time again (the plan's "Speed").
+  - **Bundle D (steps 9 and 10, petroleum cuts) is done and committed** (2026-12-30), its write-up
+    in the plan ("Bundle D, written up"), D8 to D11 clarified and M7's D7 added to, approved the same
+    day. In file format 11 and report format 10 still.
+    - `components/petroleum.v` makes a cut a compound's `Record` (ids.cas `cut:NAME`), `assay.v` cuts a
+      curve up; `flowsheet/petroleum.v` reads `[cut.NAME]` and `[assay.NAME]`. Nothing after knows a cut
+      from a compound, but `Record.is_cut()` for a refusal's words: say a compound by `Record.called()`.
+    - A curve's name stands for its cuts (`Spread`) in every table by component, pair and expression. Read a
+      table by component with `Section.by_component`, a component's name by `species`, and what a name stands
+      for by `stands_for`; `Loaded.placed` has a key's cuts and their shares for the derivatives.
+    - `Loaded.with` reads the whole file again for a cut's number (`read_again`), and `slopes` leaves its
+      derivatives to whole solves differenced.
+    - A column with one end that nothing solves is led to its spec from an easier one
+      (`columns/continuation.v`, `from_an_easier_spec`); every earlier answer keeps its bits.
+    - `tools/gen_m16_cuts.py` (DWSIM, mpmath, seconds) writes `testdata/m16_cuts.json`. Goldens
+      `oil_absorber` (Seader's 10.4 and 10.8 on an oil of ours) and `naphtha_stabiliser`.
+    - 147 planted: 118 caught, 21 after tests, 3 whose code went, 5 explained.
+    - Checked: 167 V test files by `affected.vsh`, Python 320, Vitest 1,750, the browser tests 88, the lessons 18.
+      By hand, `v test` wants `VTEST_TIMEOUT=5400` for `service/edit_test.v` and `capi/flowsheet_test.v` now too.
 - **M13 (Newton on whole flowsheets, data reconciliation, dynamics) is done,** merged in PR #26
   (`d353d09`), 0.13.0's entry dated 2026-12-29, its exit review at the end of its plan; built on
   branch `m13` from `main` at `9ad9435`. Its plan, `docs/m13-plan.md`, was approved on
@@ -2169,6 +2187,8 @@ REFLUX_EOS_SWEEP=1 v -cc gcc -cflags -O2 -W -stats test -timeout 3600 eos/flash_
     behind. `tools/gen_m13_bench.py [--exe DIR]` (DWSIM and V, an hour) writes
     `testdata/m13_bench.json`, against v0.12.0 built from its tag; then `v run
     tools/benchmarks.vsh`.
+  - `tools/gen_m16_cuts.py` (DWSIM and mpmath, a few seconds) writes `testdata/m16_cuts.json`, petroleum
+    cuts and curves by a second source; `v run tools/data_quality.vsh` measures the estimates on it.
   - `tools/gen_m16_bench.py OLD_EXE NEW_EXE` (FeOS, DWSIM, four minutes) writes
     `testdata/m16_bench.json`, PC-SAFT and CPA by v0.13.0 and this tree in turns: each is
     `tools/bench_m12.v` built `-prod -cc gcc -nocache` in its own source. Then `v run

@@ -44,7 +44,7 @@ pub fn (r Record) transport_pure() !transport.Pure {
 		want := transport_unit(q)
 		if p.unit != want {
 			sources << transport.Source{
-				why: '${r.name} (${r.ids.cas}) ${q.key()} is in ${p.unit}, not ${want}'
+				why: '${r.called()} ${q.key()} is in ${p.unit}, not ${want}'
 			}
 			continue
 		}

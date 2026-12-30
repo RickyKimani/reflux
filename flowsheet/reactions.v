@@ -81,24 +81,13 @@ pub fn load_kinetics_text(text string, params LoadParams) !KineticsFile {
 			[])
 	}
 	top.known_format(given)!
-	mut names := top.child('components')!
-	component_names := names.strings('names')!
-	if component_names.len == 0 {
-		return names.fail('names', 'a file needs at least one component', [])
-	}
-	data := if names.has('data') { names.strings('data')! } else { []string{} }
-	names.finish()!
-	db := database(params, data) or { return top.fail('components', err.msg(), []) }
+	listed := read_components(mut top, given, params, none, 'a file')!
+	component_names := listed.names
 	mut species := []kinetics.Species{}
-	for i, name in component_names {
-		if name in component_names[..i] {
-			return names.fail('names', '${name} is listed twice', [])
-		}
-		r := db.find(name) or {
-			if err is components.LookupError {
-				return file_error(names.line('names'), 'components.names', err.msg(), err.suggestions)
-			}
-			return names.fail('names', err.msg(), [])
+	for name in component_names {
+		r := listed.db.find(name) or {
+			hint := if err is components.LookupError { err.suggestions } else { []string{} }
+			return file_error(listed.line, 'components.names', err.msg(), hint)
 		}
 		species << species_of(r)
 	}

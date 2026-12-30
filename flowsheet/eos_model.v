@@ -113,17 +113,9 @@ fn read_eos_pairs(mut s Section, db components.Database, names []string, equatio
 	assoc := equation in ['CPA', 'PC-SAFT']
 	mut out := []components.EosPair{}
 	for mut t in s.tables('eos_pairs')! {
-		a := t.text('a')!
-		b := t.text('b')!
-		for k, name in [a, b] {
-			if name !in names {
-				return t.fail(['a', 'b'][k], '${name} is not one of the components', quantity.closest(name,
-					names))
-			}
-		}
-		if a == b {
-			return t.fail('b', 'a pair is of two components, and this one is ${a} twice', [])
-		}
+		a := t.species('a')!
+		b := t.species('b')!
+		both := s.pairs_of(t, a, b, names)!
 		if !assoc {
 			for key in ['epsilon', 'beta'] {
 				if t.has(key) {
@@ -162,12 +154,14 @@ fn read_eos_pairs(mut s Section, db components.Database, names []string, equatio
 			eos.param(text, defs, d, key) or { return t.fail(key, err.msg(), []) }
 		}
 		t.finish()!
-		out << components.EosPair{
-			a:    (db.find(a) or { return t.fail('a', err.msg(), []) }).ids.cas
-			b:    (db.find(b) or { return t.fail('b', err.msg(), []) }).ids.cas
-			k:    k
-			eps:  eps
-			beta: beta
+		for p in both {
+			out << components.EosPair{
+				a:    (db.find(p[0]) or { return t.fail('a', err.msg(), []) }).ids.cas
+				b:    (db.find(p[1]) or { return t.fail('b', err.msg(), []) }).ids.cas
+				k:    k
+				eps:  eps
+				beta: beta
+			}
 		}
 	}
 	return out
@@ -270,8 +264,8 @@ fn read_liquid_pairs(mut s Section, db components.Database, names []string, keys
 			[])
 	}
 	for mut t in s.tables('pairs')! {
-		a := t.text('a')!
-		b := t.text('b')!
+		a := t.species('a')!
+		b := t.species('b')!
 		for k, name in [a, b] {
 			if name !in names {
 				return t.fail(['a', 'b'][k], '${name} is not one of the components', quantity.closest(name,

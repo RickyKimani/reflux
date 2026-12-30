@@ -29,6 +29,8 @@ pub:
 	vendor string   // the root's vendor/chemsep/
 mut:
 	entries map[string]Entry // CAS number → the latest entry
+	// own are a file's own petroleum cuts, by name (M16's D8): with_cuts.
+	own map[string]Record
 }
 
 struct Entry {
@@ -185,6 +187,9 @@ pub fn (db Database) find(query string) !Record {
 		return LookupError{
 			query: q
 		}
+	}
+	if r := db.own[q] {
+		return r
 	}
 	if e := db.entries[q] {
 		return read_toml(e.path)!

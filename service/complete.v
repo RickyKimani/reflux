@@ -101,6 +101,10 @@ fn (mut s Server) complete_key(text string, table string, spans []Span, st &Stat
 		keys = flowsheet.stream_keys()
 	} else if parts.len == 2 && parts[0] == 'loop' {
 		keys = flowsheet.loop_keys()
+	} else if parts.len == 2 && parts[0] == 'cut' {
+		keys = flowsheet.cut_keys()
+	} else if parts.len == 2 && parts[0] == 'assay' {
+		keys = flowsheet.assay_keys()
 	} else {
 		return []
 	}
@@ -232,7 +236,21 @@ fn (s &Server) complete_expression(text string, before string, st &State) []Item
 	last_open := before.last_index('[') or { -1 }
 	last_close := before.last_index(']') or { -1 }
 	if last_open > last_close {
-		return component_names(text, st).map(Item{it, k_value, 'a component'})
+		mut out := []Item{}
+		curves := petroleum_names(st.checked.spans)
+		for n in component_names(text, st) {
+			if curves[n] == 'assay' {
+				out << Item{n, k_value, 'all of a curve'}
+				if l := st.loaded {
+					for a in l.petroleum.assays.filter(it.name == n) {
+						out << a.cuts.map(Item{it.name, k_value, "one of ${n}'s cuts"})
+					}
+				}
+			} else {
+				out << Item{n, k_value, 'a component'}
+			}
+		}
+		return out
 	}
 	mut out := []Item{}
 	for d in definitions(st.checked.spans) {

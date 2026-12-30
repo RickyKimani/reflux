@@ -153,7 +153,37 @@ fn make_gibbs(mut s flowsheet.Section) !flowsheet.Unit {
 		names := s.strings('inert')!
 		s.mark('inert', .species)
 		for name in names {
-			inert << species_index(s.context.species, s, 'inert', name)!
+			for one in s.stands_for(name) {
+				inert << species_index(s.context.species, s, 'inert', one)!
+			}
+		}
+	}
+	// A petroleum cut would pass through as if it had been asked to.
+	mut cuts := []string{}
+	for i, r in s.context.records {
+		name := s.listed_as(i)
+		if r.is_cut() && i !in inert && name !in cuts {
+			cuts << name
+		}
+	}
+	if cuts.len > 0 {
+		each := if cuts.len == 1 {
+			'is a petroleum cut, with no formula'
+		} else {
+			'are petroleum cuts, with no formulas'
+		}
+		why := '${cuts.join(' and ')} ${each} to react by: list ${if cuts.len == 1 {
+			'it'
+		} else {
+			'them'
+		}} in inert to pass through unchanged'
+		if !s.lack('inert', why) {
+			return s.fail('inert', why, [])
+		}
+		for i, r in s.context.records {
+			if r.is_cut() && i !in inert {
+				inert << i
+			}
 		}
 	}
 	return new_gibbs(s.name,

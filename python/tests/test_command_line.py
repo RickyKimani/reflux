@@ -42,7 +42,7 @@ def read(file):
 
 def test_there_are_twenty_three_goldens():
     # M12 step 13 added four: LKP, CPA, MHV2 and PSRK; and M16 step 7 four, closed loops.
-    assert len(goldens()) == 23
+    assert len(goldens()) == 25
 
 
 @pytest.mark.parametrize("path", goldens(), ids=lambda p: p.stem)

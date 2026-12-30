@@ -286,9 +286,20 @@ fn (mut s Server) own_compounds(uri string) !string {
 			records = l.context.records.clone()
 		}
 	}
+	oils := petroleum_names(st.checked.spans)
 	data := Coverages{}
 	mut out := []string{cap: listed.len}
 	for i, n in listed {
+		if n in oils {
+			if l := st.loaded {
+				if x := own_oil(n, l, s.units) {
+					out << x
+					continue
+				}
+			}
+			out << '{"as":${str_json(n)},"table":${str_json(oils[n])},"why":"the file has not loaded since it was put in: its diagnostics say why"}'
+			continue
+		}
 		r := if records.len == listed.len {
 			records[i]
 		} else {
@@ -323,9 +334,8 @@ fn (mut s Server) model_request(params json2.Any) !string {
 	l := st.loaded or {
 		return '{"model":null,"why":"the file has not loaded yet: its diagnostics say why"}'
 	}
-	// As the file writes them, as the report's pairs do.
-	doc := s.docs[uri] or { return 'null' }
-	comps := component_names(doc.text, st)
+	// As the file writes them, as the report's pairs do, a curve's cuts each by its own.
+	comps := l.names
 	mut pairs := []string{}
 	for i in 0 .. comps.len {
 		for j in i + 1 .. comps.len {

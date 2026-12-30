@@ -331,3 +331,51 @@ fn test_what_specs_fix() {
 	assert fixes(['2*bottoms.n[c0] = 0.1*feeds.n[c0]', 'reflux_ratio*distillate.F = 90 mol/s'])!.len == 0
 	assert fixes(['distillate.x[c0] = bottoms.x[c0] + 0.85', 'reflux_ratio*distillate.F = 90 mol/s'])!.len == 0
 }
+
+// The walk itself, at either end of a column, however easily the column is solved without
+// it: the answer is the same. A column with both ends, or two specs or none, has no such
+// way in.
+fn test_the_way_from_an_easier_specification() {
+	for reboiled in [true, false] {
+		config := Config{
+			stages:    8
+			condenser: if reboiled { Condenser.none } else { .total }
+			reboiler:  if reboiled { Reboiler.partial } else { .none }
+			feeds:     [
+				Feed{
+					name:  'feed'
+					stage: if reboiled { 1 } else { 8 }
+					flows: [50.0, 50.0]
+					h:     if reboiled { -2.0e6 } else { 0.6e6 }
+					p:     1e5
+				},
+			]
+			pressure:  Pressure{
+				top: 1e5
+			}
+			specs:     [if reboiled { 'bottoms.F = 30 mol/s' } else { 'distillate.F = 25 mol/s' }]
+		}
+		col := new_column(alpha_fluid(), config)!
+		want := col.solve_from(.products, SolveParams{})!
+		got := col.from_an_easier_spec(SolveParams{})!
+		assert got.method.ends_with(if reboiled { 'boilup_ratio = 1' } else { 'reflux_ratio = 2' })
+		assert got.fallback == 'nothing reached its spec from its own start'
+		for q in 0 .. want.x.len {
+			assert math.abs(got.x[q] - want.x[q]) <= 1e-9 * math.abs(want.x[q])
+		}
+		for specs in [[]string{}, ['stage3.T = 300 K', 'bottoms.F = 30 mol/s']] {
+			other := Column{
+				...col
+				config: Config{
+					...config
+					specs: specs
+				}
+			}
+			other.from_an_easier_spec(SolveParams{}) or { continue }
+			assert false, '${specs}'
+		}
+	}
+	both := new_column(alpha_fluid(), case_config(20, ['reflux_ratio = 2', 'bottoms.F = 50 mol/s']))!
+	both.from_an_easier_spec(SolveParams{}) or { return }
+	assert false
+}
