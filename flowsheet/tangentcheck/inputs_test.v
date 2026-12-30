@@ -39,7 +39,7 @@ fn test_every_number_is_taken_exactly_or_said_not_to_be() {
 			continue
 		}
 		mut left := taken.clone()
-		for k in flowsheet.unit_keys(kind, makers(), flowsheet.Context{ ...l.context, format: 10 }) {
+		for k in flowsheet.unit_keys(kind, makers(), flowsheet.Context{ ...l.context, format: 11 }) {
 			left = left.filter(it != k.key)
 			name := '${kind}.${k.key}'
 			// A list of names, of ports, reactions or compounds, is no number.

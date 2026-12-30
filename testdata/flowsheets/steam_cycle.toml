@@ -1,0 +1,40 @@
+# The steam cycle of rankine_if97.toml's kind, drawn closed (docs/m16-plan.md, criterion
+# 3): the condensate goes back to the pump, so what goes round is given and nothing is fed.
+format = 11
+
+[components]
+names = ["water"]
+
+[model]
+equation = "IF97"
+
+[loop.water]
+stream = "condensate"
+flow = "50 mol/s"
+mole_fractions = { water = 1 }
+
+[unit.pump]
+type = "pump"
+in = "condensate"
+out = "feedwater"
+outlet_P = "8 MPa"
+efficiency = 0.75
+
+[unit.boiler]
+type = "heater"
+in = "feedwater"
+out = "steam"
+outlet_T = "500 degC"
+
+[unit.turbine]
+type = "expander"
+in = "steam"
+out = "exhaust"
+outlet_P = "10 kPa"
+efficiency = 0.85
+
+[unit.condenser]
+type = "heater"
+in = "exhaust"
+out = "condensate"
+outlet_T = "45 degC"

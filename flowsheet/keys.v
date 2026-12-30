@@ -200,6 +200,17 @@ fn probe_value(d quantity.Dimension) f64 {
 	}
 }
 
+// loop_keys are the keys a closed loop reads (read_loop): its stream, what goes round it as
+// a feed gives its flows, and a first guess at T and P.
+pub fn loop_keys() []UnitKey {
+	mut out := [UnitKey{
+		key:  'stream'
+		kind: .stream
+	}]
+	out << stream_keys().filter(it.key !in ['H', 'vapour_fraction'])
+	return out
+}
+
 // stream_keys are the keys a feed or an estimate reads (read_stream): its
 // flows by one of four bases, a total flow with fractions, and two of T, P,
 // H and vapour_fraction.

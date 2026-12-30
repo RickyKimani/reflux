@@ -170,8 +170,14 @@ fn (l Loaded) links() ![]Link {
 		if spec.input.table == 'unit' {
 			to << spec.input.index
 		} else {
+			// A feed's own stream, or the one a closed loop is known by.
+			enters := if spec.input.table == 'loop' {
+				l.sheet.loops[spec.input.index].stream
+			} else {
+				spec.input.name
+			}
 			for i, p in l.sheet.units {
-				if spec.input.name in p.inlets {
+				if enters in p.inlets {
 					to << i
 				}
 			}
@@ -303,6 +309,12 @@ fn (s Solver) entering(b Block) (f64, f64) {
 		flow += st.total()
 		t = math.max(t, st.t)
 	}
+	// What goes round a closed loop enters it, as it were, at the stream it's known by.
+	for i in b.loops {
+		x := s.sheet.loops[i]
+		flow += x.total()
+		t = math.max(t, (s.streams[x.stream] or { Stream{} }).t)
+	}
 	return flow, t
 }
 
@@ -321,6 +333,8 @@ fn (mut s Solver) apply() ! {
 	for input in inputs {
 		if input.table == 'unit' {
 			s.sheet.units[input.index] = made.sheet.units[input.index]
+		} else if input.table == 'loop' {
+			s.sheet.loops[input.index] = made.sheet.loops[input.index]
 		} else {
 			s.sheet.feeds[input.index] = made.sheet.feeds[input.index]
 			s.streams[input.name] = made.sheet.feeds[input.index].stream
@@ -333,6 +347,10 @@ fn (mut s Solver) apply() ! {
 fn (mut s Solver) inner() ! {
 	if s.block.tears.len == 0 {
 		s.pass(s.block)!
+		return
+	}
+	if s.block.loops.len > 0 {
+		s.close_again()!
 		return
 	}
 	if !s.inner_started {

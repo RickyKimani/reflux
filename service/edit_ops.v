@@ -220,9 +220,9 @@ fn entry_place(text string, spans []Span, h Span) int {
 
 // The order of the file's tables, as flowsheet's write keeps it, [diagram]
 // last (D6).
-const table_order = ['components', 'model', 'transport', 'solver', 'definitions', 'feed', 'estimate',
-	'unit', 'site', 'reaction', 'spec', 'study', 'optimize', 'reconcile', 'controller', 'dynamic',
-	'diagram.unit', 'diagram.stream']
+const table_order = ['components', 'model', 'transport', 'solver', 'definitions', 'feed', 'loop',
+	'estimate', 'unit', 'site', 'reaction', 'spec', 'study', 'optimize', 'reconcile', 'controller',
+	'dynamic', 'diagram.unit', 'diagram.stream']
 
 fn group_rank(path string) int {
 	for k, g in table_order {
@@ -316,8 +316,8 @@ fn nested(rest []Part, value string) !string {
 }
 
 // named_tables are the tables each of whose own has a name, [feed.NAME].
-const named_tables = ['feed', 'estimate', 'unit', 'site', 'reaction', 'spec', 'study', 'optimize',
-	'reconcile', 'controller', 'dynamic']
+const named_tables = ['feed', 'loop', 'estimate', 'unit', 'site', 'reaction', 'spec', 'study',
+	'optimize', 'reconcile', 'controller', 'dynamic']
 
 // table_depth is how many of a key's parts a new table for it takes: one for
 // [model] and the like, two for [unit.NAME], three for [diagram.unit.NAME].
@@ -762,6 +762,7 @@ const rename_kinds = {
 	'reconcile':  .reconcile
 	'controller': .controller
 	'dynamic':    .dynamic
+	'loop':       .loop
 }
 
 // kind_word is a kind for a message.
@@ -771,13 +772,14 @@ fn kind_word(k NameKind) string {
 		.optimize { 'optimisation' }
 		.reconcile { 'reconciliation' }
 		.dynamic { 'run' }
+		.loop { 'closed loop' }
 		else { k.str() }
 	}
 }
 
-// rename: kind (unit, stream, definition, reaction, spec, study, optimize,
-// reconcile, controller or dynamic), from and to, at every place the file writes it (occurrences,
-// step 3); or a study's output, by kind output and its study.
+// rename: kind (unit, stream, definition, reaction, spec, study, optimize, reconcile,
+// controller, dynamic or loop), from and to, at every place the file writes it
+// (occurrences, step 3); or a study's output, by kind output and its study.
 fn (mut s Server) op_rename(mut e Editing, op json2.Any) ! {
 	kind_text := need_string(op, '', 'kind') or { return refuse(err.msg()) }
 	from := need_string(op, '', 'from') or { return refuse(err.msg()) }

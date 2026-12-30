@@ -1,5 +1,5 @@
 {
-  "format": 9,
+  "format": 10,
   "reflux": "0.13.0",
   "file": "testdata/flowsheets/butanol.toml",
   "status": "solved",
@@ -1201,7 +1201,8 @@
         ]
       ],
       "specs": [],
-      "spec_residuals": []
+      "spec_residuals": [],
+      "loops": []
     }
   ],
   "notes": [],
@@ -1214,6 +1215,7 @@
     "energy": 1.3250461984760633e-14
   },
   "specs": [],
+  "loops": [],
   "models": [],
   "crossings": []
 }

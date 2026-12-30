@@ -1,5 +1,5 @@
 {
-  "format": 9,
+  "format": 10,
   "reflux": "0.13.0",
   "file": "testdata/flowsheets/lkp_gas.toml",
   "status": "solved",
@@ -1018,7 +1018,8 @@
       "iterations": 0,
       "residuals": [],
       "specs": [],
-      "spec_residuals": []
+      "spec_residuals": [],
+      "loops": []
     },
     {
       "units": [
@@ -1030,7 +1031,8 @@
       "iterations": 0,
       "residuals": [],
       "specs": [],
-      "spec_residuals": []
+      "spec_residuals": [],
+      "loops": []
     },
     {
       "units": [
@@ -1042,7 +1044,8 @@
       "iterations": 0,
       "residuals": [],
       "specs": [],
-      "spec_residuals": []
+      "spec_residuals": [],
+      "loops": []
     },
     {
       "units": [
@@ -1054,7 +1057,8 @@
       "iterations": 0,
       "residuals": [],
       "specs": [],
-      "spec_residuals": []
+      "spec_residuals": [],
+      "loops": []
     }
   ],
   "notes": [],
@@ -1067,6 +1071,7 @@
     "energy": 4.6514571899005905e-14
   },
   "specs": [],
+  "loops": [],
   "models": [],
   "crossings": []
 }

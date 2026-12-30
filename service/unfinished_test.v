@@ -39,11 +39,11 @@ fn units_of(spans []Span) map[string][]Span {
 	return out
 }
 
-// newest is a flowsheet's text in format 9.
+// newest is a flowsheet's text in the newest format, 11.
 fn newest(name string) string {
 	text := os.read_file(os.join_path(sheets, name)) or { panic(err) }
 	sp := value_span(scan(text) or { panic(err) }, 'format') or { panic(name) }
-	return text[..sp.start] + '9' + text[sp.end..]
+	return text[..sp.start] + '11' + text[sp.end..]
 }
 
 fn cut(text string, sp Span) string {

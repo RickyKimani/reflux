@@ -521,6 +521,40 @@ fn test_a_column_is_not_taken_as_settled() {
 	assert false
 }
 
+// What goes round a closed loop is given for a steady state (M16's D18), whatever else the
+// flowsheet holds: a vessel beside the loop makes no difference.
+fn test_a_closed_loop_is_not_run() {
+	fridge := os.read_file('${@VMODROOT}/testdata/flowsheets/fridge.toml')!
+	text := fridge + '
+[feed.water]
+T = "300 K"
+P = "20 bar"
+flow = "1 mol/s"
+mole_fractions = { propane = 1 }
+
+[unit.drum]
+type = "flash_drum"
+in = "water"
+vapour = "gas"
+liquid = "oil"
+duty = "0 W"
+volume = "0.5 m3"
+level = 0.5
+
+[dynamic.quiet]
+lasts = "1 min"
+every = "10 s"
+'
+	ran(text, 'quiet') or {
+		why := "a run through time doesn't take a closed loop, loop refrigerant: what goes round it is given"
+		assert err.msg().contains(why), err.msg()
+		none_run := flows(flowsheet.load_text(text)!)
+		assert none_run.why.contains(why), none_run.why
+		return
+	}
+	assert false
+}
+
 // The paper's examples (criterion 9): Gonçalves, Castier and Araújo, Braz. J. Chem. Eng.
 // 24(2), 277–291 (2007), with Peng and Robinson's equation and no interaction
 // parameters. Its constants are Reid, Prausnitz and Poling's of 1987 and these are

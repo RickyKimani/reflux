@@ -15,8 +15,9 @@ import v.vmod
 // phase may be liquid2; format 5 (M5b) adds each phase's transport, and how
 // it was had; format 6 (M7) adds a column's stages, specs and solve, and a
 // shortcut column's design, to its unit; format 9 (M13) adds what each block
-// was solved by, and Newton's steps.
-pub const report_format = 9
+// was solved by, and Newton's steps; format 10 (M16) adds the closed loops, and
+// each block's.
+pub const report_format = 10
 
 // Report is a solve's results, or its failure: what the command line writes as
 // JSON and CSV, and prints as a stream table. Every number is SI, and every
@@ -39,6 +40,7 @@ pub:
 	balance    ?Balance @[json_null] // of the whole flowsheet
 	worst_unit ?Balance @[json_null] // the worst unit's, for each balance
 	specs      []SpecReport // each spec as met (format 3)
+	loops      []LoopReport // each closed loop (format 10)
 	// The file's [model.NAME], each a unit's by name, and each stream that
 	// enters a unit of another model than its own (format 6, M7's D16).
 	models    []NamedModelReport
@@ -61,6 +63,21 @@ pub:
 	from   string // the model it was made in, by name: "" for [model]
 	to     string // the model of the unit it enters
 	jump   f64
+}
+
+// LoopReport is a closed loop (format 10, M16's D6): what goes round it, the state it's
+// in at the stream it's known by, and the heat and work it takes on the way.
+pub struct LoopReport {
+pub:
+	name            string
+	stream          string
+	units           []string // on the way round from the stream
+	molar_flow      f64      // mol/s
+	t               f64 @[json: 'T'] // K
+	p               f64 @[json: 'P'] // Pa
+	vapour_fraction f64
+	energy          []LoopEnergy // W, into what goes round
+	sum             f64          // W, all of energy: nothing, to what the loop was closed to
 }
 
 // SpecReport is a spec as met (format 3): the key it varied and the value
@@ -342,6 +359,7 @@ pub:
 	// evaluation of them, each one's residual (format 3).
 	specs          []string
 	spec_residuals [][]f64
+	loops          []string // the closed loops in it (format 10)
 }
 
 pub struct ErrorReport {
@@ -395,8 +413,29 @@ pub fn (l Loaded) report(sol Solution) Report {
 		balance:    sol.balance
 		worst_unit: sol.worst
 		specs:      l.spec_reports(sol)
+		loops:      sol.loops.map(l.loop_report(it, sol.plan.nets))
 		models:     l.models.map(NamedModelReport{it.name, it.report})
 		crossings:  sol.crossings.map(CrossingReport{it.stream, it.from, it.to, it.jump})
+	}
+}
+
+fn (l Loaded) loop_report(x LoopResult, nets []Net) LoopReport {
+	mut units := []string{}
+	for net in nets {
+		if x.stream in net.streams {
+			units = net.units.map(l.sheet.units[it].unit.name)
+		}
+	}
+	return LoopReport{
+		name:            x.name
+		stream:          x.stream
+		units:           units
+		molar_flow:      x.flow
+		t:               x.t
+		p:               x.p
+		vapour_fraction: x.beta
+		energy:          x.energy
+		sum:             x.sum
 	}
 }
 
@@ -756,6 +795,7 @@ fn block_reports(f Flowsheet, plan Plan, history []TearHistory, specs []Spec) []
 			residuals:      rows
 			specs:          b.specs.map(specs[it].name)
 			spec_residuals: spec_rows
+			loops:          b.loops.map(f.loops[it].name)
 		}
 	}
 	return out

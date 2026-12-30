@@ -47,6 +47,7 @@ pub fn (mut p Passing) begin(now Loaded, m int, inputs []MovingInput) {
 	p.s.sheet = Flowsheet{
 		units: now.sheet.units.clone()
 		feeds: now.sheet.feeds.clone()
+		loops: now.sheet.loops.clone()
 	}
 	p.s.now = Loaded{
 		...now

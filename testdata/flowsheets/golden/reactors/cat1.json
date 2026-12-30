@@ -1,5 +1,5 @@
 {
-  "format": 9,
+  "format": 10,
   "reflux": "0.13.0",
   "file": "testdata/flowsheets/cat1.toml",
   "status": "solved",
@@ -1527,7 +1527,8 @@
       "iterations": 0,
       "residuals": [],
       "specs": [],
-      "spec_residuals": []
+      "spec_residuals": [],
+      "loops": []
     },
     {
       "units": [
@@ -1552,7 +1553,8 @@
         ]
       ],
       "specs": [],
-      "spec_residuals": []
+      "spec_residuals": [],
+      "loops": []
     }
   ],
   "notes": [],
@@ -1565,6 +1567,7 @@
     "energy": 3.751054525709283e-12
   },
   "specs": [],
+  "loops": [],
   "models": [],
   "crossings": []
 }

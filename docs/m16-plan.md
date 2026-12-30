@@ -180,11 +180,11 @@ The lessons and vulpi aren't criteria, so neither can hold up the release.
 | # | Decision | Choice | Why |
 |---|---|---|---|
 | D1 | Scope | The eight above. Not a crude tower: its pumparounds and side strippers need sparse matrices, and it goes after 1.0. | M13 turned out not to need them, so nothing has built them. |
-| D2 | Order | Faults and speed first, in a pull request of their own. | People have the faults now. If one can't wait, that part can be released alone as 0.13.1. |
+| D2 | Order | Faults and speed first, in a pull request of their own.<br>**Amended after bundle B,** at the owner's word (2026-12-30): that pull request, #28, stays open and takes the rest of M16. It merges once, at the milestone's end. | People have the faults now. If one can't wait, that part can be released alone as 0.13.1. |
 | D3 | PC-SAFT and CPA | What depends on T and n is computed once, in `volume_function`. The gradient is written once, for plain numbers and for duals, so the second derivatives are nc + 2 sweeps of it: 7 for five compounds, where today's are 28 evaluations of F. CPA's association starts from the last volume's answer. | The prototype, for the first half. The second is `activity`'s way of doing it, not yet measured here: step 5 does. |
 | D4 | The volume solver's 20 steps | **Left alone.** A better start would help every model, PR's flash too, but it would move every golden in its last digits. | It gets a change of its own after M16, so that nothing else can hide in it. Until then it's on the deferred list. |
-| D5 | A closed loop in the file | `[loop.NAME]`, with the `stream` it's told at, its `flow` and its `mole_fractions`. A first guess at T and P is optional. | It's what a feed gives, less the two things the loop decides. |
-| D6 | Solving one | Newton on P and enthalpy at that stream, its flows held. The answer stands only if the stream comes back as it left, and heat and work around the loop add to zero. **Amended in step 0:** the scaled matrix's smallest singular value says whether anything is left open. Zero is refused by naming what's free to move, and nearly zero is refused too, since rounding would choose the answer. A specification on the loop's flow falls back on M8's nested solve. | M13's solver, with fewer unknowns. |
+| D5 | A closed loop in the file | `[loop.NAME]`, with the `stream` it's told at, its `flow` and its `mole_fractions`. A first guess at T and P is optional.<br>**Clarified in step 7:** what goes round is given in any way a feed's flow is, by mass or by each compound's own flow too. | It's what a feed gives, less the two things the loop decides. |
+| D6 | Solving one | Newton on P and enthalpy at that stream, its flows held. The answer stands only if the stream comes back as it left, and heat and work around the loop add to zero. **Amended in step 0:** the scaled matrix's smallest singular value says whether anything is left open. Zero is refused by naming what's free to move, and nearly zero is refused too, since rounding would choose the answer. A specification on the loop's flow falls back on M8's nested solve.<br>**Clarified in step 7:** nearly zero is below 1e-4 of the loop's own scale. A fridge is 0.3 to 1, and the hot water 2.5e-5. | M13's solver, with fewer unknowns. |
 | D7 | What counts as closed | Paths of material: an optional interface by which a unit says which outlets each inlet reaches. The exchanger is the one that needs it. | The chiller, above. |
 | D8 | Cuts in the file | `[cut.NAME]`: `boiling_point`, `specific_gravity`, and `molar_mass` if known. It's then a component like any other. `[assay.NAME]`: a curve's points, its kind, the whole's density and how many cuts. A feed takes the assay by name. **Amended in step 0:** the density is a specific gravity or an API gravity (`api_gravity`), each typed as it was measured. An assay `kerosene`'s cuts are `kerosene_1`, `kerosene_2` and so on, and its name stands in a feed's fractions beside other compounds. | Nothing downstream has to know what a cut is. |
 | D9 | Which correlations | **Settled in step 0:** Kesler and Lee's for Tc, Pc, ω and the gas's Cp, and Riazi and Daubert's of 1987 for the molar mass. One default, and any value can be typed over it. Every estimated value says so, and by what. DWSIM is the second source, not NeqSim. | Measured, as M5b chose its transport. DWSIM is already here, and NeqSim would need Java installed. |
@@ -208,12 +208,12 @@ The lessons and vulpi aren't criteria, so neither can hold up the release.
 | Bundle | Steps | Ends with |
 |---|---|---|
 | A | 0 | Spikes, and mockups for you |
-| B | 1 to 6 | Faults and speed; a full check; the first pull request |
+| B | 1 to 6 | Faults and speed; a full check; pull request #28 opened |
 | C | 7 to 8 | Closed loops |
 | D | 9 to 10 | Petroleum cuts |
 | E | 11 to 13 | Efficiencies, the pipe, the yield reactor |
 | F | 14 | The extractor |
-| G | 15 to 19 | Python, the application, the installer, the examples, the release; a full check; the second pull request |
+| G | 15 to 19 | Python, the application, the installer, the examples, the release; a full check; #28 merged |
 
 B doesn't wait for A. C, D, E and F don't need each other, so their order can change.
 
@@ -240,8 +240,9 @@ B doesn't wait for A. C, D, E and F don't need each other, so their order can ch
    a narrow window, and a shortcut column's design says which stages it counts.
 5. **PC-SAFT — done** (D3), its second derivatives and its association among them.
 6. **CPA — done,** the same way, then the timings against FeOS and DWSIM.
-7. **Closed loops solved** (D5 to D7), their refusals, and the report.
-8. **Closed loops varied:** specs and studies on a loop's flow, and their derivatives.
+7. **Closed loops solved — done** (2026-12-30; "Bundle C, written up", below) (D5 to D7), their
+   refusals, and the report.
+8. **Closed loops varied — done:** specs and studies on a loop's flow, and their derivatives.
 9. **Cuts** (D8, D9, D11).
 10. **Curves** (D10), their cuts, and Seader's two absorbers with a stated oil.
 11. **Tray efficiencies** (D12).
@@ -254,7 +255,8 @@ B doesn't wait for A. C, D, E and F don't need each other, so their order can ch
 17. **The Windows installer** (D22). It needs nothing from the other steps, so it can move.
 18. **Four new examples:** a chiller with a closed loop, acetic acid taken from water, a
     pipeline, and an oil cut up.
-19. **Speed, the release and the exit review.**
+19. **Speed, the release and the exit review.** **Added in step 8:** settle how much gcc may inline
+    in the programs we give out ("Bundle C, written up", Speed).
 
 **Beside the steps:**
 
@@ -542,6 +544,134 @@ DWSIM's PC-SAFT flash takes 1.96 s.
   transport are written another way, "600 K" for "600.0 K". The other fourteen are the same
   bytes.
 
+## Bundle C, written up
+
+Steps 7 and 8, built together (2026-12-30). Nothing in them amends a decision. D5 and D6 are
+clarified in their table, approved the same day: what a `[loop]` may give, and where a loop counts
+as open.
+
+### Step 7: closed loops solved
+
+- **A fridge can be drawn as the loop it is.** A `[loop.NAME]` names one of its streams and says
+  what goes round, as a feed does: a flow and fractions, or each compound's own flow (D5). Newton
+  finds the pressure and the enthalpy that stream comes back with. File format 11, report
+  format 10.
+- **Criterion 3 is met.** Each loop is held to the same units drawn as a line, cut at its stream,
+  every flow, P and enthalpy within 1e-9: the fridge, the steam cycle on IF97, the chiller through
+  an exchanger and the cascade. So are a two-stage fridge on a mixture, hot gas let back to the
+  suction, a loop beside ordinary recycles, and one across two models.
+  - **A fridge whose liquid warms its own suction** closes with one `[loop]`, at any of its six
+    streams. Step 0 left that to be shown.
+- **It starts from what its units say:** the pressure and the temperature that the last units before
+  the stream set. The four flowsheets of criterion 3 are right at that first guess. From 60 K
+  and 9 bar off, the fridge takes at most 6 steps.
+- **A loop with something left open is refused with what would settle it,** by its own equations:
+  "nothing sets the pressure in the closed loop of valve, evaporator, compressor, condenser: each
+  unit there says only by how much it changes it. Give one the pressure it leaves at, its
+  outlet_P". The hot water of step 0 has a message of its own at last. The line is drawn at a
+  least singular value of 1e-4 (D6).
+- **It's checked besides:** what comes back is what left, each compound of it, so a reactor in a
+  loop has to be undone by another; and its heat and work add up to nothing.
+- **An unfinished one is saved.** A loop drawn before anyone says what goes round it loads from
+  format 9, and only its solve is refused. The application lists it as not finished.
+- **On the diagram,** a `[loop]` keeps up with its streams. Renamed, it follows. If the unit that
+  makes its stream is deleted, it moves to the next stream, or the nearest before, with a note.
+  A compound taken out of the flowsheet goes from it too, the rest scaled to 1.
+- **The report** has each loop's units on the way round, its state, and the heat and work each
+  unit gives it. The table says so in a line.
+- A run through time refuses one (D18).
+
+### Step 8: closed loops varied
+
+- **What goes round can be varied,** by a specification, a study or an optimisation, as
+  `loop.refrigerant.flow`. The fridge takes 10 kW from its cold side at 0.83193 mol/s, step 0's
+  answer.
+- **Where Newton has nothing to go by,** the value is looked for with the loop closed at each. A
+  chiller given 2 mol/s leaves its suction wet, whose temperature doesn't move with the flow. The
+  search walks from the file's value towards each bound. Where a loop stops closing, too little
+  propane for the gas, it halves the gap.
+- **Its derivatives are exact:** 1,067 of them, over six flowsheets, within 2.5e-8 of differences.
+- **A first guess can't be varied,** since no answer depends on it, and asking says so.
+
+### What it found
+
+- **In released versions,** and left for later (`deferred.md`): a specification written as a
+  temperature or a pressure less something, `product.T - 210 K = 0 K`, is refused at its right
+  answer, and has been since v0.4.0. `product.T = 210 K` is met.
+- **In its own first version,** each put right with a test:
+  - The same fault for heat and flow, on a loop alone: the scale a specification is judged by was
+    taken before the loop had a temperature. A planted mistake that no test noticed led to it.
+  - With its condenser deleted, a loop's valve couldn't be deleted after it, since the `[loop]`
+    had nowhere to go.
+  - What was reported could be what a wild guess came to, a pump refusing steam that nobody sent
+    it. It's now always what came of the likeliest.
+- **A fault in V:** `f(g()?)`, where `g` gives a `?&T`, hands `f` a pointer to something else
+  (`v-for-go.md`).
+- **Left for later:** a loop known where only part of it goes, the liquid of a flash drum say, may
+  not close. The message says where to name it instead.
+
+### Planted mistakes
+
+| | Planted | Caught | After a test | Code went | Explained |
+|---|---|---|---|---|---|
+| V, steps 7 and 8 | 134 | 73 | 49 | 10 | 2 |
+
+- **All of them are compiled into one copy,** each asleep until an environment variable names it.
+  Building one at a time took three minutes each.
+- **What got through first** was mostly the first guess, since Newton puts a wrong one right. So
+  each guess is now held for itself, and so is the number of passes a loop takes.
+- **The two explained** are in the check that heat and work add up to nothing. Every unit's own
+  balance is checked before it, to less than that check allows, so nothing we can plant reaches
+  it. It stays, since it's what D6 promises of an answer.
+
+### Speed
+
+- **No solve does more work.** Every flowsheet without a closed loop takes the passes it took, and
+  finding out that it has none takes 2 to 5 µs of solves of 20 ms and more.
+- **Yet an optimised build is slower by 5 to 15%** on the four flowsheets looked at closely, against
+  v0.13.0 and against bundle B alike. gcc stops inlining once a program has grown by so much, and
+  this bundle took ours past that: functions nobody touched, in `thermo`, `flash` and `numeric`,
+  came out differently.
+- **With that limit raised** the same source takes v0.13.0's time again: 1.00, 0.99, 1.00 and 1.04 of
+  it, against 1.14, 1.15, 1.06 and 1.11. The program is then 6.3 MB for 4.6.
+
+  | Flowsheet | Bundle B | Now | Now, the limit raised |
+  |---|---|---|---|
+  | `no_recycle` | 0.98 | 1.14 | 1.00 |
+  | `reference` | 0.97 | 1.15 | 0.99 |
+  | `natural-gas` | 0.98 | 1.06 | 1.00 |
+  | `interlocking` | 0.99 | 1.11 | 1.04 |
+
+- **It's step 19's to settle,** since the next bundles grow the program again: the limit, for every
+  program we give out (`--param inline-unit-growth=200 --param large-unit-insns=200000` here), or
+  marking the few functions that matter. Criterion 11 can't be met without one of them.
+- The laptop was busy, and v0.13.0 timed against itself came out between 0.92 and 1.09. So each
+  figure is sixty rounds in turns, and its quickest quarter.
+
+### Checked
+
+- **Everything the change can reach:** 134 V test files in 50 minutes, by `affected.vsh`. 128 passed,
+  and the other six once put right: five held a count, a list or a drawing that the four new
+  flowsheets and `loops` add to, and in one a name of ours clashed with a test's. Format, vet, the
+  build and the smoke runs pass. No full tcc check, by D23.
+- **From Python:** 312 tests. 308 passed in the whole run, and the other four once put right: they held
+  the old format's number, or how many goldens there are.
+- **The application:** Vitest 1,750, svelte-check, lint and Prettier, and the browser tests 88. Only the
+  examples' drawings changed, each with an empty `loops`.
+  - The browser tests start whatever `pnpm sidecar` last built. Mine first ran against yesterday's.
+- **The goldens:** 19 written again, and nothing in them moved but the format's number and `loops`.
+
+### For 0.14.0's CHANGELOG entry, besides
+
+- **Added:** closed loops. A fridge, a steam cycle or anything else that nothing is fed to can be
+  drawn as the loop it is, with a `[loop.NAME]` that says what goes round. A specification, a
+  study or an optimisation can vary how much. From Python, `loop()` writes one.
+- **File format 11,** for `[loop.NAME]`. A file without one needn't move to it.
+- **Report format 10:** `loops`, and each block's own. A script that reads a report's `format`
+  may need a look.
+- **Golden reports:** every one is written again for the format's number and its empty `loops`, and
+  no other number moved. Four are new: `fridge.json`, `chiller.json`, `cascade.json` and
+  `steam_cycle.json`.
 ## What you can give
 
 - **Papers,** if your university has them:

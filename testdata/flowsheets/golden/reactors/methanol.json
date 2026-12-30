@@ -1,5 +1,5 @@
 {
-  "format": 9,
+  "format": 10,
   "reflux": "0.13.0",
   "file": "testdata/flowsheets/methanol.toml",
   "status": "solved",
@@ -280,7 +280,8 @@
       "iterations": 0,
       "residuals": [],
       "specs": [],
-      "spec_residuals": []
+      "spec_residuals": [],
+      "loops": []
     }
   ],
   "notes": [],
@@ -293,6 +294,7 @@
     "energy": 0
   },
   "specs": [],
+  "loops": [],
   "models": [],
   "crossings": []
 }

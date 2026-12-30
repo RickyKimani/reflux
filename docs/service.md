@@ -162,7 +162,10 @@ and its severity 3 (information), and a solve is refused until it's done.
 From file format 9 a file loads with ports open, each one marked at its
 `""`, `port in2 is open: join it to a stream to solve`; with a feed no unit
 takes, at its name in `[feed.NAME]`, `feed spare goes to no inlet: join it
-to a unit to solve`; with a setting a unit needs left out or `""`, at its
+to a unit to solve`; with a closed loop that nothing says what goes round, at
+the name of a unit of it, `nothing feeds the loop of valve, evaporator, …, so
+nothing says what goes round it: a [loop] at one of its streams does`; with a
+setting a unit needs left out or `""`, at its
 `""` or at the unit's name in its header, `efficiency is missing`; and with
 no unit, at its first line, `there is no unit yet: add one to solve` (but
 for a file of fits, which has none). Such a file is clean: its edits are
@@ -284,7 +287,7 @@ parse answers its last that did, `stale` true; one that never has,
 
 ### `reflux/flowsheet`
 
-`{"textDocument"}` → `{"units", "feeds", "products", "controllers", "layout", "stale"}`:
+`{"textDocument"}` → `{"units", "feeds", "products", "loops", "controllers", "layout", "stale"}`:
 the flowsheet as the document's text last loaded, `stale` true when it no
 longer loads. Each unit is `{"name", "type", "ports"}` in the file's order,
 its ports `{"name", "dir", "stream", "key", "index"}` in the unit's order,
@@ -297,7 +300,11 @@ is `in` at index 1 where `in` is a list, a column's feed its place among
 the feeds), else the port's own key (`vapour`, a column's feed by its
 name); `index` null for a key of one stream.
 `feeds` are the feeds by name; `products` the streams a unit makes and
-none takes (an open outlet makes none). `controllers` are the file's
+none takes (an open outlet makes none). `loops` are the loops that nothing is
+fed to, each `{"name", "stream", "units", "streams"}`, its units and streams on the
+way round, and its `[loop]`'s name and stream (file format 11), or `""` for both
+where nothing says what goes round it. One with a port open isn't a loop yet.
+`controllers` are the file's
 (format 10), each `{"name", "reads", "measures", "streams", "units",
 "moves": {"key", "table", "name"}}`: the expression it reads, what that
 measures (`"level"`, a unit set's quantity, or `""`), the streams and units it
@@ -323,7 +330,8 @@ leaves the one before it.
 ### `reflux/inputs`
 
 `{"textDocument"}` → `{"feeds": [{"name", "inputs"}], "units": [{"name",
-"type", "inputs"}], "controllers": [{"name", "inputs"}], "stale"}`: every number the file gives a feed or a unit,
+"type", "inputs"}], "loops": [{"name", "inputs"}], "controllers": [{"name", "inputs"}],
+"stale"}`: every number the file gives a feed, a unit or a closed loop,
 in the file's order, which a spec, a study or an optimisation may vary.
 They're Python's `inputs()`. Each is `{"key", "path", "text", "value", "unit",
 "quantity", "shown": {"value", "unit"}, "why", "spec", "found", "still",
@@ -424,7 +432,8 @@ them: comments, key order, blank lines, quoting.
   edits on the text as it was, sorted and apart, which the client applies
   as one undoable change and then sends as `didChange`. `notes` say what
   the edits did beyond what was asked: a file moved to format 9 for its
-  diagram, a feed's fractions scaled to sum to 1.
+  diagram, a feed's fractions scaled to sum to 1, a closed loop's `[loop]` moved
+  to another of its streams when the unit that made its own went.
 - **Refused** (RequestFailed) with why: an operation that can't be made, or
   operations that would leave a file that loaded not loading (the first
   problem's line and reason). Nothing is changed. Where that problem is of
@@ -472,7 +481,7 @@ optimum put in the flowsheet is one of these for each input it varied.
 #### `rename`
 
 `{"op": "rename", "kind", "from", "to"}`: a `unit`, `stream`, `definition`,
-`reaction`, `spec`, `study`, `optimize`, `reconcile`, `controller` or `dynamic`
+`reaction`, `spec`, `study`, `optimize`, `reconcile`, `controller`, `dynamic` or `loop`
 table renamed at every use, its
 headers, strings and expressions, quoted where it needs to be. A unit and a
 stream can't share a name. With `"kind": "output"` and `"study": "NAME"`, one

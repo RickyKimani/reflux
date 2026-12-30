@@ -18,9 +18,9 @@ import transport
 // and liquid pairs' Grunberg–Nissan G (D15); 6, which adds M7's columns
 // (D14); 7, M10b's (its D11), which the Python package writes, and which
 // adds its `python` unit from M10b step 7; 8, M12's equations of state; 9,
-// M14's [diagram], the layout (D6); and 10, M13's Newton (its D14). A later one
-// comes with a migration.
-const file_formats = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+// M14's [diagram], the layout (D6); 10, M13's Newton (its D14); and 11, M16's
+// closed loops (its D5). A later one comes with a migration.
+const file_formats = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
 
 // known_format refuses a file's format if this reflux doesn't read it.
 fn (s &Section) known_format(given i64) ! {
@@ -151,8 +151,8 @@ pub fn load_text(text string, params LoadParams) !Loaded {
 
 // fluid_free are the top-level tables that build no fluid: a change to them
 // keeps the feeds' flashes (Flashes).
-const fluid_free = ['feed', 'unit', 'estimate', 'spec', 'study', 'optimize', 'reconcile', 'controller',
-	'dynamic', 'fit', 'solver', 'diagram', 'reaction', 'site', 'definitions']
+const fluid_free = ['feed', 'loop', 'unit', 'estimate', 'spec', 'study', 'optimize', 'reconcile',
+	'controller', 'dynamic', 'fit', 'solver', 'diagram', 'reaction', 'site', 'definitions']
 
 // load_checked is load_text, the feeds' flashes kept in flashes when the
 // caller keeps them (params.flashes).
@@ -356,6 +356,29 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 			}
 		}
 	}
+	if top.has('loop') {
+		if given < 11 {
+			return top.fail('loop', 'a closed loop needs format 11 (M16), and this file is format ${given}',
+				[])
+		}
+		mut loops := top.child('loop')!
+		for name in loops.table.keys() {
+			mut s := loops.child(name)!
+			s.components = component_names
+			x := read_loop(mut s, name, fl)!
+			made := sheet.stream_order()
+			if x.stream !in made {
+				return s.fail('stream', 'there is no stream ${x.stream}', quantity.closest(x.stream, made))
+			}
+			if x.stream in estimates {
+				return s.fail('stream', "${x.stream} has an [estimate] too: a closed loop's first guess is its own T and P",
+					[])
+			}
+			sheet.add_loop(name, x.stream, x.flows, t: x.t, p: x.p, line: x.line) or {
+				return s.located(err)
+			}
+		}
+	}
 	solve_params := SolveParams{
 		...settings
 		estimates: estimates
@@ -463,8 +486,9 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 	}
 	// So does one with a feed no unit takes yet (after step 18), from format 9.
 	// And one with a unit that lacks a setting (the owner's review).
+	// And one with a closed loop that nothing says what goes round (M16).
 	if sheet.open_ports().len > 0 || sheet.unfinished()
-		|| (given >= 9 && sheet.untaken_feeds().len > 0) {
+		|| (given >= 9 && (sheet.untaken_feeds().len > 0 || sheet.unfilled().len > 0)) {
 		sheet.graph() or { return located_plan(err, mut units, mut top) }
 		return loaded
 	}
@@ -486,7 +510,7 @@ fn located_plan(err IError, mut units Section, mut top Section) IError {
 		mut s := units.child(err.unit) or { return err }
 		return s.located(err)
 	}
-	if err is FlowsheetError && err.key.starts_with('spec.') {
+	if err is FlowsheetError && (err.key.starts_with('spec.') || err.key.starts_with('loop.')) {
 		return err
 	}
 	return top.located(err)
@@ -1392,6 +1416,31 @@ fn read_stream(mut s Section, fl thermo.Fluid, model string, cache Kept) !Stream
 		return s.fail('', why, [])
 	}
 	return out
+}
+
+// read_loop reads [loop.NAME] (M16's D5): the stream it's known by, what goes round, as a
+// feed gives its flows, and a first guess at that stream's T and P, either or neither.
+fn read_loop(mut s Section, name string, fl thermo.Fluid) !Loop {
+	stream := s.text('stream')!
+	s.mark('stream', .stream)
+	flows := read_flows(mut s, fl)!
+	check_round(flows) or { return s.fail('', err.msg(), []) }
+	mut t, mut p := ?f64(none), ?f64(none)
+	if s.has('T') {
+		t = s.quantity('T', .temperature)!
+	}
+	if s.has('P') {
+		p = s.quantity('P', .pressure)!
+	}
+	s.finish()!
+	return Loop{
+		name:   name
+		stream: stream
+		flows:  flows
+		t:      t
+		p:      p
+		line:   s.line('')
+	}
 }
 
 // read_flows is a stream's molar flows, by whichever basis it's given (D9).

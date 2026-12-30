@@ -131,6 +131,7 @@ pub fn run(l flowsheet.Loaded, plan flowsheet.DynamicPlan) !Result {
 
 // run_watched is run, telling w how far it's got, and stopping when w says so.
 pub fn run_watched(file flowsheet.Loaded, plan flowsheet.DynamicPlan, mut w Watcher) !Result {
+	no_closed_loop(file)!
 	mut l := file
 	mut start := ?flowsheet.Solution(none)
 	if plan.steady {

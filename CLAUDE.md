@@ -29,10 +29,10 @@ Keep this section current: update it whenever a step is committed.
 - **M16 (everyday gaps, known faults, a faster PC-SAFT) is being built,** on branch `m16`
   from `main` at `0c214e0`. Its plan,
   `docs/m16-plan.md`, was approved as drafted on 2026-12-29: criteria 1–13, decisions
-  D1–D23, steps 0–19 in bundles A (0), B (1–6, faults and speed, a pull request of its
-  own), C (7–8, closed loops), D (9–10, petroleum cuts), E (11–13, tray efficiencies, the
-  pipe, the yield reactor), F (14, the extractor), G (15–19), ending in v0.14.0. Full tcc
-  checks at B's end and G's.
+  D1–D23, steps 0–19 in bundles A (0), B (1–6, faults and speed), C (7–8, closed
+  loops), D (9–10, petroleum cuts), E (11–13, tray efficiencies, the pipe, the yield
+  reactor), F (14, the extractor), G (15–19), ending in v0.14.0. Full tcc checks at B's
+  end and G's.
   - **Step 0 is done and committed** (2026-12-29; `spike/m16/`, mockups in
     `reflux-extras/m16-forms`). It settles D9 and amends criterion 3, D6, D8, D10, D14, D22
     and step 2, all approved that day with the mockups. The installer, the updater and the
@@ -45,7 +45,8 @@ Keep this section current: update it whenever a step is committed.
     - Cuts: Kesler–Lee for Tc, Pc, ω and Cp, Riazi–Daubert 1987 for M. ChemSep's solver
       won't run an extractor. NSIS can draw the installer's window (`spike/m16/installer`).
   - **Bundle B (steps 1 to 6) is done and committed** (2026-12-29), its write-up in the plan ("Bundle B,
-    written up"), D16 clarified. It has a pull request of its own, from `m16` into `main`. The full tcc
+    written up"), D16 clarified. Its pull request, #28 from `m16`, stays open for the rest of M16 and
+    merges once, at the milestone's end (D2 amended, the owner's word, 2026-12-30). CI passed on it. The full tcc
     check passed (247 test files, 53 minutes), as did Python 296, Vitest 1,750 and the browser tests 88.
     - Faults: `reflux kinetics` and fits read any format; a Gibbs feed that can't change is its own
       answer; a vessel's second start is two different phases; a feed warmed by its own product solves
@@ -62,6 +63,23 @@ Keep this section current: update it whenever a step is committed.
     - Planted mistakes: V 145 (121 caught, 6 after tests, 10 whose code went, 8 explained); Stryker 422
       (14 explained). 40 flowsheets against v0.13.0: the same bits but `cpa_decanter`'s, the one golden
       whose numbers moved (four more in their notes' words); the slowest 1.07 times its time.
+  - **Bundle C (steps 7 and 8, closed loops) is done and committed** (2026-12-30), its write-up in the
+    plan ("Bundle C, written up"), D5 and D6 clarified, approved the same day. File format 11
+    (`[loop.NAME]`), report format 10 (`loops`).
+    - `flowsheet/loops.v` finds the loops nothing feeds (`Flowsheet.nets`, an exchanger's sides apart by
+      `Paths`) and each one's first guesses; `closed.v` closes them by Newton on P and h, what goes round
+      held, and refuses one left open by its least singular value (`firmness`, below 1e-4). With a spec
+      Newton can't meet, the value is looked for with the loop closed at each. `service/loops.v` keeps a
+      `[loop]` with its streams as the diagram is edited.
+    - `fridge`, `chiller`, `cascade` and `steam_cycle` are the four new goldens; each is held to itself
+      drawn as a line in `flowsheet/closed_test.v`.
+    - Python writes one by `loop()`; the rest from Python is step 15's, the application's forms step 16's.
+    - **To plant mistakes, compile them all into one copy** of the tree, each switched on by an environment
+      variable: a build takes a minute and a half, and a hundred of them hours. 134 planted: 73 caught, 49
+      after tests, 10 whose code went, 2 explained.
+    - Checked: 134 V test files by `affected.vsh`, Python 312, Vitest 1,750, the browser tests 88, the lessons 18.
+    - **For step 19:** an optimised build is 5 to 15% slower on some flowsheets, since the program outgrew
+      gcc's limit on inlining; with it raised, v0.13.0's time again (the plan's "Speed").
 - **M13 (Newton on whole flowsheets, data reconciliation, dynamics) is done,** merged in PR #26
   (`d353d09`), 0.13.0's entry dated 2026-12-29, its exit review at the end of its plan; built on
   branch `m13` from `main` at `9ad9435`. Its plan, `docs/m13-plan.md`, was approved on
@@ -2037,6 +2055,7 @@ v run . demo                     # the demo; `v run . demo 300 2.5` sets T (K) a
 v run tools/release.vsh          # the release gate: why this commit can't be tagged, or the tag commands
 REFLUX_EXE=reflux.exe node tools/lessons/make.mjs --check [--steps] [LESSON …]   # the examples' lessons against reflux (Typst 0.15.1, pdftotext); without --check it writes the PDFs
 v run tools/python.vsh test      # the C API's library (gcc), then the Python tests (uv, pytest)
+cd ui && pnpm sidecar && pnpm e2e   # the browser tests: they run the reflux that `pnpm sidecar` last built, however old
 REFLUX_FUZZ_SEED=3 REFLUX_FUZZ_CALLS=20000 v -cc gcc -cflags -O2 test -timeout 3600 capi/fuzz_test.v   # a longer fuzz (never -prod: it drops asserts)
 REFLUX_EOS_SWEEP=1 v -cc gcc -cflags -O2 -W -stats test -timeout 3600 eos/flash_test.v   # M12's models through every flash, every grid state
 ```
@@ -2497,6 +2516,8 @@ over the rest, built into a shared library for the Python package in
   - A file is read by `load` through a `Section` per table, and a `Maker` per
     unit type. Later unit families add makers, so `flowsheet` needn't import
     them (D1).
+  - A closed loop (M16) has no feed: `[loop.NAME]` gives what goes round at one of
+    its streams, a tear whose flows are held. Its block is always Newton's.
   - `solve` iterates each block's tears, whose variables are flows, P and
     molar H, by direct substitution, Wegstein, Broyden or Newton (M13). A
     `Solution` is only returned with every balance checked: each unit to 1e-10

@@ -563,6 +563,11 @@ flowsheet/
   staged.v          what a column gives the flowsheet: its stages, specs and
                     solve, a shortcut design, a stream of one phase (M7)
   sheet.v           Flowsheet: units joined by named streams, and its plan
+  loops.v           closed loops: what goes round, found and named, and where
+                    each may start (M16)
+  closed.v          closed loops solved: Newton on the pressure and enthalpy
+                    each comes back with, and whether anything's left open
+                    (M16)
   lacks.v           what a unit still lacks (M14): a file saved unfinished
   graph.v           strongly connected components, elementary cycles, order
   tear.v            tear selection: fewest streams, fewest second breaks
@@ -669,6 +674,8 @@ service/            reflux serve (M14): the application's engine, JSON-RPC 2.0
                     folded, checked as a keystroke is
   edit_ops.v        add, remove, set, input, rename, connect, move, flip,
                     bends
+  loops.v           a closed loop's table kept with it as its streams are
+                    renamed and taken out (M16)
   edit_basis.v      compounds added, moved, removed with their uses; pairs
   toml_text.v       JSON values, keys and names as the file writes them
   units.v           the session's unit sets (D12): reflux's three and the

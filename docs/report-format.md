@@ -1,7 +1,7 @@
 # The report format
 
 `reflux solve plant.toml --json results.json` writes a flowsheet's results as
-JSON, and `--csv streams.csv` its streams as CSV. This is format 9 of the
+JSON, and `--csv streams.csv` its streams as CSV. This is format 10 of the
 JSON, and of the CSV, which is format 1's. It changes only with a new
 `format` number, so that what reads a report can rely on it. Format 2 (M9)
 adds a reactor's profile to its unit, a unit's warnings, an element balance
@@ -21,7 +21,8 @@ failing, and nothing else: a `python` unit reports as any unit does.
 Format 8 (M12) adds `model.eos`, how one of M12's models was built, which
 is left out for every other model. Format 9 (M13) adds what each block was
 solved by, and Newton's steps (`solved_by`, `iterations`), and the method
-`"newton"`.
+`"newton"`. Format 10 (M16) adds the closed loops (`loops`), and which are in each
+block.
 
 - **Every number is SI:** K, Pa, mol/s, kg/s, m³/s, J/mol, J/(mol·K), m³/mol
   and W.
@@ -50,7 +51,7 @@ table = pd.read_csv("streams.csv", index_col="stream")
 
 | Key | |
 |---|---|
-| `format` | 9. |
+| `format` | 10. |
 | `reflux` | The version of reflux that wrote it. |
 | `file` | The flowsheet file, as the command line named it. |
 | `status` | `"solved"` or `"failed"`. |
@@ -65,6 +66,7 @@ table = pd.read_csv("streams.csv", index_col="stream")
 | `balance` | How far the whole flowsheet is from closing its balances, or `null` on a failure. |
 | `worst_unit` | The worst unit's, for each balance, or `null` on a failure. |
 | `specs` | Each spec of the file as it was met, in the file's order. Empty without specs, and on a failure. |
+| `loops` | Each closed loop, in the file's order (format 10). Empty without any, and on a failure. |
 | `models` | The file's `[model.NAME]`, each a unit's by its `model` (format 6, M7's D16). Empty for a file with `[model]` alone. |
 | `crossings` | Each stream that enters a unit of another model than the one it was made in (format 6). Empty with one model, and on a failure. |
 
@@ -346,6 +348,23 @@ models' residual enthalpies' difference (both share the ideal gas).
 | `residuals` | A row for each pass, holding each tear's largest change in that pass as a fraction of its scale: a component's flow against the stream's total flow, P against itself, and H against RT. It converged when the last row is within `tol`. Empty for a block with no tears, which is calculated once, and for one in which a failure came before a pass finished. |
 | `specs` | The specs met with the block, by name: those whose links put the block together (D5 in [m8-plan.md](m8-plan.md)). |
 | `spec_residuals` | A row for each evaluation of the block's specs, each one's residual as a fraction of its scale (`specs[].residual`). Empty for a block without specs. |
+| `loops` | The closed loops in it, by name (format 10). It's solved by Newton's method then, whatever `solver.method` says. |
+
+### `loops[]`
+
+Each closed loop, `[loop.NAME]` in the file (format 10).
+
+| Key | |
+|---|---|
+| `name` | As the file names it. |
+| `stream` | The stream it's known by. |
+| `units` | Its units, on the way round from that stream. |
+| `molar_flow` | What goes round, mol/s. |
+| `T` | The stream's, K, as the solve found it. |
+| `P` | The stream's, Pa, as the solve found it. |
+| `vapour_fraction` | The stream's. |
+| `energy` | The heat and work into what goes round, each `{"unit", "name", "rate"}`, W: every energy stream of its units, and for a heat exchanger the heat its other side gives it, `"duty"`. A stream taken up in another model has its jump, `"model"`. |
+| `sum` | What those add up to, W: nothing, to the tolerance the loop was closed to. |
 
 ### `specs[]`
 

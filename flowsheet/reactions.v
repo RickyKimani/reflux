@@ -35,6 +35,7 @@ const other_sections = {
 	'reconcile':  10
 	'controller': 10
 	'dynamic':    10
+	'loop':       11
 }
 
 // KineticsFile is a file's reactions, read and built.

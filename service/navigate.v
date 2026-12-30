@@ -17,6 +17,7 @@ pub enum NameKind {
 	reconcile
 	controller
 	dynamic
+	loop
 }
 
 // analyses are the kinds of table that name themselves alone, by their table's name:
@@ -28,6 +29,7 @@ const analyses = {
 	'reconcile':  .reconcile
 	'controller': .controller
 	'dynamic':    .dynamic
+	'loop':       .loop
 }
 
 // Occurrence is a name written at bytes of the document, and whether it's
@@ -115,11 +117,12 @@ pub fn occurrences(text string, st &State) []Occurrence {
 				c := content(text, sp)
 				v := c.str()
 				p := v.split('.')
-				if p.len >= 3 && p[0] in ['unit', 'feed', 'controller'] {
+				if p.len >= 3 && p[0] in ['unit', 'feed', 'controller', 'loop'] {
 					from := p[0].len + 1
 					of := match p[0] {
 						'unit' { NameKind.unit }
 						'feed' { NameKind.stream }
+						'loop' { NameKind.loop }
 						else { NameKind.controller }
 					}
 					out << Occurrence{of, p[1], c.at[from], c.at[from + p[1].runes().len], false}
@@ -268,7 +271,7 @@ const sections = ['Basis', 'Flowsheet', 'Analysis', 'Settings']
 fn section_of(top string) int {
 	return match top {
 		'components', 'model', 'transport', 'reaction', 'site', 'definitions' { 0 }
-		'feed', 'estimate', 'unit' { 1 }
+		'feed', 'loop', 'estimate', 'unit' { 1 }
 		'controller', 'spec', 'study', 'optimize', 'reconcile', 'dynamic', 'fit' { 2 }
 		else { 3 }
 	}
@@ -277,7 +280,7 @@ fn section_of(top string) int {
 fn symbol_kind(top string) int {
 	return match top {
 		'unit' { s_class }
-		'feed', 'estimate' { s_object }
+		'feed', 'loop', 'estimate' { s_object }
 		'reaction' { s_event }
 		'definitions' { s_variable }
 		'controller', 'spec', 'study', 'optimize', 'reconcile', 'dynamic', 'fit' { s_function }

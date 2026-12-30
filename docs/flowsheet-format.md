@@ -1,6 +1,6 @@
 # The flowsheet file format
 
-A flowsheet is a [TOML](https://toml.io) file, format 1 to 10:
+A flowsheet is a [TOML](https://toml.io) file, format 1 to 11:
 format 2 (M9) adds reactions and reactors, format 3 (M8) adds specs,
 studies, optimisations and fits, format 4 (M6) adds γ–φ fluids, whose liquid
 is an activity model, and the decanter, and (M5a) water by IAPWS-95,
@@ -8,8 +8,9 @@ format 5 (M5b) adds water by IF97 and `[transport]`, a liquid pair's
 viscosity parameter, and format 6 (M7) adds columns, the heat exchanger,
 models per unit and the splitter by an outlet's flow, format 7 (M10b) the
 `python` unit, format 8 (M12) the equations of state, format 9 (M14)
-`[diagram]`, the layout, and open ports, and format 10 (M13) Newton's method
-for the recycles and reconciliations. A file of reactions alone may be format
+`[diagram]`, the layout, and open ports, format 10 (M13) Newton's method
+for the recycles and reconciliations, and format 11 (M16) closed loops. A file
+of reactions alone may be format
 2 or later. Each reads every earlier format's sections as that format does.
 [testdata/flowsheets/reference.toml](../testdata/flowsheets/reference.toml) is
 a complete example:
@@ -92,11 +93,11 @@ for a file with IF97 or `[transport]`, 6 for a file with a column, 7
 for a file with a `python` unit, a unit written in Python (M10b's D11), as
 the Python package writes every file, or 8 for a file with one of M12's
 models: LKP, CPA, PC-SAFT, PSRK, or a cubic with an EoS/Gᴱ `mixing` rule, 9 for a
-file with a `[diagram]`, or 10 for a file solved by Newton's method, with a
+file with a `[diagram]`, 10 for a file solved by Newton's method, with a
 `[reconcile]`, or with what runs through time: a tank, a vessel's volume, a valve's
-opening, a `[controller]` or a `[dynamic]`. The application moves a file to 9 when the user
-first moves something on its diagram. A later format will come with a way
-to migrate.
+opening, a `[controller]` or a `[dynamic]`, or 11 for a file with a closed loop, a
+`[loop]`. The application moves a file to the first format that reads what an edit puts
+in it. A later format will come with a way to migrate.
 
 ## `[components]`
 
@@ -315,6 +316,49 @@ A stream entering the flowsheet. It takes two state keys and a composition.
 Each is a table by component, and a component left out is 0: `mole_fractions = {
 methane = 0.75, n-pentane = 0.25 }`. Fractions must sum to 1 within 1e-6. Mass
 bases are converted to moles with the components' molar masses.
+
+## `[loop.NAME]` (format 11)
+
+A closed loop, such as a fridge's refrigerant or a steam cycle's water: units whose
+streams go round and round, with nothing fed to them, so nothing else says what goes
+round (M16's D5). NAME is yours.
+
+```toml
+[loop.refrigerant]
+stream = "liquid"
+flow = "1 mol/s"
+mole_fractions = { propane = 1 }
+```
+
+| Key | |
+|---|---|
+| `stream` | One of the loop's streams: the place its flow and composition are known at. |
+| the composition | What goes round, as a feed gives it (above). |
+| `T`, `P` | A first guess at that stream's, either or both. Seldom needed: they're worked out from what the units leave at, and no answer depends on them. |
+
+The solve finds the stream's pressure and enthalpy, by Newton's method whatever
+`[solver]` asks for, and takes them only if the stream comes back as it left and the heat
+and work round the loop add up to nothing.
+
+- **Something in the loop has to set its pressure and its temperature.** If every unit
+  only changes the pressure by so much (`delta_P`), it could be anything, and the solve is
+  refused: give one its `outlet_P`. If every heat in it is given (`duty`), its temperature
+  is open the same way: give one heater the T or the vapour fraction it leaves at.
+- **What goes round comes back as it was.** It may part and meet again, or react and
+  react back, but one that makes or takes anything is refused.
+- **A heat exchanger's two sides are apart:** what goes in at `hot_in` leaves at
+  `hot_out`. So a refrigerant is a closed loop though the gas it cools passes through the
+  same exchanger, and two fridges in cascade are two loops, each with its own `[loop]`.
+  Where both sides are in one loop, as when a fridge's liquid warms its own suction, one
+  `[loop]` does for it.
+- **One without a `[loop]`** still loads from format 9, to be finished on the diagram,
+  and only its solve is refused.
+- **Something fed to it** makes it a recycle like any other, which takes no `[loop]`.
+- A run through time takes no closed loop.
+
+What goes round can be varied, by a spec, a study or an optimisation:
+`loop.refrigerant.flow`. [testdata/flowsheets](../testdata/flowsheets) has a fridge, a
+chiller, two fridges in cascade and a steam cycle.
 
 ## `[estimate.NAME]`
 
@@ -840,7 +884,7 @@ until = "gas.F = 60 mol/s"
 
 | Key | |
 |---|---|
-| `vary` | Required. A key the file gives a feed or a unit, as below. |
+| `vary` | Required. A key the file gives a feed, a unit or a closed loop, as below. |
 | `between` | Required. The least and the most it may take, each in a unit of its own (or a plain number for a fraction). The file's value must be between them: the spec starts from it. |
 | `until` | Required. An equation, two expressions with `=` between them, of one dimension, over the flowsheet's variables, below. |
 
@@ -853,7 +897,7 @@ refused with what they do reach, in the units the file gives them in:
 reflux: plant.toml:65: spec.vapour: its target is out of reach: with unit.cooler.outlet_T from 200 K to 260 K, gas.F goes from 41.9919 mol/s to 76.6534 mol/s, never 200 mol/s (at 10 values)
 ```
 
-**A key to vary** names a feed's or unit's table and a number in it, as the
+**A key to vary** names a feed's, unit's or closed loop's table and a number in it, as the
 file writes them: `feed.syngas.T`, `unit.reactor.volume`,
 `feed.syngas.molar_flows.methane`, `unit.split.fractions[0]`,
 `unit.tube.catalyst.loading`. It must be a number the file gives and its

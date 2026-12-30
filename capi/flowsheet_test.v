@@ -129,7 +129,7 @@ fn goldens() []string {
 
 fn test_every_golden_flowsheet_is_the_v_apis() {
 	files := goldens()
-	assert files.len == 19, '${files}'
+	assert files.len == 23, '${files}'
 	for g in files {
 		file := json2.decode[flowsheet.Report](os.read_file(g)!)!.file
 		path := os.join_path(@VMODROOT, file)
@@ -158,7 +158,7 @@ fn test_every_golden_flowsheet_is_the_v_apis() {
 fn test_a_flowsheet_that_doesnt_load_is_its_report() {
 	for text in [
 		'format = 1\n[components\n', // TOML that doesn't parse
-		'format = 10\n', // a format this reflux doesn't read
+		'format = 99\n', // a format this reflux doesn't read
 		reference.replace('type = "heater"', 'type = "heatre"'), // a misspelt type
 		reference.replace('in = "mixed"', 'in = "nowhere"'), // streams that don't join up
 		reference.replace('outlet_T = "230 K"', 'outlet_T = "230 bar"'), // a wrong unit

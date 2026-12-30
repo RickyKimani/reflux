@@ -35,6 +35,8 @@ pub struct Flowsheet {
 pub mut:
 	units []Placed
 	feeds []Feed
+	// loops say what goes round the closed loops, which no feed does (M16's D5).
+	loops []Loop
 }
 
 // add_feed adds a stream from outside.
@@ -266,6 +268,7 @@ pub:
 	tears  []string // the streams torn, whose first values the block starts from
 	cycles int      // elementary cycles of streams in the block, listed up to 50,000
 	specs  []int    // the specs converged with it, by index
+	loops  []int    // the closed loops in it, by their place in Flowsheet.loops
 }
 
 // Link is a spec's dependence (M8's D5): the unit it varies, or that the
@@ -287,6 +290,7 @@ pub struct Plan {
 pub:
 	blocks []Block
 	notes  []string // anything the report should say about the choices
+	nets   []Net    // the closed loops
 }
 
 // PlanParams are plan's options.
@@ -308,12 +312,21 @@ pub:
 // each needs only the ones before it. Within a block of more than one unit,
 // Johnson's algorithm lists the elementary cycles, and tear_set picks the
 // fewest streams that break them all. A tear in params is honoured, and
-// more are chosen if the loops need them.
+// more are chosen if the loops need them. A closed loop is torn at the stream
+// whose flow it's given.
 pub fn (f Flowsheet) plan(params PlanParams) !Plan {
 	f.closed()!
 	streams := f.graph()!
 	f.fed()!
-	named := f.named_tears(streams, params.tears)!
+	nets := f.nets()!
+	for x in nets {
+		if x.empty() {
+			return bad_sheet('', f.not_filled(x))
+		}
+	}
+	mut torn := f.loops.map(it.stream)
+	torn << params.tears
+	named := f.named_tears(streams, torn)!
 	g := streams.with_links(params.links)
 	groups := g.components()
 	check_links(g, groups, params.links)!
@@ -341,10 +354,6 @@ pub fn (f Flowsheet) plan(params PlanParams) !Plan {
 		// Searched in its own graph: l's nodes are the group's places.
 		l := g.local(group, inside, mut at)
 		all := []int{len: group.len, init: index}
-		if !l.g.has_input(all, l.g.mask(all)) {
-			names := group.map(f.units[it].unit.name)
-			return bad_sheet('', 'nothing feeds the loop of ${names.join(', ')}')
-		}
 		// A spec's link is torn already: its value is the block's unknown. A
 		// named tear is in a loop (named_tears), so in the group, both ends.
 		mut given := named.filter(inside[g.edges[it].from]).map(l.edges.index(it))
@@ -366,15 +375,17 @@ pub fn (f Flowsheet) plan(params PlanParams) !Plan {
 			}
 		}
 		specs.sort()
+		tears := chosen.tears.filter(l.g.edges[it].link < 0).map(l.g.edges[it].name)
 		blocks << Block{
 			units:  l.g.order(all, chosen.tears).map(group[it])
-			tears:  chosen.tears.filter(l.g.edges[it].link < 0).map(l.g.edges[it].name)
+			tears:  tears
 			cycles: if links.len == 0 {
 				chosen.cycles
 			} else {
 				l.g.cycles(all, cut, cycle_limit).len
 			}
 			specs:  specs
+			loops:  []int{len: f.loops.len, init: index}.filter(f.loops[it].stream in tears)
 		}
 		for u in group {
 			inside[u] = false
@@ -383,6 +394,7 @@ pub fn (f Flowsheet) plan(params PlanParams) !Plan {
 	return Plan{
 		blocks: blocks
 		notes:  notes
+		nets:   nets
 	}
 }
 

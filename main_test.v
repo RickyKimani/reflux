@@ -732,7 +732,7 @@ fn test_kinetics_of_a_flowsheet() {
 	text := os.read_file(old)!
 	assert text.contains('format = 2')
 	newest := scratch('newest_kinetics.toml')
-	os.write_file(newest, text.replace_once('format = 2', 'format = 10') + '\n[diagram]\ncells = 16\n')!
+	os.write_file(newest, text.replace_once('format = 2', 'format = 11') + '\n[diagram]\ncells = 16\n')!
 	for command in ['check', 'explain'] {
 		mut said := []string{}
 		for file in [old, newest] {

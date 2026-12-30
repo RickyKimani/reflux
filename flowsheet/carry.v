@@ -21,7 +21,8 @@ struct Carry {
 mut:
 	inputs  []MovingInput // the file's inputs that move
 	streams map[string]Tangent
-	energy  map[int][][]f64 // by unit, a row for each of its energy streams, W
+	loops   map[string][]f64 // how what a closed loop is given moves, by its stream, as a Tangent's n
+	energy  map[int][][]f64  // by unit, a row for each of its energy streams, W
 	states  map[string]flash.Tangents
 	vessels map[int]VesselMoves // what the vessels of a run hold
 	notes   []OneSided
@@ -70,6 +71,18 @@ fn (s Solver) carry_feeds(mut c Carry) ! {
 		c.streams[feed.name] = g
 		for note in notes {
 			c.notes << OneSided{s.takers[feed.name], 'feed ${feed.name}: ${note}', c.touched([], mine)}
+		}
+	}
+}
+
+// carry_loops is how what goes round each closed loop moves, where an input of its own
+// does.
+fn (s Solver) carry_loops(mut c Carry) ! {
+	l := s.now or { return }
+	for i, x in s.sheet.loops {
+		mine := c.inputs.filter(it.input.table == 'loop' && it.input.index == i)
+		if mine.len > 0 {
+			c.loops[x.stream] = l.loop_flows_tangent(i, c.m, mine)
 		}
 	}
 }
@@ -201,7 +214,12 @@ fn (s Solver) closing(b Block, at int, specs bool, mut c Carry) ![]f64 {
 	mut out := []f64{cap: (nt + b.specs.len) * c.m}
 	for name in b.tears {
 		g, made := c.stream(name, s.nc), s.streams[name]
-		out << g.n
+		if s.given(name) == none {
+			out << g.n
+		} else {
+			// What goes round a closed loop is given, so it's that its flows are held to.
+			out << c.loops[name] or { []f64{len: s.nc * c.m} }
+		}
 		out << g.p
 		out << molar(g, made)
 	}

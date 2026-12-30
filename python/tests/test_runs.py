@@ -135,7 +135,10 @@ def test_one_that_stops_keeps_what_it_has():
                          ids=lambda p: p.stem)
 def test_built_in_python_they_are_the_files(path):
     fs = built(path)
-    assert tomllib.loads(fs.to_toml()) == tomllib.loads(path.read_text(encoding="utf-8"))
+    ours, file = tomllib.loads(fs.to_toml()), tomllib.loads(path.read_text(encoding="utf-8"))
+    # Written in the newest format, whichever the file is in.
+    assert ours.pop("format") == 11 and file.pop("format") == 10
+    assert ours == file
     from_file = reflux.read_text(path.read_text(encoding="utf-8"), dir=path.parent)
     if path.stem == "bypass":
         assert fs.run_reconcile("wrong").json == from_file.run_reconcile("wrong").json

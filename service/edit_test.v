@@ -420,17 +420,22 @@ fn test_every_kind_of_edit_on_every_golden_flowsheet() {
 		// Move a block, flip it, bend a stream, place a feed's start, each
 		// on the diagram alone.
 		outlet := base.sheet.units[0].outlets[0]
-		feed := base.sheet.feeds[0].name
-		for request in [
+		// A closed loop alone has no feed to place.
+		feeds := base.sheet.feeds.map(it.name)
+		mut requests := [
 			'[{"op":"move","unit":${str_json(unit)},"at":[3,4]}]',
 			'[{"op":"flip","unit":${str_json(unit)},"flip":"vertical"}]',
 			'[{"op":"bends","stream":${str_json(outlet)},"bends":[[5,4],[5,9]]}]',
-			'[{"op":"move","stream":${str_json(feed)},"at":[0,4]}]',
-		] {
+		]
+		if feeds.len > 0 {
+			requests << '[{"op":"move","stream":${str_json(feeds[0])},"at":[0,4]}]'
+		}
+		drawn_in := (base.root['format'] or { ast.Null{} }).str().int()
+		for request in requests {
 			got := step(mut s, mut d, request) or { panic('${name}: ${request}: ${err}') }
 			l := load(d.text)!
 			assert flat(l.root) == flat0, '${name}: ${request}'
-			if base.root['format'] or { ast.Null{} }.str() != '9' {
+			if drawn_in < 9 {
 				assert got.notes.any(it.contains('moved to 9')) || l.root['format'] or {
 					ast.Null{}
 				}.str() == '9'
@@ -439,7 +444,9 @@ fn test_every_kind_of_edit_on_every_golden_flowsheet() {
 		l := load(d.text)!
 		assert l.diagram.units[unit] == flowsheet.UnitDrawing{flowsheet.Cell{3, 4}, flowsheet.Flip{false, true}}
 		assert l.diagram.streams[outlet].bends == [flowsheet.Cell{5, 4}, flowsheet.Cell{5, 9}]
-		assert l.diagram.streams[feed].at or { flowsheet.Cell{} } == flowsheet.Cell{0, 4}
+		if feeds.len > 0 {
+			assert l.diagram.streams[feeds[0]].at or { flowsheet.Cell{} } == flowsheet.Cell{0, 4}
+		}
 		kinds = 4
 		// Unflipped and unbent, the drawing has only what's asked.
 		step(mut s, mut d, '[{"op":"flip","unit":${str_json(unit)},"flip":"none"},{"op":"bends","stream":${str_json(outlet)},"bends":[]}]')!
@@ -597,10 +604,16 @@ fn test_every_kind_of_edit_on_every_golden_flowsheet() {
 	// or the file's own, with its reason: file, kind, and a piece of why.
 	expected := {
 		'butanol.toml: kij':                     "kij_overrides is an equation of state's"
+		'cascade.toml: add':                     'no product'
+		'cascade.toml: remove compound':         'loop.low.mole_fractions is ethane alone'
 		'cat1.toml: remove compound':            'feed.oxygen.mole_fractions is oxygen alone'
+		'chiller.toml: remove compound':         'feed.gas.mole_fractions is methane alone'
 		'cpa_decanter.toml: add compound':       'no CPA parameters for Nitrogen'
 		'cpa_decanter.toml: kij':                "a cubic's, and CPA has none"
 		'decanter.toml: kij':                    "kij_overrides is an equation of state's"
+		'fridge.toml: add':                      'no product'
+		'fridge.toml: move compound':            'one compound'
+		'fridge.toml: kij':                      'a pair is two compounds'
 		'lkp_gas.toml: kij':                     "a cubic's, and LKP has none"
 		'methanol.toml: set':                    'no unit quantity'
 		'methanol.toml: remove compound':        'no reaction synthesis'
@@ -619,6 +632,10 @@ fn test_every_kind_of_edit_on_every_golden_flowsheet() {
 		'saturated_loop.toml: set':              'no unit quantity'
 		'saturated_loop.toml: move compound':    'one compound'
 		'saturated_loop.toml: kij':              'a pair is two compounds'
+		'steam_cycle.toml: add':                 'no product'
+		'steam_cycle.toml: move compound':       'one compound'
+		'steam_cycle.toml: add compound':        "IF97 is water's alone"
+		'steam_cycle.toml: kij':                 'a pair is two compounds'
 	}
 	mut got := map[string]string{}
 	for r in refused {

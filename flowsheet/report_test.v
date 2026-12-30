@@ -550,6 +550,11 @@ until = "gas.F = 60 mol/s"
 	_, _, rs := solved(text)!
 	js := parse(rs.json())
 	assert list(js['specs']!)[0].keys() == doc['specs[]']
+	// A closed loop's (format 10).
+	_, _, ring := solved(read_flowsheet('fridge.toml'))!
+	went := list(parse(ring.json())['loops']!)[0]
+	assert went.keys() == doc['loops[]']
+	assert list(went['energy']!)[0].keys() == ['unit', 'name', 'rate']
 	// One of M12's models (format 8): CPA, with a pair of the papers'.
 	_, _, rc := solved(read_flowsheet('cpa_decanter.toml'))!
 	cm := parse(rc.json())['model']!.as_map()
@@ -567,8 +572,8 @@ until = "gas.F = 60 mol/s"
 		// A profile's keys are checked with a reactor's report, in
 		// reactors/flowsheet_test.v, and a column's with a column's, in
 		// columns/flowsheet_test.v.
-		assert all == ['', 'balance', 'blocks[]', 'components[]', 'crossings[]', 'error', 'model',
-			'model.eos', 'model.eos.components[]', 'model.pairs[]', 'model.transport',
+		assert all == ['', 'balance', 'blocks[]', 'components[]', 'crossings[]', 'error', 'loops[]',
+			'model', 'model.eos', 'model.eos.components[]', 'model.pairs[]', 'model.transport',
 			'model.transport.methods[]', 'models[]', 'solver', 'specs[]', 'streams[]',
 			'streams[].phases[]', 'units[]', 'units[].balance', 'units[].column',
 			'units[].column.specs[]', 'units[].column.stages[]', 'units[].energy[]', 'units[].exchanger',

@@ -36,9 +36,9 @@ __all__ = ["FORMAT", "Flowsheet", "LoadError", "SolveError", "fit", "read", "rea
 
 # The format a Flowsheet writes (D11): format 6's tables and the `python`
 # unit (M10b step 7), format 8's equations of state and mixing rules (M12
-# step 14), and format 10's Newton's method, reconciliations, vessels,
-# controllers and runs (M13 step 16).
-FORMAT = 10
+# step 14), format 10's Newton's method, reconciliations, vessels,
+# controllers and runs (M13 step 16), and format 11's closed loops (M16).
+FORMAT = 11
 
 
 class LoadError(_native.FlowsheetError):
@@ -171,8 +171,8 @@ def _keys(mapping, kwargs, where):
 # The tables, in the order to_toml writes them: those a file has one of, then
 # those it has by name (Loaded.write's order).
 _SINGLE = ("components", "model", "transport", "solver", "definitions")
-_NAMED = ("feed", "estimate", "unit", "site", "reaction", "spec", "study", "optimize", "fit",
-          "reconcile", "controller", "dynamic")
+_NAMED = ("feed", "loop", "estimate", "unit", "site", "reaction", "spec", "study", "optimize",
+          "fit", "reconcile", "controller", "dynamic")
 # The layout's tables, [diagram.unit.NAME] and [diagram.stream.NAME] (format 9,
 # M14's D6), written last, as Loaded.write puts them.
 _LAYOUT = ("unit", "stream")
@@ -279,6 +279,11 @@ class Flowsheet:
     def feed(self, name, mapping=None, /, **keys):
         """[feed.NAME]: a feed stream."""
         return self.table("feed", name, mapping, **keys)
+
+    def loop(self, name, mapping=None, /, **keys):
+        """[loop.NAME]: what goes round a closed loop, at one of its streams
+        (format 11)."""
+        return self.table("loop", name, mapping, **keys)
 
     def estimate(self, name, mapping=None, /, **keys):
         """[estimate.NAME]: a torn stream's first values."""

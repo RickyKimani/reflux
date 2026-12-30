@@ -61,6 +61,7 @@ fn (mut s Solver) closed(by string) ! {
 			return why
 		}
 	}
+	s.loops_stand()!
 	s.solved_by = by
 }
 

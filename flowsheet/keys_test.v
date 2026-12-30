@@ -105,3 +105,42 @@ fn test_the_probe_tries_each_word() {
 	names := keys.map(it.key)
 	assert 'mode' in names && 'extra_T' in names, '${names}'
 }
+
+// A closed loop's keys (M16) are what its [loop] reads: each of them written in one is
+// read as the kind it's offered as, and a feed's two that it has no use for are refused.
+fn test_a_loops_keys_are_what_it_reads() {
+	text := os.read_file(os.join_path(sheets, 'fridge.toml'))!
+	plain := 'flow = "1 mol/s"\nmole_fractions = { propane = 1 }\n'
+	assert text.count(plain) == 1
+	bodies := {
+		'mole_fractions': '${plain}T = "30 degC"\nP = "12 bar"\n'
+		'mass_fractions': 'flow = "1 kg/s"\nmass_fractions = { propane = 1 }\n'
+		'molar_flows':    'molar_flows = { propane = "1 mol/s" }\n'
+		'mass_flows':     'mass_flows = { propane = "1 kg/s" }\n'
+	}
+	mut seen := []string{}
+	for _, body in bodies {
+		reads := &Reads{}
+		load_text(text.replace(plain, body), dir: sheets, reads: reads)!
+		for key in loop_keys() {
+			r := reads.get('loop.refrigerant.${key.key}') or { continue }
+			assert r.kind == key.kind, key.key
+			if key.kind == .quantity && key.key != 'flow' {
+				assert r.named or { panic(key.key) } == key.named or { panic(key.key) }
+			}
+			seen << key.key
+		}
+	}
+	for key in loop_keys() {
+		assert key.key in seen, key.key
+	}
+	for other in ['H = "1 kJ/mol"', 'vapour_fraction = 0'] {
+		name := other.all_before(' ')
+		assert !loop_keys().any(it.key == name)
+		load_text(text.replace(plain, '${plain}${other}\n'), dir: sheets) or {
+			assert err.msg().contains('unknown key') || err.msg().contains(name), err.msg()
+			continue
+		}
+		assert false, other
+	}
+}

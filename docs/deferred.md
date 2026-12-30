@@ -37,6 +37,17 @@ Items marked "the owner's" wait for his decision.
   and the new alike: three counts of which method solved a case, and one refusal's
   words. Every outcome is the same, 872 of 1,200 solved and 48 unexplained. Find
   which change since M7 did it, then write it again (two hours, one thread).
+- **A closed loop known where only part of it goes can fail** (M16 step 7, 2026-12-30): a
+  two-stage fridge on propane and butane, its `[loop]` at the flash drum's liquid, stops on a
+  singular matrix, since that liquid's own flow and make-up are the drum's to decide. The
+  message says to name a stream that all of it goes through, and there it closes. What goes
+  round could be given there and the drum's liquid torn beside it, without asking.
+- **A specification that a temperature or a pressure less something is nothing** is refused
+  at its answer (found in M16 step 8, 2026-12-30; there since v0.4.0): `product.T - 210 K = 0 K`
+  is "off by -1.0 of its scale" at the right value, where `product.T = 210 K` is met. Its scale
+  is its larger side, which goes to nothing with it. Flows, heats and enthalpies have a least
+  one from what enters the block (`spec_scale`, `flowsheet/spec.v`). For T and P the terms of
+  the difference, 210 K here, would do, and leave every other specification's scale as it is.
 - **A Gibbs reactor can refuse a feed with a trace in it** (M16 step 1, 2026-12-29):
   methane with a millionth as much CO, at 900 K and 1 bar, finds its answer, and the
   check refuses it: the oxygen is out by 4 parts in 10⁹, where 10⁻¹² is asked. Of 1,890

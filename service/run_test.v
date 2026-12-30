@@ -94,7 +94,8 @@ fn same_json(a json2.Any, b string) bool {
 
 const goldens = ['reference', 'no_recycle', 'every_unit', 'interlocking', 'saturated_loop', 'decanter',
 	'rankine', 'rankine_if97', 'lkp_gas', 'cpa_decanter', 'mhv2_nrtl', 'psrk_absorber', 'butanol',
-	'depropanizer', 'methanol_column', 'two_columns', 'cat1', 'methanol', 'reformer']
+	'depropanizer', 'methanol_column', 'two_columns', 'cat1', 'methanol', 'reformer', 'fridge',
+	'chiller', 'cascade', 'steam_cycle']
 
 // Each golden solved on the worker is the report the command line writes
 // for it, every number; and its progress is each pass of each block, in

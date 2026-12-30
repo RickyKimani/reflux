@@ -683,6 +683,14 @@ if _ := qp(p) {
   had no state on CPA, made a PT flash fail with that error, and Python
   exit with no traceback. Probed in a 25-line program, tcc and gcc alike.
 
+- **Don't pass an unwrapped `?&T` straight to a call.** `outline(s.state()?)`,
+  where `state` returns `?&A`, compiles and hands `outline` a pointer to
+  something else: a field that's 7 reads 141496288, and may crash. Go has
+  nothing like it, since a pointer and an error come back apart. Name it
+  first, `a := s.state()?`, or unwrap it by `or { return }`; a `!&T` with `!`
+  is right as well. Tcc and gcc alike (a probe, V 0.5.3; found as an access
+  violation in [service/loops_test.v](../service/loops_test.v), M16 step 7).
+
 ---
 
 **A Result isn't a value you can hold.** Go's `(T, error)` pair can sit in

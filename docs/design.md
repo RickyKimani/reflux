@@ -2992,6 +2992,76 @@ the start as above.
 D8), and each spec checked again from the solution's streams and units:
 |r| ≤ tol, and the value within its bounds.
 
+## Closed loops
+
+A fridge's refrigerant or a steam cycle's water goes round and round with nothing fed to
+it (M16's D5 to D7, `flowsheet/loops.v` and `closed.v`). The balances alone can't say how
+much, so the file does, at one of its streams: `[loop.NAME]`, its flows n*.
+
+**What counts as closed.** The flowsheet's graph has a node for each unit, or for each
+side of one whose sides don't mix: `Paths`, which the heat exchanger has, says which
+outlets each inlet's material reaches. A strongly connected part of that graph with no
+feed and no stream coming in is a closed net. One with a product is refused, since what
+goes round would run out by it; so is one with no `[loop]`, though from format 9 it loads.
+
+**The unknowns** are the pressure P and molar enthalpy h of the loop's stream, n* being
+given. The stream is torn, and keeps the nc + 2 places a tear has among Newton's
+variables, so that nothing else moves; its flows' equations are
+
+    f_i = 0,  with  ∂f_i/∂x_i = −1  and  x_i = n*_i
+
+and P's and h's are any tear's, (g(x) − x)/scale. Newton (above) closes them with the
+block's other tears and its specs. A block with a closed loop is always Newton's: passing
+values round and round has nothing to settle to where every unit changes what it's given by
+so much.
+
+**The first guess** is traced back round the loop from its stream: the first unit met that
+gives a pressure, plus what the units after it add; the first that gives a temperature or a
+vapour fraction. A `[loop]`'s own T and P go before it. After those come the bubble and dew
+points at that pressure and 300, 400, 250 and 600 K, each tried only if the last didn't
+close. If none does, what's reported is what the first came to, since a wild one may ask a
+pump to take steam. A Python unit that raises stops it at once, as anywhere.
+
+**The answer is checked,** besides every unit's balance:
+
+- What comes back is what left. For each compound, |gᵢ − n*ᵢ| is at most what the block's
+  other tears leave open in it, plus 1e-10 of their flows for each unit.
+- Heat and work add up to nothing. Σ over the loop's units of their energy streams, or of
+  an exchanger's F·h gained on the loop's side, is within what its tears' energy and its
+  units' own balances were closed to.
+- Something holds its pressure and its temperature. This is the loop's own equations'
+  to say, not the kinds of its units: a fridge with both duties given closes, since the
+  compressor's work, which must be the difference, depends on the suction's enthalpy; hot
+  water round a pump, whose work hardly does, doesn't.
+
+**How firmly it's held.** With J the scaled matrix of Newton's step and E the columns of the
+loops' P and h,
+
+    G = Eᵀ·J⁻¹·E
+
+is the inverse of what those variables do to their own equations with all else following
+(J's Schur complement onto them). So the least that moving them together by 1 does is
+
+    least = 1/σ_max(G)
+
+σ_max by power iteration on GᵀG, whose vector's largest part says which loop, and whether
+it's the pressure or the temperature that's open. It's 0.8 to 1 in a fridge, 0.28 in the one
+with both duties given, and 0 where every unit only changes the pressure by so much. Where J
+is singular its diagonal is moved by 1e-9 of its largest entry first. Hot water with both
+heats given has 2.5e-5: rounding would choose its answer. Below 1e-4 a loop is refused, with
+what would settle it; and one Newton couldn't close says so in place of Newton's own reason
+where the last step found it below 1e-2.
+
+**With specs,** Newton meets them as it closes the loop. It can't start where the target
+doesn't move, a chiller's suction still wet for one, so the spec's value is then looked for
+with the loop closed at each: a quarter of the way at a time from the file's value to each
+bound, each closed from the last. Part of a range may have no answer, too little propane to
+cool the gas, so between a value whose loop closes and one whose doesn't, the gap is halved,
+ten times at most, till the target is bracketed; then it's Brent's.
+
+**Its derivatives** are any recycle's (below), n* moving with the input: the loop's flow
+rows have ∂n*/∂p in place of ∂g/∂p.
+
 ## Warm starts
 
 A point of a study starts from its neighbour's solution (M8's D6), and its

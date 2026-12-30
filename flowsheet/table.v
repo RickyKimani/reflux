@@ -74,6 +74,9 @@ fn method_name(m Method) string {
 
 // finished says what a loop was solved by where that isn't the file's method.
 fn finished(b BlockReport, asked Method) string {
+	if b.loops.len > 0 && b.solved_by == 'newton' {
+		return '' // as every closed loop is
+	}
 	return match b.solved_by {
 		'', asked.str() { '' }
 		'nested' { ', its specs met around it' }
@@ -91,10 +94,15 @@ fn (r Report) summary(mut b strings.Builder) {
 	if loops.len == 0 {
 		b.writeln('${what}: solved, with no loops, so each unit once.')
 	} else {
-		b.writeln("${what}: solved by ${method_name(solver.method)}, to ${scientific(solver.tol, 2)} of each tear variable's scale.")
+		// A closed loop is Newton's whatever the file asks for its recycles.
+		method := if loops.all(it.loops.len > 0) { Method.newton } else { solver.method }
+		b.writeln("${what}: solved by ${method_name(method)}, to ${scientific(solver.tol, 2)} of each tear variable's scale.")
 	}
 	for blk in loops {
 		b.writeln('  The loop of ${blk.units.join(', ')}: torn at ${blk.tears.join(', ')}, ${blk.residuals.len} passes${finished(blk, solver.method)}.')
+	}
+	for x in r.loops {
+		b.writeln('  The closed loop ${x.name}: ${figures(x.molar_flow)} mol/s round ${x.units.join(', ')}, at ${figures(x.t)} K and ${figures(x.p / 1e5)} bar in ${x.stream}. Its heat and work add up to ${scientific(x.sum, 2)} W.')
 	}
 	for s in r.specs {
 		evaluations := r.blocks.filter(s.name in it.specs).map(it.spec_residuals.len)

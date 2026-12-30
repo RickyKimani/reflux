@@ -77,10 +77,10 @@ fn (mut s Server) op_compound(mut e Editing, op json2.Any) ! {
 }
 
 // remove_uses takes a compound out of what names it, one place at a time:
-// a feed's or estimate's composition (its other fractions scaled to sum to
-// 1), a unit's table by compound, a pair, a reaction (and a reactor's list
-// naming it). before is the check from before the compound went, for what
-// each key was read as.
+// a feed's, closed loop's or estimate's composition (its other fractions
+// scaled to sum to 1), a unit's table by compound, a pair, a reaction (and a
+// reactor's list naming it). before is the check from before the compound
+// went, for what each key was read as.
 fn (mut s Server) remove_uses(mut e Editing, before &State, name string, k int) ! {
 	// Every other way the file may write it (CAS number, alias, formula)
 	// is kinetics.find's.
@@ -124,8 +124,7 @@ fn next_use(text string, spans []Span, before &State, name string, words []strin
 		}
 		mut edits := [remove_item(spans, sp)]
 		fraction := if n := r.named { n == .fraction } else { false }
-		if fraction && (holder.path.starts_with('feed.')
-			|| holder.path.starts_with('estimate.')) {
+		if fraction && ['feed.', 'loop.', 'estimate.'].any(holder.path.starts_with(it)) {
 			others := kids_of(spans, holder).filter(it.start != sp.start)
 			if others.all(it.value == .number) {
 				sum := sum_of(text, others)

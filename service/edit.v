@@ -214,6 +214,7 @@ pub fn (mut s Server) edit(uri string, ops []json2.Any) !Edited {
 			notes: e.notes
 		}
 	}
+	s.loops_follow(mut e, before)!
 	s.prune(mut e, before.checked.clean)
 	if before.checked.clean && !s.state_of(mut e).checked.clean {
 		e.free_ends()!
@@ -222,12 +223,13 @@ pub fn (mut s Server) edit(uri string, ops []json2.Any) !Edited {
 	if before.checked.clean && !after.checked.clean {
 		// An older file's unit with a setting or a port still to be given
 		// loads in format 9 alone, and its first spec, study or optimisation
-		// in 3 or later, and what a run through time needs in 10: the file
-		// moves to the first that reads it, if that's all that stops it.
+		// in 3 or later, what a run through time needs in 10, and a closed loop
+		// in 11: the file moves to the first that reads it, if that's all that
+		// stops it.
 		d := after.checked.diagnostics[0] or { Diagnostic{} }
-		for format in [9, 10] {
+		for format in [9, 10, 11] {
 			what := if d.message.contains('need format') || d.message.contains('needs format') {
-				'since ${d.message.all_after_last(': ').all_before(', and this file is').replace(' (M13)', '')}'
+				'since ${d.message.all_after_last(': ').all_before(', and this file is').all_before(' (M1')}'
 			} else if format == 9 {
 				'for what is still to do'
 			} else {

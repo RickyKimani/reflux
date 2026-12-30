@@ -260,6 +260,7 @@ fn (mut s Solver) through(blocks []Block, from Carry) !Carry {
 		mut wide := done.widened(m, scale.len)
 		wide.inputs << s.spec_inputs(b, done.m + scale.len, m)
 		s.carry_feeds(mut wide)!
+		s.carry_loops(mut wide)!
 		s.seed_tears(b.tears, done.m, mut wide)
 		s.carry(b.units, mut wide)!
 		rows := s.closing(b, done.m, true, mut wide)!
@@ -293,7 +294,8 @@ fn (mut s Solver) through(blocks []Block, from Carry) !Carry {
 // untouched is whether nothing that moves reaches a block.
 fn (s Solver) untouched(b Block, c Carry) bool {
 	return s.fed(b).all(c.stream(it, s.nc).is_still())
-		&& !c.inputs.any(it.input.table == 'unit' && it.input.index in b.units)
+		&& !c.inputs.any((it.input.table == 'unit' && it.input.index in b.units)
+			|| (it.input.table == 'loop' && it.input.index in b.loops))
 		&& !c.disturbed.any(it.unit in b.units)
 }
 

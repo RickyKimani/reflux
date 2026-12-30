@@ -99,6 +99,8 @@ fn (mut s Server) complete_key(text string, table string, spans []Span, st &Stat
 		}
 	} else if parts.len == 2 && parts[0] in ['feed', 'estimate'] {
 		keys = flowsheet.stream_keys()
+	} else if parts.len == 2 && parts[0] == 'loop' {
+		keys = flowsheet.loop_keys()
 	} else {
 		return []
 	}

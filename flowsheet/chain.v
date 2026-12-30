@@ -218,20 +218,7 @@ fn (s AlongInput) at(x f64) !Outcome {
 pub fn (l Loaded) feed_tangent(i int, m int, inputs []MovingInput, edges bool) !(Tangent, []string) {
 	feed := l.sheet.feeds[i]
 	fl := l.sheet.taker_fluid(feed.name) or { l.fluid }
-	mut given := map[string]f64{}
-	mut rows := map[string][]f64{}
-	mut by_mass_flow := false
-	for x in l.inputs_of(feed.name) {
-		given[l.placed_key(x.path)] = x.value
-		rows[l.placed_key(x.path)] = []f64{len: m}
-		if x.path == 'flow' {
-			by_mass_flow = x.dim.eq(quantity.Dimension.mass_flow.dim())
-		}
-	}
-	for x in inputs {
-		rows[l.placed_key(x.input.path)] = x.row
-	}
-	n := flow_tangent(given, rows, fl.model.components().map(it.mw), by_mass_flow, m)
+	given, rows, n := l.given_flows('feed', feed.name, m, inputs)
 	s := feed.stream
 	mut held := [flash.Held.p, .t]!
 	mut first, mut second := rows['P'].clone(), rows['T'].clone()
@@ -268,6 +255,32 @@ pub fn (l Loaded) feed_tangent(i int, m int, inputs []MovingInput, edges bool) !
 		p: g.p
 		h: g.h()
 	}, notes
+}
+
+// loop_flows_tangent is how what goes round closed loop i moves with its own inputs.
+fn (l Loaded) loop_flows_tangent(i int, m int, inputs []MovingInput) []f64 {
+	_, _, n := l.given_flows('loop', l.sheet.loops[i].name, m, inputs)
+	return n
+}
+
+// given_flows is what a feed's or a closed loop's table gives, by key, how each of those
+// moves with these inputs, and how the molar flows do.
+fn (l Loaded) given_flows(table string, name string, m int, inputs []MovingInput) (map[string]f64, map[string][]f64, []f64) {
+	mut given := map[string]f64{}
+	mut rows := map[string][]f64{}
+	mut by_mass_flow := false
+	for x in l.inputs_in(table, name) {
+		given[l.placed_key(x.path)] = x.value
+		rows[l.placed_key(x.path)] = []f64{len: m}
+		if x.path == 'flow' {
+			by_mass_flow = x.dim.eq(quantity.Dimension.mass_flow.dim())
+		}
+	}
+	for x in inputs {
+		rows[l.placed_key(x.input.path)] = x.row
+	}
+	return given, rows, flow_tangent(given, rows, l.fluid.model.components().map(it.mw),
+		by_mass_flow, m)
 }
 
 // flow_tangent is how a feed's molar flows move, nc rows of m, as read_flows
