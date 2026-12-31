@@ -27,6 +27,10 @@ Items marked "the owner's" wait for his decision.
 
 ## Bugs and solver gaps
 
+- **The command line solves a file whose array has a comma missing after a comment, and the
+  application refuses it,** as `[1 # one` with `2]` below it (M16 step 14; the fuzz found it in
+  two files of 48,000). V's parser reads it, TOML doesn't, and the service's scanner marks it as
+  wrong. `flowsheet.check_text` could refuse it at its line, as it now does two keys on one.
 - **To watch: the window's page crashed three times** (the worked examples,
   2026-12-24 and 25): in headless Edge on the debug build, twice within 2.5 s
   of Lay out on the loop above, and once typing into a decanter's form, just
@@ -92,6 +96,11 @@ Items marked "the owner's" wait for his decision.
   feed and finds the vapour. What starts from the two liquids doesn't, a vessel in a run through time
   (`flash/holding.v`), so one may boil half a kelvin late. A trial between the phases there are, their
   mean say, would reach it.
+- **A PT flash of two liquids next to their plait point can fail** (M16 step 14, 2026-12-31): n-heptane
+  0.379 and benzene 0.621 with 0.1329 of DMF and 0.01338 of water, in mol/s at 20 °C and 1 atm on the NRTL of
+  `testdata/flowsheets/extraction.toml`, stops with "the split did not converge in 200 steps". The
+  two are nearly alike there and substitution crawls. An extractor asks the flash what everything
+  fed comes to before it starts, so there it says it can't be told.
 - **`flash.tvf` at its rounding floor:** DWSIM's methane–ethane bubble
   point at 256.6 K on rounded-Ω PR stops at 1.03e-12 against 1e-12 (M12
   step 16).
@@ -282,7 +291,9 @@ Items marked "the owner's" wait for his decision.
 - **V:** its TOML reading `1e5x` as 100000 and `1e` as 0, and refusing
   `1x` and a whole number past 64 bits with no line (M15 step 2); its
   TOML refusing `[study.s]` after `[study.s.report]` ("already declared"),
-  which TOML 1.0 allows, though it takes `[a]` after `[a.b]` (M15 step 4);
+  which TOML 1.0 allows, though it takes `[a]` after `[a.b]` (M15 step 4); its TOML
+  taking two keys on a line, `a = 1 b = 2`, in a table such as `[[model.pairs]]`, whose header
+  has a dot, and an array with a comma missing after a comment (M16 step 14);
   `os.get_raw_line` reading a byte a call
   on Windows, `io.BufferedReader.read_line` holding a line back until the
   next, TOML's `token.Pos.pos` one past its value (M14 step 0); the TOML parser's

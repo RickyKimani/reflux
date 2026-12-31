@@ -45,8 +45,8 @@
       : { width, height, left: 64, right: 112, top: 12, bottom: 40 },
   );
   const sc = $derived(scales(plot, frame, zoom));
-  const xt = $derived(ticks(sc.x, plot.x.log, compact ? 4 : 7));
-  const yt = $derived(ticks(sc.y, plot.y.log, compact ? 3 : 6));
+  const xt = $derived(ticks(sc.x, plot.x.log, compact ? 4 : 7, plot.x.whole));
+  const yt = $derived(ticks(sc.y, plot.y.log, compact ? 3 : 6, plot.y.whole));
   // The curves as drawn, for the labels to keep clear of: the marks' first.
   const lines = $derived(traced(plot, sc, frame));
   const markAt = $derived(compact ? [] : markPlaces(plot, sc, frame, lines));
@@ -94,7 +94,7 @@
   const value = (v: number, unit: string) => `${formatNumber(v)}${unit ? ` ${displayUnit(unit)}` : ''}`;
   const readout = $derived(
     hover
-      ? `${plot.series[hover.series]?.label ?? ''} · ${plot.x.name} ${value(hover.x, plot.x.unit)} · ${plot.y.name} ${value(hover.y, plot.y.unit)}`
+      ? `${plot.series[hover.series]?.label ?? ''} · ${plot.x.short ?? plot.x.name} ${value(hover.x, plot.x.unit)} · ${plot.y.short ?? plot.y.name} ${value(hover.y, plot.y.unit)}`
       : zoom
         ? 'Zoomed: double-click to see it whole'
         : 'Drag to zoom',
@@ -156,13 +156,7 @@
         />
         <g clip-path="url(#{clip})">
           {#each plot.series as s, k (s.id)}
-            {#if s.dots}
-              {#each s.points as p, i (i)}
-                {#if Number.isFinite(sc.x(p[0])) && Number.isFinite(sc.y(p[1]))}
-                  <circle class="dot {s.tone}" class:on={hover?.series === k} cx={sc.x(p[0])} cy={sc.y(p[1])} r="2.5" />
-                {/if}
-              {/each}
-            {:else}
+            {#if !s.dots}
               <path
                 class="cv {s.tone}"
                 class:on={hover?.series === k}
@@ -172,6 +166,16 @@
             {/if}
           {/each}
         </g>
+        <!-- Whole, even on the plot's own edge. -->
+        {#each plot.series as s, k (s.id)}
+          {#if s.dots || s.marked}
+            {#each s.points as p, i (i)}
+              {#if shown({ x: p[0], y: p[1] })}
+                <circle class="dot {s.tone}" class:on={hover?.series === k} cx={sc.x(p[0])} cy={sc.y(p[1])} r="2.5" />
+              {/if}
+            {/each}
+          {/if}
+        {/each}
         {#each plot.marks as m, i (i)}
           {#if shown(m)}
             {#if m.kind === 'cross'}
@@ -216,7 +220,9 @@
         {#if compact}
           <!-- Too small to turn the y axis's title: above it, and the x axis's at its end. -->
           <text class="al" x="4" y="11">{axisLabel(plot.y)}</text>
-          <text class="al" x={width - frame.right + 8} y={height - frame.bottom + 4}>{axisLabel(plot.x)}</text>
+          <text class="al" x={width - frame.right + 8} y={height - frame.bottom + 4}>
+            {axisLabel({ ...plot.x, name: plot.x.short ?? plot.x.name })}
+          </text>
         {:else}
           <text class="al" x={frame.left + inner.w / 2} y={height - 6} text-anchor="middle">{axisLabel(plot.x)}</text>
           <text class="al" transform="translate(14 {frame.top + inner.h / 2}) rotate(-90)" text-anchor="middle">

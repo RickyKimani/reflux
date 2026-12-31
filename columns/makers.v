@@ -14,6 +14,7 @@ pub fn makers() map[string]flowsheet.Maker {
 	return {
 		'column':          flowsheet.Maker(make_column)
 		'shortcut_column': make_shortcut
+		'extractor':       make_extractor
 	}
 }
 

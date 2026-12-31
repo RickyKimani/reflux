@@ -3,6 +3,7 @@
 // number their tables hold, against differences of the unit alone and
 // against what it conserves.
 import columns
+import expr
 import flowsheet
 import flowsheet.tangentcheck
 import math
@@ -354,4 +355,56 @@ fn test_a_shortcut_column_gains_a_component() {
 		println('gains a component: duty ${k} by ${a} ± ${got[0].energy_errors[k][0]:.1e}, and ${b}')
 		assert math.abs(a - b) <= 1e-3 * math.abs(b) + got[0].energy_errors[k][0]
 	}
+}
+
+// How a column answers to a component nobody has fed it yet, in a liquid far from ideal:
+// what it answers to a nanomole of it, and what a step to that gives.
+fn test_a_first_trace_of_a_component() {
+	mut exact := [][]f64{}
+	mut flows := [][]f64{}
+	little := 1e-9
+	for much in ['0', '${little}'] {
+		l := flowsheet.load_text('format = 6
+[components]
+names = ["methanol", "water", "1-propanol"]
+[model]
+liquid = "UNIFAC"
+[feed.feed]
+T = "70 degC"
+P = "1 atm"
+molar_flows = { methanol = "50 mol/s", water = "50 mol/s", "1-propanol" = "${much} mol/s" }
+[unit.column]
+type = "column"
+stages = 12
+feeds = { "feed" = 7 }
+feed = "feed"
+distillate = "distillate"
+bottoms = "bottoms"
+condenser = "total"
+reboiler = "partial"
+pressure = "1 atm"
+specs = ["reflux_ratio = 1.5", "distillate.F = 50 mol/s"]
+',
+			makers: columns.makers()
+		)!
+		sol := l.solve()!
+		mut asked := []expr.Expr{}
+		for name in ['methanol', 'water', "'1-propanol'"] {
+			asked << l.expression('distillate.n[${name}]')!
+		}
+		asked << l.expression('column.reboiler')!
+		got := l.slopes(sol, [l.input('feed.feed.molar_flows.1-propanol')!], asked)!
+		exact << got[0].map(it.value)
+		flows << sol.streams['distillate'].flows
+	}
+	println('by a first trace of propanol: ${exact[0]}')
+	for k, d in exact[0] {
+		assert math.abs(d - exact[1][k]) <= 1e-7 * math.max(1.0, math.abs(exact[1][k])), 'output ${k}: ${d} against ${exact[1][k]}'
+		if k < 3 {
+			// The step's own rounding, 1e-14 of 50 mol/s over it.
+			step := (flows[1][k] - flows[0][k]) / little
+			assert math.abs(d - step) <= 1e-3, 'output ${k}: ${d} against ${step}'
+		}
+	}
+	assert math.abs(exact[0][0] + exact[0][1] + exact[0][2]) <= 1e-12
 }

@@ -465,8 +465,9 @@ chiller, two fridges in cascade and a steam cycle.
 A first value for a stream, with the same keys as a feed. The stream is then
 torn, so it has to be in a loop. A tear needs one when its first pass would
 otherwise fail, as when a gas guess would reach a pump, or when a column on the loop is
-asked for more than its fresh feed alone brings. A heat exchanger on it needs none: until
-the loop has filled, it passes on what it can't exchange.
+asked for more than its fresh feed alone brings. A heat exchanger or an extractor on it
+needs none: until the loop has filled, the one passes on what it can't exchange, and the
+other its feed and its solvent as they come.
 
 ## `[unit.NAME]`
 
@@ -901,6 +902,43 @@ condenser's and reboiler's duties.
 | `reflux_factor`, `reflux_ratio` | Exactly one: R over R_min, or R. |
 | `pressure` | Required. Throughout. |
 | `condenser` | Required. `"total"` or `"partial"`. |
+
+### `extractor` (format 11)
+
+Stages in a row, each of two liquids in balance (M16, D14). The feed enters stage 1 and
+the solvent the last, and they go past each other: what's left of the feed, the raffinate,
+leaves the last stage, and the solvent with what it has taken, the extract, leaves stage 1.
+
+```toml
+[unit.washer]
+type = "extractor"
+feed = "hydrocarbons"
+solvent = "wet DMF"
+raffinate = "washed"
+extract = "rich DMF"
+stages = 5
+T = "20 degC"
+```
+
+| Key | |
+|---|---|
+| `feed`, `solvent` | Its two inlets. |
+| `raffinate`, `extract` | Its two outlets. |
+| `stages` | Required. How many. |
+| `T`, `adiabatic` | Exactly one. `T` holds every stage at that temperature, by whatever heat it takes, which is its energy stream `duty`; `adiabatic = true` adds none. |
+| `P` | Its pressure, at most the lower inlet's. By default, the lower inlet's. |
+
+The model has to make two liquids of them: a γ–φ fluid's NRTL, UNIQUAC or UNIFAC does,
+and so do CPA and a cubic with an EoS/Gᴱ rule. Which is the extract isn't the denser's to
+say, but the solvent's: it's the liquid that has more of the solvent in it.
+
+**It's refused** where a stage's two liquids would mix into one, by that stage's number, with
+whether more solvent would part them or less; and where a stage would boil or come to three
+liquids. That can happen though the feed and the solvent make two liquids together, for the first
+stage gathers what's taken out. Then it says how much solvent keeps them apart. Every answer is checked from scratch before
+it's given, each stage's balances, its equilibrium and its liquids' stability
+([design.md](design.md#the-extractor)). A run through time doesn't take one, since its stages
+hold liquid.
 
 ### `python` (format 7)
 

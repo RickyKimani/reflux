@@ -27,7 +27,7 @@ fn test_every_unit_types_keys_are_the_forms_fixture() {
 	}
 	mut kinds := all.keys()
 	kinds.sort()
-	assert kinds.len == 22
+	assert kinds.len == 23
 	mut out := []string{}
 	for kind in kinds {
 		keys := flowsheet.unit_keys(kind, makers, flowsheet.Context{ ...l.context, format: 11 })

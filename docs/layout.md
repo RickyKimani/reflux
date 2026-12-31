@@ -393,6 +393,9 @@ columns/            columns (M7)
                     duties
   unit.v            a column and a shortcut column as flowsheet units: feeds
                     from inlets, products as their stages' phases, warm
+  extractor.v       the liquid–liquid extractor: a column's stages with a second liquid
+                    for their vapour, its start, its way to an answer near the edge
+                    of two liquids, and why there's none beyond it (M16)
   makers.v          the columns' tables in a flowsheet file (format 6)
   tangents.v, shortcut_tangents.v  a column's exact derivatives, by the
                     Jacobian it's solved with, and the shortcut's (M13)

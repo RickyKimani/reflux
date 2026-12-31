@@ -32,6 +32,8 @@ pub:
 	// exchanger is a heat exchanger's duty, UA, approach and curves (M7's
 	// D17).
 	exchanger ?ExchangerResult
+	// extractor is an extractor's stages, and what its solvent takes (M16's D14).
+	extractor ?ExtractorResult
 	// pipe is what a pipe loses and where, and what flows along it (M16's D13).
 	pipe ?PipeResult
 	// yields are what a yield reactor made, and how each element comes out of it (M16's

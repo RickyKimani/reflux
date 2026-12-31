@@ -36,27 +36,66 @@ pub fn (u ColumnUnit) exact_inputs() []string {
 pub fn (u ColumnUnit) tangents(at flowsheet.Moving) !flowsheet.UnitTangents {
 	answer := at.outcome.column or { return u.no_derivative('it was calculated with no answer') }
 	posed := u.column(at.fl, at.inlets)!
-	col, x := u.with_traces(posed, answer.x, at) or { return u.no_derivative(err.msg()) }
-	m := at.m
+	col, x := posed.with_traces(answer.x, at) or { return u.no_derivative(err.msg()) }
 	mv := col.moves(u.config, at) or { return u.no_derivative(err.msg()) }
+	moved := col.answered(x, answer.u, mv) or { return u.no_derivative(err.msg()) }
+	mut outlets := moved.outlets.clone()
+	mut energy := [][]f64{cap: at.outcome.energy.len}
+	for border in [col.qc, col.qr] {
+		if border >= 0 {
+			energy << moved.u[border]
+		}
+	}
+	energy << mv.heaters
+	// Each product's enthalpy, by its phase's T, P and flows. A vapour from a tray with
+	// an efficiency is that phase as it leaves, whatever the stream it makes settles to.
+	defs := col.product_defs()
+	for q, s in at.outcome.outlets {
+		mut ph := s.result.phases[0]
+		if u.settles(col, defs[q]) {
+			st := col.leaving_vapour(x, defs[q].stage) or { return u.no_derivative(err.msg()) }
+			ph = flash.Phase{.vapor, st, 1.0}
+		}
+		outlets[q].h = enthalpy_moved(at.fl, ph, s.total(), outlets[q], moved.t[q]) or {
+			return u.no_derivative(err.msg())
+		}
+	}
+	return flowsheet.UnitTangents{
+		outlets: outlets
+		energy:  energy
+	}
+}
+
+// Answered is how a column's answer moves: its products, but their enthalpies, each one's
+// T, and the border's unknowns, a row of m for each.
+struct Answered {
+	outlets []flowsheet.Tangent
+	t       [][]f64
+	u       [][]f64
+}
+
+// answered is how the answer (x, u) moves with what the column was given.
+fn (col &Column) answered(x []f64, u []f64, mv ColumnMoves) !Answered {
+	m := mv.m
 	mut w := col.work()
-	col.jacobian(x, answer.u, mut w.jac) or { return u.no_derivative(err.msg()) }
-	rf, rg := col.rows_moved(x, answer.u, mv) or { return u.no_derivative(err.msg()) }
-	col.factor(x, answer.u, true, mut w) or { return u.no_derivative(err.msg()) }
+	w.up = col.scales_up(mv)
+	col.jacobian(x, u, mut w.jac)!
+	rf, rg := col.rows_moved(x, u, mv)!
+	col.factor(x, u, true, mut w)!
 
 	defs := col.product_defs()
 	mut outlets := []flowsheet.Tangent{len: defs.len, init: flowsheet.still(col.nc, m)}
-	mut energy := [][]f64{len: at.outcome.energy.len, init: []f64{len: m}}
+	mut border := [][]f64{len: col.nb, init: []f64{len: m}}
 	mut d_t := [][]f64{len: defs.len, init: []f64{len: m}}
 	mut deps := [][][]Dep{len: defs.len, init: [][]Dep{len: col.c}}
 	mut flows := [][]f64{len: defs.len, init: []f64{len: col.c}}
 	for q, d in defs {
 		for k in 0 .. col.c {
-			flows[q][k], deps[q][k] = col.product_flow(x, answer.u, d, k)
+			flows[q][k], deps[q][k] = col.product_flow(x, u, d, k)
 		}
 	}
 	for j in 0 .. m {
-		dx, du := col.solve_step(rf[j], rg[j], mut w) or { return u.no_derivative(err.msg()) }
+		dx, du := col.solve_step(rf[j], rg[j], mut w)!
 		for q, d in defs {
 			for k, i in col.active {
 				mut dn := mv.drawn(col, q, j) * flows[q][k]
@@ -71,41 +110,55 @@ pub fn (u ColumnUnit) tangents(at flowsheet.Moving) !flowsheet.UnitTangents {
 				d_t[q][j] = mv.t_out[j] + if col.config.subcool_t != 0.0 { 0.0 } else { d_t[q][j] }
 			}
 		}
-		mut e := 0
-		for border in [col.qc, col.qr] {
-			if border >= 0 {
-				energy[e][j] = du[border]
-				e++
-			}
-		}
-		for h in mv.heaters {
-			energy[e][j] = h[j]
-			e++
+		for k in 0 .. col.nb {
+			border[k][j] = du[k]
 		}
 	}
-	// Each product's enthalpy, by its phase's T, P and flows. A vapour from a tray with
-	// an efficiency is that phase as it leaves, whatever the stream it makes settles to.
-	for q, s in at.outcome.outlets {
-		mut ph := s.result.phases[0]
-		if u.settles(col, defs[q]) {
-			st := col.leaving_vapour(x, defs[q].stage) or { return u.no_derivative(err.msg()) }
-			ph = flash.Phase{.vapor, st, 1.0}
-		}
-		g := flash.phase_derivs(at.fl, ph.state, s.total(), ph.label) or {
-			return u.no_derivative(err.msg())
-		}
-		for j in 0 .. m {
-			mut dh := g.h_t * d_t[q][j] + g.h_p * outlets[q].p[j]
-			for i in 0 .. col.nc {
-				dh += g.h_n[i] * outlets[q].n[i * m + j]
-			}
-			outlets[q].h[j] = dh
-		}
-	}
-	return flowsheet.UnitTangents{
+	return Answered{
 		outlets: outlets
-		energy:  energy
+		t:       d_t
+		u:       border
 	}
+}
+
+// scales_up is how far each component's unknowns are scaled past its own flows: by
+// everything fed over what's fed of it, where its feed moves and there's little of it. As a
+// Newton step's, each is a change over the flow itself, and for a trace that begins to come
+// in that's 1e60. What the trace does to the rest is then 1e-60 of its rows, and in a liquid
+// far from ideal the elimination takes the trace's own row for a pivot and loses it.
+fn (col &Column) scales_up(mv ColumnMoves) []f64 {
+	mut out := []f64{len: col.c, init: 1.0}
+	for k in 0 .. col.c {
+		mut fed, mut moves := 0.0, false
+		for j in 0 .. col.n {
+			fed += col.feed[j][k]
+			moves = moves || moves_row(mv.feed[j], k, mv.m)
+		}
+		if moves && fed < little * col.fref {
+			out[k] = col.fref / fed
+		}
+	}
+	return out
+}
+
+// little is what's little of a component, over everything fed: what's left of a double's
+// digits is then well past what any answer is held to.
+const little = 1e-3
+
+// enthalpy_moved is how a product's enthalpy moves, total of this phase, as its flows and P
+// do by t and its T by dt.
+fn enthalpy_moved(fl thermo.Fluid, ph flash.Phase, total f64, t flowsheet.Tangent, dt []f64) ![]f64 {
+	g := flash.phase_derivs(fl, ph.state, total, ph.label)!
+	m := dt.len
+	mut out := []f64{len: m}
+	for j in 0 .. m {
+		mut dh := g.h_t * dt[j] + g.h_p * t.p[j]
+		for i, h in g.h_n {
+			dh += h * t.n[i * m + j]
+		}
+		out[j] = dh
+	}
+	return out
 }
 
 fn (u ColumnUnit) no_derivative(reason string) IError {
@@ -120,7 +173,7 @@ fn (u ColumnUnit) no_derivative(reason string) IError {
 // that isn't in its feeds and begins to be: v/l = K·V/L at every stage, K by
 // that stage's phases, where the component is infinitely dilute; or on a tray with an
 // efficiency what its E row makes of that and of the vapour below, from the bottom up.
-fn (u ColumnUnit) with_traces(col Column, x []f64, at flowsheet.Moving) !(Column, []f64) {
+fn (col Column) with_traces(x []f64, at flowsheet.Moving) !(Column, []f64) {
 	mut grows := []int{}
 	for i in 0 .. col.nc {
 		if i !in col.active && at.tangents.any(moves_row(it.n, i, at.m)) {
@@ -149,7 +202,7 @@ fn (u ColumnUnit) with_traces(col Column, x []f64, at flowsheet.Moving) !(Column
 		l := x[col.l_at(j, 0)..col.l_at(j, 0) + col.c]
 		v := x[col.v_at(j, 0)..col.v_at(j, 0) + col.c]
 		liq := col.fluid.model.phase(t, col.p[j], col.full(l), .liquid)!
-		vap := col.fluid.model.phase(t, col.p[j], col.full(v), .vapor)!
+		vap := col.fluid.model.phase(t, col.p[j], col.full(v), col.config.up)!
 		y[wide.t_at(j)] = t
 		for k, i in wide.active {
 			old := col.active.index(i)
@@ -190,23 +243,14 @@ struct ColumnMoves {
 	vap     [][]f64
 	heaters [][]f64 // each heater's duty
 	t_out   []f64   // a total condenser's liquid's T, its own part
+	held    []f64   // the T its stages are held at, where they are
 	specs   [][]f64 // each spec's number
 }
 
 // moves reads a column's moves from the unit's.
 fn (col &Column) moves(config Config, at flowsheet.Moving) !ColumnMoves {
 	m, n := at.m, col.n
-	mut feed := [][]f64{len: n, init: []f64{len: col.c * m}}
-	mut feed_h := [][]f64{len: n, init: []f64{len: m}}
-	for f, d in config.feeds {
-		g := at.tangents[f]
-		for j in 0 .. m {
-			for k, i in col.active {
-				feed[d.stage - 1][k * m + j] += g.n[i * m + j]
-			}
-			feed_h[d.stage - 1][j] += g.h[j]
-		}
-	}
+	feed, feed_h := col.fed_moved(config, at)
 	// The pressures, as layout gives them to the stages.
 	pr := config.pressure
 	first := if config.condenser != .none { 1 } else { 0 }
@@ -270,6 +314,24 @@ fn (col &Column) moves(config Config, at flowsheet.Moving) !ColumnMoves {
 		t_out:   t_out
 		specs:   [][]f64{len: config.specs.len, init: at.input('specs[${index}]').clone()}
 	}
+}
+
+// fed_moved is how each stage's feeds' flows of the active components move, and their
+// enthalpy.
+fn (col &Column) fed_moved(config Config, at flowsheet.Moving) ([][]f64, [][]f64) {
+	m, n := at.m, col.n
+	mut feed := [][]f64{len: n, init: []f64{len: col.c * m}}
+	mut feed_h := [][]f64{len: n, init: []f64{len: m}}
+	for f, d in config.feeds {
+		g := at.tangents[f]
+		for j in 0 .. m {
+			for k, i in col.active {
+				feed[d.stage - 1][k * m + j] += g.n[i * m + j]
+			}
+			feed_h[d.stage - 1][j] += g.h[j]
+		}
+	}
+	return feed, feed_h
 }
 
 // rising_moved is how the vapour rising into the bottom stage changes, as mole fractions:
@@ -390,6 +452,10 @@ fn (col &Column) rows_moved(x []f64, u []f64, mv ColumnMoves) !([][]f64, [][]f64
 						f[j][o + c + k] -= (1.0 - eta) / tr.s[k] * mv.rises[k][j]
 					}
 				}
+			}
+			if col.config.held > 0.0 {
+				f[j][o + 2 * c] = -x[col.t_at(s)] / (col.config.held * col.config.held) * mv.held[j]
+				continue
 			}
 			// The liquid leaving moves with P, and a total condenser's with the
 			// T it's subcooled to.

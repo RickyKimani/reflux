@@ -590,8 +590,12 @@ Then its units along their length, each table named by its unit: a PFR's `profil
 NAME` (length, T, P, vapour fraction, speed, liquid holdup, Reynolds number and friction
 factor), a column's `column NAME` (each stage's T, P, V, L and its liquid's and
 vapour's H, from the top, and its trays' `efficiency` where any has one) with `column NAME x` and `column NAME y` (their
-mole fractions), and a heat exchanger's `exchanger NAME` (its curves: the
-duty from the hot inlet, T hot and T cold). A yield reactor has `yields NAME`, how much of
+mole fractions), an extractor's `extractor NAME` (each stage's T, P, raffinate and extract,
+from its feed's end, and its `duty` where its T is held) with `extractor NAME raffinate` and
+`extractor NAME extract` (their mole fractions), and a heat exchanger's `exchanger NAME` (its
+curves: the duty from the hot inlet, T hot and T cold). An extractor has `taken NAME`, how much
+of what comes with its feed leaves in the extract, and `lost NAME`, how much of the solvent
+leaves in the raffinate. A yield reactor has `yields NAME`, how much of
 each product it made, and `elements NAME`, each element's atoms in and out. An exchanger, a
 pipe and a shortcut column have a `design NAME` of one row too: what the pipe lost to
 friction, to the rise and to speeding up, the exchanger's UA and least approach (a

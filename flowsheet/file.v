@@ -563,6 +563,8 @@ fn located_plan(err IError, mut units Section, mut top Section) IError {
 //     a header's ]) right after it, as `1-butanol  0.2`. Until 0.5.3 V read
 //     such a key up to the next =, or past the end of the text for ever; now
 //     it refuses most of them, but with no line, in its parser's own words;
+//   - a second key on a line, or a header or a key after one, as `a = "x"b = "y"`. V
+//     reads these in a table such as [[model.pairs]], which TOML doesn't (M16 step 14);
 //   - nesting past max_nesting. V stops at 1024, with no line.
 // It walks strings and comments as TOML has them, and knows where a key may
 // start: a line's start outside any brackets, after { or , in an inline
@@ -578,12 +580,17 @@ pub fn check_text(text string) ! {
 	// strings, comments and blanks since a key could start (0 there).
 	mut keying := true
 	mut prev := u8(0)
+	// full is whether the line has a key and its = already, or a header.
+	mut full := false
 	for i < text.len {
 		c := text[i]
 		match c {
 			`\n` {
 				line++
 				keying = open.len == 0
+				if open.len == 0 {
+					full = false
+				}
 				prev = 0
 				i++
 			}
@@ -601,6 +608,9 @@ pub fn check_text(text string) ! {
 				prev = c
 			}
 			`[`, `{` {
+				if full && open.len == 0 && prev != `=` {
+					return file_error(line, '', second_on_a_line, [])
+				}
 				header := c == `[` && ((open.len == 0 && prev == 0)
 					|| (open.len == 1 && open[0] == `h` && prev == `[`))
 				open << if header { u8(`h`) } else { c }
@@ -613,6 +623,7 @@ pub fn check_text(text string) ! {
 			}
 			`]`, `}` {
 				if open.len > 0 {
+					full = full || open.last() == `h`
 					open.delete_last()
 				}
 				keying = false
@@ -620,6 +631,12 @@ pub fn check_text(text string) ! {
 				i++
 			}
 			`=` {
+				if open.len == 0 {
+					if full {
+						return file_error(line, '', second_on_a_line, [])
+					}
+					full = true
+				}
 				keying = false
 				prev = c
 				i++
@@ -677,6 +694,8 @@ pub fn check_text(text string) ! {
 		}
 	}
 }
+
+const second_on_a_line = 'a key or a table begins a line of its own, and there is something before it on this one'
 
 // number_fault is why a bare value that begins like a number isn't one, or ''.
 // A date, a time and a hexadecimal, octal or binary number are V's to judge,

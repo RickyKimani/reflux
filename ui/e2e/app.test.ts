@@ -5627,6 +5627,65 @@ describe('plots', () => {
     await col.context().close();
   });
 
+  it('plots an extractor stage by stage, the component its solvent takes best first', async () => {
+    const path = join(repo, 'testdata', 'flowsheets', 'extraction.toml');
+    const page = await open(path, '', 'diagram');
+    await solve(page);
+    await row(page, 'unit.washer').click();
+    await page.getByRole('tab', { name: /^Plots/ }).click();
+    await page.locator('.results figure[aria-label="washer profile"] svg').waitFor();
+    // The preview has no room for the axis's whole name.
+    const named = await page.locator('.results figure[aria-label="washer profile"] .al').allTextContents();
+    assert.deepEqual(
+      named.map((n) => n.trim()),
+      ['benzene / mole fraction', 'stage'],
+    );
+    await pane(page).getByRole('button', { name: 'Plot: washer profile' }).click();
+    const shows = page.locator('.plotdoc select');
+    assert.equal(await shows.inputValue(), 'of benzene');
+    interface Stage {
+      x: number[];
+      y: number[];
+      raffinate: number;
+      extract: number;
+    }
+    const solved = report('extraction', (j) => ['solve', path, '--json', j]);
+    const unit = (solved.units as { name: string; extractor?: { stages: Stage[] } }[]).find((u) => u.name === 'washer');
+    const stages = unit?.extractor?.stages ?? [];
+    assert.equal(stages.length, 5);
+    const drawn = async (name: string, y: string, raffinate: (s: Stage) => number, extract: (s: Stage) => number) => {
+      const csv = csvOf((await exported(page, 'CSV', name)).toString('utf8'));
+      assert.deepEqual(csv[0], ['series', 'stage, from the feed’s end', y]);
+      assert.deepEqual(
+        rowsOf(csv, 'raffinate'),
+        stages.map((s, i) => [i + 1, raffinate(s)]),
+      );
+      assert.deepEqual(
+        rowsOf(csv, 'extract'),
+        stages.map((s, i) => [i + 1, extract(s)]),
+      );
+    };
+    const at = (solved.components as { name: string }[]).findIndex((c) => c.name === 'benzene');
+    await drawn(
+      'benzene.csv',
+      'benzene / mole fraction',
+      (s) => s.x[at] as number,
+      (s) => s.y[at] as number,
+    );
+    // A dot for each stage of each liquid, and the stages counted in whole numbers.
+    assert.equal(await page.locator('.plotdoc circle.dot').count(), 10);
+    await shot(page, 'extractor_profile');
+    await shows.selectOption('flows');
+    await drawn(
+      'flows.csv',
+      'flow [mol/s]',
+      (s) => s.raffinate,
+      (s) => s.extract,
+    );
+    noErrors(page);
+    await page.context().close();
+  });
+
   it('plots a study’s output against its input, each point the study’s', async () => {
     const path = join(repo, 'testdata', 'flowsheets', 'methanol_study.toml');
     const page = await open(path);

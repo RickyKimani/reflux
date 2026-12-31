@@ -23,8 +23,8 @@ is left out for every other model. Format 9 (M13) adds what each block was
 solved by, and Newton's steps (`solved_by`, `iterations`), and the method
 `"newton"`. Format 10 (M16) adds the closed loops (`loops`), and which are in each
 block; petroleum cuts, what each was made from (`components[].cut`) and the
-distillation curves they were cut from (`assays`); a pipe's way along (`pipe`) and what a
-yield reactor made (`yields`), by unit; and a column's tray efficiencies (`efficiency`, by
+distillation curves they were cut from (`assays`); an extractor's stages (`extractor`), a
+pipe's way along (`pipe`) and what a yield reactor made (`yields`), by unit; and a column's tray efficiencies (`efficiency`, by
 stage).
 
 - **Every number is SI:** K, Pa, mol/s, kg/s, m³/s, J/mol, J/(mol·K), m³/mol
@@ -243,6 +243,7 @@ liquid with more has none. A stream as a whole has none: its phases' μ and
 | `column` | A column's answer (format 6, M7's D15), or `null` for a unit that isn't one. |
 | `shortcut` | A shortcut column's design (format 6), or `null`. |
 | `exchanger` | A heat exchanger's answer (format 6, M7's D17), or `null`. |
+| `extractor` | An extractor's (format 10, M16's D14), or `null`. |
 | `pipe` | A pipe's (format 10, M16's D13), or `null`. |
 | `yields` | What a yield reactor made (format 10, M16's D15), or `null`. |
 
@@ -345,6 +346,39 @@ no energy streams, its duty going from one side to the other.
 | `duty` | W exchanged from the hot inlet to here. |
 | `T_hot` | K. |
 | `T_cold` | K. |
+
+### `units[].extractor`
+
+An extractor's answer (M16's D14): its stages, and what its solvent takes.
+
+| Key | |
+|---|---|
+| `stages` | Each stage, from the one its feed enters. |
+| `taken` | Each component that comes mostly with the feed, and how much of it leaves in the extract. |
+| `lost` | Each that comes mostly with the solvent, and how much of it leaves in the raffinate. |
+| `iterations` | Newton's. |
+| `residuals` | The worst row over the size of its terms, at each iteration and at the end. |
+| `start` | What it was solved from, in words. |
+
+### `units[].extractor.stages[]`
+
+| Key | |
+|---|---|
+| `T` | K. |
+| `P` | Pa. |
+| `raffinate` | mol/s of it leaving the stage, for the next. |
+| `extract` | mol/s of it leaving the stage, for the one before. |
+| `x` | Each component's mole fraction in the raffinate, in the order of `components`. |
+| `y` | In the extract. |
+| `K` | y/x, 0 for a component in neither inlet. |
+| `duty` | W, what holds the stage at its T: 0 where no heat is added. |
+
+### `units[].extractor.taken[]`, `units[].extractor.lost[]`
+
+| Key | |
+|---|---|
+| `component` | |
+| `fraction` | Of all of it that's fed, by both inlets. |
 
 ### `units[].pipe`
 
@@ -480,7 +514,7 @@ Each closed loop, `[loop.NAME]` in the file (format 10).
 
 | Key | |
 |---|---|
-| `kind` | `"bad_file"`, `"bad_flowsheet"`, `"bad_specification"`, `"flash_failed"`, `"no_convergence"`, `"unbalanced"`, `"reaction_failed"` (a reactor's equilibrium, integration or Newton), `"spec_not_met"` (a spec's target out of reach of its bounds, or not met), `"column_failed"` (a column's solve, saying how far it got) or `"unit_failed"` (a `python` unit's class raised, its traceback the reason, or gave an outlet it can't use), `"cancelled"` (stopped by `reflux serve`'s cancel, M14: only in the service's answer, never a report the command line writes, so the format stays 8), and `"other"` for anything else. |
+| `kind` | `"bad_file"`, `"bad_flowsheet"`, `"bad_specification"`, `"flash_failed"`, `"no_convergence"`, `"unbalanced"`, `"reaction_failed"` (a reactor's equilibrium, integration or Newton), `"spec_not_met"` (a spec's target out of reach of its bounds, or not met), `"column_failed"` (a column's or an extractor's solve, saying how far it got) or `"unit_failed"` (a `python` unit's class raised, its traceback the reason, or gave an outlet it can't use), `"cancelled"` (stopped by `reflux serve`'s cancel, M14: only in the service's answer, never a report the command line writes, so the format stays 8), and `"other"` for anything else. |
 | `message` | All of it, as one line. |
 | `unit` | The unit at fault, or `""`. |
 | `reason` | Why, in words. |

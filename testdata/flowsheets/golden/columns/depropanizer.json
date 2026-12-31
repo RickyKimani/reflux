@@ -1130,6 +1130,7 @@
       },
       "shortcut": null,
       "exchanger": null,
+      "extractor": null,
       "pipe": null,
       "yields": null
     },
@@ -1179,6 +1180,7 @@
         "T_bottom": 376.7466701973409
       },
       "exchanger": null,
+      "extractor": null,
       "pipe": null,
       "yields": null
     }

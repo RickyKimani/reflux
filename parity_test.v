@@ -219,7 +219,7 @@ fn test_every_method_and_operation_has_its_row() {
 	for op in service.operations {
 		assert op in ops, "reflux/edit's ${op} has no action in ui/parity.json"
 	}
-	assert goldens().len == 27
+	assert goldens().len == 28
 }
 
 fn test_every_method_is_documented() {
@@ -285,10 +285,10 @@ fn test_each_run_is_its_command_byte_for_byte() {
 	}
 	// Every golden solved, the study, both optimisations, both reconciliations, the
 	// run through time and the three fits.
-	assert csvs == 27 + 1 + 2 + 2 + 1 + 3, 'csvs ${csvs}'
+	assert csvs == 28 + 1 + 2 + 2 + 1 + 3, 'csvs ${csvs}'
 	// The goldens' solves, and the study's, optimisations', reconciliations', run's,
 	// fits', envelopes', diagrams', water's, kinetics' and rates' (the table's rows).
-	assert runs == 27 + 22
+	assert runs == 28 + 22
 }
 
 fn test_each_edit_is_its_text_byte_for_byte() {

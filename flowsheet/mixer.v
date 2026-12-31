@@ -50,7 +50,8 @@ pub fn (m Mixer) outlet_ports() []string {
 }
 
 // Blend is inlets added together, before any flash.
-struct Blend {
+pub struct Blend {
+pub:
 	flows    []f64 // mol/s
 	enthalpy f64   // W
 	total    f64   // mol/s
@@ -60,7 +61,7 @@ struct Blend {
 
 // blend adds up a unit's inlets. An empty inlet adds nothing, and doesn't
 // set the pressure.
-fn blend(unit string, fl thermo.Fluid, inlets []Stream, want int) !Blend {
+pub fn blend(unit string, fl thermo.Fluid, inlets []Stream, want int) !Blend {
 	check_inlets(unit, fl, inlets, want)!
 	mut flows := []f64{len: fl.model.components().len}
 	mut enthalpy := 0.0 // W
@@ -93,7 +94,7 @@ fn blend(unit string, fl thermo.Fluid, inlets []Stream, want int) !Blend {
 }
 
 // outlet_pressure is a given outlet pressure, or 0 for the lowest inlet's.
-fn (b Blend) outlet_pressure(unit string, given f64) !f64 {
+pub fn (b Blend) outlet_pressure(unit string, given f64) !f64 {
 	p := if given > 0.0 { given } else { b.p }
 	if p > b.p {
 		return bad_spec(unit, 'an outlet at ${quantity.said(p, .pressure)} is above the lowest inlet, ${quantity.said(b.p, .pressure)}')

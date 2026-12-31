@@ -46,6 +46,7 @@ pub:
 	column    ?ColumnResult
 	shortcut  ?ShortcutResult
 	exchanger ?ExchangerResult
+	extractor ?ExtractorResult
 	pipe      ?PipeResult
 	yields    ?YieldResult
 	// vessel is what it holds, at an instant of a run (M13's D18).
@@ -425,6 +426,7 @@ fn (mut s Solver) pass(b Block) ! {
 			column:    o.column
 			shortcut:  o.shortcut
 			exchanger: o.exchanger
+			extractor: o.extractor
 			pipe:      o.pipe
 			yields:    o.yields
 			stand:     stand

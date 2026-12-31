@@ -149,7 +149,8 @@ pub fn state_tangents(fl thermo.Fluid, s Stream, t Tangent) !flash.Tangents {
 }
 
 // Blended is inlets' tangents added together, at the unit's pressure.
-struct Blended {
+pub struct Blended {
+pub:
 	t     Tangent
 	notes []string
 	tied  []int
@@ -161,7 +162,7 @@ struct Blended {
 // that of the one that moves least, first of all with the recycle it's in. A
 // loop with no pressure drop takes its feed's pressure, though its own would
 // close it at any below that.
-fn (at Moving) blended(given f64, own []f64) Blended {
+pub fn (at Moving) blended(given f64, own []f64) Blended {
 	nc, m := at.outcome.outlets[0].flows.len, at.m
 	mut t := still(nc, m)
 	mut notes := []string{}

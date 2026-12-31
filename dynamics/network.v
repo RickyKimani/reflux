@@ -53,6 +53,9 @@ fn settled(l flowsheet.Loaded, vessels []Vessel) ![]string {
 		if l.types[i] == 'column' {
 			return refuse(p.unit.name, "a column's trays hold minutes of liquid, so a run can't take it as settled at once, and doesn't take their holdup yet")
 		}
+		if l.types[i] == 'extractor' {
+			return refuse(p.unit.name, "an extractor's stages hold minutes of liquid, so a run can't take it as settled at once, and doesn't take their holdup yet")
+		}
 		out << p.unit.name
 	}
 	return out

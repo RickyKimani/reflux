@@ -121,6 +121,19 @@ Keep this section current: update it whenever a step is committed.
       gives up after 1,000 steps (`pipe_units`, `pipe_units_most`, `pipe_most`).
     - 227 planted: 158 caught, 48 after tests, 2 whose code went, 19 explained; Stryker 26, all caught.
     - Checked: 219 V test files by `affected.vsh`, Python 328, Vitest 1,751, the browser tests 88, the lessons 18.
+  - **Bundle F (step 14, the extractor) is done and committed** (2026-12-31), its write-up in the plan ("Bundle F,
+    written up"), D14 amended in step 14, approved the same day. In file format 11 and report format 10 still.
+    - `columns/extractor.v`: a column's stages with `Config.up = .liquid` and `Config.held` for a T held; its own start
+      (the two liquids everything makes together), steps (a factor of five a flow, no line search) and way in from
+      more solvent (`led`). Two liquids together aren't enough: stage 1's may become one first (`Mixes`), and
+      Newton finds the trivial answer, one liquid twice, very easily (`led_alike`).
+    - A fault in v0.13.0, fixed: a column's derivatives by a component it isn't fed yet were lost in rounding in a
+      liquid far from ideal (`scales_up` in `columns/tangents.v`).
+    - Golden `extraction`; the application has its plot, and step 16 its form, symbol and place in the palette.
+    - `flowsheet.check_text` refuses a second key on a line, which V's TOML reads in tables such as `[[model.pairs]]`
+      (in v0.13.0 too). Left, in deferred.md: an array with a comma missing after a comment.
+    - 138 planted: 107 caught, 22 after tests, 7 whose code went, 2 explained; Stryker 129, 4 explained.
+    - Checked: 147 V test files by `affected.vsh`, Python 332, Vitest 1,756, the browser tests 89, the lessons 18.
 - **M13 (Newton on whole flowsheets, data reconciliation, dynamics) is done,** merged in PR #26
   (`d353d09`), 0.13.0's entry dated 2026-12-29, its exit review at the end of its plan; built on
   branch `m13` from `main` at `9ad9435`. Its plan, `docs/m13-plan.md`, was approved on
@@ -2214,7 +2227,8 @@ REFLUX_EOS_SWEEP=1 v -cc gcc -cflags -O2 -W -stats test -timeout 3600 eos/flash_
     cuts and curves by a second source; `v run tools/data_quality.vsh` measures the estimates on it.
   - `tools/gen_m16_trays.py` (ChemSep, mpmath, a few minutes) writes `testdata/m16_trays.json`, columns
     with tray efficiencies; `tools/gen_m16_pipe.py` (`fluids`, `chemicals`, mpmath, seconds)
-    `testdata/m16_pipe.json`, a pipe's formulas and a cut's viscosity; `tools/gen_m16_dwsim.py` (DWSIM, two
+    `testdata/m16_pipe.json`, a pipe's formulas and a cut's viscosity; `tools/gen_m16_extractor.py` (mpmath,
+    under a minute) `testdata/m16_extractor.json`, extractors on Seader's NRTL; `tools/gen_m16_dwsim.py` (DWSIM, two
     minutes) `testdata/m16_dwsim.json`, DWSIM's pipe step by step.
   - `tools/gen_m16_bench.py OLD_EXE NEW_EXE` (FeOS, DWSIM, four minutes) writes
     `testdata/m16_bench.json`, PC-SAFT and CPA by v0.13.0 and this tree in turns: each is

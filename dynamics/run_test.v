@@ -506,19 +506,24 @@ opening = 0.5
 }
 
 fn test_a_column_is_not_taken_as_settled() {
-	// Its trays hold minutes of liquid (D19).
-	mut l := file('separator')!
-	mut types := l.types.clone()
-	types[1] = 'column'
-	l = flowsheet.Loaded{
-		...l
-		types: types
+	// Its trays hold minutes of liquid (D19), and so do an extractor's stages (M16's D18).
+	for type, says in {
+		'column':    "gas_valve: a column's trays hold minutes of liquid"
+		'extractor': "gas_valve: an extractor's stages hold minutes of liquid"
+	} {
+		mut l := file('separator')!
+		mut types := l.types.clone()
+		types[1] = type
+		l = flowsheet.Loaded{
+			...l
+			types: types
+		}
+		run(l, planned(l, 'quiet')) or {
+			assert err.msg().contains(says), err.msg()
+			continue
+		}
+		assert false, type
 	}
-	run(l, planned(l, 'quiet')) or {
-		assert err.msg().contains("gas_valve: a column's trays hold minutes of liquid"), err.msg()
-		return
-	}
-	assert false
 }
 
 // What goes round a closed loop is given for a steady state (M16's D18), whatever else the

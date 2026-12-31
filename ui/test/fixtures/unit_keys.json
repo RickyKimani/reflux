@@ -106,6 +106,20 @@
 		{ "key": "in", "kind": "stream", "quantity": "", "dim": "", "one_of": [], "words": [] },
 		{ "key": "out", "kind": "stream", "quantity": "", "dim": "", "one_of": [], "words": [] }
 	],
+	"extractor": [
+		{ "key": "type", "kind": "choice", "quantity": "", "dim": "", "one_of": [], "words": [] },
+		{ "key": "model", "kind": "choice", "quantity": "", "dim": "", "one_of": [], "words": [] },
+		{ "key": "stages", "kind": "number", "quantity": "", "dim": "", "one_of": [], "words": [] },
+		{ "key": "T", "kind": "quantity", "quantity": "temperature", "dim": "K", "one_of": ["T", "adiabatic"], "words": [] },
+		{ "key": "adiabatic", "kind": "boolean", "quantity": "", "dim": "", "one_of": ["T", "adiabatic"], "words": [] },
+		{ "key": "P", "kind": "quantity", "quantity": "pressure", "dim": "kg/(m·s²)", "one_of": [], "words": [] },
+		{ "key": "in", "kind": "stream", "quantity": "", "dim": "", "one_of": [], "words": [] },
+		{ "key": "out", "kind": "stream", "quantity": "", "dim": "", "one_of": [], "words": [] },
+		{ "key": "feed", "kind": "stream", "quantity": "", "dim": "", "one_of": [], "words": [] },
+		{ "key": "solvent", "kind": "stream", "quantity": "", "dim": "", "one_of": [], "words": [] },
+		{ "key": "raffinate", "kind": "stream", "quantity": "", "dim": "", "one_of": [], "words": [] },
+		{ "key": "extract", "kind": "stream", "quantity": "", "dim": "", "one_of": [], "words": [] }
+	],
 	"flash_drum": [
 		{ "key": "type", "kind": "choice", "quantity": "", "dim": "", "one_of": [], "words": [] },
 		{ "key": "model", "kind": "choice", "quantity": "", "dim": "", "one_of": [], "words": [] },

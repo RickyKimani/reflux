@@ -588,15 +588,17 @@ until = "gas.F = 60 mol/s"
 		all.sort()
 		// A profile's keys are checked with a reactor's report, in
 		// reactors/flowsheet_test.v, a yield reactor's in reactors/yield_test.v, and a
-		// column's with a column's, in columns/flowsheet_test.v.
+		// column's with a column's, in columns/flowsheet_test.v, and an extractor's in
+		// columns/extractor_test.v.
 		assert all == ['', 'assays[]', 'balance', 'blocks[]', 'components[]', 'components[].cut',
 			'crossings[]', 'error', 'loops[]', 'model', 'model.eos', 'model.eos.components[]',
 			'model.pairs[]', 'model.transport', 'model.transport.methods[]', 'models[]', 'solver',
 			'specs[]', 'streams[]', 'streams[].phases[]', 'units[]', 'units[].balance', 'units[].column',
 			'units[].column.specs[]', 'units[].column.stages[]', 'units[].energy[]', 'units[].exchanger',
-			'units[].exchanger.curves[]', 'units[].pipe', 'units[].pipe.points[]', 'units[].profile[]',
-			'units[].shortcut', 'units[].yields', 'units[].yields.elements[]', 'units[].yields.made[]',
-			'worst_unit']
+			'units[].exchanger.curves[]', 'units[].extractor', 'units[].extractor.lost[]',
+			'units[].extractor.stages[]', 'units[].extractor.taken[]', 'units[].pipe',
+			'units[].pipe.points[]', 'units[].profile[]', 'units[].shortcut', 'units[].yields',
+			'units[].yields.elements[]', 'units[].yields.made[]', 'worst_unit']
 		return
 	}
 	assert false, 'format 2 loaded'

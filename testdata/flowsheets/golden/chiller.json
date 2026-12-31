@@ -429,6 +429,7 @@
       "column": null,
       "shortcut": null,
       "exchanger": null,
+      "extractor": null,
       "pipe": null,
       "yields": null
     },
@@ -585,6 +586,7 @@
           }
         ]
       },
+      "extractor": null,
       "pipe": null,
       "yields": null
     },
@@ -612,6 +614,7 @@
       "column": null,
       "shortcut": null,
       "exchanger": null,
+      "extractor": null,
       "pipe": null,
       "yields": null
     },
@@ -639,6 +642,7 @@
       "column": null,
       "shortcut": null,
       "exchanger": null,
+      "extractor": null,
       "pipe": null,
       "yields": null
     }

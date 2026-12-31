@@ -52,6 +52,7 @@ fn (r UnitResult) outcome() Outcome {
 		column:    r.column
 		shortcut:  r.shortcut
 		exchanger: r.exchanger
+		extractor: r.extractor
 		pipe:      r.pipe
 		yields:    r.yields
 	}

@@ -1381,6 +1381,7 @@
       "column": null,
       "shortcut": null,
       "exchanger": null,
+      "extractor": null,
       "pipe": {
         "friction": 17443.753028627292,
         "rise": 0,
@@ -1581,6 +1582,7 @@
       "column": null,
       "shortcut": null,
       "exchanger": null,
+      "extractor": null,
       "pipe": null,
       "yields": {
         "mass": 3.454434988385295,
@@ -1649,6 +1651,7 @@
       "column": null,
       "shortcut": null,
       "exchanger": null,
+      "extractor": null,
       "pipe": null,
       "yields": null
     },
@@ -1676,6 +1679,7 @@
       "column": null,
       "shortcut": null,
       "exchanger": null,
+      "extractor": null,
       "pipe": {
         "friction": 2054.657640478152,
         "rise": 482.66591866203714,
@@ -1864,6 +1868,7 @@
       "column": null,
       "shortcut": null,
       "exchanger": null,
+      "extractor": null,
       "pipe": null,
       "yields": null
     }

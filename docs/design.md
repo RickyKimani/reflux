@@ -4639,6 +4639,70 @@ its distillate at its bubble point (its dew point from a partial
 condenser) and its bottoms at theirs, by Fenske's distribution at the
 design's stages, and the two duties.
 
+### The extractor
+
+An extractor's stage (M16's D14, [extractor.v](../columns/extractor.v)) is a column's with a
+second liquid where the vapour was. The feed enters stage 1 and falls as the raffinate r, the
+solvent enters stage N and rises as the extract e, and with no condenser, reboiler or draws the
+rows above become
+
+    Mᵢⱼ = rᵢⱼ + eᵢⱼ − rᵢ,ⱼ₋₁ − eᵢ,ⱼ₊₁ − fᵢⱼ
+    Eᵢⱼ = ln φᵢ(eⱼ) + ln(eᵢⱼ/Eⱼ) − ln φᵢ(rⱼ) − ln(rᵢⱼ/Rⱼ), both φ a liquid's
+
+and Hⱼ the same balance on two liquids' enthalpies, or Tⱼ/T − 1 where every stage is held at T.
+What holds it there is the heat Σh out − Σh in, stage by stage. So the Jacobian, its solution, the
+check from scratch and the derivatives are a column's (`Config.up`, `Config.held`).
+
+**The extract is the liquid more like the solvent,** never the lighter or the denser. A liquid's
+mole fractions x have Σ(sᵢ − fᵢ)xᵢ, s the solvent's and f the feed's, and of the two the extract's
+is the greater. An answer with any stage the other way round is refused.
+
+**When there's an answer.** One stage's is the two liquids that the feed and solvent make, all
+mixed at T or with no heat added. Where they make one liquid, no number of stages has an answer
+either. Take an answer, and change its solvent until the last stage's raffinate has just gone. The balance
+over the whole then leaves e₁ equal to everything fed, in amount, composition and heat. e₁ is in
+balance with stage 1's raffinate, so everything fed lies at the edge of the two liquids' region, and
+together they'd have one liquid left as well. The same goes for the first stage's extract. So the
+flash of everything is asked first, and what it refuses names the stage that would be left with
+one liquid: the last where the solvent dissolves the feed, and the first where the feed dissolves the
+solvent.
+
+Two liquids together aren't enough for more than one stage, though. The first stage gathers what's
+taken out, and with too little solvent its two liquids grow alike until they're one, at a plait
+point, while the whole still has two. The answer passes through that point: with less solvent the
+same equations hold with stage 1's liquids the wrong way round. So it ends there, and what's
+refused names the stage and how much solvent that is.
+
+**Solving it.** Every stage starts as those two liquids. Newton's step then holds each flow to a
+factor of five of itself, with no line search, since the rows of liquids this far from ideal grow on the
+way: with a column's line search one case took 48 steps where this takes 12. It may take 30 steps
+and five more a stage: a strong solvent leaves the last stage a part in 1e50 of what it takes out.
+
+Close to the edge that isn't enough. The stages are then solved with 2, 4, 8 or 16 times their
+solvent, the first of these that Newton can do, and followed back in steps of the solvent's
+logarithm, each from the line through the logarithms of the last two answers. The first step is the
+whole way, one that Newton can't do in eight iterations is halved, and a hundred is the most. (Doubling a step after an
+easy one, and holding the line's guess to a factor of five, took a quarter more iterations on the
+cases below.) An answer with a stage whose liquids are alike
+(what's between them under 1e-4 of what's between the solvent and the feed) counts as failing: it's
+the trivial one, which Newton finds easily here. That's done at the T everything comes to together,
+and the heat balance comes last. Where the steps shrink to 1e-4 with a stage's liquids within 1% of
+alike, that stage is where they'd mix.
+
+Of 175 seeded cases next to the edge of two liquids, on three systems and up to 19 stages, 137 are
+solved from the first start, 17 are led to their answer in up to 23 steps, and 21 are refused for a
+stage that would mix. Each of the 21 has an answer with 1% more solvent than it names, and none with
+1% less.
+
+**The check** is a column's, and a stage is also refused where its two liquids are one (every mole
+fraction within 1e-6), where it isn't at the T it's held at, and where either liquid would boil or
+split again.
+
+What the solvent takes is the extract's share of each component that comes mostly with the feed, and
+what is lost of it the raffinate's share of each that comes mostly with the solvent. On a recycle's first
+passes, while there's no solvent or too little of it, the feed and the solvent leave as they came, and
+an answer never has that in it (`flowsheet/stand.v`).
+
 ## The units' derivatives (M13)
 
 Newton on a recycle, a specification, a sensitivity and an optimum's gradient
@@ -4746,6 +4810,16 @@ complement, serves every column of it. An estimate's derivative is 0: it only st
 the solver. A component in no feed has no variables in the column, so where a
 recycle asks after one, the column is laid out with a trace of it, 10⁻⁶⁰ of a
 stage's flow, by v/l = K·V/L. That changes no other entry's bits.
+
+A Newton step's unknowns are each a change over the flow itself (above). Where a component's feed
+moves and there's little of it, under a thousandth of everything fed, its unknowns are scaled up by
+everything fed over its own feed. Otherwise a trace's are 10⁶⁰, and what it does to the others is 10⁻⁶⁰
+of their rows. Its own E row has ∂ln K by the others in it, of the size of 1 where the liquid is far
+from ideal, so the elimination can take that row for a pivot, and the trace's part of the rest is lost
+in rounding. v0.13.0 had it so, and said 7·10⁴³ for how a column of methanol and water answers to its
+first propanol, −1.18 mol/mol.
+
+An extractor's derivatives are a column's, on its own rows, and by the T it's held at too.
 
 The shortcut's are its own equations', in order: the distillate's flows by the
 Fenske split, whose α's move with both products' bubble and dew points; θ and the

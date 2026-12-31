@@ -15,6 +15,11 @@ import thermo
 // check_tol is D9's: balances, ln f and specs to 1e-10 of their scales.
 pub const check_tol = 1e-10
 
+// alike is how near each other's mole fractions two liquids are one: Newton's trivial
+// answer has them equal to its tolerance, and a tie line this short is within 1e-10 K or
+// so of the point where the two mix, since its length goes as the root of the distance.
+const alike = 1e-6
+
 // CheckError is an answer refused by the check: what, and where.
 pub struct CheckError {
 	Error
@@ -159,7 +164,7 @@ fn (col &Column) through(x []f64, bu []f64, j int) !Through {
 		outflow[k] = l[k] * (1.0 + u / lt)
 	}
 	if !col.incipient(j) {
-		h_v := col.enthalpy(j, t, v, .vapor)!
+		h_v := col.enthalpy(j, t, v, col.config.up)!
 		h_out += h_v * (1.0 + w / vt)
 		h_abs += math.abs(h_v * (1.0 + w / vt))
 		for k in 0 .. c {
@@ -178,7 +183,7 @@ fn (col &Column) through(x []f64, bu []f64, j int) !Through {
 	}
 	if j < n - 1 {
 		vn := x[col.v_at(j + 1, 0)..col.v_at(j + 1, 0) + c]
-		h := col.enthalpy(j + 1, x[col.t_at(j + 1)], vn, .vapor)!
+		h := col.enthalpy(j + 1, x[col.t_at(j + 1)], vn, col.config.up)!
 		h_in += h
 		h_abs += math.abs(h)
 		for k in 0 .. c {
@@ -235,6 +240,7 @@ pub fn (col &Column) check(x []f64, u []f64) !Checked {
 	}
 	c := col.c
 	n := col.n
+	rising, falling := col.phases()
 	mut balance := 0.0
 	mut energy := 0.0
 	mut lnf := 0.0
@@ -251,10 +257,20 @@ pub fn (col &Column) check(x []f64, u []f64) !Checked {
 		}
 		// The energy balance, with the answer's duty on the condenser and
 		// the reboiler.
+		held := col.config.held
 		duty, _ := col.duty(u, j)
-		e := math.abs(th.h_out - th.h_in - col.heat[j] - duty) / th.h_abs
+		e := if held > 0.0 {
+			// Its T is what's held, and its heat whatever that takes.
+			math.abs(x[col.t_at(j)] / held - 1.0)
+		} else {
+			math.abs(th.h_out - th.h_in - col.heat[j] - duty) / th.h_abs
+		}
 		if !(e <= check_tol) {
-			return refused(j + 1, 'the energy balance is out by ${e:.2e} of the enthalpy through the stage')
+			return refused(j + 1, if held > 0.0 {
+				"it's at ${quantity.said(x[col.t_at(j)], .temperature)}, and not the ${quantity.said(held, .temperature)} it's held at"
+			} else {
+				'the energy balance is out by ${e:.2e} of the enthalpy through the stage'
+			})
 		}
 		energy = math.max(energy, e)
 		// Equilibrium, from the phase model afresh.
@@ -262,10 +278,10 @@ pub fn (col &Column) check(x []f64, u []f64) !Checked {
 		v := x[col.v_at(j, 0)..col.v_at(j, 0) + c]
 		t := x[col.t_at(j)]
 		ls := col.fluid.model.phase(t, col.p[j], col.full(l), .liquid) or {
-			return refused(j + 1, 'no liquid phase: ${err.msg()}')
+			return refused(j + 1, 'no ${falling} phase: ${err.msg()}')
 		}
-		vs := col.fluid.model.phase(t, col.p[j], col.full(v), .vapor) or {
-			return refused(j + 1, 'no vapour phase: ${err.msg()}')
+		vs := col.fluid.model.phase(t, col.p[j], col.full(v), col.config.up) or {
+			return refused(j + 1, 'no ${rising} phase: ${err.msg()}')
 		}
 		lt := sum(l)
 		vt := sum(v)
@@ -291,6 +307,9 @@ pub fn (col &Column) check(x []f64, u []f64) !Checked {
 		}
 		// The two phases distinct: not one phase twice, as near a critical
 		// point a trivial solution has it.
+		if col.config.up != .vapor && apart <= alike {
+			return refused(j + 1, 'its extract and raffinate are the same liquid')
+		}
 		vv := vs.v / vt
 		vl := ls.v / lt
 		if apart <= 1e-8 && math.abs(vv - vl) <= 1e-8 * vl {
@@ -332,7 +351,14 @@ pub fn (col &Column) check(x []f64, u []f64) !Checked {
 		l := x[col.l_at(j, 0)..col.l_at(j, 0) + c]
 		lt := sum(l)
 		st := flash.stability(col.fluid.model, x[col.t_at(j)], col.p[j], col.full(l.map(it / lt))) or {
-			return refused(j + 1, "its liquid's stability can't be tested: ${err.msg()}")
+			return refused(j + 1, "its ${falling}'s stability can't be tested: ${err.msg()}")
+		}
+		if !st.stable && col.config.up != .vapor {
+			return refused(j + 1, if col.second_liquid(j, x[col.t_at(j)], st) {
+				'its liquids would come to three, or to two others'
+			} else {
+				'it would boil at ${quantity.said(x[col.t_at(j)], .temperature)} and ${quantity.said(col.p[j], .pressure)}'
+			})
 		}
 		// The liquid on a tray is at its bubble point by the K values of the vapour it
 		// leaves, not of the one it would be in equilibrium with, so it may lie a little

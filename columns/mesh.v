@@ -23,7 +23,8 @@ import thermo
 // condenser's vapour is incipient, bⱼ = 0, its scale set by Vⱼ = Lⱼ in its
 // block, and its energy balance is a border row; a total or mixed
 // condenser's liquid distillate is s·L₀, aⱼ = 1 + s, s in the border, and so
-// is a free draw's ratio (D10), aⱼ or bⱼ = 1 + r. Each
+// is a free draw's ratio (D10), aⱼ or bⱼ = 1 + r. An extractor's vapour is its second
+// liquid (M16's D14), and stages held at a T have Tⱼ/T − 1 in place of Hⱼ. Each
 // row's derivatives are exact through the phase seam: ln φ's, Cp, and each
 // partial molar enthalpy, h̄ᵢ = hᵢⁱᵍ(T) − RT²(∂ln φᵢ/∂T)_P,n. The specs'
 // rows are specs.v's.
@@ -116,7 +117,8 @@ fn (col &Column) sides(x []f64, u []f64) ![]Sides {
 		for q in 0 .. 2 * col.c {
 			v := x[col.offsets[j] + q]
 			if !(v > 0.0) || !math.is_finite(v) {
-				what := if q < col.c { 'vapour' } else { 'liquid' }
+				rising, falling := col.phases()
+				what := if q < col.c { rising } else { falling }
 				return MeshError{
 					stage:  j + 1
 					reason: '${what} flow of component ${col.active[q % col.c]} is ${quantity.said(v, .molar_flow)}'
@@ -140,7 +142,7 @@ fn (col &Column) sides(x []f64, u []f64) ![]Sides {
 		l := x[col.l_at(j, 0)..col.l_at(j, 0) + col.c]
 		v := x[col.v_at(j, 0)..col.v_at(j, 0) + col.c]
 		liq := col.side(j, t, l, .liquid, hig)!
-		vap := col.side(j, t, v, .vapor, hig)!
+		vap := col.side(j, t, v, col.config.up, hig)!
 		mut o := liq
 		mut dout := 1.0
 		if j == 0 && col.config.condenser == .total
@@ -161,6 +163,11 @@ fn (col &Column) sides(x []f64, u []f64) ![]Sides {
 		}
 	}
 	return out
+}
+
+// phases is what a message calls what rises through the column and what falls.
+fn (col &Column) phases() (string, string) {
+	return if col.config.up == .vapor { 'vapour', 'liquid' } else { 'extract', 'raffinate' }
 }
 
 // ColumnJacobian is the bordered system's Jacobian (D6 as amended in
@@ -483,6 +490,11 @@ fn (col &Column) eval(x []f64, u []f64, want bool, mut jac numeric.BlockTridiago
 					put(mut jac, j, r, j, q, 1.0 / col.fref)
 					put(mut jac, j, r, j, c + q, -1.0 / col.fref)
 				}
+			}
+		} else if col.config.held > 0.0 {
+			f[o + r] = x[col.t_at(j)] / col.config.held - 1.0
+			if want {
+				put(mut jac, j, r, j, r, 1.0 / col.config.held)
 			}
 		} else {
 			h, deps := col.energy_terms(x, u, sd, j, want)

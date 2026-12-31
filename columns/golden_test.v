@@ -3,7 +3,7 @@
 // again gives the same to 1e-9 of each value's scale, as flowsheet's and
 // reactors' golden tests hold theirs: T and P of themselves, a flow of the
 // feeds, H of RT, S of R and a duty of F·RT; the same warnings; and each
-// column's stages, T of itself, each fraction to 1e-9, and each shortcut
+// column's and extractor's stages, T of itself, each fraction to 1e-9, and each shortcut
 // column's design to 1e-9 of itself.
 import columns
 import flowsheet { Report }
@@ -29,7 +29,8 @@ fn makers() map[string]flowsheet.Maker {
 
 fn test_every_golden_flowsheet_with_columns_solves_to_its_results() {
 	files := os.ls(golden_dir)!.filter(it.ends_with('.json'))
-	assert files.len == 7, '${files}'
+	assert files.len == 8, '${files}'
+	mut extractors := 0
 	for f in files {
 		want := json2.decode[Report](os.read_file(os.join_path(golden_dir, f))!)!
 		assert want.file == 'testdata/flowsheets/${f.all_before('.json')}.toml'
@@ -73,6 +74,23 @@ fn test_every_golden_flowsheet_with_columns_solves_to_its_results() {
 					}
 				}
 			}
+			if wx := w.extractor {
+				gx := g.extractor or { panic('${f} ${w.name}: no stages') }
+				assert gx.stages.len == wx.stages.len
+				for j, s in wx.stages {
+					at := '${f} ${w.name} stage ${j + 1}'
+					close(gx.stages[j].t, s.t, s.t, '${at} T')
+					close(gx.stages[j].raffinate, s.raffinate, feed, '${at} raffinate')
+					close(gx.stages[j].extract, s.extract, feed, '${at} extract')
+					for i, x in s.x {
+						close(gx.stages[j].x[i], x, 1.0, '${at} x ${i}')
+						close(gx.stages[j].y[i], s.y[i], 1.0, '${at} y ${i}')
+					}
+				}
+				assert gx.taken.map(it.component) == wx.taken.map(it.component)
+				assert gx.lost.map(it.component) == wx.lost.map(it.component)
+				extractors++
+			}
 			if ws := w.shortcut {
 				gs := g.shortcut or { panic('${f} ${w.name}: no shortcut design') }
 				close(gs.n_min, ws.n_min, ws.n_min, '${f} ${w.name} N_min')
@@ -82,4 +100,5 @@ fn test_every_golden_flowsheet_with_columns_solves_to_its_results() {
 			}
 		}
 	}
+	assert extractors == 2
 }

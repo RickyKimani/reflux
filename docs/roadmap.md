@@ -711,7 +711,8 @@ exit review, is in [m15-plan.md](m15-plan.md).
   the yield reactor since M16)
 - G4 Columns: shortcut, inside-out, Naphtali–Sandholm; absorbers and
   strippers; three-phase and rate-based later. **M7** (done)
-- G5 Extractors and other separators. **after M7**
+- G5 Extractors and other separators. **M16** (done: a counter-current liquid–liquid
+  extractor of equilibrium stages; a rate-based one later)
 - G6 User unit operations through the V interface, CAPE-OPEN or FMI. **M11**
 - G7 Python unit operations: a unit written in Python, with NumPy, SciPy
   and your own packages, that the solver calls back through the C API.

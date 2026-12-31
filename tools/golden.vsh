@@ -23,7 +23,7 @@ const golden = ['reference', 'every_unit', 'no_recycle', 'interlocking', 'satura
 	'chiller', 'cascade', 'steam_cycle']
 const with_reactors = ['reformer', 'methanol', 'cat1', 'cracker']
 const with_columns = ['depropanizer', 'two_columns', 'butanol', 'methanol_column', 'oil_absorber',
-	'naphtha_stabiliser', 'real_trays']
+	'naphtha_stabiliser', 'real_trays', 'extraction']
 
 chdir(dir(dir(@FILE)))!
 asked := arguments()[1..]

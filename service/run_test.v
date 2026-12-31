@@ -668,7 +668,7 @@ fn test_a_solves_unit_tables_are_its_reports_numbers() {
 	longer := reformer.replace('length = "1 m"', 'length = "2 m"')
 	assert longer != reformer
 	mut seen := map[string]int{}
-	for k, name in ['reformer', 'depropanizer', 'exchanger', 'cracker', 'real_trays'] {
+	for k, name in ['reformer', 'depropanizer', 'exchanger', 'cracker', 'real_trays', 'extraction'] {
 		mut s, rec := session('SI')
 		path := os.join_path(sheets, '${name}.toml')
 		text := match name {
@@ -781,6 +781,39 @@ fn test_a_solves_unit_tables_are_its_reports_numbers() {
 				}
 				seen['column']++
 			}
+			if x := u.extractor {
+				t := table('extractor ${u.name}')
+				held := u.energy.len > 0
+				mut heads := ['T [K]', 'P [Pa]', 'raffinate [mol/s]', 'extract [mol/s]']
+				if held {
+					heads << 'duty [W]'
+				}
+				assert t.heads == heads
+				assert t.labels == []string{len: x.stages.len, init: (index + 1).str()}
+				for i, s in x.stages {
+					assert t.rows[i][..4] == [s.t, s.p, s.raffinate, s.extract]
+					assert !held || t.rows[i][4] == s.duty
+				}
+				for side in ['raffinate', 'extract'] {
+					f := table('extractor ${u.name} ${side}')
+					assert f.heads == compounds.map('${it} []')
+					assert f.labels == t.labels
+					assert f.rows == if side == 'raffinate' {
+						x.stages.map(it.x)
+					} else {
+						x.stages.map(it.y)
+					}
+				}
+				taken, lost := table('taken ${u.name}'), table('lost ${u.name}')
+				assert taken.heads == ['in the extract []'] && lost.heads == [
+					'in the raffinate []',
+				]
+				assert taken.labels == x.taken.map(it.component)
+				assert taken.rows == x.taken.map([it.fraction])
+				assert lost.labels == x.lost.map(it.component)
+				assert lost.rows == x.lost.map([it.fraction])
+				seen['extractor']++
+			}
 			if x := u.pipe {
 				t := table('profile ${u.name}')
 				assert t.heads == ['length [m]', 'T [K]', 'P [Pa]', 'vapour fraction []', 'speed [m/s]',
@@ -815,8 +848,9 @@ fn test_a_solves_unit_tables_are_its_reports_numbers() {
 	}
 	assert seen == {
 		// The reformer's duty, three columns' condensers and reboilers, what the exchanger
-		// exchanged, and the cracker's four duties and its wet line's lift.
-		'energy':     13
+		// exchanged, the cracker's four duties and its wet line's lift, and what holds the
+		// washer's T.
+		'energy':     14
 		'profile':    1
 		'column':     2
 		'efficiency': 1
@@ -824,6 +858,7 @@ fn test_a_solves_unit_tables_are_its_reports_numbers() {
 		'exchanger':  1
 		'pipe':       2
 		'yields':     1
+		'extractor':  2
 	}
 }
 

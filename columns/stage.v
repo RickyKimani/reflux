@@ -103,6 +103,12 @@ pub:
 	// (M16's D12). A condenser and a reboiler are always equilibrium stages.
 	efficiency   f64 = 1.0
 	efficiencies []Efficiency
+	// up is what rises through it, from the last stage to the first: a vapour, or an
+	// extractor's second liquid (M16's D14), which this module's vapour then stands for.
+	up thermo.Root = .vapor
+	// held is the T every stage is kept at, K, by whatever heat that takes: 0 where each
+	// stage balances its own.
+	held f64
 	// A total condenser's liquid leaves at subcool_t, if it's set, or
 	// subcool_margin below its bubble point; at its bubble point if neither.
 	subcool_t      f64 // K

@@ -290,6 +290,8 @@ pub:
 	shortcut ?ShortcutReport @[json_null]
 	// exchanger is a heat exchanger's answer (format 6).
 	exchanger ?ExchangerReport @[json_null]
+	// extractor is an extractor's answer (format 10).
+	extractor ?ExtractorReport @[json_null]
 	// pipe is a pipe's answer (format 10).
 	pipe ?PipeReport @[json_null]
 	// yields are what a yield reactor made (format 10).
@@ -319,6 +321,40 @@ pub:
 	element string
 	into    f64 @[json: 'in'] // mol/s of atoms
 	out     f64
+}
+
+// ExtractorReport is an extractor's answer (format 10, M16's D14): each stage, from the one
+// its feed enters, what the solvent takes and what of it is lost, and how it was solved.
+pub struct ExtractorReport {
+pub:
+	stages []ExtractorStageReport
+	// how much of each component that comes mostly with the feed leaves in the extract, and
+	// of each that comes mostly with the solvent in the raffinate, of all of it that's fed
+	taken      []ShareReport
+	lost       []ShareReport
+	iterations int
+	residuals  []f64  // the worst row over the size of its terms, at each iteration and the end
+	start      string // what it was solved from
+}
+
+// ExtractorStageReport is one stage of an extractor.
+pub struct ExtractorStageReport {
+pub:
+	t         f64 @[json: 'T'] // K
+	p         f64 @[json: 'P'] // Pa
+	raffinate f64   // the raffinate leaving it, for the next stage, mol/s
+	extract   f64   // the extract leaving it, for the one before
+	x         []f64 // each component's mole fraction in the raffinate
+	y         []f64 // in the extract
+	k         []f64 @[json: 'K'] // y/x, 0 for a component in neither inlet
+	duty      f64 // W, what holds it at its T, 0 where no heat is added
+}
+
+// ShareReport is how much of a component does something, as a part of all that's fed.
+pub struct ShareReport {
+pub:
+	component string
+	fraction  f64
 }
 
 // PipeReport is a pipe's answer (format 10, M16's D13): where its pressure went, and
@@ -499,6 +535,7 @@ pub fn (l Loaded) report(sol Solution) Report {
 			column:    column_report(sol.units[i].column)
 			shortcut:  shortcut_report(sol.units[i].shortcut)
 			exchanger: exchanger_report(sol.units[i].exchanger)
+			extractor: l.extractor_report(sol.units[i].extractor)
 			pipe:      pipe_report(sol.units[i].pipe)
 			yields:    l.yield_report(sol.units[i].yields)
 		}
@@ -702,6 +739,29 @@ fn exchanger_report(x ?ExchangerResult) ?ExchangerReport {
 		min_approach: r.min_approach
 		approach_at:  r.approach_at
 		curves:       r.points.map(ExchangerPointReport{it.duty, it.t_hot, it.t_cold})
+	}
+}
+
+// extractor_report is an extractor's answer as the report gives it, each component by its
+// name in the file.
+fn (l Loaded) extractor_report(x ?ExtractorResult) ?ExtractorReport {
+	r := x or { return none }
+	return ExtractorReport{
+		stages:     r.stages.map(ExtractorStageReport{
+			t:         it.t
+			p:         it.p
+			raffinate: it.raffinate
+			extract:   it.extract
+			x:         it.x
+			y:         it.y
+			k:         it.k
+			duty:      it.duty
+		})
+		taken:      r.taken.map(ShareReport{l.names[it.component], it.fraction})
+		lost:       r.lost.map(ShareReport{l.names[it.component], it.fraction})
+		iterations: r.iterations
+		residuals:  r.norms
+		start:      r.start
 	}
 }
 

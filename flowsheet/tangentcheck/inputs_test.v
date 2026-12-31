@@ -24,8 +24,9 @@ const whole_pipe = "the patterns of two phases' flow have edges"
 
 // not_numbers are the keys that hold a count or a name, which nothing varies.
 const not_numbers = {
-	'column.stages': 'a count'
-	'column.feeds':  "each feed's stage"
+	'column.stages':    'a count'
+	'column.feeds':     "each feed's stage"
+	'extractor.stages': 'a count'
 }
 
 fn makers() map[string]flowsheet.Maker {
@@ -43,7 +44,7 @@ fn test_every_number_is_taken_exactly_or_said_not_to_be() {
 	mut kinds := flowsheet.built_in_makers().keys()
 	kinds << makers().keys()
 	kinds = kinds.filter(it != 'python')
-	assert kinds.len == 21
+	assert kinds.len == 22
 	exact := exact_of_each()!
 	for kind in kinds {
 		taken := exact[kind] or {

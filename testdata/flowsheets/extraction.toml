@@ -1,0 +1,92 @@
+# M16's extractors (D14): benzene taken out of n-heptane by dimethylformamide and water,
+# with the liquids of Seader, Henley and Roper's example 10.5 (Separation Process
+# Principles, 3rd edition), its NRTL constants among them. The raffinate carries some of
+# the DMF away with it, so the water the solvent needs is first run past the raffinate,
+# to wash the DMF back out: a recycle through both extractors.
+format = 11
+
+[components]
+names = ["n-heptane", "benzene", "N,N-dimethylformamide", "water"]
+
+[model]
+liquid = "NRTL"
+
+[[model.pairs]]
+a = "N,N-dimethylformamide"
+b = "n-heptane"
+tau_ab = "2.036"
+tau_ba = "1.910"
+alpha = "0.25"
+
+[[model.pairs]]
+a = "water"
+b = "n-heptane"
+tau_ab = "7.038"
+tau_ba = "4.806"
+alpha = "0.15"
+
+[[model.pairs]]
+a = "benzene"
+b = "n-heptane"
+tau_ab = "1.196"
+tau_ba = "-0.355"
+alpha = "0.30"
+
+[[model.pairs]]
+a = "water"
+b = "N,N-dimethylformamide"
+tau_ab = "2.506"
+tau_ba = "-2.128"
+alpha = "0.253"
+
+[[model.pairs]]
+a = "benzene"
+b = "N,N-dimethylformamide"
+tau_ab = "-0.240"
+tau_ba = "0.676"
+alpha = "0.425"
+
+[[model.pairs]]
+a = "benzene"
+b = "water"
+tau_ab = "3.639"
+tau_ba = "5.750"
+alpha = "0.203"
+
+[feed.hydrocarbons]
+T = "30 degC"
+P = "1 atm"
+molar_flows = { n-heptane = "300 mol/s", benzene = "100 mol/s" }
+
+[feed.DMF]
+T = "25 degC"
+P = "1 atm"
+molar_flows = { "N,N-dimethylformamide" = "740 mol/s" }
+
+[feed.water]
+T = "15 degC"
+P = "1 atm"
+molar_flows = { water = "250 mol/s" }
+
+[unit.make-up]
+type = "mixer"
+in = ["DMF", "wash water"]
+out = "solvent"
+
+[unit.washer]
+type = "extractor"
+feed = "hydrocarbons"
+solvent = "solvent"
+raffinate = "raffinate"
+extract = "rich solvent"
+stages = 5
+T = "20 degC"
+
+[unit.rinse]
+type = "extractor"
+feed = "raffinate"
+solvent = "water"
+raffinate = "heptane"
+extract = "wash water"
+stages = 3
+adiabatic = true

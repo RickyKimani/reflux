@@ -192,7 +192,7 @@ The lessons and vulpi aren't criteria, so neither can hold up the release.
 | D11 | What a cut can't do | No formula, so no reaction by elements, and no heat of formation: a reactor that needs either refuses it by name. No UNIFAC groups.<br>**Clarified in step 9:** it works with the cubics and LKP, and every other model refuses it. A Gibbs reactor takes it only if it's named in `inert`. It has no viscosity, conductivity or surface tension either, so a report leaves them out and Ergun's drop is refused.<br>**Amended in step 12:** its viscosity and its surface tension are estimated from where it boils and how dense it is, by published methods, so that a pipe can carry an oil. A report has both, by a method that names itself an estimate, and Ergun's drop takes the gas's. It still has no conductivity. On 141 of reflux's hydrocarbons taken for cuts the liquid's viscosity is within 13% on average and 89% at worst, the gas's 3.6% and 16%, and the surface tension 3.5% and 21%. | An invented value would look like a measured one, so an estimate says it is one. |
 | D12 | Tray efficiency | Murphree's, on the vapour: one for the column, or one for a range of stages. Never on the condenser or reboiler. K at the stage's own compositions, as Naphtali and Sandholm take it. | The textbook's, and ChemSep's. |
 | D13 | The pipe | One phase: Darcy, with Colebrook's friction factor and laminar flow. Two phases: Beggs and Brill, at any slope. Length, diameter, roughness, rise and fittings. Heat by a U and the surroundings' T, by a duty, or none. P and enthalpy integrated along it. Two liquids refused, and so is a flow at the speed of sound.<br>**Clarified in step 12:** a gas's or a liquid's speed counts in its energy and its pressure inside the pipe, and is left out at its ends, as everywhere in reflux. Two phases' is in the pressure alone, as Beggs and Brill have it. What the rise takes is an energy stream of its own, `lift`, beside the heat's `duty`. Where Beggs and Brill's fit gives the liquid less than none of the pipe, or more than all of it, it's held there with a warning. | One method that covers every slope, with an independent reference. |
-| D14 | The extractor | Counter-current stages in a new unit, `extractor`, in the `columns` module. Each stage is two liquids in balance, at a given T or adiabatic. Solved by Newton on M7's block solver. A stage where the two would mix fully is refused by number. **Amended in step 0:** it starts from the two liquids that all the feed and solvent together make, then from a perfect separation if that fails. Stage 1 is where the feed enters. | An extractor's stage is a column's with a second liquid for its vapour, but its start and its failures are its own. |
+| D14 | The extractor | Counter-current stages in a new unit, `extractor`, in the `columns` module. Each stage is two liquids in balance, at a given T or adiabatic. Solved by Newton on M7's block solver. A stage where the two would mix fully is refused by number. **Amended in step 0:** it starts from the two liquids that all the feed and solvent together make, then from a perfect separation if that fails. Stage 1 is where the feed enters.<br>**Amended in step 14:** where that start fails, it's led from the answer with more solvent, 2 to 16 times as much, and not from a perfect separation, which no case has needed since. The refusal by number covers two things: the feed and all its solvent making one liquid, and one stage's liquids becoming one while the whole still makes two. For the second it says how much solvent would keep them apart. | An extractor's stage is a column's with a second liquid for its vapour, but its start and its failures are its own. |
 | D15 | The yield reactor | Each product's yield as mass per mass of feed, or of one named reactant. They must add up in mass, or it's refused. Elements that don't balance are a warning, with how much.<br>**Clarified in step 13:** a yield is of all the feed, of a named `reactant` fed (one component, or a curve's cuts together), or of what's used of it, with its `conversion`. One product may be the `rest`, which takes what the others leave, so that a study can vary one yield. Where a product or what's used has no heat of formation, as a cut hasn't, the reactor needs a `heat_of_reaction`. Its outlet may be any phases there are. | Measured yields never balance to the atom, and cuts have no atoms. |
 | D16 | Refusals' numbers | An error carries its numbers with their dimensions. The command line writes them in SI, the application in your units, both rounded to six figures.<br>**Clarified in step 3:** a message carries them in its own text, each written one way, `quantity.said`: six figures and SI's unit, a difference's in words ("20 kelvins"). What it writes, `quantity.amounts` reads back, however many units have quoted the message since. The report stays the command's own, and the service sends the same messages beside it in your units, to five figures: six of one unit's aren't quite six of another's. | The deferred list: "above the lowest inlet, 1e+07 Pa" with bar chosen. |
 | D17 | Derivatives | Exact for the yield reactor, the efficiencies and the extractor, from the matrix it solves with. The pipe is differenced alone. | Beggs and Brill's flow patterns have edges, where an exact slope would be one side's. |
@@ -248,7 +248,8 @@ B doesn't wait for A. C, D, E and F don't need each other, so their order can ch
 11. **Tray efficiencies — done** (2026-12-31; "Bundle E, written up", below) (D12).
 12. **The pipe — done** (D13), its profile and its plot, and a cut's viscosity (D11).
 13. **The yield reactor — done** (D15).
-14. **The extractor** (D14), its stages in the report and a plot.
+14. **The extractor — done** (2026-12-31; "Bundle F, written up", below) (D14), its stages in the report and
+    a plot.
 15. **Python and the command line** for all of it.
 16. **The application:** symbols, forms, the palette, the loop on the diagram, cuts and
     curves in Components.
@@ -942,6 +943,113 @@ time may boil that late (`docs/deferred.md`).
   a stage's `efficiency`.
 - **Golden reports:** two are new, `cracker.json` and `real_trays.json`. Every other has the two new keys,
   `null`, and no number moved.
+
+## Bundle F, written up
+
+Step 14 (2026-12-31). D14 is amended, approved the same day: how an extractor gets to a hard answer, and what
+a refusal says.
+
+### Step 14: the extractor
+
+- **Its stages are a column's,** with a second liquid where the vapour was. The equations, their Jacobian, the
+  check from scratch and the derivatives are the columns' own. Only its start, its steps and its refusals
+  are new (`columns/extractor.v`).
+- **Criterion 7 is met:**
+  - Seader's 10.5, both cases: every flow to the figures printed, and all but three of the 40 mole fractions
+    too, those by one or two in the last.
+  - A second source, mpmath at 40 digits, solves six cases of its own: every flow of every stage agrees to
+    3.5e-15 of what's fed.
+  - One stage is the decanter's answer to 1e-11, and five are five decanters joined in reflux to 1e-9.
+  - Every stage is checked from scratch on six systems and four kinds of model: NRTL, UNIFAC-LLE, CPA and PSRK.
+    Each stage's flash, which knows nothing of the rest, finds the same two liquids.
+- **The extract is the liquid with more of the solvent in it,** never the lighter or the heavier.
+- **Its report** has every stage's T, P, flows, fractions, K and duty, what share of each component the
+  solvent took, and what share of the solvent was lost.
+- **Its derivatives are exact,** and it starts a recycle's next pass from its last.
+
+**When there's no answer, it says which stage and why:**
+
+- The feed and all its solvent make one liquid: the last stage would have no raffinate, or the first no extract. It
+  says whether less solvent would help, or more.
+- **One stage's two liquids become one while the whole still makes two.** The first stage gathers what's
+  taken out, so with too little solvent its liquids grow alike. I'd taken it that two liquids together
+  were enough, and a sweep near the edge showed they aren't. It says how much solvent it needs: "stage 1's two
+  liquids would mix: they become one at about 1.32 times its solvent".
+- **Of 175 seeded cases near the edge,** 154 are solved and 21 refused so. Each of the 21 has an answer with 1%
+  more solvent than it names, and none with 1% less.
+
+**Getting there:**
+
+- Newton starts every stage from the two liquids that everything makes together. Each flow moves by a factor
+  of five at most a step, with no line search: one case took 48 steps with it and 12 without.
+- Where that fails it's led from the answer with 2 to 16 times the solvent, in up to 23 steps.
+- A strong solvent leaves the last stage a part in 1e47 of the acetone it took out, so the steps allowed grow
+  with the stages.
+
+### Found on the way
+
+**A fault in v0.13.0: a column's derivatives by a component it isn't fed yet were wrong** where its liquid is
+far from ideal. Asked how a column of methanol and water answers to its first propanol, it said 7e43 where the
+answer is −1.18. It reached a sensitivity by a flow of zero, and Newton on a recycle as a component begins to
+come round. M13's tests had only hydrocarbons for it. It's put right for both units, and held by a test on UNIFAC.
+The flash's own derivatives were right: a drum and a decanter were asked the same.
+
+**A PT flash next to a plait point** can give up on two liquids that are nearly alike (`docs/deferred.md`).
+
+**A file with two keys on one line was read** in a table such as `[[model.pairs]]`, `a = "x"b = "y"`, though
+TOML forbids it. That's V's parser, in v0.13.0 too. The command line solved such a file and the application called it
+wrong. Both refuse it now, at its line. The new golden has six such tables, and the service's fuzz test found it there.
+
+### Everywhere else
+
+- **A new golden,** `extraction`: benzene taken from heptane by DMF and water, then the raffinate washed with
+  the water that the solvent needs, on a recycle.
+- **The application draws its plot already:** any component through the stages, in both liquids, or the flows. The
+  one the solvent takes best comes first. Its form, symbol and place in the palette are step 16's.
+- **A run through time refuses one,** by D18.
+- The C API, Python's builder and the command line take it with no change.
+
+### Planted mistakes
+
+| | Planted | Caught | After a test | Code went | Explained |
+|---|---|---|---|---|---|
+| V, step 14 | 138 | 107 | 22 | 7 | 2 |
+| Stryker, the application's changed lines | 129 | 123 | 1 | 1 | 4 |
+
+- **What got through first** was mostly how a hard answer is reached, which no test asked for: three tests
+  near the edge hold it now, with the steps each may take. The report's K, duty and shares were compared
+  with nothing.
+- **The code that went** made the way there longer. Growing its steps and holding its guesses back took a quarter
+  more of Newton's iterations on the 38 hard cases, and leading from less solvent was never needed.
+- **The two explained in V:** a limit on Newton's iterations three times as long, which costs time alone, and
+  scaling a trace whose feed doesn't move, which gives the same derivatives by other bits. The four in the
+  application stand in for a column of a table that's always there.
+
+### Checked
+
+- **Everything the change can reach:** 147 V test files in 88 minutes, by `affected.vsh`. 142 passed, and the
+  other five once put right: four counted the flowsheets or the unit types, and the fifth found the two keys on
+  a line. The loader changed after that, so those five and 80 more that read a file's text were run again, and
+  passed. So do format, vet, the build and the smoke runs. No full tcc check, by D23.
+- **From Python:** 332 tests.
+- **The application:** Vitest 1,756, svelte-check, lint and Prettier, and the browser tests 89, one of them new.
+  New plot's picture changed, light and dark, for the extractor's profile, and that profile has its own. A plot's
+  preview now gives an axis its short name, and dots on a plot's edge are drawn whole.
+- **The lessons:** all 18 right, with nothing to change.
+- **The answers and their speed,** against bundle E's build. 73 solves, studies and optimisations give the same
+  answers to the bit, each earlier flowsheet of `testdata` and the examples among them. 45 flowsheets take 1.01 times the time at the
+  median, and none over 1.05 once the noisy ones were timed again. The eleven with columns take 0.93 to 1.04 of it.
+
+### For 0.14.0's CHANGELOG entry, from this
+
+- **Added:** the `extractor`, liquid–liquid extraction in counter-current stages, held at a temperature or with
+  no heat added, on any model that makes two liquids.
+- **Fixed:** how a column answers to a component that isn't in its feeds yet, in a sensitivity or in Newton on
+  a recycle, was wrong by any amount where its liquid is far from ideal (0.13.0).
+- **Changed:** a file with two keys on one line, or a key after a table's header, is refused at its line in
+  every table. V's parser read it in those such as `[[model.pairs]]`.
+- **File format 11** has it, and **report format 10** `units[].extractor`.
+- **Golden reports:** one is new, `extraction.json`. Every other has the new key, `null`, and no number moved.
 
 ## What you can give
 

@@ -923,6 +923,7 @@
       },
       "shortcut": null,
       "exchanger": null,
+      "extractor": null,
       "pipe": null,
       "yields": null
     }

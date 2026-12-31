@@ -643,6 +643,9 @@ fn test_every_kind_of_edit_on_every_golden_flowsheet() {
 		'cpa_decanter.toml: kij':                   "a cubic's, and CPA has none"
 		'cracker.toml: remove compound':            'no species n-pentane'
 		'decanter.toml: kij':                       "kij_overrides is an equation of state's"
+		'extraction.toml: add compound':            "Nitrogen has a Henry's-law constant in none of the solvents present"
+		'extraction.toml: remove compound':         'a feed needs a finite total flow above zero'
+		'extraction.toml: kij':                     "an equation of state's"
 		'fridge.toml: add':                         'no product'
 		'fridge.toml: move compound':               'one compound'
 		'fridge.toml: kij':                         'a pair is two compounds'

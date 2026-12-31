@@ -77,6 +77,43 @@ pub:
 	t_bottom   f64
 }
 
+// ExtractorStage is one stage of an extractor's answer (M16's D14), the first the one its
+// feed enters: its raffinate goes on to the next stage, and its extract to the one before.
+pub struct ExtractorStage {
+pub:
+	t         f64 // K
+	p         f64 // Pa
+	raffinate f64 // the flow of each liquid leaving it, mol/s
+	extract   f64
+	x         []f64 // the raffinate's mole fractions, each of the fluid's components
+	y         []f64 // the extract's
+	k         []f64 // y/x: 0 for a component in neither inlet
+	duty      f64   // W, what holds it at its T: 0 where no heat is added
+}
+
+// Share is how much of a component does something, as a part of all of it that's fed.
+pub struct Share {
+pub:
+	component int
+	fraction  f64
+}
+
+// ExtractorResult is an extractor's answer.
+pub struct ExtractorResult {
+pub:
+	stages []ExtractorStage
+	// taken is how much of each component that comes mostly with the feed leaves in the
+	// extract, and lost how much of each that comes mostly with the solvent leaves in the
+	// raffinate.
+	taken      []Share
+	lost       []Share
+	iterations int
+	norms      []f64  // the worst row at each iteration, over the size of its terms
+	start      string // what it was solved from
+	// the solver's own variables, for a warm start
+	x []f64
+}
+
 // phase_stream is a stream that is one phase at its state: a column's
 // product, the state of its stage's phase (M7's criterion 2), not a flash's
 // answer. Its flows are in mol/s, and st is the phase at the stream's

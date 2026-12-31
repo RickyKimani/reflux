@@ -13,7 +13,7 @@
   import type { Severity } from '../lib/problems';
   import Icon from './Icon.svelte';
   import Chart from './Chart.svelte';
-  import { columnPlot, exchangerPlot, pipePlot, plotsFor, plotTitle, profilePlot } from '../lib/plots';
+  import { columnPlot, exchangerPlot, extractorPlot, pipePlot, plotsFor, plotTitle, profilePlot } from '../lib/plots';
   import { flatten } from '../lib/tree';
   let { app }: { app: App } = $props();
 
@@ -61,6 +61,7 @@
     if (own.kind === 'profile') return profilePlot(solved.tables, own.name, 'T');
     if (own.kind === 'column') return columnPlot(solved.tables, own.name, 'T');
     if (own.kind === 'exchanger') return exchangerPlot(solved.tables, own.name);
+    if (own.kind === 'extractor') return extractorPlot(solved.tables, own.name, '');
     if (own.kind === 'pipe') return pipePlot(solved.tables, own.name, 'P');
     return null;
   });

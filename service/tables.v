@@ -131,12 +131,14 @@ fn energy_tables(r flowsheet.Report, set UnitSet) []string {
 
 // unit_tables are a solve's units along their length (M14 step 10's
 // plots): each PFR's and each pipe's profile, from its inlet; each column's
-// stages, from the top, and its liquid's and vapour's mole fractions; each heat
+// stages, from the top, and its liquid's and vapour's mole fractions; each extractor's
+// stages, from its feed's end, and its raffinate's and extract's; each heat
 // exchanger's curves, from its hot inlet. A table is named by its unit. Then
 // what else the unit answers, for the application's right pane: an
 // exchanger's UA and least approach (a difference, so in kelvins in every
-// set), a shortcut column's design, where a pipe's pressure went, and what a
-// yield reactor made and how its elements came out.
+// set), a shortcut column's design, where a pipe's pressure went, what a
+// yield reactor made and how its elements came out, and what an extractor's solvent
+// took and what of it was lost.
 fn unit_tables(r flowsheet.Report, set UnitSet) []string {
 	compounds := r.components.map(it.name)
 	mut out := []string{}
@@ -192,6 +194,28 @@ fn unit_tables(r flowsheet.Report, set UnitSet) []string {
 				set)
 			out << table_json('column ${u.name} y', 'stage', fractions, stages, c.stages.map(it.y),
 				set)
+		}
+		if x := u.extractor {
+			stages := []string{len: x.stages.len, init: (index + 1).str()}
+			mut cols := [col('T', 'K'), col('P', 'Pa'), col('raffinate', 'mol/s'), col('extract',
+				'mol/s')]
+			mut rows := x.stages.map([it.t, it.p, it.raffinate, it.extract])
+			if u.energy.len > 0 {
+				cols << col('duty', 'W')
+				for i, s in x.stages {
+					rows[i] << s.duty
+				}
+			}
+			out << table_json('extractor ${u.name}', 'stage', cols, stages, rows, set)
+			fractions := compounds.map(col(it, ''))
+			out << table_json('extractor ${u.name} raffinate', 'stage', fractions, stages,
+				x.stages.map(it.x), set)
+			out << table_json('extractor ${u.name} extract', 'stage', fractions, stages, x.stages.map(it.y),
+				set)
+			out << table_json('taken ${u.name}', 'component', [col('in the extract', '')], x.taken.map(it.component),
+				x.taken.map([it.fraction]), set)
+			out << table_json('lost ${u.name}', 'component', [col('in the raffinate', '')], x.lost.map(it.component),
+				x.lost.map([it.fraction]), set)
 		}
 		if e := u.exchanger {
 			out << table_json('exchanger ${u.name}', 'point', [col('duty', 'W'), col('T hot',
