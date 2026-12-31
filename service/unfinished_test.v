@@ -39,11 +39,11 @@ fn units_of(spans []Span) map[string][]Span {
 	return out
 }
 
-// newest is a flowsheet's text in format 9.
+// newest is a flowsheet's text in the newest format, 11.
 fn newest(name string) string {
 	text := os.read_file(os.join_path(sheets, name)) or { panic(err) }
 	sp := value_span(scan(text) or { panic(err) }, 'format') or { panic(name) }
-	return text[..sp.start] + '9' + text[sp.end..]
+	return text[..sp.start] + '11' + text[sp.end..]
 }
 
 fn cut(text string, sp Span) string {
@@ -61,7 +61,8 @@ fn emptied(text string, sp Span) string {
 fn elsewhere(message string) bool {
 	return message.contains('comes from no feed or outlet') || message.contains('no stream')
 		|| message.contains("can't be varied") || message.contains('in the file: it gives')
-		|| (message.starts_with('no key ') && message.ends_with(' here'))
+		|| (message.starts_with('no key ')
+			&& message.all_before(' (did you mean').ends_with(' here'))
 }
 
 // The types no flowsheet in testdata has: a python unit is still to be solved
@@ -185,7 +186,8 @@ fn test_any_setting_of_any_unit_may_be_missing() {
 							continue
 						}
 						at := changed[d.start..d.end]
-						if at.trim('"') != unit && at != '""' && d.key != 'class' {
+						// Yields that no longer make a whole are marked where they are.
+						if at.trim('"') != unit && at != '""' && d.key !in ['class', 'yields'] {
 							wrong << '${what}: ${d.message}, at ${at}'
 						}
 					}
@@ -203,7 +205,7 @@ fn test_any_setting_of_any_unit_may_be_missing() {
 	}
 	assert wrong.len == 0, wrong.join('\n')
 	println('${tried} settings of ${kinds.len} unit types: ${lacking} lacking, ${optional} optional, ${varied} varied by a spec or study')
-	assert kinds.len == 19, '${kinds.keys()}'
+	assert kinds.len == 22, '${kinds.keys()}'
 	assert lacking > 200 && optional >= 10
 }
 

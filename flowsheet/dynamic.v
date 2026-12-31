@@ -67,6 +67,9 @@ fn (mut s Section) duration(key string) !f64 {
 
 // fixed_key is why an input can't move in a run, or ''.
 fn (l Loaded) fixed_key(input Input) string {
+	if input.of_petroleum() {
+		return "it's what the components are made from, which a run can't change"
+	}
 	if input.table != 'unit' || base_key(input.path) !in fixed_in_a_run {
 		return ''
 	}

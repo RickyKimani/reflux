@@ -5,6 +5,7 @@ module flowsheet
 import flash
 import math
 import numeric
+import quantity
 import thermo
 
 // Stream is a material stream (D2): each component's molar flow, and the
@@ -40,7 +41,7 @@ fn (s Stream) unfinite() string {
 		'V': s.v
 	} {
 		if !math.is_finite(x) {
-			return 'its state at ${s.t} K and ${s.p} Pa has no finite ${name}'
+			return 'its state at ${quantity.said(s.t, .temperature)} and ${quantity.said(s.p, .pressure)} has no finite ${name}'
 		}
 	}
 	return ''
@@ -76,12 +77,12 @@ fn check_flows(fl thermo.Fluid, flows []f64) ! {
 	}
 	for i, n in flows {
 		if !math.is_finite(n) || n < 0.0 {
-			return bad_spec('', 'the flow of component ${i} is ${n} mol/s')
+			return bad_spec('', 'the flow of component ${i} is ${quantity.said(n, .molar_flow)}')
 		}
 	}
 	total := numeric.sum(flows)
 	if !(total > 0.0) || !math.is_finite(total) {
-		return bad_spec('', 'a feed needs a finite total flow above zero, not ${total} mol/s')
+		return bad_spec('', 'a feed needs a finite total flow above zero, not ${quantity.said(total, .molar_flow)}')
 	}
 }
 

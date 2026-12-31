@@ -1,0 +1,978 @@
+{
+  "format": 10,
+  "reflux": "0.13.0",
+  "file": "testdata/flowsheets/cascade.toml",
+  "status": "solved",
+  "error": null,
+  "components": [
+    {
+      "name": "propane",
+      "compound": "Propane",
+      "molar_mass": 0.0440956
+    },
+    {
+      "name": "ethane",
+      "compound": "Ethane",
+      "molar_mass": 0.030069
+    }
+  ],
+  "model": {
+    "equation": "PR",
+    "liquid": "",
+    "vapour": "",
+    "poynting": false,
+    "solutes": [],
+    "pairs": [
+      {
+        "a": "propane",
+        "b": "ethane",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0011"
+          }
+        ],
+        "source": "pr.ipd line 183: Ethane/Propane p539"
+      }
+    ],
+    "notes": [],
+    "warnings": [],
+    "transport": {
+      "methods": [
+        {
+          "property": "viscosity",
+          "phase": "vapour",
+          "method": "Wilke's rule on each compound's vapour viscosity, times Lucas's (1980) high-pressure factor taken against its value at zero pressure; also a phase whose every compound is above its Tc"
+        },
+        {
+          "property": "thermal_conductivity",
+          "phase": "vapour",
+          "method": "Wassiljewa's form with Mason and Saxena's Aᵢⱼ on each compound's vapour conductivity, plus Stiel and Thodos' (1964) residual on Yorizane's pseudo-critical constants; also a phase whose every compound is above its Tc"
+        },
+        {
+          "property": "viscosity",
+          "phase": "liquid",
+          "method": "Grunberg and Nissan's rule, with each pair's G, on each compound's liquid viscosity times Lucas's (1981) compressed-liquid factor; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        },
+        {
+          "property": "thermal_conductivity",
+          "phase": "liquid",
+          "method": "Li's rule on each compound's liquid conductivity times Missenard's (1970) compressed-liquid factor, its volume by its liquid density; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        },
+        {
+          "property": "surface_tension",
+          "phase": "liquid",
+          "method": "Winterfeld, Scriven and Davis's rule on each compound's surface tension, its volume by its liquid density; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        }
+      ],
+      "pairs": [
+        {
+          "a": "propane",
+          "b": "ethane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        }
+      ]
+    }
+  },
+  "streams": [
+    {
+      "name": "ethane cold",
+      "from": "low valve",
+      "to": "cold room",
+      "T": 192.07286153878042,
+      "P": 150000,
+      "vapour_fraction": 0.25114704277120997,
+      "molar_flow": 1,
+      "mass_flow": 0.030069,
+      "volume_flow": 0.002602331953629238,
+      "H": -99695.68622616926,
+      "S": 148.86528193031756,
+      "V": 0.002602331953629238,
+      "molar_flows": [
+        0,
+        1
+      ],
+      "mass_flows": [
+        0,
+        0.030069
+      ],
+      "mole_fractions": [
+        0,
+        1
+      ],
+      "mass_fractions": [
+        0,
+        1
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 0.25114704277120997,
+          "mole_fractions": [
+            0,
+            1
+          ],
+          "H": -88926.09122772142,
+          "S": 204.93564456337177,
+          "V": 0.010207417348936513,
+          "viscosity": 0.000006281300768925226,
+          "thermal_conductivity": 0.009819060507835974,
+          "surface_tension": null,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid",
+          "fraction": 0.7488529572287901,
+          "mole_fractions": [
+            0,
+            1
+          ],
+          "H": -103307.54608409519,
+          "S": 130.06064795449336,
+          "V": 0.000051771541713286665,
+          "viscosity": 0.00015466985079417423,
+          "thermal_conductivity": 0.15856148620833982,
+          "surface_tension": 0.014980729341646673,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "ethane vapour",
+      "from": "cold room",
+      "to": "low compressor",
+      "T": 192.07286153878042,
+      "P": 150000,
+      "vapour_fraction": 1,
+      "molar_flow": 1,
+      "mass_flow": 0.030069,
+      "volume_flow": 0.010207417348936513,
+      "H": -88926.09122772142,
+      "S": 204.93564456337177,
+      "V": 0.010207417348936513,
+      "molar_flows": [
+        0,
+        1
+      ],
+      "mass_flows": [
+        0,
+        0.030069
+      ],
+      "mole_fractions": [
+        0,
+        1
+      ],
+      "mass_fractions": [
+        0,
+        1
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            0,
+            1
+          ],
+          "H": -88926.09122772142,
+          "S": 204.93564456337177,
+          "V": 0.010207417348936513,
+          "viscosity": 0.000006281300768925226,
+          "thermal_conductivity": 0.009819060507835974,
+          "surface_tension": null,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid",
+          "fraction": 0,
+          "mole_fractions": [
+            0,
+            1
+          ],
+          "H": -103307.54608409519,
+          "S": 130.06064795449336,
+          "V": 0.000051771541713286665,
+          "viscosity": 0.00015466985079417423,
+          "thermal_conductivity": 0.15856148620833982,
+          "surface_tension": 0.014980729341646673,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "ethane hot",
+      "from": "low compressor",
+      "to": "between",
+      "T": 320.2256501428412,
+      "P": 1400000,
+      "vapour_fraction": 1,
+      "molar_flow": 1,
+      "mass_flow": 0.030069,
+      "volume_flow": 0.00171302241091343,
+      "H": -83406.94265612494,
+      "S": 209.4087624090633,
+      "V": 0.00171302241091343,
+      "molar_flows": [
+        0,
+        1
+      ],
+      "mass_flows": [
+        0,
+        0.030069
+      ],
+      "mole_fractions": [
+        0,
+        1
+      ],
+      "mass_fractions": [
+        0,
+        1
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            0,
+            1
+          ],
+          "H": -83406.94265612494,
+          "S": 209.4087624090633,
+          "V": 0.00171302241091343,
+          "viscosity": 0.000010420436122823517,
+          "thermal_conductivity": 0.025863020890179337,
+          "surface_tension": null,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "ethane liquid",
+      "from": "between",
+      "to": "low valve",
+      "T": 238.15000000000003,
+      "P": 1400000,
+      "vapour_fraction": 0,
+      "molar_flow": 1,
+      "mass_flow": 0.030069,
+      "volume_flow": 0.00006020619533060689,
+      "H": -99695.68622616924,
+      "S": 146.53742043026526,
+      "V": 0.00006020619533060689,
+      "molar_flows": [
+        0,
+        1
+      ],
+      "mass_flows": [
+        0,
+        0.030069
+      ],
+      "mole_fractions": [
+        0,
+        1
+      ],
+      "mass_fractions": [
+        0,
+        1
+      ],
+      "phases": [
+        {
+          "phase": "liquid",
+          "fraction": 1,
+          "mole_fractions": [
+            0,
+            1
+          ],
+          "H": -99695.68622616924,
+          "S": 146.53742043026526,
+          "V": 0.00006020619533060689,
+          "viscosity": 0.00009048118179685007,
+          "thermal_conductivity": 0.11958410797854717,
+          "surface_tension": 0.0079704153477164,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "propane vapour",
+      "from": "between",
+      "to": "high compressor",
+      "T": 234.8693432149042,
+      "P": 120000,
+      "vapour_fraction": 0.846437407928078,
+      "molar_flow": 2,
+      "mass_flow": 0.0881912,
+      "volume_flow": 0.026523119005890355,
+      "H": -112040.6551621564,
+      "S": 239.8271080302618,
+      "V": 0.013261559502945178,
+      "molar_flows": [
+        2,
+        0
+      ],
+      "mass_flows": [
+        0.0881912,
+        0
+      ],
+      "mole_fractions": [
+        1,
+        0
+      ],
+      "mass_fractions": [
+        1,
+        0
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 0.846437407928078,
+          "mole_fractions": [
+            1,
+            0
+          ],
+          "H": -109194.94769306103,
+          "S": 251.9432379182377,
+          "V": 0.01565452399806861,
+          "viscosity": 0.000006854131390697627,
+          "thermal_conductivity": 0.011626709293940385,
+          "surface_tension": null,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid",
+          "fraction": 0.15356259207192202,
+          "mole_fractions": [
+            1,
+            0
+          ],
+          "H": -127726.20215223666,
+          "S": 173.0429684938896,
+          "V": 0.00007153296596443949,
+          "viscosity": 0.00019695032225720228,
+          "thermal_conductivity": 0.12832506164648338,
+          "surface_tension": 0.014881159106877236,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "propane cold",
+      "from": "high valve",
+      "to": "between",
+      "T": 234.8693432149042,
+      "P": 120000,
+      "vapour_fraction": 0.4069435893652701,
+      "molar_flow": 2,
+      "mass_flow": 0.0881912,
+      "volume_flow": 0.01282586253923145,
+      "H": -120185.02694717856,
+      "S": 205.1509273353207,
+      "V": 0.006412931269615725,
+      "molar_flows": [
+        2,
+        0
+      ],
+      "mass_flows": [
+        0.0881912,
+        0
+      ],
+      "mole_fractions": [
+        1,
+        0
+      ],
+      "mass_fractions": [
+        1,
+        0
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 0.4069435893652701,
+          "mole_fractions": [
+            1,
+            0
+          ],
+          "H": -109194.94769306103,
+          "S": 251.9432379182377,
+          "V": 0.01565452399806861,
+          "viscosity": 0.000006854131390697627,
+          "thermal_conductivity": 0.011626709293940385,
+          "surface_tension": null,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid",
+          "fraction": 0.5930564106347299,
+          "mole_fractions": [
+            1,
+            0
+          ],
+          "H": -127726.20215223666,
+          "S": 173.0429684938896,
+          "V": 0.00007153296596443949,
+          "viscosity": 0.00019695032225720228,
+          "thermal_conductivity": 0.12832506164648338,
+          "surface_tension": 0.014881159106877236,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "propane hot",
+      "from": "high compressor",
+      "to": "condenser",
+      "T": 307.4736727935971,
+      "P": 1200000,
+      "vapour_fraction": 0.9023009456838744,
+      "molar_flow": 2,
+      "mass_flow": 0.0881912,
+      "volume_flow": 0.003046823353431795,
+      "H": -106884.901048236,
+      "S": 244.01913695023163,
+      "V": 0.0015234116767158974,
+      "molar_flows": [
+        2,
+        0
+      ],
+      "mass_flows": [
+        0.0881912,
+        0
+      ],
+      "mole_fractions": [
+        1,
+        0
+      ],
+      "mass_fractions": [
+        1,
+        0
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 0.9023009456838744,
+          "mole_fractions": [
+            1,
+            0
+          ],
+          "H": -105505.9970956732,
+          "S": 248.50376140615518,
+          "V": 0.001678650100365339,
+          "viscosity": 0.000009162188497609052,
+          "thermal_conductivity": 0.020500106269816375,
+          "surface_tension": null,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid",
+          "fraction": 0.09769905431612558,
+          "mole_fractions": [
+            1,
+            0
+          ],
+          "H": -119619.78726708134,
+          "S": 202.60132675809172,
+          "V": 0.00008970510252395276,
+          "viscosity": 0.00008921473554889315,
+          "thermal_conductivity": 0.08963049066399915,
+          "surface_tension": 0.005789456936049443,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "propane liquid",
+      "from": "condenser",
+      "to": "high valve",
+      "T": 303.15,
+      "P": 1200000,
+      "vapour_fraction": 0,
+      "molar_flow": 2,
+      "mass_flow": 0.0881912,
+      "volume_flow": 0.00017565341112081435,
+      "H": -120185.02694717856,
+      "S": 200.75000840187164,
+      "V": 0.00008782670556040717,
+      "molar_flows": [
+        2,
+        0
+      ],
+      "mass_flows": [
+        0.0881912,
+        0
+      ],
+      "mole_fractions": [
+        1,
+        0
+      ],
+      "mass_fractions": [
+        1,
+        0
+      ],
+      "phases": [
+        {
+          "phase": "liquid",
+          "fraction": 1,
+          "mole_fractions": [
+            1,
+            0
+          ],
+          "H": -120185.02694717856,
+          "S": 200.75000840187164,
+          "V": 0.00008782670556040717,
+          "viscosity": 0.00009408276278729894,
+          "thermal_conductivity": 0.09171646308047984,
+          "surface_tension": 0.00627090623158205,
+          "transport_notes": []
+        }
+      ]
+    }
+  ],
+  "units": [
+    {
+      "name": "low valve",
+      "type": "valve",
+      "inlets": [
+        "ethane liquid"
+      ],
+      "outlets": [
+        "ethane cold"
+      ],
+      "energy": [],
+      "balance": {
+        "component": 0,
+        "energy": 0
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
+    },
+    {
+      "name": "cold room",
+      "type": "heater",
+      "inlets": [
+        "ethane cold"
+      ],
+      "outlets": [
+        "ethane vapour"
+      ],
+      "energy": [
+        {
+          "name": "duty",
+          "rate": 10769.594998447836
+        }
+      ],
+      "balance": {
+        "component": 0,
+        "energy": 0
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
+    },
+    {
+      "name": "low compressor",
+      "type": "compressor",
+      "inlets": [
+        "ethane vapour"
+      ],
+      "outlets": [
+        "ethane hot"
+      ],
+      "energy": [
+        {
+          "name": "work",
+          "rate": 5519.148571596481
+        }
+      ],
+      "balance": {
+        "component": 0,
+        "energy": 0
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
+    },
+    {
+      "name": "between",
+      "type": "heat_exchanger",
+      "inlets": [
+        "ethane hot",
+        "propane cold"
+      ],
+      "outlets": [
+        "ethane liquid",
+        "propane vapour"
+      ],
+      "energy": [],
+      "balance": {
+        "component": 0,
+        "energy": 3.643666300346004e-15
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": {
+        "duty": 16288.743570044317,
+        "UA": 870.1554163014146,
+        "min_approach": 3.280656785095829,
+        "approach_at": 1,
+        "curves": [
+          {
+            "duty": 0,
+            "T_hot": 320.2256501428412,
+            "T_cold": 234.8693432149042
+          },
+          {
+            "duty": 678.6976487518465,
+            "T_hot": 308.82661721985556,
+            "T_cold": 234.8693432149042
+          },
+          {
+            "duty": 1357.395297503693,
+            "T_hot": 297.2659974737082,
+            "T_cold": 234.8693432149042
+          },
+          {
+            "duty": 2036.0929462555396,
+            "T_hot": 285.57161162535215,
+            "T_cold": 234.8693432149042
+          },
+          {
+            "duty": 2714.790595007386,
+            "T_hot": 273.79076374635997,
+            "T_cold": 234.8693432149042
+          },
+          {
+            "duty": 3393.488243759233,
+            "T_hot": 262.00178354999485,
+            "T_cold": 234.8693432149042
+          },
+          {
+            "duty": 3945.908552427136,
+            "T_hot": 252.48737561076524,
+            "T_cold": 234.8693432149042
+          },
+          {
+            "duty": 4072.185892511079,
+            "T_hot": 252.48737561076524,
+            "T_cold": 234.8693432149042
+          },
+          {
+            "duty": 4750.883541262926,
+            "T_hot": 252.48737561076524,
+            "T_cold": 234.8693432149042
+          },
+          {
+            "duty": 5429.581190014772,
+            "T_hot": 252.48737561076524,
+            "T_cold": 234.8693432149042
+          },
+          {
+            "duty": 6108.278838766619,
+            "T_hot": 252.48737561076524,
+            "T_cold": 234.8693432149042
+          },
+          {
+            "duty": 6786.976487518466,
+            "T_hot": 252.48737561076524,
+            "T_cold": 234.8693432149042
+          },
+          {
+            "duty": 7465.6741362703115,
+            "T_hot": 252.48737561076524,
+            "T_cold": 234.8693432149042
+          },
+          {
+            "duty": 8144.371785022158,
+            "T_hot": 252.48737561076524,
+            "T_cold": 234.8693432149042
+          },
+          {
+            "duty": 8823.069433774004,
+            "T_hot": 252.48737561076524,
+            "T_cold": 234.8693432149042
+          },
+          {
+            "duty": 9501.767082525852,
+            "T_hot": 252.48737561076524,
+            "T_cold": 234.8693432149042
+          },
+          {
+            "duty": 10180.464731277698,
+            "T_hot": 252.48737561076524,
+            "T_cold": 234.8693432149042
+          },
+          {
+            "duty": 10859.162380029544,
+            "T_hot": 252.48737561076524,
+            "T_cold": 234.8693432149042
+          },
+          {
+            "duty": 11537.860028781392,
+            "T_hot": 252.48737561076524,
+            "T_cold": 234.8693432149042
+          },
+          {
+            "duty": 12216.557677533237,
+            "T_hot": 252.48737561076524,
+            "T_cold": 234.8693432149042
+          },
+          {
+            "duty": 12895.255326285083,
+            "T_hot": 252.48737561076524,
+            "T_cold": 234.8693432149042
+          },
+          {
+            "duty": 13573.952975036931,
+            "T_hot": 252.48737561076524,
+            "T_cold": 234.8693432149042
+          },
+          {
+            "duty": 14252.650623788777,
+            "T_hot": 252.48737561076524,
+            "T_cold": 234.8693432149042
+          },
+          {
+            "duty": 14931.348272540623,
+            "T_hot": 252.48737561076524,
+            "T_cold": 234.8693432149042
+          },
+          {
+            "duty": 14973.521739927994,
+            "T_hot": 252.48737561076524,
+            "T_cold": 234.8693432149042
+          },
+          {
+            "duty": 15610.04592129247,
+            "T_hot": 245.75105304461397,
+            "T_cold": 234.8693432149042
+          },
+          {
+            "duty": 16288.743570044317,
+            "T_hot": 238.15000000000003,
+            "T_cold": 234.8693432149042
+          }
+        ]
+      },
+      "extractor": null,
+      "pipe": null,
+      "yields": null
+    },
+    {
+      "name": "high valve",
+      "type": "valve",
+      "inlets": [
+        "propane liquid"
+      ],
+      "outlets": [
+        "propane cold"
+      ],
+      "energy": [],
+      "balance": {
+        "component": 0,
+        "energy": 0
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
+    },
+    {
+      "name": "high compressor",
+      "type": "compressor",
+      "inlets": [
+        "propane vapour"
+      ],
+      "outlets": [
+        "propane hot"
+      ],
+      "energy": [
+        {
+          "name": "work",
+          "rate": 10311.508227840794
+        }
+      ],
+      "balance": {
+        "component": 0,
+        "energy": 0
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
+    },
+    {
+      "name": "condenser",
+      "type": "heater",
+      "inlets": [
+        "propane hot"
+      ],
+      "outlets": [
+        "propane liquid"
+      ],
+      "energy": [
+        {
+          "name": "duty",
+          "rate": -26600.25179788511
+        }
+      ],
+      "balance": {
+        "component": 0,
+        "energy": 0
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
+    }
+  ],
+  "solver": {
+    "method": "wegstein",
+    "tol": 1e-9,
+    "max_iterations": 100
+  },
+  "blocks": [
+    {
+      "units": [
+        "low valve",
+        "cold room",
+        "low compressor",
+        "high valve",
+        "between",
+        "high compressor",
+        "condenser"
+      ],
+      "tears": [
+        "ethane liquid",
+        "propane liquid"
+      ],
+      "cycles": 2,
+      "solved_by": "newton",
+      "iterations": 0,
+      "residuals": [
+        [
+          7.349120784790215e-15,
+          0
+        ]
+      ],
+      "specs": [],
+      "spec_residuals": [],
+      "loops": [
+        "low",
+        "high"
+      ]
+    }
+  ],
+  "notes": [],
+  "balance": {
+    "component": 0,
+    "energy": 0
+  },
+  "worst_unit": {
+    "component": 0,
+    "energy": 3.643666300346004e-15
+  },
+  "specs": [],
+  "loops": [
+    {
+      "name": "low",
+      "stream": "ethane liquid",
+      "units": [
+        "low valve",
+        "cold room",
+        "low compressor",
+        "between"
+      ],
+      "molar_flow": 1,
+      "T": 238.15000000000003,
+      "P": 1400000,
+      "vapour_fraction": 0,
+      "energy": [
+        {
+          "unit": "cold room",
+          "name": "duty",
+          "rate": 10769.594998447836
+        },
+        {
+          "unit": "low compressor",
+          "name": "work",
+          "rate": 5519.148571596481
+        },
+        {
+          "unit": "between",
+          "name": "duty",
+          "rate": -16288.743570044302
+        }
+      ],
+      "sum": 1.4551915228366852e-11
+    },
+    {
+      "name": "high",
+      "stream": "propane liquid",
+      "units": [
+        "high valve",
+        "between",
+        "high compressor",
+        "condenser"
+      ],
+      "molar_flow": 2,
+      "T": 303.15,
+      "P": 1200000,
+      "vapour_fraction": 0,
+      "energy": [
+        {
+          "unit": "between",
+          "name": "duty",
+          "rate": 16288.743570044317
+        },
+        {
+          "unit": "high compressor",
+          "name": "work",
+          "rate": 10311.508227840794
+        },
+        {
+          "unit": "condenser",
+          "name": "duty",
+          "rate": -26600.25179788511
+        }
+      ],
+      "sum": 0
+    }
+  ],
+  "models": [],
+  "crossings": []
+}

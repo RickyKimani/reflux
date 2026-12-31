@@ -208,7 +208,7 @@ fn test_keys_that_cant_be_varied() {
 	l := load(flowsheet_text('reference.toml'))!
 	for key, want in {
 		'unit.coolerx.outlet_T':   'no unit coolerx'
-		'stream.gas.T':            'a key to vary starts with feed. or unit.'
+		'stream.gas.T':            'a key to vary starts with feed., unit., loop., cut. or assay.'
 		'unit.coolr.outlet_T':     'no unit coolr'
 		'unit.cooler.duty':        'unit.cooler has no duty in the file: it gives outlet_T'
 		'unit.cooler.type':        "it isn't a number the unit reads as one"

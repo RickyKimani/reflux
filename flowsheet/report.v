@@ -15,8 +15,9 @@ import v.vmod
 // phase may be liquid2; format 5 (M5b) adds each phase's transport, and how
 // it was had; format 6 (M7) adds a column's stages, specs and solve, and a
 // shortcut column's design, to its unit; format 9 (M13) adds what each block
-// was solved by, and Newton's steps.
-pub const report_format = 9
+// was solved by, and Newton's steps; format 10 (M16) adds the closed loops, and
+// each block's.
+pub const report_format = 10
 
 // Report is a solve's results, or its failure: what the command line writes as
 // JSON and CSV, and prints as a stream table. Every number is SI, and every
@@ -39,6 +40,10 @@ pub:
 	balance    ?Balance @[json_null] // of the whole flowsheet
 	worst_unit ?Balance @[json_null] // the worst unit's, for each balance
 	specs      []SpecReport // each spec as met (format 3)
+	loops      []LoopReport // each closed loop (format 10)
+	// The distillation curves the components were cut from (format 10, M16's D10): left
+	// out where there are none.
+	assays ?[]AssayReport
 	// The file's [model.NAME], each a unit's by name, and each stream that
 	// enters a unit of another model than its own (format 6, M7's D16).
 	models    []NamedModelReport
@@ -61,6 +66,21 @@ pub:
 	from   string // the model it was made in, by name: "" for [model]
 	to     string // the model of the unit it enters
 	jump   f64
+}
+
+// LoopReport is a closed loop (format 10, M16's D6): what goes round it, the state it's
+// in at the stream it's known by, and the heat and work it takes on the way.
+pub struct LoopReport {
+pub:
+	name            string
+	stream          string
+	units           []string // on the way round from the stream
+	molar_flow      f64      // mol/s
+	t               f64 @[json: 'T'] // K
+	p               f64 @[json: 'P'] // Pa
+	vapour_fraction f64
+	energy          []LoopEnergy // W, into what goes round
+	sum             f64          // W, all of energy: nothing, to what the loop was closed to
 }
 
 // SpecReport is a spec as met (format 3): the key it varied and the value
@@ -157,9 +177,52 @@ pub:
 
 pub struct ComponentReport {
 pub:
-	name       string // as the file names it
-	compound   string // as the database does
-	molar_mass f64    // kg/mol
+	name       string     // as the file names it
+	compound   string     // as the database does
+	molar_mass f64        // kg/mol
+	cut        ?CutReport // what a petroleum cut is (format 10, M16's D8)
+}
+
+// CutReport is a petroleum cut as the flowsheet had it: what was measured, and what was
+// estimated from it.
+pub struct CutReport {
+pub:
+	assay                string // the curve it was cut from, or ''
+	boiling_point        f64    // K, at 1 atm
+	specific_gravity     f64    // at 60 °F
+	watson_k             f64
+	critical_temperature f64 // K
+	critical_pressure    f64 // Pa
+	acentric_factor      f64
+	estimated            []string // those of its numbers that are, by their names here
+}
+
+// AssayReport is a distillation curve and what it was cut into (format 10, M16's D10).
+pub struct AssayReport {
+pub:
+	name             string
+	kind             string // 'TBP' or 'D86'
+	specific_gravity f64
+	watson_k         f64
+	molar_mass       f64 // kg/mol
+	// The curve as it was measured, and the true boiling points it was cut up by, from
+	// nothing distilled to all of it.
+	distilled         []f64
+	temperatures      []f64 // K
+	true_distilled    []f64
+	true_temperatures []f64 // K
+	cuts              []AssayCutReport
+	notes             []string
+}
+
+// AssayCutReport is one of a curve's cuts, by its component's name.
+pub struct AssayCutReport {
+pub:
+	name          string
+	from          f64 // the volume distilled where it begins
+	to            f64
+	mass_fraction f64 // of the whole
+	mole_fraction f64
 }
 
 // StreamReport is a stream: its state and flows, on both bases (D9).
@@ -227,6 +290,95 @@ pub:
 	shortcut ?ShortcutReport @[json_null]
 	// exchanger is a heat exchanger's answer (format 6).
 	exchanger ?ExchangerReport @[json_null]
+	// extractor is an extractor's answer (format 10).
+	extractor ?ExtractorReport @[json_null]
+	// pipe is a pipe's answer (format 10).
+	pipe ?PipeReport @[json_null]
+	// yields are what a yield reactor made (format 10).
+	yields ?YieldReport @[json_null]
+}
+
+// YieldReport is what a yield reactor made (format 10, M16's D15), and how each element
+// comes out of it: none where something it made or used has no formula, which are named.
+pub struct YieldReport {
+pub:
+	mass       f64 // kg/s that its yields are of
+	made       []MadeReport
+	elements   []ElementReport
+	no_formula []string
+}
+
+// MadeReport is how much of a component a yield reactor made, by its yield.
+pub struct MadeReport {
+pub:
+	component string
+	rate      f64 // kg/s
+}
+
+// ElementReport is one element's atoms into a unit and out of it.
+pub struct ElementReport {
+pub:
+	element string
+	into    f64 @[json: 'in'] // mol/s of atoms
+	out     f64
+}
+
+// ExtractorReport is an extractor's answer (format 10, M16's D14): each stage, from the one
+// its feed enters, what the solvent takes and what of it is lost, and how it was solved.
+pub struct ExtractorReport {
+pub:
+	stages []ExtractorStageReport
+	// how much of each component that comes mostly with the feed leaves in the extract, and
+	// of each that comes mostly with the solvent in the raffinate, of all of it that's fed
+	taken      []ShareReport
+	lost       []ShareReport
+	iterations int
+	residuals  []f64  // the worst row over the size of its terms, at each iteration and the end
+	start      string // what it was solved from
+}
+
+// ExtractorStageReport is one stage of an extractor.
+pub struct ExtractorStageReport {
+pub:
+	t         f64 @[json: 'T'] // K
+	p         f64 @[json: 'P'] // Pa
+	raffinate f64   // the raffinate leaving it, for the next stage, mol/s
+	extract   f64   // the extract leaving it, for the one before
+	x         []f64 // each component's mole fraction in the raffinate
+	y         []f64 // in the extract
+	k         []f64 @[json: 'K'] // y/x, 0 for a component in neither inlet
+	duty      f64 // W, what holds it at its T, 0 where no heat is added
+}
+
+// ShareReport is how much of a component does something, as a part of all that's fed.
+pub struct ShareReport {
+pub:
+	component string
+	fraction  f64
+}
+
+// PipeReport is a pipe's answer (format 10, M16's D13): where its pressure went, and
+// what flows along it, from the inlet.
+pub struct PipeReport {
+pub:
+	friction     f64 // Pa lost to friction, its fittings' among it
+	rise         f64 // Pa lost to the rise; below 0, gained by going down
+	acceleration f64 // Pa lost to speeding up
+	points       []PipePointReport
+}
+
+// PipePointReport is a pipe at one place along it.
+pub struct PipePointReport {
+pub:
+	length          f64 // m from the inlet
+	t               f64 @[json: 'T'] // K, of what flows as it flows
+	p               f64 @[json: 'P'] // Pa
+	vapour_fraction f64
+	speed           f64    // m/s: two phases', their volumes together
+	liquid_holdup   f64    // the share of the pipe that's full of liquid
+	flow            string // liquid, gas, or two phases' pattern
+	reynolds        f64
+	friction_factor f64 // Darcy's
 }
 
 // ExchangerReport is a heat exchanger's answer (format 6, M7's D17).
@@ -277,6 +429,9 @@ pub:
 	k        []f64 @[json: 'K']        // y/x, 0 for a component in no feed
 	h_liquid f64   @[json: 'H_liquid'] // J/mol
 	h_vapour f64   @[json: 'H_vapour']
+	// a tray's Murphree efficiency, left out of an equilibrium stage; its K is then
+	// φᴸ/φⱽ, not y/x
+	efficiency ?f64
 }
 
 // ColumnSpecReport is a column's spec as met: its two sides in SI, and how
@@ -342,6 +497,7 @@ pub:
 	// evaluation of them, each one's residual (format 3).
 	specs          []string
 	spec_residuals [][]f64
+	loops          []string // the closed loops in it (format 10)
 }
 
 pub struct ErrorReport {
@@ -379,6 +535,9 @@ pub fn (l Loaded) report(sol Solution) Report {
 			column:    column_report(sol.units[i].column)
 			shortcut:  shortcut_report(sol.units[i].shortcut)
 			exchanger: exchanger_report(sol.units[i].exchanger)
+			extractor: l.extractor_report(sol.units[i].extractor)
+			pipe:      pipe_report(sol.units[i].pipe)
+			yields:    l.yield_report(sol.units[i].yields)
 		}
 	}
 	return Report{
@@ -386,6 +545,7 @@ pub fn (l Loaded) report(sol Solution) Report {
 		reflux:     version()
 		status:     'solved'
 		components: l.component_reports()
+		assays:     l.assay_reports()
 		model:      l.model
 		streams:    streams
 		units:      units
@@ -395,8 +555,29 @@ pub fn (l Loaded) report(sol Solution) Report {
 		balance:    sol.balance
 		worst_unit: sol.worst
 		specs:      l.spec_reports(sol)
+		loops:      sol.loops.map(l.loop_report(it, sol.plan.nets))
 		models:     l.models.map(NamedModelReport{it.name, it.report})
 		crossings:  sol.crossings.map(CrossingReport{it.stream, it.from, it.to, it.jump})
+	}
+}
+
+fn (l Loaded) loop_report(x LoopResult, nets []Net) LoopReport {
+	mut units := []string{}
+	for net in nets {
+		if x.stream in net.streams {
+			units = net.units.map(l.sheet.units[it].unit.name)
+		}
+	}
+	return LoopReport{
+		name:            x.name
+		stream:          x.stream
+		units:           units
+		molar_flow:      x.flow
+		t:               x.t
+		p:               x.p
+		vapour_fraction: x.beta
+		energy:          x.energy
+		sum:             x.sum
 	}
 }
 
@@ -523,15 +704,16 @@ fn column_report(c ?ColumnResult) ?ColumnReport {
 	r := c or { return none }
 	return ColumnReport{
 		stages:     r.stages.map(StageReport{
-			t:        it.t
-			p:        it.p
-			v:        it.v
-			l:        it.l
-			x:        it.x
-			y:        it.y
-			k:        it.k
-			h_liquid: it.h_liquid
-			h_vapour: it.h_vapour
+			t:          it.t
+			p:          it.p
+			v:          it.v
+			l:          it.l
+			x:          it.x
+			y:          it.y
+			k:          it.k
+			h_liquid:   it.h_liquid
+			h_vapour:   it.h_vapour
+			efficiency: if it.efficiency < 1.0 { ?f64(it.efficiency) } else { none }
 		})
 		specs:      r.specs.map(ColumnSpecReport{
 			spec:     it.text
@@ -557,6 +739,68 @@ fn exchanger_report(x ?ExchangerResult) ?ExchangerReport {
 		min_approach: r.min_approach
 		approach_at:  r.approach_at
 		curves:       r.points.map(ExchangerPointReport{it.duty, it.t_hot, it.t_cold})
+	}
+}
+
+// extractor_report is an extractor's answer as the report gives it, each component by its
+// name in the file.
+fn (l Loaded) extractor_report(x ?ExtractorResult) ?ExtractorReport {
+	r := x or { return none }
+	return ExtractorReport{
+		stages:     r.stages.map(ExtractorStageReport{
+			t:         it.t
+			p:         it.p
+			raffinate: it.raffinate
+			extract:   it.extract
+			x:         it.x
+			y:         it.y
+			k:         it.k
+			duty:      it.duty
+		})
+		taken:      r.taken.map(ShareReport{l.names[it.component], it.fraction})
+		lost:       r.lost.map(ShareReport{l.names[it.component], it.fraction})
+		iterations: r.iterations
+		residuals:  r.norms
+		start:      r.start
+	}
+}
+
+// pipe_report is a pipe's answer as the report gives it.
+fn pipe_report(x ?PipeResult) ?PipeReport {
+	r := x or { return none }
+	return PipeReport{
+		friction:     r.friction
+		rise:         r.lift
+		acceleration: r.acceleration
+		points:       r.points.map(PipePointReport{
+			length:          it.length
+			t:               it.t
+			p:               it.p
+			vapour_fraction: it.vapour
+			speed:           it.speed
+			liquid_holdup:   it.holdup
+			flow:            it.flow
+			reynolds:        it.reynolds
+			friction_factor: it.factor
+		})
+	}
+}
+
+// yield_report is what a yield reactor made as the report gives it: what it has a yield
+// for, each component by its name in the file.
+fn (l Loaded) yield_report(x ?YieldResult) ?YieldReport {
+	r := x or { return none }
+	mut made := []MadeReport{}
+	for i, rate in r.made {
+		if rate > 0.0 {
+			made << MadeReport{l.names[i], rate}
+		}
+	}
+	return YieldReport{
+		mass:       r.mass
+		made:       made
+		elements:   r.elements.map(ElementReport{it.symbol, it.into, it.out})
+		no_formula: r.uncounted.map(l.names[it])
 	}
 }
 
@@ -588,6 +832,7 @@ pub fn (l Loaded) failure(err IError) Report {
 		status:     'failed'
 		error:      error_report(err)
 		components: l.component_reports()
+		assays:     l.assay_reports()
 		model:      l.model
 		solver:     l.solver_report()
 		blocks:     block_reports(l.sheet, l.plan, history, l.specs)
@@ -613,6 +858,7 @@ fn (l Loaded) component_reports() []ComponentReport {
 			name:       l.names[i] or { c.name }
 			compound:   c.name
 			molar_mass: c.mw
+			cut:        l.petroleum.report_of(l.names[i] or { c.name })
 		}
 	}
 	return out
@@ -756,6 +1002,7 @@ fn block_reports(f Flowsheet, plan Plan, history []TearHistory, specs []Spec) []
 			residuals:      rows
 			specs:          b.specs.map(specs[it].name)
 			spec_residuals: spec_rows
+			loops:          b.loops.map(f.loops[it].name)
 		}
 	}
 	return out

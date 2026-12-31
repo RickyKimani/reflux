@@ -45,7 +45,7 @@ fn (mut s Solver) from_start(specs bool) ! {
 	if !s.warmed {
 		_, worst := s.equations(s.tear_scales(), specs)!
 		if worst <= s.params.tol && !s.raised()! {
-			s.solved_by = 'newton'
+			s.closed('newton')!
 			return
 		}
 		passes--
@@ -71,6 +71,7 @@ fn (s Solver) tear_scales() []f64 {
 // its scale, then each spec's residual. The second value is the largest, each
 // tear's measured as every method's is (compare).
 fn (mut s Solver) equations(scale []f64, specs bool) !([]f64, f64) {
+	s.hold_loops()!
 	x := s.tear_values()
 	s.pass(s.block)!
 	mut f := []f64{cap: x.len + s.block.specs.len}
@@ -81,6 +82,14 @@ fn (mut s Solver) equations(scale []f64, specs bool) !([]f64, f64) {
 		worst = s.compare(x, g, mut change)
 		for i in 0 .. x.len {
 			f << (g[i] - x[i]) / scale[i]
+		}
+		// What a closed loop's stream carries is given, not found.
+		for t, name in s.block.tears {
+			if s.given(name) != none {
+				for i in t * (s.nc + 2) .. t * (s.nc + 2) + s.nc {
+					f[i] = 0.0
+				}
+			}
 		}
 	}
 	if specs {
@@ -114,7 +123,7 @@ fn (mut s Solver) by_newton(passes int, specs bool) ! {
 	mut used, mut stalled, mut least := 1, 0, norm(f)
 	for _ in 0 .. newton_steps {
 		if worst <= s.params.tol && !s.raised()! {
-			s.solved_by = 'newton'
+			s.closed('newton')!
 			return
 		}
 		// A recycle that holds its own pressure closes at any, so there's no
@@ -142,6 +151,7 @@ fn (mut s Solver) by_newton(passes int, specs bool) ! {
 		}
 		s.iterations++
 		x, back := s.x_last.clone(), b.tears.map(s.streams[it])
+		easy := s.easy
 		v := if specs { b.specs.map(s.values[it]) } else { []f64{} }
 		largest_now := norm(f)
 		mut step, mut taken, mut why := 1.0, false, ''
@@ -150,6 +160,7 @@ fn (mut s Solver) by_newton(passes int, specs bool) ! {
 				return s.newton_stopped('the tears are still moving')
 			}
 			used++
+			s.easy = easy
 			mut to := []f64{len: nt, init: x[index] - step * move[index] * scale[index]}
 			for t, name in b.tears {
 				// Each begins from the state it last came back in, which is all there
@@ -234,18 +245,29 @@ fn at_enthalpy(fl thermo.Fluid, s Stream, h f64) Stream {
 
 // newton_step is J⁻¹·f, in the unknowns' scales, J the derivatives of f by the
 // tears' variables and the specs' values.
-fn (s Solver) newton_step(f []f64, scale []f64, width []f64) ![]f64 {
+fn (mut s Solver) newton_step(f []f64, scale []f64, width []f64) ![]f64 {
+	jac := s.newton_matrix(scale, width)!
+	if s.block.loops.len > 0 {
+		s.firm = s.firmness(jac, f.len)
+	}
+	return numeric.lu_factor(jac, f.len)!.solve(f)!
+}
+
+// newton_matrix is J, a row for each equation and a column for each unknown.
+fn (s Solver) newton_matrix(scale []f64, width []f64) ![]f64 {
+	size := scale.len + width.len
 	specs := width.len > 0
 	mut c := Carry{
-		m:      f.len
+		m:      size
 		tears:  scale.len
-		inputs: if specs { s.spec_inputs(s.block, scale.len, f.len) } else { []MovingInput{} }
+		inputs: if specs { s.spec_inputs(s.block, scale.len, size) } else { []MovingInput{} }
 	}
 	s.carry_feeds(mut c)!
+	s.carry_loops(mut c)!
 	s.seed_tears(s.block.tears, 0, mut c)
 	s.carry(s.block.units, mut c)!
 	rows := s.closing(s.block, 0, specs, mut c)!
-	return numeric.lu_factor(square(rows, f.len, 0, scale, width), f.len)!.solve(f)!
+	return square(rows, size, 0, scale, width)
 }
 
 // hold sets a spec's value, within its bounds.

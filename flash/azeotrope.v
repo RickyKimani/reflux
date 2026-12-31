@@ -2,6 +2,7 @@ module flash
 
 import math
 import numeric
+import quantity
 import thermo
 
 // azeotrope_t finds the azeotrope near x0 at pressure P: the T and the
@@ -26,7 +27,7 @@ import thermo
 // liquid, at β = 0, each of composition x.
 pub fn azeotrope_t(model thermo.PhaseModel, p f64, x0 []f64, params VfParams) !FlashResult {
 	if !(p > 0.0) || !math.is_finite(p) {
-		return fail(.bad_input, 'P = ${p} Pa is not a pressure')
+		return fail(.bad_input, 'P = ${quantity.said(p, .pressure)} is not a pressure')
 	}
 	return find_azeotrope(model, .p, p, x0, params)
 }
@@ -34,7 +35,7 @@ pub fn azeotrope_t(model thermo.PhaseModel, p f64, x0 []f64, params VfParams) !F
 // azeotrope_p is azeotrope_t at a given temperature, finding P.
 pub fn azeotrope_p(model thermo.PhaseModel, t f64, x0 []f64, params VfParams) !FlashResult {
 	if !(t > 0.0) || !math.is_finite(t) {
-		return fail(.bad_input, 'T = ${t} K is not a temperature')
+		return fail(.bad_input, 'T = ${quantity.said(t, .temperature)} is not a temperature')
 	}
 	return find_azeotrope(model, .t, t, x0, params)
 }
@@ -94,9 +95,9 @@ fn (a Azeotrope) nearby(x []f64, first IError) !FlashResult {
 
 fn (a Azeotrope) what() string {
 	return if a.given == .t {
-		'the azeotrope at ${a.value} K'
+		'the azeotrope at ${quantity.said(a.value, .temperature)}'
 	} else {
-		'the azeotrope at ${a.value} Pa'
+		'the azeotrope at ${quantity.said(a.value, .pressure)}'
 	}
 }
 
@@ -120,7 +121,7 @@ fn (a Azeotrope) state(v []f64) !([]f64, f64, f64) {
 	tau := math.exp(v[k - 1])
 	t, p := if a.given == .t { a.value, tau } else { tau, a.value }
 	if !(t >= 1.0 && t <= 1e5) || !(p >= 1e-6 && p <= 1e12) {
-		return error('T = ${t} K, P = ${p} Pa is out of range')
+		return error('T = ${quantity.said(t, .temperature)}, P = ${quantity.said(p, .pressure)} is out of range')
 	}
 	return x, t, p
 }
@@ -165,7 +166,7 @@ fn (a Azeotrope) result(v []f64, iterations int) !FlashResult {
 	// azeotrope. (The two phases' G are equal at an azeotrope, so which is
 	// lower says nothing.)
 	if liq.v == vap.v {
-		return fail(.no_convergence, '${a.what()}: at ${t} K and ${p} Pa the model has one phase, its own vapour trivially, so this is no azeotrope')
+		return fail(.no_convergence, '${a.what()}: at ${quantity.said(t, .temperature)} and ${quantity.said(p, .pressure)} the model has one phase, its own vapour trivially, so this is no azeotrope')
 	}
 	// The liquid's own stability, the vapour's composition (its own) aside:
 	// a liquid that would split is a heterogeneous azeotrope, which needs
@@ -173,7 +174,7 @@ fn (a Azeotrope) result(v []f64, iterations int) !FlashResult {
 	check := stability(a.m, t, p, x, tol: verify_tol(a.params.tol))!
 	if !check.stable {
 		tm := if inc := check.incipient() { inc.tm } else { 0.0 }
-		return fail(.more_phases, '${a.what()}: the liquid at ${t} K and ${p} Pa is unstable (tm = ${tm}): a heterogeneous azeotrope, with two liquids')
+		return fail(.more_phases, '${a.what()}: the liquid at ${quantity.said(t, .temperature)} and ${quantity.said(p, .pressure)} is unstable (tm = ${tm}): a heterogeneous azeotrope, with two liquids')
 	}
 	return FlashResult{
 		t:          t

@@ -1,3 +1,6 @@
 /target/
 /gen/schemas
 /binaries/
+
+# What's in the window, and the installers' licences, written by the build (tools/licences.ts)
+/licences/

@@ -51,6 +51,10 @@ class FakeShell {
           else answer();
         } else if (m.method === 'shutdown') h.line(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: null }));
         // A process ends a moment after it's told to, not at once.
+        else if (m.method === 'stopped')
+          h.line(
+            JSON.stringify({ jsonrpc: '2.0', id: m.id, error: { code: -32800, message: 'cancelled', data: m.params } }),
+          );
         else if (m.method === 'exit') {
           if (!this.hang) setTimeout(() => h.exit(0), 1);
         } else if (m.method === 'echo') h.line(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: m.params }));
@@ -118,6 +122,15 @@ describe('the service', () => {
     expect((h[0]?.params as { capabilities: unknown }).capabilities).toEqual({
       general: { positionEncodings: ['utf-16'] },
     });
+  });
+  it("has a run's messages in the units shown, one that was stopped's too", async () => {
+    const { svc } = make();
+    const run = () => ({ report: { reason: 'at 300 K' }, said: { 'at 300 K': 'at 26.85 degC' } });
+    const shown = { reason: 'at 26.85 degC' };
+    expect((await svc.request<{ report: unknown }>('echo', run()).result).report).toEqual(shown);
+    const e: unknown = await svc.request('stopped', run()).result.catch((e: unknown) => e);
+    expect(e).toBeInstanceOf(RpcError);
+    expect((e as RpcError).data).toMatchObject({ report: shown });
   });
   it("is stopped, with no version, until started; a version it doesn't give is none", async () => {
     const { shell, svc } = make();

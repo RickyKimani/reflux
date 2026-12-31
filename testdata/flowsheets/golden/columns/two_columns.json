@@ -1,5 +1,5 @@
 {
-  "format": 9,
+  "format": 10,
   "reflux": "0.13.0",
   "file": "testdata/flowsheets/two_columns.toml",
   "status": "solved",
@@ -562,7 +562,7 @@
           "surface_tension": 0.004719473077361076,
           "transport_notes": [
             "Methane, Ethane, above their Tc, left out: 0.00626981 of the liquid's moles (D9)",
-            "Propane's liquid_thermal_conductivity at 358.164 K, outside its fitted range, 85.47 K to 350.0 K"
+            "Propane's liquid_thermal_conductivity at 358.164 K, outside its fitted range, 85.47 K to 350 K"
           ]
         }
       ]
@@ -1351,7 +1351,10 @@
         "fallback": "inside-out: the inner loop: newton: the system cannot be evaluated at x0: stage 2's bubble point in the simple model has no T (ln K_b = 0.04965270791887108) after 2 outer iterations"
       },
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "valve",
@@ -1371,7 +1374,10 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "depropanizer",
@@ -2009,7 +2015,10 @@
         "fallback": ""
       },
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     }
   ],
   "solver": {
@@ -2028,7 +2037,8 @@
       "iterations": 0,
       "residuals": [],
       "specs": [],
-      "spec_residuals": []
+      "spec_residuals": [],
+      "loops": []
     },
     {
       "units": [
@@ -2040,7 +2050,8 @@
       "iterations": 0,
       "residuals": [],
       "specs": [],
-      "spec_residuals": []
+      "spec_residuals": [],
+      "loops": []
     },
     {
       "units": [
@@ -2052,7 +2063,8 @@
       "iterations": 0,
       "residuals": [],
       "specs": [],
-      "spec_residuals": []
+      "spec_residuals": [],
+      "loops": []
     }
   ],
   "notes": [],
@@ -2065,6 +2077,7 @@
     "energy": 1.6903693673453716e-12
   },
   "specs": [],
+  "loops": [],
   "models": [],
   "crossings": []
 }

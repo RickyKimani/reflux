@@ -232,6 +232,18 @@ fn still_to_do(l flowsheet.Loaded, text string, spans []Span) []Diagnostic {
 			message:  'feed ${name} goes to no inlet: join it to a unit to solve'
 		}
 	}
+	// A loop that nothing feeds and nothing says what goes round (M16), at its first
+	// unit's name.
+	for net in l.sheet.unfilled() {
+		a, b := blank_bytes(spans, '', l.sheet.units[net.units[0]].unit.name)
+		out << Diagnostic{
+			start:    a
+			end:      b
+			severity: .information
+			code:     unfinished
+			message:  l.sheet.not_filled(net)
+		}
+	}
 	return out
 }
 
@@ -257,8 +269,8 @@ fn is_reactions_file(spans []Span) bool {
 			continue
 		}
 		top := sp.keys[0].name
-		if top in ['model', 'unit', 'feed', 'spec', 'study', 'optimize', 'reconcile', 'controller',
-			'dynamic', 'fit', 'solver'] {
+		if top in ['model', 'unit', 'feed', 'loop', 'spec', 'study', 'optimize', 'reconcile',
+			'controller', 'dynamic', 'fit', 'solver'] {
 			return false
 		}
 		if top in ['reaction', 'site', 'definitions'] {

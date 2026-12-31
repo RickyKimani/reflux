@@ -37,14 +37,37 @@ struct Slot {
 	unit      int = -1
 	measure   Measure
 	component int
-	energy    string
+	// cuts is how many components from that one on a curve's name is, and 1 for a
+	// component's own.
+	cuts   int = 1
+	energy string
+}
+
+// flow is a component's flow of a stream's, or a curve's cuts' together.
+fn (s Slot) flow(flows []f64) f64 {
+	mut out := flows[s.component]
+	for k in 1 .. s.cuts {
+		out += flows[s.component + k]
+	}
+	return out
+}
+
+// flow_row is the same of how a stream's flows move, a row of m for each component.
+fn (s Slot) flow_row(n []f64, m int) []f64 {
+	mut out := n[s.component * m..(s.component + 1) * m].clone()
+	for k in 1 .. s.cuts {
+		for j in 0 .. m {
+			out[j] += n[(s.component + k) * m + j]
+		}
+	}
+	return out
 }
 
 // Variables is what an expression over a flowsheet may name (M8's D3), and
 // where each name's value comes from in a solution:
 // - each stream's T, P, F (its molar flow), h (its molar enthalpy) and vf
 //   (its vapour fraction), and each component's flow n[…] and mole
-//   fraction y[…], product.n[CH4];
+//   fraction y[…], product.n[CH4], a distillation curve's being its cuts' together;
 // - each unit's energy streams by their names, reactor.duty, pump.work;
 // - each vessel's T, P, level and amount, drum.level.
 pub struct Variables {
@@ -56,8 +79,13 @@ mut:
 
 // variables are a flowsheet's names for expressions. members name the
 // components as an expression writes them back, and keys give every name a
-// component is known by.
-pub fn (f Flowsheet) variables(members []string, keys map[string]int) Variables {
+// component is known by. spreads are the curves' names, each its cuts' together.
+fn (f Flowsheet) variables(components []string, known map[string]int, spreads []Spread) Variables {
+	mut members, mut keys := components.clone(), known.clone()
+	for x in spreads {
+		keys[x.name] = members.len
+		members << x.name
+	}
 	t := quantity.Dimension.temperature.dim()
 	pressure := quantity.Dimension.pressure.dim()
 	flow := quantity.Dimension.molar_flow.dim()
@@ -137,11 +165,20 @@ pub fn (f Flowsheet) variables(members []string, keys map[string]int) Variables 
 	mut slots := scalar.clone()
 	for fam in families {
 		measure := if fam.name.ends_with('.n') { Measure.n } else { Measure.y }
-		for c in 0 .. members.len {
+		stream := fam.name.all_before_last('.')
+		for c in 0 .. components.len {
 			slots << Slot{
-				stream:    fam.name.all_before_last('.')
+				stream:    stream
 				measure:   measure
 				component: c
+			}
+		}
+		for x in spreads {
+			slots << Slot{
+				stream:    stream
+				measure:   measure
+				component: x.first
+				cuts:      x.mole.len
 			}
 		}
 	}
@@ -274,12 +311,12 @@ fn slot_value(s Slot, streams map[string]Stream, runs []UnitResult) (f64, string
 			st.beta, ''
 		}
 		.n {
-			st.flows[s.component], ''
+			s.flow(st.flows), ''
 		}
 		.y {
 			total := st.total()
 			if total > 0.0 {
-				st.flows[s.component] / total, ''
+				s.flow(st.flows) / total, ''
 			} else {
 				math.nan(), '${s.stream} has no flow'
 			}

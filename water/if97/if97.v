@@ -7,6 +7,7 @@
 module if97
 
 import math
+import quantity
 
 // R7-97's constants, Eqs. (1) to (4).
 pub const r = 461.526 // J/(kg·K), IF97's gas constant
@@ -149,7 +150,7 @@ pub fn dpsat97(t f64) f64 {
 // psat is the saturation pressure from 273.15 K to Tc, refused outside.
 pub fn psat(t f64) !f64 {
 	if !(t >= t_min && t <= tc) {
-		return out_of_range('IF97 has a saturation pressure from ${t_min} K to ${tc} K, not at ${t} K')
+		return out_of_range('IF97 has a saturation pressure from ${quantity.said(t_min, .temperature)} to ${quantity.said(tc, .temperature)}, not at ${quantity.said(t, .temperature)}')
 	}
 	return psat97(t)
 }
@@ -157,7 +158,7 @@ pub fn psat(t f64) !f64 {
 // tsat is the saturation temperature from psat(273.15 K) to pc.
 pub fn tsat(p f64) !f64 {
 	if !(p >= psat97(t_min) && p <= pc) {
-		return out_of_range('IF97 has a saturation temperature from ${psat97(t_min)} Pa to ${pc} Pa, not at ${p} Pa')
+		return out_of_range('IF97 has a saturation temperature from ${quantity.said(psat97(t_min), .pressure)} to ${quantity.said(pc, .pressure)}, not at ${quantity.said(p, .pressure)}')
 	}
 	return tsat97(p)
 }

@@ -34,6 +34,7 @@ fn (mut s Solver) raised() !bool {
 		up << t
 	}
 	streams, runs, from := s.streams.clone(), s.runs.clone(), s.tears_from.clone()
+	easy := s.easy
 	for up.len > 0 {
 		by := pressure_probe * s.lowest(b.tears)
 		s.raise(x, up, by) or { break }
@@ -48,6 +49,7 @@ fn (mut s Solver) raised() !bool {
 			rose[name] = stream.p - streams[name].p > 0.5 * by
 		}
 		s.streams, s.runs, s.tears_from = streams.clone(), runs.clone(), from.clone()
+		s.easy = easy
 		held := up.filter(rose[b.tears[it]])
 		if held.len == up.len {
 			gap := s.headroom(rose)
@@ -61,6 +63,7 @@ fn (mut s Solver) raised() !bool {
 		up = held.clone()
 	}
 	s.streams, s.runs, s.tears_from = streams.clone(), runs.clone(), from.clone()
+	s.easy = easy
 	return false
 }
 

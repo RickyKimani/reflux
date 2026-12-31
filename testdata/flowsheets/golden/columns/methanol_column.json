@@ -1,5 +1,5 @@
 {
-  "format": 9,
+  "format": 10,
   "reflux": "0.13.0",
   "file": "testdata/flowsheets/methanol_column.toml",
   "status": "solved",
@@ -682,7 +682,10 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "separator",
@@ -708,7 +711,10 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "mix",
@@ -729,7 +735,10 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "column",
@@ -1177,7 +1186,10 @@
         "fallback": ""
       },
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     }
   ],
   "solver": {
@@ -1196,7 +1208,8 @@
       "iterations": 0,
       "residuals": [],
       "specs": [],
-      "spec_residuals": []
+      "spec_residuals": [],
+      "loops": []
     },
     {
       "units": [
@@ -1208,7 +1221,8 @@
       "iterations": 0,
       "residuals": [],
       "specs": [],
-      "spec_residuals": []
+      "spec_residuals": [],
+      "loops": []
     },
     {
       "units": [
@@ -1220,7 +1234,8 @@
       "iterations": 0,
       "residuals": [],
       "specs": [],
-      "spec_residuals": []
+      "spec_residuals": [],
+      "loops": []
     },
     {
       "units": [
@@ -1232,7 +1247,8 @@
       "iterations": 0,
       "residuals": [],
       "specs": [],
-      "spec_residuals": []
+      "spec_residuals": [],
+      "loops": []
     }
   ],
   "notes": [],
@@ -1245,6 +1261,7 @@
     "energy": 1.1722319337534063e-13
   },
   "specs": [],
+  "loops": [],
   "models": [
     {
       "name": "nrtl",

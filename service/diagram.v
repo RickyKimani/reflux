@@ -72,7 +72,22 @@ fn flowsheet_json(l flowsheet.Loaded) string {
 		at := if c := d.at { cell_json(c) } else { 'null' }
 		lines << '{"name":${str_json(name)},"bends":[${d.bends.map(cell_json(it)).join(',')}],"at":${at}}'
 	}
-	return '{"units":[${units.join(',')}],"feeds":[${feeds.join(',')}],"products":[${products.map(str_json(it)).join(',')}],"controllers":[${l.controllers.map(controller_json(it, l)).join(',')}],"layout":{"units":[${placed.join(',')}],"streams":[${lines.join(',')}]}}'
+	return '{"units":[${units.join(',')}],"feeds":[${feeds.join(',')}],"products":[${products.map(str_json(it)).join(',')}],"loops":${loops_json(l)},"controllers":[${l.controllers.map(controller_json(it, l)).join(',')}],"layout":{"units":[${placed.join(',')}],"streams":[${lines.join(',')}]}}'
+}
+
+// loops_json is the loops that nothing feeds (M16), each with its units and streams on the
+// way round: a [loop]'s name and the stream it's known by, or "" where none says what
+// goes round it.
+fn loops_json(l flowsheet.Loaded) string {
+	mut out := []string{}
+	for net in l.sheet.nets() or { return '[]' } {
+		mut name, mut stream := '', ''
+		if net.loop >= 0 {
+			name, stream = l.sheet.loops[net.loop].name, l.sheet.loops[net.loop].stream
+		}
+		out << '{"name":${str_json(name)},"stream":${str_json(stream)},"units":${strings_json(net.units.map(l.sheet.units[it].unit.name))},"streams":${strings_json(net.streams)}}'
+	}
+	return '[${out.join(',')}]'
 }
 
 // controller_json is a controller: the streams and units its reading names, what

@@ -2,6 +2,7 @@ module columns
 
 import math
 import numeric
+import quantity
 import thermo
 
 // Russell's inside-out method (D7; Russell, Comp. Chem. Eng. 7, 1983;
@@ -322,7 +323,7 @@ fn (inn &Inner) state(z []f64) !InnerState {
 		for j in 0 .. n {
 			if !(l[j] > 0.0) || !math.is_finite(l[j]) {
 				return InsideOutError{
-					reason: "stage ${j + 1}'s liquid flow of component ${col.active[k]} is ${l[j]} mol/s"
+					reason: "stage ${j + 1}'s liquid flow of component ${col.active[k]} is ${quantity.said(l[j], .molar_flow)}"
 				}
 			}
 			x[col.l_at(j, k)] = l[j]
@@ -586,13 +587,29 @@ pub:
 	second_start bool = true
 }
 
-// solve solves the column by D7's strategy from D8's start.
+// solve solves the column by D7's strategy from D8's start. One with efficiencies
+// starts from its answer with perfect trays (continuation.v).
 pub fn (col &Column) solve(params SolveParams) !Solution {
+	if col.imperfect() && params.method != .newton {
+		return col.from_perfect_trays(params)
+	}
 	return col.solve_from(params.start, params) or {
 		first := err
-		if params.method != .auto || !params.second_start || col.config.condenser == .none
-			|| col.config.reboiler == .none {
+		ends := int(col.config.condenser != .none) + int(col.config.reboiler != .none)
+		if params.method != .auto || !params.second_start || ends == 0 {
 			return first
+		}
+		if ends == 1 {
+			return col.from_an_easier_spec(params) or {
+				if first is SolveError {
+					e := first as SolveError
+					return SolveError{
+						...e
+						reason: '${e.reason}; and ${err.msg()}'
+					}
+				}
+				return first
+			}
 		}
 		other := if params.start == .products { StartKind.linear_t } else { StartKind.products }
 		sol := col.solve_from(other, SolveParams{

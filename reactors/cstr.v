@@ -4,6 +4,7 @@ import flowsheet
 import kinetics
 import math
 import numeric
+import quantity
 import thermo
 
 // Cstr is a continuous stirred-tank reactor (D10): its outlet is its
@@ -125,7 +126,7 @@ fn (sys CstrSystem) eval(x []f64, mut f []f64, mut jac []f64) ! {
 	has_t := x.len > n
 	t := if has_t { x[n] } else { sys.t_fixed }
 	if !(t > 0) {
-		return error('no state at ${t} K')
+		return error('no state at ${quantity.said(t, .temperature)}')
 	}
 	flows := x[..n]
 	for v in flows {

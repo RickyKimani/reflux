@@ -138,7 +138,7 @@ fn refuse(m Model, reason string) IError {
 pub fn eval(m Model, t f64, x []f64, want Want, mut w Work) ! {
 	nc := m.size()
 	if !(t > 0.0) || !math.is_finite(t) {
-		return refuse(m, 'a temperature of ${t} K')
+		return refuse(m, 'a temperature of ${quantity.said(t, .temperature)}')
 	}
 	if x.len != nc {
 		return refuse(m, '${x.len} mole fractions for ${nc} components')
@@ -207,7 +207,7 @@ pub fn eval(m Model, t f64, x []f64, want Want, mut w Work) ! {
 fn finite_answer(m Model, values []f64, what string, t f64, x []f64) ! {
 	for k, v in values {
 		if !math.is_finite(v) {
-			return refuse(m, '${what} of component ${k * x.len / values.len} is ${v} at ${t} K and x = ${x}')
+			return refuse(m, '${what} of component ${k * x.len / values.len} is ${v} at ${quantity.said(t, .temperature)} and x = ${x}')
 		}
 	}
 }
@@ -288,7 +288,7 @@ pub fn (p &Param) text() string {
 fn finite_param(m Model, p &Param, t f64, what string) !numeric.Jet {
 	j := p.at(t)
 	if !math.is_finite(j.v) || !math.is_finite(j.d) || !math.is_finite(j.dd) {
-		return refuse(m, '${what}, ${p.text()}, is ${j.v} at ${t} K')
+		return refuse(m, '${what}, ${p.text()}, is ${j.v} at ${quantity.said(t, .temperature)}')
 	}
 	return j
 }
@@ -305,5 +305,5 @@ fn usable(j numeric.Jet) bool {
 // unusable is the refusal of such a parameter, named by what. (It's only
 // called to refuse, so that a fill that succeeds builds no message.)
 fn unusable(m Model, what string, j numeric.Jet, t f64) IError {
-	return refuse(m, '${what} is ${j.v} at ${t} K, with T-derivatives ${j.d} and ${j.dd}: it must be a positive normal double, and its derivatives finite')
+	return refuse(m, '${what} is ${j.v} at ${quantity.said(t, .temperature)}, with T-derivatives ${j.d} and ${j.dd}: it must be a positive normal double, and its derivatives finite')
 }

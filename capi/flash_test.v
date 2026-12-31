@@ -347,7 +347,7 @@ fn test_stability_is_the_v_apis() {
 	bad := call_stability(fl, 2, [300.0, -1.0], [1e5], [0.5, 0.5], 2)
 	assert bad.status == [point_ok, point_bad_input] && bad.stable[1] == -1
 	assert math.is_nan(bad.tm[1]) && bad.w[2..].all(math.is_nan(it))
-	assert bad.reason == 'T = -1.0 K: a temperature must be finite and above 0'
+	assert bad.reason == 'T = -1 K: a temperature must be finite and above 0'
 }
 
 // v_api is the V API's flash for a spec, as reflux_flash runs it.
@@ -443,10 +443,10 @@ fn test_each_flash_checks_its_values() {
 	why := fn [fl, z] (spec i32, a f64, b f64) string {
 		return call_flash(fl, spec, 2, [a], [b], z, 1).reason
 	}
-	assert why(flash_ph, 0.0, -1e4) == 'P = 0.0 Pa: a pressure must be finite and above 0'
+	assert why(flash_ph, 0.0, -1e4) == 'P = 0 Pa: a pressure must be finite and above 0'
 	assert why(flash_ph, 1e5, math.nan()) == 'H = nan J/mol: it must be finite'
 	assert why(flash_ps, 1e5, math.inf(1)) == 'S = +inf J/(mol K): it must be finite'
-	assert why(flash_tv, 300.0, 0.0) == 'V = 0.0 m3/mol: a molar volume must be finite and above 0'
+	assert why(flash_tv, 300.0, 0.0) == 'V = 0 m3/mol: a molar volume must be finite and above 0'
 	assert why(flash_uv, math.nan(), 1e-3) == 'U = nan J/mol: it must be finite'
 	assert why(flash_tvf, 300.0, 1.5) == 'β = 1.5: a vapour fraction must be between 0 and 1'
 	assert why(flash_pvf, 1e5, math.nan()) == 'β = nan: a vapour fraction must be between 0 and 1'

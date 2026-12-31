@@ -2,6 +2,7 @@ module flowsheet
 
 import math
 import numeric
+import quantity
 import thermo
 
 // Splitter divides its inlet by fractions of the total (D4), or (M7's D18)
@@ -24,7 +25,7 @@ pub fn new_splitter_by_flow(name string, outlet int, flow f64) !Splitter {
 		return bad_spec(name, 'a splitter by flow has two outlets, so outlet ${outlet} is not one')
 	}
 	if !(flow >= 0.0) || !math.is_finite(flow) {
-		return bad_spec(name, 'an outlet flow of ${flow} mol/s')
+		return bad_spec(name, 'an outlet flow of ${quantity.said(flow, .molar_flow)}')
 	}
 	return Splitter{
 		name:      name
@@ -73,7 +74,7 @@ pub fn (s Splitter) calculate(fl thermo.Fluid, inlets []Stream) !Outcome {
 	if s.by_flow >= 0 {
 		total := inlet.total()
 		if s.flow > total {
-			return bad_spec(s.name, 'its outlet ${s.by_flow + 1} is to take ${s.flow} mol/s, more than the ${total} mol/s coming in')
+			return bad_spec(s.name, 'its outlet ${s.by_flow + 1} is to take ${quantity.said(s.flow, .molar_flow)}, more than the ${quantity.said(total, .molar_flow)} coming in')
 		}
 		f := if total > 0.0 { s.flow / total } else { 0.0 }
 		fractions[s.by_flow] = f

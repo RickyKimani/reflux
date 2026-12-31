@@ -1,8 +1,9 @@
 module envelope
 
-import math
 import flash
+import math
 import numeric.continuation
+import quantity
 import thermo
 
 // EnvelopePoint is one point of a line of constant vapour fraction: its T
@@ -104,18 +105,18 @@ pub fn envelope(model thermo.PhaseModel, z []f64, params EnvelopeParams) !Envelo
 	// the start
 	r := if beta == 1.0 {
 		flash.dew_t(m, params.p_start, zz) or {
-			return refuse('envelope', 'no dew point at ${params.p_start} Pa: ${err.msg()}')
+			return refuse('envelope', 'no dew point at ${quantity.said(params.p_start, .pressure)}: ${err.msg()}')
 		}
 	} else if beta == 0.0 {
 		flash.bubble_t(m, params.p_start, zz) or {
-			return refuse('envelope', 'no bubble point at ${params.p_start} Pa: ${err.msg()}')
+			return refuse('envelope', 'no bubble point at ${quantity.said(params.p_start, .pressure)}: ${err.msg()}')
 		}
 	} else {
 		flash.pvf(m, params.p_start, beta, zz) or {
-			return refuse('envelope', 'no point of vapour fraction ${beta} at ${params.p_start} Pa: ${err.msg()}')
+			return refuse('envelope', 'no point of vapour fraction ${beta} at ${quantity.said(params.p_start, .pressure)}: ${err.msg()}')
 		}
 	}
-	x, y := phases_of(r) or { return refuse('envelope', 'the start at ${params.p_start} Pa is not two phases') }
+	x, y := phases_of(r) or { return refuse('envelope', 'the start at ${quantity.said(params.p_start, .pressure)} is not two phases') }
 	mut x0 := []f64{len: nc + 2}
 	for i in 0 .. nc {
 		x0[i] = math.log(y[i] / x[i])
@@ -322,10 +323,10 @@ fn (mut c Line) accept(pt continuation.Point) ?string {
 	}
 	c.metastable << meta
 	if pt.x[nc + 1] > c.p_max {
-		return 'P above ${math.exp(c.p_max)} Pa'
+		return 'P above ${quantity.said(math.exp(c.p_max), .pressure)}'
 	}
 	if pt.x[nc] < c.t_min {
-		return 'T below ${math.exp(c.t_min)} K'
+		return 'T below ${quantity.said(math.exp(c.t_min), .temperature)}'
 	}
 	if c.metastable.len > 1 && pt.x[nc + 1] < c.p_start && pt.tangent[nc + 1] < 0.0 {
 		return "P back below the start's"

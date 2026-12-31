@@ -1,5 +1,5 @@
 {
-  "format": 9,
+  "format": 10,
   "reflux": "0.13.0",
   "file": "testdata/flowsheets/cat1.toml",
   "status": "solved",
@@ -607,7 +607,7 @@
           "thermal_conductivity": 0.09137213667985135,
           "surface_tension": null,
           "transport_notes": [
-            "Methane's vapor_thermal_conductivity at 846.052 K, outside its fitted range, 90.694 K to 600.0 K"
+            "Methane's vapor_thermal_conductivity at 846.052 K, outside its fitted range, 90.694 K to 600 K"
           ]
         }
       ]
@@ -676,8 +676,8 @@
           "thermal_conductivity": 0.1281758780012981,
           "surface_tension": null,
           "transport_notes": [
-            "Methane's vapor_viscosity at 1073.15 K, outside its fitted range, 90.0 K to 1000.0 K",
-            "Methane's vapor_thermal_conductivity at 1073.15 K, outside its fitted range, 90.694 K to 600.0 K"
+            "Methane's vapor_viscosity at 1073.15 K, outside its fitted range, 90 K to 1000 K",
+            "Methane's vapor_thermal_conductivity at 1073.15 K, outside its fitted range, 90.694 K to 600 K"
           ]
         }
       ]
@@ -746,8 +746,8 @@
           "thermal_conductivity": 0.2594443447353291,
           "surface_tension": null,
           "transport_notes": [
-            "Methane's vapor_viscosity at 1073.15 K, outside its fitted range, 90.0 K to 1000.0 K",
-            "Methane's vapor_thermal_conductivity at 1073.15 K, outside its fitted range, 90.694 K to 600.0 K"
+            "Methane's vapor_viscosity at 1073.15 K, outside its fitted range, 90 K to 1000 K",
+            "Methane's vapor_thermal_conductivity at 1073.15 K, outside its fitted range, 90.694 K to 600 K"
           ]
         }
       ]
@@ -883,8 +883,8 @@
           "thermal_conductivity": 0.2052962430644921,
           "surface_tension": null,
           "transport_notes": [
-            "Methane's vapor_viscosity at 1073.15 K, outside its fitted range, 90.0 K to 1000.0 K",
-            "Methane's vapor_thermal_conductivity at 1073.15 K, outside its fitted range, 90.694 K to 600.0 K"
+            "Methane's vapor_viscosity at 1073.15 K, outside its fitted range, 90 K to 1000 K",
+            "Methane's vapor_thermal_conductivity at 1073.15 K, outside its fitted range, 90.694 K to 600 K"
           ]
         }
       ]
@@ -953,8 +953,8 @@
           "thermal_conductivity": 0.12682641480083434,
           "surface_tension": null,
           "transport_notes": [
-            "Methane's vapor_viscosity at 1073.15 K, outside its fitted range, 90.0 K to 1000.0 K",
-            "Methane's vapor_thermal_conductivity at 1073.15 K, outside its fitted range, 90.694 K to 600.0 K"
+            "Methane's vapor_viscosity at 1073.15 K, outside its fitted range, 90 K to 1000 K",
+            "Methane's vapor_thermal_conductivity at 1073.15 K, outside its fitted range, 90.694 K to 600 K"
           ]
         }
       ]
@@ -1315,7 +1315,10 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "preheater",
@@ -1340,7 +1343,10 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "reformer",
@@ -1365,7 +1371,10 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "oxygen heater",
@@ -1390,7 +1399,10 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "anode mix",
@@ -1411,7 +1423,10 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "fuel cell",
@@ -1436,7 +1451,10 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "afterburner",
@@ -1461,7 +1479,10 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "separator",
@@ -1487,7 +1508,10 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "splitter",
@@ -1508,7 +1532,10 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     }
   ],
   "solver": {
@@ -1527,7 +1554,8 @@
       "iterations": 0,
       "residuals": [],
       "specs": [],
-      "spec_residuals": []
+      "spec_residuals": [],
+      "loops": []
     },
     {
       "units": [
@@ -1552,7 +1580,8 @@
         ]
       ],
       "specs": [],
-      "spec_residuals": []
+      "spec_residuals": [],
+      "loops": []
     }
   ],
   "notes": [],
@@ -1565,6 +1594,7 @@
     "energy": 3.751054525709283e-12
   },
   "specs": [],
+  "loops": [],
   "models": [],
   "crossings": []
 }

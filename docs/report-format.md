@@ -1,7 +1,7 @@
 # The report format
 
 `reflux solve plant.toml --json results.json` writes a flowsheet's results as
-JSON, and `--csv streams.csv` its streams as CSV. This is format 9 of the
+JSON, and `--csv streams.csv` its streams as CSV. This is format 10 of the
 JSON, and of the CSV, which is format 1's. It changes only with a new
 `format` number, so that what reads a report can rely on it. Format 2 (M9)
 adds a reactor's profile to its unit, a unit's warnings, an element balance
@@ -21,7 +21,11 @@ failing, and nothing else: a `python` unit reports as any unit does.
 Format 8 (M12) adds `model.eos`, how one of M12's models was built, which
 is left out for every other model. Format 9 (M13) adds what each block was
 solved by, and Newton's steps (`solved_by`, `iterations`), and the method
-`"newton"`.
+`"newton"`. Format 10 (M16) adds the closed loops (`loops`), and which are in each
+block; petroleum cuts, what each was made from (`components[].cut`) and the
+distillation curves they were cut from (`assays`); an extractor's stages (`extractor`), a
+pipe's way along (`pipe`) and what a yield reactor made (`yields`), by unit; and a column's tray efficiencies (`efficiency`, by
+stage).
 
 - **Every number is SI:** K, Pa, mol/s, kg/s, m³/s, J/mol, J/(mol·K), m³/mol
   and W.
@@ -50,7 +54,7 @@ table = pd.read_csv("streams.csv", index_col="stream")
 
 | Key | |
 |---|---|
-| `format` | 9. |
+| `format` | 10. |
 | `reflux` | The version of reflux that wrote it. |
 | `file` | The flowsheet file, as the command line named it. |
 | `status` | `"solved"` or `"failed"`. |
@@ -65,6 +69,8 @@ table = pd.read_csv("streams.csv", index_col="stream")
 | `balance` | How far the whole flowsheet is from closing its balances, or `null` on a failure. |
 | `worst_unit` | The worst unit's, for each balance, or `null` on a failure. |
 | `specs` | Each spec of the file as it was met, in the file's order. Empty without specs, and on a failure. |
+| `loops` | Each closed loop, in the file's order (format 10). Empty without any, and on a failure. |
+| `assays` | Each distillation curve among the components, in their order (format 10). Left out where there are none. |
 | `models` | The file's `[model.NAME]`, each a unit's by its `model` (format 6, M7's D16). Empty for a file with `[model]` alone. |
 | `crossings` | Each stream that enters a unit of another model than the one it was made in (format 6). Empty with one model, and on a failure. |
 
@@ -75,6 +81,38 @@ table = pd.read_csv("streams.csv", index_col="stream")
 | `name` | As the file names it. |
 | `compound` | As the database does. |
 | `molar_mass` | kg/mol. |
+| `cut` | What a petroleum cut is (format 10). Left out for a compound. |
+
+### `components[].cut`
+
+| Key | |
+|---|---|
+| `assay` | The distillation curve it was cut from, or `""` for a `[cut.NAME]`. |
+| `boiling_point` | K, at 1 atm. |
+| `specific_gravity` | At 60 °F. |
+| `watson_k` | Watson's K: about 12.7 for a paraffin, 10 for an aromatic. |
+| `critical_temperature` | K. |
+| `critical_pressure` | Pa. |
+| `acentric_factor` | ω. |
+| `estimated` | Which of its numbers are estimates, `molar_mass` among them, by their names here. The model's `notes` say whose. |
+
+### `assays[]`
+
+A distillation curve and what it was cut into (format 10).
+
+| Key | |
+|---|---|
+| `name` | As the file names it. |
+| `kind` | `"TBP"` or `"D86"`. |
+| `specific_gravity` | The whole's, at 60 °F. |
+| `watson_k` | The whole's, and each cut's. |
+| `molar_mass` | The whole's, kg/mol. |
+| `distilled` | How much had distilled at each point the file gives, as fractions of the volume. |
+| `temperatures` | The temperature at each, K. |
+| `true_distilled` | The same of the true boiling points it was cut up by, from nothing distilled to all of it. |
+| `true_temperatures` | The temperature at each, K. |
+| `cuts` | Its cuts, lightest first, each `{"name", "from", "to", "mass_fraction", "mole_fraction"}`: the volumes distilled it lies between, and its share of the whole. |
+| `notes` | What was done to the curve: turned into true boiling points, or carried on past its ends. |
 
 ### `model`
 
@@ -205,12 +243,15 @@ liquid with more has none. A stream as a whole has none: its phases' μ and
 | `column` | A column's answer (format 6, M7's D15), or `null` for a unit that isn't one. |
 | `shortcut` | A shortcut column's design (format 6), or `null`. |
 | `exchanger` | A heat exchanger's answer (format 6, M7's D17), or `null`. |
+| `extractor` | An extractor's (format 10, M16's D14), or `null`. |
+| `pipe` | A pipe's (format 10, M16's D13), or `null`. |
+| `yields` | What a yield reactor made (format 10, M16's D15), or `null`. |
 
 ### `units[].energy[]`
 
 | Key | |
 |---|---|
-| `name` | `"duty"` for heat, `"work"` for shaft work. |
+| `name` | `"duty"` for heat, `"work"` for shaft work, `"lift"` for what a pipe's rise takes, and `"formation"` for what a yield reactor's `heat_of_reaction` puts right. A column's are its own names. |
 | `rate` | W, into the unit's material: a cooler's duty is below 0, and a pump's work above. |
 
 ### `units[].profile[]`
@@ -235,12 +276,12 @@ each heater's by its name.
 |---|---|
 | `stages` | Each stage, from the top: a condenser is stage 1, a reboiler the last. |
 | `specs` | Each spec as met, in the file's order. |
-| `method` | What finished it: `"inside-out, then Naphtali–Sandholm"`, `"Naphtali–Sandholm"` (from D8's start, or forced), `"Naphtali–Sandholm, from fewer stages (N)"` (continuation in the stages, from a column of N), any of these followed by `", from the linear-T start"` (D8's second start, where everything from the first failed), or `"Naphtali–Sandholm, from the last answer"` (a warm start, in a study or a recycle). |
+| `method` | What finished it: `"inside-out, then Naphtali–Sandholm"`, `"Naphtali–Sandholm"` (from D8's start, or forced), `"Naphtali–Sandholm, from fewer stages (N)"` (continuation in the stages, from a column of N), any of these followed by `", from the linear-T start"` (D8's second start, where everything from the first failed), `"Naphtali–Sandholm, from boilup_ratio = 1"` or `"…, from reflux_ratio = 2"` (a column with a reboiler or a condenser alone, walked to its spec from that one), or `"Naphtali–Sandholm, from the last answer"` (a warm start, in a study or a recycle). |
 | `iterations` | Naphtali–Sandholm's iterations. |
 | `residuals` | Naphtali–Sandholm's worst row at each iteration, over the size of its terms, and at the end. |
 | `outer` | Inside-out's outer iterations, 0 if it didn't run. |
 | `inner` | Its inner iterations, in all. |
-| `fallback` | Why inside-out didn't give the start, if Naphtali–Sandholm ran from D8's start after it; else `""`. |
+| `fallback` | Why inside-out didn't give the start, if Naphtali–Sandholm ran from D8's start after it, or that nothing reached the spec from its own start; else `""`. |
 
 ### `units[].column.stages[]`
 
@@ -252,9 +293,10 @@ each heater's by its name.
 | `L` | The liquid leaving it for the stage below, mol/s, draws apart. |
 | `x` | Each component's mole fraction in its liquid. |
 | `y` | In its vapour (a total condenser's incipient vapour). |
-| `K` | y/x, 0 for a component in no feed. |
+| `K` | y/x, 0 for a component in no feed. On a tray with an efficiency it's what y/x would be at equilibrium, by the two phases as they are. |
 | `H_liquid` | The liquid's molar enthalpy as it leaves, J/mol: a total condenser's at its subcooled T. |
 | `H_vapour` | The vapour's, J/mol. |
+| `efficiency` | A tray's Murphree efficiency, where it has one below 1; an equilibrium stage has no such key. |
 
 ### `units[].column.specs[]`
 
@@ -305,6 +347,90 @@ no energy streams, its duty going from one side to the other.
 | `T_hot` | K. |
 | `T_cold` | K. |
 
+### `units[].extractor`
+
+An extractor's answer (M16's D14): its stages, and what its solvent takes.
+
+| Key | |
+|---|---|
+| `stages` | Each stage, from the one its feed enters. |
+| `taken` | Each component that comes mostly with the feed, and how much of it leaves in the extract. |
+| `lost` | Each that comes mostly with the solvent, and how much of it leaves in the raffinate. |
+| `iterations` | Newton's. |
+| `residuals` | The worst row over the size of its terms, at each iteration and at the end. |
+| `start` | What it was solved from, in words. |
+
+### `units[].extractor.stages[]`
+
+| Key | |
+|---|---|
+| `T` | K. |
+| `P` | Pa. |
+| `raffinate` | mol/s of it leaving the stage, for the next. |
+| `extract` | mol/s of it leaving the stage, for the one before. |
+| `x` | Each component's mole fraction in the raffinate, in the order of `components`. |
+| `y` | In the extract. |
+| `K` | y/x, 0 for a component in neither inlet. |
+| `duty` | W, what holds the stage at its T: 0 where no heat is added. |
+
+### `units[].extractor.taken[]`, `units[].extractor.lost[]`
+
+| Key | |
+|---|---|
+| `component` | |
+| `fraction` | Of all of it that's fed, by both inlets. |
+
+### `units[].pipe`
+
+A pipe's answer (M16's D13): where its pressure went. The three add up to what it lost.
+
+| Key | |
+|---|---|
+| `friction` | Pa, its fittings' among it. |
+| `rise` | Pa, below 0 where it goes down. |
+| `acceleration` | Pa, lost to speeding up as it expands. |
+| `points` | What flows at its inlet and at each point the integrator stopped at. |
+
+### `units[].pipe.points[]`
+
+| Key | |
+|---|---|
+| `length` | m from the inlet. |
+| `T` | K, of what flows as it flows. A fast gas's is below its stream's, which is at rest. |
+| `P` | Pa. |
+| `vapour_fraction` | By moles. |
+| `speed` | m/s, two phases' volumes together over the pipe's section. |
+| `liquid_holdup` | The share of the pipe that's full of liquid. |
+| `flow` | `"gas"`, `"liquid"`, or two phases' pattern: `"segregated"`, `"transition"`, `"intermittent"` or `"distributed"`. |
+| `reynolds` | Its Reynolds number. |
+| `friction_factor` | Darcy's, four times Fanning's. |
+
+### `units[].yields`
+
+What a yield reactor made (M16's D15).
+
+| Key | |
+|---|---|
+| `mass` | kg/s of what its yields are of. |
+| `made` | Each product. |
+| `elements` | How each element comes out of it. Empty where something made or used has no formula. |
+| `no_formula` | What that is, by name: a petroleum cut. |
+
+### `units[].yields.made[]`
+
+| Key | |
+|---|---|
+| `component` | |
+| `rate` | kg/s made of it, by its yield. |
+
+### `units[].yields.elements[]`
+
+| Key | |
+|---|---|
+| `element` | Its symbol. |
+| `in` | mol/s of its atoms in. |
+| `out` | Out. |
+
 ### `models[]`
 
 | Key | |
@@ -346,6 +472,23 @@ models' residual enthalpies' difference (both share the ideal gas).
 | `residuals` | A row for each pass, holding each tear's largest change in that pass as a fraction of its scale: a component's flow against the stream's total flow, P against itself, and H against RT. It converged when the last row is within `tol`. Empty for a block with no tears, which is calculated once, and for one in which a failure came before a pass finished. |
 | `specs` | The specs met with the block, by name: those whose links put the block together (D5 in [m8-plan.md](m8-plan.md)). |
 | `spec_residuals` | A row for each evaluation of the block's specs, each one's residual as a fraction of its scale (`specs[].residual`). Empty for a block without specs. |
+| `loops` | The closed loops in it, by name (format 10). It's solved by Newton's method then, whatever `solver.method` says. |
+
+### `loops[]`
+
+Each closed loop, `[loop.NAME]` in the file (format 10).
+
+| Key | |
+|---|---|
+| `name` | As the file names it. |
+| `stream` | The stream it's known by. |
+| `units` | Its units, on the way round from that stream. |
+| `molar_flow` | What goes round, mol/s. |
+| `T` | The stream's, K, as the solve found it. |
+| `P` | The stream's, Pa, as the solve found it. |
+| `vapour_fraction` | The stream's. |
+| `energy` | The heat and work into what goes round, each `{"unit", "name", "rate"}`, W: every energy stream of its units, and for a heat exchanger the heat its other side gives it, `"duty"`. A stream taken up in another model has its jump, `"model"`. |
+| `sum` | What those add up to, W: nothing, to the tolerance the loop was closed to. |
 
 ### `specs[]`
 
@@ -371,7 +514,7 @@ models' residual enthalpies' difference (both share the ideal gas).
 
 | Key | |
 |---|---|
-| `kind` | `"bad_file"`, `"bad_flowsheet"`, `"bad_specification"`, `"flash_failed"`, `"no_convergence"`, `"unbalanced"`, `"reaction_failed"` (a reactor's equilibrium, integration or Newton), `"spec_not_met"` (a spec's target out of reach of its bounds, or not met), `"column_failed"` (a column's solve, saying how far it got) or `"unit_failed"` (a `python` unit's class raised, its traceback the reason, or gave an outlet it can't use), `"cancelled"` (stopped by `reflux serve`'s cancel, M14: only in the service's answer, never a report the command line writes, so the format stays 8), and `"other"` for anything else. |
+| `kind` | `"bad_file"`, `"bad_flowsheet"`, `"bad_specification"`, `"flash_failed"`, `"no_convergence"`, `"unbalanced"`, `"reaction_failed"` (a reactor's equilibrium, integration or Newton), `"spec_not_met"` (a spec's target out of reach of its bounds, or not met), `"column_failed"` (a column's or an extractor's solve, saying how far it got) or `"unit_failed"` (a `python` unit's class raised, its traceback the reason, or gave an outlet it can't use), `"cancelled"` (stopped by `reflux serve`'s cancel, M14: only in the service's answer, never a report the command line writes, so the format stays 8), and `"other"` for anything else. |
 | `message` | All of it, as one line. |
 | `unit` | The unit at fault, or `""`. |
 | `reason` | Why, in words. |

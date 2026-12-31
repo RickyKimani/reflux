@@ -69,8 +69,8 @@ export async function walk(app, save) {
   await type(app, box(form, 'Bottoms'), 'bottom');
   await choose('Light key', 'propane');
   await choose('Heavy key', 'n-butane');
-  await type(app, box(form, 'Of it, to the distillate').first(), '0.99');
-  await type(app, box(form, 'Of it, to the distillate').last(), '0.01');
+  await type(app, box(form, 'Light key distilled'), '0.99');
+  await type(app, box(form, 'Heavy key distilled'), '0.01');
   await type(app, box(form, 'Reflux over the least'), '1.3');
   await choose('Condenser', 'Total');
   await type(app, box(form, 'Pressure'), '10');
@@ -118,8 +118,8 @@ export async function tries(app) {
     for (const [f, v] of [field].flat().map((f, i) => [f, [value].flat()[i]])) await type(app, f(form), v);
     await close(app, form);
   };
-  const light = (form) => box(form, 'Of it, to the distillate').first();
-  const heavy = (form) => box(form, 'Of it, to the distillate').last();
+  const light = (form) => box(form, 'Light key distilled');
+  const heavy = (form) => box(form, 'Heavy key distilled');
   const over = (form) => box(form, 'Reflux over the least');
   await set([light, heavy], ['0.999', '0.001']);
   await app.solved();

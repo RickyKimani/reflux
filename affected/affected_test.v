@@ -40,7 +40,7 @@ fn test_numeric_names_nearly_everything() {
 	assert run.len >= all.len * 9 / 10, '${run.len} of ${all.len}'
 	for s in skipped {
 		m := affected.module_of(s)
-		assert m in ['affected', 'chem', 'cmdline', 'quantity', 'release', 'water.if97'], s
+		assert m in ['affected', 'chem', 'cmdline', 'hydraulics', 'quantity', 'release', 'water.if97'], s
 	}
 	// The C API sees it, so the Python tests are named.
 	assert p.notes.any(it.contains('python.vsh'))

@@ -109,7 +109,7 @@ pub fn (r Record) formula() !chem.Formula {
 		said << s.smiles_why
 	}
 	said << if s.mw > 0 { 'its molar mass is ${s.mw * 1e3} g/mol' } else { 'it has no molar mass' }
-	return error('${r.name} (${r.ids.cas}) has no formula that two of its structure, SMILES and molar mass agree on: ${said.join('; ')}')
+	return error('${r.called()} has no formula that two of its structure, SMILES and molar mass agree on: ${said.join('; ')}')
 }
 
 fn grams(f chem.Formula) string {

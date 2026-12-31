@@ -17,6 +17,9 @@ pub enum NameKind {
 	reconcile
 	controller
 	dynamic
+	loop
+	cut
+	assay
 }
 
 // analyses are the kinds of table that name themselves alone, by their table's name:
@@ -28,6 +31,9 @@ const analyses = {
 	'reconcile':  .reconcile
 	'controller': .controller
 	'dynamic':    .dynamic
+	'loop':       .loop
+	'cut':        .cut
+	'assay':      .assay
 }
 
 // Occurrence is a name written at bytes of the document, and whether it's
@@ -39,6 +45,7 @@ pub:
 	start   int
 	end     int
 	defines bool
+	tail    string // what's written after the name in the same word: a curve's cut's _2
 }
 
 // occurrences are every name the document writes, in order.
@@ -46,6 +53,7 @@ pub fn occurrences(text string, st &State) []Occurrence {
 	spans := st.checked.spans
 	defs := definitions(spans)
 	known := variable_names(st)
+	oils := petroleum_names(spans)
 	mut units := map[string]bool{}
 	for name in unit_names(spans) {
 		units[name] = true
@@ -67,7 +75,12 @@ pub fn occurrences(text string, st &State) []Occurrence {
 				&& sp.keys[1].name in ['unit', 'stream'] {
 				key := sp.keys[2]
 				kind := if sp.keys[1].name == 'unit' { NameKind.unit } else { NameKind.stream }
-				out << Occurrence{kind, key.name, key.start, key.end, false}
+				out << Occurrence{
+					kind:  kind
+					name:  key.name
+					start: key.start
+					end:   key.end
+				}
 				continue
 			}
 			top := sp.keys[0].name
@@ -83,14 +96,36 @@ pub fn occurrences(text string, st &State) []Occurrence {
 			}
 			// [study.NAME.report] names the study [study.NAME] defines.
 			whole := sp.keys.len == 2 || top !in analyses
-			out << Occurrence{kind, key.name, key.start, key.end, whole
-				&& sp.keys[0].name != 'estimate'}
+			out << Occurrence{
+				kind:    kind
+				name:    key.name
+				start:   key.start
+				end:     key.end
+				defines: whole && sp.keys[0].name != 'estimate'
+			}
 			continue
 		}
 		if sp.kind == .entry && sp.depth == 0 && sp.path.starts_with('definitions.')
 			&& sp.keys.len > 0 {
 			key := sp.keys[sp.keys.len - 1]
-			out << Occurrence{.definition, key.name, key.start, key.end, true}
+			out << Occurrence{
+				kind:    .definition
+				name:    key.name
+				start:   key.start
+				end:     key.end
+				defines: true
+			}
+		}
+		if sp.kind == .entry && oils.len > 0 && sp.keys.len > 0 && sp.path.contains('.') {
+			// A key of a table by component.
+			key := sp.keys.last()
+			if o := oil_at(key.name, key.start, key.end, oils) {
+				if holder := read_of(st.reads, sp.path.all_before_last('.')) {
+					if holder.kind == .by_species {
+						out << o
+					}
+				}
+			}
 		}
 		if sp.kind !in [.entry, .element] || sp.value != .text {
 			continue
@@ -102,11 +137,26 @@ pub fn occurrences(text string, st &State) []Occurrence {
 				if is_outlet(sp.path, outlet_ports) {
 					on_outlet[out.len] = true
 				}
-				out << Occurrence{.stream, text[a..b], a, b, false}
+				out << Occurrence{
+					kind:  .stream
+					name:  text[a..b]
+					start: a
+					end:   b
+				}
 			}
 			.choice {
 				if sp.path.ends_with('.reaction') {
-					out << Occurrence{.reaction, text[a..b], a, b, false}
+					out << Occurrence{
+						kind:  .reaction
+						name:  text[a..b]
+						start: a
+						end:   b
+					}
+				}
+			}
+			.species {
+				if o := oil_at(text[a..b], a, b, oils) {
+					out << o
 				}
 			}
 			.input {
@@ -115,19 +165,40 @@ pub fn occurrences(text string, st &State) []Occurrence {
 				c := content(text, sp)
 				v := c.str()
 				p := v.split('.')
-				if p.len >= 3 && p[0] in ['unit', 'feed', 'controller'] {
+				if p.len >= 3 && p[0] in ['unit', 'feed', 'controller', 'loop', 'cut', 'assay'] {
 					from := p[0].len + 1
 					of := match p[0] {
 						'unit' { NameKind.unit }
 						'feed' { NameKind.stream }
+						'loop' { NameKind.loop }
+						'cut' { NameKind.cut }
+						'assay' { NameKind.assay }
 						else { NameKind.controller }
 					}
-					out << Occurrence{of, p[1], c.at[from], c.at[from + p[1].runes().len], false}
+					out << Occurrence{
+						kind:  of
+						name:  p[1]
+						start: c.at[from]
+						end:   c.at[from + p[1].runes().len]
+					}
+				}
+				// feed.crude.molar_flows.naphtha names a component too.
+				last := p.last()
+				if p.len >= 4 {
+					from := c.runes.len - last.runes().len
+					if o := oil_at(last, c.at[from], c.at[c.runes.len], oils) {
+						out << o
+					}
 				}
 			}
 			.list {
 				if sp.kind == .element && sp.path.all_before_last('[').ends_with('.reactions') {
-					out << Occurrence{.reaction, text[a..b], a, b, false}
+					out << Occurrence{
+						kind:  .reaction
+						name:  text[a..b]
+						start: a
+						end:   b
+					}
 				}
 			}
 			.expression, .equation {
@@ -142,9 +213,23 @@ pub fn occurrences(text string, st &State) []Occurrence {
 					if t.typ == t_namespace {
 						name := word.trim('\'"')
 						kind := if units[name] { NameKind.unit } else { NameKind.stream }
-						out << Occurrence{kind, name, t.start, t.end, false}
+						out << Occurrence{
+							kind:  kind
+							name:  name
+							start: t.start
+							end:   t.end
+						}
 					} else if t.typ == t_definition {
-						out << Occurrence{.definition, word, t.start, t.end, false}
+						out << Occurrence{
+							kind:  .definition
+							name:  word
+							start: t.start
+							end:   t.end
+						}
+					} else if t.typ == t_species {
+						if o := oil_at(word.trim('\'"'), t.start, t.end, oils) {
+							out << o
+						}
 					}
 				}
 			}
@@ -267,8 +352,8 @@ const sections = ['Basis', 'Flowsheet', 'Analysis', 'Settings']
 // section_of is where a table goes among them.
 fn section_of(top string) int {
 	return match top {
-		'components', 'model', 'transport', 'reaction', 'site', 'definitions' { 0 }
-		'feed', 'estimate', 'unit' { 1 }
+		'components', 'cut', 'assay', 'model', 'transport', 'reaction', 'site', 'definitions' { 0 }
+		'feed', 'loop', 'estimate', 'unit' { 1 }
 		'controller', 'spec', 'study', 'optimize', 'reconcile', 'dynamic', 'fit' { 2 }
 		else { 3 }
 	}
@@ -277,7 +362,7 @@ fn section_of(top string) int {
 fn symbol_kind(top string) int {
 	return match top {
 		'unit' { s_class }
-		'feed', 'estimate' { s_object }
+		'feed', 'loop', 'estimate', 'cut', 'assay' { s_object }
 		'reaction' { s_event }
 		'definitions' { s_variable }
 		'controller', 'spec', 'study', 'optimize', 'reconcile', 'dynamic', 'fit' { s_function }

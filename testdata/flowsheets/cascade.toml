@@ -1,0 +1,65 @@
+# Two closed loops in one flowsheet (docs/m16-plan.md, criterion 3): an ethane fridge
+# whose condenser is what a propane fridge cools.
+format = 11
+
+[components]
+names = ["propane", "ethane"]
+
+[model]
+equation = "PR"
+
+[loop.low]
+stream = "ethane liquid"
+flow = "1 mol/s"
+mole_fractions = { ethane = 1 }
+
+[loop.high]
+stream = "propane liquid"
+flow = "2 mol/s"
+mole_fractions = { propane = 1 }
+
+[unit."low valve"]
+type = "valve"
+in = "ethane liquid"
+out = "ethane cold"
+outlet_P = "1.5 bar"
+
+[unit."cold room"]
+type = "heater"
+in = "ethane cold"
+out = "ethane vapour"
+outlet_vapour_fraction = 1
+
+[unit."low compressor"]
+type = "compressor"
+in = "ethane vapour"
+out = "ethane hot"
+outlet_P = "14 bar"
+efficiency = 0.75
+
+[unit.between]
+type = "heat_exchanger"
+hot_in = "ethane hot"
+hot_out = "ethane liquid"
+cold_in = "propane cold"
+cold_out = "propane vapour"
+hot_outlet_T = "-35 degC"
+
+[unit."high valve"]
+type = "valve"
+in = "propane liquid"
+out = "propane cold"
+outlet_P = "1.2 bar"
+
+[unit."high compressor"]
+type = "compressor"
+in = "propane vapour"
+out = "propane hot"
+outlet_P = "12 bar"
+efficiency = 0.75
+
+[unit.condenser]
+type = "heater"
+in = "propane hot"
+out = "propane liquid"
+outlet_T = "30 degC"

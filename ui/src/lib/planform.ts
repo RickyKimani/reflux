@@ -139,6 +139,7 @@ export function inputWords(type: string, path: string, table: Table | null = nul
   if (at === 'fractions') return typeof last === 'number' ? `Split fraction ${last + 1}` : `Fraction of ${last}`;
   if (at === 'start') return `Starting fraction of ${more}`;
   if (at === 'flows') return `Flow to ${last}`;
+  if (at === 'yields') return `Yield of ${last}`;
   if (at === 'parameters') return String(last);
   if (at === 'conversions') return `Conversion of step ${Number(last) + 1}`;
   if (at === 'specs') {
@@ -154,7 +155,7 @@ export function inputWords(type: string, path: string, table: Table | null = nul
     return left ? `Specification ${left}` : `Specification ${Number(last) + 1}`;
   }
   if (typeof last === 'number') {
-    const one = { draws: 'Side draw', heaters: 'Side heater' }[at] ?? capital(at);
+    const one = { draws: 'Side draw', heaters: 'Side heater', efficiencies: 'Tray group' }[at] ?? capital(at);
     return `${one} ${last + 1}${more === undefined ? '' : `’s ${capital(String(more)).toLowerCase()}`}`;
   }
   return capital(String(last ?? at));

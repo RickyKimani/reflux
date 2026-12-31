@@ -1,0 +1,66 @@
+# Two of Seader, Henley and Roper's columns on an absorption oil (Separation Process
+# Principles, 3rd edition), which M7 left for want of a petroleum cut (M16's step 10):
+#
+# - the absorber of Example 10.4, six stages at 400 psia, where 165 lbmol/h of oil takes
+#   propane and heavier out of 800 lbmol/h of gas;
+# - the reboiled absorber of Example 10.8, thirteen stages with the reboiler, whose
+#   500 lbmol/h of oil takes them out of the same gas halfway up.
+#
+# The book says nothing of the oil but its name, so this one's boiling point and density
+# are ours: 200 °C and a specific gravity of 0.80, a light gas oil of about 160 g/mol.
+format = 11
+
+[components]
+names = ["methane", "ethane", "propane", "n-butane", "n-pentane", "oil"]
+
+[cut.oil]
+boiling_point = "200 degC"
+specific_gravity = 0.80
+
+[model]
+equation = "PR"
+
+[feed.gas]
+T = "105 degF"
+P = "400 psi"
+molar_flows = { methane = "160 lbmol/h", ethane = "370 lbmol/h", propane = "240 lbmol/h", n-butane = "25 lbmol/h", n-pentane = "5 lbmol/h" }
+
+[feed.lean]
+T = "90 degF"
+P = "400 psi"
+molar_flows = { n-butane = "0.05 lbmol/h", n-pentane = "0.78 lbmol/h", oil = "164.17 lbmol/h" }
+
+[feed."rich gas"]
+T = "105 degF"
+P = "400 psi"
+molar_flows = { methane = "160 lbmol/h", ethane = "370 lbmol/h", propane = "240 lbmol/h", n-butane = "25 lbmol/h", n-pentane = "5 lbmol/h" }
+
+[feed."lean oil"]
+T = "90 degF"
+P = "400 psi"
+molar_flows = { n-butane = "0.15 lbmol/h", n-pentane = "2.36 lbmol/h", oil = "497.49 lbmol/h" }
+
+[unit.absorber]
+type = "column"
+stages = 6
+feeds = { oil = 1, gas = 6 }
+oil = "lean"
+gas = "gas"
+vapour = "dry gas"
+bottoms = "rich"
+condenser = "none"
+reboiler = "none"
+pressure = "400 psi"
+
+[unit."reboiled absorber"]
+type = "column"
+stages = 13
+feeds = { oil = 1, gas = 7 }
+oil = "lean oil"
+gas = "rich gas"
+vapour = "overhead"
+bottoms = "rich oil"
+condenser = "none"
+reboiler = "partial"
+pressure = "400 psi"
+specs = ["bottoms.F = 770 lbmol/h"]

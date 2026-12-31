@@ -2,6 +2,7 @@ module flash
 
 import math
 import numeric
+import quantity
 import thermo
 
 // A vessel's state (M13's D17): its T, P and phases from what it holds, its
@@ -82,11 +83,18 @@ struct Holding {
 	z    []f64
 	held [2]Held
 	want [2]f64
+	// trusted is with the phases it settles in taken as all there are, for whoever proves
+	// it later (Following).
+	trusted bool
 }
 
 // holding is the state of what holds these, from r, its state an instant
 // before: the amounts it had needn't be r's, nor need its phases.
 pub fn (r FlashResult) holding(fluid thermo.Fluid, hold Hold) !FlashResult {
+	return r.settling(fluid, hold, false)!
+}
+
+fn (r FlashResult) settling(fluid thermo.Fluid, hold Hold, trusted bool) !FlashResult {
 	fl := thermo.Fluid{
 		...fluid
 		model: thermo.for_one_thread(fluid.model)
@@ -108,7 +116,7 @@ pub fn (r FlashResult) holding(fluid thermo.Fluid, hold Hold) !FlashResult {
 			want[q] = x / total
 		}
 	}
-	h := Holding{fl, normalised(hold.n), hold.held, want}
+	h := Holding{fl, normalised(hold.n), hold.held, want, trusted}
 	return h.solve(r)
 }
 
@@ -124,11 +132,12 @@ fn (h Holding) solve(r FlashResult) !FlashResult {
 	// else to start from should Newton fail on its way from it.
 	mut before := Settled{}
 	mut edge := math.inf(1)
-	mut others := [][]Part{}
-	if first.phases.len == 1 {
+	mut others := []Near{}
+	mut halved := first.phases.len == 1
+	if halved {
 		// Too far, it may be, for the one phase it was: a liquid that must now fill
 		// ten times its volume.
-		others << h.halves()
+		others << h.halves(first)
 	}
 	for _ in 0 .. 24 {
 		got := h.newton(now) or {
@@ -145,43 +154,80 @@ fn (h Holding) solve(r FlashResult) !FlashResult {
 						...now
 						phases: left
 					}
+					if left.len == 1 && !halved {
+						// And so it may be for the one that's left.
+						others << h.halves(first)
+						halved = true
+					}
 					continue
 				}
 			}
 			if others.len == 0 {
 				return fail(.no_convergence, '${h.what()}: ${err.msg()}')
 			}
-			start := if before.near.phases.len > 0 { before.near } else { first }
-			now = Near{
-				...start
-				phases: others[0]
-			}
+			now = others[0]
 			others.delete(0)
 			continue
 		}
 		steps += got.steps
+		if h.trusted {
+			return h.answer(got, steps)
+		}
 		due, by := h.due(got)!
 		if due.len == 0 {
 			return h.answer(got, steps)
 		}
-		if due[0].len > max_phases {
+		if due[0].phases.len > max_phases {
 			return fail(.more_phases, '${h.what()}: more than ${max_phases} phases')
 		}
 		before = got
 		edge = by
-		now = Near{
-			...got.near
-			phases: due[0]
-		}
+		now = due[0]
 		others = due[1..].clone()
 	}
 	return fail(.no_convergence, '${h.what()}: its phases come and go')
 }
 
-// halves is a vapour and a liquid with half of everything each.
-fn (h Holding) halves() []Part {
-	half := share(h.z, 0.5)
-	return [Part{.vapor, half}, Part{.liquid, half}]
+// halves is a vapour and a liquid with about half of everything each, every
+// component shared by Wilson's K at a state: cK/(1 + cK) of it in the vapour, the
+// one c giving the vapour half. K goes as 1/P, so c is that of P/c, where the two
+// would be in balance: it starts there, unless P is held. Two of one composition,
+// where the model has one root for it, would be one phase twice: a singular matrix,
+// and an answer that hangs on its rounding.
+fn (h Holding) halves(at Near) Near {
+	// ln K (wilson_k's), which can't underflow.
+	k := h.fl.model.components().map(math.log(it.pc / at.p) +
+		5.373 * (1.0 + it.omega) * (1.0 - it.tc / at.t))
+	mut low, mut high := math.inf(1), math.inf(-1)
+	for i, z in h.z {
+		if z > 0.0 {
+			low = math.min(low, k[i])
+			high = math.max(high, k[i])
+		}
+	}
+	// The vapour has at most half at c = 1/K's largest, and at least half at its least.
+	mut from, mut to := -high, -low
+	mut vapor := []f64{len: h.z.len}
+	mut liquid := []f64{len: h.z.len}
+	mut ln_c := 0.0
+	for _ in 0 .. 60 {
+		ln_c = 0.5 * (from + to)
+		for i, z in h.z {
+			// Some of each in both, however far apart they boil.
+			ratio := math.exp(math.max(-30.0, math.min(30.0, ln_c + k[i])))
+			vapor[i] = z * ratio / (1.0 + ratio)
+			liquid[i] = z / (1.0 + ratio)
+		}
+		if numeric.sum(vapor) < 0.5 {
+			from = ln_c
+		} else {
+			to = ln_c
+		}
+	}
+	return Near{at.t, if h.held[1] == .p { at.p } else { at.p * math.exp(-ln_c) }, [
+		Part{.vapor, vapor},
+		Part{.liquid, liquid},
+	]}
 }
 
 // from shares what's held now among the phases that were there, as each
@@ -298,7 +344,7 @@ fn (h Holding) newton(start Near) !Settled {
 		last = worst
 		a, scale := equations(h.fl.model, phases, h.held, -1, at.t, at.p, 0.0)!
 		lu := numeric.lu_factor(a, size) or {
-			return error("what's held doesn't fix its state at ${at.t} K and ${at.p} Pa (${err.msg()})")
+			return error("what's held doesn't fix its state at ${quantity.said(at.t, .temperature)} and ${quantity.said(at.p, .pressure)} (${err.msg()})")
 		}
 		mut x := lu.solve([]f64{len: size, init: b[index] * scale[index]})!
 		for i, z in h.z {
@@ -349,41 +395,44 @@ fn (h Holding) newton(start Near) !Settled {
 			break
 		}
 		if why != '' {
-			return error('no state on the way from ${at.t} K and ${at.p} Pa: ${why}')
+			return error('no state on the way from ${quantity.said(at.t, .temperature)} and ${quantity.said(at.p, .pressure)}: ${why}')
 		}
 	}
-	return error('not settled in ${holding_steps} steps, at ${at.t} K and ${at.p} Pa')
+	return error('not settled in ${holding_steps} steps, at ${quantity.said(at.t, .temperature)} and ${quantity.said(at.p, .pressure)}')
 }
 
 // due is what to go on from where the phases it settled with aren't all it has,
 // the best start first, and by how much they aren't: the tangent-plane distance.
 // None says they're stable. At an answer its phases share one tangent plane, so one
 // of them is tested for all.
-fn (h Holding) due(got Settled) !([][]Part, f64) {
+fn (h Holding) due(got Settled) !([]Near, f64) {
 	at := got.near
 	m := h.fl.model
 	if at.phases.len == 1 {
 		r := pt(m, at.t, at.p, h.z)!
 		if r.phases.len == 1 {
 			if math.abs(r.phases[0].state.v / got.state[0].v - 1.0) <= 1e-6 {
-				return [][]Part{}, 0.0
+				return []Near{}, 0.0
 			}
 			// A phase past its limit, a vapour colder than its dew point: the other
 			// root is the stable one, and Newton shares what's held between them.
 			other := if at.phases[0].label == .vapor { thermo.PhaseLabel.liquid } else { .vapor }
-			return [h.with(at, h.z, other), h.halves()], math.inf(1)
+			return [h.with(at, h.z, other), h.halves(at)], math.inf(1)
 		}
-		split := r.phases.map(Part{it.label, share(it.state.n, it.fraction)})
+		split := Near{
+			...at
+			phases: r.phases.map(Part{it.label, share(it.state.n, it.fraction)})
+		}
 		trial := r.stability.incipient() or { return [split], math.inf(1) }
-		return [h.with(at, trial.w, h.label(at, trial.w)!), split, h.halves()], -trial.tm
+		return [h.with(at, trial.w, h.label(at, trial.w)!), split, h.halves(at)], -trial.tm
 	}
 	if h.z.filter(it > 0.0).len == 1 {
-		return [][]Part{}, 0.0
+		return []Near{}, 0.0
 	}
 	s := stability(m, at.t, at.p, normalised(at.phases[0].n),
 		trials: at.phases[1..].map(normalised(it.n))
 	)!
-	trial := s.incipient() or { return [][]Part{}, 0.0 }
+	trial := s.incipient() or { return []Near{}, 0.0 }
 	return [h.with(at, trial.w, h.label(at, trial.w)!)], -trial.tm
 }
 
@@ -399,7 +448,7 @@ fn (h Holding) label(at Near, w []f64) !thermo.PhaseLabel {
 
 // with is at's phases and one more of composition w, a hundredth of what it could take
 // from the first.
-fn (h Holding) with(at Near, w []f64, label thermo.PhaseLabel) []Part {
+fn (h Holding) with(at Near, w []f64, label thermo.PhaseLabel) Near {
 	first := at.phases[0]
 	mut most := math.inf(1)
 	for i, x in w {
@@ -411,7 +460,10 @@ fn (h Holding) with(at Near, w []f64, label thermo.PhaseLabel) []Part {
 	mut out := at.phases.clone()
 	out[0] = Part{first.label, []f64{len: w.len, init: first.n[index] - amount * w[index]}}
 	out << Part{label, share(w, amount)}
-	return out
+	return Near{
+		...at
+		phases: out
+	}
 }
 
 fn share(x []f64, of f64) []f64 {

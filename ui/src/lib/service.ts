@@ -6,6 +6,7 @@
 
 import type { ServiceProcess, Shell } from '../shell';
 import { Rpc, RpcError, serviceStopped, type Pending } from './rpc';
+import { inUnits } from './said';
 
 /** A unit set's name: reflux's (SI, engineering, field) or the user's (lib/units.ts). */
 export type UnitSet = string;
@@ -143,7 +144,7 @@ export class Service {
     );
   }
 
-  /** A request, started once the service is ready. */
+  /** A request, started once the service is ready. A run's messages are in the units shown. */
   request<T>(
     method: string,
     params: unknown,
@@ -160,7 +161,13 @@ export class Service {
       const p = rpc.request<T>(method, params, progress);
       id = p.id;
       if (cancelled) rpc.cancel(id);
-      return p.result;
+      try {
+        return inUnits(await p.result);
+      } catch (e) {
+        // One stopped has what it had done.
+        if (e instanceof RpcError) inUnits(e.data);
+        throw e;
+      }
     })();
     return {
       get id() {

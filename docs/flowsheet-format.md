@@ -1,6 +1,6 @@
 # The flowsheet file format
 
-A flowsheet is a [TOML](https://toml.io) file, format 1 to 10:
+A flowsheet is a [TOML](https://toml.io) file, format 1 to 11:
 format 2 (M9) adds reactions and reactors, format 3 (M8) adds specs,
 studies, optimisations and fits, format 4 (M6) adds γ–φ fluids, whose liquid
 is an activity model, and the decanter, and (M5a) water by IAPWS-95,
@@ -8,9 +8,11 @@ format 5 (M5b) adds water by IF97 and `[transport]`, a liquid pair's
 viscosity parameter, and format 6 (M7) adds columns, the heat exchanger,
 models per unit and the splitter by an outlet's flow, format 7 (M10b) the
 `python` unit, format 8 (M12) the equations of state, format 9 (M14)
-`[diagram]`, the layout, and open ports, and format 10 (M13) Newton's method
-for the recycles and reconciliations. A file of reactions alone may be format
-2 or 3. Each reads every earlier format's sections as that format does.
+`[diagram]`, the layout, and open ports, format 10 (M13) Newton's method
+for the recycles and reconciliations, and format 11 (M16) closed loops,
+petroleum cuts, the pipe, the yield reactor and trays' efficiencies. A file
+of reactions alone may be format
+2 or later. Each reads every earlier format's sections as that format does.
 [testdata/flowsheets/reference.toml](../testdata/flowsheets/reference.toml) is
 a complete example:
 
@@ -92,20 +94,119 @@ for a file with IF97 or `[transport]`, 6 for a file with a column, 7
 for a file with a `python` unit, a unit written in Python (M10b's D11), as
 the Python package writes every file, or 8 for a file with one of M12's
 models: LKP, CPA, PC-SAFT, PSRK, or a cubic with an EoS/Gᴱ `mixing` rule, 9 for a
-file with a `[diagram]`, or 10 for a file solved by Newton's method, with a
+file with a `[diagram]`, 10 for a file solved by Newton's method, with a
 `[reconcile]`, or with what runs through time: a tank, a vessel's volume, a valve's
-opening, a `[controller]` or a `[dynamic]`. The application moves a file to 9 when the user
-first moves something on its diagram. A later format will come with a way
-to migrate.
+opening, a `[controller]` or a `[dynamic]`, or 11 for a file with a closed loop, a
+`[loop]`, or with petroleum cuts, a `[cut]` or an `[assay]`. The application moves a file to the first format that reads what an edit puts
+in it. A later format will come with a way to migrate.
 
 ## `[components]`
 
 | Key | |
 |---|---|
-| `names` | Required. A list of compounds, by name, alias or CAS number. |
+| `names` | Required. A list of compounds, by name, alias or CAS number, and of the file's own petroleum cuts and distillation curves, by theirs (below). |
 | `data` | A list of directories of your own component files, which are read after the data root's compounds and override them. A relative path is from the flowsheet file. The data root is `$REFLUX_DATA`, or the `data` folder reflux came with ([data-format.md](data-format.md#your-own-components)). |
 
 [data-format.md](data-format.md) describes a component file.
+
+## `[cut.NAME]` (format 11)
+
+A petroleum cut: a part of an oil, known by where it boils and how dense it is, in place of
+a list of compounds (M16's D8). Listed in `[components]` by its name, it's a component like
+any other.
+
+```toml
+[components]
+names = ["methane", "n-butane", "gas oil"]
+
+[cut."gas oil"]
+boiling_point = "287 degC"
+specific_gravity = 0.862
+```
+
+| Key | |
+|---|---|
+| `boiling_point` | Required. At 1 atm. |
+| `specific_gravity`, `api_gravity` | Required, one of them: its density at 60 °F over water's, or the API's measure of the same. |
+| `molar_mass` | If it's been measured. |
+| `critical_temperature`, `critical_pressure`, `acentric_factor` | If they're known. |
+
+What isn't given is estimated: Tc, Pc, ω and the gas's heat capacity by Kesler and Lee's
+correlations, and the molar mass by Riazi and Daubert's of 1987
+([design.md](design.md#petroleum-cuts), and [data-quality.md](data-quality.md) for how far off
+they are). A value given is used as it is, and in the estimates that rest on it. The report
+says which are which. One that boils outside 20 to 560 °C, or whose specific gravity is
+outside 0.630 to 0.973, solves with a warning, since the correlations weren't made for it.
+
+**A cut works with** `PR`, `SRK`, `RK`, `vdW` and `LKP`, with no interaction parameter with any
+other component unless the file gives the pair one. Any other model is refused, having no
+parameters for it: a cut has no UNIFAC groups, and no activity model's pairs.
+
+**It can't react.** It has no formula and no heat of formation, and inventing either would
+pass for a measurement (D11). A Gibbs reactor wants it named in `inert`, and passes it
+through. A `yield_reactor` can make one or use one, given a `heat_of_reaction`.
+
+**Its viscosity and surface tension** are estimated as well, from the same two numbers, so a
+`pipe` can carry an oil, and the report has both with the method that gave them. A liquid's
+viscosity is the least certain of all these estimates: 13 % off on average, and up to 89 %. It has
+no thermal conductivity, which the report leaves out with why.
+
+## `[assay.NAME]` (format 11)
+
+A distillation curve, cut into parts of the same volume (M16's D10). It's listed in
+`[components]` by its name, which stands for all of its cuts.
+
+```toml
+[components]
+names = ["propane", "n-butane", "naphtha"]
+
+[assay.naphtha]
+kind = "D86"
+distilled = ["0 %", "10 %", "30 %", "50 %", "70 %", "90 %", "95 %"]
+temperatures = ["55 degC", "78 degC", "95 degC", "110 degC", "127 degC", "149 degC", "157 degC"]
+specific_gravity = 0.735
+cuts = 6
+
+[feed.raw]
+T = "110 degC"
+P = "9 bar"
+molar_flows = { propane = "4 mol/s", n-butane = "11 mol/s", naphtha = "85 mol/s" }
+```
+
+| Key | |
+|---|---|
+| `kind` | Required. What its temperatures are: `"TBP"`, true boiling points, or `"D86"`, ASTM D86's, which are turned into true ones by the method of the API's Technical Data Book of 1987. |
+| `distilled` | Required. How much had distilled at each point, by volume, as percentages or fractions, each more than the last. |
+| `temperatures` | Required. The temperature at each, at 1 atm, none below the last. |
+| `specific_gravity`, `api_gravity` | Required, one of them: the whole's. |
+| `cuts` | Required. How many, 1 to 50. Each is a compound in every flash, so more of them take longer. |
+
+- **Its cuts are `naphtha_1`, `naphtha_2`** and so on, lightest first, in the report and wherever
+  one of them is wanted alone. Each boils at the mean of its part of the curve. Its density
+  comes from Watson's K, one for the whole curve, chosen so that the cuts' densities add up to
+  the whole's.
+- **The curve's name stands for all of them** in a table by component. In a composition its
+  flow or fraction is shared out as the curve says: by moles in `molar_flows` and
+  `mole_fractions`, by mass in `mass_flows` and `mass_fractions`. In a
+  `component_separator`'s fractions each cut takes the whole value. In a pair of
+  `kij_overrides` or `[[model.eos_pairs]]` it's each cut against the other compound. In an
+  expression, `gas.n[naphtha]` is all of them together, in a column's specifications too.
+- **Where the curve stops short,** it carries on in a straight line to 0 and to 100 %, and
+  the report says so. The API's method has no temperature past 95 %, so what a D86 curve has
+  there is left out.
+- **A D86 curve can be too flat for the method,** which would then give true boiling points that
+  fall. It's refused, saying where.
+- A name is one thing alone: a cut or a curve can't be called what a compound in the data
+  is, or what another curve's cut is.
+
+**What a cut or a curve is made from can be varied,** by a study, an optimisation or a
+reconciliation: `cut.gas oil.boiling_point`, `assay.naphtha.temperatures[3]`. The number of cuts
+can't. Every property in the flowsheet moves with it, so the file is read again at each value,
+and the derivatives by it are differences. A specification, a controller and a run through
+time can't vary one.
+
+[testdata/flowsheets/naphtha_stabiliser.toml](../testdata/flowsheets/naphtha_stabiliser.toml) has
+a curve, and [oil_absorber.toml](../testdata/flowsheets/oil_absorber.toml) a cut.
 
 ## `[model]`
 
@@ -316,11 +417,57 @@ Each is a table by component, and a component left out is 0: `mole_fractions = {
 methane = 0.75, n-pentane = 0.25 }`. Fractions must sum to 1 within 1e-6. Mass
 bases are converted to moles with the components' molar masses.
 
+## `[loop.NAME]` (format 11)
+
+A closed loop, such as a fridge's refrigerant or a steam cycle's water: units whose
+streams go round and round, with nothing fed to them, so nothing else says what goes
+round (M16's D5). NAME is yours.
+
+```toml
+[loop.refrigerant]
+stream = "liquid"
+flow = "1 mol/s"
+mole_fractions = { propane = 1 }
+```
+
+| Key | |
+|---|---|
+| `stream` | One of the loop's streams: the place its flow and composition are known at. |
+| the composition | What goes round, as a feed gives it (above). |
+| `T`, `P` | A first guess at that stream's, either or both. Seldom needed: they're worked out from what the units leave at, and no answer depends on them. |
+
+The solve finds the stream's pressure and enthalpy, by Newton's method whatever
+`[solver]` asks for, and takes them only if the stream comes back as it left and the heat
+and work round the loop add up to nothing.
+
+- **Something in the loop has to set its pressure and its temperature.** If every unit
+  only changes the pressure by so much (`delta_P`), it could be anything, and the solve is
+  refused: give one its `outlet_P`. If every heat in it is given (`duty`), its temperature
+  is open the same way: give one heater the T or the vapour fraction it leaves at.
+- **What goes round comes back as it was.** It may part and meet again, or react and
+  react back, but one that makes or takes anything is refused.
+- **A heat exchanger's two sides are apart:** what goes in at `hot_in` leaves at
+  `hot_out`. So a refrigerant is a closed loop though the gas it cools passes through the
+  same exchanger, and two fridges in cascade are two loops, each with its own `[loop]`.
+  Where both sides are in one loop, as when a fridge's liquid warms its own suction, one
+  `[loop]` does for it.
+- **One without a `[loop]`** still loads from format 9, to be finished on the diagram,
+  and only its solve is refused.
+- **Something fed to it** makes it a recycle like any other, which takes no `[loop]`.
+- A run through time takes no closed loop.
+
+What goes round can be varied, by a spec, a study or an optimisation:
+`loop.refrigerant.flow`. [testdata/flowsheets](../testdata/flowsheets) has a fridge, a
+chiller, two fridges in cascade and a steam cycle.
+
 ## `[estimate.NAME]`
 
 A first value for a stream, with the same keys as a feed. The stream is then
 torn, so it has to be in a loop. A tear needs one when its first pass would
-otherwise fail, as when a gas guess would reach a pump.
+otherwise fail, as when a gas guess would reach a pump, or when a column on the loop is
+asked for more than its fresh feed alone brings. A heat exchanger or an extractor on it
+needs none: until the loop has filled, the one passes on what it can't exchange, and the
+other its feed and its solvent as they come.
 
 ## `[unit.NAME]`
 
@@ -468,6 +615,46 @@ for each phase.
 | `T` or `duty` | One of these. A duty of `"0 W"` is adiabatic. |
 | `P` | Its pressure, at most the lowest inlet's. By default, the lowest inlet's. |
 
+### `pipe` (format 11)
+
+A length of pipe of one diameter and one slope: what flows along it loses pressure to
+friction and to the rise, and gains or loses heat.
+
+```toml
+[unit."export line"]
+type = "pipe"
+in = "gas"
+out = "delivered"
+length = "12 km"
+diameter = "0.3 m"
+rise = "40 m"
+U = "2 W/(m^2*K)"
+outside_T = "8 degC"
+```
+
+| Key | |
+|---|---|
+| `length`, `diameter` | Required: its length, and its diameter inside. |
+| `roughness` | Its wall's, 0.045 mm by default, new steel's. At most a twentieth of the diameter. |
+| `rise` | How much higher its outlet is than its inlet, below 0 going down, and no more than its length. Given one, the pipe has an energy stream `lift`, what the rise takes. |
+| `fittings` | The K's of its bends, valves and the rest added up, spread along it. |
+| `duty` | Heat into what flows, spread evenly along it. |
+| `U`, `outside_T` | In place of a duty: a heat transfer coefficient over the inside of its wall, and the temperature outside it. With neither, it neither gains nor loses heat. |
+
+**One phase** loses pressure by Darcy's equation, with Colebrook's friction factor, or 64/Re where
+the flow is laminar. A gas speeds up as it expands, which counts. **A gas and a liquid** lose it by
+Beggs and Brill's method, at any slope ([design.md](design.md#the-pipe)). Its viscosity is the
+model's own, by `[transport]`.
+
+A pipe doesn't find its flow from the pressures at its ends. A specification does:
+`vary = "feed.gas.flow"` to meet `delivered.P = 40 bar`.
+
+**It's refused** where what flows reaches the speed of sound, runs out of pressure, or comes to
+two liquids, with how far along that is. So is a gas that starts to condense just short of the speed
+of sound, which can't be followed there. It warns where Beggs and Brill's fit gives the liquid less
+than none of the pipe, or more than all of it. Its derivatives are differences, since the flow's
+pattern changes at edges.
+
 ### `component_separator`
 
 | Key | |
@@ -533,7 +720,7 @@ balance puts it.
 
 | Key | |
 |---|---|
-| `inert` | Components that pass through, by name. A component without a formula does anyway. |
+| `inert` | Components that pass through, by name. A component without a formula does anyway, but for a petroleum cut or a curve, which has to be named. |
 
 #### `equilibrium_reactor`
 
@@ -569,6 +756,35 @@ with Q/K: no reactor could convert that much at that T and P. Only past it
 by more than a millionth of the outlet's flow in extent (M7's D18):
 complete combustion leaves a reactant at 0, so Q is infinite, but
 equilibrium is within a fraction of a ppm of it.
+
+#### `yield_reactor` (format 11)
+
+A reactor whose products have been weighed and whose reactions nobody knows, as a cracker's or a
+coker's are.
+
+```toml
+[unit.furnace]
+type = "yield_reactor"
+in = "to the furnace"
+out = "cracked gas"
+reactant = "ethane"
+conversion = "65 %"
+yields = { hydrogen = "6.1 %", methane = "5.2 %", ethylene = "81.4 %", propylene = "2.1 %", "1,3-butadiene" = "2.9 %" }
+rest = "n-pentane"
+T = "850 degC"
+```
+
+| Key | |
+|---|---|
+| `yields` | Each product's, as mass per mass of all that's fed, or of the `reactant`. They must add up to 1. |
+| `reactant` | One component, or a distillation curve's cuts together, that the yields are of. The rest of the feed passes through. |
+| `conversion` | How much of the reactant is used, by mass. The yields are then of that, and what's left of it leaves as it came. Without one all of it's used, and what's left has a yield like any product. |
+| `rest` | One component that takes what the other yields leave of 1, so that one of them can be varied. |
+| `heat_of_reaction` | Per mass of what the yields are of, at 298.15 K as ideal gases, below 0 where it gives heat out. Needed where something made or used has no heat of formation, as a petroleum cut hasn't, and the reactor then has a second energy stream, `formation`. |
+| `T`, `duty` or `adiabatic`, `pressure_drop` | As the other reactors'. |
+
+It keeps mass, which is all that measured yields can promise. Where an element comes out more or
+less than it went in, the unit warns of it with how much. It needs no `reactions`.
 
 #### `cstr`
 
@@ -624,7 +840,8 @@ specs = ["reflux_ratio = 2.5", "bottoms.F = 60 mol/s"]
 
 Stages are numbered from the top: a condenser is stage 1, a reboiler the
 last, as in ChemSep and Aspen. Each stage's vapour and liquid are in
-equilibrium by the file's model, a cubic or a γ–φ fluid, and every answer
+equilibrium by the file's model, a cubic or a γ–φ fluid, unless they have an
+`efficiency`, and every answer
 is checked from scratch before it's given: each stage's balances, its
 equilibrium, each spec, and each liquid's stability ([design.md](design.md#columns)).
 
@@ -638,6 +855,8 @@ equilibrium, each spec, and each liquid's stability ([design.md](design.md#colum
 | `pressure_drop`, `bottom_pressure` | At most one: a drop per stage, or the bottom stage's, linear between. By default, no drop. |
 | `condenser_pressure` | The condenser's own, if not the top's. |
 | `reflux_T`, `subcooling` | At most one, for a total condenser: its reflux and distillate leave at this T, or this far below their bubble point. |
+| `efficiency` | Format 11. Every tray's Murphree efficiency, on the vapour, above 0 and at most 1: `"70 %"`. By default 1, an equilibrium stage. The condenser and the reboiler are always that. |
+| `efficiencies` | Format 11. That of a run of stages, in place of the column's: `[{ from = 13, to = 23, efficiency = "64 %" }]`. |
 | `draws` | Side draws, `[{ port, stage, phase, rate }]`: the outlet port, its stage, `"liquid"` or `"vapour"`, and its rate, a flow (`"3 mol/s"`) or a fraction of the phase leaving the stage (`0.05`). Without a rate, a spec fixes it: one more degree of freedom. Not from a condenser or a reboiler, nor the top stage's vapour or the bottom's liquid. |
 | `heaters` | Side heaters and coolers, `[{ name, stage, duty }]`, each a duty into its stage. |
 | `specs` | As many equations over the column's names (below) as it has degrees of freedom: one for a condenser, one for a reboiler, one more for a partial-mixed condenser, one for each draw with no rate. An absorber or stripper has none. |
@@ -664,7 +883,8 @@ name: `column.condenser` in an expression.
 | `stage5.T` | A stage's T. |
 
 A component goes by the file's name, its own, or a key; one with a hyphen
-is quoted, `bottoms.x['n-butane']`. A spec whose right side is a number
+is quoted, `bottoms.x['n-butane']`. A distillation curve's name is its cuts together,
+`distillate.x[naphtha]`. A spec whose right side is a number
 with its unit can be varied by a study or a flowsheet's spec as
 `unit.column.specs[0]`.
 
@@ -682,6 +902,43 @@ condenser's and reboiler's duties.
 | `reflux_factor`, `reflux_ratio` | Exactly one: R over R_min, or R. |
 | `pressure` | Required. Throughout. |
 | `condenser` | Required. `"total"` or `"partial"`. |
+
+### `extractor` (format 11)
+
+Stages in a row, each of two liquids in balance (M16, D14). The feed enters stage 1 and
+the solvent the last, and they go past each other: what's left of the feed, the raffinate,
+leaves the last stage, and the solvent with what it has taken, the extract, leaves stage 1.
+
+```toml
+[unit.washer]
+type = "extractor"
+feed = "hydrocarbons"
+solvent = "wet DMF"
+raffinate = "washed"
+extract = "rich DMF"
+stages = 5
+T = "20 degC"
+```
+
+| Key | |
+|---|---|
+| `feed`, `solvent` | Its two inlets. |
+| `raffinate`, `extract` | Its two outlets. |
+| `stages` | Required. How many. |
+| `T`, `adiabatic` | Exactly one. `T` holds every stage at that temperature, by whatever heat it takes, which is its energy stream `duty`; `adiabatic = true` adds none. |
+| `P` | Its pressure, at most the lower inlet's. By default, the lower inlet's. |
+
+The model has to make two liquids of them: a γ–φ fluid's NRTL, UNIQUAC or UNIFAC does,
+and so do CPA and a cubic with an EoS/Gᴱ rule. Which is the extract isn't the denser's to
+say, but the solvent's: it's the liquid that has more of the solvent in it.
+
+**It's refused** where a stage's two liquids would mix into one, by that stage's number, with
+whether more solvent would part them or less; and where a stage would boil or come to three
+liquids. That can happen though the feed and the solvent make two liquids together, for the first
+stage gathers what's taken out. Then it says how much solvent keeps them apart. Every answer is checked from scratch before
+it's given, each stage's balances, its equilibrium and its liquids' stability
+([design.md](design.md#the-extractor)). A run through time doesn't take one, since its stages
+hold liquid.
 
 ### `python` (format 7)
 
@@ -838,7 +1095,7 @@ until = "gas.F = 60 mol/s"
 
 | Key | |
 |---|---|
-| `vary` | Required. A key the file gives a feed or a unit, as below. |
+| `vary` | Required. A key the file gives a feed, a unit or a closed loop, as below. A cut's or a curve's is for studies, optimisations and reconciliations. |
 | `between` | Required. The least and the most it may take, each in a unit of its own (or a plain number for a fraction). The file's value must be between them: the spec starts from it. |
 | `until` | Required. An equation, two expressions with `=` between them, of one dimension, over the flowsheet's variables, below. |
 
@@ -851,7 +1108,7 @@ refused with what they do reach, in the units the file gives them in:
 reflux: plant.toml:65: spec.vapour: its target is out of reach: with unit.cooler.outlet_T from 200 K to 260 K, gas.F goes from 41.9919 mol/s to 76.6534 mol/s, never 200 mol/s (at 10 values)
 ```
 
-**A key to vary** names a feed's or unit's table and a number in it, as the
+**A key to vary** names a feed's, unit's or closed loop's table and a number in it, as the
 file writes them: `feed.syngas.T`, `unit.reactor.volume`,
 `feed.syngas.molar_flows.methane`, `unit.split.fractions[0]`,
 `unit.tube.catalyst.loading`. It must be a number the file gives and its
@@ -867,8 +1124,8 @@ outputs, a name with one dot:
 |---|---|
 | `gas.T`, `gas.P` | a stream's temperature and pressure |
 | `gas.F` | its molar flow |
-| `gas.n[methane]` | a component's molar flow |
-| `gas.y[CH4]` | a component's mole fraction, of the whole stream |
+| `gas.n[methane]` | a component's molar flow, or a distillation curve's, all its cuts' |
+| `gas.y[CH4]` | a component's mole fraction, or a curve's, of the whole stream |
 | `gas.h` | its molar enthalpy |
 | `gas.vf` | its vapour fraction |
 | `cooler.duty`, `pump.work` | a unit's duty or work: an adiabatic reactor has none |
@@ -984,7 +1241,9 @@ move what they may, and what the run changes, changes when it says (M13's D17 to
 
 What holds something is a flash drum with a `volume`, a tank, and a `cstr` from format
 10, whose contents fill its volume. Every other unit is settled at each moment, as in a
-steady solve. A column can't be in a run: its trays hold minutes of liquid.
+steady solve. That goes for a `pipe` too, so what it holds isn't counted, and a run with one takes
+longer, since the pipe is worked out from end to end each time. A column can't be in a run: its
+trays hold minutes of liquid.
 
 **What sets each flow.** A steady solve finds the flows out of a vessel from its
 balance. In a run something has to set each one, once: a feed's own flow, a valve with an
@@ -1054,9 +1313,9 @@ An expression in a controller or a record may name what a vessel is, `drum.T`,
 ## Fits (format 3)
 
 A fit finds a file's constants that best match measured data, with each
-constant's standard error and 95% interval (M8's D14, D15). It's in a
-format-3 file with the reactions whose constants it fits, the `[model]`
-whose kᵢⱼ it fits, or both, or in format 4 or 5 with the activity model
+constant's standard error and 95% interval (M8's D14, D15). It's in a file
+of format 3 or later with the reactions whose constants it fits, the `[model]`
+whose kᵢⱼ it fits, or both, or, from format 4, with the activity model
 whose pairs it fits (M6's D16); a flowsheet file's fits read too.
 `reflux fit file.toml [NAME]` runs it ([report-format.md](report-format.md)).
 

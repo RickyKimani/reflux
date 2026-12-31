@@ -28,6 +28,9 @@ pub:
 // where a unit has no derivative at its answer. An input that a spec varies is
 // the spec's to say, so nothing moves with it.
 pub fn (l Loaded) slopes(sol Solution, inputs []Input, exprs []expr.Expr) ![][]Slope {
+	if inputs.any(it.of_petroleum()) {
+		return l.slopes_but_petroleum(sol, inputs, exprs)
+	}
 	mut s := l.at_solution(sol)!
 	np := inputs.len
 	mut moving := []MovingInput{}
@@ -123,6 +126,24 @@ pub fn (l Loaded) slopes(sol Solution, inputs []Input, exprs []expr.Expr) ![][]S
 				notes:       notes
 			}
 		}
+	}
+	return out
+}
+
+// slopes_but_petroleum are slopes where some of the inputs are what petroleum cuts are
+// made from: every stream's properties move with those, which nothing here follows.
+fn (l Loaded) slopes_but_petroleum(sol Solution, inputs []Input, exprs []expr.Expr) ![][]Slope {
+	rest := inputs.filter(!it.of_petroleum())
+	found := if rest.len > 0 { l.slopes(sol, rest, exprs)! } else { [][]Slope{} }
+	mut out := [][]Slope{cap: inputs.len}
+	mut next := 0
+	for input in inputs {
+		if input.of_petroleum() {
+			out << []Slope{len: exprs.len, init: no_slope("every stream's properties move with ${input.key}, which no unit's own derivatives follow")}
+			continue
+		}
+		out << found[next]
+		next++
 	}
 	return out
 }
@@ -260,6 +281,7 @@ fn (mut s Solver) through(blocks []Block, from Carry) !Carry {
 		mut wide := done.widened(m, scale.len)
 		wide.inputs << s.spec_inputs(b, done.m + scale.len, m)
 		s.carry_feeds(mut wide)!
+		s.carry_loops(mut wide)!
 		s.seed_tears(b.tears, done.m, mut wide)
 		s.carry(b.units, mut wide)!
 		rows := s.closing(b, done.m, true, mut wide)!
@@ -293,7 +315,8 @@ fn (mut s Solver) through(blocks []Block, from Carry) !Carry {
 // untouched is whether nothing that moves reaches a block.
 fn (s Solver) untouched(b Block, c Carry) bool {
 	return s.fed(b).all(c.stream(it, s.nc).is_still())
-		&& !c.inputs.any(it.input.table == 'unit' && it.input.index in b.units)
+		&& !c.inputs.any((it.input.table == 'unit' && it.input.index in b.units)
+			|| (it.input.table == 'loop' && it.input.index in b.loops))
 		&& !c.disturbed.any(it.unit in b.units)
 }
 

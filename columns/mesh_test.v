@@ -42,8 +42,20 @@ fn mesh_cases() []MeshCase {
 	raw := json2.decode[json2.Any](os.read_file(os.join_path(@VMODROOT, 'testdata', 'm7_mesh.json')) or {
 		panic(err)
 	}) or { panic(err) }
+	return read_cases(field(raw.as_map(), 'cases'))
+}
+
+// tray_cases are M7's columns with Murphree efficiencies on their trays, by mpmath too
+// (tools/gen_m16_trays.py, M16's criterion 5).
+fn tray_cases() []MeshCase {
+	raw := json2.decode[json2.Any](os.read_file(os.join_path(@VMODROOT, 'testdata',
+		'm16_trays.json')) or { panic(err) }) or { panic(err) }
+	return read_cases(field(raw.as_map(), 'trays'))
+}
+
+fn read_cases(cases json2.Any) []MeshCase {
 	mut out := []MeshCase{}
-	for a in (raw.as_map()['cases'] or { panic('no cases') }).as_array() {
+	for a in cases.as_array() {
 		c := a.as_map()
 		out << MeshCase{
 			name:   field(c, 'name').str()
@@ -74,6 +86,10 @@ fn fixture_fluid(c map[string]json2.Any) thermo.Fluid {
 		cp)) or {
 		panic(err)
 	}
+}
+
+fn run_of(r []f64) Efficiency {
+	return Efficiency{int(r[0]), int(r[1]), r[2]}
 }
 
 fn fixture_column(c map[string]json2.Any) Column {
@@ -137,6 +153,7 @@ fn fixture_column(c map[string]json2.Any) Column {
 		subcool_t:      (c['subcool_t'] or { json2.Any(0.0) }).f64()
 		subcool_margin: (c['subcool_margin'] or { json2.Any(0.0) }).f64()
 		specs:          field(c, 'specs').as_array().map(it.str())
+		efficiencies:   (c['efficiencies'] or { json2.Any([]json2.Any{}) }).as_array().map(run_of(floats(it)))
 	}
 	return new_column(fluid, config) or { panic(err) }
 }
@@ -145,7 +162,9 @@ fn fixture_column(c map[string]json2.Any) Column {
 // the residual vanishes to the rounding of its terms, and the check passes.
 fn test_mpmath_answers_solve_the_equations() {
 	mut worst := 0.0
-	for mc in mesh_cases() {
+	mut cases := mesh_cases()
+	cases << tray_cases()
+	for mc in cases {
 		assert mc.column.active == ints(field(mc.raw, 'active')), mc.name
 		f, g := mc.column.rows(mc.x, mc.u)!
 		// The rows' terms are flows over the feeds: R = 1e5's reflux is 5e4
@@ -328,7 +347,9 @@ fn jacobian_gap(col Column, x []f64, u []f64) !f64 {
 // The Jacobian is exact on every configuration the fixture has, at its
 // answer and away from it.
 fn test_jacobian_idealised() {
-	for mc in mesh_cases() {
+	mut cases := mesh_cases()
+	cases << tray_cases()
+	for mc in cases {
 		g := jacobian_gap(mc.column, mc.x, mc.u)!
 		mut away := mc.x.clone()
 		for q in 0 .. away.len {
@@ -852,5 +873,166 @@ fn test_jacobian_every_name() {
 			// Measured up to 3.6e-9, as the other real columns'.
 			assert g <= 1e-6, '${cond} ${specs}: ${g}'
 		}
+	}
+}
+
+// What a tray's efficiency can't be, and where it can't be given.
+fn test_efficiencies_refused() {
+	fluid := fixture_fluid(case_named('cmo_total').raw)
+	ok := case_named('cmo_total').column.config // 10 stages, a condenser and a reboiler
+	for name, c in {
+		"the trays' efficiency is 0, ":                                     Config{
+			...ok
+			efficiency: 0.0
+		}
+		"the trays' efficiency is 1.2":                                     Config{
+			...ok
+			efficiency: 1.2
+		}
+		"the trays' efficiency is nan":                                     Config{
+			...ok
+			efficiency: math.nan()
+		}
+		"stage 3's efficiency is 1.01":                                     Config{
+			...ok
+			efficiencies: [Efficiency{3, 3, 1.01}]
+		}
+		"stages 3 to 4's efficiency is -0.1":                               Config{
+			...ok
+			efficiencies: [Efficiency{3, 4, -0.1}]
+		}
+		'given to stages 5 to 4: the first of them comes first':            Config{
+			...ok
+			efficiencies: [Efficiency{5, 4, 0.5}]
+		}
+		'given to stages 0 to 4, outside 1 to ${ok.stages}':                Config{
+			...ok
+			efficiencies: [Efficiency{0, 4, 0.5}]
+		}
+		'given to stages 4 to ${ok.stages + 1}, outside 1 to ${ok.stages}': Config{
+			...ok
+			efficiencies: [Efficiency{4, ok.stages + 1, 0.5}]
+		}
+		'stage 1 is the condenser':                                         Config{
+			...ok
+			efficiencies: [Efficiency{1, 4, 0.5}]
+		}
+		'stage ${ok.stages} is the reboiler':                               Config{
+			...ok
+			efficiencies: [Efficiency{4, ok.stages, 0.5}]
+		}
+		'stage 5 is given two efficiencies':                                Config{
+			...ok
+			efficiencies: [Efficiency{3, 5, 0.5}, Efficiency{5, 6, 0.5}]
+		}
+	} {
+		new_column(fluid, c) or {
+			assert err is ConfigError && err.msg().contains(name), '${name}: ${err.msg()}'
+			continue
+		}
+		assert false, '${name}: taken'
+	}
+	// One for the column, and every stage but the ends has it; a run's own is instead.
+	col := new_column(fluid, Config{
+		...ok
+		efficiency:   0.5
+		efficiencies: [Efficiency{2, 3, 0.25}, Efficiency{ok.stages - 1, ok.stages - 1, 1.0}]
+	})!
+	mut want := []f64{len: ok.stages, init: 0.5}
+	want[0], want[1], want[2] = 1.0, 0.25, 0.25
+	want[ok.stages - 2], want[ok.stages - 1] = 1.0, 1.0
+	assert col.eff == want
+	// With neither end a condenser or a reboiler, all of them.
+	a := case_named('absorber_k')
+	bare := new_column(a.column.fluid, Config{
+		...a.column.config
+		efficiency: 0.5
+	})!
+	assert bare.eff == []f64{len: a.column.n, init: 0.5}
+}
+
+// What rises into a bottom tray with no reboiler below it: its feeds' vapour, and with
+// none of that the tray is an equilibrium one, and the column says so.
+fn test_what_rises_into_the_bottom_tray() {
+	a := case_named('absorber_k')
+	cfg := a.column.config
+	gas := cfg.feeds.filter(it.stage == a.column.n)[0]
+	total := sum(gas.flows)
+	col := new_column(a.column.fluid, Config{
+		...cfg
+		efficiency: 0.5
+	})!
+	assert col.warnings.len == a.column.warnings.len
+	for k, i in col.active {
+		assert math.abs(col.rises[k] - gas.flows[i] / total) <= 1e-15
+	}
+	// Its oil fed there instead, and the gas a stage up.
+	turned := new_column(a.column.fluid, Config{
+		...cfg
+		efficiency: 0.5
+		feeds:      cfg.feeds.map(Feed{
+			...it
+			stage: if it.stage == a.column.n { it.stage - 1 } else { a.column.n }
+		})
+	})!
+	assert turned.eff[turned.n - 1] == 1.0 && turned.eff[turned.n - 2] == 0.5
+	assert turned.rises.len == 0
+	assert turned.warnings.last() == "no vapour rises into stage 6, the bottom one, so it's an equilibrium stage and not one of its efficiency"
+}
+
+// A tray's own check in ln f's place, and in the liquid's stability's: a T moved by 1e-6
+// K, and an efficiency that isn't the answer's.
+fn test_check_refuses_a_trays_defects() {
+	mc := tray_cases()[0]
+	mut x := mc.x.clone()
+	x[mc.column.t_at(4)] += 1e-6
+	why := fn (col Column, x []f64, u []f64) CheckError {
+		col.check(x, u) or { return err as CheckError }
+		panic('passed')
+	}
+	moved := why(mc.column, x, mc.u)
+	assert moved.stage == 5 && moved.reason.contains("isn't what an efficiency of 0.7 gives"), moved.msg()
+	other := new_column(mc.column.fluid, Config{
+		...mc.column.config
+		efficiencies: [Efficiency{2, 5, 0.7}, Efficiency{6, 6, 0.70001}, Efficiency{7, 7, 0.7}]
+	})!
+	off := why(other, mc.x, mc.u)
+	assert off.stage == 6 && off.reason.contains('an efficiency of 0.70001 gives'), off.msg()
+}
+
+// A liquid that would split in two is refused on a tray with an efficiency too, though
+// one a little past its bubble point isn't: Margules' A = 3 at x = ½, the vapour rising
+// into the tray leaner in the first than the one in equilibrium.
+fn test_check_refuses_two_liquids_on_a_tray() {
+	for a in [3.0, 1.0] {
+		m := idealised.Alpha{
+			comps:    idealised.components(2)
+			alpha:    [1.2, 1.0]
+			a:        10.0
+			b:        3500.0
+			p_ref:    1e5
+			margules: a
+		}
+		fluid := thermo.new_phase_fluid(m, idealised.gases(2, 0.0))!
+		t := numeric.bisect(idealised.BubbleGap{ fluid: fluid, x: [0.5, 0.5] }, 250.0, 450.0)!
+		equal, x := one_stage(fluid, t, [0.5, 0.5])
+		// The tray at 50 %, what rises to it the composition that leaves its vapour as it
+		// is: its own.
+		y := [x[equal.v_at(0, 0)] / 50.0, x[equal.v_at(0, 1)] / 50.0]
+		col := Column{
+			...equal
+			eff:   [0.5]
+			rises: y
+		}
+		if a == 1.0 {
+			col.check(x, [])!
+			continue
+		}
+		col.check(x, []) or {
+			e := err as CheckError
+			assert e.stage == 1 && e.reason.contains('split'), err.msg()
+			continue
+		}
+		assert false, 'two liquids on a tray passed'
 	}
 }

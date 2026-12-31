@@ -1,6 +1,7 @@
 module columns
 
 import math
+import quantity
 
 // Continuation in the stages (step 12): a column that neither inside-out
 // nor Naphtali–Sandholm from D8's start solves is solved with fewer stages
@@ -182,7 +183,12 @@ fn (col &Column) liquid_change(x []f64, k int) f64 {
 fn (col &Column) from_fewer_stages(params SolveParams) !Solution {
 	sh := shorter(col.config) or { return error('no shorter column: no run of stages to halve') }
 	short := new_column(col.fluid, sh.config)!
-	ss := short.solve(params) or {
+	// A column with one end is taken from an easier spec at its own stages alone.
+	both := col.config.condenser != .none && col.config.reboiler != .none
+	ss := short.solve(SolveParams{
+		...params
+		second_start: params.second_start && both
+	}) or {
 		return error('the column of ${sh.config.stages} stages: ${err.msg()}')
 	}
 	x0, u0 := col.stretched(short, sh, ss.x, ss.u)
@@ -190,5 +196,124 @@ fn (col &Column) from_fewer_stages(params SolveParams) !Solution {
 	return Solution{
 		...sol
 		method: 'Naphtali–Sandholm, from fewer stages (${sh.config.stages})'
+	}
+}
+
+// Continuation in the trays' efficiencies (M16's step 11): a column with them is solved
+// with perfect trays first, by everything above, and Newton then brings them in from that
+// answer, the whole way at once where it can and in steps where it can't. Inside-out's
+// component balances are a tridiagonal system because each vapour leaves in equilibrium
+// with its own liquid, which these don't.
+fn (col &Column) from_perfect_trays(params SolveParams) !Solution {
+	perfect := new_column(col.fluid, Config{
+		...col.config
+		efficiency:   1.0
+		efficiencies: []
+	})!
+	first := perfect.solve(params) or {
+		// What only the real trays can meet, a T on a stage for one, is left to Newton.
+		why := err
+		x0, u0 := col.start_as(params.start)!
+		sol := col.newton(x0, u0, params.newton) or {
+			return error('${err.msg()}; and with perfect trays: ${why.msg()}')
+		}
+		return Solution{
+			...sol
+			fallback: 'with perfect trays: ${why.msg()}'
+		}
+	}
+	mut at := first
+	mut iterations := 0
+	mut done, mut step := 0.0, 1.0
+	mut tried := 0
+	for done < 1.0 {
+		next := math.min(1.0, done + step)
+		moved := Column{
+			...*col
+			eff: col.eff.map(1.0 - next * (1.0 - it))
+		}
+		tried++
+		at = (if next == 1.0 { *col } else { moved }).newton(at.x, at.u, NewtonParams{
+			...params.newton
+			max_iterations: math.min(params.newton.max_iterations, step_iterations)
+		}) or {
+			why := err.msg()
+			step *= 0.5
+			if step < smallest_step || tried >= most_steps {
+				return error('it was solved with perfect trays, and ${quantity.figures(100 * done, 3)} % of the way from them to the efficiencies given: ${why}')
+			}
+			continue
+		}
+		iterations += at.iterations
+		done = next
+		step *= 2.0
+	}
+	return Solution{
+		...at
+		method:     'Naphtali–Sandholm, from perfect trays'
+		iterations: iterations
+		outer:      first.outer
+		inner:      first.inner
+		fallback:   first.fallback
+	}
+}
+
+// Continuation in a spec (M16's step 10): a column with a condenser or a reboiler alone,
+// which nothing else solves, is solved at the ratio its start is made for, and its own
+// spec then brought in from what it's worth there, a step at a time, each solve from the
+// last one's answer. A reboiled absorber's start knows nothing of what its liquid takes
+// up on the way down, so that asked for a flow of bottoms Newton wanders, as Seader,
+// Henley and Roper's Example 10.8 did, where a boil-up ratio, a duty or a purity finds
+// its way from the same start.
+
+// A step that takes more than step_iterations of Newton's is too long, and is halved, to
+// smallest_step of the way at the least; most_steps are tried in all.
+const step_iterations = 15
+const smallest_step = 1.0 / 64.0
+const most_steps = 24
+
+fn (col &Column) from_an_easier_spec(params SolveParams) !Solution {
+	if col.config.specs.len != 1 {
+		return error('it has more than one spec')
+	}
+	reboiled := col.config.reboiler != .none
+	easy := new_column(col.fluid, Config{
+		...col.config
+		specs: [if reboiled { 'boilup_ratio = 1' } else { 'reflux_ratio = 2' }]
+	})!
+	mut at := easy.solve_from(params.start, params) or {
+		return error('${easy.config.specs[0]} in its place is no easier')
+	}
+	sides := col.spec_values(at.x, at.u)!
+	apart := sides[0][0] - sides[0][1]
+	mut done, mut step := 0.0, 1.0
+	mut tried := 0
+	for done < 1.0 {
+		next := math.min(1.0, done + step)
+		moved := Column{
+			...*col
+			specs: Specs{
+				...col.specs
+				shift: [apart * (1.0 - next)]
+			}
+		}
+		tried++
+		at = moved.newton(at.x, at.u, NewtonParams{
+			...params.newton
+			max_iterations: step_iterations
+		}) or {
+			step *= 0.5
+			if step < smallest_step || tried >= most_steps {
+				return error('from ${easy.config.specs[0]}, its spec was met ${quantity.figures(100 * done, 3)} % of the way')
+			}
+			continue
+		}
+		done = next
+		step *= 2.0
+	}
+	return Solution{
+		...at
+		method:   '${at.method}, from ${easy.config.specs[0]}'
+		fallback: 'nothing reached its spec from its own start'
 	}
 }

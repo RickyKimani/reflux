@@ -1,6 +1,7 @@
 module transport
 
 import math
+import quantity
 import thermo
 
 // Result is a value, or none and why (D3, D16).
@@ -98,7 +99,7 @@ pub fn (m Mixture) phase(label thermo.PhaseLabel, t f64, p f64, x []f64, v f64) 
 		return all_none('${x.len} mole fractions for ${n} compounds', [])
 	}
 	if !(t > 0) || !(p > 0) || !(v > 0) || math.is_inf(t, 1) || math.is_inf(p, 1) || math.is_inf(v, 1) {
-		return all_none('T = ${t} K, P = ${p} Pa and V = ${v} m³/mol must be positive', [])
+		return all_none('T = ${quantity.said(t, .temperature)}, P = ${quantity.said(p, .pressure)} and V = ${quantity.figures(v, 6)} m³/mol must be positive', [])
 	}
 	mut total := 0.0
 	for xi in x {
@@ -134,13 +135,21 @@ pub fn (m Mixture) phase(label thermo.PhaseLabel, t f64, p f64, x []f64, v f64) 
 pub fn (m Mixture) methods() []MethodUsed {
 	left_out := "a compound above its Tc left out, up to ${dissolved_limit} of the liquid's moles"
 	gas_too := 'also a phase whose every compound is above its Tc'
-	return [
+	mut out := [
 		MethodUsed{'viscosity', 'vapour', "Wilke's rule on each compound's vapour viscosity, times Lucas's (1980) high-pressure factor taken against its value at zero pressure; ${gas_too}"},
 		MethodUsed{'thermal_conductivity', 'vapour', "Wassiljewa's form with Mason and Saxena's Aᵢⱼ on each compound's vapour conductivity, plus Stiel and Thodos' (1964) residual on Yorizane's pseudo-critical constants; ${gas_too}"},
 		MethodUsed{'viscosity', 'liquid', "Grunberg and Nissan's rule, with each pair's G, on each compound's liquid viscosity times Lucas's (1981) compressed-liquid factor; ${left_out}"},
 		MethodUsed{'thermal_conductivity', 'liquid', "Li's rule on each compound's liquid conductivity times Missenard's (1970) compressed-liquid factor, its volume by its liquid density; ${left_out}"},
 		MethodUsed{'surface_tension', 'liquid', "Winterfeld, Scriven and Davis's rule on each compound's surface tension, its volume by its liquid density; ${left_out}"},
 	]
+	if m.pures.any(it.oil) {
+		out << [
+			MethodUsed{'viscosity', 'vapour', "a petroleum cut's own by Lucas's (1980) low-pressure formula"},
+			MethodUsed{'viscosity', 'liquid', "a petroleum cut's own by Twu (1985), from its boiling point and specific gravity, with its density by Rackett's equation"},
+			MethodUsed{'surface_tension', 'liquid', "a petroleum cut's own by the American Petroleum Institute's procedure 10A3.2"},
+		]
+	}
+	return out
 }
 
 // reasons is why the phase has none of each property it has none of, each
@@ -283,10 +292,10 @@ fn (m Mixture) liquid(t f64, p f64, y []f64) PhaseTransport {
 		above := if left.len == 1 { 'above its Tc' } else { 'above their Tc' }
 		if out > dissolved_limit {
 			are := if left.len == 1 { 'is' } else { 'are' }
-			why := "${left.join(', ')}, ${above}, ${are} ${shown(out)} of the liquid's moles, more than ${dissolved_limit} (D9)"
+			why := "${left.join(', ')}, ${above}, ${are} ${quantity.figures(out, 6)} of the liquid's moles, more than ${dissolved_limit} (D9)"
 			return all_none(why, notes)
 		}
-		notes << "${left.join(', ')}, ${above}, left out: ${shown(out)} of the liquid's moles (D9)"
+		notes << "${left.join(', ')}, ${above}, left out: ${quantity.figures(out, 6)} of the liquid's moles (D9)"
 	}
 	cs, xs := m.sub(kept, y)
 	g := m.g_matrix(kept, t) or {
@@ -332,10 +341,10 @@ fn (m Mixture) g_matrix(idx []int, t f64) ![]f64 {
 			continue
 		}
 		v := pair.g.value(t) or {
-			return error('the Grunberg–Nissan G of ${m.pures[pair.i].name} and ${m.pures[pair.j].name} at ${shown(t)} K: ${err.msg()}')
+			return error('the Grunberg–Nissan G of ${m.pures[pair.i].name} and ${m.pures[pair.j].name} at ${quantity.said(t, .temperature)}: ${err.msg()}')
 		}
 		if !math.is_finite(v) {
-			return error('the Grunberg–Nissan G of ${m.pures[pair.i].name} and ${m.pures[pair.j].name} at ${shown(t)} K is ${v}')
+			return error('the Grunberg–Nissan G of ${m.pures[pair.i].name} and ${m.pures[pair.j].name} at ${quantity.said(t, .temperature)} is ${quantity.figures(v, 6)}')
 		}
 		g[a * n + b] = v
 		g[b * n + a] = v

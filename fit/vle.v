@@ -6,6 +6,7 @@ import flash
 import flowsheet
 import math
 import numeric
+import quantity
 import thermo
 
 // The step of a kᵢⱼ's central difference: kᵢⱼ is of order 0.01, its bubble
@@ -160,10 +161,10 @@ fn (mut p VleProblem) residuals(theta []f64) ![]f64 {
 	for row in p.rows {
 		p.flashes++
 		b := flash.bubble_p(model, row.t, row.x) or {
-			return error('no bubble point at T = ${row.t} K and x = ${row.x}: ${err.msg()}')
+			return error('no bubble point at T = ${quantity.said(row.t, .temperature)} and x = ${row.x}: ${err.msg()}')
 		}
 		if b.phases.len != 2 {
-			return error('the bubble point at T = ${row.t} K and x = ${row.x} has ${b.phases.len} phases')
+			return error('the bubble point at T = ${quantity.said(row.t, .temperature)} and x = ${row.x} has ${b.phases.len} phases')
 		}
 		y := b.phases.filter(it.label == .vapor)[0].state.n
 		sigma_p := if p.p_weight.relative { p.p_weight.value * row.p } else { p.p_weight.value }

@@ -155,6 +155,19 @@ describe('streams side by side', () => {
       { label: 'UA', unit: 'W/K', values: [120], fraction: false },
       { label: 'Least approach', unit: 'K', values: [null], fraction: false },
     ]);
+    const names: [string, string][] = [
+      ['equilibrium stages', ''],
+      ['stages in a column', ''],
+      ['feed stage', ''],
+    ];
+    const shown = (row: (number | null)[]) =>
+      design([table('design s', names, [['s', row]])], 's').map((r) => [r.label, r.values[0]]);
+    expect(shown([12.4, 14, 7])).toEqual([
+      ['Equilibrium stages', 12.4],
+      ['Stages in a column', '14'],
+      ['Feed stage', '7'],
+    ]);
+    expect(shown([null, null, null]).map((r) => r[1])).toEqual([null, null, null]);
     expect(design(tables, 'h')).toEqual([]);
     expect(design([table('design y', [['UA', '']], [])], 'y')).toEqual([]);
   });

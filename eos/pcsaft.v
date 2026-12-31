@@ -1,6 +1,7 @@
 module eos
 
 import math
+import numeric
 import thermo
 
 // PcSaft is Gross and Sadowski's perturbed-chain SAFT (D7): the hard chain
@@ -24,7 +25,9 @@ import thermo
 // √(κᵢκⱼ)(2√(σᵢσⱼ)/(σᵢ + σⱼ))³: association.v's CR-1 on the size
 // σᵢⱼ³(2√(σᵢσⱼ)/(σᵢ + σⱼ))³ = (σᵢσⱼ)^(3/2).
 //
-// Every derivative is exact, on hyper-duals (hd.v), as for CPA.
+// What depends on T and n alone is computed once (SaftMix), F's V-derivatives come from it
+// in 1/V, and its gradient in T and n is by hand (saft_gradient), written once for numbers
+// and for jets, whose sweeps are the second derivatives (M16's D3).
 pub struct PcSaft {
 pub:
 	comps []PcSaftComponent
@@ -32,6 +35,9 @@ mut:
 	assoc Association
 	kij   []Param // nc×nc, on εᵢⱼ
 	size  []f64   // N_A(σᵢσⱼ)^(3/2), m³/mol
+	eij   []f64   // √(εᵢεⱼ), K, times 1 − kᵢⱼ where that's a number
+	mms   []f64   // mᵢmⱼσᵢⱼ³, Å³
+	moves []bool  // whether kᵢⱼ depends on T
 }
 
 // PcSaftComponent is a compound's PC-SAFT parameters: segments m, segment
@@ -60,23 +66,23 @@ const avogadro = 6.02214076e23
 // The universal constants of Gross and Sadowski 2001, Table 1: a₀ₖ, a₁ₖ,
 // a₂ₖ and b₀ₖ, b₁ₖ, b₂ₖ for k = 0 … 6.
 const pcsaft_a = [
-	[0.9105631445, -0.3084016918, -0.0906148351],
-	[0.6361281449, 0.1860531159, 0.4527842806],
-	[2.6861347891, -2.5030047259, 0.5962700728],
-	[-26.547362491, 21.419793629, -1.7241829131],
-	[97.759208784, -65.255885330, -4.1302112531],
-	[-159.59154087, 83.318680481, 13.776631870],
-	[91.297774084, -33.746922930, -8.6728470368],
-]
+	[0.9105631445, -0.3084016918, -0.0906148351]!,
+	[0.6361281449, 0.1860531159, 0.4527842806]!,
+	[2.6861347891, -2.5030047259, 0.5962700728]!,
+	[-26.547362491, 21.419793629, -1.7241829131]!,
+	[97.759208784, -65.255885330, -4.1302112531]!,
+	[-159.59154087, 83.318680481, 13.776631870]!,
+	[91.297774084, -33.746922930, -8.6728470368]!,
+]!
 const pcsaft_b = [
-	[0.7240946941, -0.5755498075, 0.0976883116],
-	[2.2382791861, 0.6995095521, -0.2557574982],
-	[-4.0025849485, 3.8925673390, -9.1558561530],
-	[-21.003576815, -17.215471648, 20.642075974],
-	[26.855641363, 192.67226447, -38.804430052],
-	[206.55133841, -161.82646165, 93.626774077],
-	[-355.60235612, -165.20769346, -29.666905585],
-]
+	[0.7240946941, -0.5755498075, 0.0976883116]!,
+	[2.2382791861, 0.6995095521, -0.2557574982]!,
+	[-4.0025849485, 3.8925673390, -9.1558561530]!,
+	[-21.003576815, -17.215471648, 20.642075974]!,
+	[26.855641363, 192.67226447, -38.804430052]!,
+	[206.55133841, -161.82646165, 93.626774077]!,
+	[-355.60235612, -165.20769346, -29.666905585]!,
+]!
 
 // pcsaft is the model over comps, with kᵢⱼ by pairs (0 where none is
 // given), and cross pairs for solvation (D4) or fitted cross association.
@@ -115,6 +121,14 @@ pub fn pcsaft(comps []PcSaftComponent, pairs []PcSaftPair, cross []CrossPair) !P
 		kij:   kij
 		size:  []f64{len: nc * nc, init: avogadro * 1e-30 * math.pow(comps[index / nc].sigma * comps[index % nc].sigma,
 			1.5)}
+		eij:   []f64{len: nc * nc, init: math.sqrt(comps[index / nc].eps * comps[index % nc].eps) * if kij[index].is_constant() {
+			1.0 - kij[index].c
+		} else {
+			1.0
+		}}
+		moves: []bool{len: nc * nc, init: !kij[index].is_constant()}
+		mms:   []f64{len: nc * nc, init: comps[index / nc].m * comps[index % nc].m * math.pow(0.5 * (comps[index / nc].sigma +
+			comps[index % nc].sigma), 3)}
 	}
 }
 
@@ -162,169 +176,363 @@ pub fn (m &PcSaft) branches(t f64, n []f64) thermo.BranchLimits {
 	}
 }
 
-// PcSaftTerms are what the association needs from the rest: the diameters
-// and ζ₂, ζ₃ for gᵢⱼ.
-struct PcSaftTerms {
-	f  Hd
-	d  []Hd
-	z2 Hd
-	z3 Hd
+const saft_c = math.pi / 6.0 * avogadro * 1e-30 // ζₖ is this over V of Σnᵢmᵢdᵢᵏ
+const saft_r = avogadro * 1e-30 // ρ is this over V of N
+
+// SaftMix is what PC-SAFT needs of T and n alone: the diameters, the sums ζₖ and m²εᵏσ³
+// are made of, and the association strengths, with what their T-derivatives need.
+struct SaftMix[N] {
+mut:
+	t    N
+	nt   N // N = Σnᵢ
+	mbar N // m̄
+	s0   N // Σnᵢmᵢdᵢᵏ
+	s1   N
+	s2   N
+	s3   N
+	w1   N // ΣΣnᵢnⱼmᵢmⱼσᵢⱼ³·(εᵢⱼ/kT), and w2 with its square
+	w2   N
+	w1_t N
+	w2_t N
+	d    []N // dᵢ, Å
+	d_t  []N
+	y1   []N // ½·∂w1/∂nᵢ
+	y2   []N
+	k    []N // Kᵢⱼ, nc×nc, where they associate
+	k_t  []N
 }
 
-// physical is N(a_hc + a_disp) on hyper-duals, with what gᵢⱼ needs.
-fn (m &PcSaft) physical(t Hd, v Hd, n []Hd) PcSaftTerms {
+fn saft_mix[N](m &PcSaft, t N, n []N) SaftMix[N] {
 	nc := n.len
-	mut nt := hd(0.0)
-	for x in n {
-		nt = nt + x
+	ti := lift[N](1.0) / t
+	mut q := SaftMix[N]{
+		t:   t
+		d:   []N{len: nc}
+		d_t: []N{len: nc}
+		y1:  []N{len: nc}
+		y2:  []N{len: nc}
 	}
-	ti := t.inv()
-	mut d := []Hd{len: nc}
-	for i, c in m.comps {
-		d[i] = ti.scale(-3.0 * c.eps).exp().scale(-0.12).add(1.0).scale(c.sigma)
+	for i in 0 .. n.len {
+		c := &m.comps[i]
+		// dᵢ = σᵢ(1 − 0.12·exp(−3εᵢ/T)), dᵢ′ = (dᵢ − σᵢ)·3εᵢ/T²
+		less := times[N](nexp[N](times[N](ti, -3.0 * c.eps)), -0.12 * c.sigma)
+		d := plus[N](less, c.sigma)
+		q.d[i] = d
+		q.d_t[i] = times[N](less * ti * ti, 3.0 * c.eps)
+		nm := times[N](n[i], c.m)
+		q.nt = q.nt + n[i]
+		q.s0 = q.s0 + nm
+		q.s1 = q.s1 + nm * d
+		q.s2 = q.s2 + nm * d * d
+		q.s3 = q.s3 + nm * d * d * d
 	}
-	// ζₖ = (π/6)(N_A·1e-30/V)·Σnᵢmᵢdᵢᵏ: per V, not per N, so x isn't formed.
-	pre := v.inv().scale(math.pi / 6.0 * avogadro * 1e-30)
-	mut s := []Hd{len: 4, init: hd(0.0)}
-	mut mbar := hd(0.0) // Σnᵢmᵢ, then over N
-	for i, c in m.comps {
-		mut dk := hd(1.0)
-		for k in 0 .. 4 {
-			s[k] = s[k] + n[i].scale(c.m) * dk
-			dk = dk * d[i]
-		}
-		mbar = mbar + n[i].scale(c.m)
-	}
-	mbar = mbar / nt
-	z0 := pre * s[0]
-	z1 := pre * s[1]
-	z2 := pre * s[2]
-	z3 := pre * s[3]
-	om := z3.neg().add(1.0) // 1 − ζ₃
-	z2c := z2 * z2 * z2
-	ahs := ((z1 * z2).scale(3.0) / om + z2c / (z3 * om * om) + (z2c / (z3 * z3) - z0) * om.log()) / z0
-	mut fhc := (nt * mbar * ahs)
-	for i, c in m.comps {
-		if c.m != 1.0 {
-			dii := d[i].scale(0.5)
-			g := om.inv() + dii * z2.scale(3.0) / (om * om) + dii * dii * z2 * z2.scale(2.0) / (om * om * om)
-			fhc = fhc - n[i].scale(c.m - 1.0) * g.log()
-		}
-	}
-	// Dispersion. ρ = N·N_A·1e-30/V and m²εᵏσ³ sums xᵢxⱼ, so N·ρ·m²εᵏσ³ is
-	// (N_A·1e-30/V)·ΣΣnᵢnⱼ…: the sums over nᵢnⱼ, with nothing over N.
-	pf := z3
-	m1 := mbar.add(-1.0) / mbar
-	m2 := m1 * mbar.add(-2.0) / mbar
-	mut i1 := hd(0.0)
-	mut i2 := hd(0.0)
-	mut ek := hd(1.0)
-	for k in 0 .. 7 {
-		ca := m1.scale(pcsaft_a[k][1]) + m2.scale(pcsaft_a[k][2])
-		cb := m1.scale(pcsaft_b[k][1]) + m2.scale(pcsaft_b[k][2])
-		i1 = i1 + ca.add(pcsaft_a[k][0]) * ek
-		i2 = i2 + cb.add(pcsaft_b[k][0]) * ek
-		ek = ek * pf
-	}
-	mut s1 := hd(0.0)
-	mut s2 := hd(0.0)
-	for i, ci in m.comps {
-		for j, cj in m.comps {
-			kp := m.kij[i * nc + j]
-			kj := if kp.is_constant() { hd(kp.c) } else { jet_hd(kp.at(t.re), t) }
-			e := kj.neg().add(1.0).scale(math.sqrt(ci.eps * cj.eps)) * ti
-			sij := 0.5 * (ci.sigma + cj.sigma)
-			w := n[i] * n[j] * e.scale(ci.m * cj.m * sij * sij * sij)
-			s1 = s1 + w
-			s2 = s2 + w * e
-		}
-	}
-	e2 := pf * pf
-	om2 := pf.neg().add(2.0)
-	c1 := ((pf.scale(8.0) - e2.scale(2.0)) * mbar / (om * om * om * om) +
-		(pf.scale(20.0) - e2.scale(27.0) + e2 * pf.scale(12.0) - e2 * e2.scale(2.0)) * mbar.neg().add(1.0) / (om * om2 * om * om2)).add(1.0).inv()
-	rv := v.inv().scale(avogadro * 1e-30) // ρ/N
-	fdisp := (rv * i1 * s1).scale(-2.0 * math.pi) - (rv * mbar * c1 * i2 * s2).scale(math.pi)
-	return PcSaftTerms{
-		f:  fhc + fdisp
-		d:  d
-		z2: z2
-		z3: z3
-	}
-}
-
-// delta is Δᵢⱼ = gᵢⱼ·Kᵢⱼ on hyper-duals.
-fn (m &PcSaft) delta(t Hd, ph PcSaftTerms) []Hd {
-	nc := m.comps.len
-	mut k := m.assoc.strengths(t, m.size)
-	om := ph.z3.neg().add(1.0)
+	q.mbar = q.s0 / q.nt
 	for i in 0 .. nc {
+		mut y1, mut y2, mut y1_t, mut y2_t := lift[N](0.0), lift[N](0.0), lift[N](0.0), lift[N](0.0)
 		for j in 0 .. nc {
-			if k[i * nc + j].re == 0.0 {
-				continue
+			ij := i * nc + j
+			w := times[N](n[j], m.mms[ij])
+			mut e := times[N](ti, m.eij[ij]) // εᵢⱼ/kT
+			if m.moves[ij] {
+				k, k_t := param_at[N](&m.kij[ij], t)
+				// Its slope beyond −e/T, which every pair has and w1_t is given below.
+				e_t := times[N](e * k_t, -1.0)
+				e = e * plus[N](times[N](k, -1.0), 1.0)
+				y1_t = y1_t + w * e_t
+				y2_t = y2_t + times[N](w * e * e_t, 2.0)
 			}
-			dij := ph.d[i] * ph.d[j] / (ph.d[i] + ph.d[j])
-			g := om.inv() + dij * ph.z2.scale(3.0) / (om * om) + dij * dij * ph.z2 * ph.z2.scale(2.0) / (om * om * om)
-			k[i * nc + j] = k[i * nc + j] * g
+			y1 = y1 + w * e
+			y2 = y2 + w * e * e
+		}
+		q.y1[i] = y1
+		q.y2[i] = y2
+		q.w1 = q.w1 + n[i] * y1
+		q.w2 = q.w2 + n[i] * y2
+		q.w1_t = q.w1_t + n[i] * y1_t
+		q.w2_t = q.w2_t + n[i] * y2_t
+	}
+	q.w1_t = q.w1_t - q.w1 * ti
+	q.w2_t = q.w2_t - times[N](q.w2 * ti, 2.0)
+	if m.assoc.associates() {
+		q.k = []N{len: nc * nc}
+		q.k_t = []N{len: nc * nc}
+		strengths_at[N](&m.assoc, t, m.size, mut q.k, mut q.k_t)
+	}
+	return q
+}
+
+// saft_gradient is ∂F/∂T, with ∂F/∂nᵢ into f_n, at u = 1/V and the fractions x: F's parts
+// in ζ₀ to ζ₃ and m̄ first (g0 to g3 and gm), then each of those in T and nᵢ. X is held fixed,
+// ∂Q/∂X being zero, and the parts of Q in nᵢ alone come to mᵍ·ln Xᵍ by the mass action law.
+// Every array is as long as n, which saft_mix read through.
+@[direct_array_access]
+fn saft_gradient[N](m &PcSaft, q &SaftMix[N], u N, n []N, x []N, mut f_n []N) N {
+	one := lift[N](1.0)
+	pre := times[N](u, saft_c)
+	z0, z1, z2, z3 := pre * q.s0, pre * q.s1, pre * q.s2, pre * q.s3
+	o := one / plus[N](times[N](z3, -1.0), 1.0) // 1/(1 − ζ₃)
+	lo := times[N](nlog[N](o), -1.0) // ln(1 − ζ₃)
+	o2 := o * o
+	r := z2 / z3
+	r2 := r * r
+	v := one / pre // N·m̄/ζ₀
+	// The hard spheres, N·m̄·a_hs.
+	mut g0 := times[N](v * lo, -1.0)
+	mut g1 := times[N](v * z2 * o, 3.0)
+	mut g2 := times[N](v * (z1 * o + r * (z2 * o2 + r * lo)), 3.0)
+	mut g3 := v * (times[N](z1 * z2 * o2, 3.0) + r2 * z2 * o2 * plus[N](times[N](o * z3, 2.0), -1.0) - times[N](r2 * r * lo, 2.0) - (r2 * z2 - z0) * o)
+	// Dispersion: I₁ and I₂ by Horner's rule, with their slopes in η and in m̄.
+	mi := one / q.mbar
+	m1 := plus[N](times[N](mi, -1.0), 1.0)
+	m2 := m1 * plus[N](times[N](mi, -2.0), 1.0)
+	m1_m := mi * mi
+	m2_m := m1_m * plus[N](times[N](mi, -4.0), 3.0)
+	mut i1, mut i1_e, mut i1_m := lift[N](0.0), lift[N](0.0), lift[N](0.0)
+	mut i2, mut i2_e, mut i2_m := lift[N](0.0), lift[N](0.0), lift[N](0.0)
+	for k := 6; k >= 0; k-- {
+		a, b := pcsaft_a[k], pcsaft_b[k]
+		i1_e = i1_e * z3 + i1
+		i2_e = i2_e * z3 + i2
+		i1 = i1 * z3 + plus[N](times[N](m1, a[1]) + times[N](m2, a[2]), a[0])
+		i2 = i2 * z3 + plus[N](times[N](m1, b[1]) + times[N](m2, b[2]), b[0])
+		i1_m = i1_m * z3 + times[N](m1_m, a[1]) + times[N](m2_m, a[2])
+		i2_m = i2_m * z3 + times[N](m1_m, b[1]) + times[N](m2_m, b[2])
+	}
+	t2 := one / plus[N](times[N](z3, -1.0), 2.0) // 1/(2 − η)
+	o4 := o2 * o2
+	ot := o2 * t2 * t2
+	pa := z3 * plus[N](times[N](z3, -2.0), 8.0) * o4
+	pb := z3 * plus[N](z3 * plus[N](z3 * plus[N](times[N](z3, -2.0), 12.0), -27.0), 20.0) * ot
+	pa_e := plus[N](times[N](z3, -4.0), 8.0) * o4 + times[N](pa * o, 4.0)
+	pb_e := plus[N](z3 * plus[N](z3 * plus[N](times[N](z3, -8.0), 36.0), -54.0), 20.0) * ot + times[N](pb * (o + t2), 2.0)
+	less := plus[N](times[N](q.mbar, -1.0), 1.0) // 1 − m̄
+	c1 := one / plus[N](q.mbar * pa + less * pb, 1.0)
+	c1c := times[N](c1 * c1, -1.0)
+	c1_e := c1c * (q.mbar * pa_e + less * pb_e)
+	c1_m := c1c * (pa - pb)
+	k1 := times[N](u, -2.0 * math.pi * saft_r)
+	k2 := times[N](u, -math.pi * saft_r)
+	k2w := k2 * q.w2
+	f_w1 := k1 * i1
+	f_w2 := k2 * q.mbar * c1 * i2
+	g3 = g3 + k1 * q.w1 * i1_e + k2w * q.mbar * (c1_e * i2 + c1 * i2_e)
+	gm := (k1 * q.w1 * i1_m + k2w * (c1 * i2 + q.mbar * (c1_m * i2 + c1 * i2_m))) / q.nt
+	mut f_t := f_w1 * q.w1_t + f_w2 * q.w2_t
+	// The chains, −Σnᵢ(mᵢ − 1)·ln gᵢᵢ, gᵢᵢ at h = dᵢ/2.
+	for i in 0 .. n.len {
+		c := &m.comps[i]
+		f_n[i] = lift[N](0.0)
+		if c.m != 1.0 {
+			h := times[N](q.d[i], 0.5)
+			k := contact[N](h, z2, o)
+			w := times[N](n[i], 1.0 - c.m) / k.g
+			g2 = g2 + w * k.g_h * h
+			g3 = g3 + w * k.g_3
+			f_t = f_t + times[N](w * k.g_h * z2 * q.d_t[i], 0.5)
+			f_n[i] = times[N](nlog[N](k.g), 1.0 - c.m)
 		}
 	}
-	return k
-}
-
-// PcSaftAt is the model at one (T, V, n)'s real parts, its fractions solved.
-struct PcSaftAt {
-	m  &PcSaft
-	x  []f64
-	ok bool
-}
-
-fn (m &PcSaft) prepare(t f64, v f64, n []f64) PcSaftAt {
-	if !m.assoc.associates() {
-		return PcSaftAt{m, []f64{}, true}
+	// Association, −½·ΣΣnᵍmᵍXᵍ·nʰmʰXʰ·δᵍʰ at fixed X, gᵢⱼ at h = dᵢdⱼ/(dᵢ + dⱼ).
+	for l in m.assoc.links {
+		ij := l.i * n.len + l.j
+		di, dj := q.d[l.i], q.d[l.j]
+		s := one / (di + dj)
+		k := contact[N](di * dj * s, z2, o)
+		w := times[N](u * n[l.i] * n[l.j] * x[l.g] * x[l.h], -l.half * m.assoc.groups[l.g].m * m.assoc.groups[l.h].m)
+		wk := w * q.k[ij]
+		g2 = g2 + wk * k.g_h * di * dj * s
+		g3 = g3 + wk * k.g_3
+		f_t = f_t + w * k.g * q.k_t[ij] + wk * k.g_h * z2 * s * s * (dj * dj * q.d_t[l.i] + di * di * q.d_t[l.j])
 	}
-	ph := m.physical(hd(t), hd(v), n.map(hd(it)))
-	d := m.delta(hd(t), ph).map(it.re)
-	x := m.assoc.solve(v, n, d) or { return PcSaftAt{m, []f64{}, false} }
-	return PcSaftAt{m, x, true}
-}
-
-fn (w PcSaftAt) f_hd(t Hd, v Hd, n []Hd) Hd {
-	if !w.ok {
-		return hd_nan()
+	// x is empty where nothing bonds, though a compound of acceptors alone has its sites.
+	for g, xg in x {
+		gr := m.assoc.groups[g]
+		f_n[gr.comp] = f_n[gr.comp] + times[N](nlog[N](xg), gr.m)
 	}
-	ph := w.m.physical(t, v, n)
-	if w.x.len == 0 {
-		return ph.f
+	for i in 0 .. n.len {
+		c := &m.comps[i]
+		d := q.d[i]
+		mz := times[N](pre, c.m)
+		f_n[i] = f_n[i] + mz * (g0 + d * (g1 + d * (g2 + d * g3))) + gm * plus[N](times[N](q.mbar, -1.0), c.m) + times[N](f_w1 * q.y1[i] + f_w2 * q.y2[i], 2.0)
+		f_t = f_t + n[i] * mz * q.d_t[i] * (g1 + d * (times[N](g2, 2.0) + times[N](d * g3, 3.0)))
 	}
-	fa := w.m.assoc.energy(v, n, w.m.delta(t, ph), w.x) or { return hd_nan() }
-	return ph.f + fa
+	return f_t
 }
 
-// residual implements thermo.Model.
-pub fn (m &PcSaft) residual(t f64, v f64, n []f64) thermo.Residual {
-	return residual_of(m.prepare(t, v, n), t, v, n)
+// Contact is the hard spheres' contact value at h = dᵢdⱼ/(dᵢ + dⱼ),
+//
+//     g = o·(1 + 3x + 2x²),   x = h·ζ₂·o,   o = 1/(1 − ζ₃),
+//
+// with its slopes: ∂g/∂ζ₂ = g_h·h, ∂g/∂h = g_h·ζ₂ and ∂g/∂ζ₃ = g_3.
+struct Contact[N] {
+	g   N
+	g_h N
+	g_3 N
 }
 
-// residual2 implements thermo.Model.
-pub fn (m &PcSaft) residual2(t f64, v f64, n []f64) thermo.Residual2 {
-	return residual2_of(m.prepare(t, v, n), t, v, n)
+@[inline]
+fn contact[N](h N, z2 N, o N) Contact[N] {
+	x := h * z2 * o
+	x2 := x * x
+	o2 := o * o
+	return Contact[N]{
+		g:   o * plus[N](times[N](x, 3.0) + times[N](x2, 2.0), 1.0)
+		g_h: o2 * plus[N](times[N](x, 4.0), 3.0)
+		g_3: o2 * plus[N](times[N](x + x2, 6.0), 1.0)
+	}
 }
 
-struct PcSaftVolume {
+// SaftVolume is F at fixed T and n as a function of V: SaftMix, I₁'s and I₂'s coefficients
+// at m̄, and the association's fractions, kept from one volume to the next.
+struct SaftVolume {
 	m &PcSaft
-	t f64
 	n []f64
+	q SaftMix[f64]
+	a [7]f64
+	b [7]f64
+mut:
+	bond &Bonded = unsafe { nil }
+}
+
+fn (m &PcSaft) at_tn(t f64, n []f64) &SaftVolume {
+	q := saft_mix[f64](m, t, n)
+	m1 := (q.mbar - 1.0) / q.mbar
+	m2 := m1 * (q.mbar - 2.0) / q.mbar
+	mut a, mut b := [7]f64{}, [7]f64{}
+	for k in 0 .. 7 {
+		a[k] = pcsaft_a[k][0] + m1 * pcsaft_a[k][1] + m2 * pcsaft_a[k][2]
+		b[k] = pcsaft_b[k][0] + m1 * pcsaft_b[k][1] + m2 * pcsaft_b[k][2]
+	}
+	return &SaftVolume{
+		m:    m
+		n:    n
+		q:    q
+		a:    a
+		b:    b
+		bond: if m.assoc.associates() { m.assoc.bonded(n) } else { &Bonded(unsafe { nil }) }
+	}
 }
 
 // volume_function implements thermo.Model.
 pub fn (m &PcSaft) volume_function(t f64, n []f64) thermo.VolumeFunction {
-	return PcSaftVolume{m, t, n}
+	return m.at_tn(t, n)
 }
 
-fn (c PcSaftVolume) at(v f64) thermo.VolumeDerivs {
-	return volume_derivs_of(c.m.prepare(c.t, v, c.n), c.t, v, c.n)
+// at is F, F_V and F_VV, by F's derivatives in u = 1/V, which every ζₖ is proportional to.
+fn (c &SaftVolume) at(v f64) thermo.VolumeDerivs {
+	u := 1.0 / v
+	f := c.along_u(u)
+	return thermo.VolumeDerivs{
+		f:    f.v
+		f_v:  -f.d * u * u
+		f_vv: u * u * u * (2.0 * f.d + u * f.dd)
+	}
 }
 
-fn (c PcSaftVolume) residual(v f64) thermo.Residual {
-	return c.m.residual(c.t, v, c.n)
+// Every array here is as long as n, which saft_mix read through.
+@[direct_array_access]
+fn (c &SaftVolume) along_u(u f64) numeric.Jet {
+	q := &c.q
+	z1, z2, z3 := saft_c * q.s1, saft_c * q.s2, saft_c * q.s3 // each over u
+	x := numeric.along(u)
+	e := numeric.Jet{z3 * u, z3, 0.0}
+	o := over(numeric.Jet{1.0 - e.v, -z3, 0.0})
+	o2 := o * o
+	lo := o.log().neg()
+	// The hard spheres: V·saft_c⁻¹·(…), each term with one u divided out.
+	k := z2 * z2 * z2 / z3
+	mut f := times(x * o, 3.0 * z1 * z2) + times(x * o2, k) + times(lo, k / z3 - saft_c * q.s0)
+	f = times(f, 1.0 / saft_c)
+	z2u := numeric.Jet{z2 * u, z2, 0.0}
+	zo := z2u * o
+	for i in 0 .. c.n.len {
+		co := &c.m.comps[i]
+		if co.m != 1.0 {
+			f = f + times(contact_along(0.5 * q.d[i], zo, o).log(), c.n[i] * (1.0 - co.m))
+		}
+	}
+	// Dispersion: polynomials in η by Horner's rule, with two derivatives.
+	mut p0, mut p1, mut p2 := 0.0, 0.0, 0.0
+	mut q0, mut q1, mut q2 := 0.0, 0.0, 0.0
+	for j := 6; j >= 0; j-- {
+		p2 = p2 * e.v + 2.0 * p1
+		p1 = p1 * e.v + p0
+		p0 = p0 * e.v + c.a[j]
+		q2 = q2 * e.v + 2.0 * q1
+		q1 = q1 * e.v + q0
+		q0 = q0 * e.v + c.b[j]
+	}
+	i1 := numeric.Jet{p0, p1 * z3, p2 * z3 * z3}
+	i2 := numeric.Jet{q0, q1 * z3, q2 * z3 * z3}
+	t2 := over(numeric.Jet{2.0 - e.v, -z3, 0.0})
+	ot := o * t2
+	y := e.v
+	pa := numeric.Jet{y * (8.0 - 2.0 * y), (8.0 - 4.0 * y) * z3, -4.0 * z3 * z3}
+	pb := numeric.Jet{y * (20.0 + y * (-27.0 + y * (12.0 - 2.0 * y))), (20.0 + y * (-54.0 +
+		y * (36.0 - 8.0 * y))) * z3, (-54.0 + y * (72.0 - 24.0 * y)) * z3 * z3}
+	c1 := over(plus(times(pa * o2 * o2, q.mbar) + times(pb * ot * ot, 1.0 - q.mbar), 1.0))
+	f = f + times(x * i1, -2.0 * math.pi * saft_r * q.w1) + times(x * c1 * i2, -math.pi * saft_r * q.mbar * q.w2)
+	if c.m.assoc.links.len == 0 {
+		return f
+	}
+	mut b := unsafe { c.bond }
+	for l in c.m.assoc.links {
+		h := q.d[l.i] * q.d[l.j] / (q.d[l.i] + q.d[l.j])
+		b.put(l.g, l.h, times(x * contact_along(h, zo, o), q.k[l.i * c.n.len + l.j]))
+	}
+	return f + (b.along_u() or { nan_jet() })
+}
+
+// contact_along is the contact value along u, zo being ζ₂/(1 − ζ₃).
+@[inline]
+fn contact_along(h f64, zo numeric.Jet, o numeric.Jet) numeric.Jet {
+	x := times(zo, h)
+	return o * plus(times(x, 3.0) + times(x * x, 2.0), 1.0)
+}
+
+fn (c &SaftVolume) residual(v f64) thermo.Residual {
+	d := c.at(v)
+	mut f_n := []f64{len: c.n.len, init: d.f}
+	mut f_t := d.f // NaN where X wasn't found
+	if !math.is_nan(d.f) {
+		x := if c.m.assoc.links.len > 0 { c.bond.x } else { []f64{} }
+		f_t = saft_gradient[f64](c.m, &c.q, 1.0 / v, c.n, x, mut f_n)
+	}
+	return thermo.Residual{
+		f:    d.f
+		f_v:  d.f_v
+		f_vv: d.f_vv
+		f_t:  f_t
+		f_n:  f_n
+	}
+}
+
+// residual implements thermo.Model.
+pub fn (m &PcSaft) residual(t f64, v f64, n []f64) thermo.Residual {
+	return m.at_tn(t, n).residual(v)
+}
+
+// residual2 implements thermo.Model.
+pub fn (m &PcSaft) residual2(t f64, v f64, n []f64) thermo.Residual2 {
+	c := m.at_tn(t, n)
+	return sweeps(c, c.residual(v), t, v, n)
+}
+
+// gradient_along implements Gradient.
+fn (c &SaftVolume) gradient_along(t numeric.Jet, u numeric.Jet, n []numeric.Jet, mut f_n []numeric.Jet) numeric.Jet {
+	q := saft_mix[numeric.Jet](c.m, t, n)
+	links := c.m.assoc.links
+	mut x := []numeric.Jet{}
+	if links.len > 0 {
+		pre := times(u, saft_c)
+		z2 := pre * q.s2
+		o := over(plus(times(pre * q.s3, -1.0), 1.0))
+		mut d := []numeric.Jet{cap: links.len}
+		for l in links {
+			h := q.d[l.i] * q.d[l.j] / (q.d[l.i] + q.d[l.j])
+			d << u * contact[numeric.Jet](h, z2, o).g * q.k[l.i * n.len + l.j]
+		}
+		x = c.bond.moved(links, c.m.assoc.amounts(n), d)
+	}
+	return saft_gradient[numeric.Jet](c.m, &q, u, n, x, mut f_n)
 }

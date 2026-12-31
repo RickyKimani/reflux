@@ -47,6 +47,7 @@ pub fn (mut p Passing) begin(now Loaded, m int, inputs []MovingInput) {
 	p.s.sheet = Flowsheet{
 		units: now.sheet.units.clone()
 		feeds: now.sheet.feeds.clone()
+		loops: now.sheet.loops.clone()
 	}
 	p.s.now = Loaded{
 		...now
@@ -57,6 +58,7 @@ pub fn (mut p Passing) begin(now Loaded, m int, inputs []MovingInput) {
 	p.c = Carry{
 		m:      m
 		inputs: inputs
+		once:   true
 	}
 }
 
@@ -118,6 +120,38 @@ pub fn (mut p Passing) run(i int) ! {
 	if p.c.m > 0 {
 		p.s.carry([i], mut p.c)!
 	}
+}
+
+// turn is how streams and the units between them move once their flow does: worked out
+// with the last of the m things that move being their flow itself, which now moves by
+// dw with the others and not on its own.
+pub fn (mut p Passing) turn(names []string, units []int, dw []f64) {
+	m := p.c.m
+	for name in names {
+		g := p.c.stream(name, p.s.nc)
+		p.c.streams[name] = Tangent{
+			n: turned(g.n, m, dw)
+			p: turned(g.p, m, dw)
+			h: turned(g.h, m, dw)
+		}
+		p.c.states.delete(name)
+	}
+	for i in units {
+		p.c.energy[i] = p.c.energy[i].map(turned(it, m, dw))
+	}
+}
+
+// turned is rows of m with the last column's share of the others put into them.
+fn turned(rows []f64, m int, dw []f64) []f64 {
+	mut out := rows.clone()
+	for q in 0 .. rows.len / m {
+		own := rows[q * m + m - 1]
+		for j in 0 .. m - 1 {
+			out[q * m + j] += own * dw[j]
+		}
+		out[q * m + m - 1] = 0.0
+	}
+	return out
 }
 
 // run_valve is run for a valve, to an outlet pressure that moves by row, with head Pa

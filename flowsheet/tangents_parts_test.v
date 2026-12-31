@@ -1054,10 +1054,19 @@ fn test_an_estimate_covers_the_bend() {
 		0.0:   3
 	} {
 		p := Power{n, floor}
-		d := difference(p, p.at(0.0)!, 0.5)!
+		d := difference(p, p.at(0.0)!, 0.5, false)!
 		off := d.slope.last()
 		assert off != 0.0 && d.error.last() >= math.abs(off), 'x^${n}: ${off} ± ${d.error.last()}'
 		assert (d.note != '') == (floor == 0.0)
+		// Once, as a run through time takes it, it's the one across, with no estimate; and
+		// where only one side can be calculated, what it always is.
+		once := difference(p, p.at(0.0)!, 0.5, true)!
+		if floor == 0.0 {
+			assert once.slope == d.slope && once.error == d.error && once.note == d.note
+		} else {
+			assert once.slope.last() == math.pow(0.5, n - 1) && once.error.last() == 0.0
+			assert once.note == ''
+		}
 	}
 }
 
@@ -1143,4 +1152,42 @@ fn test_who_finished() {
 	assert by('newton', 1) == ', finished by Newton in 1 step'
 	assert by('newton', 2) == ', finished by Newton in 2 steps'
 	assert by('wegstein', 0) == '' && by('broyden', 0) == ', finished by Broyden'
+}
+
+// How many transfer units a pipe's wall makes of what comes in, U·π·D·L/(F·Cp), its Cp by
+// differences of its H.
+fn test_a_pipes_transfer_units() {
+	l := of_text('format = 11
+[components]
+names = ["methane", "n-butane"]
+[model]
+equation = "PR"
+[feed.gas]
+T = "300 K"
+P = "10 bar"
+flow = "3 mol/s"
+mole_fractions = { methane = 0.9, n-butane = 0.1 }
+[unit.line]
+type = "pipe"
+in = "gas"
+out = "far"
+length = "400 m"
+diameter = "60 mm"
+U = "10 W/(m^2*K)"
+outside_T = "320 K"
+')!
+	x := l.sheet.feeds[0].stream
+	pipe := l.sheet.units[0].unit
+	if pipe is Pipe {
+		more, less := feed_tp(l.fluid, x.flows, 300.1, x.p)!, feed_tp(l.fluid, x.flows, 299.9, x.p)!
+		want := 10.0 * math.pi * 0.06 * 400.0 / (3.0 * (more.h - less.h) / 0.2)
+		got := pipe.units(l.fluid, x)
+		assert want > 5.0 && math.abs(got / want - 1.0) <= 1e-6, '${got}, not ${want}'
+		assert Pipe{
+			...pipe
+			heat: .duty
+		}.units(l.fluid, x) == 0.0
+	} else {
+		assert false
+	}
 }

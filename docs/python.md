@@ -209,7 +209,7 @@ N-butane [0.0037 0.3963 2.5773] bar
 [[0 0]
  [7 0]
  [7 0]]
-Methane: T = 250.0 K is at or above its Tc, 190.56 K, so it has no vapour pressure
+Methane: T = 250 K is at or above its Tc, 190.56 K, so it has no vapour pressure
 ```
 
 It's each compound alone, with the fluid's equation and α, along a last axis
@@ -364,7 +364,7 @@ print(r.reason(1))
 ```text
 [ True False False] [0.5491    nan    nan]
 ['OK', 'BAD_INPUT', 'BAD_INPUT']
-T = -5.0 K: a temperature must be finite and above 0
+T = -5 K: a temperature must be finite and above 0
 ```
 
 A failure of the whole call is an exception instead: `reflux.NotFound` for a

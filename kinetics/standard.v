@@ -43,7 +43,7 @@ pub fn (r Reaction) standard(species []Species, t f64) !Standard {
 // has_standard refuses a T with no standard properties.
 fn (r Reaction) has_standard(t f64) ! {
 	if !(t > 0) || math.is_inf(t, 1) {
-		return fail(r.name, r.text, 0, 'no standard properties at T = ${t} K')
+		return fail(r.name, r.text, 0, 'no standard properties at T = ${quantity.said(t, .temperature)}')
 	}
 }
 
@@ -55,7 +55,7 @@ fn (r Reaction) species_standard(s Species, j int, t f64) !(f64, f64) {
 	h := dhf + gas.cp.int_cp(thermo.t_ref, t)
 	e := s0 + gas.cp.int_cp_over_t(thermo.t_ref, t)
 	if !math.is_finite(h) || !math.is_finite(e) {
-		return fail(r.name, r.text, 0, "${r.written[j]}'s Cp doesn't integrate from ${thermo.t_ref} to ${t} K")
+		return fail(r.name, r.text, 0, "${r.written[j]}'s Cp doesn't integrate from ${quantity.said(thermo.t_ref, .temperature)} to ${quantity.said(t, .temperature)}")
 	}
 	return h, e
 }

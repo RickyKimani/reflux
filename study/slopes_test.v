@@ -25,16 +25,22 @@ fn solved_to(l flowsheet.Loaded, tol f64) flowsheet.Loaded {
 
 // Every flowsheet's streams and duties, by a few of the numbers its file has:
 // each derivative is the differences' within what those may be off, one side's
-// where it says it's one side's, and none is refused but an empty stream's state
-// and what comes after two inlets at one pressure moved apart. Which few moves on from one flowsheet to the next, so that
-// every kind of key has its turn; REFLUX_SLOPES=1 takes them all.
+// where it says it's one side's, and none is refused but an empty stream's state,
+// what comes after two inlets at one pressure moved apart, and all of them by what a
+// petroleum cut or a distillation curve is made from (M16's D8). A pipe alone is
+// differenced (its D17), and what comes after one says so, with how far off it may be.
+// Which few moves on from one flowsheet to the next, so that every kind of key has its
+// turn; REFLUX_SLOPES=1 takes them all.
 fn test_every_flowsheet() {
 	mut paths := os.walk_ext(os.join_path(@VMODROOT, 'testdata', 'flowsheets'), '.toml')
 	paths << os.walk_ext(os.join_path(@VMODROOT, 'examples'), '.toml')
+	// Not what the lessons' script wrote on this machine alone (examples/lessons/*/results),
+	// so that which numbers have their turn is the same everywhere.
+	paths = paths.filter(os.file_name(os.dir(it)) != 'results')
 	paths.sort()
 	every := if os.getenv('REFLUX_SLOPES') != '' { 1 } else { 31 }
 	mut checked, mut turn, mut flowsheets, mut worst, mut at := 0, 0, 0, 0.0, ''
-	mut empty, mut edges, mut tied := 0, 0, 0
+	mut empty, mut edges, mut tied, mut made, mut piped := 0, 0, 0, 0, 0
 	mut makers := reactors.makers()
 	for name, maker in columns.makers() {
 		makers[name] = maker
@@ -61,9 +67,13 @@ fn test_every_flowsheet() {
 		}
 		exprs := names.map(l.expression(it)!)
 		varied := l.specs.map(it.input.key)
+		pipes := l.sheet.units.filter(it.unit is flowsheet.Pipe).map(it.unit.name)
 		for input in l.inputs() {
 			turn++
-			if input.key in varied || input.value == 0.0 || (turn % every != 0 && input.path != 'P') {
+			// The first a cut is made from has its turn, wherever the count has got to.
+			due := turn % every == 0 || input.path == 'P'
+				|| (made == 0 && input.table in ['cut', 'assay'])
+			if input.key in varied || input.value == 0.0 || !due {
 				continue
 			}
 			got := l.slopes(sol, [input], exprs) or {
@@ -81,13 +91,18 @@ fn test_every_flowsheet() {
 					// By differences instead, as a study has them.
 					if s.reason.ends_with('has no flow, so its state has none') {
 						empty++
+					} else if input.table in ['cut', 'assay'] {
+						assert s.reason == "every stream's properties move with ${input.key}, which no unit's own derivatives follow", '${what}: ${s}'
+						made++
 					} else {
 						assert s.reason.contains('at its lowest pressure'), '${what}: ${s}'
 						tied++
 					}
 					continue
 				}
-				assert s.differenced.len == 0, '${what}: ${s}'
+				assert s.differenced.all(it.all_before(' (') in pipes), '${what}: ${s}'
+				assert (s.error == 0.0) == (s.differenced.len == 0), '${what}: ${s}'
+				piped += s.differenced.len
 				mut d := by[k]
 				if s.notes.len > 0 {
 					edges++
@@ -102,7 +117,7 @@ fn test_every_flowsheet() {
 				value := l.value(exprs[k], sol)!
 				size := math.max(sizes[k] / math.abs(input.value), math.max(math.abs(d.value), math.abs(value / input.value)))
 				gap := math.abs(s.value - d.value)
-				assert gap <= d.error + 1e-7 * size, '${what}: ${s} against ${d}'
+				assert gap <= d.error + s.error + 1e-7 * size, '${what}: ${s} against ${d}'
 				checked++
 				if gap / size > worst {
 					worst, at = gap / size, what
@@ -110,8 +125,8 @@ fn test_every_flowsheet() {
 			}
 		}
 	}
-	println('${checked} derivatives of ${flowsheets} flowsheets, ${edges} one-sided, ${empty} of an empty stream and ${tied} behind two pressures the same left to differences; ${worst:.1e} apart at most, ${at}')
-	assert flowsheets >= 45 && checked >= 250
+	println('${checked} derivatives of ${flowsheets} flowsheets, ${edges} one-sided, ${empty} of an empty stream, ${tied} behind two pressures the same and ${made} by what a cut is made from left to differences, ${piped} times through a pipe; ${worst:.1e} apart at most, ${at}')
+	assert flowsheets >= 47 && checked >= 250 && made > 0 && piped > 0
 }
 
 // Plain is a heater with nothing but what it calculates, as a unit written in

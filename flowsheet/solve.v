@@ -3,6 +3,7 @@ module flowsheet
 import flash
 import math
 import numeric
+import quantity
 import thermo
 
 // Method is how a block's tears are converged (D7).
@@ -45,8 +46,16 @@ pub:
 	column    ?ColumnResult
 	shortcut  ?ShortcutResult
 	exchanger ?ExchangerResult
+	extractor ?ExtractorResult
+	pipe      ?PipeResult
+	yields    ?YieldResult
 	// vessel is what it holds, at an instant of a run (M13's D18).
 	vessel ?VesselState
+mut:
+	// stand is what was calculated in its place, on the way to a recycle's answer,
+	// and why it couldn't be (stand.v). No answer has one.
+	stand ?Unit
+	why   ?IError
 }
 
 // TearHistory is how a block's tears converged, and its specs (M8's D5).
@@ -93,6 +102,7 @@ pub:
 	// crossings are the streams that enter a unit of another model than
 	// their own, each flashed again in its consumer's (M7's D16)
 	crossings []Crossing
+	loops     []LoopResult // each closed loop, in the file's order (M16's D6)
 }
 
 // Crossing is a stream entering a unit of another model than the one it
@@ -172,6 +182,9 @@ fn (f Flowsheet) run(fl thermo.Fluid, params SolveParams, plan Plan, file ?Loade
 	// own solves come here to be refused.
 	f.closed()!
 	f.fed()!
+	if plan.blocks.len == 0 {
+		f.filled()!
+	}
 	mut s := Solver{
 		sheet:  f
 		fl:     fl
@@ -182,12 +195,14 @@ fn (f Flowsheet) run(fl thermo.Fluid, params SolveParams, plan Plan, file ?Loade
 		start:  start
 		watch:  watch
 		now:    file
+		nets:   plan.nets
 	}
 	if l := file {
 		// A spec remakes what it varies, so the solve has its own lists.
 		s.sheet = Flowsheet{
 			units: f.units.clone()
 			feeds: f.feeds.clone()
+			loops: f.loops.clone()
 		}
 		s.values = l.specs.map(it.input.value)
 		s.floors = [][]f64{len: l.specs.len}
@@ -230,9 +245,12 @@ fn (mut s Solver) join_up() {
 fn (mut s Solver) block_of(b Block) ! {
 	s.method = s.params.method
 	s.newton_failed = false
+	s.easy = false
 	s.iterations = 0
 	s.solved_by = ''
-	if b.specs.len > 0 {
+	if b.loops.len > 0 {
+		s.with_loops(b)!
+	} else if b.specs.len > 0 {
 		s.with_specs(b)!
 	} else if b.tears.len == 0 {
 		s.pass(b) or { return s.with_history(err) }
@@ -289,6 +307,7 @@ struct Solver {
 	nc     int
 	file   ?Loaded // with specs: what they vary is remade from it
 	start  ?Start  // a neighbouring point's solution, to start from (M8's D6)
+	nets   []Net   // the closed loops (closed.v)
 mut:
 	// watch hears each block's passes and may stop the solve (M14's D14):
 	// watched is the block it's told of, told its evaluations so far,
@@ -319,6 +338,7 @@ mut:
 	g_last     []f64
 	gap_flows  []f64
 	gap_energy f64
+	gap_of     map[string]f64 // the energy alone, by tear
 	// Specs (M8's D5): each one's value now, the floor of its scale's flow
 	// and T, and the block in hand's evaluations of them.
 	values        []f64
@@ -339,12 +359,18 @@ mut:
 	newton_failed bool
 	solved_by     string
 	iterations    int
-	warmed        bool // the tears began at a neighbour's answer
+	warmed        bool // the tears began at a neighbour's answer, or a closed loop's guess
+	easy          bool // a unit that can't be calculated may be stood in for
 	filled        bool // one of the tears began as a stream, not empty (raised)
 	// now is the file with the block in hand's specs at their values, and
 	// tears_from each tear as the last pass began, for derivatives.
 	now        ?Loaded
 	tears_from map[string]Stream
+	// Which first guess a closed loop starts from, −1 a neighbour's answer, and how
+	// firmly the last of Newton's steps found it held.
+	guess       int
+	firm        Firm
+	closed_once bool // at a value of the block's specs tried already
 }
 
 // pass calculates a block's units once, in order, unless the watcher says
@@ -361,10 +387,19 @@ fn (mut s Solver) pass(b Block) ! {
 	for name in b.tears {
 		s.tears_from[name] = s.streams[name]
 	}
+	mut stood := false
 	for i in b.units {
 		p := s.sheet.units[i]
 		inlets := s.crossed(i, p.inlets.map(s.streams[it]))!
-		o := s.calculated(i, p.unit, inlets)!
+		mut stand := ?Unit(none)
+		mut refused := ?IError(none)
+		o := s.calculated(i, p.unit, inlets) or {
+			refusal := err
+			other := s.stand_in(p.unit, inlets) or { return s.begun_empty(b, refusal) }
+			got := other.calculate(s.unit_fluid(i), inlets) or { return refusal }
+			stand, refused, stood = other, refusal, true
+			got
+		}
 		if o.outlets.len != p.outlets.len {
 			return bad_spec(p.unit.name, 'it gave ${o.outlets.len} outlets for ${p.outlets.len} ports')
 		}
@@ -391,8 +426,14 @@ fn (mut s Solver) pass(b Block) ! {
 			column:    o.column
 			shortcut:  o.shortcut
 			exchanger: o.exchanger
+			extractor: o.extractor
+			pipe:      o.pipe
+			yields:    o.yields
+			stand:     stand
+			why:       refused
 		}
 	}
+	s.easy = stood
 }
 
 // fed is the streams that enter a block from outside it, one for each inlet.
@@ -415,13 +456,30 @@ fn (mut s Solver) begin(b Block) ! {
 	for name in s.fed(b) {
 		entering << s.streams[name]
 	}
-	mix := blend('', s.fl, entering, entering.len)!
 	s.block = b
-	s.flow = mix.total
 	s.rows = [][]f64{}
 	s.warmed = b.tears.len > 0
+	s.easy = b.tears.len > 0
 	s.filled = false
-	for name in b.tears {
+	mut tears := b.tears.clone()
+	if b.loops.len > 0 {
+		for net in s.nets {
+			for name in b.tears.filter(it in net.streams) {
+				s.begin_net(name, net)!
+				tears = tears.filter(it != name)
+				s.filled = true
+			}
+		}
+		s.flow, s.t_in = s.entering(b)
+		if tears.len == 0 {
+			return
+		}
+	}
+	mix := blend('', s.fl, entering, entering.len)!
+	if b.loops.len == 0 {
+		s.flow = mix.total
+	}
+	for name in tears {
 		// A tear starts in the model of the unit that makes it (D16).
 		fl := s.stream_fluid(name)
 		r := flash.ph(fl, mix.p, mix.enthalpy / mix.total, mix.flows, estimate: mix.t) or {
@@ -474,8 +532,9 @@ fn (mut s Solver) add_gap() {
 			flow_g += s.g_last[t * n + i]
 			s.gap_flows[i] += math.abs(s.g_last[t * n + i] - s.x_last[t * n + i])
 		}
-		s.gap_energy += math.abs(flow_g * s.g_last[t * n + s.nc + 1] - flow_x * s.x_last[t * n +
-			s.nc + 1])
+		gap := math.abs(flow_g * s.g_last[t * n + s.nc + 1] - flow_x * s.x_last[t * n + s.nc + 1])
+		s.gap_energy += gap
+		s.gap_of[s.block.tears[t]] = gap
 	}
 }
 
@@ -541,7 +600,8 @@ fn (mut s Solver) compare(x []f64, g []f64, mut f []f64) f64 {
 	for t, name in s.block.tears {
 		c := s.streams[name]
 		total := if c.total() > 0.0 { c.total() } else { s.flow }
-		for i in 0 .. n {
+		// What a closed loop carries is given: it's checked at the answer (loops_stand).
+		for i in if s.given(name) == none { 0 } else { s.nc } .. n {
 			scale := if i < s.nc {
 				total
 			} else if i == s.nc {
@@ -643,6 +703,7 @@ fn (mut s Solver) by_substitution() ! {
 	mut x0, mut g0 := []f64{}, []f64{}
 	for k in 1 .. s.params.max_iterations + 1 {
 		x := s.tear_values()
+		s.easy = true
 		s.pass(s.block)!
 		g := s.tear_values()
 		closed := s.compare(x, g, mut f) <= s.params.tol
@@ -651,7 +712,7 @@ fn (mut s Solver) by_substitution() ! {
 			continue
 		}
 		if closed {
-			s.solved_by = if s.method == .direct { 'direct' } else { 'wegstein' }
+			s.closed(if s.method == .direct { 'direct' } else { 'wegstein' })!
 			return
 		}
 		if s.method == .wegstein && k >= 3 && k % 2 == 1 {
@@ -673,6 +734,7 @@ fn (mut s Solver) by_substitution() ! {
 // stopped.
 fn (mut s Solver) hand_over(passes int) ! {
 	if !s.newton_failed {
+		easy := s.easy
 		at := s.block.tears.map(s.streams[it])
 		before := s.rows.len
 		if _ := s.newton_from_here(passes) {
@@ -683,6 +745,7 @@ fn (mut s Solver) hand_over(passes int) ! {
 			}
 		}
 		s.newton_failed = true
+		s.easy = easy
 		for t, name in s.block.tears {
 			s.streams[name] = at[t]
 		}
@@ -724,7 +787,7 @@ fn (s Solver) not_converged(reason string) IError {
 	last := s.rows.last()
 	return FlowsheetError{
 		kind:   .no_convergence
-		reason: 'tears ${s.block.tears.join(', ')}: ${reason} after ${s.rows.len} passes, by ${last}'
+		reason: 'tears ${s.block.tears.join(', ')}: ${reason} after ${s.rows.len} passes, by ${last}${s.still_stood()}'
 	}
 }
 
@@ -742,7 +805,7 @@ fn (mut s Solver) by_broyden(passes int) ! {
 		return
 	}
 	if closed {
-		s.solved_by = 'broyden'
+		s.closed('broyden')!
 		return
 	}
 	x := s.tear_values()
@@ -771,7 +834,7 @@ fn (mut s Solver) by_broyden(passes int) ! {
 		s.broyden_again(passes - (s.rows.len - before))!
 		return
 	}
-	s.solved_by = 'broyden'
+	s.closed('broyden')!
 }
 
 // broyden_again begins by_broyden afresh, from tears that were raised, if there
@@ -847,14 +910,15 @@ pub fn (f Flowsheet) products() []string {
 // streams in and out and the energy added. Given conserved rows, it's the
 // worst row's instead: an element's, in atoms, where something reacts.
 fn imbalance(inlets []Stream, outlets []Stream, added f64, nc int, conserved [][]f64) (f64, f64) {
-	rows, energy := imbalances(inlets, outlets, added, nc, conserved)
+	rows, energy := imbalances(inlets, outlets, added, []f64{len: nc}, conserved)
 	return largest(rows), energy
 }
 
 // imbalances is each component's imbalance, or each conserved row's, and the
-// energy's.
-fn imbalances(inlets []Stream, outlets []Stream, added f64, nc int, conserved [][]f64) ([]f64, f64) {
-	mut comp := []f64{len: nc}
+// energy's. made is what's made of each component on the way that nothing else accounts
+// for, mol/s.
+fn imbalances(inlets []Stream, outlets []Stream, added f64, made []f64, conserved [][]f64) ([]f64, f64) {
+	mut comp := made.clone()
 	mut energy := added
 	for s in inlets {
 		energy += s.total() * s.h
@@ -1032,15 +1096,31 @@ fn (s Solver) solution(plan Plan) !Solution {
 		flow += x.total()
 		t_flow += x.total() * x.t
 	}
+	for x in s.sheet.loops {
+		flow += x.total()
+		t_flow += x.total() * s.streams[x.stream].t
+	}
 	rt := thermo.r_gas * t_flow / flow
 	// Where something reacts, the whole is checked on what every reactor
 	// conserves, its elements: each reactor gives the same rows, the
-	// elements of the file's components.
+	// elements of the file's components. A yield reactor keeps only its mass, which its
+	// own balance has: to the whole, what it makes and uses is fed and drawn there.
 	mut conserved := [][]f64{}
+	mut made := []f64{len: s.nc}
 	for r in s.runs {
-		if r.conserved.len > 0 {
+		if r.yields != none {
+			for x in r.outlets {
+				for i, n in x.flows {
+					made[i] += n
+				}
+			}
+			for x in r.inlets {
+				for i, n in x.flows {
+					made[i] -= n
+				}
+			}
+		} else if conserved.len == 0 {
 			conserved = r.conserved.clone()
-			break
 		}
 	}
 	rounding := most_atoms(conserved) * round_off * flow * f64(s.runs.len)
@@ -1060,13 +1140,13 @@ fn (s Solver) solution(plan Plan) !Solution {
 			jump:   jump
 		}
 	}
-	comps, energy := imbalances(feeds, outs, q, s.nc, conserved)
+	comps, energy := imbalances(feeds, outs, q, made, conserved)
 	for k, comp in comps {
 		open_flow := open_flows[k] + rounding
 		if !(comp <= open_flow) || !(energy <= open_energy) {
 			return FlowsheetError{
 				kind:    .unbalanced
-				reason:  'the flowsheet closes to ${comp} mol/s and ${energy} W, with ${open_flow} mol/s and ${open_energy} W left open by its tears and its units'
+				reason:  'the flowsheet closes to ${quantity.said(comp, .molar_flow)} and ${quantity.said(energy, .power)}, with ${quantity.said(open_flow, .molar_flow)} and ${quantity.said(open_energy, .power)} left open by its tears and its units'
 				history: s.history
 			}
 		}
@@ -1080,6 +1160,7 @@ fn (s Solver) solution(plan Plan) !Solution {
 		balance:   Balance{largest(comps) / flow, energy / (flow * rt)}
 		worst:     Balance{worst_comp, worst_energy}
 		crossings: crossings
+		loops:     s.loop_results()!
 	}
 	if s.file == none {
 		return sol

@@ -27,32 +27,10 @@ Items marked "the owner's" wait for his decision.
 
 ## Bugs and solver gaps
 
-- **`reflux kinetics check` and `explain` refuse a flowsheet of format 4 or later**
-  (the lessons, 2026-12-27; the user guide, 2026-12-28): "reactions need format 2
-  or 3, not 9", so neither runs on `examples/hydrogen.toml`, `flame.toml` or
-  anything the application writes. The application's Reactions says the same under
-  "As reflux reads it", where the typeset rate should be; its balance, ΔH°, ΔG° and
-  K don't go that way and are shown. `load_kinetics_text` (`flowsheet/reactions.v`)
-  has the two formats typed in, where `load` reads reactions from any. A test on the
-  newest format would have caught it.
-- **A Gibbs reactor whose feed can't change is refused** (the user guide, 2026-12-28):
-  methane and water with `inert = ["methane"]`, among CO, CO₂ and H₂, stops at "the
-  constraints are singular where the species are: lu_factor…". The feed is the only
-  mixture its elements allow, so it's the answer. With some hydrogen in the feed it
-  solves, and gives the feed back. `active_rows` (`equilibrium/equilibrium.v`) drops a
-  species that one element's row shows to be zero, and here the hydrogen's zero takes
-  two rows together. The same with CO₂ in the feed.
-- **An exchanger asked for the impossible can fail on a flash** (the user guide,
-  2026-12-28): with the hot side in at 120 °C, a cold outlet at 130 °C is refused as a
-  cross, the hot side at 164 K, but one at 200 °C as "the PH flash to H = …: no
-  temperature from 10.0 K to 10000.0 K reaches it". An outlet asked to pass the other
-  side's inlet could be refused as that, before anything's solved
-  (`flowsheet/exchanger.v`).
-- **A column asked for more product than its feeds** (the user guide, 2026-12-28): with
-  `distillate.F` at 101 kmol/h of a feed of 100, 22 stages, it tries Newton on shorter
-  and shorter columns, 17 s on a busy laptop, and refuses with some 2,500 characters
-  that never say why. A product's flow above the feeds' total could be refused
-  before the start (`columns/start.v`).
+- **The command line solves a file whose array has a comma missing after a comment, and the
+  application refuses it,** as `[1 # one` with `2]` below it (M16 step 14; the fuzz found it in
+  two files of 48,000). V's parser reads it, TOML doesn't, and the service's scanner marks it as
+  wrong. `flowsheet.check_text` could refuse it at its line, as it now does two keys on one.
 - **To watch: the window's page crashed three times** (the worked examples,
   2026-12-24 and 25): in headless Edge on the debug build, twice within 2.5 s
   of Lay out on the loop above, and once typing into a decanter's form, just
@@ -63,6 +41,23 @@ Items marked "the owner's" wait for his decision.
   and the new alike: three counts of which method solved a case, and one refusal's
   words. Every outcome is the same, 872 of 1,200 solved and 48 unexplained. Find
   which change since M7 did it, then write it again (two hours, one thread).
+- **A closed loop known where only part of it goes can fail** (M16 step 7, 2026-12-30): a
+  two-stage fridge on propane and butane, its `[loop]` at the flash drum's liquid, stops on a
+  singular matrix, since that liquid's own flow and make-up are the drum's to decide. The
+  message says to name a stream that all of it goes through, and there it closes. What goes
+  round could be given there and the drum's liquid torn beside it, without asking.
+- **A specification that a temperature or a pressure less something is nothing** is refused
+  at its answer (found in M16 step 8, 2026-12-30; there since v0.4.0): `product.T - 210 K = 0 K`
+  is "off by -1.0 of its scale" at the right value, where `product.T = 210 K` is met. Its scale
+  is its larger side, which goes to nothing with it. Flows, heats and enthalpies have a least
+  one from what enters the block (`spec_scale`, `flowsheet/spec.v`). For T and P the terms of
+  the difference, 210 K here, would do, and leave every other specification's scale as it is.
+- **A Gibbs reactor can refuse a feed with a trace in it** (M16 step 1, 2026-12-29):
+  methane with a millionth as much CO, at 900 K and 1 bar, finds its answer, and the
+  check refuses it: the oxygen is out by 4 parts in 10⁹, where 10⁻¹² is asked. Of 1,890
+  feeds of six species, 2 do so, and 25 of 3,810 of seven. The second way that step 1 added,
+  with the rows written by the species there's most of, is only taken where the first
+  doesn't converge. It could be taken here too (`solve`, `equilibrium/equilibrium.v`).
 - **UV flashes on associating mixtures are slow** (M12's step 15): they step
   back through TV flashes that take long to fail. It's why `eos/flash_test.v`
   is the longest test, 47 minutes with its folder's others on the laptop. No
@@ -90,16 +85,22 @@ Items marked "the owner's" wait for his decision.
   file 120 and 80 ms after a change, so one undone sooner is never read, and its field would keep
   what was typed. Nobody undoes so fast by hand. A unit's form reads its own change at once
   (`UnitEdit.run`), which would do here too.
-- **A vessel started far from its state is refused more than it need be** (M13 step 11, from CI): of
-  200 started hundreds of kelvins off, 33 are refused by every compiler and four more by some.
-  Where one phase is too far, `halves()` in `flash/holding.v` starts from a vapour and a liquid
-  of one composition. If the model has one root there, they're the same phase twice, the matrix
-  is singular, and rounding decides what follows. To try: share each component by Wilson's K,
-  scaled so that about half goes to each. A refusal, never a wrong answer, and a run's steps
-  are far smaller.
 - **A rate with the square root of a pressure that's 0** (M13 step 3), hydrogen's in a feed
   with none, has an infinite slope there, and the CSTR and the PFR can't start on it.
   LHHW rates usually carry a term in √P. A PFR could take its first step from a trace.
+- **The stability test misses a vapour just above where two liquids start to boil together** (M16
+  step 12, 2026-12-30). Its trials start from Wilson's two phases and each pure one, and between two
+  liquids the vapour's stationary point is reached from none of them until it's well below the plane:
+  water and hexane at 10 bar on PR boil together at 417.06 K, and the two liquids pass as stable at
+  417.2 K (the vapour's distance −0.003 RT by a scan) and not at 418.0. A PT flash starts from the
+  feed and finds the vapour. What starts from the two liquids doesn't, a vessel in a run through time
+  (`flash/holding.v`), so one may boil half a kelvin late. A trial between the phases there are, their
+  mean say, would reach it.
+- **A PT flash of two liquids next to their plait point can fail** (M16 step 14, 2026-12-31): n-heptane
+  0.379 and benzene 0.621 with 0.1329 of DMF and 0.01338 of water, in mol/s at 20 °C and 1 atm on the NRTL of
+  `testdata/flowsheets/extraction.toml`, stops with "the split did not converge in 200 steps". The
+  two are nearly alike there and substitution crawls. An extractor asks the flash what everything
+  fed comes to before it starts, so there it says it can't be told.
 - **`flash.tvf` at its rounding floor:** DWSIM's methane–ethane bubble
   point at 256.6 K on rounded-Ω PR stops at 1.03e-12 against 1e-12 (M12
   step 16).
@@ -119,8 +120,6 @@ Items marked "the owner's" wait for his decision.
 
 ## Speed
 
-- **A faster PC-SAFT F:** FeOS's PC-SAFT flash is 6.9 times reflux's (M12
-  step 17).
 - **PH for 10 components** was a little slower than DWSIM's, 5.9 ms
   against 5.2 (M4); not measured again since.
 - **V's code inside the shared library** runs 1.3 to 1.8 times slower in a
@@ -133,9 +132,17 @@ Items marked "the owner's" wait for his decision.
 
 ## Features put off
 
-- **The yield reactor** (M9).
-- **Pseudo-components for petroleum fractions** (D6 in the roadmap):
-  Seader's absorber examples 10.4 and 10.8 wait for them (M7).
+- **A petroleum cut's thermal conductivity** (M16 step 9, 2026-12-30; its viscosity and surface
+  tension came in step 12). A report leaves it out with why. It needs a source we can read, and
+  measured oils to be held to. So would the liquid's viscosity, 13 % off on average on compounds:
+  no oil's own measured viscosity has been held to it.
+- **A pipe that finds its flow from two pressures** (M16's plan, "Not in M16"). A specification does
+  it, in a few solves of the pipe.
+- **A two-phase pipe whose liquid holds much gas** (M16 step 12, 2026-12-30). M5b's D9 gives a liquid
+  no viscosity where over a tenth of its moles are above their critical temperature, a crude full of
+  methane at 200 bar say, so its pipe is refused with that reason.
+- **Other distillation curves** (M16's D10): ASTM D1160 and D2887, a cut by its own mass or
+  boiling range in place of equal volumes, and a density measured for each cut.
 - **`reflux water`'s other pairs,** two of h, s and ρ (M5a).
 - **Fits to an integral reactor's outlets** (M8).
 - **A kᵢⱼ fit against DWSIM's regression,** if a run of DWSIM's
@@ -147,7 +154,7 @@ Items marked "the owner's" wait for his decision.
   controller moves only what the file gives a feed or a unit.
 - **Columns through time** (M13's D19): their trays' liquid. A run refuses one.
 - **From "Not in M13":** crude towers, pumparounds and side strippers, with their sparse
-  matrices, which wait for the pseudo-components above; FMI's model exchange, which waits for
+  matrices; FMI's model exchange, which waits for
   M11's FMI; and optimising a start-up over time, which needs a large optimiser (D3).
 - **From "Not in M14":** vulpi, macOS, code
   signing (the owner's), an updater.
@@ -221,29 +228,12 @@ Items marked "the owner's" wait for his decision.
   testdata flowsheets (M14 step 13); the feed's place could decide first, a
   path from a feed always running left to right. Add this loop to
   `drawings.txt`.
-- **A splitter's third outlet can't be changed in its form** (found fixing
-  the worked examples' bugs, 2026-12-25): with three outlets or more, one
-  fraction changed leaves a sum that isn't 1, so the edit's refused (D5);
-  another has to be cleared first. With two, the other takes what's left.
-  The last one left blank could take the rest.
 - **A feed's form left by a click elsewhere drops what's typed** (found
   making its × keep it, 2026-12-25): another block or the empty diagram
   clicked, or the text shown, closes it (`diagram.svelte.ts`) with nothing
   said, where a unit's form has written each field as it was left. It could
   apply what's valid, as its × does, but what isn't has nowhere left to be
   said.
-- **A feed's fractions as percentages can't be edited in its form** (found
-  with it): `methane = "50 %"` shows as 50 with no unit, which the form then
-  refuses as not from 0 to 1, whatever was changed (`feedEntry` drops the
-  unit); a vapour fraction as a percentage is refused as not a number. The
-  text takes both.
-- **A shortcut column's design is easy to misread** (the worked examples,
-  2026-12-24): its `Stages` leaves out a total condenser, which the column's
-  form counts, while its `Feed stage` counts it, and nothing on the screen
-  says so; the feed's stage shows as "13.000"; the relative volatilities
-  behind it (`shortcut.alpha` in the report) aren't in the window; its form
-  has two fields called "Of it, to the distillate"; and its refusal speaks of
-  R/R_min where the form says "Reflux over the least".
 - **A new flowsheet of water alone starts on Peng–Robinson** (the worked
   examples, 2026-12-24): the application could suggest IAPWS-95 there.
 - **A boiling diagram's line shows its corners** (the worked examples,
@@ -252,25 +242,6 @@ Items marked "the owner's" wait for his decision.
   the bubble line bends near pure water. A gas's phase envelope shows them
   too, where its dew line turns back (2026-12-26). The numbers are right.
   Trace that part finer, or draw a curve through the points.
-- **A refusal's numbers are in SI, whatever units are chosen** (the worked
-  examples, 2026-12-26): with bar chosen, a drum at 110 bar on a feed at 100
-  says "an outlet at 1.1e+07 Pa is above the lowest inlet, 1e+07 Pa". The
-  units write their numbers into the message (`flowsheet/mixer.v` and the
-  others), so neither the window nor the command line can change them: the
-  error could carry them with their dimensions instead. They're written with every
-  digit too (the user guide, 2026-12-28): a splitter's "333.33333333333337 mol/s, more
-  than the 277.7777777777778 mol/s coming in", and "1e+06 Pa to 500000.0 Pa" from one
-  compressor.
-- **Models runs off its pane in a narrow window** (the user guide, 2026-12-28): at 1240 px
-  wide, with the tree and the results shown, its form has 328 px. The choices of equation
-  and α function keep their 240 and are cut off at the right, 60 px past the edge, with
-  their arrows, and the pairs' last column is cut too. The `select`'s `min-width`
-  (`ModelsDoc.svelte`) could give way, or the list of models narrow. At that width
-  "4 components", beside the search in Components, wraps onto two lines.
-- **A whole phase envelope sounds cut short** (the worked examples,
-  2026-12-26): its plot says "ended: P back below the start's"
-  (`ui/src/lib/runs.ts`, from `envelope/envelope.v`), which is how a complete
-  one ends. The report has `complete`: give the reason only when it's false.
 - **Lessons for the seven examples that have none** (`docs/lessons-plan.md`, D12),
   in this order, each for the owner to accept: `natural-gas`, `depropanizer` (with a
   specification), `co2-wash` (with a study), `water-butanol`, `methanol-plant` (with an
@@ -294,10 +265,6 @@ Items marked "the owner's" wait for his decision.
   fresh Windows with it on and no network, neither the command line nor Python itself
   would run, and both did once it was off. Whoever has it on may not be able to run reflux at all, which signing
   the releases would settle (the owner's, as above).
-- **The installers carry the data's licences and no others** (M15 step 11): not
-  reflux's own, nor those of what the window is built from (V and its
-  collector, Tauri, Svelte, Monaco, elkjs and the rest). The command line's
-  downloads and the wheels have theirs (`tools/downloads/NOTICES.txt`).
 
 ## Data
 
@@ -324,7 +291,9 @@ Items marked "the owner's" wait for his decision.
 - **V:** its TOML reading `1e5x` as 100000 and `1e` as 0, and refusing
   `1x` and a whole number past 64 bits with no line (M15 step 2); its
   TOML refusing `[study.s]` after `[study.s.report]` ("already declared"),
-  which TOML 1.0 allows, though it takes `[a]` after `[a.b]` (M15 step 4);
+  which TOML 1.0 allows, though it takes `[a]` after `[a.b]` (M15 step 4); its TOML
+  taking two keys on a line, `a = 1 b = 2`, in a table such as `[[model.pairs]]`, whose header
+  has a dot, and an array with a comma missing after a comment (M16 step 14);
   `os.get_raw_line` reading a byte a call
   on Windows, `io.BufferedReader.read_line` holding a line back until the
   next, TOML's `token.Pos.pos` one past its value (M14 step 0); the TOML parser's
@@ -348,10 +317,14 @@ Items marked "the owner's" wait for his decision.
   (M9); its LKP's one-sided kᵢⱼ and the ln φ that doesn't match its G, its
   PC-SAFT's 2006 k_B, its natural gas's failed bubble trace (M12); its dynamic
   vessel keeping H where a closed one keeps U, and its flash at a volume filling
-  0.59 m³ of 0.5 with a liquid (M13 step 15). Its repository was archived on
+  0.59 m³ of 0.5 with a liquid (M13 step 15); its pipe's friction factor, Chen's fit with a
+  power in the wrong place, Beggs and Brill's liquid velocity number divided by g twice, each
+  step's loss taken at the pressure where it begins, and nothing taken from the enthalpy by
+  the rise (M16 step 12, `flowsheet/pipe_dwsim_test.v`'s head has each one's size). Its repository was archived on
   2026-08-11, so there may be nobody to take them.
 - **thermo:** its flash at a vapour fraction (`dew` unbound), a hot gas
   labelled liquid (M9), its UNIQUAC dividing by xᵢ (M6).
+- **chemicals:** `interface.API10A32` says it returns N/m, and returns mN/m (M16 step 12).
 - **teqp:** LKP's d₁, 0.155428e-4 for Lee and Kesler's 0.155488e-4 (M12).
 - **ThermoC:** its stretch at constant T and its PC-SAFT run that never
   ends (CO₂–n-decane, M12).

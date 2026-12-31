@@ -17,6 +17,7 @@ pub mut:
 	table      map[string]ast.Value
 	name       string   // the unit's name, for a unit
 	components []string // the file's, for what goes by component
+	spreads    []Spread // and its curves' names, each for its cuts among those (petroleum.v)
 	used       []string
 	context    Context // the file's species and reactions, for a unit's maker
 	// log is every number read, shared with the sections within this one,
@@ -592,6 +593,7 @@ pub fn (mut s Section) child(key string) !Section {
 			reads:      s.reads
 			probe:      s.probe
 			components: s.components
+			spreads:    s.spreads
 			context:    s.context
 		}
 	}
@@ -633,6 +635,7 @@ pub fn (mut s Section) tables(key string) ![]Section {
 				reads:      s.reads
 				probe:      s.probe
 				components: s.components
+				spreads:    s.spreads
 				context:    s.context
 			},
 		]
@@ -664,7 +667,8 @@ pub fn (mut s Section) tables(key string) ![]Section {
 }
 
 // by_component reads a table with a value per component, in the components'
-// order. A component left out is 0. Fractions may be plain numbers.
+// order. A component left out is 0. Fractions may be plain numbers. A distillation
+// curve's name is all of its cuts (petroleum.v).
 pub fn (mut s Section) by_component(key string, d quantity.Dimension) ![]f64 {
 	if s.probe.on || s.blank(key) {
 		s.mark_named(key, .by_species, d)
@@ -674,22 +678,41 @@ pub fn (mut s Section) by_component(key string, d quantity.Dimension) ![]f64 {
 	s.mark_named(key, .by_species, d)
 	if v is map[string]ast.Value {
 		mut out := []f64{len: s.components.len}
+		mut by := []string{len: s.components.len} // who gave each one
 		for name, x in v {
-			i := s.components.index(name)
-			if i < 0 {
+			mut first, mut shares := s.components.index(name), [1.0]
+			for spread in s.spreads {
+				if spread.name == name {
+					first, shares = spread.first, spread.shares(key)
+				}
+			}
+			if first < 0 {
+				mut known := s.components.clone()
+				known << s.spreads.map(it.name)
 				return file_error(line_of(x), s.full(key), '${name} is not one of the components',
-					quantity.closest(name, s.components))
+					quantity.closest(name, known))
+			}
+			for k in 0 .. shares.len {
+				if by[first + k] != '' {
+					return file_error(line_of(x), s.full(key), "${s.components[first + k]} is one of a curve's cuts, and both it and the curve are here: ${by[first + k]} and ${name}", [])
+				}
+				by[first + k] = name
 			}
 			if s.blank_at('${key}.${name}', x) {
-				out[i] = probe_value(d)
+				for k in 0 .. shares.len {
+					out[first + k] = probe_value(d)
+				}
 				continue
 			}
-			out[i] = if d == .fraction {
+			value := if d == .fraction {
 				s.fraction_of(key, x)!
 			} else {
 				s.quantity_of(key, x, d)!
 			}
-			s.record('${s.full(key)}.${name}', out[i], d.dim(), d)
+			for k, share in shares {
+				out[first + k] = value * share
+			}
+			s.record('${s.full(key)}.${name}', value, d.dim(), d)
 		}
 		return out
 	}

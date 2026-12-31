@@ -1,0 +1,57 @@
+# An ethane cracker (M16): ethane down a pipe to a furnace whose yields were measured, and
+# what comes out cooled and piped, wet, to a drum.
+
+format = 11
+
+[components]
+names = ["hydrogen", "methane", "ethylene", "ethane", "propylene", "propane", "1,3-butadiene", "n-pentane"]
+
+[model]
+equation = "PR"
+
+[feed.ethane]
+T = "25 degC"
+P = "8 bar"
+flow = "20 t/h"
+mole_fractions = { ethane = 0.97, propane = 0.03 }
+
+[unit."feed line"]
+type = "pipe"
+in = "ethane"
+out = "to the furnace"
+length = "1.2 km"
+diameter = "0.3 m"
+fittings = 6
+U = "3 W/(m^2*K)"
+outside_T = "5 degC"
+
+[unit.furnace]
+type = "yield_reactor"
+in = "to the furnace"
+out = "cracked gas"
+reactant = "ethane"
+conversion = "65 %"
+yields = { hydrogen = "6.1 %", methane = "5.2 %", ethylene = "81.4 %", propylene = "2.1 %", "1,3-butadiene" = "2.9 %" }
+rest = "n-pentane"
+T = "850 degC"
+pressure_drop = "4 bar"
+
+[unit.quench]
+type = "heater"
+in = "cracked gas"
+out = "cooled"
+outlet_T = "-60 degC"
+
+[unit."wet line"]
+type = "pipe"
+in = "cooled"
+out = "piped"
+length = "80 m"
+diameter = "0.35 m"
+rise = "6 m"
+
+[unit.drum]
+type = "flash_drum"
+duty = "0 W"
+in = "piped"
+out = ["gas", "liquid"]

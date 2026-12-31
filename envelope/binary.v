@@ -1,8 +1,9 @@
 module envelope
 
-import math
 import flash
+import math
 import numeric.continuation
+import quantity
 import thermo
 
 // Diagram is a binary diagram's kind: P–x–y at a T, or T–x–y at a P.
@@ -97,7 +98,7 @@ pub:
 // second branch is traced from the first component's end.
 pub fn pxy(model thermo.PhaseModel, t f64, params BinaryParams) !BinaryDiagram {
 	if !(t > 0.0) || !math.is_finite(t) {
-		return refuse('P–x–y', 'T = ${t} K')
+		return refuse('P–x–y', 'T = ${quantity.said(t, .temperature)}')
 	}
 	return diagram(model, .pxy, t, params)
 }
@@ -106,7 +107,7 @@ pub fn pxy(model thermo.PhaseModel, t f64, params BinaryParams) !BinaryDiagram {
 // finished by flash's azeotrope_t.
 pub fn txy(model thermo.PhaseModel, p f64, params BinaryParams) !BinaryDiagram {
 	if !(p > 0.0) || !math.is_finite(p) {
-		return refuse('T–x–y', 'P = ${p} Pa')
+		return refuse('T–x–y', 'P = ${quantity.said(p, .pressure)}')
 	}
 	return diagram(model, .txy, p, params)
 }

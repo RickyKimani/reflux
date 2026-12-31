@@ -4,6 +4,7 @@ import flash
 import flowsheet
 import math
 import numeric
+import quantity
 
 // StreamRun is a stream through a run, a value at each time.
 pub struct StreamRun {
@@ -130,6 +131,7 @@ pub fn run(l flowsheet.Loaded, plan flowsheet.DynamicPlan) !Result {
 
 // run_watched is run, telling w how far it's got, and stopping when w says so.
 pub fn run_watched(file flowsheet.Loaded, plan flowsheet.DynamicPlan, mut w Watcher) !Result {
+	no_closed_loop(file)!
 	mut l := file
 	mut start := ?flowsheet.Solution(none)
 	if plan.steady {
@@ -154,7 +156,7 @@ fn motion(l flowsheet.Loaded, plan flowsheet.DynamicPlan, start ?flowsheet.Solut
 		c := if sol := start { v.from_steady(sol, l)! } else { v.from_own(l)! }
 		t, _, cold := heat_of(l.sheet.units[v.unit].unit)
 		if cold && t > 0.0 && math.abs(t - c.state.t) > 1e-9 * t {
-			return refuse(v.name, "it's held at ${t} K, so it can't start at ${c.state.t} K")
+			return refuse(v.name, "it's held at ${quantity.said(t, .temperature)}, so it can't start at ${quantity.said(c.state.t, .temperature)}")
 		}
 		contents << c
 		vessels[k] = v.based(c.state.t)
@@ -177,6 +179,7 @@ fn motion(l flowsheet.Loaded, plan flowsheet.DynamicPlan, start ?flowsheet.Solut
 		near:      contents.map(it.state)
 		target:    contents.map(it.state.p)
 		guess:     []f64{len: net.paths.len}
+		slopes:    []f64{len: net.paths.len, init: 1.0}
 		sizes:     []f64{len: net.paths.len}
 		outlet:    []f64{len: net.paths.len}
 		pv:        []f64{len: net.paths.len}
@@ -673,13 +676,20 @@ fn (r Motion) closes(held0 []f64, energy0 f64, end []Now, y []f64, first []Now) 
 		rows = elements(u) or { continue }
 		break
 	}
-	if rows.len == 0 {
-		for u in r.passing.solution().units {
-			if u.conserved.len > 0 {
-				rows = u.conserved.clone()
-				break
-			}
+	// A yield reactor keeps its mass alone. What the others' reactions keep is their atoms,
+	// whose mass is its components' to the molar masses' own digits.
+	mut mass := [][]f64{}
+	for u in r.passing.solution().units {
+		if u.yields != none {
+			mass = u.conserved.clone()
+		} else if rows.len == 0 {
+			rows = u.conserved.clone()
 		}
+	}
+	mut loose := 0.0
+	if mass.len > 0 {
+		loose = if rows.len > 0 { r.l.context.mass_defect() } else { 0.0 }
+		rows = mass.clone()
 	}
 	mut worst := 0.0
 	if rows.len == 0 {
@@ -697,7 +707,7 @@ fn (r Motion) closes(held0 []f64, energy0 f64, end []Now, y []f64, first []Now) 
 		came:      came
 		went:      went
 		heat:      heat
-		component: worst / all
+		component: math.max(worst / all - loose, 0.0)
 		energy:    math.abs(energy) / (all * math.max(heat_scale(first), heat_scale(end)))
 	}
 }

@@ -324,7 +324,8 @@ fn with(old string, new string) string {
 fn test_refused() {
 	assert refused_text(xu_froment_text) == 'loaded 3 rates'
 	cases := [
-		['format = 2', 'format = 1', 'flowsheet: line 6: format: reactions need format 2 or 3, not 1'],
+		['format = 2', 'format = 1',
+			'flowsheet: line 6: format: reactions need format 2 or later, not 1'],
 		['equation = "CH4 + H2O = CO + 3 H2"', 'equation = "CH4 + H2O = CO + H2"',
 			"flowsheet: line 22: reaction.reforming.equation: CH4 + H2O = CO + H2 doesn't balance: H: 6 on the left, 2 on the right; balanced, it would be CH4 + H2O = CO + 3 H2"],
 		['equation = "CH4 + H2O = CO + 3 H2"', 'equation = "CH4 + H2O = CO + 3 H3"',
@@ -501,15 +502,56 @@ basis = "mole_fraction"
 		'Eley–Rideal on site S on fugacities, per mass of catalyst, irreversible',
 		'an expression on mole fractions, per mass of catalyst',
 	]
-	// Format 3 (M8) reads the same reactions; any other is refused,
-	// whichever way it's off.
-	three := load_kinetics_text(text.replace_once('format = 2', 'format = 3'))!
-	assert three.kinetics.rates.len == k.rates.len && three.kinetics.rates.len > 0
-	for n in ['1', '4'] {
+	// Every format since reads the same reactions, the newest too, which is what the
+	// application writes. The first has none, and one to come isn't known.
+	assert k.rates.len > 0
+	for n in file_formats[2..] {
+		later := load_kinetics_text(text.replace_once('format = 2', 'format = ${n}'))!
+		assert later.kinetics.explain(s)!.map(it.law) == got, 'format ${n}'
+	}
+	for n, says in {
+		1:                       'reactions need format 2 or later, not 1'
+		file_formats.last() + 1: 'or ${file_formats.last()}, not ${file_formats.last() + 1}'
+	} {
 		g := load_kinetics_text(text.replace_once('format = 2', 'format = ${n}')) or {
-			assert err.msg() == 'flowsheet: line 1: format: reactions need format 2 or 3, not ${n}'
+			assert err.msg().starts_with('flowsheet: line 1: format: ') && err.msg().ends_with(says), err.msg()
 			continue
 		}
 		assert false, '${g.names}'
 	}
+}
+
+// A flowsheet's own sections are left alone, each from the format it came in: the
+// reactions of every flowsheet that has some, the examples among them, are read.
+fn test_a_flowsheets_reactions() {
+	root := os.join_path(@VMODROOT, 'testdata')
+	mut files := os.walk_ext(os.join_path(@VMODROOT, 'examples'), '.toml')
+	files << os.walk_ext(root, '.toml')
+	db := components.load_default()!
+	mut read := 0
+	mut sections := map[string]bool{}
+	for file in files {
+		text := os.read_file(file)!
+		if !text.contains('\n[reaction.') {
+			continue
+		}
+		k := load_kinetics_text(text, db: db, dir: os.dir(file)) or {
+			assert false, '${file}: ${err.msg()}'
+			continue
+		}
+		assert k.kinetics.reactions.len == text.count('\n[reaction.'), file
+		read++
+		for name, _ in other_sections {
+			if text.contains('\n[${name}.') || text.contains('\n[${name}]') {
+				sections[name] = true
+			}
+		}
+	}
+	assert read >= 19, '${read}'
+	assert ['study', 'diagram', 'dynamic', 'reconcile'].all(sections[it]), sections.keys().str()
+	specs := with('format = 2', 'format = 3') + '\n[spec.purity]\nvary = "unit.cooler.outlet_T"\n'
+	assert refused_text(specs) == 'loaded 3 rates'
+	// One that's older than its section isn't.
+	early := with('format = 2', 'format = 2\n[diagram]')
+	assert refused_text(early).contains('no key diagram here'), refused_text(early)
 }

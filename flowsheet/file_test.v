@@ -229,7 +229,7 @@ fn sub(a string, b string) string {
 fn test_a_wrong_field_is_refused_with_its_line_and_reason() {
 	feed := '[feed.feed]\n'
 	// The format.
-	refused(sub('format = 1', 'format = 11'), lined('format = 1'), 'format', 'reads format 1, 2, 3, 4, 5, 6, 7, 8, 9 or 10, not 11',
+	refused(sub('format = 1', 'format = 12'), lined('format = 1'), 'format', 'reads format 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 or 11, not 12',
 		'')
 	refused(sub('format = 1', 'format = "1"'), lined('format = 1'), 'format', 'a whole number',
 		'')
@@ -260,7 +260,7 @@ fn test_a_wrong_field_is_refused_with_its_line_and_reason() {
 	refused(sub('equation = "PR"', 'equation = "SRK"\nalpha = "mathias_copeman"'), eq, 'model.equation',
 		'fitted for PR', '')
 	refused(sub('equation = "PR"', 'equation = "PR"\nkij_overrides = [{ a = "methane", b = "ethan", k = 0.1 }]'),
-		eq + 1, 'model.kij_overrides[0].a', 'ethan is not one of the components', 'ethane')
+		eq + 1, 'model.kij_overrides[0].b', 'ethan is not one of the components', 'ethane')
 	refused(sub('equation = "PR"', 'equation = "PR"\nequaton = "SRK"'), eq + 1, 'model.equaton',
 		'no key equaton', 'equation')
 	// The solver.
@@ -654,6 +654,24 @@ fn test_a_number_with_something_after_it_is_refused() {
 	}
 	for key in ['1x = 1', '-1x = 1', 'a = { -1x = 1 }', '[1x]\na = 1', '[a.1x]', '1x.2y = 3', '[[1x]]'] {
 		flowsheet.check_text('format = 1\n${key}\n') or { assert false, '${key}: ${err.msg()}' }
+	}
+}
+
+// V reads a second key on a line in a table such as [[model.pairs]], and a key after its
+// header, where TOML refuses both; the service's spans are a line's own.
+fn test_a_second_key_on_a_line_is_refused() {
+	for bad in ['a = "x"b = "y"', 'a = 1 b = 2', "a = 'x'\tb = 2", 'a = [1, 2]b = 3', 'a = [\n1\n] b = 2',
+		'a = { c = 1 } b = 2', 'a = """x\ny""" b = 2', 'a.b = 1 c.d = 2', '[[t.u]]a = 1', '[t] a = 1',
+		'a = 1 [t]', '[t][u]', '[[t.u]] [[t.u]]', 'a = "x"[[t.u]]'] {
+		at := 3 + bad.count('\n')
+		for text in ['format = 1\n[[m.p]]\n${bad}\nz = 1\n', 'format = 1\r\n[m]\r\n${bad}'] {
+			refused(text, at, '', 'a key or a table begins a line of its own', '')
+		}
+	}
+	for good in ['a = "x" # b = 2', 'a = "b = 2"', "a = 'b = 2'", 'a = { b = 1, c = 2 }',
+		'a = [{ b = 1 }, { b = 2 }]', 'a = [\n[1],\n[2]]\nb = 2', 'a = """\nb = 1\nc = 2"""\nd = 1',
+		'[ t . u ] # a = 1\na = 1', '[[ t.u ]]\r\na = 1\r\n[[t.u]]', 'a = 1\n\n[t]\nb = [ ]\n[u]'] {
+		flowsheet.check_text('format = 1\n${good}\n') or { assert false, '${good}: ${err.msg()}' }
 	}
 }
 

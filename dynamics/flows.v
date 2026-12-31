@@ -35,6 +35,7 @@ pub:
 
 // flows is what sets each flow of a flowsheet in a run.
 pub fn flows(l flowsheet.Loaded) Flows {
+	no_closed_loop(l) or { return flows_refused([], err) }
 	vessels, _ := vessels_of(l) or { return flows_refused([], err) }
 	units := l.sheet.units
 	mut takers := map[string]int{}

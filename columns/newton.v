@@ -84,7 +84,8 @@ mut:
 	jac ColumnJacobian
 	lu  numeric.BlockLU
 	rs  []f64   // each row's: 1 over its largest entry, the columns scaled
-	cs  []f64   // each column's scale: a flow's its value, a T's 1
+	cs  []f64   // each column's scale: a flow's its value, by up, and a T's 1
+	up  []f64   // each component's, for derivatives (tangents.v); none for a step
 	fs  []f64   // F, the rows scaled
 	xs  [][]f64 // A⁻¹ times each border column
 	y   []f64
@@ -237,6 +238,12 @@ fn (col &Column) factor(x []f64, u []f64, scaled bool, mut w Work) ! {
 	nb := col.nb
 	for q in 0 .. n {
 		w.cs[q] = if !scaled || col.is_t(q) { 1.0 } else { x[q] }
+	}
+	for k, by in w.up {
+		for j in 0 .. col.n {
+			w.cs[col.v_at(j, k)] *= by
+			w.cs[col.l_at(j, k)] *= by
+		}
 	}
 	for j in 0 .. col.n {
 		if !scaled {

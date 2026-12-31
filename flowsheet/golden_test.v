@@ -19,7 +19,7 @@ fn close(got f64, want f64, scale f64, at string) {
 
 fn test_every_golden_flowsheet_solves_to_its_results() {
 	files := os.ls(golden_dir)!.filter(it.ends_with('.json'))
-	assert files.len == 12, '${files}'
+	assert files.len == 16, '${files}'
 	for f in files {
 		want := json2.decode[Report](os.read_file(os.join_path(golden_dir, f))!)!
 		assert want.file == 'testdata/flowsheets/${f.all_before('.json')}.toml'
@@ -58,6 +58,28 @@ fn same(got Report, want Report, at string) {
 			feed += w.molar_flow
 		}
 	}
+	// What goes round a closed loop is given, as a feed's flow is (M16).
+	for w in want.loops {
+		feed += w.molar_flow
+	}
+	assert got.loops.map(it.name) == want.loops.map(it.name), at
+	for k, w in want.loops {
+		g := got.loops[k]
+		assert g.stream == w.stream && g.units == w.units, '${at} ${w.name}'
+		close(g.molar_flow, w.molar_flow, w.molar_flow, '${at} ${w.name}: what goes round')
+		close(g.t, w.t, w.t, '${at} ${w.name}: its T')
+		close(g.p, w.p, w.p, '${at} ${w.name}: its P')
+		close(g.vapour_fraction, w.vapour_fraction, 1.0, '${at} ${w.name}: its beta')
+		assert g.energy.map('${it.unit}.${it.name}') == w.energy.map('${it.unit}.${it.name}'), '${at} ${w.name}'
+		mut sum := 0.0
+		for i, e in w.energy {
+			close(g.energy[i].rate, e.rate, feed * thermo.r_gas * w.t, '${at} ${w.name} ${e.unit} ${e.name}')
+			sum += g.energy[i].rate
+		}
+		// What the units put in and take out adds to nothing (criterion 3).
+		close(sum, 0.0, feed * thermo.r_gas * w.t, '${at} ${w.name}: all its heat and work')
+		close(g.sum, sum, feed * thermo.r_gas * w.t, '${at} ${w.name}: its sum')
+	}
 	for k, w in want.streams {
 		g := got.streams[k]
 		where := '${at} ${w.name}'
@@ -90,7 +112,8 @@ fn same(got Report, want Report, at string) {
 	assert got.blocks.len == want.blocks.len, at
 	for k, w in want.blocks {
 		g := got.blocks[k]
-		assert g.units == w.units && g.tears == w.tears && g.cycles == w.cycles, at
+		assert g.units == w.units && g.tears == w.tears && g.cycles == w.cycles
+			&& g.loops == w.loops, at
 		// The same passes, none more.
 		assert g.residuals.len == w.residuals.len, '${at}: ${g.residuals.len} passes, not ${w.residuals.len}'
 	}

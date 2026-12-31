@@ -1,0 +1,23 @@
+as written: converged False, None iterations, 0.61 s
+          
+    Generating initial flow profiles
+    Generating initial composition profiles
+    Writing initializing to file
+    Warning! Unable to compute std liquid density
+    Warning! Unable to compute std liquid density
+    Warning! Unable to compute std liquid density
+    Warning! Unable to compute std liquid density
+    Warning! Unable to compute std liquid density
+    Warning! Unable to compute std liquid density
+    Warning! Unable to compute std liquid density
+    Warning! Unable to compute std liquid density
+    Warning! Unable to compute std liquid density
+    Warning! Unable to compute std liquid density
+    Initialization       24 milliseconds
+    Run level: Complete model                                                                                                          
+    K-value: Liquid-liquid (gamma)
+    
+          Iteration    log(Err/Tol)
+             0              NaN
+    Fatal Error! NaN encountered: unable to continue
+    

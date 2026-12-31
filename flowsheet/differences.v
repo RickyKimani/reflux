@@ -83,7 +83,8 @@ struct Difference {
 // ways can be calculated with the phases there are, else to the side that
 // can. The formulas and their estimates are M8's (study's derivatives), with
 // what the unit's own tolerance may add.
-fn difference(s Swept, base Outcome, h f64) !Difference {
+// With once it's v ± h alone, with no estimate, where both can be calculated.
+fn difference(s Swept, base Outcome, h f64, once bool) !Difference {
 	mut why := ''
 	up, down := s.at(h) or {
 		why = err.msg()
@@ -105,6 +106,10 @@ fn difference(s Swept, base Outcome, h f64) !Difference {
 		}
 	}
 	f0, own := base.vector(), base.own_error()
+	if ok_up && ok_down && once {
+		lo, hi := down.vector(), up.vector()
+		return Difference{[]f64{len: f0.len, init: (hi[index] - lo[index]) / (2.0 * h)}, []f64{len: f0.len}, ''}
+	}
 	if ok_up && ok_down {
 		a, b := s.at(-0.5 * h)!.vector(), s.at(0.5 * h)!.vector()
 		lo, hi := down.vector(), up.vector()
@@ -298,7 +303,8 @@ fn differenced(u Unit, at Moving) !UnitTangents {
 			}
 			most = math.max(most, paths[k].size_of(s, flow))
 		}
-		d := difference(AlongInlets{u, at.fl, at.inlets, paths}, at.outcome, difference_step / most) or {
+		d := difference(AlongInlets{u, at.fl, at.inlets, paths}, at.outcome, difference_step / most,
+			at.once) or {
 			return no_derivative(u.name, err)
 		}
 		mut row := []f64{len: m}

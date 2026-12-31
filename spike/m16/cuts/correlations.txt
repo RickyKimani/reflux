@@ -1,0 +1,94 @@
+201 hydrocarbons with everything, Tb 112 to 770 K
+180 of them boil at 300 K or above
+left out: 25 with no liquid density at 60 F; 5 whose SG isn't their own density's to 1%:
+    1-Pentene                        SG 0.6387, its density's 0.6458
+    1-Hexene                         SG 0.6717, its density's 0.6796
+    Alpha-terpinene                  SG 0.8360, its density's 0.8456
+    Indane                           SG 0.8629, its density's 0.9686
+    2-Methylnaphthalene              SG 1.0073, its density's 1.0174
+left out too, open chains denser than one can be: 2-Methyl-1-undecene (0.882), 2-Methyl-1-nonene (0.831), 2-Methyl-1-nonadecene (1.068), Alpha-pinene (0.859)
+and those whose vapour pressure at their Tb isn't 1 atm to 5%: Styrene (0.94 atm), Squalane (0.17 atm), 3-Ethylheptane (1.08 atm), Cis-decahydronaphthalene (1.07 atm), N-octacosane (1.19 atm), N-tricosane (1.09 atm)
+140 left; errors in % (omega: x100)
+
+Tc
+  Kesler-Lee                          140  mean   0.72  bias  -0.45  worst    -4.0  N-butylcyclohexane
+  Riazi-Daubert 1980                  140  mean   0.74  bias  +0.28  worst    -3.4  N-butylcyclohexane
+  Riazi-Daubert 1987                  140  mean   0.68  bias  +0.14  worst    -3.1  N-butylcyclohexane
+  Twu                                 140  mean   0.66  bias  +0.12  worst    -3.2  N-butylcyclohexane
+Pc
+  Kesler-Lee                          140  mean   4.19  bias  +0.71  worst   +17.6  M-ethyltoluene
+  Riazi-Daubert 1980                  140  mean   3.33  bias  -0.87  worst   -21.6  Alpha-methylstyrene
+  Riazi-Daubert 1987                  140  mean   3.41  bias  -0.72  worst   -21.8  Alpha-methylstyrene
+  Twu                                 140  mean   3.88  bias  +1.54  worst   -17.6  Alpha-methylstyrene
+Molar mass
+  Kesler-Lee                          140  mean   4.71  bias  +3.45  worst   +15.7  1-Methylnaphthalene
+  Riazi-Daubert 1980                  140  mean   3.17  bias  +0.33  worst   +22.4  Dimethylacetylene
+  Riazi-Daubert 1987                  140  mean   3.97  bias  -0.17  worst   +25.9  Dimethylacetylene
+
+Mean error by family and boiling point, Tc then Pc
+  paraffin      62  Tc   0.62   0.42   0.44   0.35   Pc   3.29   2.60   3.06   2.85
+  naphthene     15  Tc   1.70   1.05   1.14   1.05   Pc   2.99   3.18   3.13   3.37
+  aromatic      40  Tc   0.64   1.06   0.86   1.03   Pc   6.26   4.18   3.74   5.76
+  olefin        23  Tc   0.47   0.85   0.68   0.61   Pc   3.77   3.92   3.93   3.70
+  300-450 K    104  Tc   0.68   0.73   0.63   0.60   Pc   3.37   3.11   3.07   3.62
+  450-600 K     33  Tc   0.80   0.82   0.89   0.91   Pc   5.83   4.16   3.85   4.59
+  above 600 K    3  Tc   1.23   0.27   0.14   0.17   Pc  14.34   2.06  10.09   4.93
+
+Molar mass by boiling point: Kesler-Lee, Riazi-Daubert 1980, 1987 (mean, then bias)
+  300-400 K   63    3.10   3.74   4.73     +0.70  +0.80  -2.05
+  400-500 K   66    5.69   2.64   3.43     +5.30  -0.36  +1.13
+  500-600 K    8    8.59   3.17   2.71     +8.59  +3.17  +2.71
+  600-800 K    3    6.68   2.56   3.06     +6.68  -1.96  +3.06
+
+omega, from the compound's own Tc and Pc
+  Lee-Kesler                          140  mean   0.62  bias  -0.26  worst   -10.8  2-Methylnonane
+  Edmister                            140  mean   0.99  bias  -0.24  worst   -11.0  2-Methylnonane
+omega, from each pair's own estimates (as a cut would have it)
+  Kesler-Lee                          140  mean   2.93  bias  +2.03  worst   +18.3  N-butylcyclohexane
+  Kesler-Lee (K above Tbr 0.8)        140  mean   2.94  bias  +2.02  worst   +18.3  N-butylcyclohexane
+  Riazi-Daubert 1980                  140  mean   3.28  bias  -1.88  worst   -13.3  2-Methyl-2-butene
+  Riazi-Daubert 1980 (K above Tbr 0.8)  140  mean   3.39  bias  -1.99  worst   -13.3  2-Methyl-2-butene
+  Riazi-Daubert 1987                  140  mean   3.44  bias  -1.60  worst   +12.3  N-butylcyclohexane
+  Riazi-Daubert 1987 (K above Tbr 0.8)  140  mean   3.39  bias  -1.55  worst   +12.3  N-butylcyclohexane
+  Twu                                 140  mean   2.60  bias  -0.29  worst   +13.0  N-butylcyclohexane
+  Twu (K above Tbr 0.8)               140  mean   2.64  bias  -0.33  worst   +13.0  N-butylcyclohexane
+
+PR's vapour pressure on a cut's estimates against the compound's own correlation (omega by Lee-Kesler), %
+  Tb -100 K, the compound's own       137  mean   9.47  bias  +6.70  worst   +57.8  Isoprene
+  Tb -100 K, Kesler-Lee               137  mean   7.04  bias  +2.65  worst   +34.4  N-pentane
+  Tb -100 K, Riazi-Daubert 1980       137  mean  13.73  bias +13.16  worst   +39.1  Cis-2-pentene
+  Tb -100 K, Riazi-Daubert 1987       137  mean  11.67  bias +10.75  worst   +30.5  Cis-2-pentene
+  Tb -100 K, Twu                      137  mean   8.82  bias  +7.54  worst   +36.3  Cis-2-pentene
+  Tb -50 K, the compound's own        140  mean   3.85  bias  +1.62  worst   +27.0  Alpha-methylstyrene
+  Tb -50 K, Kesler-Lee                140  mean   2.80  bias  +0.56  worst   -14.1  3,3,5-Trimethylheptane
+  Tb -50 K, Riazi-Daubert 1980        140  mean   4.92  bias  +4.54  worst   +21.3  Dimethylacetylene
+  Tb -50 K, Riazi-Daubert 1987        140  mean   4.12  bias  +3.52  worst   +17.9  Dimethylacetylene
+  Tb -50 K, Twu                       140  mean   3.28  bias  +2.47  worst   +22.2  Dimethylacetylene
+  Tb +0 K, the compound's own         140  mean   1.66  bias  -0.16  worst   +24.2  Alpha-methylstyrene
+  Tb +0 K, Kesler-Lee                 140  mean   0.71  bias  +0.54  worst    +7.1  N-hexacosane
+  Tb +0 K, Riazi-Daubert 1980         140  mean   0.76  bias  +0.54  worst   +13.9  N-hexacosane
+  Tb +0 K, Riazi-Daubert 1987         140  mean   0.54  bias  +0.30  worst    +5.0  4-Methyloctane
+  Tb +0 K, Twu                        140  mean   0.70  bias  +0.51  worst    +7.5  N-hexacosane
+  Tb +50 K, the compound's own        140  mean   2.70  bias  -0.50  worst   +36.9  N-hexacosane
+  Tb +50 K, Kesler-Lee                140  mean   2.43  bias  +1.38  worst   +30.4  N-hexacosane
+  Tb +50 K, Riazi-Daubert 1980        140  mean   2.68  bias  -1.23  worst   +37.8  N-hexacosane
+  Tb +50 K, Riazi-Daubert 1987        140  mean   2.37  bias  -1.02  worst   +22.8  N-hexacosane
+  Tb +50 K, Twu                       140  mean   2.08  bias  +0.06  worst   +30.2  N-hexacosane
+
+Ideal-gas Cp per kg, Kesler-Lee
+  at 300 K, own omega                 140  mean   3.20  bias  -0.79  worst   +18.0  Cyclopentane
+  at 450 K, own omega                 140  mean   3.75  bias  -0.42  worst   +25.1  Isoprene
+  at 600 K, own omega                 140  mean   4.12  bias  +0.47  worst   +42.2  Isoprene
+  at 900 K, own omega                 140  mean   5.40  bias  +2.06  worst   +68.8  Isoprene
+
+Against DWSIM's functions: the worst relative difference over the same compounds
+  its other copy's Pc Lee-Kesler over this one's: 9.869230 to 9.869230, which is 10/1.01325
+  its Cp over the published one, by K: 9.34: 0.9578, 10.44: 0.9747, 10.62: 0.9851, 10.83: 0.9699, 11.38: 0.8057, 11.99: 0.6253, 12.30: 0.9603, 12.42: 0.9874, 12.54: 1.0015, 12.60: 0.9958, 12.70: 1.0000, 12.89: 1.0003
+  Tc Kesler-Lee            0
+  Pc Kesler-Lee            2.22e-16
+  Tc Riazi-Daubert 1987    0
+  Pc Riazi-Daubert 1987    3.33e-16
+  MW Riazi-Daubert 1987    1.11e-16
+  its MW_LeeKesler gives n-heptane -5.62 g/mol, where the published gives 107.4
+  omega Lee-Kesler         7.77e-16
+  Cp Kesler-Lee, 450 K     0.375

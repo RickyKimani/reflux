@@ -147,7 +147,7 @@ pub fn (mut s Server) hover(uri string, offset int) ?Hovered {
 			return Hovered{stream_text(c.str(), st), a, b}
 		}
 		.species {
-			return Hovered{s.species_text(c.str()), a, b}
+			return Hovered{s.species_text(c.str(), st), a, b}
 		}
 		else {
 			return Hovered{what_read(r), a, b}
@@ -196,13 +196,31 @@ fn stream_text(name string, st &State) string {
 	return lines.join('\n\n')
 }
 
+// loop_text is a closed loop's units, on the way round, as the last flowsheet loaded
+// has them.
+fn loop_text(name string, st &State) string {
+	what := '**closed loop ${name}**'
+	l := st.loaded or { return what }
+	for net in l.sheet.nets() or { return what } {
+		if net.loop >= 0 && l.sheet.loops[net.loop].name == name {
+			round := net.units.map(l.sheet.units[it].unit.name).join(', ')
+			return '${what}\n\nround ${round}, known at ${l.sheet.loops[net.loop].stream}'
+		}
+	}
+	return what
+}
+
 // port_word is a port's stream, or "open" for an open port.
 fn port_word(stream string) string {
 	return if stream == '' { '(open)' } else { stream }
 }
 
 // species_text is a compound's record: its name, CAS number and source.
-fn (s &Server) species_text(name string) string {
+fn (s &Server) species_text(name string, st &State) string {
+	oils := petroleum_names(st.checked.spans)
+	if x := oil_of(name, oils) {
+		return s.oil_text(name, if x.tail == '' { oils[name] } else { 'cut' }, st)
+	}
 	db := s.db or { return '**${name}**' }
 	r := db.find(name) or { return '**${name}**: ${err.msg()}' }
 	return '**${r.name}** (CAS ${r.ids.cas})\n\n${source_line(r)}'
@@ -217,6 +235,12 @@ fn (s &Server) hover_header(st &State, h Span, k int) ?Hovered {
 	top := h.keys[0].name
 	if k == 1 && top in ['feed', 'estimate'] {
 		return Hovered{stream_text(key.name, st), key.start, key.end}
+	}
+	if k == 1 && top == 'loop' {
+		return Hovered{loop_text(key.name, st), key.start, key.end}
+	}
+	if k == 1 && top in flowsheet.petroleum_tables {
+		return Hovered{s.oil_text(key.name, top, st), key.start, key.end}
 	}
 	if k == 1 && top == 'unit' {
 		mut what := '**unit ${key.name}**'
@@ -289,7 +313,7 @@ fn (s &Server) hover_expression(text string, sp Span, r flowsheet.Read, st &Stat
 				}
 			}
 			t_species {
-				return Hovered{s.species_text(word.trim('\'"')), t.start, t.end}
+				return Hovered{s.species_text(word.trim('\'"'), st), t.start, t.end}
 			}
 			t_namespace {
 				return Hovered{stream_text(word.trim('\'"'), st), t.start, t.end}

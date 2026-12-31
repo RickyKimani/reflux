@@ -118,7 +118,7 @@ pub fn (u ExternalUnit) calculate(fl thermo.Fluid, inlets []Stream) !Outcome {
 		outlets << u.outlet(fl, names, inlets, ports[k], o)!
 	}
 	if !math.is_nan(ans.duty) && !math.is_finite(ans.duty) {
-		return unit_failed(u.name, 'its duty is ${ans.duty} W')
+		return unit_failed(u.name, 'its duty is ${quantity.said(ans.duty, .power)}')
 	}
 	rate := if math.is_nan(ans.duty) { balance(inlets, outlets) } else { ans.duty }
 	return Outcome{
@@ -136,7 +136,7 @@ fn (u ExternalUnit) outlet(fl thermo.Fluid, names []string, inlets []Stream, por
 	}
 	for i, f in o.flows {
 		if !(f >= 0.0) || !math.is_finite(f) {
-			return unit_failed(u.name, "outlet ${port}'s flow of ${names[i]} is ${f} mol/s")
+			return unit_failed(u.name, "outlet ${port}'s flow of ${names[i]} is ${quantity.said(f, .molar_flow)}")
 		}
 	}
 	t, p, h := match o.spec {
@@ -144,13 +144,13 @@ fn (u ExternalUnit) outlet(fl thermo.Fluid, names []string, inlets []Stream, por
 		.ph { math.nan(), o.a, o.b }
 	}
 	if o.spec == .pt && (!(t > 0.0) || !math.is_finite(t)) {
-		return unit_failed(u.name, "outlet ${port}'s T is ${t} K")
+		return unit_failed(u.name, "outlet ${port}'s T is ${quantity.said(t, .temperature)}")
 	}
 	if !(p > 0.0) || !math.is_finite(p) {
-		return unit_failed(u.name, "outlet ${port}'s P is ${p} Pa")
+		return unit_failed(u.name, "outlet ${port}'s P is ${quantity.said(p, .pressure)}")
 	}
 	if !math.is_finite(h) {
-		return unit_failed(u.name, "outlet ${port}'s H is ${h} J/mol")
+		return unit_failed(u.name, "outlet ${port}'s H is ${quantity.said(h, .molar_enthalpy)}")
 	}
 	// The composition to flash on (D8 as amended).
 	mut like := inlets[0]

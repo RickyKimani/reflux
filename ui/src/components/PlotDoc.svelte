@@ -17,6 +17,9 @@
     columnPlot,
     envelopePlot,
     exchangerPlot,
+    extractorChoices,
+    extractorPlot,
+    pipePlot,
     plotTitle,
     profilePlot,
     studyPlot,
@@ -91,6 +94,11 @@
     if (studyTable && yk < inputs) yk = inputs;
   });
 
+  // An extractor's are its components, known once it's solved.
+  const shows = $derived(r.kind === 'extractor' ? extractorChoices(solved?.tables ?? [], r.name) : choices[r.kind]);
+  $effect(() => {
+    if (shows.length && !shows.some((c) => c.id === choice)) choice = shows[0]?.id ?? '';
+  });
   const plot: Plot | null = $derived.by(() => {
     const tables = run ? (outcome?.tables ?? []) : (solved?.tables ?? []);
     switch (r.kind) {
@@ -106,6 +114,10 @@
         return columnPlot(tables, r.name, choice);
       case 'exchanger':
         return exchangerPlot(tables, r.name);
+      case 'extractor':
+        return extractorPlot(tables, r.name, choice);
+      case 'pipe':
+        return pipePlot(tables, r.name, choice);
       case 'study':
         return studyTable ? studyPlot(studyTable, inputs, xk, yk) : null;
     }
@@ -156,10 +168,10 @@
           {#each studyTable.columns.slice(inputs) as c, k (k)}<option value={k + inputs}>{c.name}</option>{/each}
         </select>
       </label>
-    {:else if choices[r.kind].length}
+    {:else if shows.length}
       <label>
         Show <select bind:value={choice}>
-          {#each choices[r.kind] as c (c.id)}<option value={c.id}>{c.label}</option>{/each}
+          {#each shows as c (c.id)}<option value={c.id}>{c.label}</option>{/each}
         </select>
       </label>
     {/if}

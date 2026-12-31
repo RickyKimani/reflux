@@ -1,5 +1,5 @@
 {
-  "format": 9,
+  "format": 10,
   "reflux": "0.13.0",
   "file": "testdata/flowsheets/psrk_absorber.toml",
   "status": "solved",
@@ -219,7 +219,7 @@
           "thermal_conductivity": 0.21898689145927686,
           "surface_tension": 0.026712023619525863,
           "transport_notes": [
-            "Methanol's surface_tension at 240.0 K, outside its fitted range, 273.1 K to 503.15 K"
+            "Methanol's surface_tension at 240 K, outside its fitted range, 273.1 K to 503.15 K"
           ]
         }
       ]
@@ -361,7 +361,7 @@
           "surface_tension": 0.024869757580855602,
           "transport_notes": [
             "Methane, above its Tc, left out: 0.0394062 of the liquid's moles (D9)",
-            "Methanol's surface_tension at 240.0 K, outside its fitted range, 273.1 K to 503.15 K"
+            "Methanol's surface_tension at 240 K, outside its fitted range, 273.1 K to 503.15 K"
           ]
         }
       ]
@@ -432,7 +432,7 @@
           "surface_tension": 0.024869757580855602,
           "transport_notes": [
             "Methane, above its Tc, left out: 0.0394062 of the liquid's moles (D9)",
-            "Methanol's surface_tension at 240.0 K, outside its fitted range, 273.1 K to 503.15 K"
+            "Methanol's surface_tension at 240 K, outside its fitted range, 273.1 K to 503.15 K"
           ]
         }
       ]
@@ -458,7 +458,10 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "drum",
@@ -484,7 +487,10 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     }
   ],
   "solver": {
@@ -503,7 +509,8 @@
       "iterations": 0,
       "residuals": [],
       "specs": [],
-      "spec_residuals": []
+      "spec_residuals": [],
+      "loops": []
     },
     {
       "units": [
@@ -515,7 +522,8 @@
       "iterations": 0,
       "residuals": [],
       "specs": [],
-      "spec_residuals": []
+      "spec_residuals": [],
+      "loops": []
     }
   ],
   "notes": [],
@@ -528,6 +536,7 @@
     "energy": 4.9783270823759356e-14
   },
   "specs": [],
+  "loops": [],
   "models": [],
   "crossings": []
 }

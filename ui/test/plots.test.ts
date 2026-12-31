@@ -7,6 +7,9 @@ import {
   columnPlot,
   envelopePlot,
   exchangerPlot,
+  extractorChoices,
+  extractorPlot,
+  pipePlot,
   plotChoices,
   plotName,
   plotRef,
@@ -58,6 +61,8 @@ describe('names and titles', () => {
     expect(plotTitle({ kind: 'profile', name: 'r' })).toBe('r profile');
     expect(plotTitle({ kind: 'column', name: 'c' })).toBe('c profile');
     expect(plotTitle({ kind: 'exchanger', name: 'e' })).toBe('e profile');
+    expect(plotTitle({ kind: 'extractor', name: 'w' })).toBe('w profile');
+    expect(plotTitle({ kind: 'pipe', name: 'p' })).toBe('p profile');
     expect(plotTitle({ kind: 'study', name: 's' })).toBe('Study s plot');
   });
 
@@ -68,6 +73,8 @@ describe('names and titles', () => {
       { name: 'c', type: 'column' },
       { name: 'x', type: 'heat_exchanger' },
       { name: 'cstr', type: 'cstr' },
+      { name: 'p', type: 'pipe' },
+      { name: 'w', type: 'extractor' },
     ];
     expect(plotChoices(units, ['feed', 'gas'], ['a', 'b'], ['sweep'])).toEqual([
       { kind: 'envelope', label: 'Phase envelope', of: 'of a stream', names: ['feed', 'gas'], needs: '' },
@@ -75,6 +82,8 @@ describe('names and titles', () => {
       { kind: 'exchanger', label: 'Heat curves', of: 'of a heat exchanger', names: ['x'], needs: '' },
       { kind: 'profile', label: 'Reactor profile', of: 'of a PFR', names: ['r'], needs: '' },
       { kind: 'column', label: 'Column profile', of: 'of a column', names: ['c'], needs: '' },
+      { kind: 'extractor', label: 'Extractor profile', of: 'of an extractor', names: ['w'], needs: '' },
+      { kind: 'pipe', label: 'Pipe profile', of: 'of a pipe', names: ['p'], needs: '' },
       { kind: 'study', label: 'Study', of: 'of its points', names: ['sweep'], needs: '' },
     ]);
     // A binary diagram takes two components: one isn't enough.
@@ -84,6 +93,8 @@ describe('names and titles', () => {
       ['exchanger', 'needs a heat exchanger'],
       ['profile', 'needs a PFR'],
       ['column', 'needs a column'],
+      ['extractor', 'needs an extractor'],
+      ['pipe', 'needs a pipe'],
       ['study', 'needs a study'],
     ]);
   });
@@ -92,6 +103,8 @@ describe('names and titles', () => {
     expect(plotsFor('unit.r', 'pfr')).toEqual([{ kind: 'profile', name: 'r' }]);
     expect(plotsFor('unit.c', 'column')).toEqual([{ kind: 'column', name: 'c' }]);
     expect(plotsFor('unit.x', 'heat_exchanger')).toEqual([{ kind: 'exchanger', name: 'x' }]);
+    expect(plotsFor('unit.p', 'pipe')).toEqual([{ kind: 'pipe', name: 'p' }]);
+    expect(plotsFor('unit.w', 'extractor')).toEqual([{ kind: 'extractor', name: 'w' }]);
     expect(plotsFor('unit.h', 'heater')).toEqual([]);
     expect(plotsFor('feed.feed', '')).toEqual([{ kind: 'envelope', name: 'feed' }]);
     expect(plotsFor('stream.gas', '')).toEqual([{ kind: 'envelope', name: 'gas' }]);
@@ -491,7 +504,7 @@ describe('a study', () => {
 
 describe('each plot whole', () => {
   it('reads each kind back, and nothing that only starts like one', () => {
-    for (const kind of ['envelope', 'binary', 'profile', 'column', 'exchanger', 'study'] as const)
+    for (const kind of ['envelope', 'binary', 'profile', 'column', 'exchanger', 'extractor', 'pipe', 'study'] as const)
       expect(plotRef(plotName({ kind, name: 'n' }))).toEqual({ kind, name: 'n' });
     expect(plotRef('envelopes:x')).toBeNull();
     expect(plotRef('envelopex')).toBeNull();
@@ -519,6 +532,14 @@ describe('each plot whole', () => {
         { id: 'y', label: 'Vapour mole fractions' },
       ],
       exchanger: [],
+      extractor: [],
+      pipe: [
+        { id: 'P', label: 'Pressure' },
+        { id: 'T', label: 'Temperature' },
+        { id: 'speed', label: 'Speed' },
+        { id: 'holdup', label: 'Liquid holdup' },
+        { id: 'vapour', label: 'Vapour fraction' },
+      ],
       study: [],
     });
   });
@@ -669,6 +690,73 @@ describe('each plot whole', () => {
     });
   });
 
+  it("plots each choice of a pipe's profile against its length, its pressure first", () => {
+    const p = table(
+      'profile p',
+      [
+        ['length', 'm'],
+        ['T', 'K'],
+        ['P', 'Pa'],
+        ['vapour fraction', ''],
+        ['speed', 'm/s'],
+        ['liquid holdup', ''],
+        ['Reynolds number', ''],
+      ],
+      [
+        ['0', [0, 300, 7e6, 1, 4, 0, 2e6]],
+        ['1', [60, 290, 6e6, 0.9, 5, 0.02, 1e6]],
+      ],
+    );
+    const plot = (name: string, unit: string, points: [number, number][]) => ({
+      title: 'p profile',
+      x: { name: 'length', unit: 'm' },
+      y: { name, unit },
+      series: [{ id: name, label: name, points, tone: 'neutral' }],
+      marks: [],
+    });
+    const shown = choices.pipe.map((c) => [c.id, pipePlot([p], 'p', c.id)]);
+    const pressure = plot('P', 'Pa', [
+      [0, 7e6],
+      [60, 6e6],
+    ]);
+    expect(shown).toEqual([
+      ['P', pressure],
+      [
+        'T',
+        plot('T', 'K', [
+          [0, 300],
+          [60, 290],
+        ]),
+      ],
+      [
+        'speed',
+        plot('speed', 'm/s', [
+          [0, 4],
+          [60, 5],
+        ]),
+      ],
+      [
+        'holdup',
+        plot('liquid holdup', '', [
+          [0, 0],
+          [60, 0.02],
+        ]),
+      ],
+      [
+        'vapour',
+        plot('vapour fraction', '', [
+          [0, 1],
+          [60, 0.9],
+        ]),
+      ],
+    ]);
+    expect(pipePlot([p], 'p', '')).toEqual(pressure);
+    expect(pipePlot([p], 'q', 'P')).toBeNull();
+    expect(pipePlot([table('profile p', [], [])], 'p', 'P')?.series).toEqual([
+      { id: '', label: '', points: [], tone: 'neutral' },
+    ]);
+  });
+
   it('names an axis nothing where a table lacks its column', () => {
     const none = { name: '', unit: '' };
     expect(profilePlot([table('profile r', [], [])], 'r', 'T')).toEqual({
@@ -717,5 +805,155 @@ describe('each plot whole', () => {
     // One input: its output's name, not grouped by the output.
     expect(studyPlot(t, 1, 0, 2)?.series.map((s) => [s.label, s.points.length])).toEqual([['X', 2]]);
     expect(studyPlot(t, 2, 0, 1)).toBeNull();
+  });
+});
+
+describe('an extractor', () => {
+  const fractions = (side: string, rows: [string, number[]][]) =>
+    table(
+      `extractor w ${side}`,
+      [
+        ['heptane', ''],
+        ['benzene', ''],
+        ['DMF', ''],
+      ],
+      rows,
+      'stage',
+    );
+  const tables = [
+    table(
+      'extractor w',
+      [
+        ['T', 'degC'],
+        ['P', 'bar'],
+        ['raffinate', 'mol/s'],
+        ['extract', 'mol/s'],
+        ['duty', 'W'],
+      ],
+      [
+        ['1', [20, 1, 350, 1100, -5]],
+        ['2', [21, 1, 290, 1000, -6]],
+      ],
+      'stage',
+    ),
+    fractions('raffinate', [
+      ['1', [0.7, 0.16, 0.08]],
+      ['2', [0.9, 0.01, 0.04]],
+    ]),
+    fractions('extract', [
+      ['1', [0.03, 0.09, 0.66]],
+      ['2', [0.02, 0.006, 0.73]],
+    ]),
+    table(
+      'taken w',
+      [['in the extract', '']],
+      [
+        ['heptane', [0.1]],
+        ['benzene', [0.96]],
+      ],
+      'component',
+    ),
+  ];
+
+  it('offers its components, the most taken first, then its flows and its T', () => {
+    expect(extractorChoices(tables, 'w')).toEqual([
+      { id: 'of benzene', label: 'benzene' },
+      { id: 'of heptane', label: 'heptane' },
+      { id: 'of DMF', label: 'DMF' },
+      { id: 'flows', label: 'Flows' },
+      { id: 'T', label: 'Temperature' },
+    ]);
+    // Without what it took, they're in the file's order; unsolved, there are none.
+    expect(extractorChoices(tables.slice(0, 3), 'w')[0]?.label).toBe('heptane');
+    expect(extractorChoices(tables, 'x')).toEqual([]);
+  });
+
+  it('draws a component by stage in both its liquids, a mark at each', () => {
+    const p = extractorPlot(tables, 'w', '');
+    expect(p).toEqual({
+      title: 'w profile',
+      x: { name: 'stage, from the feed’s end', short: 'stage', unit: '', whole: true },
+      y: { name: 'benzene / mole fraction', short: 'benzene', unit: '' },
+      series: [
+        {
+          id: 'raffinate',
+          label: 'raffinate',
+          points: [
+            [1, 0.16],
+            [2, 0.01],
+          ],
+          tone: 'liquid',
+          marked: true,
+        },
+        {
+          id: 'extract',
+          label: 'extract',
+          points: [
+            [1, 0.09],
+            [2, 0.006],
+          ],
+          tone: 'liquid2',
+          marked: true,
+        },
+      ],
+      marks: [],
+    });
+    expect(extractorPlot(tables, 'w', 'of benzene')).toEqual(p);
+    expect(extractorPlot(tables, 'w', 'of DMF')?.series[1]?.points).toEqual([
+      [1, 0.66],
+      [2, 0.73],
+    ]);
+    // The first in its tables too.
+    expect(extractorPlot(tables, 'w', 'of heptane')?.series[0]?.points).toEqual([
+      [1, 0.7],
+      [2, 0.9],
+    ]);
+    expect(extractorPlot(tables, 'w', 'of water')).toBeNull();
+  });
+
+  it('draws its flows and its T', () => {
+    const flows = extractorPlot(tables, 'w', 'flows');
+    expect(flows?.y).toEqual({ name: 'flow', unit: 'mol/s' });
+    expect(flows?.series.map((s) => [s.label, s.points])).toEqual([
+      [
+        'raffinate',
+        [
+          [1, 350],
+          [2, 290],
+        ],
+      ],
+      [
+        'extract',
+        [
+          [1, 1100],
+          [2, 1000],
+        ],
+      ],
+    ]);
+    const t = extractorPlot(tables, 'w', 'T');
+    expect(t?.y).toEqual({ name: 'T', unit: 'degC' });
+    expect(t?.series).toEqual([
+      {
+        id: 'T',
+        label: 'T',
+        points: [
+          [1, 20],
+          [2, 21],
+        ],
+        tone: 'neutral',
+        marked: true,
+      },
+    ]);
+  });
+
+  it('has no plot without its stages or either liquid', () => {
+    for (const k of [0, 1, 2])
+      expect(
+        extractorPlot(
+          tables.filter((_, i) => i !== k),
+          'w',
+          'flows',
+        ),
+      ).toBeNull();
   });
 });

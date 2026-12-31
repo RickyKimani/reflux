@@ -2,6 +2,7 @@ module flash
 
 import math
 import numeric
+import quantity
 import thermo
 
 // Phase is one phase of a flash result.
@@ -125,7 +126,7 @@ pub fn pt(model thermo.PhaseModel, t f64, p f64, z []f64, params FlashParams) !F
 	feed := normalised(z)
 	if stab.stable {
 		st := m.phase(t, p, feed, .stable) or {
-			return fail(.no_volume_root, 'the feed at ${t} K and ${p} Pa: ${err}')
+			return fail(.no_volume_root, 'the feed at ${quantity.said(t, .temperature)} and ${quantity.said(p, .pressure)}: ${err}')
 		}
 		label := m.phase_label(st)
 		return FlashResult{
@@ -248,7 +249,7 @@ fn (sp Splitter) starts(stab Stability) [][]f64 {
 // state is a phase of composition x at the root of lower Gibbs energy.
 fn (sp Splitter) state(x []f64) !thermo.State {
 	return sp.m.phase(sp.t, sp.p, x, .stable) or {
-		return fail(.no_volume_root, 'a phase at ${sp.t} K and ${sp.p} Pa: ${err}')
+		return fail(.no_volume_root, 'a phase at ${quantity.said(sp.t, .temperature)} and ${quantity.said(sp.p, .pressure)}: ${err}')
 	}
 }
 
@@ -521,7 +522,7 @@ fn (sp Splitter) result(s Split, stab Stability) !FlashResult {
 			)!
 			if !check.stable {
 				inc := check.incipient() or {
-					return fail(.more_phases, 'a phase of the split at ${sp.t} K and ${sp.p} Pa is unstable')
+					return fail(.more_phases, 'a phase of the split at ${quantity.said(sp.t, .temperature)} and ${quantity.said(sp.p, .pressure)} is unstable')
 				}
 				mu := Multi{
 					m:       sp.m

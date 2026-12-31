@@ -2,6 +2,7 @@ module columns
 
 import expr
 import math
+import numeric
 import quantity
 
 // Specs as equations (D10, as amended in step 4): each spec an equation
@@ -72,6 +73,81 @@ pub fn products_of(config Config) []ProductDef {
 	return out
 }
 
+// within_feeds refuses products that the feeds can't make, whatever the stages do,
+// before anything is solved (M16 step 2): no search for a column that can't be says
+// why there's none. It looks at what the specs fix outright and the draws' own rates.
+fn (col &Column) within_feeds() ! {
+	products := col.product_defs()
+	fixed := col.simple_specs()
+	mut flow := []f64{len: products.len} // each product's, or 0 where the stages set it
+	for i, p in products {
+		for d in col.config.draws {
+			if d.name == p.name {
+				flow[i] = d.rate
+			}
+		}
+	}
+	mut fed := []f64{len: col.nc}
+	for f in col.config.feeds {
+		for i, x in f.flows {
+			fed[i] += x
+		}
+	}
+	mut wanted := []f64{len: col.nc}
+	for i, slot in col.specs.slots {
+		v := fixed[col.specs.slot_name(i)] or { continue }
+		if slot.kind == .product_f {
+			flow[slot.product] = v
+		} else if slot.kind == .product_n && slot.n == 1 {
+			wanted[slot.comp] += v
+		} else if slot.kind == .product_n && v > slot.of(fed) * (1.0 + hair) {
+			return bad('${col.component_name(slot)} is asked for at ${quantity.said(v, .molar_flow)}, and its feeds bring ${quantity.said(slot.of(fed), .molar_flow)} of it')
+		}
+	}
+	mut asked, mut unasked := []string{}, []string{}
+	for i, p in products {
+		if flow[i] > 0.0 {
+			asked << p.name
+		} else {
+			unasked << p.name
+		}
+	}
+	total := numeric.sum(flow)
+	what := if asked.len == 1 {
+		'${asked[0]} is asked for at ${quantity.said(total, .molar_flow)}'
+	} else {
+		'${asked.join(' and ')} are asked for at ${quantity.said(total, .molar_flow)} in all'
+	}
+	if total > col.fref * (1.0 + hair) {
+		return bad('${what}, and its feeds bring ${quantity.said(col.fref, .molar_flow)}')
+	}
+	if unasked.len > 0 && total >= col.fref * (1.0 - hair) {
+		return bad('${what}, all that its feeds bring, which leaves nothing for ${unasked.join(' or ')}')
+	}
+	for k, w in wanted {
+		if w > fed[k] * (1.0 + hair) {
+			return bad('${col.members[k]} is asked for at ${quantity.said(w, .molar_flow)}, and its feeds bring ${quantity.said(fed[k], .molar_flow)} of it')
+		}
+	}
+	for i, slot in col.specs.slots {
+		x := fixed[col.specs.slot_name(i)] or { continue }
+		if slot.kind != .product_x {
+			continue
+		}
+		name := products[slot.product].name
+		if x > 1.0 {
+			return bad('${name} is asked for with a mole fraction of ${quantity.figures(x, 6)} of ${col.component_name(slot)}')
+		}
+		f := flow[slot.product]
+		if f * x > slot.of(fed) * (1.0 + hair) {
+			return bad('${name} is asked for at ${quantity.said(f, .molar_flow)} with a mole fraction of ${quantity.figures(x, 6)} of ${col.component_name(slot)}, which takes ${quantity.said(f * x, .molar_flow)} of it, and its feeds bring ${quantity.said(slot.of(fed), .molar_flow)}')
+		}
+	}
+}
+
+// hair is how near two flows are the same, as a fraction of them.
+const hair = 1e-9
+
 // Dep is one term of a name's derivative: in z = [x, u], index i, d.
 struct Dep {
 	i int
@@ -97,7 +173,63 @@ struct NameSlot {
 	kind    NameKind
 	product int // into product_defs
 	stage   int
-	comp    int // the fluid's component
+	comp    int // the fluid's component, or the first of a group's
+	n       int = 1 // how many it is, a group's together
+}
+
+// of is a slot's part of what's given for each of the fluid's components.
+fn (s NameSlot) of(each []f64) f64 {
+	mut out := each[s.comp]
+	for i in 1 .. s.n {
+		out += each[s.comp + i]
+	}
+	return out
+}
+
+// places are where a slot's components are among the column's active ones: none where
+// no feed has any of them.
+fn (col &Column) places(s NameSlot) []int {
+	mut out := []int{cap: s.n}
+	for i in 0 .. s.n {
+		k := col.active.index(s.comp + i)
+		if k >= 0 {
+			out << k
+		}
+	}
+	return out
+}
+
+// component_name is what a slot's component is called, or its group.
+fn (col &Column) component_name(s NameSlot) string {
+	if s.n > 1 {
+		for g in col.config.groups {
+			if g.first == s.comp && g.n == s.n {
+				return g.name
+			}
+		}
+	}
+	return col.members[s.comp]
+}
+
+// component_slots are a family's: each of the fluid's components, then each group.
+fn (col &Column) component_slots(kind NameKind, product int) []NameSlot {
+	mut out := []NameSlot{cap: col.nc + col.config.groups.len}
+	for i in 0 .. col.nc {
+		out << NameSlot{
+			kind:    kind
+			product: product
+			comp:    i
+		}
+	}
+	for g in col.config.groups {
+		out << NameSlot{
+			kind:    kind
+			product: product
+			comp:    g.first
+			n:       g.n
+		}
+	}
+	return out
 }
 
 // ColumnSpec is one spec, bound.
@@ -118,6 +250,14 @@ mut:
 	slots []NameSlot
 	names []string // each slot's name, as a spec writes it
 	tape  expr.Tape
+	// shift is what each spec's left side is over its right on the way to one it's
+	// hard to begin from (continuation.v), and empty for the column itself.
+	shift []f64
+}
+
+// shifted is spec k's shift, SI.
+fn (s &Specs) shifted(k int) f64 {
+	return s.shift[k] or { 0.0 }
 }
 
 // slot_name is slot i's name, as a spec writes it: reflux_ratio,
@@ -136,6 +276,12 @@ fn (col &Column) names() (expr.Context, []NameSlot, []string) {
 	mut variables := []expr.Variable{}
 	mut families := []expr.Family{}
 	mut scopes := []expr.Scope{}
+	// A group's name is one more member of each family.
+	mut called, mut keys := col.members.clone(), col.keys.clone()
+	for g in col.config.groups {
+		keys[g.name] = called.len
+		called << g.name
+	}
 	mut scalar := []NameSlot{}
 	mut member := []NameSlot{}
 	if col.config.condenser != .none {
@@ -172,35 +318,18 @@ fn (col &Column) names() (expr.Context, []NameSlot, []string) {
 			kind:    .product_t
 			product: p
 		}
-		families << expr.Family{'${d.name}.n', flow, col.members, col.keys}
-		families << expr.Family{'${d.name}.x', none_, col.members, col.keys}
-		for i in 0 .. col.nc {
-			member << NameSlot{
-				kind:    .product_n
-				product: p
-				comp:    i
-			}
-		}
-		for i in 0 .. col.nc {
-			member << NameSlot{
-				kind:    .product_x
-				product: p
-				comp:    i
-			}
-		}
+		families << expr.Family{'${d.name}.n', flow, called, keys}
+		families << expr.Family{'${d.name}.x', none_, called, keys}
+		member << col.component_slots(.product_n, p)
+		member << col.component_slots(.product_x, p)
 	}
 	scopes << expr.Scope{'feeds', 'set of feeds'}
 	variables << expr.Variable{'feeds.F', flow}
 	scalar << NameSlot{
 		kind: .feeds_f
 	}
-	families << expr.Family{'feeds.n', flow, col.members, col.keys}
-	for i in 0 .. col.nc {
-		member << NameSlot{
-			kind: .feeds_n
-			comp: i
-		}
-	}
+	families << expr.Family{'feeds.n', flow, called, keys}
+	member << col.component_slots(.feeds_n, 0)
 	for j in 0 .. col.n {
 		scopes << expr.Scope{'stage${j + 1}', 'stage'}
 		variables << expr.Variable{'stage${j + 1}.T', temperature}
@@ -413,14 +542,18 @@ fn (col &Column) name_values(x []f64, u []f64, slots []NameSlot) ([]f64, [][]Dep
 				deps[q] = [Dep{col.t_at(sl.stage), 1.0}]
 			}
 			.product_n, .product_x {
-				k := col.active.index(sl.comp)
-				if k < 0 {
+				ks := col.places(sl)
+				if ks.len == 0 {
 					continue
 				}
 				p := sl.product
 				if sl.kind == .product_n {
-					values[q] = flows[p][k]
-					deps[q] = fdeps[p][k]
+					mut out := []Dep{}
+					for k in ks {
+						values[q] += flows[p][k]
+						out << fdeps[p][k]
+					}
+					deps[q] = out
 				} else {
 					// A product's composition is its stage's phase's, so no
 					// ratio or rate enters it, and its derivative in one is
@@ -435,24 +568,27 @@ fn (col &Column) name_values(x []f64, u []f64, slots []NameSlot) ([]f64, [][]Dep
 					for m in 0 .. col.c {
 						t += x[at + m]
 					}
-					xk := x[at + k] / t
+					mut wanted := 0.0
+					for k in ks {
+						wanted += x[at + k]
+					}
+					xk := wanted / t
 					values[q] = xk
 					mut out := []Dep{cap: col.c}
 					for m in 0 .. col.c {
-						out << Dep{at + m, (if m == k { 1.0 } else { 0.0 }) / t - xk / t}
+						out << Dep{at + m, (if m in ks { 1.0 } else { 0.0 }) / t - xk / t}
 					}
 					deps[q] = out
 				}
 			}
 			.feeds_n {
-				k := col.active.index(sl.comp)
-				if k >= 0 {
-					mut s := 0.0
+				mut s := 0.0
+				for k in col.places(sl) {
 					for j in 0 .. col.n {
 						s += col.feed[j][k]
 					}
-					values[q] = s
 				}
+				values[q] = s
 			}
 		}
 	}
@@ -470,7 +606,7 @@ fn (col &Column) spec_rows(x []f64, u []f64, want bool, mut c [][]f64, mut d [][
 	sp.tape.eval(values, mut buf)
 	mut g := []f64{len: m}
 	for k in 0 .. m {
-		g[k] = (sp.tape.output(&buf, 2 * k) - sp.tape.output(&buf, 2 * k + 1)) / sp.specs[k].scale
+		g[k] = (sp.tape.output(&buf, 2 * k) - sp.tape.output(&buf, 2 * k + 1) - sp.shifted(k)) / sp.specs[k].scale
 	}
 	if !want {
 		return g
@@ -526,10 +662,10 @@ fn (col &Column) spec_values(x []f64, u []f64) ![][]f64 {
 	values, _ := col.name_values(x, u, sp.slots)
 	why := []string{len: values.len}
 	mut out := [][]f64{}
-	for s in sp.specs {
+	for k, s in sp.specs {
 		l := s.equation.lhs.value(&sp.defs, values, why)!
 		r := s.equation.rhs.value(&sp.defs, values, why)!
-		out << [l, r]
+		out << [l, r + sp.shifted(k)]
 	}
 	return out
 }

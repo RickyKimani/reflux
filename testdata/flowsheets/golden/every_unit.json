@@ -1,5 +1,5 @@
 {
-  "format": 9,
+  "format": 10,
   "reflux": "0.13.0",
   "file": "testdata/flowsheets/every_unit.toml",
   "status": "solved",
@@ -969,7 +969,10 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "squeeze",
@@ -994,7 +997,10 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "warm",
@@ -1019,7 +1025,10 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "turbine",
@@ -1044,7 +1053,10 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "part",
@@ -1070,7 +1082,10 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "ease",
@@ -1090,7 +1105,10 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "share",
@@ -1111,7 +1129,10 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "settle",
@@ -1138,7 +1159,10 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "lift",
@@ -1163,7 +1187,10 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     }
   ],
   "solver": {
@@ -1233,7 +1260,8 @@
         ]
       ],
       "specs": [],
-      "spec_residuals": []
+      "spec_residuals": [],
+      "loops": []
     },
     {
       "units": [
@@ -1245,7 +1273,8 @@
       "iterations": 0,
       "residuals": [],
       "specs": [],
-      "spec_residuals": []
+      "spec_residuals": [],
+      "loops": []
     },
     {
       "units": [
@@ -1257,7 +1286,8 @@
       "iterations": 0,
       "residuals": [],
       "specs": [],
-      "spec_residuals": []
+      "spec_residuals": [],
+      "loops": []
     }
   ],
   "notes": [],
@@ -1270,6 +1300,7 @@
     "energy": 5.3814514923478785e-15
   },
   "specs": [],
+  "loops": [],
   "models": [],
   "crossings": []
 }

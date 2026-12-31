@@ -40,9 +40,9 @@ def read(file):
     return reflux.read_text(path.read_text(encoding="utf-8"), dir=path.parent, file=file)
 
 
-def test_there_are_nineteen_goldens():
-    # M12 step 13 added four: LKP, CPA, MHV2 and PSRK.
-    assert len(goldens()) == 19
+def test_there_are_twenty_three_goldens():
+    # M12 step 13 added four: LKP, CPA, MHV2 and PSRK; and M16 step 7 four, closed loops.
+    assert len(goldens()) == 28
 
 
 @pytest.mark.parametrize("path", goldens(), ids=lambda p: p.stem)

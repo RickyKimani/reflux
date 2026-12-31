@@ -8,6 +8,7 @@ module capi
 import envelope
 import math
 import numeric
+import quantity
 import thermo
 
 // A point's status (reflux.h). The flash's kinds, from bad input to
@@ -111,13 +112,13 @@ fn check_tp(t f64, p f64) ! {
 
 fn check_t(t f64) ! {
 	if !math.is_finite(t) || t <= 0.0 {
-		return point_error(point_bad_input, 'T = ${t} K: a temperature must be finite and above 0')
+		return point_error(point_bad_input, 'T = ${quantity.said(t, .temperature)}: a temperature must be finite and above 0')
 	}
 }
 
 fn check_p(p f64) ! {
 	if !math.is_finite(p) || p <= 0.0 {
-		return point_error(point_bad_input, 'P = ${p} Pa: a pressure must be finite and above 0')
+		return point_error(point_bad_input, 'P = ${quantity.said(p, .pressure)}: a pressure must be finite and above 0')
 	}
 }
 
@@ -182,7 +183,7 @@ fn incompressible(f thermo.Fluid, st thermo.State) bool {
 
 fn finite(x f64, what string, t f64, p f64) ! {
 	if !math.is_finite(x) {
-		return point_error(point_not_finite, '${what} is ${x} at T = ${t} K, P = ${p} Pa: the model gives no finite answer there')
+		return point_error(point_not_finite, '${what} is ${x} at T = ${quantity.said(t, .temperature)}, P = ${quantity.said(p, .pressure)}: the model gives no finite answer there')
 	}
 }
 
@@ -279,7 +280,7 @@ fn saturation(m thermo.PhaseModel, pure ?thermo.Model, j int, t f64) !f64 {
 	c := m.components()[j]
 	check_t(t)!
 	if t >= c.tc {
-		return point_error(point_supercritical, '${c.name}: T = ${t} K is at or above its Tc, ${c.tc} K, so it has no vapour pressure')
+		return point_error(point_supercritical, '${c.name}: T = ${quantity.said(t, .temperature)} is at or above its Tc, ${quantity.said(c.tc, .temperature)}, so it has no vapour pressure')
 	}
 	if m is thermo.Saturates {
 		// Below the line's range: a temperature the model can't take.

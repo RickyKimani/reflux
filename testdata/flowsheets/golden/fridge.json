@@ -1,0 +1,438 @@
+{
+  "format": 10,
+  "reflux": "0.13.0",
+  "file": "testdata/flowsheets/fridge.toml",
+  "status": "solved",
+  "error": null,
+  "components": [
+    {
+      "name": "propane",
+      "compound": "Propane",
+      "molar_mass": 0.0440956
+    }
+  ],
+  "model": {
+    "equation": "PR",
+    "liquid": "",
+    "vapour": "",
+    "poynting": false,
+    "solutes": [],
+    "pairs": [],
+    "notes": [],
+    "warnings": [],
+    "transport": {
+      "methods": [
+        {
+          "property": "viscosity",
+          "phase": "vapour",
+          "method": "Wilke's rule on each compound's vapour viscosity, times Lucas's (1980) high-pressure factor taken against its value at zero pressure; also a phase whose every compound is above its Tc"
+        },
+        {
+          "property": "thermal_conductivity",
+          "phase": "vapour",
+          "method": "Wassiljewa's form with Mason and Saxena's Aᵢⱼ on each compound's vapour conductivity, plus Stiel and Thodos' (1964) residual on Yorizane's pseudo-critical constants; also a phase whose every compound is above its Tc"
+        },
+        {
+          "property": "viscosity",
+          "phase": "liquid",
+          "method": "Grunberg and Nissan's rule, with each pair's G, on each compound's liquid viscosity times Lucas's (1981) compressed-liquid factor; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        },
+        {
+          "property": "thermal_conductivity",
+          "phase": "liquid",
+          "method": "Li's rule on each compound's liquid conductivity times Missenard's (1970) compressed-liquid factor, its volume by its liquid density; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        },
+        {
+          "property": "surface_tension",
+          "phase": "liquid",
+          "method": "Winterfeld, Scriven and Davis's rule on each compound's surface tension, its volume by its liquid density; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        }
+      ],
+      "pairs": []
+    }
+  },
+  "streams": [
+    {
+      "name": "cold",
+      "from": "valve",
+      "to": "evaporator",
+      "T": 253.79124031609123,
+      "P": 250000,
+      "vapour_fraction": 0.3197673894293254,
+      "molar_flow": 1,
+      "mass_flow": 0.0440956,
+      "volume_flow": 0.0025709653666730853,
+      "H": -120185.02694717856,
+      "S": 203.00721831500778,
+      "V": 0.0025709653666730853,
+      "molar_flows": [
+        1
+      ],
+      "mass_flows": [
+        0.0440956
+      ],
+      "mole_fractions": [
+        1
+      ],
+      "mass_fractions": [
+        1
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 0.3197673894293254,
+          "mole_fractions": [
+            1
+          ],
+          "H": -108164.82613692716,
+          "S": 250.36977028993198,
+          "V": 0.007881198250391809,
+          "viscosity": 0.00000744725708124652,
+          "thermal_conductivity": 0.013585880871102607,
+          "surface_tension": null,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid",
+          "fraction": 0.6802326105706746,
+          "mole_fractions": [
+            1
+          ],
+          "H": -125835.54733355895,
+          "S": 180.74277617215535,
+          "V": 0.00007470264697791924,
+          "viscosity": 0.00016092534357591936,
+          "thermal_conductivity": 0.11706932478581938,
+          "surface_tension": 0.012326917232527457,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "vapour",
+      "from": "evaporator",
+      "to": "compressor",
+      "T": 253.79124031609123,
+      "P": 250000,
+      "vapour_fraction": 1,
+      "molar_flow": 1,
+      "mass_flow": 0.0440956,
+      "volume_flow": 0.007881198250391809,
+      "H": -108164.82613692716,
+      "S": 250.36977028993198,
+      "V": 0.007881198250391809,
+      "molar_flows": [
+        1
+      ],
+      "mass_flows": [
+        0.0440956
+      ],
+      "mole_fractions": [
+        1
+      ],
+      "mass_fractions": [
+        1
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            1
+          ],
+          "H": -108164.82613692716,
+          "S": 250.36977028993198,
+          "V": 0.007881198250391809,
+          "viscosity": 0.00000744725708124652,
+          "thermal_conductivity": 0.013585880871102607,
+          "surface_tension": null,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid",
+          "fraction": 0,
+          "mole_fractions": [
+            1
+          ],
+          "H": -125835.54733355895,
+          "S": 180.74277617215535,
+          "V": 0.00007470264697791924,
+          "viscosity": 0.00016092534357591936,
+          "thermal_conductivity": 0.11706932478581938,
+          "surface_tension": 0.012326917232527457,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "hot",
+      "from": "compressor",
+      "to": "condenser",
+      "T": 326.1908461779274,
+      "P": 1200000,
+      "vapour_fraction": 1,
+      "molar_flow": 1,
+      "mass_flow": 0.0440956,
+      "volume_flow": 0.0018701739579667191,
+      "H": -103846.58634635333,
+      "S": 253.74251486831412,
+      "V": 0.0018701739579667191,
+      "molar_flows": [
+        1
+      ],
+      "mass_flows": [
+        0.0440956
+      ],
+      "mole_fractions": [
+        1
+      ],
+      "mass_fractions": [
+        1
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            1
+          ],
+          "H": -103846.58634635333,
+          "S": 253.74251486831412,
+          "V": 0.0018701739579667191,
+          "viscosity": 0.00000948925409109502,
+          "thermal_conductivity": 0.02250451834852299,
+          "surface_tension": null,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "liquid",
+      "from": "condenser",
+      "to": "valve",
+      "T": 303.15,
+      "P": 1200000,
+      "vapour_fraction": 0,
+      "molar_flow": 1,
+      "mass_flow": 0.0440956,
+      "volume_flow": 0.00008782670556040717,
+      "H": -120185.02694717856,
+      "S": 200.75000840187164,
+      "V": 0.00008782670556040717,
+      "molar_flows": [
+        1
+      ],
+      "mass_flows": [
+        0.0440956
+      ],
+      "mole_fractions": [
+        1
+      ],
+      "mass_fractions": [
+        1
+      ],
+      "phases": [
+        {
+          "phase": "liquid",
+          "fraction": 1,
+          "mole_fractions": [
+            1
+          ],
+          "H": -120185.02694717856,
+          "S": 200.75000840187164,
+          "V": 0.00008782670556040717,
+          "viscosity": 0.00009408276278729894,
+          "thermal_conductivity": 0.09171646308047984,
+          "surface_tension": 0.00627090623158205,
+          "transport_notes": []
+        }
+      ]
+    }
+  ],
+  "units": [
+    {
+      "name": "valve",
+      "type": "valve",
+      "inlets": [
+        "liquid"
+      ],
+      "outlets": [
+        "cold"
+      ],
+      "energy": [],
+      "balance": {
+        "component": 0,
+        "energy": 0
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
+    },
+    {
+      "name": "evaporator",
+      "type": "heater",
+      "inlets": [
+        "cold"
+      ],
+      "outlets": [
+        "vapour"
+      ],
+      "energy": [
+        {
+          "name": "duty",
+          "rate": 12020.200810251394
+        }
+      ],
+      "balance": {
+        "component": 0,
+        "energy": 0
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
+    },
+    {
+      "name": "compressor",
+      "type": "compressor",
+      "inlets": [
+        "vapour"
+      ],
+      "outlets": [
+        "hot"
+      ],
+      "energy": [
+        {
+          "name": "work",
+          "rate": 4318.239790573833
+        }
+      ],
+      "balance": {
+        "component": 0,
+        "energy": 0
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
+    },
+    {
+      "name": "condenser",
+      "type": "heater",
+      "inlets": [
+        "hot"
+      ],
+      "outlets": [
+        "liquid"
+      ],
+      "energy": [
+        {
+          "name": "duty",
+          "rate": -16338.440600825226
+        }
+      ],
+      "balance": {
+        "component": 0,
+        "energy": 0
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
+    }
+  ],
+  "solver": {
+    "method": "wegstein",
+    "tol": 1e-9,
+    "max_iterations": 100
+  },
+  "blocks": [
+    {
+      "units": [
+        "valve",
+        "evaporator",
+        "compressor",
+        "condenser"
+      ],
+      "tears": [
+        "liquid"
+      ],
+      "cycles": 1,
+      "solved_by": "newton",
+      "iterations": 0,
+      "residuals": [
+        [
+          0
+        ]
+      ],
+      "specs": [],
+      "spec_residuals": [],
+      "loops": [
+        "refrigerant"
+      ]
+    }
+  ],
+  "notes": [],
+  "balance": {
+    "component": 0,
+    "energy": 0
+  },
+  "worst_unit": {
+    "component": 0,
+    "energy": 0
+  },
+  "specs": [],
+  "loops": [
+    {
+      "name": "refrigerant",
+      "stream": "liquid",
+      "units": [
+        "valve",
+        "evaporator",
+        "compressor",
+        "condenser"
+      ],
+      "molar_flow": 1,
+      "T": 303.15,
+      "P": 1200000,
+      "vapour_fraction": 0,
+      "energy": [
+        {
+          "unit": "evaporator",
+          "name": "duty",
+          "rate": 12020.200810251394
+        },
+        {
+          "unit": "compressor",
+          "name": "work",
+          "rate": 4318.239790573833
+        },
+        {
+          "unit": "condenser",
+          "name": "duty",
+          "rate": -16338.440600825226
+        }
+      ],
+      "sum": 0
+    }
+  ],
+  "models": [],
+  "crossings": []
+}

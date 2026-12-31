@@ -1035,7 +1035,7 @@ fn test_the_refusals() {
 		if _ := m.phase(250.0, 1e5, [0.5, 0.5], root) {
 			assert false, 'a ${root} phase below the range of the vapour pressure of water'
 		} else {
-			assert err.msg().contains('fitted from 263.15 K to 647.29 K, not at 250.0 K'), err.msg()
+			assert err.msg().contains('fitted from 263.15 K to 647.29 K, not at 250 K'), err.msg()
 		}
 	}
 	assert m.phase(250.0, 1e5, [0.5, 0.5], .vapor)!.z == 1.0
@@ -1043,14 +1043,14 @@ fn test_the_refusals() {
 		assert false, 'a flash below the range'
 	} else {
 		assert err is flash.FlashError && (err as flash.FlashError).kind == .no_volume_root, err.msg()
-		assert err.msg().contains('not at 250.0 K'), err.msg()
+		assert err.msg().contains('not at 250 K'), err.msg()
 	}
 	// The bubble point's Newton can't start below the range: its reason,
 	// not "the system cannot be evaluated" alone.
 	if _ := flash.bubble_p(m, 250.0, [0.5, 0.5]) {
 		assert false, 'a bubble point below the range'
 	} else {
-		assert err.msg().contains('not at 250.0 K'), err.msg()
+		assert err.msg().contains('not at 250 K'), err.msg()
 	}
 	// A solute outside its constant's range: nitrogen's in water, IAPWS's,
 	// ends at 636.46 K.
@@ -1058,7 +1058,7 @@ fn test_the_refusals() {
 	if _ := n2.phase(640.0, 5e6, [0.999, 0.001], .liquid) {
 		assert false, "nitrogen beyond its Henry's-law range"
 	} else {
-		assert err.msg().contains("Nitrogen's Henry's-law constant in Water is fitted from 278.12 K to 636.46 K, not at 640.0 K"), err.msg()
+		assert err.msg().contains("Nitrogen's Henry's-law constant in Water is fitted from 278.12 K to 636.46 K, not at 640 K"), err.msg()
 	}
 	h2 := db.gamma_phi(['water', 'hydrogen'])!.fluid.model
 	if _ := h2.phase(330.0, 1e5, [0.0, 1.0], .liquid) {

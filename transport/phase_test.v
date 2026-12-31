@@ -139,7 +139,7 @@ fn test_reasons_and_notes() {
 	assert !dipb.viscosity.ok() && dipb.viscosity.why.contains('dipole moment'), dipb.viscosity.why
 	assert dipb.conductivity.ok()
 	cold := db.transport(['benzene'])!.phase(.liquid, 250, 1e5, [1.0], 1e-4)
-	assert cold.notes.any(it.contains("Benzene's liquid_viscosity at 250.0 K, outside its fitted range, 278.68 K to 562.0 K")), '${cold.notes}'
+	assert cold.notes.any(it.contains("Benzene's liquid_viscosity at 250 K, outside its fitted range, 278.68 K to 562 K")), '${cold.notes}'
 	mix := db.transport(['benzene', 'toluene'])!
 	for bad in [mix.phase(.liquid, 300, 1e5, [1.0], 1e-4),
 		mix.phase(.liquid, -1, 1e5, [0.5, 0.5], 1e-4), mix.phase(.liquid, 300, 1e5, [0.0, 0.0], 1e-4),

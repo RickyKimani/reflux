@@ -167,7 +167,7 @@ pub fn (s Setup) to_toml() !string {
 pub fn (db Database) iapws95(name string) !Setup {
 	r := db.find(name)!
 	if r.ids.cas != water_cas {
-		return error("IAPWS-95 is water's alone, not ${r.name} (${r.ids.cas})")
+		return error("IAPWS-95 is water's alone, not ${r.called()}")
 	}
 	ig := r.ideal_gas()!
 	return Setup{
@@ -190,7 +190,7 @@ pub fn (db Database) iapws95(name string) !Setup {
 pub fn (db Database) if97(name string) !Setup {
 	r := db.find(name)!
 	if r.ids.cas != water_cas {
-		return error("IF97 is water's alone, not ${r.name} (${r.ids.cas})")
+		return error("IF97 is water's alone, not ${r.called()}")
 	}
 	ig := r.ideal_gas()!
 	return Setup{

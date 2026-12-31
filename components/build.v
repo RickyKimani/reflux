@@ -78,8 +78,8 @@ pub fn (r Record) property(key string) !Property {
 }
 
 fn (r Record) usable(key string) !Property {
-	what := '${r.name} (${r.ids.cas}) ${key}'
-	d := r.correlations.get(key) or { return error('${r.name} (${r.ids.cas}) has ${err}') }
+	what := '${r.called()} ${key}'
+	d := r.correlations.get(key) or { return error('${r.called()} has ${err}') }
 	if d.coeffs.len == 0 {
 		return error('${what} has no coefficients (see data/components/CHANGES.md)')
 	}
@@ -121,7 +121,7 @@ pub fn (r Record) component() !thermo.Component {
 		missing << 'M'
 	}
 	if missing.len > 0 {
-		return error('${r.name} (${r.ids.cas}) has no ${missing.join(', ')}, so no equation of state can use it')
+		return error('${r.called()} has no ${missing.join(', ')}, so no equation of state can use it')
 	}
 	return thermo.Component{
 		name:  r.name
@@ -137,7 +137,7 @@ pub fn (r Record) component() !thermo.Component {
 pub fn (r Record) ideal_gas() !thermo.IdealGas {
 	p := r.property('ideal_gas_cp')!
 	if p.unit != 'J/(mol·K)' {
-		return error('${r.name} (${r.ids.cas}) ideal_gas_cp is in ${p.unit}, not J/(mol·K)')
+		return error('${r.called()} ideal_gas_cp is in ${p.unit}, not J/(mol·K)')
 	}
 	return thermo.IdealGas{
 		cp:  thermo.Correlated{

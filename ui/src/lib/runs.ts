@@ -353,7 +353,8 @@ export function outcomeText(
   if (kind === 'envelope') {
     const n = list(report?.points).length;
     const c = list(report?.criticals).length;
-    const ended = typeof report?.ended === 'string' ? `; ended: ${report.ended}` : '';
+    // A whole one ends back at its start's pressure: only one cut short says where.
+    const ended = report?.complete === false ? `; ended early: ${String(report.ended)}` : '';
     return `${n} points, ${c} ${c === 1 ? 'critical point' : 'critical points'}${ended}`;
   }
   if (kind === 'binary') {

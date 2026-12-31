@@ -1,0 +1,1104 @@
+{
+  "format": 10,
+  "reflux": "0.13.0",
+  "file": "testdata/flowsheets/extraction.toml",
+  "status": "solved",
+  "error": null,
+  "components": [
+    {
+      "name": "n-heptane",
+      "compound": "N-heptane",
+      "molar_mass": 0.100202
+    },
+    {
+      "name": "benzene",
+      "compound": "Benzene",
+      "molar_mass": 0.0781118
+    },
+    {
+      "name": "N,N-dimethylformamide",
+      "compound": "N,n-dimethylformamide",
+      "molar_mass": 0.0730938
+    },
+    {
+      "name": "water",
+      "compound": "Water",
+      "molar_mass": 0.0180153
+    }
+  ],
+  "model": {
+    "equation": "",
+    "liquid": "NRTL",
+    "vapour": "ideal gas",
+    "poynting": true,
+    "solutes": [],
+    "pairs": [
+      {
+        "a": "n-heptane",
+        "b": "benzene",
+        "parameters": [
+          {
+            "name": "tau_ab",
+            "text": "-0.355"
+          },
+          {
+            "name": "tau_ba",
+            "text": "1.196"
+          },
+          {
+            "name": "alpha",
+            "text": "0.30"
+          }
+        ],
+        "source": "the file"
+      },
+      {
+        "a": "n-heptane",
+        "b": "N,N-dimethylformamide",
+        "parameters": [
+          {
+            "name": "tau_ab",
+            "text": "1.910"
+          },
+          {
+            "name": "tau_ba",
+            "text": "2.036"
+          },
+          {
+            "name": "alpha",
+            "text": "0.25"
+          }
+        ],
+        "source": "the file"
+      },
+      {
+        "a": "n-heptane",
+        "b": "water",
+        "parameters": [
+          {
+            "name": "tau_ab",
+            "text": "4.806"
+          },
+          {
+            "name": "tau_ba",
+            "text": "7.038"
+          },
+          {
+            "name": "alpha",
+            "text": "0.15"
+          }
+        ],
+        "source": "the file"
+      },
+      {
+        "a": "benzene",
+        "b": "N,N-dimethylformamide",
+        "parameters": [
+          {
+            "name": "tau_ab",
+            "text": "-0.240"
+          },
+          {
+            "name": "tau_ba",
+            "text": "0.676"
+          },
+          {
+            "name": "alpha",
+            "text": "0.425"
+          }
+        ],
+        "source": "the file"
+      },
+      {
+        "a": "benzene",
+        "b": "water",
+        "parameters": [
+          {
+            "name": "tau_ab",
+            "text": "3.639"
+          },
+          {
+            "name": "tau_ba",
+            "text": "5.750"
+          },
+          {
+            "name": "alpha",
+            "text": "0.203"
+          }
+        ],
+        "source": "the file"
+      },
+      {
+        "a": "N,N-dimethylformamide",
+        "b": "water",
+        "parameters": [
+          {
+            "name": "tau_ab",
+            "text": "-2.128"
+          },
+          {
+            "name": "tau_ba",
+            "text": "2.506"
+          },
+          {
+            "name": "alpha",
+            "text": "0.253"
+          }
+        ],
+        "source": "the file"
+      }
+    ],
+    "notes": [],
+    "warnings": [],
+    "transport": {
+      "methods": [
+        {
+          "property": "viscosity",
+          "phase": "vapour",
+          "method": "Wilke's rule on each compound's vapour viscosity, times Lucas's (1980) high-pressure factor taken against its value at zero pressure; also a phase whose every compound is above its Tc"
+        },
+        {
+          "property": "thermal_conductivity",
+          "phase": "vapour",
+          "method": "Wassiljewa's form with Mason and Saxena's Aᵢⱼ on each compound's vapour conductivity, plus Stiel and Thodos' (1964) residual on Yorizane's pseudo-critical constants; also a phase whose every compound is above its Tc"
+        },
+        {
+          "property": "viscosity",
+          "phase": "liquid",
+          "method": "Grunberg and Nissan's rule, with each pair's G, on each compound's liquid viscosity times Lucas's (1981) compressed-liquid factor; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        },
+        {
+          "property": "thermal_conductivity",
+          "phase": "liquid",
+          "method": "Li's rule on each compound's liquid conductivity times Missenard's (1970) compressed-liquid factor, its volume by its liquid density; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        },
+        {
+          "property": "surface_tension",
+          "phase": "liquid",
+          "method": "Winterfeld, Scriven and Davis's rule on each compound's surface tension, its volume by its liquid density; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        }
+      ],
+      "pairs": [
+        {
+          "a": "n-heptane",
+          "b": "benzene",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "n-heptane",
+          "b": "N,N-dimethylformamide",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "n-heptane",
+          "b": "water",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "benzene",
+          "b": "N,N-dimethylformamide",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "benzene",
+          "b": "water",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "N,N-dimethylformamide",
+          "b": "water",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        }
+      ]
+    }
+  },
+  "streams": [
+    {
+      "name": "hydrocarbons",
+      "from": null,
+      "to": "washer",
+      "T": 303.15,
+      "P": 101325,
+      "vapour_fraction": 0,
+      "molar_flow": 400,
+      "mass_flow": 37.87178,
+      "volume_flow": 0.053424186448827043,
+      "H": -155315.11211591275,
+      "S": 295.50567448679624,
+      "V": 0.0001335604661220676,
+      "molar_flows": [
+        300,
+        100,
+        0,
+        0
+      ],
+      "mass_flows": [
+        30.0606,
+        7.811179999999999,
+        0,
+        0
+      ],
+      "mole_fractions": [
+        0.75,
+        0.25,
+        0,
+        0
+      ],
+      "mass_fractions": [
+        0.7937466894875287,
+        0.20625331051247128,
+        0,
+        0
+      ],
+      "phases": [
+        {
+          "phase": "liquid",
+          "fraction": 1,
+          "mole_fractions": [
+            0.75,
+            0.25,
+            0,
+            0
+          ],
+          "H": -155315.11211591275,
+          "S": 295.50567448679624,
+          "V": 0.0001335604661220676,
+          "viscosity": 0.000412154649293988,
+          "thermal_conductivity": 0.12629302316833182,
+          "surface_tension": 0.020629185872579434,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "DMF",
+      "from": null,
+      "to": "make-up",
+      "T": 298.15,
+      "P": 101325,
+      "vapour_fraction": 0,
+      "molar_flow": 740,
+      "mass_flow": 54.089412,
+      "volume_flow": 0.05696245749483078,
+      "H": -237101.8625851678,
+      "S": 217.1124530924967,
+      "V": 0.00007697629391193349,
+      "molar_flows": [
+        0,
+        0,
+        740,
+        0
+      ],
+      "mass_flows": [
+        0,
+        0,
+        54.089412,
+        0
+      ],
+      "mole_fractions": [
+        0,
+        0,
+        1,
+        0
+      ],
+      "mass_fractions": [
+        0,
+        0,
+        1,
+        0
+      ],
+      "phases": [
+        {
+          "phase": "liquid",
+          "fraction": 1,
+          "mole_fractions": [
+            0,
+            0,
+            1,
+            0
+          ],
+          "H": -237101.8625851678,
+          "S": 217.1124530924967,
+          "V": 0.00007697629391193349,
+          "viscosity": 0.000819303778889779,
+          "thermal_conductivity": 0.18630518974647597,
+          "surface_tension": 0.034498219276377,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "water",
+      "from": null,
+      "to": "rinse",
+      "T": 288.15,
+      "P": 101325,
+      "vapour_fraction": 0,
+      "molar_flow": 250,
+      "mass_flow": 4.503825,
+      "volume_flow": 0.004510134481278964,
+      "H": -286681.1343902068,
+      "S": 66.8762904269213,
+      "V": 0.000018040537925115855,
+      "molar_flows": [
+        0,
+        0,
+        0,
+        250
+      ],
+      "mass_flows": [
+        0,
+        0,
+        0,
+        4.503825
+      ],
+      "mole_fractions": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "mass_fractions": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "phases": [
+        {
+          "phase": "liquid",
+          "fraction": 1,
+          "mole_fractions": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "H": -286681.1343902068,
+          "S": 66.8762904269213,
+          "V": 0.000018040537925115855,
+          "viscosity": 0.0011481086918574328,
+          "thermal_conductivity": 0.5946431280514295,
+          "surface_tension": 0.07364458291591376,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "solvent",
+      "from": "make-up",
+      "to": "washer",
+      "T": 297.27125045736045,
+      "P": 101325,
+      "vapour_fraction": 0,
+      "molar_flow": 1002.3858790895955,
+      "mass_flow": 59.50583174381778,
+      "volume_flow": 0.06239580639254889,
+      "H": -249373.60627949648,
+      "S": 185.9846266504839,
+      "V": 0.00006224729188046733,
+      "molar_flows": [
+        0.037339691266181085,
+        0.007064699732228889,
+        752.4543338421224,
+        249.88714085647462
+      ],
+      "mass_flows": [
+        0.003741511744253877,
+        0.0005518364125439166,
+        54.99974658698933,
+        4.501791808671648
+      ],
+      "mole_fractions": [
+        0.0000372508153248272,
+        0.0000070478843323743905,
+        0.7506633418714256,
+        0.24929235942891725
+      ],
+      "mass_fractions": [
+        0.00006287638765157825,
+        0.000009273652621471818,
+        0.924274898362435,
+        0.07565295159729199
+      ],
+      "phases": [
+        {
+          "phase": "liquid",
+          "fraction": 1,
+          "mole_fractions": [
+            0.0000372508153248272,
+            0.0000070478843323743905,
+            0.7506633418714256,
+            0.24929235942891725
+          ],
+          "H": -249373.60627949648,
+          "S": 185.9846266504839,
+          "V": 0.00006224729188046733,
+          "viscosity": 0.0008489389846792015,
+          "thermal_conductivity": 0.20211463992829035,
+          "surface_tension": 0.036855795950314504,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "raffinate",
+      "from": "washer",
+      "to": "rinse",
+      "T": 293.15,
+      "P": 101325,
+      "vapour_fraction": 0,
+      "molar_flow": 286.68627715050496,
+      "mass_flow": 28.303837130794715,
+      "volume_flow": 0.04084619942092,
+      "H": -222848.36987470684,
+      "S": 317.9523071981704,
+      "V": 0.0001424769955050081,
+      "molar_flows": [
+        270.6188028439962,
+        3.5253654275221797,
+        12.4543942723834,
+        0.08771460660320853
+      ],
+      "mass_flows": [
+        27.11654528257411,
+        0.275372639201527,
+        0.9103390040667377,
+        0.0015802049523387827
+      ],
+      "mole_fractions": [
+        0.9439545050212723,
+        0.012296945157481077,
+        0.043442589565754045,
+        0.0003059602554926617
+      ],
+      "mass_fractions": [
+        0.9580519120876079,
+        0.009729162796160956,
+        0.032163095055273774,
+        0.000055830060957336136
+      ],
+      "phases": [
+        {
+          "phase": "liquid",
+          "fraction": 1,
+          "mole_fractions": [
+            0.9439545050212723,
+            0.012296945157481077,
+            0.043442589565754045,
+            0.0003059602554926617
+          ],
+          "H": -222848.36987470684,
+          "S": 317.9523071981704,
+          "V": 0.0001424769955050081,
+          "viscosity": 0.00042837756650537,
+          "thermal_conductivity": 0.12765429891176264,
+          "surface_tension": 0.02073120938337288,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "rich solvent",
+      "from": "washer",
+      "to": null,
+      "T": 293.15,
+      "P": 101325,
+      "vapour_fraction": 0,
+      "molar_flow": 1115.6996019398368,
+      "mass_flow": 69.07377461307219,
+      "volume_flow": 0.07408948347323242,
+      "H": -223620.76326096084,
+      "S": 188.21363983369235,
+      "V": 0.00006640630089355149,
+      "molar_flows": [
+        29.418536847266118,
+        96.48169927230694,
+        739.9999395702869,
+        249.799426249977
+      ],
+      "mass_flows": [
+        2.9477962291697595,
+        7.536359197218585,
+        54.089407582962636,
+        4.500211603721211
+      ],
+      "mole_fractions": [
+        0.02636779362125513,
+        0.08647641274098943,
+        0.663260915647607,
+        0.22389487799014848
+      ],
+      "mass_fractions": [
+        0.04267605535794609,
+        0.1091059412842965,
+        0.7830672043905681,
+        0.06515079896718931
+      ],
+      "phases": [
+        {
+          "phase": "liquid",
+          "fraction": 1,
+          "mole_fractions": [
+            0.02636779362125513,
+            0.08647641274098943,
+            0.663260915647607,
+            0.22389487799014848
+          ],
+          "H": -223620.76326096084,
+          "S": 188.21363983369235,
+          "V": 0.00006640630089355149,
+          "viscosity": 0.0008591219872530702,
+          "thermal_conductivity": 0.19061667852180023,
+          "surface_tension": 0.03520160880838275,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "heptane",
+      "from": "rinse",
+      "to": null,
+      "T": 291.5543863621049,
+      "P": 101325,
+      "vapour_fraction": 0,
+      "molar_flow": 274.3003980609095,
+      "mass_flow": 27.391242386976934,
+      "volume_flow": 0.039810207246236906,
+      "H": -222546.70543074928,
+      "S": 320.90613725393035,
+      "V": 0.00014513361091585762,
+      "molar_flows": [
+        270.58146315273,
+        3.5183007277899505,
+        0.00006043026093088318,
+        0.20057375012861775
+      ],
+      "mass_flows": [
+        27.112803770829853,
+        0.274820802788983,
+        0.000004417077406429789,
+        0.0036133962806920877
+      ],
+      "mole_fractions": [
+        0.9864421089634959,
+        0.012826451411159446,
+        2.2030686560456392e-7,
+        0.000731219318479004
+      ],
+      "mass_fractions": [
+        0.9898347576859287,
+        0.01003316311492485,
+        1.6125874628198217e-7,
+        0.00013191794040017928
+      ],
+      "phases": [
+        {
+          "phase": "liquid",
+          "fraction": 1,
+          "mole_fractions": [
+            0.9864421089634959,
+            0.012826451411159446,
+            2.2030686560456392e-7,
+            0.000731219318479004
+          ],
+          "H": -222546.70543074928,
+          "S": 320.90613725393035,
+          "V": 0.00014513361091585762,
+          "viscosity": 0.0004222767007125616,
+          "thermal_conductivity": 0.12700973390685602,
+          "surface_tension": 0.02060076326246159,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "wash water",
+      "from": "rinse",
+      "to": "make-up",
+      "T": 293.03439605274485,
+      "P": 101325,
+      "vapour_fraction": 0,
+      "molar_flow": 262.3858790895955,
+      "mass_flow": 5.416419743817777,
+      "volume_flow": 0.005472815385164717,
+      "H": -283983.2825521376,
+      "S": 77.18509607443936,
+      "V": 0.00002085788840525196,
+      "molar_flows": [
+        0.037339691266181085,
+        0.007064699732228889,
+        12.45433384212247,
+        249.88714085647462
+      ],
+      "mass_flows": [
+        0.003741511744253877,
+        0.0005518364125439166,
+        0.9103345869893313,
+        4.501791808671648
+      ],
+      "mole_fractions": [
+        0.00014230831093403048,
+        0.00002692484731549347,
+        0.047465716849304056,
+        0.9523650499924464
+      ],
+      "mass_fractions": [
+        0.000690772119078176,
+        0.00010188213592083122,
+        0.16806943147793782,
+        0.8311379142670632
+      ],
+      "phases": [
+        {
+          "phase": "liquid",
+          "fraction": 1,
+          "mole_fractions": [
+            0.00014230831093403048,
+            0.00002692484731549347,
+            0.047465716849304056,
+            0.9523650499924464
+          ],
+          "H": -283983.2825521376,
+          "S": 77.18509607443936,
+          "V": 0.00002085788840525196,
+          "viscosity": 0.0010068305470487986,
+          "thermal_conductivity": 0.4982288657205173,
+          "surface_tension": 0.06522643241143432,
+          "transport_notes": []
+        }
+      ]
+    }
+  ],
+  "units": [
+    {
+      "name": "make-up",
+      "type": "mixer",
+      "inlets": [
+        "DMF",
+        "wash water"
+      ],
+      "outlets": [
+        "solvent"
+      ],
+      "energy": [],
+      "balance": {
+        "component": 0,
+        "energy": 1.1993506357054699e-14
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
+    },
+    {
+      "name": "washer",
+      "type": "extractor",
+      "inlets": [
+        "hydrocarbons",
+        "solvent"
+      ],
+      "outlets": [
+        "raffinate",
+        "rich solvent"
+      ],
+      "energy": [
+        {
+          "name": "duty",
+          "rate": -1286539.6854420304
+        }
+      ],
+      "balance": {
+        "component": 4.560003574757146e-17,
+        "energy": 8.431227745016387e-15
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null,
+      "extractor": {
+        "stages": [
+          {
+            "T": 293.15,
+            "P": 101325,
+            "raffinate": 391.1243558132696,
+            "extract": 1115.6996019398368,
+            "x": [
+              0.75932864031688,
+              0.16219015585641436,
+              0.0776216322288661,
+              0.0008595715978395729
+            ],
+            "y": [
+              0.02636779362125513,
+              0.08647641274098943,
+              0.663260915647607,
+              0.22389487799014848
+            ],
+            "K": [
+              0.03472514036906527,
+              0.5331791703655941,
+              8.544794751184737,
+              260.4726337548619
+            ],
+            "duty": -786259.1373748779
+          },
+          {
+            "T": 293.15,
+            "P": 101325,
+            "raffinate": 351.97930262662084,
+            "extract": 1106.8239577531067,
+            "x": [
+              0.833572749022399,
+              0.10267548397757481,
+              0.06320104047714317,
+              0.0005507265228831095
+            ],
+            "y": [
+              0.0238614839846672,
+              0.05413527515481051,
+              0.6960091937626965,
+              0.2259940470978257
+            ],
+            "K": [
+              0.028625556692744063,
+              0.5272463596727152,
+              11.012622395265948,
+              410.35620713294105
+            ],
+            "duty": 0
+          },
+          {
+            "T": 293.15,
+            "P": 101325,
+            "raffinate": 328.6392328641207,
+            "extract": 1067.678904566458,
+            "x": [
+              0.8865639706989402,
+              0.059875002063423756,
+              0.05314858490954104,
+              0.0004124423280950781
+            ],
+            "y": [
+              0.021372429144313917,
+              0.030553516024399437,
+              0.7139275623622312,
+              0.23414649246905533
+            ],
+            "K": [
+              0.02410703553344779,
+              0.5102883502540013,
+              13.432673016174125,
+              567.7072320644035
+            ],
+            "duty": 0
+          },
+          {
+            "T": 293.15,
+            "P": 101325,
+            "raffinate": 314.8761532265195,
+            "extract": 1044.3388348039578,
+            "x": [
+              0.9215856240796373,
+              0.030991169164061284,
+              0.04708010288763063,
+              0.0003431038686706318
+            ],
+            "y": [
+              0.0198960714379975,
+              0.015472922656564352,
+              0.7253073662485824,
+              0.23932363965685566
+            ],
+            "K": [
+              0.021588955945213633,
+              0.4992687618415968,
+              15.40581523323609,
+              697.5253312768629
+            ],
+            "duty": 0
+          },
+          {
+            "T": 293.15,
+            "P": 101325,
+            "raffinate": 286.68627715050496,
+            "extract": 1030.5757551663564,
+            "x": [
+              0.9439545050212723,
+              0.012296945157481077,
+              0.043442589565754045,
+              0.0003059602554926617
+            ],
+            "y": [
+              0.019022253267698054,
+              0.006054944890171237,
+              0.7324297485915612,
+              0.24249305325056955
+            ],
+            "K": [
+              0.02015166320676586,
+              0.492394233903499,
+              16.859716603287808,
+              792.5638997133914
+            ],
+            "duty": -500280.5480670333
+          }
+        ],
+        "taken": [
+          {
+            "component": "n-heptane",
+            "fraction": 0.0980495856866939
+          },
+          {
+            "component": "benzene",
+            "fraction": 0.964748836113693
+          }
+        ],
+        "lost": [
+          {
+            "component": "N,N-dimethylformamide",
+            "fraction": 0.01655169451783299
+          },
+          {
+            "component": "water",
+            "fraction": 0.00035101688827418007
+          }
+        ],
+        "iterations": 1,
+        "residuals": [
+          6.92195356724237e-10,
+          2.6645352591003757e-15
+        ],
+        "start": "the last answer"
+      },
+      "pipe": null,
+      "yields": null
+    },
+    {
+      "name": "rinse",
+      "type": "extractor",
+      "inlets": [
+        "raffinate",
+        "water"
+      ],
+      "outlets": [
+        "heptane",
+        "wash water"
+      ],
+      "energy": [],
+      "balance": {
+        "component": 5.295777186871055e-17,
+        "energy": 2.2782717975880216e-14
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null,
+      "extractor": {
+        "stages": [
+          {
+            "T": 293.03439605274485,
+            "P": 101325,
+            "raffinate": 274.544443834829,
+            "extract": 262.3858790895955,
+            "x": [
+              0.9856426089489203,
+              0.01282577006601276,
+              0.0008229880823265997,
+              0.000708632902740392
+            ],
+            "y": [
+              0.00014230831093403048,
+              0.00002692484731549347,
+              0.047465716849304056,
+              0.9523650499924464
+            ],
+            "K": [
+              0.0001443812489861682,
+              0.0020992772501701173,
+              57.67485321915933,
+              1343.946980600964
+            ],
+            "duty": 0
+          },
+          {
+            "T": 292.6702712519091,
+            "P": 101325,
+            "raffinate": 274.32787018644154,
+            "extract": 250.24404577391945,
+            "x": [
+              0.9864198861018556,
+              0.01283569812320356,
+              0.00001359240623116089,
+              0.0007308233687096787
+            ],
+            "y": [
+              0.00008487211352193275,
+              0.000011761245818330756,
+              0.0009026643346718935,
+              0.9990007023059879
+            ],
+            "K": [
+              0.00008604055404573325,
+              0.0009162918686183124,
+              66.40945829021175,
+              1366.9523240202288
+            ],
+            "duty": 0
+          },
+          {
+            "T": 291.5543863621049,
+            "P": 101325,
+            "raffinate": 274.3003980609095,
+            "extract": 250.02747212553203,
+            "x": [
+              0.9864421089634959,
+              0.012826451411159446,
+              2.2030686560456392e-7,
+              0.000731219318479004
+            ],
+            "y": [
+              0.0000840040135019021,
+              0.000011554733086035003,
+              0.000014671770105849102,
+              0.9998897694833062
+            ],
+            "K": [
+              0.00008515858430878353,
+              0.0009008518970400493,
+              66.59697175386239,
+              1367.427998980058
+            ],
+            "duty": 0
+          }
+        ],
+        "taken": [
+          {
+            "component": "n-heptane",
+            "fraction": 0.00013797892413154426
+          },
+          {
+            "component": "benzene",
+            "fraction": 0.0020039623912674344
+          },
+          {
+            "component": "N,N-dimethylformamide",
+            "fraction": 0.9999951478763552
+          }
+        ],
+        "lost": [
+          {
+            "component": "water",
+            "fraction": 0.0008020136072822583
+          }
+        ],
+        "iterations": 1,
+        "residuals": [
+          2.0144058242313563e-9,
+          2.6645352591003757e-15
+        ],
+        "start": "the last answer"
+      },
+      "pipe": null,
+      "yields": null
+    }
+  ],
+  "solver": {
+    "method": "wegstein",
+    "tol": 1e-9,
+    "max_iterations": 100
+  },
+  "blocks": [
+    {
+      "units": [
+        "washer",
+        "rinse",
+        "make-up"
+      ],
+      "tears": [
+        "solvent"
+      ],
+      "cycles": 1,
+      "solved_by": "wegstein",
+      "iterations": 0,
+      "residuals": [
+        [
+          10.791354836217119
+        ],
+        [
+          0.02816692409038662
+        ],
+        [
+          0.00023176116580407295
+        ],
+        [
+          0.0000018211502360281602
+        ],
+        [
+          1.0671523156816025e-8
+        ],
+        [
+          1.3741492740675816e-11
+        ]
+      ],
+      "specs": [],
+      "spec_residuals": [],
+      "loops": []
+    }
+  ],
+  "notes": [],
+  "balance": {
+    "component": 3.941010950555425e-13,
+    "energy": 4.417188340977668e-11
+  },
+  "worst_unit": {
+    "component": 5.295777186871055e-17,
+    "energy": 2.2782717975880216e-14
+  },
+  "specs": [],
+  "loops": [],
+  "models": [],
+  "crossings": []
+}

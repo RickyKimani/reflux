@@ -87,7 +87,7 @@
     #ui[Reflux over the least] is how far to stay above the smallest reflux that could work. 1.3 means 30% more.
   ],
   see: [Only the feed still has a ring. Close the form with its #ui[×].],
-  picture: shot(image("img/shortcut.png", alt: "shortcut1's form: products top and bottom; light key propane, 0.99 of it to the distillate; heavy key n-butane, 0.01 of it to the distillate; reflux 1.3 times the least; a total condenser; 10 bar.")),
+  picture: shot(image("img/shortcut.png", alt: "shortcut1's form: products top and bottom; light key propane, 0.99 of it distilled; heavy key n-butane, 0.01 of it distilled; reflux 1.3 times the least; a total condenser; 10 bar.")),
 )
 
 #step(
@@ -105,13 +105,14 @@
     Click #ui[Lay out] to tidy the drawing, then click `shortcut1`. The design is at the right. To keep your work, press
     #key[Ctrl+S].
 
-    #ui[Stages] counts the reboiler but not the condenser. The full column's form counts both, so there it's one more: 22.
+    #ui[Equilibrium stages] counts the reboiler but not the condenser. The full column's form counts both, so
+    #ui[Stages in a column] is one more: 22.
 
-    #ui[Feed stage] is already counted that form's way, with the condenser as stage 1.
+    #ui[Feed stage] is counted that form's way too, with the condenser as stage 1.
   ],
   see: [You need #fixed(design(base).N, 0) stages, a reflux ratio of #fixed(design(base).R, 2), and the feed on stage
     #design(base).feed_stage.],
-  picture: shot(image("img/results.png", alt: "Results for shortcut1: " + fixed(heat(base, "condenser"), 2) + " kW out of the condenser and " + fixed(heat(base, "reboiler"), 2) + " kW into the reboiler. The design: " + fixed(design(base).N, 3) + " stages, at least " + fixed(design(base).N_min, 4) + "; feed stage " + str(design(base).feed_stage) + "; reflux ratio " + fixed(design(base).R, 4) + ", at least " + fixed(design(base).R_min, 4) + ".")),
+  picture: shot(image("img/results.png", alt: "Results for shortcut1: " + fixed(heat(base, "condenser"), 2) + " kW out of the condenser and " + fixed(heat(base, "reboiler"), 2) + " kW into the reboiler. The design: " + fixed(design(base).N, 3) + " stages, at least " + fixed(design(base).N_min, 4) + ", so 22 in a column; feed stage " + str(design(base).feed_stage) + "; reflux ratio " + fixed(design(base).R, 4) + ", at least " + fixed(design(base).R_min, 4) + ".")),
   split: (1fr, 68mm),
 )
 

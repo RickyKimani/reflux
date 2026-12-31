@@ -1,5 +1,5 @@
 {
-  "format": 9,
+  "format": 10,
   "reflux": "0.13.0",
   "file": "testdata/flowsheets/depropanizer.toml",
   "status": "solved",
@@ -1129,7 +1129,10 @@
         "fallback": ""
       },
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "shortcut",
@@ -1176,7 +1179,10 @@
         "T_top": 295.916100077243,
         "T_bottom": 376.7466701973409
       },
-      "exchanger": null
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
     }
   ],
   "solver": {
@@ -1195,7 +1201,8 @@
       "iterations": 0,
       "residuals": [],
       "specs": [],
-      "spec_residuals": []
+      "spec_residuals": [],
+      "loops": []
     },
     {
       "units": [
@@ -1207,7 +1214,8 @@
       "iterations": 0,
       "residuals": [],
       "specs": [],
-      "spec_residuals": []
+      "spec_residuals": [],
+      "loops": []
     }
   ],
   "notes": [],
@@ -1220,6 +1228,7 @@
     "energy": 7.000772459591159e-14
   },
   "specs": [],
+  "loops": [],
   "models": [],
   "crossings": []
 }

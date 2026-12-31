@@ -319,8 +319,12 @@ describe("a run's document", () => {
     expect(outcomeText('fit', 'failed', null, 'no data')).toBe('Failed: no data');
     expect(outcomeText('fit', 'failed', null, '')).toBe('Failed');
     expect(outcomeText('study', 'cancelled', study, 'cancelled')).toBe('Stopped');
-    const envelope = { points: [{}, {}, {}], criticals: [{}], ended: 'the pressure limit' };
-    expect(outcomeText('envelope', 'done', envelope, '')).toBe('3 points, 1 critical point; ended: the pressure limit');
+    const envelope = { points: [{}, {}, {}], criticals: [{}], ended: 'the pressure limit', complete: false };
+    expect(outcomeText('envelope', 'done', envelope, '')).toBe(
+      '3 points, 1 critical point; ended early: the pressure limit',
+    );
+    // A whole one ends too, and isn't cut short.
+    expect(outcomeText('envelope', 'done', { ...envelope, complete: true }, '')).toBe('3 points, 1 critical point');
     expect(outcomeText('envelope', 'done', { points: [{}], criticals: [{}, {}] }, '')).toBe(
       '1 points, 2 critical points',
     );

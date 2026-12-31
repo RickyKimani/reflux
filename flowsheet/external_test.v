@@ -193,6 +193,18 @@ fn test_a_python_heater_is_the_heaters_flowsheet() {
 		[240.0])!)!.replace('"type": "heater"', '"type": "python"')
 }
 
+// On a recycle that begins empty its failure is its own words, a traceback's last line
+// last, with nothing of reflux's after it.
+fn test_a_failure_on_a_recycle_is_its_own_words() {
+	text := python_reference(true).replace('class = "heater"', 'class = "wrong"')
+	l := load_text(text, classes: VClasses{ mistake: 'raises' })!
+	l.solve() or {
+		assert err.msg().ends_with('Traceback (most recent call last):\n  ValueError: no'), err.msg()
+		return
+	}
+	assert false
+}
+
 const burner = 'format = 7
 
 [components]
@@ -269,9 +281,9 @@ fn test_what_a_class_gives_that_reflux_cant_use_is_refused() {
 		'short':         'unit_failed burner: outlet out has 4 flows, for 5 components'
 		'nan flow':      "unit_failed burner: outlet out's flow of Carbon dioxide is nan mol/s"
 		'negative flow': "unit_failed burner: outlet out's flow of Carbon dioxide is -0.001 mol/s"
-		'cold':          "unit_failed burner: outlet out's T is 0.0 K"
+		'cold':          "unit_failed burner: outlet out's T is 0 K"
 		'no P':          "unit_failed burner: outlet out's P is nan Pa"
-		'zero P':        "unit_failed burner: outlet out's P is 0.0 Pa"
+		'zero P':        "unit_failed burner: outlet out's P is 0 Pa"
 		'infinite H':    "unit_failed burner: outlet out's H is +inf J/mol"
 		'infinite duty': 'unit_failed burner: its duty is -inf W'
 	} {
@@ -343,11 +355,11 @@ fn test_a_state_with_no_finite_h_is_refused() {
 	hot := python_reference(false).replace('T = "300 K"', 'T = "1e12 K"')
 	// Infinite as well as NaN, each of H, S and V.
 	assert Stream{ t: 1, p: 2 }.unfinite() == ''
-	assert Stream{ t: 1, p: 2, h: math.inf(1) }.unfinite() == 'its state at 1.0 K and 2.0 Pa has no finite H'
+	assert Stream{ t: 1, p: 2, h: math.inf(1) }.unfinite() == 'its state at 1 K and 2 Pa has no finite H'
 	assert Stream{ t: 1, p: 2, s: math.inf(-1) }.unfinite().ends_with('no finite S')
 	assert Stream{ t: 1, p: 2, v: math.nan() }.unfinite().ends_with('no finite V')
 	why := load_reason(hot, none)
-	assert why == 'flowsheet: line 14: feed.feed: its state at 1e+12 K and 3e+06 Pa has no finite H', why
+	assert why == 'flowsheet: line 14: feed.feed: its state at 1e12 K and 3000000 Pa has no finite H', why
 	for text in [
 		python_reference(false).replace('outlet_T = "230 K"', 'outlet_T = "1e12 K"'),
 		python_reference(true).replace('{ T = "230 K" }', '{ T = "1e12 K" }'),
@@ -356,7 +368,7 @@ fn test_a_state_with_no_finite_h_is_refused() {
 		l.solve() or {
 			e := err as FlowsheetError
 			assert e.kind == .flash_failed && e.unit == 'cooler', '${e.kind} ${e.unit}'
-			assert e.reason.starts_with('outlet cold: its state at 1e+12 K'), e.reason
+			assert e.reason.starts_with('outlet cold: its state at 1e12 K'), e.reason
 			continue
 		}
 		assert false, 'solved at 1e12 K'

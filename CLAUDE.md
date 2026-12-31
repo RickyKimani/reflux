@@ -24,7 +24,116 @@ Keep this section current: update it whenever a step is committed.
   and merged into `main` (PRs #1 to #8, #10, #11 with #12 for M5b, #14
   for M7, #15 for M10b, #16 for M12, #17 for M14, #20 and #22 for M15, #26 for M13), with one fix after M6
   (PR #9, below) and CI's 60-minute limit for every job (PR #13), raised to
-  90 after M12 and back to 60 in M15's step 3 (below). M11 is left.
+  90 after M12 and back to 60 in M15's step 3 (below). M16 is being built
+  (next), and M11 is left.
+- **M16 (everyday gaps, known faults, a faster PC-SAFT) is being built,** on branch `m16`
+  from `main` at `0c214e0`. Its plan,
+  `docs/m16-plan.md`, was approved as drafted on 2026-12-29: criteria 1–13, decisions
+  D1–D23, steps 0–19 in bundles A (0), B (1–6, faults and speed), C (7–8, closed
+  loops), D (9–10, petroleum cuts), E (11–13, tray efficiencies, the pipe, the yield
+  reactor), F (14, the extractor), G (15–19), ending in v0.14.0. Full tcc checks at B's
+  end and G's.
+  - **Step 0 is done and committed** (2026-12-29; `spike/m16/`, mockups in
+    `reflux-extras/m16-forms`). It settles D9 and amends criterion 3, D6, D8, D10, D14, D22
+    and step 2, all approved that day with the mockups. The installer, the updater and the
+    uninstaller speak as other programs' do, the owner's word.
+    - A fault in v0.13.0, for step 2: a feed warmed by its own product (a feed–effluent
+      exchanger) isn't solved by any method, since a recycle starts empty and the exchanger
+      refuses an empty side. One that passes both through until it can exchange solves it.
+    - Closed loops close in 2 to 5 of Newton's iterations on M13's derivatives; the scaled
+      matrix's least singular value says whether anything is left open.
+    - Cuts: Kesler–Lee for Tc, Pc, ω and Cp, Riazi–Daubert 1987 for M. ChemSep's solver
+      won't run an extractor. NSIS can draw the installer's window (`spike/m16/installer`).
+  - **Bundle B (steps 1 to 6) is done and committed** (2026-12-29), its write-up in the plan ("Bundle B,
+    written up"), D16 clarified. Its pull request, #28 from `m16`, stays open for the rest of M16 and
+    merges once, at the milestone's end (D2 amended, the owner's word, 2026-12-30). CI passed on it. The full tcc
+    check passed (247 test files, 53 minutes), as did Python 296, Vitest 1,750 and the browser tests 88.
+    - Faults: `reflux kinetics` and fits read any format; a Gibbs feed that can't change is its own
+      answer; a vessel's second start is two different phases; a feed warmed by its own product solves
+      (`flowsheet/stand.v`: a unit on a recycle may name what stands in for it till the tears settle,
+      and no answer has one); a column is held to its feeds before it's solved.
+    - **Every amount in a message is written by `quantity.said(si, .dimension)`,** never `${x} Pa`: the
+      service reads them back (`quantity.amounts`) to show them in the units chosen.
+    - PC-SAFT and CPA: T and n's part once a volume function (`SaftMix`, `CpaMix`), the gradient by hand
+      over a number or a `numeric.Jet`, swept for the second derivatives (`eos/gradient.v`). A PC-SAFT
+      flash takes 1.05 times FeOS's time, 7.9 times faster than before, CPA's 11, an envelope 6.8. M12's
+      hyper-duals stay as the tests' second opinion (`eos/hyper.v`).
+    - Each build writes the installers' `THIRD-PARTY-LICENSES.txt` (`ui/tools/licences.ts`): a new library
+      under a licence it hasn't agreed to stops the build, by name.
+    - Planted mistakes: V 145 (121 caught, 6 after tests, 10 whose code went, 8 explained); Stryker 422
+      (14 explained). 40 flowsheets against v0.13.0: the same bits but `cpa_decanter`'s, the one golden
+      whose numbers moved (four more in their notes' words); the slowest 1.07 times its time.
+  - **Bundle C (steps 7 and 8, closed loops) is done and committed** (2026-12-30), its write-up in the
+    plan ("Bundle C, written up"), D5 and D6 clarified, approved the same day. File format 11
+    (`[loop.NAME]`), report format 10 (`loops`).
+    - `flowsheet/loops.v` finds the loops nothing feeds (`Flowsheet.nets`, an exchanger's sides apart by
+      `Paths`) and each one's first guesses; `closed.v` closes them by Newton on P and h, what goes round
+      held, and refuses one left open by its least singular value (`firmness`, below 1e-4). With a spec
+      Newton can't meet, the value is looked for with the loop closed at each. `service/loops.v` keeps a
+      `[loop]` with its streams as the diagram is edited.
+    - `fridge`, `chiller`, `cascade` and `steam_cycle` are the four new goldens; each is held to itself
+      drawn as a line in `flowsheet/closed_test.v`.
+    - Python writes one by `loop()`; the rest from Python is step 15's, the application's forms step 16's.
+    - **To plant mistakes, compile them all into one copy** of the tree, each switched on by an environment
+      variable: a build takes a minute and a half, and a hundred of them hours. 134 planted: 73 caught, 49
+      after tests, 10 whose code went, 2 explained.
+    - Checked: 134 V test files by `affected.vsh`, Python 312, Vitest 1,750, the browser tests 88, the lessons 18.
+    - **For step 19:** an optimised build is 5 to 15% slower on some flowsheets, since the program outgrew
+      gcc's limit on inlining; with it raised, v0.13.0's time again (the plan's "Speed").
+  - **Bundle D (steps 9 and 10, petroleum cuts) is done and committed** (2026-12-30), its write-up
+    in the plan ("Bundle D, written up"), D8 to D11 clarified and M7's D7 added to, approved the same
+    day. In file format 11 and report format 10 still.
+    - `components/petroleum.v` makes a cut a compound's `Record` (ids.cas `cut:NAME`), `assay.v` cuts a
+      curve up; `flowsheet/petroleum.v` reads `[cut.NAME]` and `[assay.NAME]`. Nothing after knows a cut
+      from a compound, but `Record.is_cut()` for a refusal's words: say a compound by `Record.called()`.
+    - A curve's name stands for its cuts (`Spread`) in every table by component, pair and expression. Read a
+      table by component with `Section.by_component`, a component's name by `species`, and what a name stands
+      for by `stands_for`; `Loaded.placed` has a key's cuts and their shares for the derivatives.
+    - `Loaded.with` reads the whole file again for a cut's number (`read_again`), and `slopes` leaves its
+      derivatives to whole solves differenced.
+    - A column with one end that nothing solves is led to its spec from an easier one
+      (`columns/continuation.v`, `from_an_easier_spec`); every earlier answer keeps its bits.
+    - `tools/gen_m16_cuts.py` (DWSIM, mpmath, seconds) writes `testdata/m16_cuts.json`. Goldens
+      `oil_absorber` (Seader's 10.4 and 10.8 on an oil of ours) and `naphtha_stabiliser`.
+    - 147 planted: 118 caught, 21 after tests, 3 whose code went, 5 explained.
+    - Checked: 167 V test files by `affected.vsh`, Python 320, Vitest 1,750, the browser tests 88, the lessons 18.
+      By hand, `v test` wants `VTEST_TIMEOUT=5400` for `service/edit_test.v` and `capi/flowsheet_test.v` now too.
+  - **Bundle E (steps 11 to 13: tray efficiencies, the pipe, the yield reactor) is done and committed**
+    (2026-12-31), its write-up in the plan ("Bundle E, written up"), D11 amended (a cut's estimated
+    viscosity and surface tension, approved on 2026-12-30), D13 and D15 clarified. In file format 11 and
+    report format 10 still.
+    - `columns`: `Config.efficiency` and `.efficiencies`, Murphree's on the vapour; a tray at 100% keeps its old
+      equation to the bit. Solved with perfect trays first (`columns/continuation.v`, `from_perfect_trays`).
+    - `flowsheet/pipe.v` over the new `hydraulics` module, integrated by `dopri5` or `rodas4`. The state along
+      it is `flash.Following`'s (`flash/following.v`): only the phase nearest to appearing is looked for, each
+      place kept is proved, and the outlet is confirmed by a PT flash of its own. `transport/oil.v` has a cut's
+      estimates.
+    - `reactors/yield.v` keeps mass alone, so a balance over it is mass's (`flowsheet/solve.v`,
+      `dynamics/run.v`); with a cut made or used it needs a `heat_of_reaction`.
+    - In a run through time, what isn't `Differentiable` before a valve is solved by its values
+      (`dynamics/motion.v`, `by_values`), and differenced by two solves, not four (`Moving.once`). A run with a pipe
+      is slow: half an hour with two changes in it takes 38 s, ten quiet minutes 2.
+    - Found, and in v0.13.0 too: the stability test misses the vapour within half a kelvin above where two
+      liquids start to boil (deferred.md).
+    - Goldens `cracker` and `real_trays`. The application draws the two new types as a plain box, and their forms
+      are step 16's (`waiting` in `ui/test/unitform.test.ts`).
+    - A pipe with over 100 transfer units is `rodas4`'s from the start, a trickle is given 1e9 at most, and it
+      gives up after 1,000 steps (`pipe_units`, `pipe_units_most`, `pipe_most`).
+    - 227 planted: 158 caught, 48 after tests, 2 whose code went, 19 explained; Stryker 26, all caught.
+    - Checked: 219 V test files by `affected.vsh`, Python 328, Vitest 1,751, the browser tests 88, the lessons 18.
+  - **Bundle F (step 14, the extractor) is done and committed** (2026-12-31), its write-up in the plan ("Bundle F,
+    written up"), D14 amended in step 14, approved the same day. In file format 11 and report format 10 still.
+    - `columns/extractor.v`: a column's stages with `Config.up = .liquid` and `Config.held` for a T held; its own start
+      (the two liquids everything makes together), steps (a factor of five a flow, no line search) and way in from
+      more solvent (`led`). Two liquids together aren't enough: stage 1's may become one first (`Mixes`), and
+      Newton finds the trivial answer, one liquid twice, very easily (`led_alike`).
+    - A fault in v0.13.0, fixed: a column's derivatives by a component it isn't fed yet were lost in rounding in a
+      liquid far from ideal (`scales_up` in `columns/tangents.v`).
+    - Golden `extraction`; the application has its plot, and step 16 its form, symbol and place in the palette.
+    - `flowsheet.check_text` refuses a second key on a line, which V's TOML reads in tables such as `[[model.pairs]]`
+      (in v0.13.0 too). Left, in deferred.md: an array with a comma missing after a comment.
+    - 138 planted: 107 caught, 22 after tests, 7 whose code went, 2 explained; Stryker 129, 4 explained.
+    - Checked: 147 V test files by `affected.vsh`, Python 332, Vitest 1,756, the browser tests 89, the lessons 18.
 - **M13 (Newton on whole flowsheets, data reconciliation, dynamics) is done,** merged in PR #26
   (`d353d09`), 0.13.0's entry dated 2026-12-29, its exit review at the end of its plan; built on
   branch `m13` from `main` at `9ad9435`. Its plan, `docs/m13-plan.md`, was approved on
@@ -1999,6 +2108,7 @@ v run . demo                     # the demo; `v run . demo 300 2.5` sets T (K) a
 v run tools/release.vsh          # the release gate: why this commit can't be tagged, or the tag commands
 REFLUX_EXE=reflux.exe node tools/lessons/make.mjs --check [--steps] [LESSON …]   # the examples' lessons against reflux (Typst 0.15.1, pdftotext); without --check it writes the PDFs
 v run tools/python.vsh test      # the C API's library (gcc), then the Python tests (uv, pytest)
+cd ui && pnpm sidecar && pnpm e2e   # the browser tests: they run the reflux that `pnpm sidecar` last built, however old
 REFLUX_FUZZ_SEED=3 REFLUX_FUZZ_CALLS=20000 v -cc gcc -cflags -O2 test -timeout 3600 capi/fuzz_test.v   # a longer fuzz (never -prod: it drops asserts)
 REFLUX_EOS_SWEEP=1 v -cc gcc -cflags -O2 -W -stats test -timeout 3600 eos/flash_test.v   # M12's models through every flash, every grid state
 ```
@@ -2112,6 +2222,17 @@ REFLUX_EOS_SWEEP=1 v -cc gcc -cflags -O2 -W -stats test -timeout 3600 eos/flash_
     `testdata/m13_dwsim.json`, its vessel through time, a process a run: each step leaves windows
     behind. `tools/gen_m13_bench.py [--exe DIR]` (DWSIM and V, an hour) writes
     `testdata/m13_bench.json`, against v0.12.0 built from its tag; then `v run
+    tools/benchmarks.vsh`.
+  - `tools/gen_m16_cuts.py` (DWSIM and mpmath, a few seconds) writes `testdata/m16_cuts.json`, petroleum
+    cuts and curves by a second source; `v run tools/data_quality.vsh` measures the estimates on it.
+  - `tools/gen_m16_trays.py` (ChemSep, mpmath, a few minutes) writes `testdata/m16_trays.json`, columns
+    with tray efficiencies; `tools/gen_m16_pipe.py` (`fluids`, `chemicals`, mpmath, seconds)
+    `testdata/m16_pipe.json`, a pipe's formulas and a cut's viscosity; `tools/gen_m16_extractor.py` (mpmath,
+    under a minute) `testdata/m16_extractor.json`, extractors on Seader's NRTL; `tools/gen_m16_dwsim.py` (DWSIM, two
+    minutes) `testdata/m16_dwsim.json`, DWSIM's pipe step by step.
+  - `tools/gen_m16_bench.py OLD_EXE NEW_EXE` (FeOS, DWSIM, four minutes) writes
+    `testdata/m16_bench.json`, PC-SAFT and CPA by v0.13.0 and this tree in turns: each is
+    `tools/bench_m12.v` built `-prod -cc gcc -nocache` in its own source. Then `v run
     tools/benchmarks.vsh`.
   - `tools/gen_m6_henry.py` (the `iapws` package) writes
     `testdata/m6_henry_iapws.json`, IAPWS's Henry's constants for gases in
@@ -2312,7 +2433,8 @@ what a change can reach by the imports, for `tools/affected.vsh`, and
 reflux's one R, `quantity.molar_gas_constant`, which `thermo`, `activity`,
 `kinetics`, `expr` and `fit` take as theirs. `expr` (M9), the
 expression language, uses `quantity`, and has M8's dotted names for a
-flowsheet's variables; `kinetics` (M9), reactions, uses
+flowsheet's variables; `hydraulics` (M16), a pipe's friction and Beggs and Brill's two phases from
+numbers alone, uses nothing, and `flowsheet`'s pipe uses it; `kinetics` (M9), reactions, uses
 `chem`, `expr`, `quantity` and `thermo`, and its tests `components`.
 `flowsheet` reads a file's reactions into `kinetics` (step 6).
 `equilibrium` (M9), chemical equilibrium and the rates' consistency with
@@ -2323,7 +2445,7 @@ it, uses `kinetics`, `flash`, `thermo` and `numeric`, and its tests
 `main` gives `flowsheet.load` its makers.
 `water` (M5a) is water and steam: IAPWS-95 as a `thermo.Model` and water's
 transport, over `thermo`, `numeric` and its submodule `water.if97` (IF97 as
-steam-table functions, which uses only `math`); its tests use `flash`, and
+steam-table functions, which uses only `math` and `quantity`); its tests use `flash`, and
 `flash`'s step-back test uses it, so `water` itself can't import `flash`.
 `components` builds IAPWS-95's fluid through it (`Database.iapws95`), and
 `main`'s `reflux water` uses it, `water.if97` and `flash`.
@@ -2455,6 +2577,8 @@ over the rest, built into a shared library for the Python package in
   - A file is read by `load` through a `Section` per table, and a `Maker` per
     unit type. Later unit families add makers, so `flowsheet` needn't import
     them (D1).
+  - A closed loop (M16) has no feed: `[loop.NAME]` gives what goes round at one of
+    its streams, a tear whose flows are held. Its block is always Newton's.
   - `solve` iterates each block's tears, whose variables are flows, P and
     molar H, by direct substitution, Wegstein, Broyden or Newton (M13). A
     `Solution` is only returned with every balance checked: each unit to 1e-10

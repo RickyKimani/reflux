@@ -2,6 +2,7 @@ module flash
 
 import math
 import numeric
+import quantity
 import thermo
 
 // TrialStart says where a stability trial began.
@@ -135,7 +136,7 @@ pub fn stability(model thermo.PhaseModel, t f64, p f64, z []f64, params Stabilit
 		return fail(.bad_input, 'z has ${z.len} entries for ${nc} components')
 	}
 	if !(t > 0.0) || !(p > 0.0) || !math.is_finite(t) || !math.is_finite(p) {
-		return fail(.bad_input, 'T = ${t} K and P = ${p} Pa must be positive')
+		return fail(.bad_input, 'T = ${quantity.said(t, .temperature)} and P = ${quantity.said(p, .pressure)} must be positive')
 	}
 	if params.max_steps < 1 {
 		return fail(.bad_input, 'max_steps must be at least 1')
@@ -158,7 +159,7 @@ pub fn stability(model thermo.PhaseModel, t f64, p f64, z []f64, params Stabilit
 		}
 	}
 	feed_state := m.phase(t, p, feed_x, .stable) or {
-		return fail(.no_volume_root, 'the feed at ${t} K and ${p} Pa: ${err}')
+		return fail(.no_volume_root, 'the feed at ${quantity.said(t, .temperature)} and ${quantity.said(p, .pressure)}: ${err}')
 	}
 	mut d := []f64{len: nc}
 	for i in present {
@@ -219,7 +220,7 @@ pub fn stability(model thermo.PhaseModel, t f64, p f64, z []f64, params Stabilit
 		}
 	}
 	if stable && unconverged > 0 {
-		return fail(.no_convergence, 'stability at ${t} K and ${p} Pa: ${unconverged} trial(s) did not converge, and none showed instability')
+		return fail(.no_convergence, 'stability at ${quantity.said(t, .temperature)} and ${quantity.said(p, .pressure)}: ${unconverged} trial(s) did not converge, and none showed instability')
 	}
 	return Stability{
 		stable:  stable
@@ -272,7 +273,7 @@ fn (f Feed) at(u []f64) !Point {
 	}
 	x := w.map(it / sum)
 	st := f.m.phase(f.t, f.p, x, .stable) or {
-		return fail(.no_volume_root, 'a trial phase at ${f.t} K and ${f.p} Pa: ${err}')
+		return fail(.no_volume_root, 'a trial phase at ${quantity.said(f.t, .temperature)} and ${quantity.said(f.p, .pressure)}: ${err}')
 	}
 	mut r := []f64{len: nc}
 	mut tm_star := 1.0

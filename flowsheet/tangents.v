@@ -72,6 +72,9 @@ pub:
 	// edges asks where a derivative is one side's alone (D7), which can cost
 	// a stability test. A sensitivity wants to say so; a Newton step needn't.
 	edges bool
+	// once asks for a unit's differences by two of it a column and not four, with no
+	// estimate of their error: a run through time's steps are judged by their own.
+	once bool
 }
 
 // input is one of the unit's inputs' rows, or nothing moving.
@@ -146,7 +149,8 @@ pub fn state_tangents(fl thermo.Fluid, s Stream, t Tangent) !flash.Tangents {
 }
 
 // Blended is inlets' tangents added together, at the unit's pressure.
-struct Blended {
+pub struct Blended {
+pub:
 	t     Tangent
 	notes []string
 	tied  []int
@@ -158,7 +162,7 @@ struct Blended {
 // that of the one that moves least, first of all with the recycle it's in. A
 // loop with no pressure drop takes its feed's pressure, though its own would
 // close it at any below that.
-fn (at Moving) blended(given f64, own []f64) Blended {
+pub fn (at Moving) blended(given f64, own []f64) Blended {
 	nc, m := at.outcome.outlets[0].flows.len, at.m
 	mut t := still(nc, m)
 	mut notes := []string{}

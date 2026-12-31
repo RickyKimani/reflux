@@ -56,6 +56,16 @@ pub:
 // props returns the total properties of a solved State: ideal gas at the
 // same T, P and n, plus the residual part from the model.
 pub fn (f Fluid) props(st State) Props {
+	return f.worked(st, true)
+}
+
+// heat is props without the entropy, whose integral costs as much as all the rest: s, g
+// and a are NaN, and every other number is props' to the bit.
+pub fn (f Fluid) heat(st State) Props {
+	return f.worked(st, false)
+}
+
+fn (f Fluid) worked(st State, entropy bool) Props {
 	t, p, v := st.t, st.p, st.v
 	res := f.model.phase_residual(st)
 	ntot := numeric.sum(st.n)
@@ -82,7 +92,11 @@ pub fn (f Fluid) props(st State) Props {
 		}
 		h_ig += ni * (dhf + ig.cp.int_cp(t_ref, t))
 		// −R ln(P/P°) for the pressure, −R ln xᵢ for ideal mixing.
-		s_ig += ni * (s0 + ig.cp.int_cp_over_t(t_ref, t) - r_gas * math.log(p / p_ref) - r_gas * math.log(ni / ntot))
+		s_ig += if !entropy {
+			math.nan()
+		} else {
+			ni * (s0 + ig.cp.int_cp_over_t(t_ref, t) - r_gas * math.log(p / p_ref) - r_gas * math.log(ni / ntot))
+		}
 		cp_ig += ni * ig.cp.cp(t)
 		mass += ni * comps[i].mw
 	}

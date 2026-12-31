@@ -1,6 +1,7 @@
 module flowsheet
 
 import os
+import quantity
 import toml
 
 // What each key was read as (M14 step 3): a load records it, and the probe
@@ -104,4 +105,96 @@ fn test_the_probe_tries_each_word() {
 	}, Context{})
 	names := keys.map(it.key)
 	assert 'mode' in names && 'extra_T' in names, '${names}'
+}
+
+// A closed loop's keys (M16) are what its [loop] reads: each of them written in one is
+// read as the kind it's offered as, and a feed's two that it has no use for are refused.
+fn test_a_loops_keys_are_what_it_reads() {
+	text := os.read_file(os.join_path(sheets, 'fridge.toml'))!
+	plain := 'flow = "1 mol/s"\nmole_fractions = { propane = 1 }\n'
+	assert text.count(plain) == 1
+	bodies := {
+		'mole_fractions': '${plain}T = "30 degC"\nP = "12 bar"\n'
+		'mass_fractions': 'flow = "1 kg/s"\nmass_fractions = { propane = 1 }\n'
+		'molar_flows':    'molar_flows = { propane = "1 mol/s" }\n'
+		'mass_flows':     'mass_flows = { propane = "1 kg/s" }\n'
+	}
+	mut seen := []string{}
+	for _, body in bodies {
+		reads := &Reads{}
+		load_text(text.replace(plain, body), dir: sheets, reads: reads)!
+		for key in loop_keys() {
+			r := reads.get('loop.refrigerant.${key.key}') or { continue }
+			assert r.kind == key.kind, key.key
+			if key.kind == .quantity && key.key != 'flow' {
+				assert r.named or { panic(key.key) } == key.named or { panic(key.key) }
+			}
+			seen << key.key
+		}
+	}
+	for key in loop_keys() {
+		assert key.key in seen, key.key
+	}
+	for other in ['H = "1 kJ/mol"', 'vapour_fraction = 0'] {
+		name := other.all_before(' ')
+		assert !loop_keys().any(it.key == name)
+		load_text(text.replace(plain, '${plain}${other}\n'), dir: sheets) or {
+			assert err.msg().contains('unknown key') || err.msg().contains(name), err.msg()
+			continue
+		}
+		assert false, other
+	}
+}
+
+// A petroleum cut's keys and a distillation curve's (M16) are what their tables read, each
+// as the kind it's offered as: every one of them given in one or another of these.
+fn test_a_cuts_keys_are_what_it_reads() {
+	base := os.read_file(os.join_path(sheets, 'no_recycle.toml'))!
+	assert base.contains('\n[model]')
+	mut seen := map[string]bool{}
+	for body in [
+		'[cut.oil]
+boiling_point = "200 degC"
+specific_gravity = 0.8
+molar_mass = "160 g/mol"
+critical_temperature = "650 K"
+critical_pressure = "21 bar"
+acentric_factor = 0.45',
+		'[cut.oil]\nboiling_point = "200 degC"\napi_gravity = 45',
+		'[assay.oil]
+kind = "TBP"
+distilled = [0, "50 %", 1]
+temperatures = ["100 degC", "150 degC", "200 degC"]
+specific_gravity = 0.8
+cuts = 2',
+		'[assay.oil]
+kind = "D86"
+distilled = [0, 0.5, 0.95]
+temperatures = ["100 degC", "150 degC", "200 degC"]
+api_gravity = 45
+cuts = 2',
+	] {
+		table := body.all_after('[').all_before('.')
+		text := base.replace('\n[model]', '\n${body}\n\n[model]').replace_once('format = ${base.all_after('format = ').all_before('\n').trim_space()}',
+			'format = 11')
+		reads := &Reads{}
+		load_text(text, dir: sheets, reads: reads) or { panic('${body}: ${err.msg()}') }
+		for key in if table == 'cut' { cut_keys() } else { assay_keys() } {
+			r := reads.get('${table}.oil.${key.key}') or { continue }
+			assert r.kind == key.kind, '${table} ${key.key}: ${r.kind}'
+			if key.dim != none {
+				assert r.dim == key.dim, '${table} ${key.key}: ${r.dim}'
+			}
+			assert (r.named or { quantity.Dimension.power }) == (key.named or {
+				quantity.Dimension.power
+			}), '${table} ${key.key}'
+			seen['${table}.${key.key}'] = true
+		}
+	}
+	for key in cut_keys() {
+		assert seen['cut.${key.key}'], key.key
+	}
+	for key in assay_keys() {
+		assert seen['assay.${key.key}'], key.key
+	}
 }

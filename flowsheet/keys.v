@@ -1,6 +1,7 @@
 module flowsheet
 
 import quantity
+import transport
 
 // The keys a unit type reads (M14 step 3): the editor's completion offers
 // them. A maker is a function, which says nothing of its keys but by
@@ -51,7 +52,8 @@ pub fn unit_keys(kind string, makers map[string]Maker, context Context) []UnitKe
 	maker := all[kind] or { return [] }
 	ctx := Context{
 		...context
-		format: if context.format == 0 { file_formats.last() } else { context.format }
+		format:    if context.format == 0 { file_formats.last() } else { context.format }
+		transport: context.transport or { transport.Mixture{} }
 	}
 	names := if ctx.records.len > 0 { ctx.records.map(it.name) } else { ['a', 'b'] }
 	mut reads := &Reads{}
@@ -198,6 +200,91 @@ fn probe_value(d quantity.Dimension) f64 {
 		.fraction { 0.5 }
 		else { 1.0 }
 	}
+}
+
+// loop_keys are the keys a closed loop reads (read_loop): its stream, what goes round it as
+// a feed gives its flows, and a first guess at T and P.
+pub fn loop_keys() []UnitKey {
+	mut out := [UnitKey{
+		key:  'stream'
+		kind: .stream
+	}]
+	out << stream_keys().filter(it.key !in ['H', 'vapour_fraction'])
+	return out
+}
+
+// cut_keys are the keys a petroleum cut reads (read_cut).
+pub fn cut_keys() []UnitKey {
+	mut out := [
+		UnitKey{
+			key:   'boiling_point'
+			kind:  .quantity
+			dim:   quantity.Dimension.temperature.dim()
+			named: quantity.Dimension.temperature
+		},
+	]
+	out << density_keys()
+	out << [
+		UnitKey{
+			key:  'molar_mass'
+			kind: .expression
+			dim:  molar_mass_dim
+		},
+		UnitKey{
+			key:   'critical_temperature'
+			kind:  .quantity
+			dim:   quantity.Dimension.temperature.dim()
+			named: quantity.Dimension.temperature
+		},
+		UnitKey{
+			key:   'critical_pressure'
+			kind:  .quantity
+			dim:   quantity.Dimension.pressure.dim()
+			named: quantity.Dimension.pressure
+		},
+		UnitKey{
+			key:  'acentric_factor'
+			kind: .number
+		},
+	]
+	return out
+}
+
+// assay_keys are the keys a distillation curve reads (read_assay).
+pub fn assay_keys() []UnitKey {
+	mut out := [
+		UnitKey{
+			key:  'kind'
+			kind: .choice
+		},
+		UnitKey{
+			key:   'distilled'
+			kind:  .quantity
+			named: quantity.Dimension.fraction
+		},
+		UnitKey{
+			key:   'temperatures'
+			kind:  .quantity
+			dim:   quantity.Dimension.temperature.dim()
+			named: quantity.Dimension.temperature
+		},
+	]
+	out << density_keys()
+	out << UnitKey{
+		key:  'cuts'
+		kind: .number
+	}
+	return out
+}
+
+// density_keys are the two ways a cut's or a curve's density is given (read_density).
+fn density_keys() []UnitKey {
+	either := ['specific_gravity', 'api_gravity']
+	return either.map(UnitKey{
+		key:    it
+		kind:   .number
+		one_of: either
+	})
 }
 
 // stream_keys are the keys a feed or an estimate reads (read_stream): its

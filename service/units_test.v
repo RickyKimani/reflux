@@ -128,3 +128,23 @@ fn test_initialize_takes_a_set_and_says_the_choices() {
 	s4.handle('{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"capabilities":{}}}')
 	assert s4.units == si_set && s4.initialized
 }
+
+// A message in the units shown: a temperature with its offset, a difference without
+// one, and what a set doesn't change left as it is.
+fn test_a_message_in_the_units_shown() {
+	text := 'an outlet at 11000000 Pa is above the lowest inlet, 10000000 Pa, at 373.15 K, 20 kelvins off, 277.778 mol/s and 3 W/K'
+	assert restated(text, si_set) == text
+	assert restated(text, engineering_set) == 'an outlet at 110 bar is above the lowest inlet, 100 bar, at 100 degC, 20 degC off, 1000 kmol/h and 3 W/K'
+	assert restated('a drop of 500000 pascals from 293.428 K', field_set) == 'a drop of 72.519 psi from 68.5 degF'
+	assert restated('kᵢⱼ is 300 K / T at 0 K', engineering_set) == 'kᵢⱼ is 300 K / T at -273.15 degC'
+	// Bar is read too, and stays where it's what is shown.
+	assert restated('at 593.15 K and 30 bar', engineering_set) == 'at 320 degC and 30 bar'
+	assert restated('at 593.15 K and 30 bar', field_set) == 'at 608 degF and 435.11 psi'
+	// In a report, whose own text stays: its messages alone, each once, the escapes in
+	// them read, and none that says the same in these units. A name, a spec or a key
+	// with an amount in it is the file's.
+	report := '{"why 5 K": 5, "why": "it\\u2019s \\"at\\" 300 K", "spec": "a.T = 5 K", "units": [{"name": "at 6 K", "warnings": ["at 300 K", "at 300 K", "5 stages"], "type": "at 7 K"}], "ended": "4 K\\\\"}'
+	assert said_json(report, engineering_set) == '{"it\\u2019s \\"at\\" 300 K":"it’s \\"at\\" 26.85 degC","at 300 K":"at 26.85 degC","4 K\\\\":"-269.15 degC\\\\"}'
+	assert said_json(report, si_set) == '' && said_json('{"why":"no"}', field_set) == ''
+	assert said_json('{"why": "at 300 K', field_set) == ''
+}

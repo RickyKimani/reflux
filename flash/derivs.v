@@ -2,6 +2,7 @@ module flash
 
 import math
 import numeric
+import quantity
 import thermo
 
 // A flash's exact derivatives (M13 step 1), by the implicit function
@@ -206,7 +207,7 @@ pub fn (r FlashResult) tangents(fl thermo.Fluid, total f64, held [2]Held, moves 
 		return fail(.bad_input, 'moves of ${moves.n.len} amounts and ${moves.second.len} values for ${nc} components and ${m} columns')
 	}
 	if !(total > 0.0) || !math.is_finite(total) {
-		return fail(.bad_input, "a flash of ${total} mol has no derivatives of its own: an empty stream's are its state's, per mole")
+		return fail(.bad_input, "a flash of ${quantity.figures(total, 6)} mol has no derivatives of its own: an empty stream's are its state's, per mole")
 	}
 	s := r.response(fl, held)!
 	if .s in held {
@@ -325,7 +326,7 @@ fn (r FlashResult) response(fluid thermo.Fluid, held [2]Held) !Response {
 	size := phases.len * nc + 2
 	a, scale := equations(fl.model, phases, held, drop, r.t, r.p, r.beta)!
 	lu := numeric.lu_factor(a, size) or {
-		return fail(.no_convergence, "the answer at ${r.t} K and ${r.p} Pa has no derivatives: what's held doesn't fix it (${err.msg()})")
+		return fail(.no_convergence, "the answer at ${quantity.said(r.t, .temperature)} and ${quantity.said(r.p, .pressure)} has no derivatives: what's held doesn't fix it (${err.msg()})")
 	}
 	return Response{
 		nc:     nc

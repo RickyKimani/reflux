@@ -16,12 +16,14 @@ struct Carry {
 	loop  int  // the first column of the tears' variables of the block in hand
 	tears int  // and how many they are, 0 with none
 	edges bool // whether to say where a derivative is one side's (D7)
+	once  bool // Moving's
 	// disturbed are units' outcomes moving by themselves, a column for each.
 	disturbed []Disturbed
 mut:
 	inputs  []MovingInput // the file's inputs that move
 	streams map[string]Tangent
-	energy  map[int][][]f64 // by unit, a row for each of its energy streams, W
+	loops   map[string][]f64 // how what a closed loop is given moves, by its stream, as a Tangent's n
+	energy  map[int][][]f64  // by unit, a row for each of its energy streams, W
 	states  map[string]flash.Tangents
 	vessels map[int]VesselMoves // what the vessels of a run hold
 	notes   []OneSided
@@ -50,6 +52,9 @@ fn (r UnitResult) outcome() Outcome {
 		column:    r.column
 		shortcut:  r.shortcut
 		exchanger: r.exchanger
+		extractor: r.extractor
+		pipe:      r.pipe
+		yields:    r.yields
 	}
 }
 
@@ -70,6 +75,18 @@ fn (s Solver) carry_feeds(mut c Carry) ! {
 		c.streams[feed.name] = g
 		for note in notes {
 			c.notes << OneSided{s.takers[feed.name], 'feed ${feed.name}: ${note}', c.touched([], mine)}
+		}
+	}
+}
+
+// carry_loops is how what goes round each closed loop moves, where an input of its own
+// does.
+fn (s Solver) carry_loops(mut c Carry) ! {
+	l := s.now or { return }
+	for i, x in s.sheet.loops {
+		mine := c.inputs.filter(it.input.table == 'loop' && it.input.index == i)
+		if mine.len > 0 {
+			c.loops[x.stream] = l.loop_flows_tangent(i, c.m, mine)
 		}
 	}
 }
@@ -103,9 +120,13 @@ fn (s Solver) carry(units []int, mut c Carry) ! {
 			loop:     c.loop
 			tears:    c.tears
 			edges:    c.edges
+			once:     c.once
 		}
 		mut got := if quiet {
 			none_moving(at.outcome, c.m)
+		} else if other := r.stand {
+			// What it does now isn't what it's asked, so none of its own keys move it.
+			whole_unit(other, at)!
 		} else if l := s.now {
 			l.unit_tangents(i, at, mine)!
 		} else {
@@ -198,7 +219,12 @@ fn (s Solver) closing(b Block, at int, specs bool, mut c Carry) ![]f64 {
 	mut out := []f64{cap: (nt + b.specs.len) * c.m}
 	for name in b.tears {
 		g, made := c.stream(name, s.nc), s.streams[name]
-		out << g.n
+		if s.given(name) == none {
+			out << g.n
+		} else {
+			// What goes round a closed loop is given, so it's that its flows are held to.
+			out << c.loops[name] or { []f64{len: s.nc * c.m} }
+		}
 		out << g.p
 		out << molar(g, made)
 	}
@@ -301,7 +327,7 @@ fn (s Solver) slot_row(slot Slot, mut c Carry) ![]f64 {
 	name := slot.stream
 	g, x := c.stream(name, s.nc), s.streams[name]
 	if slot.measure == .n {
-		return g.n[slot.component * c.m..(slot.component + 1) * c.m]
+		return slot.flow_row(g.n, c.m)
 	}
 	if slot.measure == .p {
 		return g.p
@@ -323,8 +349,9 @@ fn (s Solver) slot_row(slot Slot, mut c Carry) ![]f64 {
 			molar(g, x)
 		}
 		.y {
-			y := x.flows[slot.component] / total
-			[]f64{len: c.m, init: (g.n[slot.component * c.m + index] - y * df[index]) / total}
+			y := slot.flow(x.flows) / total
+			dn := slot.flow_row(g.n, c.m)
+			[]f64{len: c.m, init: (dn[index] - y * df[index]) / total}
 		}
 		.vf {
 			mut vapour := []f64{len: c.m}

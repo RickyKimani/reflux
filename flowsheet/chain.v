@@ -30,7 +30,9 @@ pub fn (l Loaded) unit_tangents(i int, at Moving, inputs []MovingInput) !UnitTan
 	mut rest := []MovingInput{}
 	for x in inputs {
 		if base_key(x.input.path) in exact {
-			own[l.placed_key(x.input.path)] = x.row
+			for p in l.placed(x.input.path) {
+				own[p.key] = x.row.map(it * p.share)
+			}
 		} else {
 			rest << x
 		}
@@ -80,7 +82,7 @@ fn (mut out UnitTangents) add_difference(unit string, along Swept, path string, 
 	if v == 0.0 {
 		return bad_spec(unit, 'unit.${unit}.${path} is 0 here, which gives its difference no step')
 	}
-	d := difference(along, at.outcome, difference_step * math.abs(v)) or {
+	d := difference(along, at.outcome, difference_step * math.abs(v), at.once) or {
 		return no_derivative(unit, err)
 	}
 	put(d.slope, row, at.outcome, mut out.outlets, mut out.energy)
@@ -107,17 +109,6 @@ fn whole_unit(u Unit, at Moving) !UnitTangents {
 // base_key is a key without its component's name or its place in a list.
 fn base_key(path string) string {
 	return path.all_before('.').all_before('[')
-}
-
-// placed_key is a key with a component's place for its name, as a unit knows
-// its components: fractions.methane is fractions[0]. A Python unit's parameter keeps
-// its own name, a component's or not.
-fn (l Loaded) placed_key(path string) string {
-	if path.starts_with('parameters.') {
-		return path
-	}
-	i := l.names.index(path.all_after('.'))
-	return if path.contains('.') && i >= 0 { '${path.all_before('.')}[${i}]' } else { path }
 }
 
 // of_unit is a unit's tangents, its own where it has them.
@@ -218,20 +209,7 @@ fn (s AlongInput) at(x f64) !Outcome {
 pub fn (l Loaded) feed_tangent(i int, m int, inputs []MovingInput, edges bool) !(Tangent, []string) {
 	feed := l.sheet.feeds[i]
 	fl := l.sheet.taker_fluid(feed.name) or { l.fluid }
-	mut given := map[string]f64{}
-	mut rows := map[string][]f64{}
-	mut by_mass_flow := false
-	for x in l.inputs_of(feed.name) {
-		given[l.placed_key(x.path)] = x.value
-		rows[l.placed_key(x.path)] = []f64{len: m}
-		if x.path == 'flow' {
-			by_mass_flow = x.dim.eq(quantity.Dimension.mass_flow.dim())
-		}
-	}
-	for x in inputs {
-		rows[l.placed_key(x.input.path)] = x.row
-	}
-	n := flow_tangent(given, rows, fl.model.components().map(it.mw), by_mass_flow, m)
+	given, rows, n := l.given_flows('feed', feed.name, m, inputs)
 	s := feed.stream
 	mut held := [flash.Held.p, .t]!
 	mut first, mut second := rows['P'].clone(), rows['T'].clone()
@@ -268,6 +246,36 @@ pub fn (l Loaded) feed_tangent(i int, m int, inputs []MovingInput, edges bool) !
 		p: g.p
 		h: g.h()
 	}, notes
+}
+
+// loop_flows_tangent is how what goes round closed loop i moves with its own inputs.
+fn (l Loaded) loop_flows_tangent(i int, m int, inputs []MovingInput) []f64 {
+	_, _, n := l.given_flows('loop', l.sheet.loops[i].name, m, inputs)
+	return n
+}
+
+// given_flows is what a feed's or a closed loop's table gives, by key, how each of those
+// moves with these inputs, and how the molar flows do.
+fn (l Loaded) given_flows(table string, name string, m int, inputs []MovingInput) (map[string]f64, map[string][]f64, []f64) {
+	mut given := map[string]f64{}
+	mut rows := map[string][]f64{}
+	mut by_mass_flow := false
+	for x in l.inputs_in(table, name) {
+		for p in l.placed(x.path) {
+			given[p.key] = x.value * p.share
+			rows[p.key] = []f64{len: m}
+		}
+		if x.path == 'flow' {
+			by_mass_flow = x.dim.eq(quantity.Dimension.mass_flow.dim())
+		}
+	}
+	for x in inputs {
+		for p in l.placed(x.input.path) {
+			rows[p.key] = x.row.map(it * p.share)
+		}
+	}
+	return given, rows, flow_tangent(given, rows, l.fluid.model.components().map(it.mw),
+		by_mass_flow, m)
 }
 
 // flow_tangent is how a feed's molar flows move, nc rows of m, as read_flows

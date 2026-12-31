@@ -1,6 +1,7 @@
 module if97
 
 import math
+import quantity
 
 // The steam-table functions: a state from (p, T), (p, h), (p, s), (T, x)
 // or (p, x). Each chooses its region by R7-97's Fig. 1 (and SR3-03's Fig. 2
@@ -19,13 +20,13 @@ fn settled(step f64, prev f64, x f64) bool {
 }
 
 fn range_text(p f64, what string) string {
-	return 'IF97 covers 273.15 K to 1073.15 K up to 100 MPa, and to 2273.15 K up to 50 MPa: not ${what} at ${p} Pa'
+	return 'IF97 covers 273.15 K to 1073.15 K up to 100 MPa, and to 2273.15 K up to 50 MPa: not ${what} at ${quantity.said(p, .pressure)}'
 }
 
 // state_pt is the state at (p, T).
 pub fn state_pt(p f64, t f64) !State {
 	if !(t >= t_min && t <= t_max) || !(p > 0.0 && p <= p_max) || (t > t5 && p > p5_max) {
-		return out_of_range(range_text(p, '${t} K'))
+		return out_of_range(range_text(p, quantity.said(t, .temperature)))
 	}
 	if t > t5 {
 		return region5(p, t)
@@ -108,7 +109,7 @@ fn rho3(p f64, t f64, side Side) !f64 {
 		}
 		prev = step
 	}
-	return no_answer('IF97 region 3 at ${p} Pa, ${t} K: no density from subregion 3${code.ascii_str()}, last ${rho} kg/m3')
+	return no_answer('IF97 region 3 at ${quantity.said(p, .pressure)}, ${quantity.said(t, .temperature)}: no density from subregion 3${code.ascii_str()}, last ${quantity.figures(rho, 6)} kg/m3')
 }
 
 // at_t is a region's state at (p, T): 1, 2 or 5.
@@ -162,8 +163,12 @@ fn finish_t(region int, p f64, t0 f64, lo f64, hi f64, target f64, by_s bool) !S
 		}
 		prev = step
 	}
-	what := if by_s { 's = ${target} J/(kg K)' } else { 'h = ${target} J/kg' }
-	return no_answer('IF97 region ${region} at ${p} Pa, ${what}: T not found, last ${t} K')
+	what := if by_s {
+		's = ${quantity.figures(target, 6)} J/(kg K)'
+	} else {
+		'h = ${quantity.said(target, .specific_enthalpy)}'
+	}
+	return no_answer('IF97 region ${region} at ${quantity.said(p, .pressure)}, ${what}: T not found, last ${quantity.said(t, .temperature)}')
 }
 
 // finish3 is Newton in (ρ, T) on region 3's p and h (or s), from a backward
@@ -207,8 +212,12 @@ fn finish3(p f64, rho0 f64, t0 f64, target f64, by_s bool) !State {
 		}
 		prev_r, prev_t = dr, dt
 	}
-	what := if by_s { 's = ${target} J/(kg K)' } else { 'h = ${target} J/kg' }
-	return no_answer('IF97 region 3 at ${p} Pa, ${what}: no state, last ${rho} kg/m3 and ${t} K')
+	what := if by_s {
+		's = ${quantity.figures(target, 6)} J/(kg K)'
+	} else {
+		'h = ${quantity.said(target, .specific_enthalpy)}'
+	}
+	return no_answer('IF97 region 3 at ${quantity.said(p, .pressure)}, ${what}: no state, last ${quantity.figures(rho, 6)} kg/m3 and ${quantity.said(t, .temperature)}')
 }
 
 // saturated is the two saturated phases at (p, T) on the saturation line:
@@ -265,7 +274,7 @@ fn mixture(liq State, vap State, p f64, x f64) State {
 // state_tx is the saturated state at T with quality x, 273.15 K to Tc.
 pub fn state_tx(t f64, x f64) !State {
 	if !(t >= t_min && t <= tc) || !(x >= 0.0 && x <= 1.0) {
-		return out_of_range('IF97 has saturated states from 273.15 K to ${tc} K with 0 <= x <= 1: not ${t} K, x = ${x}')
+		return out_of_range('IF97 has saturated states from 273.15 K to ${quantity.said(tc, .temperature)} with 0 <= x <= 1: not ${quantity.said(t, .temperature)}, x = ${x}')
 	}
 	p := if t >= tc { pc } else { psat97(t) }
 	liq, vap := saturated(p, t)!
@@ -275,7 +284,7 @@ pub fn state_tx(t f64, x f64) !State {
 // state_px is the saturated state at p with quality x, psat(273.15 K) to pc.
 pub fn state_px(p f64, x f64) !State {
 	if !(p >= psat97(t_min) && p <= pc) || !(x >= 0.0 && x <= 1.0) {
-		return out_of_range('IF97 has saturated states from ${psat97(t_min)} Pa to ${pc} Pa with 0 <= x <= 1: not ${p} Pa, x = ${x}')
+		return out_of_range('IF97 has saturated states from ${quantity.said(psat97(t_min), .pressure)} to ${quantity.said(pc, .pressure)} with 0 <= x <= 1: not ${quantity.said(p, .pressure)}, x = ${x}')
 	}
 	t := if p >= pc { tc } else { tsat97(p) }
 	liq, vap := saturated(p, t)!
@@ -300,7 +309,11 @@ fn of(st State, by_s bool) f64 {
 // the regions' boundaries at p, then the backward equation's answer
 // finished on the basic equation.
 fn by_p(p f64, g f64, by_s bool) !State {
-	what := if by_s { 's = ${g} J/(kg K)' } else { 'h = ${g} J/kg' }
+	what := if by_s {
+		's = ${quantity.figures(g, 6)} J/(kg K)'
+	} else {
+		'h = ${quantity.said(g, .specific_enthalpy)}'
+	}
 	if !(p > 0.0 && p <= p_max) {
 		return out_of_range(range_text(p, what))
 	}

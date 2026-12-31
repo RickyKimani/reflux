@@ -157,6 +157,14 @@ describe('ticks', () => {
     expect(t.map((k) => k.label)).toEqual(['300', '320', '340', '360', '380', '400']);
   });
 
+  it('counts in whole numbers where the axis counts', () => {
+    const s = scaleOf({ name: 'stage', unit: '', whole: true }, [1, 5], [0, 100], false);
+    expect(ticks(s, false, 7).map((k) => k.value)).toContain(1.5);
+    expect(ticks(s, false, 7, true).map((k) => k.label)).toEqual(['1', '2', '3', '4', '5']);
+    const one = scaleOf({ name: 'stage', unit: '', whole: true }, [1, 1], [0, 100], false);
+    expect(ticks(one, false, 7, true).map((k) => k.label)).toContain('1');
+  });
+
   it('gives the powers of ten on a log axis, thinned to about the count', () => {
     const s = scaleOf({ name: 'P', unit: 'Pa', log: true }, [1e2, 1e5], [0, 100], true);
     expect(ticks(s, true).map((k) => k.value)).toEqual([1e2, 1e3, 1e4, 1e5]);

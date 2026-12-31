@@ -1281,3 +1281,57 @@ ChemSep numbers its UNIFAC subgroups its own way, and its extension's
 | Clapeyron's PSRK_groups.csv | N-pentyl acetate | CH3×1, CH2×4, CH3COO×1 | CH3×2, CH2×4, COO×1 | the component file's UNIFAC groups (ChemSep's), mapped to PSRK's: another valid split of the molecule, as the original UNIFAC takes it |
 | Clapeyron's PSRK_groups.csv | N-hexyl acetate | CH3×1, CH2×5, CH3COO×1 | CH3×2, CH2×5, COO×1 | the component file's UNIFAC groups (ChemSep's), mapped to PSRK's: another valid split of the molecule, as the original UNIFAC takes it |
 | Clapeyron's PSRK_groups.csv | Cyclohexane | CH2×6 | ["cCH2" => 6] | the component file's: Clapeyron names a subgroup PSRK's table doesn't have (cy-CH2 is Dortmund's) |
+
+## Petroleum cuts' estimates (M16)
+
+How far a cut's estimates (M16's D9) are from a real compound's values:
+each of 141 hydrocarbons that boil at 300 K or above, taken for a cut
+by its boiling point and specific gravity alone. The errors in Tc, Pc and
+ω mostly cancel in the vapour pressure, which is what a flash rests on. A
+short diene or alkyne has the worst heat capacity, and no oil's cut is one.
+
+| Estimate | Compounds | Mean error | Worst | Of |
+|---|---|---|---|---|
+| Molar mass | 141 | 4.01% | +25.88% | Dimethylacetylene |
+| Tc | 141 | 0.71% | -3.98% | N-butylcyclohexane |
+| Pc | 141 | 4.31% | +21.30% | Alpha-pinene |
+| ω | 141 | 0.030 | +0.183 | N-butylcyclohexane |
+| The gas's Cp at 300 K | 141 | 5.75% | +30.94% | Dimethylacetylene |
+| The gas's Cp at 600 K | 141 | 7.09% | +73.24% | Dimethylacetylene |
+| The gas's Cp at 900 K | 141 | 7.98% | +94.54% | Dimethylacetylene |
+| PR's vapour pressure at the boiling point | 141 | 0.73% | +7.07% | N-hexacosane |
+| PR's vapour pressure 50 K below it | 141 | 2.79% | -14.10% | 3,3,5-Trimethylheptane |
+
+And of a cut's transport (its D11, as step 12 has it), at temperatures inside each
+compound's own correlation. Twu fitted the n-alkanes first and then what's denser.
+
+| Estimate | Compounds | Mean error | Worst | Of |
+|---|---|---|---|---|
+| The liquid's viscosity at 300 K | 134 | 13.26% | +88.77% | P-diisopropylbenzene |
+| The liquid's viscosity at 350 K | 132 | 11.77% | +69.91% | P-diisopropylbenzene |
+| The liquid's viscosity at 0.7 Tc | 121 | 15.00% | +64.35% | 1,2,3,5-Tetramethylbenzene |
+| The gas's viscosity at 500 K | 141 | 3.63% | +16.27% | Alpha-pinene |
+| Surface tension at 300 K | 138 | 3.45% | -20.74% | Dimethylacetylene |
+| The liquid's density at 0.7 Tc | 141 | 0.83% | +3.52% | 1-Methyl-4-n-propylbenzene |
+
+### Hydrocarbons whose own data don't agree (14)
+
+Found measuring them, and left out above. Nothing here is fixed. Another
+25 have no liquid density at 60 °F to check their specific gravity by.
+
+| CAS | Compound | What |
+|---|---|---|
+| 100-42-5 | Styrene | its vapour pressure at its boiling point is 0.94 atm |
+| 109-67-1 | 1-Pentene | its specific gravity is 0.638723, and its liquid density's is 0.6458 |
+| 111-01-3 | Squalane | its vapour pressure at its boiling point is 0.17 atm |
+| 15869-80-4 | 3-Ethylheptane | its vapour pressure at its boiling point is 1.08 atm |
+| 18516-37-5 | 2-Methyl-1-undecene | a specific gravity of 0.881962, denser than an open chain can be |
+| 2980-71-4 | 2-Methyl-1-nonene | a specific gravity of 0.83064, denser than an open chain can be |
+| 493-01-6 | Cis-decahydronaphthalene | its vapour pressure at its boiling point is 1.07 atm |
+| 496-11-7 | Indane | its specific gravity is 0.862893, and its liquid density's is 0.9686 |
+| 52254-50-9 | 2-Methyl-1-nonadecene | a specific gravity of 1.06819, denser than an open chain can be |
+| 592-41-6 | 1-Hexene | its specific gravity is 0.671653, and its liquid density's is 0.6796 |
+| 630-02-4 | N-octacosane | its vapour pressure at its boiling point is 1.19 atm |
+| 638-67-5 | N-tricosane | its vapour pressure at its boiling point is 1.09 atm |
+| 91-57-6 | 2-Methylnaphthalene | its specific gravity is 1.0073, and its liquid density's is 1.0174 |
+| 99-86-5 | Alpha-terpinene | its specific gravity is 0.836, and its liquid density's is 0.8456 |

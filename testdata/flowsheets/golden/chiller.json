@@ -1,0 +1,727 @@
+{
+  "format": 10,
+  "reflux": "0.13.0",
+  "file": "testdata/flowsheets/chiller.toml",
+  "status": "solved",
+  "error": null,
+  "components": [
+    {
+      "name": "propane",
+      "compound": "Propane",
+      "molar_mass": 0.0440956
+    },
+    {
+      "name": "methane",
+      "compound": "Methane",
+      "molar_mass": 0.0160425
+    }
+  ],
+  "model": {
+    "equation": "PR",
+    "liquid": "",
+    "vapour": "",
+    "poynting": false,
+    "solutes": [],
+    "pairs": [
+      {
+        "a": "propane",
+        "b": "methane",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0119"
+          }
+        ],
+        "source": "pr.ipd line 129: Methane/Propane T=130.37-213.71K p413"
+      }
+    ],
+    "notes": [],
+    "warnings": [],
+    "transport": {
+      "methods": [
+        {
+          "property": "viscosity",
+          "phase": "vapour",
+          "method": "Wilke's rule on each compound's vapour viscosity, times Lucas's (1980) high-pressure factor taken against its value at zero pressure; also a phase whose every compound is above its Tc"
+        },
+        {
+          "property": "thermal_conductivity",
+          "phase": "vapour",
+          "method": "Wassiljewa's form with Mason and Saxena's Aᵢⱼ on each compound's vapour conductivity, plus Stiel and Thodos' (1964) residual on Yorizane's pseudo-critical constants; also a phase whose every compound is above its Tc"
+        },
+        {
+          "property": "viscosity",
+          "phase": "liquid",
+          "method": "Grunberg and Nissan's rule, with each pair's G, on each compound's liquid viscosity times Lucas's (1981) compressed-liquid factor; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        },
+        {
+          "property": "thermal_conductivity",
+          "phase": "liquid",
+          "method": "Li's rule on each compound's liquid conductivity times Missenard's (1970) compressed-liquid factor, its volume by its liquid density; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        },
+        {
+          "property": "surface_tension",
+          "phase": "liquid",
+          "method": "Winterfeld, Scriven and Davis's rule on each compound's surface tension, its volume by its liquid density; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        }
+      ],
+      "pairs": [
+        {
+          "a": "propane",
+          "b": "methane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        }
+      ]
+    }
+  },
+  "streams": [
+    {
+      "name": "gas",
+      "from": null,
+      "to": "chiller",
+      "T": 293.15,
+      "P": 2000000,
+      "vapour_fraction": 1,
+      "molar_flow": 27.77777777777778,
+      "mass_flow": 0.44562500000000005,
+      "volume_flow": 0.032311956180867685,
+      "H": -75074.10495822958,
+      "S": 159.86168584697108,
+      "V": 0.0011632304225112366,
+      "molar_flows": [
+        0,
+        27.77777777777778
+      ],
+      "mass_flows": [
+        0,
+        0.44562500000000005
+      ],
+      "mole_fractions": [
+        0,
+        1
+      ],
+      "mass_fractions": [
+        0,
+        1
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            0,
+            1
+          ],
+          "H": -75074.10495822958,
+          "S": 159.86168584697108,
+          "V": 0.0011632304225112366,
+          "viscosity": 0.000011265126999419004,
+          "thermal_conductivity": 0.03527381604115343,
+          "surface_tension": null,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "cold",
+      "from": "valve",
+      "to": "chiller",
+      "T": 253.79124031609123,
+      "P": 250000,
+      "vapour_fraction": 0.3197673894293254,
+      "molar_flow": 2,
+      "mass_flow": 0.0881912,
+      "volume_flow": 0.0051419307333461705,
+      "H": -120185.02694717856,
+      "S": 203.00721831500778,
+      "V": 0.0025709653666730853,
+      "molar_flows": [
+        2,
+        0
+      ],
+      "mass_flows": [
+        0.0881912,
+        0
+      ],
+      "mole_fractions": [
+        1,
+        0
+      ],
+      "mass_fractions": [
+        1,
+        0
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 0.3197673894293254,
+          "mole_fractions": [
+            1,
+            0
+          ],
+          "H": -108164.82613692716,
+          "S": 250.36977028993198,
+          "V": 0.007881198250391809,
+          "viscosity": 0.00000744725708124652,
+          "thermal_conductivity": 0.013585880871102607,
+          "surface_tension": null,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid",
+          "fraction": 0.6802326105706746,
+          "mole_fractions": [
+            1,
+            0
+          ],
+          "H": -125835.54733355895,
+          "S": 180.74277617215535,
+          "V": 0.00007470264697791924,
+          "viscosity": 0.00016092534357591936,
+          "thermal_conductivity": 0.11706932478581938,
+          "surface_tension": 0.012326917232527457,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "chilled",
+      "from": "chiller",
+      "to": null,
+      "T": 273.1500000000081,
+      "P": 2000000,
+      "vapour_fraction": 1,
+      "molar_flow": 27.77777777777778,
+      "mass_flow": 0.44562500000000005,
+      "volume_flow": 0.029725081217076257,
+      "H": -75828.33900398022,
+      "S": 157.19693481406784,
+      "V": 0.0010701029238147453,
+      "molar_flows": [
+        0,
+        27.77777777777778
+      ],
+      "mass_flows": [
+        0,
+        0.44562500000000005
+      ],
+      "mole_fractions": [
+        0,
+        1
+      ],
+      "mass_fractions": [
+        0,
+        1
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            0,
+            1
+          ],
+          "H": -75828.33900398022,
+          "S": 157.19693481406784,
+          "V": 0.0010701029238147453,
+          "viscosity": 0.0000106523109686563,
+          "thermal_conductivity": 0.03268935390941901,
+          "surface_tension": null,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "suction",
+      "from": "chiller",
+      "to": "compressor",
+      "T": 253.79124031609123,
+      "P": 250000,
+      "vapour_fraction": 0.9125826311552092,
+      "molar_flow": 2,
+      "mass_flow": 0.0881912,
+      "volume_flow": 0.014397549889685878,
+      "H": -109709.55408952659,
+      "S": 244.28316166358422,
+      "V": 0.007198774944842939,
+      "molar_flows": [
+        2,
+        0
+      ],
+      "mass_flows": [
+        0.0881912,
+        0
+      ],
+      "mole_fractions": [
+        1,
+        0
+      ],
+      "mass_fractions": [
+        1,
+        0
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 0.9125826311552092,
+          "mole_fractions": [
+            1,
+            0
+          ],
+          "H": -108164.82613692716,
+          "S": 250.36977028993198,
+          "V": 0.007881198250391809,
+          "viscosity": 0.00000744725708124652,
+          "thermal_conductivity": 0.013585880871102607,
+          "surface_tension": null,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid",
+          "fraction": 0.08741736884479079,
+          "mole_fractions": [
+            1,
+            0
+          ],
+          "H": -125835.54733355895,
+          "S": 180.74277617215535,
+          "V": 0.00007470264697791924,
+          "viscosity": 0.00016092534357591936,
+          "thermal_conductivity": 0.11706932478581938,
+          "surface_tension": 0.012326917232527457,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "hot",
+      "from": "compressor",
+      "to": "condenser",
+      "T": 307.4736727935971,
+      "P": 1200000,
+      "vapour_fraction": 0.9766815242134179,
+      "molar_flow": 2,
+      "mass_flow": 0.0881912,
+      "volume_flow": 0.003283196649813928,
+      "H": -105835.10917004208,
+      "S": 247.43338659526916,
+      "V": 0.001641598324906964,
+      "molar_flows": [
+        2,
+        0
+      ],
+      "mass_flows": [
+        0.0881912,
+        0
+      ],
+      "mole_fractions": [
+        1,
+        0
+      ],
+      "mass_fractions": [
+        1,
+        0
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 0.9766815242134179,
+          "mole_fractions": [
+            1,
+            0
+          ],
+          "H": -105505.9970956732,
+          "S": 248.50376140615518,
+          "V": 0.001678650100365339,
+          "viscosity": 0.000009162188497609052,
+          "thermal_conductivity": 0.020500106269816375,
+          "surface_tension": null,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid",
+          "fraction": 0.023318475786582082,
+          "mole_fractions": [
+            1,
+            0
+          ],
+          "H": -119619.78726708134,
+          "S": 202.60132675809172,
+          "V": 0.00008970510252395276,
+          "viscosity": 0.00008921473554889315,
+          "thermal_conductivity": 0.08963049066399915,
+          "surface_tension": 0.005789456936049443,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "liquid",
+      "from": "condenser",
+      "to": "valve",
+      "T": 303.15,
+      "P": 1200000,
+      "vapour_fraction": 0,
+      "molar_flow": 2,
+      "mass_flow": 0.0881912,
+      "volume_flow": 0.00017565341112081435,
+      "H": -120185.02694717856,
+      "S": 200.75000840187164,
+      "V": 0.00008782670556040717,
+      "molar_flows": [
+        2,
+        0
+      ],
+      "mass_flows": [
+        0.0881912,
+        0
+      ],
+      "mole_fractions": [
+        1,
+        0
+      ],
+      "mass_fractions": [
+        1,
+        0
+      ],
+      "phases": [
+        {
+          "phase": "liquid",
+          "fraction": 1,
+          "mole_fractions": [
+            1,
+            0
+          ],
+          "H": -120185.02694717856,
+          "S": 200.75000840187164,
+          "V": 0.00008782670556040717,
+          "viscosity": 0.00009408276278729894,
+          "thermal_conductivity": 0.09171646308047984,
+          "surface_tension": 0.00627090623158205,
+          "transport_notes": []
+        }
+      ]
+    }
+  ],
+  "units": [
+    {
+      "name": "valve",
+      "type": "valve",
+      "inlets": [
+        "liquid"
+      ],
+      "outlets": [
+        "cold"
+      ],
+      "energy": [],
+      "balance": {
+        "component": 0,
+        "energy": 0
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
+    },
+    {
+      "name": "chiller",
+      "type": "heat_exchanger",
+      "inlets": [
+        "gas",
+        "cold"
+      ],
+      "outlets": [
+        "chilled",
+        "suction"
+      ],
+      "energy": [],
+      "balance": {
+        "component": 0,
+        "energy": 1.1708914508011008e-13
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": {
+        "duty": 20950.945715303937,
+        "UA": 743.0862201379535,
+        "min_approach": 19.358759683916873,
+        "approach_at": 1,
+        "curves": [
+          {
+            "duty": 0,
+            "T_hot": 293.15000000000015,
+            "T_cold": 253.79124031609123
+          },
+          {
+            "duty": 872.9560714709974,
+            "T_hot": 292.31915098608545,
+            "T_cold": 253.79124031609123
+          },
+          {
+            "duty": 1745.9121429419947,
+            "T_hot": 291.4880265149909,
+            "T_cold": 253.79124031609123
+          },
+          {
+            "duty": 2618.868214412992,
+            "T_hot": 290.6566341133845,
+            "T_cold": 253.79124031609123
+          },
+          {
+            "duty": 3491.8242858839894,
+            "T_hot": 289.8249814131684,
+            "T_cold": 253.79124031609123
+          },
+          {
+            "duty": 4364.780357354987,
+            "T_hot": 288.99307615260096,
+            "T_cold": 253.79124031609123
+          },
+          {
+            "duty": 5237.736428825984,
+            "T_hot": 288.16092617743345,
+            "T_cold": 253.79124031609123
+          },
+          {
+            "duty": 6110.692500296982,
+            "T_hot": 287.32853944207073,
+            "T_cold": 253.79124031609123
+          },
+          {
+            "duty": 6983.648571767979,
+            "T_hot": 286.49592401074653,
+            "T_cold": 253.79124031609123
+          },
+          {
+            "duty": 7856.604643238976,
+            "T_hot": 285.66308805872035,
+            "T_cold": 253.79124031609123
+          },
+          {
+            "duty": 8729.560714709974,
+            "T_hot": 284.83003987349815,
+            "T_cold": 253.79124031609123
+          },
+          {
+            "duty": 9602.516786180971,
+            "T_hot": 283.996787856067,
+            "T_cold": 253.79124031609123
+          },
+          {
+            "duty": 10475.472857651968,
+            "T_hot": 283.16334052216007,
+            "T_cold": 253.79124031609123
+          },
+          {
+            "duty": 11348.428929122965,
+            "T_hot": 282.3297065035405,
+            "T_cold": 253.79124031609123
+          },
+          {
+            "duty": 12221.385000593964,
+            "T_hot": 281.4958945493111,
+            "T_cold": 253.79124031609123
+          },
+          {
+            "duty": 13094.34107206496,
+            "T_hot": 280.6619135272456,
+            "T_cold": 253.79124031609123
+          },
+          {
+            "duty": 13967.297143535958,
+            "T_hot": 279.827772425152,
+            "T_cold": 253.79124031609123
+          },
+          {
+            "duty": 14840.253215006956,
+            "T_hot": 278.99348035225694,
+            "T_cold": 253.79124031609123
+          },
+          {
+            "duty": 15713.209286477952,
+            "T_hot": 278.1590465406207,
+            "T_cold": 253.79124031609123
+          },
+          {
+            "duty": 16586.16535794895,
+            "T_hot": 277.32448034658125,
+            "T_cold": 253.79124031609123
+          },
+          {
+            "duty": 17459.12142941995,
+            "T_hot": 276.489791252229,
+            "T_cold": 253.79124031609123
+          },
+          {
+            "duty": 18332.077500890944,
+            "T_hot": 275.65498886691006,
+            "T_cold": 253.79124031609123
+          },
+          {
+            "duty": 19205.033572361943,
+            "T_hot": 274.82008292876634,
+            "T_cold": 253.79124031609123
+          },
+          {
+            "duty": 20077.98964383294,
+            "T_hot": 273.985083306305,
+            "T_cold": 253.79124031609123
+          },
+          {
+            "duty": 20950.945715303937,
+            "T_hot": 273.1500000000081,
+            "T_cold": 253.79124031609123
+          }
+        ]
+      },
+      "extractor": null,
+      "pipe": null,
+      "yields": null
+    },
+    {
+      "name": "compressor",
+      "type": "compressor",
+      "inlets": [
+        "suction"
+      ],
+      "outlets": [
+        "hot"
+      ],
+      "energy": [
+        {
+          "name": "work",
+          "rate": 7748.889838969015
+        }
+      ],
+      "balance": {
+        "component": 0,
+        "energy": 0
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
+    },
+    {
+      "name": "condenser",
+      "type": "heater",
+      "inlets": [
+        "hot"
+      ],
+      "outlets": [
+        "liquid"
+      ],
+      "energy": [
+        {
+          "name": "duty",
+          "rate": -28699.835554272955
+        }
+      ],
+      "balance": {
+        "component": 0,
+        "energy": 0
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
+    }
+  ],
+  "solver": {
+    "method": "wegstein",
+    "tol": 1e-9,
+    "max_iterations": 100
+  },
+  "blocks": [
+    {
+      "units": [
+        "valve",
+        "chiller",
+        "compressor",
+        "condenser"
+      ],
+      "tears": [
+        "liquid"
+      ],
+      "cycles": 1,
+      "solved_by": "newton",
+      "iterations": 0,
+      "residuals": [
+        [
+          0
+        ]
+      ],
+      "specs": [],
+      "spec_residuals": [],
+      "loops": [
+        "refrigerant"
+      ]
+    }
+  ],
+  "notes": [],
+  "balance": {
+    "component": 0,
+    "energy": 1.1522119861056616e-13
+  },
+  "worst_unit": {
+    "component": 0,
+    "energy": 1.1708914508011008e-13
+  },
+  "specs": [],
+  "loops": [
+    {
+      "name": "refrigerant",
+      "stream": "liquid",
+      "units": [
+        "valve",
+        "chiller",
+        "compressor",
+        "condenser"
+      ],
+      "molar_flow": 2,
+      "T": 303.15,
+      "P": 1200000,
+      "vapour_fraction": 0,
+      "energy": [
+        {
+          "unit": "chiller",
+          "name": "duty",
+          "rate": 20950.94571530394
+        },
+        {
+          "unit": "compressor",
+          "name": "work",
+          "rate": 7748.889838969015
+        },
+        {
+          "unit": "condenser",
+          "name": "duty",
+          "rate": -28699.835554272955
+        }
+      ],
+      "sum": 0
+    }
+  ],
+  "models": [],
+  "crossings": []
+}

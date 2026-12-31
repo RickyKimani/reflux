@@ -165,6 +165,120 @@ mole_fractions = { ethane = 0.1, propane = 0.3, n-butane = 0.5, n-pentane = 0.1 
 	assert s.column == none
 }
 
+// real_trays are the depropanizer's with a Murphree efficiency for the column and another
+// for its stripping section (M16's step 11, file format 11).
+const real_trays = depropanizer.replace('format = 6', 'format = 11').replace('stages = 20', 'stages = 20
+efficiency = "75 %"') + '
+[[unit.column.efficiencies]]
+from = 11
+to = 19
+efficiency = 0.6
+'
+
+// Efficiencies in a file, and in its report: each tray's beside its stage, and its K
+// what the vapour in equilibrium with its liquid would have.
+fn test_efficiencies_in_a_file() {
+	l := load(real_trays)!
+	sol := l.solve()!
+	r := l.report(sol)
+	c := unit_named(r, 'column').column or { panic('no column') }
+	assert c.method == 'Naphtali–Sandholm, from perfect trays'
+	for i, s in c.stages {
+		eta := match true {
+			i == 0 || i == 19 { 1.0 }
+			i < 10 { 0.75 }
+			else { 0.6 }
+		}
+		assert (s.efficiency or { 1.0 }) == eta && (s.efficiency == none) == (eta == 1.0), 'stage ${i + 1}'
+		if i == 19 {
+			break
+		}
+		for k, y in s.y {
+			want := eta * s.k[k] * s.x[k] + (1.0 - eta) * c.stages[i + 1].y[k]
+			assert math.abs(y - want) <= 1e-10, 'stage ${i + 1}, ${k}: ${y} against ${want}'
+		}
+	}
+	perfect := load(depropanizer)!
+	pure := perfect.solve()!
+	p := perfect.report(pure)
+	// More butane goes over the top.
+	assert sol.units[0].outlets[0].flows[2] > pure.units[0].outlets[0].flows[2] + 0.5
+	assert unit_named(p, 'column').column or { panic('') }.stages.all(it.efficiency == none)
+	assert !p.json().contains('"efficiency"')
+	// Every one of them can be varied, and is the same column at its own value.
+	for key in ['unit.column.efficiency', 'unit.column.efficiencies[0].efficiency'] {
+		input := l.input(key)!
+		again := l.with([input], [input.value])!
+		u := again.sheet.units[0].unit.calculate(l.fluid, sol.units[0].inlets)!
+		assert u.outlets[0].flows == sol.units[0].outlets[0].flows, key
+		better := l.with([input], [0.9])!.solve()!
+		assert better.units[0].outlets[0].flows[2] < sol.units[0].outlets[0].flows[2], key
+	}
+}
+
+// The vapour an absorber's top tray lets go isn't at equilibrium with anything, and as a
+// stream it's what its flows, P and enthalpy make it, so that the column's balance and
+// whatever takes the stream next agree.
+fn test_a_vapour_product_of_a_real_tray() {
+	text := 'format = 11
+
+[components]
+names = ["methane", "propane", "n-pentane", "n-decane"]
+
+[model]
+equation = "PR"
+
+[feed.gas]
+T = "300 K"
+P = "20 bar"
+molar_flows = { methane = "80 mol/s", propane = "20 mol/s" }
+
+[feed.oil]
+T = "300 K"
+P = "20 bar"
+molar_flows = { n-decane = "60 mol/s" }
+
+[unit.column]
+type = "column"
+stages = 5
+feeds = { oil = 1, gas = 5 }
+oil = "oil"
+gas = "gas"
+vapour = "lean"
+bottoms = "rich"
+condenser = "none"
+reboiler = "none"
+pressure = "20 bar"
+efficiency = "40 %"
+'
+	l := load(text)!
+	sol := l.solve()!
+	assert sol.balance.component <= 1e-12 && sol.balance.energy <= 1e-10, '${sol.balance}'
+	c := l.report(sol).units[0].column or { panic('no column') }
+	lean := sol.units[0].outlets[0]
+	assert math.abs(lean.h - c.stages[0].h_vapour) <= 1e-9 * math.abs(lean.h)
+	again := flowsheet.feed_ph(l.fluid, lean.flows, 20e5, lean.h)!
+	assert math.abs(again.t - lean.t) <= 1e-9
+	// The oil it carries over is more than the tray's T would let stay a gas.
+	assert lean.t > c.stages[0].t
+	assert lean.result.phases.len == 2, '${lean.result.phases.len}'
+	// A draw's is by its own tray, whatever the top one's: here an equilibrium stage, whose
+	// vapour is a stream as it stands.
+	drawn := load(text.replace('bottoms = "rich"', 'side = "side"\nbottoms = "rich"\ndraws = [{ port = "side", stage = 2, phase = "vapour", rate = "5 mol/s" }]') + '
+[[unit.column.efficiencies]]
+from = 1
+to = 1
+efficiency = "100 %"
+')!
+	ds := drawn.solve()!
+	dc := drawn.report(ds).units[0].column or { panic('no column') }
+	side := ds.units[0].outlets[drawn.sheet.units[0].outlets.index('side')]
+	top := ds.units[0].outlets[drawn.sheet.units[0].outlets.index('lean')]
+	assert top.t == dc.stages[0].t && top.result.phases.len == 1
+	assert math.abs(side.h - dc.stages[1].h_vapour) <= 1e-9 * math.abs(side.h)
+	assert side.t > dc.stages[1].t && side.result.phases.len == 2
+}
+
 // What a column's table refuses, each at its line, with why.
 fn test_refused() {
 	ok := depropanizer
@@ -203,6 +317,29 @@ fn test_refused() {
 		got := refused(text)
 		assert got.contains('line ${line}: ${c[2]}: ${c[3]}'), '${c[1]}: ${got}'
 	}
+	for c in [
+		['format = 11', 'format = 10', 'unit.column.efficiency',
+			"a tray's efficiency needs format 11 (M16), and this file is format 10",
+			'efficiency = "75 %"'],
+		['efficiency = "75 %"', 'efficiency = "130 %"', 'unit.column.efficiency', '', ''],
+		['to = 19', 'to = 20', 'unit.column.efficiencies',
+			'an efficiency is given to stages 11 to 20, and stage 20 is the reboiler', 'from = '],
+		['to = 19', 'to = 19\nvalue = 2', 'unit.column.efficiencies[0].value', 'no key value here',
+			'value = 2'],
+	] {
+		text := real_trays.replace(c[0], c[1])
+		at := if c[4] == '' { c[1] } else { c[4] }
+		line := text[..text.index(at) or { panic(at) }].count('\n') + 1
+		got := refused(text)
+		assert got.contains('line ${line}: ${c[2]}: ${c[3]}'), '${c[1]}: ${got}'
+	}
+	// Left out, it's a file not finished yet (format 9): it loads, and only a solve is refused.
+	unfinished := load(real_trays.replace('to = 19', ''))!
+	if _ := unfinished.solve() {
+		assert false, 'it solved with no end to a run of trays'
+	} else {
+		assert err.msg().contains('to is missing'), err.msg()
+	}
 	assert refused(ok.replace('pressure = "15 bar"', 'pressure = "15 bar"\npressure_drop = "1 kPa"\nbottom_pressure = "16 bar"')).contains('unit.column.bottom_pressure: give a pressure drop or the bottom pressure, not both')
 	// A draw on the condenser, refused at the column's table.
 	draw := ok.replace('pressure = "15 bar"', 'pressure = "15 bar"\nside = "side"\ndraws = [{ port = "side", stage = 1, phase = "liquid", rate = "1 mol/s" }]')
@@ -227,6 +364,81 @@ condenser = "total"
 	assert refused(short.replace('recoveries = [0.98, 0.02]', 'recoveries = [0.98]')).contains("unit.short.recoveries: it's the light key's and the heavy key's fractions in the distillate")
 	assert refused(short.replace('heavy_key = "n-butane"', 'heavy_key = "butane"')).contains('unit.short.heavy_key: no component butane')
 	assert refused(short.replace('reflux_factor = 1.3', 'reflux_factor = 1.3\nreflux_ratio = 2')).contains('reflux_factor')
+}
+
+// What the feeds can't make, whatever the stages do, is refused before anything is
+// solved: a distillate of 101 from a feed of 100 took 17 s to fail, and never said why.
+fn test_asked_for_more_than_its_feeds() {
+	ask := fn (specs string, more string) string {
+		text := depropanizer.replace('specs = ["reflux_ratio = 2.5", "bottoms.F = 60 mol/s"]',
+			'specs = [${specs}]\n${more}')
+		l := load(text) or { return 'not loaded: ${err.msg()}' }
+		l.solve() or { return err.msg() }
+		return 'solved'
+	}
+	r := '"reflux_ratio = 2.5", '
+	for specs, says in {
+		'${r}"distillate.F = 101 mol/s"':                           'column: distillate is asked for at 101 mol/s, and its feeds bring 100 mol/s'
+		'${r}"120 mol/s = bottoms.F"':                              'column: bottoms is asked for at 120 mol/s, and its feeds bring 100 mol/s'
+		'${r}"distillate.F = 100 mol/s"':                           'column: distillate is asked for at 100 mol/s, all that its feeds bring, which leaves nothing for bottoms'
+		'"distillate.F = 60 mol/s", "bottoms.F = 60 mol/s"':        'column: distillate and bottoms are asked for at 120 mol/s in all, and its feeds bring 100 mol/s'
+		'${r}"distillate.n[propane] = 31 mol/s"':                   'column: Propane is asked for at 31 mol/s, and its feeds bring 30 mol/s of it'
+		'${r}"distillate.x[propane] = 1.2"':                        'column: distillate is asked for with a mole fraction of 1.2 of Propane'
+		'"distillate.F = 40 mol/s", "distillate.x[propane] = 0.8"': 'column: distillate is asked for at 40 mol/s with a mole fraction of 0.8 of Propane, which takes 32 mol/s of it, and its feeds bring 30 mol/s'
+	} {
+		got := ask(specs, '')
+		assert got == 'flowsheet: ${says}', '${specs}: ${got}'
+	}
+	// A draw's own rate counts, by itself and beside a product's.
+	draw := 'side = "side"\ndraws = [{ port = "side", stage = 5, phase = "liquid", rate = "RATE mol/s" }]\n'
+	assert ask('${r}"distillate.F = 40 mol/s"', draw.replace('RATE', '100')).contains('distillate and side are asked for at 140 mol/s in all')
+	assert ask('${r}"distillate.F = 40 mol/s"', draw.replace('RATE', '5')) == 'solved'
+	// As much as there is of one, or nearly, isn't refused before it's tried.
+	assert !ask('${r}"distillate.n[propane] = 29.7 mol/s"', '').contains('is asked for')
+}
+
+// A column in a recycle that's asked for more than its fresh feed: on the first pass
+// the recycle has nothing in it, which is said, and an estimate of it gets past.
+fn test_asked_for_more_than_its_fresh_feed() {
+	text := '${head}
+[unit.mixer]
+type = "mixer"
+in = ["feed", "back"]
+out = "to column"
+[unit.column]
+type = "column"
+stages = 20
+feeds = { feed = 10 }
+feed = "to column"
+distillate = "top"
+bottoms = "bottom"
+condenser = "total"
+reboiler = "partial"
+pressure = "15 bar"
+specs = ["reflux_ratio = 2.5", "bottoms.F = 120 mol/s"]
+[unit.splitter]
+type = "splitter"
+in = "bottom"
+out = ["product", "back"]
+fractions = [0.5, 0.5]
+'
+	load(text)!.solve() or {
+		assert err.msg().contains('column: bottoms is asked for at 120 mol/s, and its feeds bring 100 mol/s ('), err.msg()
+		assert err.msg().contains('with no flow, on the way round a recycle: if there is an answer, an [estimate] of it may reach it)'), err.msg()
+		tear := err.msg().all_after('mol/s (').all_before(' begins')
+		assert tear in ['back', 'bottom', 'to column'], tear
+		sol := load(text + '
+[estimate."${tear}"]
+T = "390 K"
+P = "15 bar"
+flow = "${if tear == 'back' { 60 } else { 120 }} mol/s"
+mole_fractions = { ethane = 0.001, propane = 0.05, n-butane = 0.75, n-pentane = 0.199 }
+')!.solve()!
+		assert math.abs(sol.streams['bottom'].total() - 120.0) <= 1e-6
+		assert math.abs(sol.streams['top'].total() - 40.0) <= 1e-6
+		return
+	}
+	assert false
 }
 
 // A column in a recycle: part of its bottoms goes back to mix with the
@@ -431,7 +643,10 @@ fn test_the_column_report_is_as_documented() {
 	assert column.keys() == doc['units[]']
 	c := (column['column'] or { panic('no column') }).as_map()
 	assert c.keys() == doc['units[].column']
-	assert (c['stages'] or { panic('') }).as_array()[0].as_map().keys() == doc['units[].column.stages[]']
+	// Only a tray with an efficiency has the last.
+	stage := doc['units[].column.stages[]']
+	assert stage.last() == 'efficiency'
+	assert (c['stages'] or { panic('') }).as_array()[1].as_map().keys() == stage[..stage.len - 1]
 	assert (c['specs'] or { panic('') }).as_array()[0].as_map().keys() == doc['units[].column.specs[]']
 	short := units.filter((it['name'] or { json2.Any('') }).str() == 'shortcut')[0]
 	assert (short['shortcut'] or { panic('no shortcut') }).as_map().keys() == doc['units[].shortcut']

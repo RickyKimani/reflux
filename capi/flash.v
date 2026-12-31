@@ -9,6 +9,7 @@ module capi
 import flash
 import math
 import numeric
+import quantity
 import thermo
 
 // Flashes, as reflux.h numbers them: what a point's two values are.
@@ -200,7 +201,7 @@ fn check_finite(x f64, what string, unit string) ! {
 
 fn check_volume(v f64) ! {
 	if !math.is_finite(v) || v <= 0.0 {
-		return point_error(point_bad_input, 'V = ${v} m3/mol: a molar volume must be finite and above 0')
+		return point_error(point_bad_input, 'V = ${quantity.figures(v, 6)} m3/mol: a molar volume must be finite and above 0')
 	}
 }
 

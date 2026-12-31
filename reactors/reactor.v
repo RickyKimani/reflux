@@ -3,6 +3,7 @@ module reactors
 import flowsheet
 import math
 import numeric
+import quantity
 import thermo
 
 // What every reactor shares: its errors, the elements it conserves, its
@@ -96,7 +97,7 @@ fn (b Balance) at(t f64) !f64 {
 // the guess where H falls short.
 fn solve_t(unit string, o Outlet, target f64, guess f64, first f64) !flowsheet.Stream {
 	b := Balance{o, target}
-	g0 := b.at(guess) or { return failed(unit, 'no outlet at ${guess} K: ${err.msg()}') }
+	g0 := b.at(guess) or { return failed(unit, 'no outlet at ${quantity.said(guess, .temperature)}: ${err.msg()}') }
 	if g0 == 0 {
 		return o.outlet_at(guess)!
 	}
@@ -106,7 +107,7 @@ fn solve_t(unit string, o Outlet, target f64, guess f64, first f64) !flowsheet.S
 	mut found := false
 	for _ in 0 .. 40 {
 		next := if up { math.min(1e4, hi + step) } else { math.max(0.5, lo - step) }
-		g := b.at(next) or { return failed(unit, 'no outlet at ${next} K: ${err.msg()}') }
+		g := b.at(next) or { return failed(unit, 'no outlet at ${quantity.said(next, .temperature)}: ${err.msg()}') }
 		if up {
 			lo, hi = hi, next
 		} else {
@@ -134,7 +135,7 @@ fn solve_t(unit string, o Outlet, target f64, guess f64, first f64) !flowsheet.S
 // phase (M6's D11), more needing kinetics on each phase's activities.
 fn one_phase(unit string, s flowsheet.Stream) ! {
 	if s.result.phases.len > 1 {
-		return failed(unit, "its outlet would split into ${s.result.phases.len} phases at ${s.t} K and ${s.p} Pa, and a reactor works in one (M6's D11)")
+		return failed(unit, "its outlet would split into ${s.result.phases.len} phases at ${quantity.said(s.t, .temperature)} and ${quantity.said(s.p, .pressure)}, and a reactor works in one (M6's D11)")
 	}
 }
 
@@ -142,7 +143,7 @@ fn one_phase(unit string, s flowsheet.Stream) ! {
 fn pressure_out(unit string, inlet flowsheet.Stream, drop f64) !f64 {
 	p := inlet.p - drop
 	if !(p > 0) {
-		return spec_error(unit, 'a drop of ${drop} Pa from ${inlet.p} Pa leaves no pressure')
+		return spec_error(unit, 'a drop of ${quantity.said(drop, .pressure_difference)} from ${quantity.said(inlet.p, .pressure)} leaves no pressure')
 	}
 	return p
 }

@@ -1,0 +1,41 @@
+# M16's closed loop (docs/m16-plan.md, D5 and D6): a fridge on propane. Nothing is fed to
+# it, so [loop.refrigerant] says what goes round, at the liquid the condenser makes, and
+# the solve finds that liquid's pressure and temperature: here the compressor's and the
+# condenser's own.
+format = 11
+
+[components]
+names = ["propane"]
+
+[model]
+equation = "PR"
+
+[loop.refrigerant]
+stream = "liquid"
+flow = "1 mol/s"
+mole_fractions = { propane = 1 }
+
+[unit.valve]
+type = "valve"
+in = "liquid"
+out = "cold"
+outlet_P = "2.5 bar"
+
+[unit.evaporator]
+type = "heater"
+in = "cold"
+out = "vapour"
+outlet_vapour_fraction = 1
+
+[unit.compressor]
+type = "compressor"
+in = "vapour"
+out = "hot"
+outlet_P = "12 bar"
+efficiency = 0.75
+
+[unit.condenser]
+type = "heater"
+in = "hot"
+out = "liquid"
+outlet_T = "30 degC"

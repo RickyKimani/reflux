@@ -1554,6 +1554,9 @@ describe('the basis', () => {
     await until(page, 'the conversion', (s) =>
       /\{ reaction = "methane", key = "methane", conversion = 0\.5 \}/.test(s.docs[0]?.text ?? ''),
     );
+    // Auto-solve's answer opens the results, and the form is narrower and longer for it.
+    await until(page, 'the solve', (s) => s.solved?.status === 'solved');
+    await pane(page).waitFor();
     await page.locator('.form[aria-busy="false"]').waitFor();
     await page.locator('.form').evaluate((el) => (el.scrollTop = el.scrollHeight));
     await shot(page, 'conversions');
@@ -3718,6 +3721,156 @@ equation = "2 C2H6 + 7 O2 = 4 CO2 + 6 H2O"
   });
 });
 
+// What M16's steps 3 and 4 put right: a refusal's amounts in the units chosen, a
+// percentage in a feed's form, a splitter of three outlets, a shortcut column's
+// design, and the basis in a narrow window.
+describe('everyday faults (M16)', () => {
+  const at = (page: Page, name: string) => page.getByRole('option', { name, exact: true });
+  const form = (page: Page, name: string) => page.getByRole('dialog', { name: `${name}'s settings`, exact: true });
+  const click = async (page: Page, name: string) => {
+    const b = await at(page, name).locator('.hit').boundingBox();
+    assert.ok(b);
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  };
+  const text = async (page: Page) => (await state(page)).docs[0]?.text ?? '';
+  const written = async (page: Page, what: RegExp) => {
+    for (let i = 0; i < 200 && !what.test(await text(page)); i++) await page.waitForTimeout(25);
+    assert.match(await text(page), what);
+  };
+
+  it('keeps percentages, changes one share of three, and refuses in the units chosen', async () => {
+    const path = join(work, 'everyday.toml');
+    writeFileSync(
+      path,
+      `format = 9
+
+[components]
+names = ["methane", "ethane"]
+
+[model]
+equation = "PR"
+
+[feed.feed1]
+T = "300 K"
+P = "10 bar"
+flow = "10 mol/s"
+mole_fractions = { methane = "40 %", ethane = "60 %" }
+
+[unit.splitter1]
+type = "splitter"
+in = "feed1"
+out = ["a", "b", "c"]
+fractions = [0.2, 0.3, 0.5]
+
+[unit.valve1]
+type = "valve"
+in = "c"
+out = "low"
+outlet_P = "5 bar"
+
+[diagram.stream.feed1]
+at = [4, 8]
+
+[diagram.unit.splitter1]
+at = [12, 8]
+
+[diagram.unit.valve1]
+at = [30, 8]
+`,
+    );
+    const page = await open(path, '', 'diagram');
+    await page.evaluate(() =>
+      (window as unknown as { __reflux: { setUnits(u: string): Promise<void> } }).__reflux.setUnits('engineering'),
+    );
+    await until(page, 'the service in the new units', (s) => s.serviceState === 'ready');
+
+    // The feed's form has its percentages, and changing its flow leaves them.
+    await click(page, 'feed feed1');
+    const feed = page.getByRole('dialog', { name: /feed1/ });
+    const share = feed.locator('#feed-x-methane');
+    assert.equal(await share.inputValue(), '40 %');
+    await feed.locator('#feed-x-ethane').fill('70%');
+    await feed.locator('#feed-x-methane').fill('30 %');
+    await feed.getByRole('textbox', { name: 'Flow' }).fill('20');
+    await feed.locator('button.default').click();
+    await written(page, /flow = "20 mol\/s"/);
+    await written(page, /mole_fractions = \{ methane = "30 %", ethane = "70 %" \}/);
+    await press(page, 'Escape');
+
+    // The third outlet's share: the last of the others takes what's left.
+    await click(page, 'unit splitter1');
+    const third = form(page, 'splitter1').getByRole('textbox', { name: "c's fraction" });
+    await third.fill('0.4');
+    await third.press('Tab');
+    await written(page, /fractions = \[0\.2, 0\.4, 0\.4\]/);
+    await form(page, 'splitter1').getByRole('textbox', { name: "a's fraction" }).fill('0.1');
+    await press(page, 'Tab');
+    await written(page, /fractions = \[0\.1, 0\.4, 0\.5\]/);
+    await press(page, 'Escape');
+
+    // A valve can't raise the pressure, and says so in bar.
+    await click(page, 'unit valve1');
+    const box = form(page, 'valve1').getByRole('textbox', { name: 'Outlet pressure' });
+    await box.fill('20');
+    await box.press('Tab');
+    await written(page, /outlet_P = "20 bar"/);
+    await press(page, 'F5');
+    const s = await until(page, 'the refusal', (x) => x.solved?.status === 'failed');
+    assert.match(s.solved?.message ?? '', /can't raise 10 bar to 20 bar/);
+    assert.match(await page.locator('main, body').first().innerText(), /can't raise 10 bar to 20 bar/);
+    noErrors(page);
+    await page.context().close();
+  });
+
+  it("says which stages a shortcut column's design counts, and fits the basis in a narrow window", async () => {
+    const page = await open(join(repo, 'testdata', 'flowsheets', 'depropanizer.toml'), '', 'diagram');
+    await press(page, 'F5');
+    await until(page, 'the solve', (s) => s.solved?.status === 'solved');
+    await row(page, 'unit.shortcut').click();
+    const design = page.getByRole('table', { name: "shortcut's design" });
+    await design.waitFor();
+    const rows = await design
+      .locator('tr')
+      .evaluateAll((all) =>
+        all.map((r) => [r.querySelector('th')?.textContent?.trim(), r.querySelector('td.num')?.textContent?.trim()]),
+      );
+    const of = (name: string) => rows.find((r) => r[0] === name)?.[1];
+    assert.match(of('Equilibrium stages') ?? '', /^19\.\d+$/);
+    assert.equal(of('Stages in a column'), '21');
+    assert.equal(of('Feed stage'), '11');
+    assert.ok(Number(of('Relative volatility of propane')) > 1, JSON.stringify(rows));
+    assert.match(
+      await pane(page).innerText(),
+      /leave out a total condenser\. A column counts its condenser and reboiler among/,
+    );
+    await shot(page, 'shortcut_design');
+
+    // With the tree and the results beside it.
+    await page.setViewportSize({ width: 1240, height: 800 });
+    await section(page, 'models');
+    await page.locator('#eq').waitFor();
+    const right = await page.locator('.page > .form').evaluate((e) => {
+      const style = getComputedStyle(e);
+      return e.getBoundingClientRect().left + e.clientWidth - parseFloat(style.paddingRight);
+    });
+    for (const id of ['#eq', '#alpha', '.matrix']) {
+      const b = await page.locator(id).boundingBox();
+      assert.ok(b && b.x + b.width <= right + 0.5, `${id} ends at ${(b?.x ?? 0) + (b?.width ?? 0)} of ${right}`);
+    }
+    const cut = await page
+      .locator('.models button')
+      .evaluateAll((all) => all.filter((b) => b.scrollHeight > b.clientHeight || b.scrollWidth > b.clientWidth).length);
+    assert.equal(cut, 0, 'nothing cut in the list of models');
+    await shot(page, 'models_narrow');
+    await section(page, 'components');
+    const said = page.locator('.bar .total');
+    const line = await said.evaluate((e) => [e.getClientRects().length, e.getBoundingClientRect().height]);
+    assert.ok(line[0] === 1 && (line[1] ?? 99) < 24, `one line: ${line.join(', ')}`);
+    noErrors(page);
+    await page.context().close();
+  });
+});
+
 // The forms for specifications, studies and optimisations (M15's steps 5 to
 // 7): each added, changed, run, renamed and removed without the text, each
 // change one step of undo that keeps every other byte (criteria 3 and 4).
@@ -5322,6 +5475,8 @@ describe('plots', () => {
     await page.mouse.move(on.x, on.y, { steps: 20 });
     // Near a point: its series and both its values with their units.
     await read.filter({ hasText: / · T [\d.]+ K · P / }).waitFor();
+    // A whole one isn't said to have ended anywhere.
+    assert.doesNotMatch(await status.innerText(), /ended/);
     await shot(page, 'envelope');
     // (The screen's mouse is parked: back onto the chart to drag.)
     await page.mouse.move(b.x + b.width * 0.3, b.y + b.height * 0.6);
@@ -5470,6 +5625,65 @@ describe('plots', () => {
     assert.equal(await col.locator('.plotdoc figure.stale').count(), 1);
     noErrors(col);
     await col.context().close();
+  });
+
+  it('plots an extractor stage by stage, the component its solvent takes best first', async () => {
+    const path = join(repo, 'testdata', 'flowsheets', 'extraction.toml');
+    const page = await open(path, '', 'diagram');
+    await solve(page);
+    await row(page, 'unit.washer').click();
+    await page.getByRole('tab', { name: /^Plots/ }).click();
+    await page.locator('.results figure[aria-label="washer profile"] svg').waitFor();
+    // The preview has no room for the axis's whole name.
+    const named = await page.locator('.results figure[aria-label="washer profile"] .al').allTextContents();
+    assert.deepEqual(
+      named.map((n) => n.trim()),
+      ['benzene / mole fraction', 'stage'],
+    );
+    await pane(page).getByRole('button', { name: 'Plot: washer profile' }).click();
+    const shows = page.locator('.plotdoc select');
+    assert.equal(await shows.inputValue(), 'of benzene');
+    interface Stage {
+      x: number[];
+      y: number[];
+      raffinate: number;
+      extract: number;
+    }
+    const solved = report('extraction', (j) => ['solve', path, '--json', j]);
+    const unit = (solved.units as { name: string; extractor?: { stages: Stage[] } }[]).find((u) => u.name === 'washer');
+    const stages = unit?.extractor?.stages ?? [];
+    assert.equal(stages.length, 5);
+    const drawn = async (name: string, y: string, raffinate: (s: Stage) => number, extract: (s: Stage) => number) => {
+      const csv = csvOf((await exported(page, 'CSV', name)).toString('utf8'));
+      assert.deepEqual(csv[0], ['series', 'stage, from the feed’s end', y]);
+      assert.deepEqual(
+        rowsOf(csv, 'raffinate'),
+        stages.map((s, i) => [i + 1, raffinate(s)]),
+      );
+      assert.deepEqual(
+        rowsOf(csv, 'extract'),
+        stages.map((s, i) => [i + 1, extract(s)]),
+      );
+    };
+    const at = (solved.components as { name: string }[]).findIndex((c) => c.name === 'benzene');
+    await drawn(
+      'benzene.csv',
+      'benzene / mole fraction',
+      (s) => s.x[at] as number,
+      (s) => s.y[at] as number,
+    );
+    // A dot for each stage of each liquid, and the stages counted in whole numbers.
+    assert.equal(await page.locator('.plotdoc circle.dot').count(), 10);
+    await shot(page, 'extractor_profile');
+    await shows.selectOption('flows');
+    await drawn(
+      'flows.csv',
+      'flow [mol/s]',
+      (s) => s.raffinate,
+      (s) => s.extract,
+    );
+    noErrors(page);
+    await page.context().close();
   });
 
   it('plots a study’s output against its input, each point the study’s', async () => {

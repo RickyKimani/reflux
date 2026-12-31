@@ -8,6 +8,7 @@ module capi
 import envelope
 import json2
 import math
+import quantity
 
 // The diagrams, as reflux.h numbers them.
 const pxy = i32(0)
@@ -65,7 +66,7 @@ fn envelope_text(fluid i64, z &f64, beta f64, p_start f64) !string {
 		return bad('beta is ${beta}: a vapour fraction, from 0 to 1')
 	}
 	if !math.is_finite(p_start) || p_start <= 0.0 {
-		return bad('p_start is ${p_start} Pa: a pressure must be finite and above 0')
+		return bad('p_start is ${quantity.said(p_start, .pressure)}: a pressure must be finite and above 0')
 	}
 	mut keep := []int{}
 	for i, x in zs {

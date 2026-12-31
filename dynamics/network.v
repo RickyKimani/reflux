@@ -53,9 +53,20 @@ fn settled(l flowsheet.Loaded, vessels []Vessel) ![]string {
 		if l.types[i] == 'column' {
 			return refuse(p.unit.name, "a column's trays hold minutes of liquid, so a run can't take it as settled at once, and doesn't take their holdup yet")
 		}
+		if l.types[i] == 'extractor' {
+			return refuse(p.unit.name, "an extractor's stages hold minutes of liquid, so a run can't take it as settled at once, and doesn't take their holdup yet")
+		}
 		out << p.unit.name
 	}
 	return out
+}
+
+// no_closed_loop refuses a flowsheet with a closed loop (M16's D18): what goes round one
+// is given for a steady state, and in a run its pressures would have to drive it.
+fn no_closed_loop(l flowsheet.Loaded) ! {
+	for x in l.sheet.loops {
+		return refuse('', "a run through time doesn't take a closed loop, loop ${x.name}: what goes round it is given, and in a run its pressures would have to drive it")
+	}
 }
 
 fn refuse(unit string, why string) IError {

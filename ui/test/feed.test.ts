@@ -268,10 +268,10 @@ describe('a feed from the palette', () => {
     // What the state isn't given by isn't in the form, whatever it held.
     expect(typed({ H: '5', V: '0.5', Hunit: 'J/mol' })).toBe(false);
     // The file's own way to write a number is no change, though the form would write another.
-    const percent = { ...table, mole_fractions: { methane: '90 %', ethane: '10 %' } };
-    const p = feedEntry('a', percent, si);
-    expect(feedChanges('a', percent, p, names)).not.toEqual([]);
-    expect(feedTyped(p, feedEntry('a', percent, si), names)).toBe(false);
+    const plus = { ...table, mole_fractions: { methane: '+0.9', ethane: 0.1 } };
+    const p = feedEntry('a', plus, si);
+    expect(feedChanges('a', plus, p, names)).not.toEqual([]);
+    expect(feedTyped(p, feedEntry('a', plus, si), names)).toBe(false);
     // By flows: each one's own, in their unit, with no flow of the whole.
     const flows = feedEntry('a', { T: '1 K', P: '1 bar', molar_flows: { methane: '9 mol/h', ethane: '1 mol/s' } }, si);
     expect(typed({ flow: '3' }, flows)).toBe(false);
@@ -282,6 +282,35 @@ describe('a feed from the palette', () => {
     expect(typed({ fractions: { methane: ' ' } }, blank)).toBe(false);
     expect(typed({ state: 'PV', V: '0' }, blank)).toBe(true);
     expect(typed({ fractions: { methane: '1' } }, blank)).toBe(true);
+  });
+
+  it('keeps a percentage of the file, and takes one that is typed', () => {
+    const si = must(builtIn[0]).units;
+    const table = {
+      T: '300 K',
+      vapour_fraction: '50 %',
+      flow: '1 mol/s',
+      mole_fractions: { methane: '90 %', ethane: 0.1 },
+    };
+    const e = feedEntry('a', table, si);
+    expect(e).toMatchObject({ state: 'TV', V: '50 %', fractions: { methane: '90 %', ethane: '0.1' } });
+    expect(fractionSum(e, names)).toBe(1);
+    expect(feedProblems(e, names, sheet, 'a')).toEqual({});
+    expect(feedChanges('a', table, e, names)).toEqual([]);
+    // Changed elsewhere, it's as it was; typed with no space, it's written as the file has one.
+    expect(feedChanges('a', table, { ...e, T: '310' }, names)).toEqual([
+      { op: 'set', key: ['feed', 'a', 'T'], value: '310 K' },
+    ]);
+    const typed = { ...e, V: ' 25% ', fractions: { methane: '80%', ethane: '20 %' } };
+    expect(feedValues(typed, names)).toMatchObject({
+      vapour_fraction: '25 %',
+      mole_fractions: { methane: '80 %', ethane: '20 %' },
+    });
+    const wrong = (V: string, methane: string) => feedProblems({ ...e, V, fractions: { methane } }, names, sheet, 'a');
+    expect(wrong('x %', '101 %')).toEqual({ V: 'Not a number.', each: { methane: 'From 0 to 1.' } });
+    expect(wrong('', '-1 %')).toEqual({ V: 'Needed.', each: { methane: 'From 0 to 1.' } });
+    expect(wrong('0.5', '90 K')).toEqual({ each: { methane: 'Not a number.' } });
+    expect(wrong('0.5', '90 %')).toEqual({ fractions: 'They sum to 0.9, not 1.' });
   });
 
   it('begins with nothing in it, and keeps the units where the file has no number yet', () => {

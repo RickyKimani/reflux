@@ -46,7 +46,7 @@ def test_a_point_without_values_says_why(db):
         assert tr.status[1].tolist() == [Status.NO_VALUE] * 3
         assert tr.ok[2].all()
         assert np.isnan(tr.viscosity[:2]).all()
-        assert tr.reason(0) == "T = -1.0 K: a temperature must be finite and above 0"
+        assert tr.reason(0) == "T = -1 K: a temperature must be finite and above 0"
         assert tr.reason(1).endswith("Methane, above its Tc, is 0.3 of the liquid's moles, more "
                                      "than 0.1 (D9)")
         with pytest.raises(IndexError):

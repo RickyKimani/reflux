@@ -2,6 +2,7 @@ module flash
 
 import math
 import numeric
+import quantity
 import thermo
 
 // StateParams are the PH and PS flashes' options.
@@ -97,7 +98,7 @@ fn state_flash(fluid thermo.Fluid, spec Spec, value f64, p f64, z []f64, params 
 		model: thermo.for_one_thread(fluid.model)
 	}
 	if !(p > 0.0) || !math.is_finite(p) {
-		return fail(.bad_input, 'P = ${p} Pa is not a pressure')
+		return fail(.bad_input, 'P = ${quantity.said(p, .pressure)} is not a pressure')
 	}
 	if !math.is_finite(value) {
 		return fail(.bad_input, 'the specified ${spec} = ${value} is not a number')
@@ -128,8 +129,12 @@ fn state_flash(fluid thermo.Fluid, spec Spec, value f64, p f64, z []f64, params 
 // what describes the flash for an error message.
 fn (s StateFlash) what() string {
 	return match s.spec {
-		.h { 'the PH flash to H = ${s.value} J/mol at ${s.p} Pa' }
-		.s { 'the PS flash to S = ${s.value} J/(mol K) at ${s.p} Pa' }
+		.h {
+			'the PH flash to H = ${quantity.said(s.value, .molar_enthalpy)} at ${quantity.said(s.p, .pressure)}'
+		}
+		.s {
+			'the PS flash to S = ${quantity.figures(s.value, 6)} J/(mol K) at ${quantity.said(s.p, .pressure)}'
+		}
 	}
 }
 
@@ -166,7 +171,7 @@ fn (s StateFlash) scale(t f64) f64 {
 // about half of what a PH flash spends (M4 step 9).
 fn (s StateFlash) flash_at(t f64, answer bool) !FlashResult {
 	if !(t >= state_t_min && t <= state_t_max) {
-		return fail(.bad_input, "${s.what()}: no temperature from ${state_t_min} K to ${state_t_max} K reaches it, so the specification is outside the model's range")
+		return fail(.bad_input, "${s.what()}: no temperature from ${quantity.said(state_t_min, .temperature)} to ${quantity.said(state_t_max, .temperature)} reaches it, so the specification is outside the model's range")
 	}
 	return pt(s.fl.model, t, s.p, s.z,
 		tol:    s.params.tol
@@ -260,7 +265,7 @@ fn (s StateFlash) bracket(t0 f64) !(f64, f64, int) {
 		}
 		t = next
 	}
-	return fail(.no_convergence, '${s.what()}: no change of sign in 60 steps from ${t0} K')
+	return fail(.no_convergence, '${s.what()}: no change of sign in 60 steps from ${quantity.said(t0, .temperature)}')
 }
 
 // step_to is the bracket's next T and the residual there: next, or, where
@@ -279,7 +284,7 @@ fn (s StateFlash) step_to(t f64, next f64) !(f64, f64) {
 		}
 		return to, s.residual(r)
 	}
-	return fail(.bad_input, '${s.what()}: the model has no phase between ${t} K and ${next} K, so the specification is outside its range')
+	return fail(.bad_input, '${s.what()}: the model has no phase between ${quantity.said(t, .temperature)} and ${quantity.said(next, .temperature)}, so the specification is outside its range')
 }
 
 // mixture searches first on unverified PT flashes, which only steer T and
@@ -355,7 +360,7 @@ fn (s StateFlash) search() !FlashResult {
 		if q := s.invariant(a, b, steps) {
 			return q
 		}
-		return fail(.no_convergence, '${s.what()}: stopped at ${r.t} K with the energy balance off by ${res} (etol ${s.params.etol})')
+		return fail(.no_convergence, '${s.what()}: stopped at ${quantity.said(r.t, .temperature)} with the energy balance off by ${res} (etol ${s.params.etol})')
 	}
 	return FlashResult{
 		...r
@@ -537,7 +542,7 @@ struct SingleGap {
 fn (g SingleGap) at(t f64) !f64 {
 	s := g.s
 	if !(t >= state_t_min && t <= state_t_max) {
-		return fail(.bad_input, "${s.what()}: no temperature from ${state_t_min} K to ${state_t_max} K reaches it, so the specification is outside the model's range")
+		return fail(.bad_input, "${s.what()}: no temperature from ${quantity.said(state_t_min, .temperature)} to ${quantity.said(state_t_max, .temperature)} reaches it, so the specification is outside the model's range")
 	}
 	st := s.fl.model.phase(t, s.p, s.z, g.root)!
 	return (s.of(st) - s.value) / s.scale(t)
@@ -562,14 +567,14 @@ fn (s StateFlash) single(root thermo.Root, t0 f64) !FlashResult {
 		found = fb == 0.0 || (fb > 0.0) != (fa > 0.0)
 	}
 	if !found {
-		return fail(.no_convergence, '${s.what()}: no change of sign in 60 steps from ${t0} K')
+		return fail(.no_convergence, '${s.what()}: no change of sign in 60 steps from ${quantity.said(t0, .temperature)}')
 	}
 	lo, hi := math.min(a, b), math.max(a, b)
 	sol := numeric.brent(f, lo, hi, ftol: s.params.etol, max_iter: s.params.max_steps)!
 	// Brent also stops when the bracket can't shrink, short of ftol, or at
 	// a NaN (see mixture).
 	if !(math.abs(sol.f) <= s.params.etol) {
-		return fail(.no_convergence, '${s.what()}: stopped at ${sol.x} K with the energy balance off by ${sol.f} (etol ${s.params.etol})')
+		return fail(.no_convergence, '${s.what()}: stopped at ${quantity.said(sol.x, .temperature)} with the energy balance off by ${sol.f} (etol ${s.params.etol})')
 	}
 	// The root is the stable one by construction: the liquid below Tsat,
 	// the vapour above it, and with no saturation the lower-Gibbs root.

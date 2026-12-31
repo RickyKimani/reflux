@@ -290,7 +290,7 @@ fn (col &Column) fixed_by_specs() map[int]f64 {
 			known[i] = col.fref
 		} else if sl.kind == .feeds_n {
 			for f in col.config.feeds {
-				known[i] += f.flows[sl.comp]
+				known[i] += sl.of(f.flows)
 			}
 		}
 	}
@@ -342,10 +342,10 @@ fn (col &Column) top_by_balance() f64 {
 		}
 		for in_, n in vals {
 			sn := sp.slots[in_]
-			if sn.kind != .product_n || sn.comp != sx.comp {
+			if sn.kind != .product_n || sn.comp != sx.comp || sn.n != sx.n {
 				continue
 			}
-			f := if sn.product == sx.product { n / px } else { (fed[sx.comp] - n) / px }
+			f := if sn.product == sx.product { n / px } else { (sx.of(fed) - n) / px }
 			top := if defs[sx.product].stage == 0 { f } else { col.fref - f }
 			if top > 0.0 && top < col.fref {
 				return top

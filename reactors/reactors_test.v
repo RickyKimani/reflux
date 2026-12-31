@@ -594,7 +594,7 @@ fn test_conversion_edges() {
 	)!
 	why = ''
 	steep.calculate(fl, [feed(fl, [1.0, 3, 0], 700, 1e6)]) or { why = err.msg() }
-	assert why.contains('a drop of 2e+06 Pa from 1e+06 Pa leaves no pressure'), why
+	assert why.contains('a drop of 2000000 pascals from 1000000 Pa leaves no pressure'), why
 }
 
 // A flow that rounding takes below zero is read as zero in the rates.

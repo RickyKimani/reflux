@@ -3,6 +3,7 @@
 // number their tables hold, against differences of the unit alone and
 // against what it conserves.
 import columns
+import expr
 import flowsheet
 import flowsheet.tangentcheck
 import math
@@ -143,6 +144,60 @@ estimates = { T_top = "290 K", T_bottom = "380 K", distillate = "40 mol/s", bott
 	})!
 }
 
+// Trays with Murphree efficiencies (M16's step 11): one for the column and another for a
+// run of its stages, each a number that can be varied.
+const trayed = small.replace('format = 9', 'format = 11').replace('specs = [', 'efficiency = "70 %"
+specs = [') + '
+[[unit.column.efficiencies]]
+from = 3
+to = 4
+efficiency = "55 %"
+
+[[unit.column.efficiencies]]
+from = 6
+to = 6
+efficiency = 0.9
+'
+
+fn test_trays_with_efficiencies() {
+	l := load(trayed)!
+	assert l.inputs_of('column').map(it.path) == ['pressure', 'efficiency', 'efficiencies[0].efficiency',
+		'efficiencies[1].efficiency', 'specs[0]', 'specs[1]']
+	tangentcheck.hold(l, 'trays', {
+		'': tangentcheck.Limits{
+			off:      1e-5
+			conserve: 1e-12
+		}
+	})!
+}
+
+// The same with a vapour product, which leaves its tray short of equilibrium, from the
+// top of a column with a reboiler alone and from the side.
+fn test_vapour_from_a_tray_with_an_efficiency() {
+	text := head.replace('format = 9', 'format = 11') + '
+[unit.column]
+type = "column"
+stages = 6
+feeds = { feed = 1 }
+feed = "feed"
+vapour = "top"
+side = "side"
+bottoms = "bottom"
+condenser = "none"
+reboiler = "partial"
+pressure = "15 bar"
+efficiency = "60 %"
+draws = [{ port = "side", stage = 3, phase = "vapour", rate = "4 mol/s" }]
+specs = ["bottoms.F = 40 mol/s"]
+'
+	tangentcheck.hold(load(text)!, 'vapour products', {
+		'': tangentcheck.Limits{
+			off:      1e-5
+			conserve: 1e-12
+		}
+	})!
+}
+
 // A total condenser's reflux subcooled to a T and by a margin, its product's
 // T in a spec, and the pressure given at both ends.
 fn test_a_subcooled_reflux() {
@@ -201,6 +256,22 @@ pressure = "20 bar"
 			conserve: 1e-12
 		}
 	})!
+	// With real trays, the bottom one's rising vapour the gas's own; and with the gas
+	// cooled until part of it is liquid, only what of it is vapour.
+	trays := text.replace('format = 9', 'format = 11').replace('stages = 5', 'stages = 5
+efficiency = "50 %"')
+	// The cold gas's differences are 1.3e-5 off, a quarter of their own estimate.
+	for name, gas in {
+		'absorber, trays':      trays
+		'absorber, a cold gas': trays.replace_once('T = "300 K"', 'T = "250 K"')
+	} {
+		tangentcheck.hold(load(gas)!, name, {
+			'': tangentcheck.Limits{
+				off:      2e-5
+				conserve: 1e-12
+			}
+		})!
+	}
 }
 
 // On an activity model, whose liquid has Poynting's term or none, and a
@@ -284,4 +355,56 @@ fn test_a_shortcut_column_gains_a_component() {
 		println('gains a component: duty ${k} by ${a} ± ${got[0].energy_errors[k][0]:.1e}, and ${b}')
 		assert math.abs(a - b) <= 1e-3 * math.abs(b) + got[0].energy_errors[k][0]
 	}
+}
+
+// How a column answers to a component nobody has fed it yet, in a liquid far from ideal:
+// what it answers to a nanomole of it, and what a step to that gives.
+fn test_a_first_trace_of_a_component() {
+	mut exact := [][]f64{}
+	mut flows := [][]f64{}
+	little := 1e-9
+	for much in ['0', '${little}'] {
+		l := flowsheet.load_text('format = 6
+[components]
+names = ["methanol", "water", "1-propanol"]
+[model]
+liquid = "UNIFAC"
+[feed.feed]
+T = "70 degC"
+P = "1 atm"
+molar_flows = { methanol = "50 mol/s", water = "50 mol/s", "1-propanol" = "${much} mol/s" }
+[unit.column]
+type = "column"
+stages = 12
+feeds = { "feed" = 7 }
+feed = "feed"
+distillate = "distillate"
+bottoms = "bottoms"
+condenser = "total"
+reboiler = "partial"
+pressure = "1 atm"
+specs = ["reflux_ratio = 1.5", "distillate.F = 50 mol/s"]
+',
+			makers: columns.makers()
+		)!
+		sol := l.solve()!
+		mut asked := []expr.Expr{}
+		for name in ['methanol', 'water', "'1-propanol'"] {
+			asked << l.expression('distillate.n[${name}]')!
+		}
+		asked << l.expression('column.reboiler')!
+		got := l.slopes(sol, [l.input('feed.feed.molar_flows.1-propanol')!], asked)!
+		exact << got[0].map(it.value)
+		flows << sol.streams['distillate'].flows
+	}
+	println('by a first trace of propanol: ${exact[0]}')
+	for k, d in exact[0] {
+		assert math.abs(d - exact[1][k]) <= 1e-7 * math.max(1.0, math.abs(exact[1][k])), 'output ${k}: ${d} against ${exact[1][k]}'
+		if k < 3 {
+			// The step's own rounding, 1e-14 of 50 mol/s over it.
+			step := (flows[1][k] - flows[0][k]) / little
+			assert math.abs(d - step) <= 1e-3, 'output ${k}: ${d} against ${step}'
+		}
+	}
+	assert math.abs(exact[0][0] + exact[0][1] + exact[0][2]) <= 1e-12
 }

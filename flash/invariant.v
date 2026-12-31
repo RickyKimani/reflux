@@ -2,6 +2,7 @@ module flash
 
 import math
 import numeric
+import quantity
 import thermo
 
 // A PH or PS flash's invariant state (M12 step 15): k compounds in k + 1
@@ -159,7 +160,7 @@ fn (s StateFlash) invariant(lo f64, hi f64, steps int) !FlashResult {
 	t := math.exp(sol.x[np * k])
 	// T* is the T the search closed on.
 	if !(t >= lo * (1.0 - 1e-9) && t <= hi * (1.0 + 1e-9)) {
-		return error('T* = ${t} K is outside the bracket [${lo}, ${hi}] K')
+		return error('T* = ${quantity.said(t, .temperature)} is outside the bracket from ${quantity.said(lo, .temperature)} to ${quantity.said(hi, .temperature)}')
 	}
 	// The phases from scratch, their fugacities equal to tol.
 	mut states := []thermo.State{}

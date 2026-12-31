@@ -147,6 +147,91 @@ fn test_an_element_the_feed_has_not() {
 	assert math.abs(r.n[1] - 2) <= 1e-15 * 2 && math.abs(r.n[2] - 1) <= 1e-15, r.n.str()
 }
 
+// What a feed can't make is dropped however many rows it takes to show it (the user
+// guide's: methane held inert and water alone, whose hydrogen needs oxygen to leave
+// and nothing there can take it). Each species of six there or not: what's found
+// makeable is what some whole-number mixing of the three independent reactions makes
+// from what's there. Every feed has its answer, held to each reaction's own K where all
+// it takes is there, and one that can't change comes back as it was.
+fn test_every_feed_of_six() {
+	sp := species(['74-82-8', '7732-18-5', '1333-74-0', '630-08-0', '124-38-9', '7782-44-7'])
+	m := Mixture{
+		species: sp
+	}
+	nu := [[-1, -1, 3, 1, 0, 0], [0, -1, 1, -1, 1, 0], [0, 2, -2, 0, 0, -1]]
+	rows := element_rows(m, [])!
+	reactions := [
+		kinetics.parse_equation('reforming', 'CH4 + H2O = CO + 3 H2', sp)!,
+		kinetics.parse_equation('shift', 'CO + H2O = CO2 + H2', sp)!,
+		kinetics.parse_equation('burning', '2 H2 + O2 = 2 H2O', sp)!,
+	]
+	mut still := 0
+	mut worst := 0.0
+	// At 300 K the rows are nearer to proportional still.
+	hot, cold := ln_k_gibbs(reactions, sp, 900)!, ln_k_gibbs(reactions, sp, 300)!
+	for there in 1 .. 64 {
+		n0 := []f64{len: 6, init: if there >> index & 1 == 1 { 1.0 + 0.25 * index } else { 0.0 }}
+		mut want := n0.map(it != 0)
+		mut changes := false
+		for a in -6 .. 7 {
+			for b in -6 .. 7 {
+				for c in -6 .. 7 {
+					d := []int{len: 6, init: a * nu[0][index] + b * nu[1][index] + c * nu[2][index]}
+					if d.any(it != 0) && []int{len: 6, init: index}.all(n0[it] != 0 || d[it] >= 0) {
+						changes = true
+						for j in 0 .. 6 {
+							want[j] = want[j] || d[j] > 0
+						}
+					}
+				}
+			}
+		}
+		cons := active_rows(rows, [], n0)
+		assert cons.active == []int{len: 6, init: index}.filter(want[it]), 'from ${n0}'
+		if !changes {
+			still++
+		}
+		for t in [900.0, 300] {
+			r := gibbs(m, t, 1e5, n0, []) or {
+				assert false, 'from ${n0} at ${t} K: ${err.msg()}'
+				continue
+			}
+			for j in 0 .. 6 {
+				assert (r.n[j] > 0) == want[j], 'from ${n0} at ${t} K: ${r.n}'
+				if !changes {
+					// To the rounding of ln n, found from potentials hundreds of RT in size.
+					assert math.abs(r.n[j] - n0[j]) <= 5e-14 * n0[j], 'from ${n0} at ${t} K: ${r.n}'
+				}
+			}
+			for k, v in nu {
+				ln_k := if t == 900.0 { hot[k] } else { cold[k] }
+				if []int{len: 6, init: index}.all(v[it] == 0 || r.n[it] > 0) {
+					mut ln_q := 0.0
+					for j in 0 .. 6 {
+						if v[j] != 0 {
+							ln_q += v[j] * math.log(r.y[j])
+						}
+					}
+					worst = math.max(worst, math.abs(ln_q - ln_k))
+				}
+			}
+		}
+	}
+	println('${still} of 63 feeds can change into nothing; ln Q within ${worst} of ln K')
+	assert worst <= 1e-9
+	// The user guide's own case: methane held inert, and water with nothing to take its
+	// oxygen. And water and hydrogen by a reaction neither can begin.
+	five := Mixture{
+		species: sp[..5]
+	}
+	r := gibbs(five, 900, 1e5, [1.0, 2, 0, 0, 0], [0])!
+	assert r.n == [1.0, 2, 0, 0, 0], r.n.str()
+	shift := kinetics.parse_equation('shift', 'CO + H2O = CO2 + H2', sp)!
+	q := over_reactions(m, [shift], ln_k_gibbs([shift], sp, 900)!, 900, 1e5, [0.0, 2, 1, 0, 0,
+		0])!
+	assert q.n[3] == 0 && q.n[4] == 0 && math.abs(q.n[1] - 2) <= 1e-15 * 2, q.n.str()
+}
+
 // The checks an answer passes before it's returned refuse one a little
 // wrong, and pass the right one: a balance off by 1e-9 of the feed, and a
 // mole fraction 1e-6 off, which moves μ/RT and ln Q by 1e-6.
@@ -205,7 +290,7 @@ fn test_refused() {
 	n0 := [1.0, 2, 0, 0, 0]
 	assert refusal(fn [m, n0] () !Result {
 		return gibbs(m, 0, 1e5, n0, [])
-	}) == 'equilibrium: no equilibrium at T = 0.0 K and P = 100000 Pa'
+	}) == 'equilibrium: no equilibrium at T = 0 K and P = 100000 Pa'
 	assert refusal(fn [m] () !Result {
 		return gibbs(m, 900, 1e5, [1.0, 2], [])
 	}) == 'equilibrium: 2 amounts for 5 species'
@@ -247,5 +332,5 @@ fn test_refused() {
 	got := refusal(fn [pr] () !Result {
 		return gibbs(pr, 300, 100e5, [1.0, 3, 0, 0, 0], [])
 	})
-	assert got == "equilibrium: the equilibrium mixture at 300 K and 1e7 Pa would split into two phases, and an equilibrium here is of one phase (M9's D9)", got
+	assert got == "equilibrium: the equilibrium mixture at 300 K and 10000000 Pa would split into two phases, and an equilibrium here is of one phase (M9's D9)", got
 }

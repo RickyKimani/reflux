@@ -162,7 +162,10 @@ and its severity 3 (information), and a solve is refused until it's done.
 From file format 9 a file loads with ports open, each one marked at its
 `""`, `port in2 is open: join it to a stream to solve`; with a feed no unit
 takes, at its name in `[feed.NAME]`, `feed spare goes to no inlet: join it
-to a unit to solve`; with a setting a unit needs left out or `""`, at its
+to a unit to solve`; with a closed loop that nothing says what goes round, at
+the name of a unit of it, `nothing feeds the loop of valve, evaporator, …, so
+nothing says what goes round it: a [loop] at one of its streams does`; with a
+setting a unit needs left out or `""`, at its
 `""` or at the unit's name in its header, `efficiency is missing`; and with
 no unit, at its first line, `there is no unit yet: add one to solve` (but
 for a file of fits, which has none). Such a file is clean: its edits are
@@ -248,13 +251,17 @@ its file lacks it; and its `file`, relative to the data root.
 order, each with `as`, the name the file gives it: from the text's load,
 its own data directories included, or where the text doesn't load each
 looked up in the data root, a name that isn't one answered
-`{"as", "why"}`.
+`{"as", "why"}`. A petroleum cut has `"table": "cut"`, no CAS number or formula, and
+its boiling point, specific gravity and Watson K before its other constants, each
+with whose estimate it is in `source`, or `"the file"`. A distillation curve is one entry,
+`"table": "assay"`, with `cuts`, each as a cut's.
 
 ### `reflux/model`
 
 `{"textDocument"}` → `{"model", "models", "pairs", "streams", "stale"}`:
 the report's `model` section for the file's default model, each named
-model's (`{"name", "report"}`), each pair of the file's compounds with
+model's (`{"name", "report"}`), each pair of the file's compounds, a
+distillation curve's cuts each by its own name, with
 whether it has binary parameters and their source, and the streams by name,
 the feeds and then each unit's outlets, as a report lists them. `stale` is true when the text no
 longer loads and this is its last clean load's. A document that has never
@@ -284,7 +291,7 @@ parse answers its last that did, `stale` true; one that never has,
 
 ### `reflux/flowsheet`
 
-`{"textDocument"}` → `{"units", "feeds", "products", "controllers", "layout", "stale"}`:
+`{"textDocument"}` → `{"units", "feeds", "products", "loops", "controllers", "layout", "stale"}`:
 the flowsheet as the document's text last loaded, `stale` true when it no
 longer loads. Each unit is `{"name", "type", "ports"}` in the file's order,
 its ports `{"name", "dir", "stream", "key", "index"}` in the unit's order,
@@ -297,7 +304,11 @@ is `in` at index 1 where `in` is a list, a column's feed its place among
 the feeds), else the port's own key (`vapour`, a column's feed by its
 name); `index` null for a key of one stream.
 `feeds` are the feeds by name; `products` the streams a unit makes and
-none takes (an open outlet makes none). `controllers` are the file's
+none takes (an open outlet makes none). `loops` are the loops that nothing is
+fed to, each `{"name", "stream", "units", "streams"}`, its units and streams on the
+way round, and its `[loop]`'s name and stream (file format 11), or `""` for both
+where nothing says what goes round it. One with a port open isn't a loop yet.
+`controllers` are the file's
 (format 10), each `{"name", "reads", "measures", "streams", "units",
 "moves": {"key", "table", "name"}}`: the expression it reads, what that
 measures (`"level"`, a unit set's quantity, or `""`), the streams and units it
@@ -323,8 +334,11 @@ leaves the one before it.
 ### `reflux/inputs`
 
 `{"textDocument"}` → `{"feeds": [{"name", "inputs"}], "units": [{"name",
-"type", "inputs"}], "controllers": [{"name", "inputs"}], "stale"}`: every number the file gives a feed or a unit,
-in the file's order, which a spec, a study or an optimisation may vary.
+"type", "inputs"}], "loops": [{"name", "inputs"}], "petroleum": [{"name", "table", "inputs"}],
+"controllers": [{"name", "inputs"}], "stale"}`: every number the file gives a feed, a unit or a
+closed loop, in the file's order, which a spec, a study or an optimisation may vary, and in
+`petroleum` what each cut and curve is made from (`table` is `cut` or `assay`), which a spec
+can't.
 They're Python's `inputs()`. Each is `{"key", "path", "text", "value", "unit",
 "quantity", "shown": {"value", "unit"}, "why", "spec", "found", "still",
 "controller"}`. With
@@ -424,7 +438,8 @@ them: comments, key order, blank lines, quoting.
   edits on the text as it was, sorted and apart, which the client applies
   as one undoable change and then sends as `didChange`. `notes` say what
   the edits did beyond what was asked: a file moved to format 9 for its
-  diagram, a feed's fractions scaled to sum to 1.
+  diagram, a feed's fractions scaled to sum to 1, a closed loop's `[loop]` moved
+  to another of its streams when the unit that made its own went.
 - **Refused** (RequestFailed) with why: an operation that can't be made, or
   operations that would leave a file that loaded not loading (the first
   problem's line and reason). Nothing is changed. Where that problem is of
@@ -472,11 +487,12 @@ optimum put in the flowsheet is one of these for each input it varied.
 #### `rename`
 
 `{"op": "rename", "kind", "from", "to"}`: a `unit`, `stream`, `definition`,
-`reaction`, `spec`, `study`, `optimize`, `reconcile`, `controller` or `dynamic`
-table renamed at every use, its
+`reaction`, `spec`, `study`, `optimize`, `reconcile`, `controller`, `dynamic`, `loop`,
+`cut` or `assay` table renamed at every use, its
 headers, strings and expressions, quoted where it needs to be. A unit and a
-stream can't share a name. With `"kind": "output"` and `"study": "NAME"`, one
-of that study's reported outputs, in `report` and in its sensitivities.
+stream can't share a name, nor a cut and a curve. A curve's cuts go with it: with `naphtha`
+now `heavy`, `naphtha_2` is `heavy_2` wherever the file has it. With `"kind": "output"` and
+`"study": "NAME"`, one of that study's reported outputs, in `report` and in its sensitivities.
 
 #### `connect`
 
@@ -516,7 +532,9 @@ through these cells; `[]` takes them out.
 (never the last). With `"uses": true` its uses go too: its entry in each
 composition and power (a feed's or estimate's other fractions scaled to sum
 to 1, with a note; a feed of it alone refused), pairs naming it, reactions
-whose equations name it, and a reactor's `reactions` element naming one.
+whose equations name it, and a reactor's `reactions` element naming one. A petroleum
+cut's or a distillation curve's own table goes with it, with a note, and what names one of
+the curve's cuts.
 
 #### `pair`
 
@@ -543,6 +561,12 @@ same run, as text, byte for byte (the application's copy and export), or
 null where the command writes none: a failed solve, and the runs whose
 command has no `--csv`.
 
+A report's messages (an error's, a warning, a note, why a point has no value) have
+their amounts in SI, as the command line writes them. In another set, the answer has
+`"said"` beside its report: an object of each message with an amount in it, as the
+report has it, to the same message in the set's units, to five figures. It's left out
+where there are none. A refused request's own `message` is in the set's units already.
+
 A run on a document takes `{"textDocument": {"uri"}}` and uses the model its
 text last loaded to; one that doesn't load is refused (RequestFailed, with
 its first diagnostic's line). `name` names one of the file's studies,
@@ -562,14 +586,23 @@ give theirs (`duty`, `work`, a column's `condenser`, `reboiler` and side
 heaters) and `exchanged` for what a heat exchanger's hot side gives its cold,
 null where a unit has none by that name (no table where no unit has any).
 Then its units along their length, each table named by its unit: a PFR's `profile NAME`
-(volume, length, T, P and each compound's molar flow, from its inlet), a
-column's `column NAME` (each stage's T, P, V, L and its liquid's and
-vapour's H, from the top) with `column NAME x` and `column NAME y` (their
-mole fractions), and a heat exchanger's `exchanger NAME` (its curves: the
-duty from the hot inlet, T hot and T cold). An exchanger and a shortcut
-column have a `design NAME` of one row too: its UA and least approach (a
-difference, in K in every set), or its stages, feed stage and reflux ratio,
-the least of each, and its end temperatures.
+(volume, length, T, P and each compound's molar flow, from its inlet), a pipe's `profile
+NAME` (length, T, P, vapour fraction, speed, liquid holdup, Reynolds number and friction
+factor), a column's `column NAME` (each stage's T, P, V, L and its liquid's and
+vapour's H, from the top, and its trays' `efficiency` where any has one) with `column NAME x` and `column NAME y` (their
+mole fractions), an extractor's `extractor NAME` (each stage's T, P, raffinate and extract,
+from its feed's end, and its `duty` where its T is held) with `extractor NAME raffinate` and
+`extractor NAME extract` (their mole fractions), and a heat exchanger's `exchanger NAME` (its
+curves: the duty from the hot inlet, T hot and T cold). An extractor has `taken NAME`, how much
+of what comes with its feed leaves in the extract, and `lost NAME`, how much of the solvent
+leaves in the raffinate. A yield reactor has `yields NAME`, how much of
+each product it made, and `elements NAME`, each element's atoms in and out. An exchanger, a
+pipe and a shortcut column have a `design NAME` of one row too: what the pipe lost to
+friction, to the rise and to speeding up, the exchanger's UA and least approach (a
+difference, in K in every set), or the column's equilibrium stages, the least of them, the
+stages in a column (to the nearest, its condenser and reboiler counted),
+its feed stage as a column numbers it, its reflux ratio and the least, its end
+temperatures, and each component's relative volatility, over the heavy key's.
 
 ### `reflux/study`
 

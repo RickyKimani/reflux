@@ -97,6 +97,7 @@ fn read_drawn(mut s Section, ports []string) ![]Drawn {
 fn read_start(mut s Section) !OwnStart {
 	mut t := s.child('start')!
 	t.components = s.components
+	t.spreads = s.spreads
 	z := t.by_component('mole_fractions', .fraction)!
 	sum := math.abs(sum_of(z) - 1.0)
 	if !t.probe.on && !t.lacks_any() && !(sum <= 1e-6) {

@@ -203,6 +203,7 @@ fn values_judged(why string) bool {
 	return why.contains('checker.Checker.check_')
 		|| why.contains('value expected')
 		|| why.contains('is already initialized') || why.contains('is already declared')
+		|| why.contains('has already been explicitly declared')
 		|| why.contains('is immutable') || why.contains('expected token "colon"')
 		|| why.contains('expected token "minus"') || why.contains('expected token "number"')
 		|| why.contains('array unexpected token "period"')

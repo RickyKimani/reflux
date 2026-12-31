@@ -1,0 +1,1782 @@
+{
+  "format": 10,
+  "reflux": "0.13.0",
+  "file": "testdata/flowsheets/naphtha_stabiliser.toml",
+  "status": "solved",
+  "error": null,
+  "components": [
+    {
+      "name": "propane",
+      "compound": "Propane",
+      "molar_mass": 0.0440956
+    },
+    {
+      "name": "n-butane",
+      "compound": "N-butane",
+      "molar_mass": 0.0581222
+    },
+    {
+      "name": "naphtha_1",
+      "compound": "naphtha_1",
+      "molar_mass": 0.07848479239317427,
+      "cut": {
+        "assay": "naphtha",
+        "boiling_point": 325.0779107146152,
+        "specific_gravity": 0.6976711271012206,
+        "watson_k": 11.988621198318919,
+        "critical_temperature": 496.99008891217784,
+        "critical_pressure": 3613281.349692804,
+        "acentric_factor": 0.24875545481268996,
+        "estimated": [
+          "molar_mass",
+          "critical_temperature",
+          "critical_pressure",
+          "acentric_factor"
+        ]
+      }
+    },
+    {
+      "name": "naphtha_2",
+      "compound": "naphtha_2",
+      "molar_mass": 0.09121261516313003,
+      "cut": {
+        "assay": "naphtha",
+        "boiling_point": 353.02142748944635,
+        "specific_gravity": 0.7171146901846266,
+        "watson_k": 11.988621198318919,
+        "critical_temperature": 528.7558922200292,
+        "critical_pressure": 3267963.0494431863,
+        "acentric_factor": 0.2912854482185419,
+        "estimated": [
+          "molar_mass",
+          "critical_temperature",
+          "critical_pressure",
+          "acentric_factor"
+        ]
+      }
+    },
+    {
+      "name": "naphtha_3",
+      "compound": "naphtha_3",
+      "molar_mass": 0.10142425558606868,
+      "cut": {
+        "assay": "naphtha",
+        "boiling_point": 373.8718350341758,
+        "specific_gravity": 0.7309637615338573,
+        "watson_k": 11.98862119831892,
+        "critical_temperature": 551.6090763055424,
+        "critical_pressure": 3038039.70615602,
+        "acentric_factor": 0.32572256883756046,
+        "estimated": [
+          "molar_mass",
+          "critical_temperature",
+          "critical_pressure",
+          "acentric_factor"
+        ]
+      }
+    },
+    {
+      "name": "naphtha_4",
+      "compound": "naphtha_4",
+      "molar_mass": 0.11087124284482414,
+      "cut": {
+        "assay": "naphtha",
+        "boiling_point": 392.07654300235004,
+        "specific_gravity": 0.7426403640653193,
+        "watson_k": 11.988621198318919,
+        "critical_temperature": 571.0486068840519,
+        "critical_pressure": 2854137.215722634,
+        "acentric_factor": 0.3574182033499997,
+        "estimated": [
+          "molar_mass",
+          "critical_temperature",
+          "critical_pressure",
+          "acentric_factor"
+        ]
+      }
+    },
+    {
+      "name": "naphtha_5",
+      "compound": "naphtha_5",
+      "molar_mass": 0.12122390759650735,
+      "cut": {
+        "assay": "naphtha",
+        "boiling_point": 410.9609507771547,
+        "specific_gravity": 0.7543770183658556,
+        "watson_k": 11.988621198318919,
+        "critical_temperature": 590.7638066211965,
+        "critical_pressure": 2678139.4809843088,
+        "acentric_factor": 0.3917365442734275,
+        "estimated": [
+          "molar_mass",
+          "critical_temperature",
+          "critical_pressure",
+          "acentric_factor"
+        ]
+      }
+    },
+    {
+      "name": "naphtha_6",
+      "compound": "naphtha_6",
+      "molar_mass": 0.13365892124458995,
+      "cut": {
+        "assay": "naphtha",
+        "boiling_point": 432.33171726939116,
+        "specific_gravity": 0.7672330387491203,
+        "watson_k": 11.988621198318919,
+        "critical_temperature": 612.5806857069965,
+        "critical_pressure": 2495167.934782237,
+        "acentric_factor": 0.4321815133017839,
+        "estimated": [
+          "molar_mass",
+          "critical_temperature",
+          "critical_pressure",
+          "acentric_factor"
+        ]
+      }
+    }
+  ],
+  "model": {
+    "equation": "PR",
+    "liquid": "",
+    "vapour": "",
+    "poynting": false,
+    "solutes": [],
+    "pairs": [
+      {
+        "a": "propane",
+        "b": "n-butane",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0033"
+          }
+        ],
+        "source": "pr.ipd line 252: Propane/n-Butane p666"
+      },
+      {
+        "a": "propane",
+        "b": "naphtha_1",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "propane",
+        "b": "naphtha_2",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "propane",
+        "b": "naphtha_3",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "propane",
+        "b": "naphtha_4",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "propane",
+        "b": "naphtha_5",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "propane",
+        "b": "naphtha_6",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "n-butane",
+        "b": "naphtha_1",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "n-butane",
+        "b": "naphtha_2",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "n-butane",
+        "b": "naphtha_3",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "n-butane",
+        "b": "naphtha_4",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "n-butane",
+        "b": "naphtha_5",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "n-butane",
+        "b": "naphtha_6",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "naphtha_1",
+        "b": "naphtha_2",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "naphtha_1",
+        "b": "naphtha_3",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "naphtha_1",
+        "b": "naphtha_4",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "naphtha_1",
+        "b": "naphtha_5",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "naphtha_1",
+        "b": "naphtha_6",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "naphtha_2",
+        "b": "naphtha_3",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "naphtha_2",
+        "b": "naphtha_4",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "naphtha_2",
+        "b": "naphtha_5",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "naphtha_2",
+        "b": "naphtha_6",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "naphtha_3",
+        "b": "naphtha_4",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "naphtha_3",
+        "b": "naphtha_5",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "naphtha_3",
+        "b": "naphtha_6",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "naphtha_4",
+        "b": "naphtha_5",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "naphtha_4",
+        "b": "naphtha_6",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "naphtha_5",
+        "b": "naphtha_6",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      }
+    ],
+    "notes": [
+      "a petroleum cut's Tc, Pc and acentric factor are estimated by Kesler and Lee's correlations (1976) where the file doesn't give them",
+      "a petroleum cut's molar mass is estimated by Riazi and Daubert's (1987) where the file doesn't give it",
+      "a petroleum cut's ideal gas has the heat capacity Kesler and Lee's correlation gives it",
+      "naphtha: its D86 temperatures are turned into true boiling points by the API's method (Riazi and Daubert's)",
+      "naphtha: it carries on in a straight line past 95 %"
+    ],
+    "warnings": [],
+    "transport": {
+      "methods": [
+        {
+          "property": "viscosity",
+          "phase": "vapour",
+          "method": "Wilke's rule on each compound's vapour viscosity, times Lucas's (1980) high-pressure factor taken against its value at zero pressure; also a phase whose every compound is above its Tc"
+        },
+        {
+          "property": "thermal_conductivity",
+          "phase": "vapour",
+          "method": "Wassiljewa's form with Mason and Saxena's Aᵢⱼ on each compound's vapour conductivity, plus Stiel and Thodos' (1964) residual on Yorizane's pseudo-critical constants; also a phase whose every compound is above its Tc"
+        },
+        {
+          "property": "viscosity",
+          "phase": "liquid",
+          "method": "Grunberg and Nissan's rule, with each pair's G, on each compound's liquid viscosity times Lucas's (1981) compressed-liquid factor; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        },
+        {
+          "property": "thermal_conductivity",
+          "phase": "liquid",
+          "method": "Li's rule on each compound's liquid conductivity times Missenard's (1970) compressed-liquid factor, its volume by its liquid density; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        },
+        {
+          "property": "surface_tension",
+          "phase": "liquid",
+          "method": "Winterfeld, Scriven and Davis's rule on each compound's surface tension, its volume by its liquid density; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        },
+        {
+          "property": "viscosity",
+          "phase": "vapour",
+          "method": "a petroleum cut's own by Lucas's (1980) low-pressure formula"
+        },
+        {
+          "property": "viscosity",
+          "phase": "liquid",
+          "method": "a petroleum cut's own by Twu (1985), from its boiling point and specific gravity, with its density by Rackett's equation"
+        },
+        {
+          "property": "surface_tension",
+          "phase": "liquid",
+          "method": "a petroleum cut's own by the American Petroleum Institute's procedure 10A3.2"
+        }
+      ],
+      "pairs": [
+        {
+          "a": "propane",
+          "b": "n-butane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "propane",
+          "b": "naphtha_1",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "propane",
+          "b": "naphtha_2",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "propane",
+          "b": "naphtha_3",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "propane",
+          "b": "naphtha_4",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "propane",
+          "b": "naphtha_5",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "propane",
+          "b": "naphtha_6",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "n-butane",
+          "b": "naphtha_1",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "n-butane",
+          "b": "naphtha_2",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "n-butane",
+          "b": "naphtha_3",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "n-butane",
+          "b": "naphtha_4",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "n-butane",
+          "b": "naphtha_5",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "n-butane",
+          "b": "naphtha_6",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "naphtha_1",
+          "b": "naphtha_2",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "naphtha_1",
+          "b": "naphtha_3",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "naphtha_1",
+          "b": "naphtha_4",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "naphtha_1",
+          "b": "naphtha_5",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "naphtha_1",
+          "b": "naphtha_6",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "naphtha_2",
+          "b": "naphtha_3",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "naphtha_2",
+          "b": "naphtha_4",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "naphtha_2",
+          "b": "naphtha_5",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "naphtha_2",
+          "b": "naphtha_6",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "naphtha_3",
+          "b": "naphtha_4",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "naphtha_3",
+          "b": "naphtha_5",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "naphtha_3",
+          "b": "naphtha_6",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "naphtha_4",
+          "b": "naphtha_5",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "naphtha_4",
+          "b": "naphtha_6",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "naphtha_5",
+          "b": "naphtha_6",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        }
+      ]
+    }
+  },
+  "streams": [
+    {
+      "name": "raw",
+      "from": null,
+      "to": "stabiliser",
+      "T": 383.15,
+      "P": 900000,
+      "vapour_fraction": 0,
+      "molar_flow": 100,
+      "mass_flow": 9.610951871741452,
+      "volume_flow": 0.01483223693073236,
+      "H": -34006.09549231077,
+      "S": 19.871588580505986,
+      "V": 0.0001483223693073236,
+      "molar_flows": [
+        4,
+        11,
+        17.728566241811752,
+        15.67985671129258,
+        14.373495454895213,
+        13.358817366113673,
+        12.411050657907762,
+        11.448213567979018
+      ],
+      "mass_flows": [
+        0.1763824,
+        0.6393442,
+        1.3914228409172331,
+        1.4302007360201519,
+        1.4578210766824886,
+        1.481108684318043,
+        1.5045160581297823,
+        1.5301558756737537
+      ],
+      "mole_fractions": [
+        0.04,
+        0.11,
+        0.17728566241811752,
+        0.1567985671129258,
+        0.14373495454895213,
+        0.13358817366113673,
+        0.12411050657907761,
+        0.11448213567979018
+      ],
+      "mass_fractions": [
+        0.018352230076045577,
+        0.06652246401106515,
+        0.14477471737303738,
+        0.14880947851016627,
+        0.1516833187947636,
+        0.15410634701780834,
+        0.15654183666796076,
+        0.15920960754915298
+      ],
+      "phases": [
+        {
+          "phase": "liquid",
+          "fraction": 1,
+          "mole_fractions": [
+            0.04,
+            0.11,
+            0.17728566241811752,
+            0.1567985671129258,
+            0.14373495454895213,
+            0.13358817366113673,
+            0.12411050657907761,
+            0.11448213567979018
+          ],
+          "H": -34006.09549231077,
+          "S": 19.871588580505986,
+          "V": 0.0001483223693073236,
+          "viscosity": 0.00019083009708355795,
+          "thermal_conductivity": null,
+          "surface_tension": 0.011953815388694588,
+          "transport_notes": [
+            "no thermal conductivity: naphtha_1 (a petroleum cut) has no estimate of its liquid thermal conductivity",
+            "Propane, above its Tc, left out: 0.04 of the liquid's moles (D9)"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "LPG",
+      "from": "stabiliser",
+      "to": null,
+      "T": 328.14334015578714,
+      "P": 900000,
+      "vapour_fraction": 0,
+      "molar_flow": 14.284726822308292,
+      "mass_flow": 0.7771265414999216,
+      "volume_flow": 0.0014575764116822121,
+      "H": -134430.4512717545,
+      "S": 237.49115081875885,
+      "V": 0.0001020374018917836,
+      "molar_flows": [
+        3.9990322858621252,
+        10.142847268223083,
+        0.13904594203905174,
+        0.0035739600360939748,
+        0.00021021000909048038,
+        0.000016110901597281147,
+        0.0000010074569217569027,
+        3.7780327686996726e-8
+      ],
+      "mass_flows": [
+        0.17633972806446194,
+        0.5895245974931156,
+        0.010912991894048318,
+        0.00032599024138064606,
+        0.000021320393688742704,
+        0.0000017862356834412232,
+        1.221278647905205e-7,
+        5.0496778429110965e-9
+      ],
+      "mole_fractions": [
+        0.279951610948337,
+        0.7100483890516629,
+        0.009733888772860907,
+        0.00025019449658026104,
+        0.000014715717822632622,
+        0.0000011278410709346531,
+        7.052685951148669e-8,
+        2.6448057535125997e-9
+      ],
+      "mass_fractions": [
+        0.22691250220859915,
+        0.7585953715533666,
+        0.01404274762381079,
+        0.0004194815438312746,
+        0.00002743490609340469,
+        0.000002298513289732241,
+        1.571531253517647e-7,
+        6.497883643460153e-9
+      ],
+      "phases": [
+        {
+          "phase": "liquid",
+          "fraction": 1,
+          "mole_fractions": [
+            0.279951610948337,
+            0.7100483890516629,
+            0.009733888772860907,
+            0.00025019449658026104,
+            0.000014715717822632622,
+            0.0000011278410709346531,
+            7.052685951148669e-8,
+            2.6448057535125997e-9
+          ],
+          "H": -134430.4512717545,
+          "S": 237.49115081875885,
+          "V": 0.0001020374018917836,
+          "viscosity": 0.00010510717074041495,
+          "thermal_conductivity": null,
+          "surface_tension": 0.0073167252633189895,
+          "transport_notes": [
+            "no thermal conductivity: naphtha_1 (a petroleum cut) has no estimate of its liquid thermal conductivity"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "stable naphtha",
+      "from": "stabiliser",
+      "to": null,
+      "T": 460.68181996606995,
+      "P": 900000,
+      "vapour_fraction": 0,
+      "molar_flow": 85.71527317769169,
+      "mass_flow": 8.833825330241531,
+      "volume_flow": 0.015722648635774567,
+      "H": 2706.1052186239795,
+      "S": 26.85876829134753,
+      "V": 0.0001834287875765244,
+      "molar_flows": [
+        0.0009677141378733672,
+        0.8571527317769169,
+        17.589520299772698,
+        15.676282751256485,
+        14.37328524488612,
+        13.358801255212072,
+        12.411049650450837,
+        11.44821353019869
+      ],
+      "mass_flows": [
+        0.00004267193553800885,
+        0.04981960250688432,
+        1.3805098490231846,
+        1.429874745778771,
+        1.4577997562887997,
+        1.4811068980823592,
+        1.5045159360019171,
+        1.5301558706240757
+      ],
+      "mole_fractions": [
+        0.000011289868211319253,
+        0.01,
+        0.20520870607632338,
+        0.18288785848886968,
+        0.16768639604157407,
+        0.1558508858452643,
+        0.1447939111705584,
+        0.1335609525091989
+      ],
+      "mass_fractions": [
+        0.000004830516106304101,
+        0.005639640885396834,
+        0.1562754296598074,
+        0.16186359728936098,
+        0.1650247431651381,
+        0.16766314056629233,
+        0.17031307273547613,
+        0.173215545182422
+      ],
+      "phases": [
+        {
+          "phase": "liquid",
+          "fraction": 1,
+          "mole_fractions": [
+            0.000011289868211319253,
+            0.01,
+            0.20520870607632338,
+            0.18288785848886968,
+            0.16768639604157407,
+            0.1558508858452643,
+            0.1447939111705584,
+            0.1335609525091989
+          ],
+          "H": 2706.1052186239795,
+          "S": 26.85876829134753,
+          "V": 0.0001834287875765244,
+          "viscosity": 0.0001295630812728171,
+          "thermal_conductivity": null,
+          "surface_tension": 0.006034062292003622,
+          "transport_notes": [
+            "no thermal conductivity: naphtha_1 (a petroleum cut) has no estimate of its liquid thermal conductivity",
+            "Propane, N-butane, above their Tc, left out: 0.0100113 of the liquid's moles (D9)"
+          ]
+        }
+      ]
+    }
+  ],
+  "units": [
+    {
+      "name": "stabiliser",
+      "type": "column",
+      "inlets": [
+        "raw"
+      ],
+      "outlets": [
+        "LPG",
+        "stable naphtha"
+      ],
+      "energy": [
+        {
+          "name": "condenser",
+          "rate": -899282.7143806161
+        },
+        {
+          "name": "reboiler",
+          "rate": 2611544.538656987
+        }
+      ],
+      "balance": {
+        "component": 3.552713678800501e-17,
+        "energy": 3.745682772324645e-15
+      },
+      "profile": null,
+      "warnings": [],
+      "column": {
+        "stages": [
+          {
+            "T": 328.14334015578714,
+            "P": 900000,
+            "V": 0,
+            "L": 34.337711878818,
+            "x": [
+              0.27995161094833704,
+              0.7100483890516629,
+              0.009733888772860907,
+              0.00025019449658026104,
+              0.000014715717822632622,
+              0.0000011278410709346531,
+              7.052685951148669e-8,
+              2.6448057535125997e-9
+            ],
+            "y": [
+              0.5098881408119624,
+              0.4883181170919737,
+              0.0017724476491862808,
+              0.000020618930796985896,
+              6.467407539218425e-7,
+              2.783050631279497e-8,
+              9.283679604556576e-10,
+              1.645247178755455e-11
+            ],
+            "K": [
+              1.8213438354032492,
+              0.6877251249653125,
+              0.18209039475857264,
+              0.08241160808415886,
+              0.04394897766571481,
+              0.024675911376176037,
+              0.013163324822431013,
+              0.006220673017556702
+            ],
+            "H_liquid": -134430.45127175451,
+            "H_vapour": -113354.07211393211
+          },
+          {
+            "T": 339.28233330282956,
+            "P": 900000,
+            "V": 48.622438701126285,
+            "L": 33.51625748857755,
+            "x": [
+              0.12960277319667135,
+              0.8282290988888423,
+              0.03974823111497511,
+              0.0021566474716941705,
+              0.0002293111845010168,
+              0.00003026034385508633,
+              0.0000034183086247803417,
+              2.594908363393979e-7
+            ],
+            "y": [
+              0.27995161094833704,
+              0.7100483890516629,
+              0.009733888772860909,
+              0.0002501944965802611,
+              0.000014715717822632627,
+              0.0000011278410709346534,
+              7.052685951148672e-8,
+              2.6448057535126e-9
+            ],
+            "K": [
+              2.1600742333153033,
+              0.8573091551652418,
+              0.24488860258220838,
+              0.11601084547384044,
+              0.06417357205953195,
+              0.037271257601558264,
+              0.02063209243314557,
+              0.010192289603835405
+            ],
+            "H_liquid": -132739.13240363824,
+            "H_vapour": -115935.23099067499
+          },
+          {
+            "T": 346.6092798938466,
+            "P": 900000,
+            "V": 47.80098431088584,
+            "L": 31.32779982779418,
+            "x": [
+              0.07269627090763768,
+              0.8078928429336578,
+              0.10558400213638129,
+              0.011202615324785564,
+              0.002065188805468082,
+              0.0004552539396234703,
+              0.00009034638183423561,
+              0.000013479570611806163
+            ],
+            "y": [
+              0.1745326445433791,
+              0.7929122705844064,
+              0.03077881997649564,
+              0.0015869278238316638,
+              0.00016518201094949271,
+              0.000021554459448706623,
+              0.0000024178658793643243,
+              1.827356097429852e-7
+            ],
+            "K": [
+              2.400847283695293,
+              0.9814572285417787,
+              0.2915102605860601,
+              0.14165690580489876,
+              0.079983975562977,
+              0.04734601410925472,
+              0.02676217719266877,
+              0.013556485959792749
+            ],
+            "H_liquid": -123838.37929058202,
+            "H_vapour": -114431.50340820629
+          },
+          {
+            "T": 355.84755674356575,
+            "P": 900000,
+            "V": 45.612526650102474,
+            "L": 26.8858985946798,
+            "x": [
+              0.05029823486397199,
+              0.6726589564794989,
+              0.21216095921672634,
+              0.043724392657262426,
+              0.013874003174025741,
+              0.005052817269704621,
+              0.0017336534323057185,
+              0.0004969829065042229
+            ],
+            "y": [
+              0.13760357011640348,
+              0.7772503550595707,
+              0.07556609289429166,
+              0.007772585219809549,
+              0.0014230308268452414,
+              0.00031303276186529734,
+              0.00006207419387024439,
+              0.00000925892734376772
+            ],
+            "K": [
+              2.73575346110142,
+              1.155489490733124,
+              0.35617341273942627,
+              0.17776313740331753,
+              0.10256814914886088,
+              0.06195212396501263,
+              0.035805422648797325,
+              0.018630273239969162
+            ],
+            "H_liquid": -104244.37398000779,
+            "H_vapour": -107439.86084442929
+          },
+          {
+            "T": 372.68472121781895,
+            "P": 900000,
+            "V": 41.17062541698809,
+            "L": 20.643941226033327,
+            "x": [
+              0.03814081298947378,
+              0.44993696737803335,
+              0.2824700742169758,
+              0.10904332307421573,
+              0.057621229408763186,
+              0.033541049499090474,
+              0.019163356371931294,
+              0.010083187061516381
+            ],
+            "y": [
+              0.1299796996938055,
+              0.6856317453289511,
+              0.14192604358346478,
+              0.02864040891267753,
+              0.009065328706282166,
+              0.003300062660118368,
+              0.0011321624911964203,
+              0.0003245486235041743
+            ],
+            "K": [
+              3.4078901183799544,
+              1.5238395487359209,
+              0.5024462997607531,
+              0.26265165170346694,
+              0.15732619382299204,
+              0.09838877165152077,
+              0.05907955105686532,
+              0.03218710726322342
+            ],
+            "H_liquid": -74156.95967280462,
+            "H_vapour": -92875.03378441813
+          },
+          {
+            "T": 400.9353391266456,
+            "P": 900000,
+            "V": 34.92866804834162,
+            "L": 146.69216533287985,
+            "x": [
+              0.02955194543172033,
+              0.24539327832002247,
+              0.20371317859400015,
+              0.1368047675892784,
+              0.11366116389011086,
+              0.10020082947064866,
+              0.08984984617635244,
+              0.08082499052786657
+            ],
+            "y": [
+              0.13703382507759856,
+              0.5563143590617808,
+              0.17092955116480715,
+              0.06455035472727154,
+              0.034061976873803766,
+              0.019824276278212444,
+              0.011326175093338144,
+              0.005959481723187398
+            ],
+            "K": [
+              4.637049205244872,
+              2.2670317739358765,
+              0.839069677988135,
+              0.4718428740807309,
+              0.299679993658479,
+              0.19784543085064452,
+              0.1260566998757876,
+              0.07373315708750634
+            ],
+            "H_liquid": -44362.0810165876,
+            "H_vapour": -73060.65814164042
+          },
+          {
+            "T": 405.5069812836533,
+            "P": 900000,
+            "V": 60.97689215518813,
+            "L": 150.18168732794885,
+            "x": [
+              0.01477698843655747,
+              0.24110954186442082,
+              0.2227597714757029,
+              0.13964071154160895,
+              0.11391912942894841,
+              0.09954908942567454,
+              0.0887481944657185,
+              0.07949657336136866
+            ],
+            "y": [
+              0.07107727202642503,
+              0.5762858253531272,
+              0.20161091424169716,
+              0.07202572448426214,
+              0.03771784554969134,
+              0.021973494230863606,
+              0.012614923666932527,
+              0.006694000447001026
+            ],
+            "K": [
+              4.809997133826247,
+              2.390141098924988,
+              0.9050598000980958,
+              0.5157931643938991,
+              0.3310931688010839,
+              0.22073023829383676,
+              0.14214287674106316,
+              0.084204892914969
+            ],
+            "H_liquid": -41285.803734348854,
+            "H_vapour": -67697.44384307064
+          },
+          {
+            "T": 410.62750719698823,
+            "P": 900000,
+            "V": 64.46641415025718,
+            "L": 153.57207828037025,
+            "x": [
+              0.00687137473710795,
+              0.2165941602813949,
+              0.25064289883699364,
+              0.1447362582013138,
+              0.11517177215741603,
+              0.0994929612865468,
+              0.08804474681656199,
+              0.07844582768266495
+            ],
+            "y": [
+              0.03440962820918847,
+              0.5483954018892718,
+              0.2460958664810948,
+              0.08213881596385647,
+              0.042429563792845626,
+              0.024689584300234383,
+              0.01422917582451009,
+              0.007611963538998401
+            ],
+            "K": [
+              5.007677433652953,
+              2.5319029893364036,
+              0.9818585231139701,
+              0.5675068361212539,
+              0.3684024565919953,
+              0.24815408025826696,
+              0.16161300178596752,
+              0.09703465134934769
+            ],
+            "H_liquid": -36284.39114480287,
+            "H_vapour": -59267.78660302992
+          },
+          {
+            "T": 416.7238245831435,
+            "P": 900000,
+            "V": 67.85680510267858,
+            "L": 157.60957942898952,
+            "x": [
+              0.002963768834993625,
+              0.17662163817309487,
+              0.2859095222050427,
+              0.1525569584056889,
+              0.11736111191228782,
+              0.09978869020683427,
+              0.08743756889722162,
+              0.07736074136483612
+            ],
+            "y": [
+              0.015536888058430126,
+              0.47755951016251635,
+              0.30803440493864215,
+              0.09654396804168071,
+              0.04883641603148107,
+              0.02830282947930193,
+              0.016360409219940947,
+              0.00882557406800645
+            ],
+            "K": [
+              5.242273916569997,
+              2.7038561928323457,
+              1.077384210791456,
+              0.6328388363967314,
+              0.4161209384926409,
+              0.28362762774657146,
+              0.18710960776107313,
+              0.11408336983722424
+            ],
+            "H_liquid": -29530.437865936052,
+            "H_vapour": -47050.24590855895
+          },
+          {
+            "T": 423.58762514105746,
+            "P": 900000,
+            "V": 71.89430625129782,
+            "L": 162.47738949636656,
+            "x": [
+              0.0011789389039217708,
+              0.12944153924138216,
+              0.32110087092931994,
+              0.16360594499702288,
+              0.12091118420974561,
+              0.10059119612453885,
+              0.08695066333098919,
+              0.07621966226307955
+            ],
+            "y": [
+              0.006483832583916243,
+              0.3752746327982919,
+              0.382124269391799,
+              0.11639524377327067,
+              0.05736129131719229,
+              0.03294909379578355,
+              0.019055039003298347,
+              0.010356597336447938
+            ],
+            "K": [
+              5.499718910240052,
+              2.8991824030961264,
+              1.190044325591105,
+              0.7114365176362552,
+              0.47440848166441896,
+              0.3275544487510646,
+              0.2191477128905023,
+              0.13587828952457356
+            ],
+            "H_liquid": -21876.130568672914,
+            "H_vapour": -31639.36089539735
+          },
+          {
+            "T": 430.66115427886916,
+            "P": 900000,
+            "V": 76.76211631867487,
+            "L": 167.48880741713884,
+            "x": [
+              0.00043138259450544694,
+              0.0847566321537868,
+              0.34355664255770624,
+              0.17806917090978464,
+              0.1272921121816273,
+              0.10304779409157717,
+              0.08733338412815292,
+              0.07551288138285953
+            ],
+            "y": [
+              0.002482776797813196,
+              0.26281415396107743,
+              0.4505101296356487,
+              0.1420750836606715,
+              0.06868034102318053,
+              0.038886287150134556,
+              0.02236086268674359,
+              0.012190365084730552
+            ],
+            "K": [
+              5.755394003922536,
+              3.1008093087537256,
+              1.311312528500967,
+              0.7978645766405638,
+              0.5395490721780442,
+              0.37736166497243834,
+              0.2560402635254725,
+              0.16143424620395444
+            ],
+            "H_liquid": -14537.291689878533,
+            "H_vapour": -15304.249710983824
+          },
+          {
+            "T": 437.87804734838977,
+            "P": 900000,
+            "V": 81.77353423944717,
+            "L": 171.27188620888197,
+            "x": [
+              0.00014506507631324947,
+              0.04932400869069482,
+              0.33929089567879717,
+              0.19410475597364737,
+              0.13901647984264043,
+              0.11021037915369279,
+              0.09103878706923894,
+              0.07686962851497532
+            ],
+            "y": [
+              0.0008717250980937551,
+              0.16311676671936556,
+              0.48857338030011355,
+              0.17301820758722855,
+              0.08495069807894186,
+              0.04769942892197349,
+              0.027103080788787,
+              0.01466671250549616
+            ],
+            "K": [
+              6.009200286162441,
+              3.307046021791376,
+              1.4399837617884106,
+              0.8913651122011578,
+              0.6110836511980574,
+              0.4328034191358214,
+              0.2977091595934152,
+              0.19079983588887608
+            ],
+            "H_liquid": -8315.794329939516,
+            "H_vapour": -675.5689127489729
+          },
+          {
+            "T": 446.6103394924496,
+            "P": 900000,
+            "V": 85.55661303119028,
+            "L": 172.07430548565995,
+            "x": [
+              0.00004418479415263942,
+              0.024920979572252522,
+              0.2955990931722256,
+              0.203052074017876,
+              0.15664637889459382,
+              0.12748861635202155,
+              0.10523144833796483,
+              0.08701722485891306
+            ],
+            "y": [
+              0.00027908836335804253,
+              0.0887209416447381,
+              0.473621733504849,
+              0.20534245459272865,
+              0.11029339682301169,
+              0.06448523459227662,
+              0.03718397697565133,
+              0.020073173503386627
+            ],
+            "K": [
+              6.316389353176854,
+              3.5600904606302723,
+              1.6022435266027748,
+              1.0112797694184152,
+              0.7040915825907939,
+              0.5058117064681289,
+              0.3533542259746348,
+              0.2306804605172439
+            ],
+            "H_liquid": -3039.5320643245577,
+            "H_vapour": 11166.035874198446
+          },
+          {
+            "T": 460.68181996606995,
+            "P": 900000,
+            "V": 86.35903230796825,
+            "L": 85.71527317769169,
+            "x": [
+              0.000011289868211319253,
+              0.01,
+              0.20520870607632338,
+              0.18288785848886968,
+              0.16768639604157407,
+              0.1558508858452643,
+              0.1447939111705584,
+              0.1335609525091989
+            ],
+            "y": [
+              0.00007683450649732064,
+              0.039730731441095256,
+              0.385315669603197,
+              0.22306597640065146,
+              0.14568865900878986,
+              0.09933777199235981,
+              0.06596390192562346,
+              0.04082045512178594
+            ],
+            "K": [
+              6.805615890209077,
+              3.9730731441095255,
+              1.8776770097652988,
+              1.2196871801319,
+              0.8688162095908462,
+              0.6373898451304716,
+              0.4555709656044998,
+              0.3056316562205894
+            ],
+            "H_liquid": 2706.1052186239795,
+            "H_vapour": 21498.210111992066
+          }
+        ],
+        "specs": [
+          {
+            "spec": "distillate.x[naphtha] = 0.01",
+            "lhs": 0.01,
+            "rhs": 0.01,
+            "residual": 0
+          },
+          {
+            "spec": "bottoms.x['n-butane'] = 0.01",
+            "lhs": 0.01,
+            "rhs": 0.01,
+            "residual": 0
+          }
+        ],
+        "method": "inside-out, then Naphtali–Sandholm",
+        "iterations": 3,
+        "residuals": [
+          0.004610644173905776,
+          0.00003040877960902577,
+          4.078124504758307e-10,
+          7.105427357601002e-15
+        ],
+        "outer": 4,
+        "inner": 17,
+        "fallback": ""
+      },
+      "shortcut": null,
+      "exchanger": null,
+      "extractor": null,
+      "pipe": null,
+      "yields": null
+    }
+  ],
+  "solver": {
+    "method": "wegstein",
+    "tol": 1e-9,
+    "max_iterations": 100
+  },
+  "blocks": [
+    {
+      "units": [
+        "stabiliser"
+      ],
+      "tears": [],
+      "cycles": 0,
+      "solved_by": "",
+      "iterations": 0,
+      "residuals": [],
+      "specs": [],
+      "spec_residuals": [],
+      "loops": []
+    }
+  ],
+  "notes": [],
+  "balance": {
+    "component": 3.552713678800501e-17,
+    "energy": 3.7456827723246446e-15
+  },
+  "worst_unit": {
+    "component": 3.552713678800501e-17,
+    "energy": 3.745682772324645e-15
+  },
+  "specs": [],
+  "loops": [],
+  "assays": [
+    {
+      "name": "naphtha",
+      "kind": "D86",
+      "specific_gravity": 0.735,
+      "watson_k": 11.988621198318919,
+      "molar_mass": 0.10347323849107591,
+      "distilled": [
+        0,
+        0.1,
+        0.3,
+        0.5,
+        0.7000000000000001,
+        0.9,
+        0.9500000000000001
+      ],
+      "temperatures": [
+        328.15,
+        351.15,
+        368.15,
+        383.15,
+        400.15,
+        422.15,
+        430.15
+      ],
+      "true_distilled": [
+        0,
+        0.1,
+        0.3,
+        0.5,
+        0.7,
+        0.9,
+        0.95,
+        1
+      ],
+      "true_temperatures": [
+        304.4764293153078,
+        331.11140081472,
+        360.4664210605024,
+        383.4471307296568,
+        404.15772018412065,
+        430.96424674890267,
+        436.22186723469264,
+        441.4794877204826
+      ],
+      "cuts": [
+        {
+          "name": "naphtha_1",
+          "from": 0,
+          "to": 0.16666666666666666,
+          "mass_fraction": 0.15820206963746497,
+          "mole_fraction": 0.2085713675507265
+        },
+        {
+          "name": "naphtha_2",
+          "from": 0.16666666666666666,
+          "to": 0.3333333333333333,
+          "mass_fraction": 0.16261104085819197,
+          "mole_fraction": 0.18446890248579506
+        },
+        {
+          "name": "naphtha_3",
+          "from": 0.3333333333333333,
+          "to": 0.5,
+          "mass_fraction": 0.16575141984894723,
+          "mole_fraction": 0.16909994652817897
+        },
+        {
+          "name": "naphtha_4",
+          "from": 0.5,
+          "to": 0.6666666666666666,
+          "mass_fraction": 0.1683991755250157,
+          "mole_fraction": 0.15716255724839615
+        },
+        {
+          "name": "naphtha_5",
+          "from": 0.6666666666666666,
+          "to": 0.8333333333333334,
+          "mass_fraction": 0.17106054838228016,
+          "mole_fraction": 0.14601236068126777
+        },
+        {
+          "name": "naphtha_6",
+          "from": 0.8333333333333334,
+          "to": 1,
+          "mass_fraction": 0.17397574574809985,
+          "mole_fraction": 0.1346848655056355
+        }
+      ],
+      "notes": [
+        "its D86 temperatures are turned into true boiling points by the API's method (Riazi and Daubert's)",
+        "it carries on in a straight line past 95 %"
+      ]
+    }
+  ],
+  "models": [],
+  "crossings": []
+}

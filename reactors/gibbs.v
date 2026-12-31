@@ -4,6 +4,7 @@ import equilibrium
 import flowsheet
 import kinetics
 import math
+import quantity
 import thermo
 
 // Gibbs is the Gibbs reactor (D9, D10): its outlet the equilibrium over every
@@ -58,13 +59,13 @@ pub fn new_gibbs(name string, p GibbsParams) !Gibbs {
 // check_thermal checks a reactor's temperature, duty and pressure drop.
 fn check_thermal(name string, thermal Thermal, t f64, duty f64, drop f64) ! {
 	if thermal == .isothermal && (!(t >= 0) || math.is_inf(t, 1)) {
-		return spec_error(name, 'a temperature of ${t} K')
+		return spec_error(name, 'a temperature of ${quantity.said(t, .temperature)}')
 	}
 	if !math.is_finite(duty) {
-		return spec_error(name, 'a duty of ${duty} W')
+		return spec_error(name, 'a duty of ${quantity.said(duty, .power)}')
 	}
 	if !(drop >= 0) || math.is_inf(drop, 1) {
-		return spec_error(name, 'a pressure drop of ${drop} Pa')
+		return spec_error(name, 'a pressure drop of ${quantity.said(drop, .pressure_difference)}')
 	}
 }
 

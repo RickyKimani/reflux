@@ -200,7 +200,7 @@
       spellcheck="false"
     />
   </label>
-  <span class="secondary">{counted(own.length, 'component')}</span>
+  <span class="secondary total">{counted(own.length, 'component')}</span>
 </div>
 {#if refusal}
   <div class="refusal" role="alert">
@@ -363,6 +363,9 @@
     background: var(--bg);
     border: var(--line) solid var(--rule-strong);
     border-radius: var(--radius);
+  }
+  .total {
+    flex: none;
   }
   .find:focus-within {
     border-color: var(--accent);

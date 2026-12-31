@@ -476,7 +476,7 @@ fn test_what_cannot_be_held_is_refused() {
 		'p is held twice':                 refusal(r, fl, 1.0, [Held.p, .p]!, identity(3))
 		'a vapour fraction is held of':    refusal(r, fl, 1.0, [Held.h, .beta]!, identity(3))
 		'a vapour fraction is held of a':  refusal(one, fl, 1.0, by_pb, identity(3))
-		'a flash of 0.0 mol':              refusal(r, fl, 0.0, by_pt, identity(3))
+		'a flash of 0 mol':                refusal(r, fl, 0.0, by_pt, identity(3))
 		'moves of 8 amounts and 4 values': refusal(r, fl, 1.0, by_pt, identity(2))
 	} {
 		assert got.contains(why), '${why}: ${got}'

@@ -19,6 +19,8 @@ export interface Series {
   tone: Tone;
   /** Drawn as marks alone, not a line (a study's points with no neighbour). */
   dots?: boolean;
+  /** A line with a mark at each point: what's between them isn't anywhere (an extractor's stages). */
+  marked?: boolean;
 }
 
 /** A labelled point: a critical point, an azeotrope. */
@@ -33,9 +35,13 @@ export interface Mark {
 export interface Axis {
   name: string;
   unit: string;
+  /** What a point's readout calls it, where that isn't its name. */
+  short?: string;
   log?: boolean;
   /** Increasing downwards (a column's stages, from the top). */
   reversed?: boolean;
+  /** Counted, so its ticks are whole numbers (an extractor's stages). */
+  whole?: boolean;
 }
 
 export interface Plot {
@@ -134,8 +140,8 @@ export function tickLabel(v: number, step: number, largest = Math.abs(v)): strin
   return v.toFixed(Math.min(decimals, 15)).replace('-', minus);
 }
 
-/** An axis's ticks: about `count` on a linear axis, the powers of ten on a log axis. */
-export function ticks(scale: Scale, log: boolean | undefined, count = 6): Tick[] {
+/** An axis's ticks: about `count` on a linear axis, whole numbers alone if it counts, the powers of ten on a log axis. */
+export function ticks(scale: Scale, log: boolean | undefined, count = 6, whole = false): Tick[] {
   if (log) {
     const [a, b] = scale.domain() as [number, number];
     const lo = Math.ceil(Math.log10(Math.min(a, b)) - 1e-12);
@@ -145,7 +151,7 @@ export function ticks(scale: Scale, log: boolean | undefined, count = 6): Tick[]
     for (let e = lo; e <= hi; e += every) out.push({ value: 10 ** e, label: `10${superscripted(e)}` });
     return out;
   }
-  const vs = scale.ticks(count);
+  const vs = scale.ticks(count).filter((v) => !whole || Number.isInteger(v));
   const [a = 0, b] = vs;
   const step = b === undefined ? Math.abs(a) : Math.abs(b - a);
   const largest = Math.max(0, ...vs.map((v) => Math.abs(v)));

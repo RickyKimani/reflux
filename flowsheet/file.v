@@ -18,9 +18,18 @@ import transport
 // and liquid pairs' Grunberg–Nissan G (D15); 6, which adds M7's columns
 // (D14); 7, M10b's (its D11), which the Python package writes, and which
 // adds its `python` unit from M10b step 7; 8, M12's equations of state; 9,
-// M14's [diagram], the layout (D6); and 10, M13's Newton (its D14). A later one
-// comes with a migration.
-const file_formats = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+// M14's [diagram], the layout (D6); 10, M13's Newton (its D14); and 11, M16's
+// closed loops and petroleum cuts (its D5 and D8). A later one comes with a migration.
+const file_formats = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+
+// known_format refuses a file's format if this reflux doesn't read it.
+fn (s &Section) known_format(given i64) ! {
+	if given !in file_formats.map(i64(it)) {
+		formats := file_formats.map(it.str())
+		return s.fail('format', 'this reflux reads format ${formats[..formats.len - 1].join(', ')} or ${formats.last()}, not ${given}',
+			[])
+	}
+}
 
 // How deep arrays and inline tables may nest. No flowsheet goes past 2, and
 // V's parser recurses, so it's what stops a file overflowing the stack.
@@ -60,6 +69,22 @@ pub:
 	records  []components.Record
 	kinetics ?kinetics.Kinetics
 	classes  ?Classes
+	// The transport properties of what flows in a unit (M16's pipe): [model]'s, and those
+	// of each model of a unit's own, by its name.
+	transport  ?transport.Model
+	transports map[string]transport.Model
+}
+
+// mass_defect is the furthest a component's molar mass is from its atoms', g/mol.
+pub fn (c Context) mass_defect() f64 {
+	mut worst := 0.0
+	for i, r in c.records {
+		f := c.species[i].formula or { continue }
+		atoms := f.mass() or { continue }
+		mw := r.constants.mw or { continue }
+		worst = math.max(worst, 1e3 * math.abs(mw - atoms))
+	}
+	return worst
 }
 
 // Loaded is a flowsheet file, read and checked: ready to solve, or to write
@@ -76,11 +101,18 @@ pub:
 	names []string
 	types []string
 	plan  Plan
+	// petroleum is the file's cuts and curves (M16's D8), and spreads the curves' names
+	// among the components.
+	petroleum Petroleum
+	spreads   []Spread
 	// What remaking a feed or unit needs (M8's D4): the file's text, for its
 	// lines, the makers and what they're given.
 	text    string
 	makers  map[string]Maker
 	context Context
+	// source is what reading the whole file again needs, for one of the numbers its
+	// components are made from.
+	source ?&Source
 	// What an expression over the flowsheet may name (M8's D3), and the
 	// file's specs (D5).
 	variables Variables
@@ -116,6 +148,13 @@ pub:
 	transport ?transport.Model
 }
 
+// Source is what a file was read with: its options, and its data, open.
+@[heap]
+struct Source {
+	params LoadParams
+	data   components.Database
+}
+
 // load reads a flowsheet file. See load_text.
 pub fn load(path string, params LoadParams) !Loaded {
 	text := os.read_file(path) or { return file_error(0, path, "it can't be read: ${err.msg()}", []) }
@@ -142,19 +181,24 @@ pub fn load_text(text string, params LoadParams) !Loaded {
 
 // fluid_free are the top-level tables that build no fluid: a change to them
 // keeps the feeds' flashes (Flashes).
-const fluid_free = ['feed', 'unit', 'estimate', 'spec', 'study', 'optimize', 'reconcile', 'controller',
-	'dynamic', 'fit', 'solver', 'diagram', 'reaction', 'site', 'definitions']
+const fluid_free = ['feed', 'loop', 'unit', 'estimate', 'spec', 'study', 'optimize', 'reconcile',
+	'controller', 'dynamic', 'fit', 'solver', 'diagram', 'reaction', 'site', 'definitions']
 
 // load_checked is load_text, the feeds' flashes kept in flashes when the
 // caller keeps them (params.flashes).
 fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
-	keeping := params.flashes != none
 	check_text(text)!
 	doc := toml.parse_text(text) or {
 		line, reason := syntax_error(err.msg(), text)
 		return file_error(line, '', reason, [])
 	}
-	root := doc.ast.table as map[string]ast.Value
+	return load_root(doc.ast.table as map[string]ast.Value, text, params, none, mut flashes)
+}
+
+// load_root is load_checked from the file's tables, on data already open if it is: a
+// file read, or read again with one of its cuts' numbers another.
+fn load_root(root map[string]ast.Value, text string, params LoadParams, opened ?components.Database, mut flashes Flashes) !Loaded {
+	keeping := params.flashes != none
 	mut top := Section{
 		path:  ''
 		table: root
@@ -166,25 +210,9 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 		}
 	}
 	given := top.integer('format')!
-	if given !in file_formats.map(i64(it)) {
-		formats := file_formats.map(it.str())
-		return top.fail('format', 'this reflux reads format ${formats[..formats.len - 1].join(', ')} or ${formats.last()}, not ${given}',
-			[])
-	}
-	mut names := top.child('components')!
-	component_names := names.strings('names')!
-	names.mark('names', .species)
-	if component_names.len == 0 {
-		return names.fail('names', 'a flowsheet needs at least one component', [])
-	}
-	for i, name in component_names {
-		if name in component_names[..i] {
-			return names.fail('names', '${name} is listed twice', [])
-		}
-	}
-	data := if names.has('data') { names.strings('data')! } else { []string{} }
-	names.finish()!
-	db := database(params, data) or { return top.fail('components', err.msg(), []) }
+	top.known_format(given)!
+	listed := read_components(mut top, given, params, opened, 'a flowsheet')!
+	component_names, db, names_line, spreads := listed.names, listed.db, listed.line, listed.spreads
 	if keeping {
 		mut models := ['${given}', params.dir]
 		for key, v in root {
@@ -200,6 +228,7 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 	}
 
 	mut model := top.child('model')!
+	model.spreads = spreads
 	// [model.NAME]: each a model of its own (M7's D16), which a unit takes
 	// by name, read before [model]'s own keys.
 	mut own := []string{}
@@ -215,7 +244,8 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 				[])
 		}
 		mut ms := model.child(key)!
-		m := read_model(mut ms, db, component_names, names.line('names'), int(given))!
+		ms.spreads = spreads
+		m := listed.noted(read_model(mut ms, db, component_names, names_line, int(given))!)
 		named << NamedModel{
 			name:      key
 			fluid:     m.fluid
@@ -226,7 +256,7 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 			transport: m.transport
 		}
 	}
-	modelled := read_model(mut model, db, component_names, names.line('names'), int(given))!
+	modelled := listed.noted(read_model(mut model, db, component_names, names_line, int(given))!)
 	fl := modelled.fluid
 	mut transported := modelled.transport
 	mut given_pairs := []GivenPair{}
@@ -250,12 +280,19 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 		}
 	}
 
+	mut transports := map[string]transport.Model{}
+	for m in named {
+		if moves := m.transport {
+			transports[m.name] = moves
+		}
+	}
+
 	// The file's components as reactions know them, for a reactor's maker,
 	// and in format 2 its reactions.
 	mut records := []components.Record{}
 	mut species := []kinetics.Species{}
 	for name in component_names {
-		r := db.find(name) or { return names.fail('names', err.msg(), []) }
+		r := db.find(name) or { return file_error(names_line, 'components.names', err.msg(), []) }
 		records << r
 		species << species_of(r)
 	}
@@ -264,11 +301,13 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 		built = read_reactions(mut top, species)!
 	}
 	context := Context{
-		format:   int(given)
-		species:  species
-		records:  records
-		kinetics: built
-		classes:  params.classes
+		format:     int(given)
+		species:    species
+		records:    records
+		kinetics:   built
+		classes:    params.classes
+		transport:  transported
+		transports: transports
 	}
 
 	mut solver := if top.has('solver') {
@@ -291,7 +330,7 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 	}
 	for name in feeds.table.keys() {
 		mut s := feeds.child(name)!
-		s.components = component_names
+		s.components, s.spreads = component_names, spreads
 		stream := read_stream(mut s, fl, '', cache) or { return s.located(err) }
 		sheet.add_feed(name, stream) or { return s.located(err) }
 	}
@@ -301,7 +340,7 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 		mut es := top.child('estimate')!
 		for name in es.table.keys() {
 			mut s := es.child(name)!
-			s.components = component_names
+			s.components, s.spreads = component_names, spreads
 			estimates[name] = read_stream(mut s, fl, '', cache) or { return s.located(err) }
 		}
 	}
@@ -321,7 +360,7 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 	mut types := []string{}
 	for name in units.table.keys() {
 		mut s := units.child(name)!
-		s.components = component_names
+		s.components, s.spreads = component_names, spreads
 		s.context = context
 		types << read_unit(mut s, name, makers, named, mut sheet)!
 	}
@@ -333,7 +372,7 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 		for k, f in sheet.feeds {
 			if fl2 := sheet.taker_fluid(f.name) {
 				mut s := feeds.child(f.name)!
-				s.components = component_names
+				s.components, s.spreads = component_names, spreads
 				sheet.feeds[k] = Feed{f.name, read_stream(mut s, fl2, sheet.taker_model(f.name),
 					cache) or { return s.located(err) }}
 			}
@@ -344,10 +383,33 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 		for name, _ in estimates {
 			if fl2 := sheet.maker_fluid(name) {
 				mut s := es.child(name)!
-				s.components = component_names
+				s.components, s.spreads = component_names, spreads
 				estimates[name] = read_stream(mut s, fl2, sheet.maker_model(name), cache) or {
 					return s.located(err)
 				}
+			}
+		}
+	}
+	if top.has('loop') {
+		if given < 11 {
+			return top.fail('loop', 'a closed loop needs format 11 (M16), and this file is format ${given}',
+				[])
+		}
+		mut loops := top.child('loop')!
+		for name in loops.table.keys() {
+			mut s := loops.child(name)!
+			s.components, s.spreads = component_names, spreads
+			x := read_loop(mut s, name, fl)!
+			made := sheet.stream_order()
+			if x.stream !in made {
+				return s.fail('stream', 'there is no stream ${x.stream}', quantity.closest(x.stream, made))
+			}
+			if x.stream in estimates {
+				return s.fail('stream', "${x.stream} has an [estimate] too: a closed loop's first guess is its own T and P",
+					[])
+			}
+			sheet.add_loop(name, x.stream, x.flows, t: x.t, p: x.p, line: x.line) or {
+				return s.located(err)
 			}
 		}
 	}
@@ -369,10 +431,13 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 		root:      root
 		names:     component_names
 		types:     types
+		petroleum: listed.petroleum
+		spreads:   spreads
 		text:      text
 		makers:    makers
 		context:   context
-		variables: sheet.variables(members, keys)
+		source:    listed.source(params)
+		variables: sheet.variables(members, keys, spreads)
 	}
 	if top.has('spec') {
 		if given < 3 {
@@ -458,8 +523,9 @@ fn load_checked(text string, params LoadParams, mut flashes Flashes) !Loaded {
 	}
 	// So does one with a feed no unit takes yet (after step 18), from format 9.
 	// And one with a unit that lacks a setting (the owner's review).
+	// And one with a closed loop that nothing says what goes round (M16).
 	if sheet.open_ports().len > 0 || sheet.unfinished()
-		|| (given >= 9 && sheet.untaken_feeds().len > 0) {
+		|| (given >= 9 && (sheet.untaken_feeds().len > 0 || sheet.unfilled().len > 0)) {
 		sheet.graph() or { return located_plan(err, mut units, mut top) }
 		return loaded
 	}
@@ -481,7 +547,7 @@ fn located_plan(err IError, mut units Section, mut top Section) IError {
 		mut s := units.child(err.unit) or { return err }
 		return s.located(err)
 	}
-	if err is FlowsheetError && err.key.starts_with('spec.') {
+	if err is FlowsheetError && (err.key.starts_with('spec.') || err.key.starts_with('loop.')) {
 		return err
 	}
 	return top.located(err)
@@ -497,6 +563,8 @@ fn located_plan(err IError, mut units Section, mut top Section) IError {
 //     a header's ]) right after it, as `1-butanol  0.2`. Until 0.5.3 V read
 //     such a key up to the next =, or past the end of the text for ever; now
 //     it refuses most of them, but with no line, in its parser's own words;
+//   - a second key on a line, or a header or a key after one, as `a = "x"b = "y"`. V
+//     reads these in a table such as [[model.pairs]], which TOML doesn't (M16 step 14);
 //   - nesting past max_nesting. V stops at 1024, with no line.
 // It walks strings and comments as TOML has them, and knows where a key may
 // start: a line's start outside any brackets, after { or , in an inline
@@ -512,12 +580,17 @@ pub fn check_text(text string) ! {
 	// strings, comments and blanks since a key could start (0 there).
 	mut keying := true
 	mut prev := u8(0)
+	// full is whether the line has a key and its = already, or a header.
+	mut full := false
 	for i < text.len {
 		c := text[i]
 		match c {
 			`\n` {
 				line++
 				keying = open.len == 0
+				if open.len == 0 {
+					full = false
+				}
 				prev = 0
 				i++
 			}
@@ -535,6 +608,9 @@ pub fn check_text(text string) ! {
 				prev = c
 			}
 			`[`, `{` {
+				if full && open.len == 0 && prev != `=` {
+					return file_error(line, '', second_on_a_line, [])
+				}
 				header := c == `[` && ((open.len == 0 && prev == 0)
 					|| (open.len == 1 && open[0] == `h` && prev == `[`))
 				open << if header { u8(`h`) } else { c }
@@ -547,6 +623,7 @@ pub fn check_text(text string) ! {
 			}
 			`]`, `}` {
 				if open.len > 0 {
+					full = full || open.last() == `h`
 					open.delete_last()
 				}
 				keying = false
@@ -554,6 +631,12 @@ pub fn check_text(text string) ! {
 				i++
 			}
 			`=` {
+				if open.len == 0 {
+					if full {
+						return file_error(line, '', second_on_a_line, [])
+					}
+					full = true
+				}
 				keying = false
 				prev = c
 				i++
@@ -611,6 +694,8 @@ pub fn check_text(text string) ! {
 		}
 	}
 }
+
+const second_on_a_line = 'a key or a table begins a line of its own, and there is something before it on this one'
 
 // number_fault is why a bare value that begins like a number isn't one, or ''.
 // A date, a time and a hexadecimal, octal or binary number are V's to judge,
@@ -810,6 +895,7 @@ const liquid_models = {
 // read_model builds the fluid from [model]: an equation of state, or in
 // format 4 a γ–φ fluid, whose liquid is an activity model (D12).
 fn read_model(mut s Section, db components.Database, names []string, names_line int, format int) !Modelled {
+	s.cuts_allowed(db, names)!
 	if s.has('mixing') {
 		return read_ge_cubic(mut s, db, names, names_line, format)
 	}
@@ -870,20 +956,16 @@ fn read_model(mut s Section, db components.Database, names []string, names_line 
 	mut pairs := []components.Kij{}
 	if s.has('kij_overrides') {
 		for mut t in s.tables('kij_overrides')! {
-			a := t.text('a')!
-			b := t.text('b')!
+			a := t.species('a')!
+			b := t.species('b')!
 			k := t.number('k')!
 			t.finish()!
-			for name in [a, b] {
-				if name !in names {
-					return t.fail('a', '${name} is not one of the components', quantity.closest(name,
-						names))
+			for p in s.pairs_of(t, a, b, names)! {
+				pairs << components.Kij{
+					cas1: (db.find(p[0]) or { return t.fail('a', err.msg(), []) }).ids.cas
+					cas2: (db.find(p[1]) or { return t.fail('b', err.msg(), []) }).ids.cas
+					k:    k
 				}
-			}
-			pairs << components.Kij{
-				cas1: (db.find(a) or { return t.fail('a', err.msg(), []) }).ids.cas
-				cas2: (db.find(b) or { return t.fail('b', err.msg(), []) }).ids.cas
-				k:    k
 			}
 		}
 	}
@@ -983,8 +1065,8 @@ fn read_transport(mut s Section, names []string) ![]GivenPair {
 	mut out := []GivenPair{}
 	if s.has('pairs') {
 		for mut t in s.tables('pairs')! {
-			a := t.text('a')!
-			b := t.text('b')!
+			a := t.species('a')!
+			b := t.species('b')!
 			for k, name in [a, b] {
 				if name !in names {
 					return t.fail(['a', 'b'][k], '${name} is not one of the components',
@@ -1389,6 +1471,31 @@ fn read_stream(mut s Section, fl thermo.Fluid, model string, cache Kept) !Stream
 	return out
 }
 
+// read_loop reads [loop.NAME] (M16's D5): the stream it's known by, what goes round, as a
+// feed gives its flows, and a first guess at that stream's T and P, either or neither.
+fn read_loop(mut s Section, name string, fl thermo.Fluid) !Loop {
+	stream := s.text('stream')!
+	s.mark('stream', .stream)
+	flows := read_flows(mut s, fl)!
+	check_round(flows) or { return s.fail('', err.msg(), []) }
+	mut t, mut p := ?f64(none), ?f64(none)
+	if s.has('T') {
+		t = s.quantity('T', .temperature)!
+	}
+	if s.has('P') {
+		p = s.quantity('P', .pressure)!
+	}
+	s.finish()!
+	return Loop{
+		name:   name
+		stream: stream
+		flows:  flows
+		t:      t
+		p:      p
+		line:   s.line('')
+	}
+}
+
 // read_flows is a stream's molar flows, by whichever basis it's given (D9).
 fn read_flows(mut s Section, fl thermo.Fluid) ![]f64 {
 	comps := fl.model.components()
@@ -1500,6 +1607,12 @@ fn make_unit(mut s Section, name string, makers map[string]Maker) !Made {
 		s.text('model')!
 	} else {
 		''
+	}
+	if own := s.context.transports[model] {
+		s.context = Context{
+			...s.context
+			transport: own
+		}
 	}
 	s.lacks = &Lacks{
 		off: s.context.format < 9

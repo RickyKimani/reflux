@@ -5,9 +5,10 @@
 // nothing imports it until bundle E (D2).
 module envelope
 
-import math
 import flash
+import math
 import numeric.continuation
+import quantity
 import thermo
 
 // Critical is one critical point of a composition: Heidemann and Khalil's
@@ -315,7 +316,7 @@ fn (sp SpinodalModel) critical(t f64, v f64) !Critical {
 	c := sp.criticality(t, v)
 	p := thermo.pressure(sp.model, t, v, sp.n)
 	if !(p > 0.0) || !math.is_finite(p) {
-		return refuse('critical point', 'P = ${p} Pa at T = ${t} K, V = ${v} m³/mol')
+		return refuse('critical point', 'P = ${quantity.said(p, .pressure)} at T = ${quantity.said(t, .temperature)}, V = ${quantity.figures(v, 6)} m³/mol')
 	}
 	mut stable := false
 	if st := flash.stability(thermo.by_roots(sp.model), t, p, sp.n) {
@@ -421,7 +422,7 @@ fn (mut c Spinodal) accept(p continuation.Point) ?string {
 		return 'below the scan'
 	}
 	if !(t <= c.t_hi) {
-		return 'above ${c.t_hi} K'
+		return 'above ${quantity.said(c.t_hi, .temperature)}'
 	}
 	if !(p.x[1] > c.v_lo) || !(p.x[1] < c.v_hi) {
 		return 'V outside the scan'

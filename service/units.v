@@ -210,6 +210,21 @@ pub fn shown(si f64, d quantity.Dimension, set UnitSet) string {
 	return '${sig(x)} ${unit}'.trim_space()
 }
 
+// restated is a message with its SI amounts (quantity.said) in a set's units: to five
+// figures, as six of one unit's aren't quite six of another's.
+pub fn restated(text string, set UnitSet) string {
+	mut out := text
+	for a in quantity.amounts(text).reverse() {
+		unit := display_unit(set, a.dimension)
+		if unit == display_unit(si_set, a.dimension) {
+			continue
+		}
+		x := in_unit(a.si, a.dimension, unit) or { continue }
+		out = '${out[..a.from]}${quantity.figures(x, 5)} ${unit}${out[a.to..]}'
+	}
+	return out
+}
+
 // sig is a number to six significant figures, rounded by math.round so tcc
 // and gcc give the same text, and written without a trailing .0.
 pub fn sig(x f64) string {

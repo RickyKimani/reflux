@@ -6,6 +6,7 @@ import json2
 import math
 import os
 import quantity { Dimension }
+import rand
 
 struct Factor {
 	unit      string
@@ -639,4 +640,53 @@ fn test_random_units_never_panic() {
 fn test_molar_gas_constant_is_avogadro_times_boltzmann() {
 	assert i64(602214076) * 1380649 == 831446261815324
 	assert quantity.molar_gas_constant.str() == '8.31446261815324'
+}
+
+// Every amount said writes is one amounts reads, and to the six figures it wrote (M16's
+// D16); and what isn't a message's own amount, it leaves.
+fn test_amounts_are_read_as_they_were_said() {
+	for x, want in {
+		673.15:             '673.15 K'
+		333.33333333333337: '333.333 K'
+		1.1e7:              '11000000 K'
+		0.00012345678:      '0.000123457 K'
+		9.99999999e8:       '1e9 K'
+		1.23456789e10:      '1.23457e10 K'
+		2.5e-5:             '2.5e-5 K'
+		-12.5:              '-12.5 K'
+		999999.7:           '1000000 K'
+		99999.96:           '100000 K'
+		0.0:                '0 K'
+		1.0:                '1 K'
+	} {
+		assert quantity.said(x, .temperature) == want
+	}
+	assert quantity.said(math.nan(), .pressure) == 'nan Pa'
+	// A tie, by a power of ten that's exact: a C library's 10⁻¹¹ may give 1.20258.
+	assert quantity.figures(1.202585e16, 6) == '1.20259e16'
+	assert quantity.figures(212.0004, 5) == '212' && quantity.figures(0.1, 3) == '0.1'
+	kinds := [quantity.Dimension.temperature, .temperature_difference, .pressure, .pressure_difference,
+		.molar_flow, .mass_flow, .volume_flow, .power, .molar_enthalpy, .specific_enthalpy]
+	mut rng := rand.new_default(seed_: [u32(16), 3])
+	for _ in 0 .. 2000 {
+		d := kinds[rng.intn(kinds.len)!]
+		x := math.exp(rng.f64_in_range(-30.0, 30.0)!) * if rng.intn(4)! == 0 { -1.0 } else { 1.0 }
+		text := quantity.said(x, d)
+		for before in ['', 'an outlet at ', '(', 'P = '] {
+			for after in ['', ' is above the lowest', ', and more', ')', '.', "'s"] {
+				found := quantity.amounts(before + text + after)
+				assert found.len == 1, before + text + after
+				a := found[0]
+				assert a.dimension == d && a.from == before.len && a.to == before.len + text.len, text
+				assert math.abs(a.si - x) <= 5.001e-6 * math.abs(x), '${text}: ${a.si} from ${x}'
+			}
+		}
+	}
+	both := quantity.amounts('from 200 K to -5.5 K, 3 W/K and 12 mol/s')
+	assert both.map(it.si) == [200.0, -5.5, 12.0]
+	assert quantity.amounts('it holds 30 bar, 2 barg').map(it.si) == [3e6]
+	for text in ['792.8020 K / (1.98721*T)', '300 K * x', '3 kW/K', 'x2 K', 'a-5 Kelvin', '5  K',
+		'20 J/mol/K', '7 Pascal', '4 Pa·s', '1.5.2 K', '2 J/(mol K)', 'stage 3', '8 Watts', '5'] {
+		assert quantity.amounts(text).len == 0, text
+	}
 }

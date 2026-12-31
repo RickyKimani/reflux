@@ -104,7 +104,16 @@ fn example_column(c map[string]json2.Any, k_alone bool) !ExampleColumn {
 	base := base_fluid(db, m)!
 	nc := ex_field(m, 'cas').as_array().len
 	gamma := ex_field(m, 'kind').str() == 'gamma_phi'
-	lambda := if gamma { 4e4 } else { 2e4 }
+	// λ doesn't move the answer, but Newton takes K's T-dependence from it, so it's near
+	// the mixture's latent heat. Trays with an efficiency have only Newton, and the PR
+	// depropanizer's 70 % trays take 14 to 15 kJ/mol.
+	lambda := if gamma {
+		4e4
+	} else if 'efficiency' in c {
+		1.5e4
+	} else {
+		2e4
+	}
 	// An example whose own enthalpy is None is constant molar overflow on
 	// its own settings too, its vapour pressures then all that differs.
 	cmo := k_alone || ex_field(c, 'enthalpy').str() == 'None'
@@ -157,24 +166,26 @@ fn example_column(c map[string]json2.Any, k_alone bool) !ExampleColumn {
 		else { columns.Condenser.none }
 	}
 	col := columns.new_column(fl, columns.Config{
-		stages:    ex_field(c, 'stages').int()
-		condenser: cond
-		reboiler:  if ex_field(c, 'reboiler').str() == 'partial' {
+		stages:     ex_field(c, 'stages').int()
+		condenser:  cond
+		reboiler:   if ex_field(c, 'reboiler').str() == 'partial' {
 			columns.Reboiler.partial
 		} else {
 			columns.Reboiler.none
 		}
-		feeds:     feeds
-		draws:     draws
-		heaters:   heaters
-		pressure:  columns.Pressure{
+		feeds:      feeds
+		draws:      draws
+		heaters:    heaters
+		pressure:   columns.Pressure{
 			top:       ex_field(pm, 'top').f64()
 			condenser: (pm['condenser'] or { json2.Any(0.0) }).f64()
 			bottom:    (pm['bottom'] or { json2.Any(0.0) }).f64()
 			drop:      (pm['drop'] or { json2.Any(0.0) }).f64()
 		}
-		specs:     ex_field(c, 'specs').as_array().map(it.str())
-		keys:      keys
+		specs:      ex_field(c, 'specs').as_array().map(it.str())
+		keys:       keys
+		// Only the cases with Murphree efficiencies have one (M16's step 11).
+		efficiency: (c['efficiency'] or { json2.Any(1.0) }).f64()
 	})!
 	return ExampleColumn{col, fl}
 }
@@ -233,7 +244,12 @@ fn feed_parts(c map[string]json2.Any, f map[string]json2.Any, k int, base thermo
 				continue
 			}
 			to = stage - 1
-		} else if !vap && below && stage < n {
+		} else if !vap && below {
+			// And below the bottom stage, out with its liquid (Seader's 10-39 with its
+			// gas cold: ChemSep's products are short of its feeds by just that).
+			if stage == n {
+				continue
+			}
 			to = stage + 1
 		}
 		out << columns.Feed{
@@ -457,6 +473,45 @@ fn test_the_examples() {
 			b := (held[name] or { map[bool]Bound{} })[k_alone] or { same }
 			assert g.t <= b.t && g.x <= b.x && g.y <= b.y, '${what}: ${g}, not within ${b}'
 		}
+	}
+}
+
+// Trays with a Murphree efficiency as ChemSep takes it (M16's criterion 5;
+// tools/gen_m16_trays.py): Seader's exercise 8-27, which ChemSep ships at 50 %; the
+// absorber of its 10-39 at 50 %, as it is and with its gas cold enough that part of it
+// is liquid, so that what rises into the bottom tray isn't all of the feed; and the PR
+// depropanizer of M7 at 70 %.
+fn test_trays_with_an_efficiency() {
+	raw := (json2.decode[json2.Any](os.read_file(os.join_path(@VMODROOT, 'testdata', 'm16_trays.json')) or {
+		panic(err)
+	}) or { panic(err) }).as_map()
+	mut seen := []string{}
+	for a in ex_field(raw, 'chemsep').as_array() {
+		c := a.as_map()
+		name := ex_field(c, 'file').str()
+		for k_alone in [true, false] {
+			if ex_field(c, if k_alone { 'k_values' } else { 'own' }) is json2.Null {
+				continue
+			}
+			what := '${name} ${if k_alone { 'on K values alone' } else { 'on its own settings' }}'
+			g := example_gaps(c, k_alone) or { panic('${what}: ${err.msg()}') }
+			b := (trays_held[name] or { map[bool]Bound{} })[k_alone] or { same }
+			assert g.t <= b.t && g.x <= b.x && g.y <= b.y, '${what}: ${g}, not within ${b}'
+			seen << what
+		}
+	}
+	assert seen.len == 6
+}
+
+// trays_held are the gaps `same` doesn't cover, as `held` has M7's: 8-27's vapour
+// pressures on its own settings are Antoine's, and the cold absorber's gap is of the size
+// of four of M7's cubics'.
+const trays_held = {
+	'Seader_Ex_8-27.sep':            {
+		false: Bound{0.231, 2.5e-3, 2.02e-3}
+	}
+	'absorber, its gas part liquid': {
+		false: Bound{2.7e-6, 6e-8, 6.1e-8}
 	}
 }
 

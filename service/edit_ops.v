@@ -220,9 +220,9 @@ fn entry_place(text string, spans []Span, h Span) int {
 
 // The order of the file's tables, as flowsheet's write keeps it, [diagram]
 // last (D6).
-const table_order = ['components', 'model', 'transport', 'solver', 'definitions', 'feed', 'estimate',
-	'unit', 'site', 'reaction', 'spec', 'study', 'optimize', 'reconcile', 'controller', 'dynamic',
-	'diagram.unit', 'diagram.stream']
+const table_order = ['components', 'cut', 'assay', 'model', 'transport', 'solver', 'definitions',
+	'feed', 'loop', 'estimate', 'unit', 'site', 'reaction', 'spec', 'study', 'optimize', 'reconcile',
+	'controller', 'dynamic', 'diagram.unit', 'diagram.stream']
 
 fn group_rank(path string) int {
 	for k, g in table_order {
@@ -316,8 +316,8 @@ fn nested(rest []Part, value string) !string {
 }
 
 // named_tables are the tables each of whose own has a name, [feed.NAME].
-const named_tables = ['feed', 'estimate', 'unit', 'site', 'reaction', 'spec', 'study', 'optimize',
-	'reconcile', 'controller', 'dynamic']
+const named_tables = ['cut', 'assay', 'feed', 'loop', 'estimate', 'unit', 'site', 'reaction', 'spec',
+	'study', 'optimize', 'reconcile', 'controller', 'dynamic']
 
 // table_depth is how many of a key's parts a new table for it takes: one for
 // [model] and the like, two for [unit.NAME], three for [diagram.unit.NAME].
@@ -762,6 +762,9 @@ const rename_kinds = {
 	'reconcile':  .reconcile
 	'controller': .controller
 	'dynamic':    .dynamic
+	'loop':       .loop
+	'cut':        .cut
+	'assay':      .assay
 }
 
 // kind_word is a kind for a message.
@@ -771,13 +774,16 @@ fn kind_word(k NameKind) string {
 		.optimize { 'optimisation' }
 		.reconcile { 'reconciliation' }
 		.dynamic { 'run' }
+		.loop { 'closed loop' }
+		.cut { 'petroleum cut' }
+		.assay { 'distillation curve' }
 		else { k.str() }
 	}
 }
 
-// rename: kind (unit, stream, definition, reaction, spec, study, optimize,
-// reconcile, controller or dynamic), from and to, at every place the file writes it (occurrences,
-// step 3); or a study's output, by kind output and its study.
+// rename: kind (unit, stream, definition, reaction, spec, study, optimize, reconcile,
+// controller, dynamic, loop, cut or assay), from and to, at every place the file writes it
+// (occurrences, step 3); or a study's output, by kind output and its study.
 fn (mut s Server) op_rename(mut e Editing, op json2.Any) ! {
 	kind_text := need_string(op, '', 'kind') or { return refuse(err.msg()) }
 	from := need_string(op, '', 'from') or { return refuse(err.msg()) }
@@ -799,8 +805,13 @@ fn (mut s Server) op_rename(mut e Editing, op json2.Any) ! {
 	if these.len == 0 {
 		return refuse("there's no ${kind_word(kind)} ${from}${suggest(from, all.filter(it.kind == kind).map(it.name))}")
 	}
-	// Units and streams share expressions' names (cooler.duty, gas.F).
-	clash := if kind in [.unit, .stream] { [NameKind.unit, .stream] } else { [kind] }
+	// Units and streams share expressions' names (cooler.duty, gas.F), and cuts and
+	// curves the list of components.
+	clash := match kind {
+		.unit, .stream { [NameKind.unit, .stream] }
+		.cut, .assay { [NameKind.cut, .assay] }
+		else { [kind] }
+	}
 	if other := all.filter(it.kind in clash && it.name == to)[0] {
 		a := if other.kind == .optimize { 'an' } else { 'a' }
 		return refuse("there's already ${a} ${kind_word(other.kind)} ${to}")
@@ -814,14 +825,13 @@ fn (mut s Server) op_rename(mut e Editing, op json2.Any) ! {
 	}
 	mut edits := []TextEdit{}
 	for o in these {
+		name := to + o.tail
 		text := if keys[o.start] {
-			toml_key(to)
-		} else if e.text[o.start] in [`'`, `"`] {
-			'${e.text[o.start].ascii_str()}${to}${e.text[o.start].ascii_str()}'
+			toml_key(name)
 		} else if q := expression_quote(e.text, spans, st, o.start) {
-			expression_name(to, q)
+			expression_name(name, q)
 		} else {
-			to
+			name
 		}
 		edits << TextEdit{o.start, o.end, text}
 	}
