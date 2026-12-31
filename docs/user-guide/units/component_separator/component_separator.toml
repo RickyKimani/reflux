@@ -1,0 +1,23 @@
+# The component separator's example in the user guide: hydrogen taken out of a
+# reformer's gas.
+format = 9
+
+[components]
+names = ["hydrogen", "methane", "carbon monoxide", "carbon dioxide"]
+
+[model]
+equation = "PR"
+
+[feed.syngas]
+T = "40 degC"
+P = "25 bar"
+flow = "1000 kmol/h"
+mole_fractions = { hydrogen = 0.74, methane = 0.05, "carbon monoxide" = 0.03, "carbon dioxide" = 0.18 }
+
+[unit.separator1]
+type = "component_separator"
+in = "syngas"
+out = ["hydrogen", "tail_gas"]
+fractions = { hydrogen = 0.85 }
+T = "40 degC"
+P = "24 bar"

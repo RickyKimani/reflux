@@ -1,0 +1,65 @@
+# The first flowsheet with a real vessel, a valve on each of its outlets and two
+# controllers, so that it can be run through time.
+format = 10
+
+[components]
+names = ["methane", "ethane", "propane", "n-butane"]
+
+[model]
+equation = "PR"
+
+[feed.gas]
+T = "30 degC"
+P = "40 bar"
+flow = "1000 kmol/h"
+mole_fractions = { methane = 0.8, ethane = 0.1, propane = 0.06, n-butane = 0.04 }
+
+[unit.heater1]
+type = "heater"
+in = "gas"
+out = "cold"
+outlet_T = "-20 degC"
+
+[unit.drum1]
+type = "flash_drum"
+in = "cold"
+vapour = "off_gas"
+liquid = "bottoms"
+duty = "0 W"
+volume = "10 m^3"
+
+[unit.gas_valve]
+type = "valve"
+in = "off_gas"
+out = "sales_gas"
+outlet_P = "30 bar"
+opening = 0.5
+
+[unit.liquid_valve]
+type = "valve"
+in = "bottoms"
+out = "liquid"
+outlet_P = "10 bar"
+opening = 0.5
+
+[controller.pressure]
+reads = "drum1.P"
+set_point = "40 bar"
+moves = "unit.gas_valve.opening"
+action = "direct"
+range = ["0 bar", "80 bar"]
+gain = 4
+integral_time = "60 s"
+
+[controller.level]
+reads = "drum1.level"
+set_point = 0.5
+moves = "unit.liquid_valve.opening"
+action = "direct"
+gain = 2
+integral_time = "5 min"
+
+[dynamic.surge]
+lasts = "30 min"
+every = "1 min"
+changes = [{ at = "5 min", set = "feed.gas.flow", to = "1200 kmol/h" }]

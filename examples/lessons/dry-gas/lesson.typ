@@ -32,9 +32,29 @@
 
 // Dew points measured by Mørch and others (2006), in K and kPa as printed.
 #let measured = (
-  (266.0, 9440), (268.3, 9100), (270.2, 8660), (272.1, 8200), (272.4, 7700), (274.4, 7220), (274.7, 6620), (276.1, 6120),
-  (276.8, 5660), (276.8, 4980), (276.6, 4520), (275.9, 4060), (275.1, 3540), (272.3, 2560), (269.6, 2040), (266.7, 1620),
-  (265.9, 1540), (260.8, 1040), (257.3, 840), (254.6, 680), (251.1, 540), (247.6, 420), (243.4, 300),
+  (266.0, 9440),
+  (268.3, 9100),
+  (270.2, 8660),
+  (272.1, 8200),
+  (272.4, 7700),
+  (274.4, 7220),
+  (274.7, 6620),
+  (276.1, 6120),
+  (276.8, 5660),
+  (276.8, 4980),
+  (276.6, 4520),
+  (275.9, 4060),
+  (275.1, 3540),
+  (272.3, 2560),
+  (269.6, 2040),
+  (266.7, 1620),
+  (265.9, 1540),
+  (260.8, 1040),
+  (257.3, 840),
+  (254.6, 680),
+  (251.1, 540),
+  (247.6, 420),
+  (243.4, 300),
 ).map(((t, p)) => (t - 273.15, p / 100))
 
 // The sum by hand: pentane alone, at a temperature in °C.
@@ -45,16 +65,22 @@
 #let by-hand = range(-40, 26, step: 5).map(t => (t, boils(t) / y))
 
 // What the words say of reflux's answers, held to them.
-#sure("the hand sum takes ChemSep's Antoine constants", (
-  correlation("109-66-0", "antoine_vapor_pressure").coeffs == (20.95, 2607.3, -32.561)
-))
+#sure(
+  "the hand sum takes ChemSep's Antoine constants",
+  (
+    correlation("109-66-0", "antoine_vapor_pressure").coeffs == (20.95, 2607.3, -32.561)
+  ),
+)
 #sure("most of what drips is pentane", fraction(base, "drips", "n-pentane") > 0.5)
 #sure("the gas as it comes would drip at 50 bar in the cold pipe", from < 50 and to > 50)
 #sure("chilled, it drips only about as cold as the drum was, 15 °C below the pipe", close-to(warmest(dry), -20, 1.5))
 #sure("the line turns back at about 50 bar", close-to(gas.cricondentherm.p / 1e5, 50, 5))
-#sure("in the cold pipe nothing drips at 95 bar, some does at 50, and none at 10", (
-  (high, middle, low).map(r => stream(r, "drips").molar_flow > 0) == (false, true, false)
-))
+#sure(
+  "in the cold pipe nothing drips at 95 bar, some does at 50, and none at 10",
+  (
+    (high, middle, low).map(r => stream(r, "drips").molar_flow > 0) == (false, true, false)
+  ),
+)
 #sure("the measurements turn back at about 4 °C", calc.round(calc.max(..measured.map(p => p.at(0)))) == 4)
 
 #show: lesson.with(
@@ -70,7 +96,14 @@
 Natural gas is mostly methane, with a little of heavier gases such as pentane. In a cold pipe the pentane can turn to liquid, collect
 in the low places and damage the machines at the far end. The line on this plot, the gas's *phase envelope*, shows when that happens.
 
-#shot(image("img/plot.png", alt: "The phase envelope of the gas: pressure against temperature. The dew points rise to the right, turn back at " + fixed(warmest(gas), 0) + " °C and close over the top at " + fixed(gas.cricondenbar.p / 1e5, 0) + " bar."))
+#shot(image(
+  "img/plot.png",
+  alt: "The phase envelope of the gas: pressure against temperature. The dew points rise to the right, turn back at "
+    + fixed(warmest(gas), 0)
+    + " °C and close over the top at "
+    + fixed(gas.cricondenbar.p / 1e5, 0)
+    + " bar.",
+))
 
 To the right of the line, and above it, it's all gas. Inside it, some of the gas has turned to liquid. The left side, the bubble points, is far
 colder than any pipe.
@@ -104,7 +137,10 @@ colder than any pipe.
     Only 1.4% of this gas is pentane.
   ],
   see: [The bar at the bottom says #ui[Solved].],
-  picture: shot(image("img/gas.png", alt: "The New feed form for gas: 10 °C, 100 bar, 1000 kmol/h, 0.94085 methane, 0.04468 ethane and 0.01447 n-pentane.")),
+  picture: shot(image(
+    "img/gas.png",
+    alt: "The New feed form for gas: 10 °C, 100 bar, 1000 kmol/h, 0.94085 methane, 0.04468 ethane and 0.01447 n-pentane.",
+  )),
   split: (1fr, 62mm),
 )
 
@@ -114,7 +150,10 @@ colder than any pipe.
     Click #ui[Lay out] above the drawing, then click `drips`. To keep your work, press #key[Ctrl+S].
   ],
   see: [#kmolh(stream(base, "drips"), digits: 0)~kmol/h of the 1,000 has turned to liquid, and most of it is pentane.],
-  picture: shot(image("img/drips.png", alt: "Results for drips, with its mole fractions of methane, ethane and n-pentane.")),
+  picture: shot(image(
+    "img/drips.png",
+    alt: "Results for drips, with its mole fractions of methane, ethane and n-pentane.",
+  )),
   split: (1fr, 58mm),
 )
 
@@ -185,7 +224,12 @@ $ ln P^"sat" = 20.95 - 2607.3 / (T - 32.561) $
 $T$ is in kelvins, and $P^"sat"$ comes out in pascals. At #fixed(t-hand, 0)~°C, $T$ is #fixed(t-hand + 273.15, 2).
 
 #comparison(
-  ([Pentane boils at], $e^(20.95 - 2607.3 slash #fixed(t-hand + 273.15 - 32.561, 3)) slash 10^5$, [#fixed(p-hand, 3) bar], []),
+  (
+    [Pentane boils at],
+    $e^(20.95 - 2607.3 slash #fixed(t-hand + 273.15 - 32.561, 3)) slash 10^5$,
+    [#fixed(p-hand, 3) bar],
+    [],
+  ),
   (
     [The gas starts to drip at],
     $#fixed(p-hand, 3) slash #fixed(y, 5)$,
@@ -212,7 +256,9 @@ $T$ is in kelvins, and $P^"sat"$ comes out in pascals. At #fixed(t-hand, 0)~°C,
     curves: ((points: as-it-comes.filter(p => p.at(0) >= -40), paint: vapour),),
     over: at => {
       let (first, ..rest) = by-hand.map(((t, p)) => at(t, p))
-      place(curve(stroke: (paint: ink, thickness: 0.8pt, dash: "dashed"), curve.move(first), ..rest.map(p => curve.line(p))))
+      place(curve(stroke: (paint: ink, thickness: 0.8pt, dash: "dashed"), curve.move(first), ..rest.map(p => curve.line(
+        p,
+      ))))
       for (t, p) in measured {
         let c = at(t, p)
         place(dx: c.at(0) - 0.8mm, dy: c.at(1) - 0.8mm, circle(radius: 0.8mm, fill: white, stroke: 0.7pt + ink))

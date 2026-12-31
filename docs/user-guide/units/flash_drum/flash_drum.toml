@@ -1,0 +1,22 @@
+# The flash drum's example in the user guide: gas and liquid parted.
+format = 9
+
+[components]
+names = ["methane", "propane", "n-pentane"]
+
+[model]
+equation = "PR"
+
+[feed.feed1]
+T = "20 degC"
+P = "20 bar"
+flow = "100 kmol/h"
+mole_fractions = { methane = 0.4, propane = 0.3, n-pentane = 0.3 }
+
+[unit.drum1]
+type = "flash_drum"
+in = "feed1"
+vapour = "gas"
+liquid = "liquid"
+T = "20 degC"
+P = "10 bar"

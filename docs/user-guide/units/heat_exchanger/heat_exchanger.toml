@@ -1,0 +1,29 @@
+# The heat exchanger's example in the user guide: hot toluene from the foot of
+# a column warms the column's feed.
+format = 9
+
+[components]
+names = ["benzene", "toluene"]
+
+[model]
+equation = "PR"
+
+[feed.bottoms]
+T = "120 degC"
+P = "3 bar"
+flow = "50 kmol/h"
+mole_fractions = { benzene = 0.01, toluene = 0.99 }
+
+[feed.feed1]
+T = "25 degC"
+P = "3 bar"
+flow = "100 kmol/h"
+mole_fractions = { benzene = 0.5, toluene = 0.5 }
+
+[unit.exchanger1]
+type = "heat_exchanger"
+hot_in = "bottoms"
+cold_in = "feed1"
+hot_out = "cooled"
+cold_out = "warmed"
+hot_outlet_T = "50 degC"

@@ -1,0 +1,2972 @@
+{
+ "reflux": "0.13.0",
+ "groups": [
+  {
+   "group": "Mixing and splitting",
+   "types": [
+    "mixer",
+    "splitter"
+   ]
+  },
+  {
+   "group": "Heat transfer",
+   "types": [
+    "heater",
+    "heat_exchanger"
+   ]
+  },
+  {
+   "group": "Pressure change",
+   "types": [
+    "valve",
+    "pump",
+    "compressor",
+    "expander"
+   ]
+  },
+  {
+   "group": "Separation and storage",
+   "types": [
+    "flash_drum",
+    "decanter",
+    "component_separator",
+    "tank"
+   ]
+  },
+  {
+   "group": "Reactors",
+   "types": [
+    "conversion_reactor",
+    "equilibrium_reactor",
+    "gibbs_reactor",
+    "cstr",
+    "pfr"
+   ]
+  },
+  {
+   "group": "Columns",
+   "types": [
+    "column",
+    "shortcut_column"
+   ]
+  },
+  {
+   "group": "Your own",
+   "types": [
+    "python"
+   ]
+  }
+ ],
+ "units": {
+  "mixer": {
+   "name": "Mixer",
+   "palette": "Mixer",
+   "group": "Mixing and splitting",
+   "ports": [
+    {
+     "name": "in1",
+     "dir": "in",
+     "label": "Inlet 1"
+    },
+    {
+     "name": "in2",
+     "dir": "in",
+     "label": "Inlet 2"
+    },
+    {
+     "name": "out",
+     "dir": "out",
+     "label": "Outlet"
+    }
+   ],
+   "sections": [
+    {
+     "label": "Settings",
+     "folded": false,
+     "fields": [
+      {
+       "any": [
+        {
+         "key": "P",
+         "label": "Pressure",
+         "measure": "pressure",
+         "none": "lowest inlet",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "symbol": {
+    "w": 36,
+    "h": 36
+   },
+   "symbolWithPorts": {
+    "w": 128.79999999999998,
+    "h": 44
+   },
+   "examples": [
+    "Mixing hot and cold water",
+    "How hot is a flame?",
+    "Washing CO₂ out of a gas",
+    "Sending it round again",
+    "Making methanol, then purifying it",
+    "Splitting water and butanol",
+    "Steam reforming with a fuel cell"
+   ]
+  },
+  "splitter": {
+   "name": "Splitter",
+   "palette": "Splitter",
+   "group": "Mixing and splitting",
+   "ports": [
+    {
+     "name": "in",
+     "dir": "in",
+     "label": "Inlet"
+    },
+    {
+     "name": "out1",
+     "dir": "out",
+     "label": "Outlet 1"
+    },
+    {
+     "name": "out2",
+     "dir": "out",
+     "label": "Outlet 2"
+    }
+   ],
+   "sections": [
+    {
+     "label": "The split",
+     "folded": false,
+     "fields": [
+      {
+       "part": "split",
+       "any": [
+        {
+         "key": "fractions",
+         "label": "",
+         "none": "",
+         "options": []
+        },
+        {
+         "key": "flows",
+         "label": "",
+         "none": "",
+         "options": []
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "symbol": {
+    "w": 36,
+    "h": 36
+   },
+   "symbolWithPorts": {
+    "w": 128.8,
+    "h": 44
+   },
+   "examples": [
+    "Sending it round again",
+    "Steam reforming with a fuel cell"
+   ]
+  },
+  "heater": {
+   "name": "Heater or cooler",
+   "palette": "Heater or cooler",
+   "group": "Heat transfer",
+   "ports": [
+    {
+     "name": "in",
+     "dir": "in",
+     "label": "Inlet"
+    },
+    {
+     "name": "out",
+     "dir": "out",
+     "label": "Outlet"
+    }
+   ],
+   "sections": [
+    {
+     "label": "Settings",
+     "folded": false,
+     "fields": [
+      {
+       "label": "Given by",
+       "none": "",
+       "any": [
+        {
+         "key": "outlet_T",
+         "label": "Outlet temperature",
+         "measure": "temperature",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "delta_T",
+         "label": "Temperature rise",
+         "measure": "temperature_difference",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "duty",
+         "label": "Heat added",
+         "measure": "power",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "outlet_vapour_fraction",
+         "label": "Outlet vapour fraction",
+         "measure": "fraction",
+         "none": "",
+         "hint": "0 to 1",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "pressure_drop",
+         "label": "Pressure drop",
+         "measure": "pressure_difference",
+         "none": "none",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "symbol": {
+    "w": 36,
+    "h": 36
+   },
+   "symbolWithPorts": {
+    "w": 117.6,
+    "h": 44
+   },
+   "examples": [
+    "Heating water until it boils",
+    "Compressing air in two steps",
+    "Building a whole fridge",
+    "A steam power cycle",
+    "Splitting water and butanol",
+    "Separating a natural gas",
+    "Steam reforming with a fuel cell"
+   ]
+  },
+  "heat_exchanger": {
+   "name": "Heat exchanger",
+   "palette": "Heat exchanger",
+   "group": "Heat transfer",
+   "ports": [
+    {
+     "name": "hot_in",
+     "dir": "in",
+     "label": "Hot inlet"
+    },
+    {
+     "name": "cold_in",
+     "dir": "in",
+     "label": "Cold inlet"
+    },
+    {
+     "name": "hot_out",
+     "dir": "out",
+     "label": "Hot outlet"
+    },
+    {
+     "name": "cold_out",
+     "dir": "out",
+     "label": "Cold outlet"
+    }
+   ],
+   "sections": [
+    {
+     "label": "Settings",
+     "folded": false,
+     "fields": [
+      {
+       "label": "Given by",
+       "none": "",
+       "any": [
+        {
+         "key": "hot_outlet_T",
+         "label": "Hot outlet temperature",
+         "measure": "temperature",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "cold_outlet_T",
+         "label": "Cold outlet temperature",
+         "measure": "temperature",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "duty",
+         "label": "Heat exchanged",
+         "measure": "power",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "min_approach",
+         "label": "Least approach",
+         "measure": "temperature_difference",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "UA",
+         "label": "UA",
+         "measure": "conductance",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "flow",
+         "label": "Flow",
+         "measure": "",
+         "none": "",
+         "hint": "",
+         "options": [
+          {
+           "value": "counter",
+           "label": "Countercurrent"
+          },
+          {
+           "value": "co",
+           "label": "Cocurrent"
+          }
+         ],
+         "standard": "counter"
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "hot_pressure_drop",
+         "label": "Hot side pressure drop",
+         "measure": "pressure_difference",
+         "none": "none",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "cold_pressure_drop",
+         "label": "Cold side pressure drop",
+         "measure": "pressure_difference",
+         "none": "none",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "symbol": {
+    "w": 36,
+    "h": 36
+   },
+   "symbolWithPorts": {
+    "w": 162.4,
+    "h": 80
+   },
+   "examples": [
+    "Cooling hot water with cold water"
+   ]
+  },
+  "valve": {
+   "name": "Valve",
+   "palette": "Valve",
+   "group": "Pressure change",
+   "ports": [
+    {
+     "name": "in",
+     "dir": "in",
+     "label": "Inlet"
+    },
+    {
+     "name": "out",
+     "dir": "out",
+     "label": "Outlet"
+    }
+   ],
+   "sections": [
+    {
+     "label": "Settings",
+     "folded": false,
+     "fields": [
+      {
+       "label": "Given by",
+       "none": "",
+       "any": [
+        {
+         "key": "outlet_P",
+         "label": "Outlet pressure",
+         "measure": "pressure",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "delta_P",
+         "label": "Pressure drop",
+         "measure": "pressure_difference",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Sets its flow in a dynamic run",
+     "folded": true,
+     "fields": [
+      {
+       "any": [
+        {
+         "key": "opening",
+         "label": "Opening",
+         "measure": "fraction",
+         "none": "",
+         "hint": "0 to 1",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "Kv",
+         "label": "Size, Kv",
+         "measure": "volume_flow",
+         "none": "by the solution",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "characteristic",
+         "label": "Flow with opening",
+         "measure": "",
+         "none": "",
+         "hint": "",
+         "options": [
+          {
+           "value": "linear",
+           "label": "Linear"
+          },
+          {
+           "value": "equal percentage",
+           "label": "Equal percentage"
+          }
+         ],
+         "standard": "linear"
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "xT",
+         "label": "Choking, xT",
+         "measure": "fraction",
+         "none": "0.7",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "FL",
+         "label": "Recovery, FL",
+         "measure": "fraction",
+         "none": "0.9",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "symbol": {
+    "w": 36,
+    "h": 20
+   },
+   "symbolWithPorts": {
+    "w": 117.6,
+    "h": 28
+   },
+   "examples": [
+    "How a fridge gets cold",
+    "Building a whole fridge",
+    "Separating a natural gas"
+   ]
+  },
+  "pump": {
+   "name": "Pump",
+   "palette": "Pump",
+   "group": "Pressure change",
+   "ports": [
+    {
+     "name": "in",
+     "dir": "in",
+     "label": "Inlet"
+    },
+    {
+     "name": "out",
+     "dir": "out",
+     "label": "Outlet"
+    }
+   ],
+   "sections": [
+    {
+     "label": "Settings",
+     "folded": false,
+     "fields": [
+      {
+       "label": "Given by",
+       "none": "",
+       "any": [
+        {
+         "key": "outlet_P",
+         "label": "Outlet pressure",
+         "measure": "pressure",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "delta_P",
+         "label": "Pressure rise",
+         "measure": "pressure_difference",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "efficiency",
+         "label": "Efficiency",
+         "measure": "fraction",
+         "none": "",
+         "hint": "0 to 1",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "symbol": {
+    "w": 36,
+    "h": 36
+   },
+   "symbolWithPorts": {
+    "w": 117.6,
+    "h": 44
+   },
+   "examples": [
+    "Pumping water up to a tank",
+    "A steam power cycle"
+   ]
+  },
+  "compressor": {
+   "name": "Compressor",
+   "palette": "Compressor",
+   "group": "Pressure change",
+   "ports": [
+    {
+     "name": "in",
+     "dir": "in",
+     "label": "Inlet"
+    },
+    {
+     "name": "out",
+     "dir": "out",
+     "label": "Outlet"
+    }
+   ],
+   "sections": [
+    {
+     "label": "Settings",
+     "folded": false,
+     "fields": [
+      {
+       "label": "Given by",
+       "none": "",
+       "any": [
+        {
+         "key": "outlet_P",
+         "label": "Outlet pressure",
+         "measure": "pressure",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "delta_P",
+         "label": "Pressure rise",
+         "measure": "pressure_difference",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "efficiency",
+         "label": "Efficiency",
+         "measure": "fraction",
+         "none": "",
+         "hint": "0 to 1",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "symbol": {
+    "w": 36,
+    "h": 36
+   },
+   "symbolWithPorts": {
+    "w": 117.6,
+    "h": 44
+   },
+   "examples": [
+    "Compressing air",
+    "Compressing air in two steps",
+    "Building a whole fridge",
+    "Separating a natural gas"
+   ]
+  },
+  "expander": {
+   "name": "Expander",
+   "palette": "Expander, turbine",
+   "group": "Pressure change",
+   "ports": [
+    {
+     "name": "in",
+     "dir": "in",
+     "label": "Inlet"
+    },
+    {
+     "name": "out",
+     "dir": "out",
+     "label": "Outlet"
+    }
+   ],
+   "sections": [
+    {
+     "label": "Settings",
+     "folded": false,
+     "fields": [
+      {
+       "label": "Given by",
+       "none": "",
+       "any": [
+        {
+         "key": "outlet_P",
+         "label": "Outlet pressure",
+         "measure": "pressure",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "delta_P",
+         "label": "Pressure drop",
+         "measure": "pressure_difference",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "efficiency",
+         "label": "Efficiency",
+         "measure": "fraction",
+         "none": "",
+         "hint": "0 to 1",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "symbol": {
+    "w": 36,
+    "h": 36
+   },
+   "symbolWithPorts": {
+    "w": 117.6,
+    "h": 44
+   },
+   "examples": [
+    "A steam power cycle"
+   ]
+  },
+  "flash_drum": {
+   "name": "Flash drum",
+   "palette": "Flash drum",
+   "group": "Separation and storage",
+   "ports": [
+    {
+     "name": "in1",
+     "dir": "in",
+     "label": "Inlet 1"
+    },
+    {
+     "name": "vapour",
+     "dir": "out",
+     "label": "Vapour outlet"
+    },
+    {
+     "name": "liquid",
+     "dir": "out",
+     "label": "Liquid outlet"
+    }
+   ],
+   "sections": [
+    {
+     "label": "Settings",
+     "folded": false,
+     "fields": [
+      {
+       "label": "Given by",
+       "none": "",
+       "any": [
+        {
+         "key": "T",
+         "label": "Temperature",
+         "measure": "temperature",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "duty",
+         "label": "Heat added",
+         "measure": "power",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "P",
+         "label": "Pressure",
+         "measure": "pressure",
+         "none": "lowest inlet",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Holds material in a dynamic run",
+     "folded": true,
+     "fields": [
+      {
+       "any": [
+        {
+         "key": "volume",
+         "label": "Volume",
+         "measure": "volume",
+         "none": "holds nothing",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "shape",
+         "label": "Shape",
+         "measure": "",
+         "none": "",
+         "hint": "",
+         "options": [
+          {
+           "value": "upright",
+           "label": "Upright cylinder"
+          },
+          {
+           "value": "lying",
+           "label": "Lying cylinder"
+          }
+         ],
+         "standard": "upright"
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "height_to_diameter",
+         "label": "Height ÷ diameter",
+         "measure": "number",
+         "none": "3",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "pressure",
+         "label": "Pressure in a run",
+         "measure": "",
+         "none": "",
+         "hint": "",
+         "options": [
+          {
+           "value": "free",
+           "label": "Rises and falls"
+          },
+          {
+           "value": "held",
+           "label": "Held steady"
+          }
+         ],
+         "standard": "free"
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "level",
+         "label": "Level at the start",
+         "measure": "fraction",
+         "none": "0.5",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Flows out in a dynamic run",
+     "folded": true,
+     "fields": [
+      {
+       "any": [
+        {
+         "key": "vapour_flow",
+         "label": "Vapour",
+         "measure": "molar_flow",
+         "none": "by a valve",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "liquid_flow",
+         "label": "Liquid",
+         "measure": "molar_flow",
+         "none": "by a valve",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Its own start",
+     "folded": true,
+     "fields": [
+      {
+       "any": [
+        {
+         "key": "start.T",
+         "label": "Starting temperature",
+         "measure": "temperature",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "label": "Filled by",
+       "none": "",
+       "any": [
+        {
+         "key": "start.amount",
+         "label": "Starting amount",
+         "measure": "amount",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "start.P",
+         "label": "Starting pressure",
+         "measure": "pressure",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "part": "start",
+       "any": [
+        {
+         "key": "start.mole_fractions",
+         "label": "",
+         "none": "",
+         "options": []
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "symbol": {
+    "w": 36,
+    "h": 84
+   },
+   "symbolWithPorts": {
+    "w": 152,
+    "h": 128
+   },
+   "examples": [
+    "Your first flash drum",
+    "Why distilling gets stuck",
+    "Keep a gas pipe dry",
+    "Washing CO₂ out of a gas",
+    "Sending it round again",
+    "Separating a natural gas"
+   ]
+  },
+  "decanter": {
+   "name": "Decanter",
+   "palette": "Decanter",
+   "group": "Separation and storage",
+   "ports": [
+    {
+     "name": "in1",
+     "dir": "in",
+     "label": "Inlet 1"
+    },
+    {
+     "name": "vapour",
+     "dir": "out",
+     "label": "Vapour outlet"
+    },
+    {
+     "name": "light",
+     "dir": "out",
+     "label": "Light liquid outlet"
+    },
+    {
+     "name": "heavy",
+     "dir": "out",
+     "label": "Heavy liquid outlet"
+    }
+   ],
+   "sections": [
+    {
+     "label": "Settings",
+     "folded": false,
+     "fields": [
+      {
+       "label": "Given by",
+       "none": "",
+       "any": [
+        {
+         "key": "T",
+         "label": "Temperature",
+         "measure": "temperature",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "duty",
+         "label": "Heat added",
+         "measure": "power",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "P",
+         "label": "Pressure",
+         "measure": "pressure",
+         "none": "lowest inlet",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "symbol": {
+    "w": 84,
+    "h": 52
+   },
+   "symbolWithPorts": {
+    "w": 249.59999999999997,
+    "h": 96
+   },
+   "examples": [
+    "Let two liquids settle",
+    "Splitting water and butanol"
+   ]
+  },
+  "component_separator": {
+   "name": "Component separator",
+   "palette": "Component separator",
+   "group": "Separation and storage",
+   "ports": [
+    {
+     "name": "in",
+     "dir": "in",
+     "label": "Inlet"
+    },
+    {
+     "name": "out1",
+     "dir": "out",
+     "label": "Outlet 1"
+    },
+    {
+     "name": "out2",
+     "dir": "out",
+     "label": "Outlet 2"
+    }
+   ],
+   "sections": [
+    {
+     "label": "The split",
+     "folded": false,
+     "fields": [
+      {
+       "part": "shares",
+       "any": [
+        {
+         "key": "fractions",
+         "label": "",
+         "none": "",
+         "options": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Settings",
+     "folded": false,
+     "fields": [
+      {
+       "any": [
+        {
+         "key": "T",
+         "label": "Outlet temperature",
+         "measure": "temperature",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "P",
+         "label": "Outlet pressure",
+         "measure": "pressure",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "symbol": {
+    "w": 36,
+    "h": 52
+   },
+   "symbolWithPorts": {
+    "w": 128.8,
+    "h": 60
+   },
+   "examples": [
+    "Making methanol, then purifying it",
+    "Steam reforming with a fuel cell"
+   ]
+  },
+  "tank": {
+   "name": "Tank",
+   "palette": "Tank",
+   "group": "Separation and storage",
+   "ports": [
+    {
+     "name": "in1",
+     "dir": "in",
+     "label": "Inlet 1"
+    },
+    {
+     "name": "out",
+     "dir": "out",
+     "label": "Outlet"
+    }
+   ],
+   "sections": [
+    {
+     "label": "The tank",
+     "folded": false,
+     "fields": [
+      {
+       "any": [
+        {
+         "key": "volume",
+         "label": "Volume",
+         "measure": "volume",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "shape",
+         "label": "Shape",
+         "measure": "",
+         "none": "",
+         "hint": "",
+         "options": [
+          {
+           "value": "upright",
+           "label": "Upright cylinder"
+          },
+          {
+           "value": "lying",
+           "label": "Lying cylinder"
+          }
+         ],
+         "standard": "upright"
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "height_to_diameter",
+         "label": "Height ÷ diameter",
+         "measure": "number",
+         "none": "3",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "level",
+         "label": "Level at the start",
+         "measure": "fraction",
+         "none": "0.5",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Settings",
+     "folded": false,
+     "fields": [
+      {
+       "label": "Given by",
+       "none": "",
+       "any": [
+        {
+         "key": "T",
+         "label": "Temperature",
+         "measure": "temperature",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "duty",
+         "label": "Heat added",
+         "measure": "power",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "P",
+         "label": "Pressure",
+         "measure": "pressure",
+         "none": "lowest inlet",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Flows out in a dynamic run",
+     "folded": true,
+     "fields": [
+      {
+       "any": [
+        {
+         "key": "outlet_flow",
+         "label": "Outlet flow",
+         "measure": "molar_flow",
+         "none": "by a valve",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Its own start",
+     "folded": true,
+     "fields": [
+      {
+       "any": [
+        {
+         "key": "start.T",
+         "label": "Starting temperature",
+         "measure": "temperature",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "label": "Filled by",
+       "none": "",
+       "any": [
+        {
+         "key": "start.amount",
+         "label": "Starting amount",
+         "measure": "amount",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "start.P",
+         "label": "Starting pressure",
+         "measure": "pressure",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "part": "start",
+       "any": [
+        {
+         "key": "start.mole_fractions",
+         "label": "",
+         "none": "",
+         "options": []
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "symbol": {
+    "w": 52,
+    "h": 52
+   },
+   "symbolWithPorts": {
+    "w": 144.79999999999998,
+    "h": 60
+   },
+   "examples": []
+  },
+  "conversion_reactor": {
+   "name": "Conversion reactor",
+   "palette": "Conversion reactor",
+   "group": "Reactors",
+   "ports": [
+    {
+     "name": "in",
+     "dir": "in",
+     "label": "Inlet"
+    },
+    {
+     "name": "out",
+     "dir": "out",
+     "label": "Outlet"
+    }
+   ],
+   "sections": [
+    {
+     "label": "Reactions",
+     "folded": false,
+     "fields": [
+      {
+       "part": "steps",
+       "any": [
+        {
+         "key": "conversions",
+         "label": "",
+         "none": "",
+         "options": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Settings",
+     "folded": false,
+     "fields": [
+      {
+       "label": "Heat",
+       "none": "Inlet's temperature",
+       "any": [
+        {
+         "key": "T",
+         "label": "Outlet temperature",
+         "measure": "temperature",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "duty",
+         "label": "Heat added",
+         "measure": "power",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "adiabatic",
+         "label": "Adiabatic",
+         "measure": "",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "pressure_drop",
+         "label": "Pressure drop",
+         "measure": "pressure_difference",
+         "none": "none",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "symbol": {
+    "w": 44,
+    "h": 68
+   },
+   "symbolWithPorts": {
+    "w": 125.6,
+    "h": 76
+   },
+   "examples": [
+    "How hot is a flame?",
+    "Sending it round again",
+    "Making methanol, then purifying it",
+    "Steam reforming with a fuel cell"
+   ]
+  },
+  "equilibrium_reactor": {
+   "name": "Equilibrium reactor",
+   "palette": "Equilibrium reactor",
+   "group": "Reactors",
+   "ports": [
+    {
+     "name": "in",
+     "dir": "in",
+     "label": "Inlet"
+    },
+    {
+     "name": "out",
+     "dir": "out",
+     "label": "Outlet"
+    }
+   ],
+   "sections": [
+    {
+     "label": "Reactions",
+     "folded": false,
+     "fields": [
+      {
+       "part": "reactions",
+       "any": [
+        {
+         "key": "reactions",
+         "label": "",
+         "none": "",
+         "options": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Settings",
+     "folded": false,
+     "fields": [
+      {
+       "label": "Heat",
+       "none": "Inlet's temperature",
+       "any": [
+        {
+         "key": "T",
+         "label": "Outlet temperature",
+         "measure": "temperature",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "duty",
+         "label": "Heat added",
+         "measure": "power",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "adiabatic",
+         "label": "Adiabatic",
+         "measure": "",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "pressure_drop",
+         "label": "Pressure drop",
+         "measure": "pressure_difference",
+         "none": "none",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "symbol": {
+    "w": 44,
+    "h": 68
+   },
+   "symbolWithPorts": {
+    "w": 125.6,
+    "h": 76
+   },
+   "examples": [
+    "Make hydrogen out of steam"
+   ]
+  },
+  "gibbs_reactor": {
+   "name": "Gibbs reactor",
+   "palette": "Gibbs reactor",
+   "group": "Reactors",
+   "ports": [
+    {
+     "name": "in",
+     "dir": "in",
+     "label": "Inlet"
+    },
+    {
+     "name": "out",
+     "dir": "out",
+     "label": "Outlet"
+    }
+   ],
+   "sections": [
+    {
+     "label": "Settings",
+     "folded": false,
+     "fields": [
+      {
+       "label": "Heat",
+       "none": "Inlet's temperature",
+       "any": [
+        {
+         "key": "T",
+         "label": "Outlet temperature",
+         "measure": "temperature",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "duty",
+         "label": "Heat added",
+         "measure": "power",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "adiabatic",
+         "label": "Adiabatic",
+         "measure": "",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "pressure_drop",
+         "label": "Pressure drop",
+         "measure": "pressure_difference",
+         "none": "none",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Inert components",
+     "folded": true,
+     "fields": [
+      {
+       "any": [
+        {
+         "key": "inert",
+         "label": "Pass through",
+         "measure": "",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "symbol": {
+    "w": 44,
+    "h": 68
+   },
+   "symbolWithPorts": {
+    "w": 125.6,
+    "h": 76
+   },
+   "examples": [
+    "Steam reforming with a fuel cell"
+   ]
+  },
+  "cstr": {
+   "name": "CSTR",
+   "palette": "CSTR",
+   "group": "Reactors",
+   "ports": [
+    {
+     "name": "in",
+     "dir": "in",
+     "label": "Inlet"
+    },
+    {
+     "name": "out",
+     "dir": "out",
+     "label": "Outlet"
+    }
+   ],
+   "sections": [
+    {
+     "label": "Reactions",
+     "folded": false,
+     "fields": [
+      {
+       "part": "reactions",
+       "any": [
+        {
+         "key": "reactions",
+         "label": "",
+         "none": "",
+         "options": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Settings",
+     "folded": false,
+     "fields": [
+      {
+       "any": [
+        {
+         "key": "volume",
+         "label": "Volume",
+         "measure": "volume",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "label": "Heat",
+       "none": "Inlet's temperature",
+       "any": [
+        {
+         "key": "T",
+         "label": "Outlet temperature",
+         "measure": "temperature",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "duty",
+         "label": "Heat added",
+         "measure": "power",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "adiabatic",
+         "label": "Adiabatic",
+         "measure": "",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "pressure_drop",
+         "label": "Pressure drop",
+         "measure": "pressure_difference",
+         "none": "none",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "catalyst_loading",
+         "label": "Catalyst per volume",
+         "measure": "density",
+         "none": "none",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "In a dynamic run",
+     "folded": true,
+     "fields": [
+      {
+       "any": [
+        {
+         "key": "pressure",
+         "label": "Pressure in a run",
+         "measure": "",
+         "none": "",
+         "hint": "",
+         "options": [
+          {
+           "value": "free",
+           "label": "Rises and falls"
+          },
+          {
+           "value": "held",
+           "label": "Held steady"
+          }
+         ],
+         "standard": "held"
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "outlet_flow",
+         "label": "Outlet flow",
+         "measure": "molar_flow",
+         "none": "by a valve",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Its own start",
+     "folded": true,
+     "fields": [
+      {
+       "any": [
+        {
+         "key": "start.T",
+         "label": "Starting temperature",
+         "measure": "temperature",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "start.P",
+         "label": "Starting pressure",
+         "measure": "pressure",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "part": "start",
+       "any": [
+        {
+         "key": "start.mole_fractions",
+         "label": "",
+         "none": "",
+         "options": []
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "symbol": {
+    "w": 44,
+    "h": 68
+   },
+   "symbolWithPorts": {
+    "w": 125.6,
+    "h": 76
+   },
+   "examples": []
+  },
+  "pfr": {
+   "name": "PFR",
+   "palette": "PFR",
+   "group": "Reactors",
+   "ports": [
+    {
+     "name": "in",
+     "dir": "in",
+     "label": "Inlet"
+    },
+    {
+     "name": "out",
+     "dir": "out",
+     "label": "Outlet"
+    }
+   ],
+   "sections": [
+    {
+     "label": "Reactions",
+     "folded": false,
+     "fields": [
+      {
+       "part": "reactions",
+       "any": [
+        {
+         "key": "reactions",
+         "label": "",
+         "none": "",
+         "options": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Settings",
+     "folded": false,
+     "fields": [
+      {
+       "any": [
+        {
+         "key": "volume",
+         "label": "Volume",
+         "measure": "volume",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "length",
+         "label": "Length",
+         "measure": "length",
+         "none": "not given",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "label": "Heat",
+       "none": "Inlet's temperature",
+       "any": [
+        {
+         "key": "T",
+         "label": "Outlet temperature",
+         "measure": "temperature",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "duty",
+         "label": "Heat added",
+         "measure": "power",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "adiabatic",
+         "label": "Adiabatic",
+         "measure": "",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "label": "Pressure drop",
+       "none": "No pressure drop",
+       "any": [
+        {
+         "key": "pressure_drop",
+         "label": "Pressure drop",
+         "measure": "pressure_difference",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "pressure_drop=ergun",
+         "label": "By Ergun’s equation",
+         "measure": "",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Catalyst",
+     "folded": true,
+     "fields": [
+      {
+       "any": [
+        {
+         "key": "catalyst.loading",
+         "label": "Catalyst per volume",
+         "measure": "density",
+         "none": "none",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "catalyst.void_fraction",
+         "label": "Void fraction",
+         "measure": "fraction",
+         "none": "0 to 1",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "catalyst.particle_diameter",
+         "label": "Particle diameter",
+         "measure": "length",
+         "none": "not given",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Integration",
+     "folded": true,
+     "fields": [
+      {
+       "any": [
+        {
+         "key": "integrator",
+         "label": "Method",
+         "measure": "",
+         "none": "",
+         "hint": "",
+         "options": [
+          {
+           "value": "rodas4",
+           "label": "RODAS4, stiff"
+          },
+          {
+           "value": "dopri5",
+           "label": "Dormand–Prince"
+          }
+         ],
+         "standard": "rodas4"
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "rtol",
+         "label": "Relative tolerance",
+         "measure": "number",
+         "none": "1e-8",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "symbol": {
+    "w": 84,
+    "h": 36
+   },
+   "symbolWithPorts": {
+    "w": 165.6,
+    "h": 44
+   },
+   "examples": [
+    "A steam reformer"
+   ]
+  },
+  "column": {
+   "name": "Column",
+   "palette": "Column",
+   "group": "Columns",
+   "ports": [
+    {
+     "name": "feed",
+     "dir": "in",
+     "label": "Feed"
+    },
+    {
+     "name": "distillate",
+     "dir": "out",
+     "label": "Distillate"
+    },
+    {
+     "name": "bottoms",
+     "dir": "out",
+     "label": "Bottoms"
+    }
+   ],
+   "sections": [
+    {
+     "label": "The column",
+     "folded": false,
+     "fields": [
+      {
+       "any": [
+        {
+         "key": "stages",
+         "label": "Stages",
+         "measure": "number",
+         "none": "",
+         "hint": "condenser and reboiler counted",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "part": "ends",
+       "any": [
+        {
+         "key": "condenser",
+         "label": "",
+         "none": "",
+         "options": []
+        },
+        {
+         "key": "reboiler",
+         "label": "",
+         "none": "",
+         "options": []
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "pressure",
+         "label": "Top pressure",
+         "measure": "pressure",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Specifications",
+     "folded": false,
+     "fields": [
+      {
+       "part": "specs",
+       "any": [
+        {
+         "key": "specs",
+         "label": "",
+         "none": "",
+         "options": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Pressures and reflux",
+     "folded": true,
+     "fields": [
+      {
+       "label": "Down the column",
+       "none": "No pressure drop",
+       "any": [
+        {
+         "key": "pressure_drop",
+         "label": "Pressure drop a stage",
+         "measure": "pressure_difference",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "bottom_pressure",
+         "label": "Bottom pressure",
+         "measure": "pressure",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "condenser_pressure",
+         "label": "Condenser pressure",
+         "measure": "pressure",
+         "none": "the top’s",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "label": "Reflux",
+       "none": "Reflux at its bubble point",
+       "any": [
+        {
+         "key": "reflux_T",
+         "label": "Reflux temperature",
+         "measure": "temperature",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "subcooling",
+         "label": "Reflux subcooled by",
+         "measure": "temperature_difference",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Side draws",
+     "folded": true,
+     "fields": [
+      {
+       "part": "draws",
+       "any": [
+        {
+         "key": "draws",
+         "label": "",
+         "none": "",
+         "options": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Side heaters",
+     "folded": true,
+     "fields": [
+      {
+       "part": "heaters",
+       "any": [
+        {
+         "key": "heaters",
+         "label": "",
+         "none": "",
+         "options": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Estimates and method",
+     "folded": true,
+     "fields": [
+      {
+       "any": [
+        {
+         "key": "estimates.T_top",
+         "label": "Top temperature",
+         "measure": "temperature",
+         "none": "estimated",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "estimates.T_bottom",
+         "label": "Bottom temperature",
+         "measure": "temperature",
+         "none": "estimated",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "estimates.distillate",
+         "label": "Distillate flow",
+         "measure": "molar_flow",
+         "none": "estimated",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "estimates.bottoms",
+         "label": "Bottoms flow",
+         "measure": "molar_flow",
+         "none": "estimated",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "estimates.reflux_ratio",
+         "label": "Reflux ratio",
+         "measure": "number",
+         "none": "estimated",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "method",
+         "label": "Method",
+         "measure": "",
+         "none": "",
+         "hint": "",
+         "options": [
+          {
+           "value": "auto",
+           "label": "Automatic"
+          },
+          {
+           "value": "inside-out",
+           "label": "Inside-out"
+          },
+          {
+           "value": "newton",
+           "label": "Naphtali–Sandholm"
+          }
+         ],
+         "standard": "auto"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "symbol": {
+    "w": 36,
+    "h": 164
+   },
+   "symbolWithPorts": {
+    "w": 134.4,
+    "h": 190
+   },
+   "examples": [
+    "Your first distillation column",
+    "A depropanizer",
+    "Making methanol, then purifying it",
+    "Splitting water and butanol"
+   ]
+  },
+  "shortcut_column": {
+   "name": "Shortcut column",
+   "palette": "Shortcut column",
+   "group": "Columns",
+   "ports": [
+    {
+     "name": "feed",
+     "dir": "in",
+     "label": "Feed"
+    },
+    {
+     "name": "distillate",
+     "dir": "out",
+     "label": "Distillate"
+    },
+    {
+     "name": "bottoms",
+     "dir": "out",
+     "label": "Bottoms"
+    }
+   ],
+   "sections": [
+    {
+     "label": "The split",
+     "folded": false,
+     "fields": [
+      {
+       "any": [
+        {
+         "key": "light_key",
+         "label": "Light key",
+         "measure": "",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "recoveries[0]",
+         "label": "Of it, to the distillate",
+         "measure": "fraction",
+         "none": "",
+         "hint": "0 to 1",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "heavy_key",
+         "label": "Heavy key",
+         "measure": "",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "recoveries[1]",
+         "label": "Of it, to the distillate",
+         "measure": "fraction",
+         "none": "",
+         "hint": "0 to 1",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "The column",
+     "folded": false,
+     "fields": [
+      {
+       "label": "Given by",
+       "none": "",
+       "any": [
+        {
+         "key": "reflux_factor",
+         "label": "Reflux over the least",
+         "measure": "number",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        },
+        {
+         "key": "reflux_ratio",
+         "label": "Reflux ratio",
+         "measure": "number",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "condenser",
+         "label": "Condenser",
+         "measure": "",
+         "none": "",
+         "hint": "",
+         "options": [
+          {
+           "value": "total",
+           "label": "Total"
+          },
+          {
+           "value": "partial",
+           "label": "Partial"
+          }
+         ],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "pressure",
+         "label": "Pressure",
+         "measure": "pressure",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "symbol": {
+    "w": 36,
+    "h": 116
+   },
+   "symbolWithPorts": {
+    "w": 134.4,
+    "h": 124
+   },
+   "examples": [
+    "Design your own column",
+    "A depropanizer"
+   ]
+  },
+  "python": {
+   "name": "Python unit",
+   "palette": "Python unit",
+   "group": "Your own",
+   "ports": [
+    {
+     "name": "in",
+     "dir": "in",
+     "label": "Inlet"
+    },
+    {
+     "name": "out",
+     "dir": "out",
+     "label": "Outlet"
+    }
+   ],
+   "sections": [
+    {
+     "label": "The class",
+     "folded": false,
+     "fields": [
+      {
+       "any": [
+        {
+         "key": "class",
+         "label": "Name",
+         "measure": "",
+         "none": "",
+         "hint": "as Python registers it",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "key": "reacts",
+         "label": "Changes the components",
+         "measure": "",
+         "none": "",
+         "hint": "",
+         "options": [],
+         "standard": ""
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Parameters",
+     "folded": false,
+     "fields": [
+      {
+       "part": "parameters",
+       "any": [
+        {
+         "key": "parameters",
+         "label": "",
+         "none": "",
+         "options": []
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "symbol": {
+    "w": 52,
+    "h": 36
+   },
+   "symbolWithPorts": {
+    "w": 133.6,
+    "h": 44
+   },
+   "examples": []
+  }
+ },
+ "models": {
+  "families": [
+   {
+    "id": "eos",
+    "label": "Equation of state"
+   },
+   {
+    "id": "activity",
+    "label": "Activity coefficients"
+   },
+   {
+    "id": "mixing",
+    "label": "EoS/Gᴱ mixing"
+   },
+   {
+    "id": "water",
+    "label": "Water"
+   }
+  ],
+  "equations": [
+   {
+    "value": "PR",
+    "label": "Peng–Robinson",
+    "note": "Hydrocarbons and light gases, gas processing and refining; liquid densities 5–10% off."
+   },
+   {
+    "value": "SRK",
+    "label": "Soave–Redlich–Kwong",
+    "note": "As Peng–Robinson; the usual base for EoS/Gᴱ mixing and CPA."
+   },
+   {
+    "value": "RK",
+    "label": "Redlich–Kwong",
+    "note": "Gases only: no ω, so vapour pressures are poor."
+   },
+   {
+    "value": "vdW",
+    "label": "van der Waals",
+    "note": "For teaching and checks, not design."
+   },
+   {
+    "value": "LKP",
+    "label": "Lee–Kesler–Plöcker",
+    "note": "Hydrocarbons and light gases, enthalpies especially; no TV or UV flash."
+   },
+   {
+    "value": "CPA",
+    "label": "CPA",
+    "note": "Water, alcohols and glycols with hydrocarbons: association, by Kontogeorgis et al.’s parameters."
+   },
+   {
+    "value": "PC-SAFT",
+    "label": "PC-SAFT",
+    "note": "Chains and polymers, high pressures; Gross and Sadowski’s parameters, else Esper et al.’s."
+   },
+   {
+    "value": "PSRK",
+    "label": "PSRK",
+    "note": "Polar mixtures at high pressure, predicted from UNIFAC groups."
+   }
+  ],
+  "liquids": [
+   {
+    "value": "NRTL",
+    "label": "NRTL",
+    "note": "Polar mixtures and two liquids, on ChemSep’s pairs (DECHEMA)."
+   },
+   {
+    "value": "UNIQUAC",
+    "label": "UNIQUAC",
+    "note": "As NRTL, with size and shape; two parameters a pair."
+   },
+   {
+    "value": "Wilson",
+    "label": "Wilson",
+    "note": "Miscible polar mixtures: it can’t give two liquids."
+   },
+   {
+    "value": "UNIFAC",
+    "label": "UNIFAC",
+    "note": "Predicted from groups where no pair is measured; vapour–liquid."
+   },
+   {
+    "value": "UNIFAC-LLE",
+    "label": "UNIFAC (LLE)",
+    "note": "Groups fitted to liquid–liquid data."
+   },
+   {
+    "value": "UNIFAC-Dortmund",
+    "label": "UNIFAC (Dortmund)",
+    "note": "Groups with T-dependent energies; better excess enthalpies."
+   }
+  ],
+  "mixings": [
+   {
+    "value": "MHV2",
+    "label": "MHV2",
+    "note": "Michelsen’s second order: the activity model’s Gᴱ at low pressure, carried to high."
+   },
+   {
+    "value": "MHV1",
+    "label": "MHV1",
+    "note": "Michelsen’s first order: simpler, a little less exact."
+   },
+   {
+    "value": "HV",
+    "label": "Huron–Vidal",
+    "note": "Gᴱ at infinite pressure: parameters fitted for it."
+   },
+   {
+    "value": "WS",
+    "label": "Wong–Sandler",
+    "note": "A correct second virial coefficient; its own kᵢⱼ."
+   }
+  ],
+  "waters": [
+   {
+    "value": "IAPWS-95",
+    "label": "IAPWS-95",
+    "note": "Water and steam to its uncertainty: the reference."
+   },
+   {
+    "value": "IF97",
+    "label": "IAPWS-IF97",
+    "note": "The industrial formulation: faster, within 0.1% of IAPWS-95 mostly."
+   }
+  ]
+ },
+ "laws": [
+  {
+   "value": "",
+   "label": "No rate",
+   "note": "For an equilibrium reactor, or a conversion given by the reactor."
+  },
+  {
+   "value": "power_law",
+   "label": "Power law",
+   "note": "k·Π aᵢ^αᵢ, reversible by K or not."
+  },
+  {
+   "value": "lhhw",
+   "label": "LHHW",
+   "note": "Over a site’s adsorption term, raised to its power."
+  },
+  {
+   "value": "eley_rideal",
+   "label": "Eley–Rideal",
+   "note": "An adsorbed species with one from the gas."
+  },
+  {
+   "value": "expression",
+   "label": "Expression",
+   "note": "The rate typed whole, in reflux’s expression language."
+  }
+ ],
+ "bases": [
+  {
+   "value": "partial_pressure",
+   "label": "Partial pressures",
+   "note": ""
+  },
+  {
+   "value": "fugacity",
+   "label": "Fugacities",
+   "note": ""
+  },
+  {
+   "value": "concentration",
+   "label": "Concentrations",
+   "note": ""
+  },
+  {
+   "value": "mole_fraction",
+   "label": "Mole fractions",
+   "note": ""
+  }
+ ],
+ "pers": [
+  {
+   "value": "catalyst_mass",
+   "label": "Catalyst mass",
+   "note": "mol/(kg·s)"
+  },
+  {
+   "value": "volume",
+   "label": "Volume",
+   "note": "mol/(m³·s)"
+  }
+ ],
+ "states": [
+  {
+   "value": "TP",
+   "label": "Temperature and pressure"
+  },
+  {
+   "value": "PH",
+   "label": "Pressure and enthalpy"
+  },
+  {
+   "value": "TV",
+   "label": "Temperature and vapour fraction"
+  },
+  {
+   "value": "PV",
+   "label": "Pressure and vapour fraction"
+  }
+ ],
+ "specs": [
+  {
+   "id": "reflux_ratio",
+   "label": "Reflux ratio"
+  },
+  {
+   "id": "boilup_ratio",
+   "label": "Boil-up ratio"
+  },
+  {
+   "id": "flow:distillate",
+   "label": "Distillate flow"
+  },
+  {
+   "id": "fraction:distillate",
+   "label": "Distillate fraction of"
+  },
+  {
+   "id": "recovery:distillate",
+   "label": "Distillate recovery of"
+  },
+  {
+   "id": "condenser.duty",
+   "label": "Condenser duty"
+  },
+  {
+   "id": "reboiler.duty",
+   "label": "Reboiler duty"
+  },
+  {
+   "id": "stage_T",
+   "label": "Temperature of stage"
+  },
+  {
+   "id": "equation",
+   "label": "An equation"
+  }
+ ],
+ "plots": [
+  {
+   "kind": "envelope",
+   "label": "Phase envelope",
+   "of": "of a stream"
+  },
+  {
+   "kind": "binary",
+   "label": "Binary diagram",
+   "of": "of two components"
+  },
+  {
+   "kind": "exchanger",
+   "label": "Heat curves",
+   "of": "of a heat exchanger"
+  },
+  {
+   "kind": "profile",
+   "label": "Reactor profile",
+   "of": "of a PFR"
+  },
+  {
+   "kind": "column",
+   "label": "Column profile",
+   "of": "of a column"
+  },
+  {
+   "kind": "study",
+   "label": "Study",
+   "of": "of its points"
+  }
+ ]
+}

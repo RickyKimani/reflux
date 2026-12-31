@@ -1,0 +1,27 @@
+# The first flowsheet, for its plots.
+format = 9
+
+[components]
+names = ["methane", "ethane", "propane", "n-butane"]
+
+[model]
+equation = "PR"
+
+[feed.gas]
+T = "30 degC"
+P = "40 bar"
+flow = "1000 kmol/h"
+mole_fractions = { methane = 0.8, ethane = 0.1, propane = 0.06, "n-butane" = 0.04 }
+
+[unit.heater1]
+type = "heater"
+in = "gas"
+out = "cold"
+outlet_T = "-20 degC"
+
+[unit.drum1]
+type = "flash_drum"
+in = "cold"
+vapour = "sales_gas"
+liquid = "liquid"
+duty = "0 W"

@@ -9,7 +9,9 @@
 #let used(report) = 1 - much(report, "shifted", "carbon monoxide") / much(report, "gas", "carbon monoxide")
 
 // The chart: the same part at each temperature, in °C and %.
-#let points = json("results/heat.json").points.map(p => (p.inputs.at(0) - 273.15, 100 * (1 - p.outputs.at(0).value * 3.6 / 50)))
+#let points = (
+  json("results/heat.json").points.map(p => (p.inputs.at(0) - 273.15, 100 * (1 - p.outputs.at(0).value * 3.6 / 50)))
+)
 
 // The sum by hand. The heat of the reaction and its K at 25 °C are the ones the Reactions page shows,
 // worked out here from each gas alone at 25 °C: as many are made as used, so the pressure doesn't count.
@@ -21,7 +23,10 @@
 }
 #let heat = calc.round(-changes(s => s.H))
 #let k-cold = calc.round(calc.exp(-changes(s => s.H - 298.15 * s.S) / 8.31446261815324 / 298.15) / 100) * 100
-#let thousands(x) = { let n = str(calc.round(x)); n.slice(0, -3) + "," + n.slice(-3) }
+#let thousands(x) = {
+  let n = str(calc.round(x))
+  n.slice(0, -3) + "," + n.slice(-3)
+}
 #let ln-k = calc.ln(k-cold) - heat / r * (1 / 298.15 - 1 / kelvin)
 #let k-hand = calc.round(calc.exp(ln-k), digits: 1)
 #let root = calc.round(calc.sqrt(k-hand), digits: 2)
@@ -36,7 +41,10 @@
 #sure("a cooler reactor makes more hydrogen", points.zip(points.slice(1)).all(((a, b)) => a.at(1) > b.at(1)))
 #sure("reflux's K is a little higher than the sum's", k-reflux > k-hand and k-reflux < 1.2 * k-hand)
 #sure("extra steam uses more of the carbon monoxide", used(steam) > used(base))
-#sure("uncooled, the reactor gets hot and stops sooner", stream(alone, "shifted").T > 623.15 and used(alone) < used(base))
+#sure(
+  "uncooled, the reactor gets hot and stops sooner",
+  stream(alone, "shifted").T > 623.15 and used(alone) < used(base),
+)
 
 #show: lesson.with(
   name: "hydrogen",
@@ -53,7 +61,10 @@ one more reactor. There the carbon monoxide takes the oxygen from the steam, and
 
 $ "CO" + "H"_2"O" arrows.rl "CO"_2 + "H"_2 $
 
-#align(center, box(width: 58%, shot(image("img/drawing.png", alt: "The finished flowsheet: gas goes into reactor1 and leaves as shifted."))))
+#align(center, box(width: 58%, shot(image(
+  "img/drawing.png",
+  alt: "The finished flowsheet: gas goes into reactor1 and leaves as shifted.",
+))))
 
 It's called the *water–gas shift*. The two arrows mean that it runs both ways, so some carbon monoxide is always left. At 350~°C,
 #percent(used(base), digits: 0) of it is used up.
@@ -75,7 +86,14 @@ It's called the *water–gas shift*. The two arrows mean that it runs both ways,
     gases that get used up, and 1 for the two that get made.
   ],
   see: [It says #ui[Balanced]. Note $Delta H$ and $K$ for the sum later, and click #ui[Add]. reflux names the reaction `r1`.],
-  picture: shot(image("img/reaction.png", alt: "The new reaction: carbon monoxide −1, water −1, carbon dioxide 1 and hydrogen 1. It is balanced; its heat at 25 °C is −" + fixed(heat / 1000, 3) + " kJ/mol and its K " + str(k-cold) + ".")),
+  picture: shot(image(
+    "img/reaction.png",
+    alt: "The new reaction: carbon monoxide −1, water −1, carbon dioxide 1 and hydrogen 1. It is balanced; its heat at 25 °C is −"
+      + fixed(heat / 1000, 3)
+      + " kJ/mol and its K "
+      + str(k-cold)
+      + ".",
+  )),
 )
 
 #step(
@@ -88,7 +106,10 @@ It's called the *water–gas shift*. The two arrows mean that it runs both ways,
     - under #ui[Settings], choose #ui[Outlet temperature] and type 350.
   ],
   see: [One ring is left, at the reactor's inlet. Close the form with its #ui[×].],
-  picture: shot(image("img/reactor.png", alt: "reactor1's form: the outlet is shifted, r1 is ticked, and the outlet temperature is 350 °C.")),
+  picture: shot(image(
+    "img/reactor.png",
+    alt: "reactor1's form: the outlet is shifted, r1 is ticked, and the outlet temperature is 350 °C.",
+  )),
   split: (1fr, 66mm),
 )
 
@@ -99,7 +120,10 @@ It's called the *water–gas shift*. The two arrows mean that it runs both ways,
     carbon monoxide and half steam, so there's just enough steam for all of it.
   ],
   see: [The bar at the bottom says #ui[Solved].],
-  picture: shot(image("img/gas.png", alt: "The New feed form for gas: 350 °C, 1 bar, 100 kmol/h, 0.5 carbon monoxide and 0.5 water.")),
+  picture: shot(image(
+    "img/gas.png",
+    alt: "The New feed form for gas: 350 °C, 1 bar, 100 kmol/h, 0.5 carbon monoxide and 0.5 water.",
+  )),
   split: (1fr, 52mm),
 )
 
@@ -109,7 +133,10 @@ It's called the *water–gas shift*. The two arrows mean that it runs both ways,
     Click #ui[Lay out] above the drawing, then click `shifted`. To keep your work, press #key[Ctrl+S].
   ],
   see: [The gas is #percent(fraction(base, "shifted", "hydrogen"), digits: 0) hydrogen, and #percent(fraction(base, "shifted", "carbon monoxide"), digits: 0) of it is still carbon monoxide.],
-  picture: shot(image("img/shifted.png", alt: "Results for shifted, with its mole fractions of carbon monoxide, water, carbon dioxide and hydrogen.")),
+  picture: shot(image(
+    "img/shifted.png",
+    alt: "Results for shifted, with its mole fractions of carbon monoxide, water, carbon dioxide and hydrogen.",
+  )),
   split: (1fr, 48mm),
 )
 
@@ -148,7 +175,9 @@ It's called the *water–gas shift*. The two arrows mean that it runs both ways,
 
 At equilibrium, the gases settle at a fixed ratio, the *equilibrium constant* $K$. For this reaction, in an ideal gas:
 
-$ K = (y_("CO"_2) y_("H"_2)) / (y_"CO" y_("H"_2"O")) = (x / (1 - x))^2 #h(2.5em) "so" #h(2.5em) x = sqrt(K) / (1 + sqrt(K)) $
+$
+  K = (y_("CO"_2) y_("H"_2)) / (y_"CO" y_("H"_2"O")) = (x / (1 - x))^2 #h(2.5em) "so" #h(2.5em) x = sqrt(K) / (1 + sqrt(K))
+$
 
 Each $y$ is a mole fraction in the gas that leaves, and $x$ is the part of the carbon monoxide that's used up. The second form holds
 because you put in as much steam as carbon monoxide.
@@ -207,4 +236,4 @@ Click `reactor1` or `gas` on the drawing to open its form. After typing a feed's
 #set text(size: 8pt, fill: grey)
 *Source.* The properties of the gases are ChemSep's, and the model is Peng and Robinson's equation of state. Moe's formula,
 #box[#show math.equation: set text(size: 8pt)
-$K = e^(4577.8 slash T - 4.33)$], is from _Chem. Eng. Prog._ 1962, 58, 33.
+  $K = e^(4577.8 slash T - 4.33)$], is from _Chem. Eng. Prog._ 1962, 58, 33.

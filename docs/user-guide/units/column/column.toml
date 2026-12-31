@@ -1,0 +1,26 @@
+# The column's example in the user guide: benzene and toluene parted.
+format = 9
+
+[components]
+names = ["benzene", "toluene"]
+
+[model]
+equation = "PR"
+
+[feed.feed1]
+T = "90 degC"
+P = "1.2 bar"
+flow = "100 kmol/h"
+mole_fractions = { benzene = 0.5, toluene = 0.5 }
+
+[unit.column1]
+type = "column"
+stages = 22
+feeds = { feed = 11 }
+feed = "feed1"
+distillate = "benzene_product"
+bottoms = "toluene_product"
+condenser = "total"
+reboiler = "partial"
+pressure = "1.1 bar"
+specs = ["reflux_ratio = 2", "distillate.F = 50 kmol/h"]

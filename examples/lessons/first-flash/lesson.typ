@@ -15,9 +15,12 @@
 // What the words say of reflux's answers, held to them.
 #sure("nothing boils at 7 bar", stream(high, "gas").molar_flow == 0)
 #sure("all of it boils at 3 bar", stream(low, "liquid").molar_flow == 0)
-#sure("with no heating, less boils and it's colder", (
-  stream(cold, "gas").molar_flow < stream(base, "gas").molar_flow and stream(cold, "gas").T < 298.15
-))
+#sure(
+  "with no heating, less boils and it's colder",
+  (
+    stream(cold, "gas").molar_flow < stream(base, "gas").molar_flow and stream(cold, "gas").T < 298.15
+  ),
+)
 #sure("the chart ends where pure propane and butane boil, near 9.5 and 2.4 bar", {
   let ends = pxy.branches.first().points.map(p => p.p / 1e5)
   close-to(calc.max(..ends), 9.5, 0.1) and close-to(calc.min(..ends), 2.4, 0.1)
@@ -78,7 +81,10 @@
     temperature of `25` and a pressure of `5`.
   ],
   see: [Each small ring marks something reflux still needs. Only the inlet's is left. Close the form with its #ui[×].],
-  picture: shot(image("img/drum.png", alt: "The drum's form: outlets gas and liquid, 25 °C and 5 bar. Inlet 1 is not joined yet.")),
+  picture: shot(image(
+    "img/drum.png",
+    alt: "The drum's form: outlets gas and liquid, 25 °C and 5 bar. Inlet 1 is not joined yet.",
+  )),
 )
 
 #step(
@@ -91,7 +97,10 @@
   ],
   see: [The rings become green dots, and the bar at the bottom says #ui[Solved]. reflux solves as
     soon as it has all it needs.],
-  picture: shot(image("img/feed.png", alt: "The New feed form: feed1, 25 °C, 10 bar, 100 kmol/h, and 0.5 of each compound.")),
+  picture: shot(image(
+    "img/feed.png",
+    alt: "The New feed form: feed1, 25 °C, 10 bar, 100 kmol/h, and 0.5 of each compound.",
+  )),
 )
 
 #step(
@@ -108,8 +117,7 @@
   picture: grid(
     columns: (1fr, 1fr),
     column-gutter: 6mm,
-    shot(image("img/gas.png", alt: results-of("gas"))),
-    shot(image("img/liquid.png", alt: results-of("liquid"))),
+    shot(image("img/gas.png", alt: results-of("gas"))), shot(image("img/liquid.png", alt: results-of("liquid"))),
   ),
   beside: false,
 )

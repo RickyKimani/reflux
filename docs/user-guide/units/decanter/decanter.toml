@@ -1,0 +1,22 @@
+# The decanter's example in the user guide: ethyl acetate and water settle.
+format = 9
+
+[components]
+names = ["water", "ethyl acetate"]
+
+[model]
+liquid = "UNIFAC-LLE"
+
+[feed.feed1]
+T = "30 degC"
+P = "1 bar"
+flow = "100 kmol/h"
+mole_fractions = { water = 0.6, "ethyl acetate" = 0.4 }
+
+[unit.decanter1]
+type = "decanter"
+in = "feed1"
+vapour = "gas"
+light = "organic"
+heavy = "aqueous"
+T = "30 degC"

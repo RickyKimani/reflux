@@ -1,0 +1,24 @@
+# The conversion reactor's example in the user guide: styrene from
+# ethylbenzene, thinned with steam.
+format = 9
+
+[components]
+names = ["ethylbenzene", "styrene", "hydrogen", "water"]
+
+[model]
+equation = "PR"
+
+[feed.feed1]
+T = "620 degC"
+P = "1 bar"
+molar_flows = { ethylbenzene = "100 kmol/h", water = "1000 kmol/h" }
+
+[reaction.r1]
+equation = "C8H10 = C8H8 + H2"
+
+[unit.reactor1]
+type = "conversion_reactor"
+in = "feed1"
+out = "product"
+conversions = [{ reaction = "r1", key = "ethylbenzene", conversion = 0.6 }]
+T = "620 degC"

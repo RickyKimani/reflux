@@ -243,6 +243,7 @@ what's planned.
 
 | To | Read |
 |---|---|
+| learn the application, unit by unit | [the user guide](docs/user-guide/reflux-user-guide.pdf) |
 | use the application | [docs/ui.md](docs/ui.md) |
 | write a flowsheet file | [docs/flowsheet-format.md](docs/flowsheet-format.md) |
 | read the results it writes | [docs/report-format.md](docs/report-format.md) |

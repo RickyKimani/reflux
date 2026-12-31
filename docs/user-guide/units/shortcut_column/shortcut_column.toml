@@ -1,0 +1,27 @@
+# The shortcut column's example in the user guide: the same separation as the
+# column's, designed.
+format = 9
+
+[components]
+names = ["benzene", "toluene"]
+
+[model]
+equation = "PR"
+
+[feed.feed1]
+T = "90 degC"
+P = "1.2 bar"
+flow = "100 kmol/h"
+mole_fractions = { benzene = 0.5, toluene = 0.5 }
+
+[unit.shortcut1]
+type = "shortcut_column"
+feed = "feed1"
+distillate = "benzene_product"
+bottoms = "toluene_product"
+light_key = "benzene"
+heavy_key = "toluene"
+recoveries = [0.98, 0.02]
+reflux_factor = 1.3
+condenser = "total"
+pressure = "1.1 bar"

@@ -40,3 +40,9 @@ dist/
 
 # The lessons' reports, solved again each time they are made
 /examples/lessons/*/results/
+
+# The user guide's too, but the two only Python can make, and pages made alone
+/docs/user-guide/*/*/results/
+!/docs/user-guide/units/python/results/
+!/docs/user-guide/chapters/text/results/
+/docs/user-guide/preview/

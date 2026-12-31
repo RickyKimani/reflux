@@ -28,9 +28,12 @@
 // What the words say of reflux's answers, held to them.
 #sure("water's density is 998.2 kg/m³ at 20 °C", calc.round(density(base), digits: 1) == dens)
 #sure("Peng–Robinson makes it too light, and the pump too big", density(pr) < density(base) and kw(pr) > kw(base))
-#sure("squeezing water warms it even in a perfect pump, by what the sum by hand is short", (
-  warms(perfect) > 0 and close-to(warms(base) - warming, warms(perfect), 0.001)
-))
+#sure(
+  "squeezing water warms it even in a perfect pump, by what the sum by hand is short",
+  (
+    warms(perfect) > 0 and close-to(warms(base) - warming, warms(perfect), 0.001)
+  ),
+)
 #sure("twice the height takes twice the power", close-to(kw(twice), 2 * kw(base), 0.01))
 #sure("the pressure worked out for 1 kW takes 1 kW", close-to(kw(motor), 1, 0.005))
 
@@ -93,7 +96,10 @@ little extra helps push the water through the pipe.
     efficiency, type 0.7. That's 70%.
   ],
   see: [One ring is left, for the inlet. Close the form with its #ui[×].],
-  picture: shot(image("img/pump.png", alt: "The pump's form: the outlet is named pumped, the pressure rise is 2 bar and the efficiency 0.7.")),
+  picture: shot(image(
+    "img/pump.png",
+    alt: "The pump's form: the outlet is named pumped, the pressure rise is 2 bar and the efficiency 0.7.",
+  )),
 )
 
 #step(
@@ -117,7 +123,10 @@ little extra helps push the water through the pipe.
   picture: stack(
     spacing: 3mm,
     shot(image("img/power.png", alt: "Results for pump1: power used, " + fixed(kw(base), 3) + " kW.")),
-    shot(image("img/pumped.png", alt: "Results for pumped: " + celsius(stream(base, "pumped").T, digits: 3) + " and 3 bar.")),
+    shot(image(
+      "img/pumped.png",
+      alt: "Results for pumped: " + celsius(stream(base, "pumped").T, digits: 3) + " and 3 bar.",
+    )),
   ),
 )
 

@@ -22,9 +22,12 @@
 #sure("the product is all liquid", stream(base, "product").vapour_fraction == 0)
 #sure("without the loop, about a fifth is left", close-to(made(once) / made(base), 0.2, 0.02))
 #sure("the less is let out, the more is made", points.zip(points.slice(1)).all(((a, b)) => a.at(1) > b.at(1)))
-#sure("a little nitrogen leaves in the product, so reflux's numbers are a little lower", (
-  gas(base, "product", 0) > 0 and gas(base, into, 0) < entering and gas(base, into, 0) > 0.95 * entering
-))
+#sure(
+  "a little nitrogen leaves in the product, so reflux's numbers are a little lower",
+  (
+    gas(base, "product", 0) > 0 and gas(base, into, 0) < entering and gas(base, into, 0) > 0.95 * entering
+  ),
+)
 #sure("an old catalyst makes more gas go round", flow(slow, into) > flow(base, into))
 
 #show: lesson.with(
@@ -39,7 +42,10 @@
 Most nitrogen fertiliser starts as ammonia, which is made from nitrogen and hydrogen. Ammonia also breaks back up, so
 only some of the gas reacts in one trip through the reactor. Here you'll take the ammonia out and send the rest round again.
 
-#shot(image("img/drawing.png", alt: "The finished flowsheet: fresh gas goes through mixer1, reactor1 and drum1. The drum's gas goes to splitter1, which lets some out as purge and sends the rest back to mixer1."))
+#shot(image(
+  "img/drawing.png",
+  alt: "The finished flowsheet: fresh gas goes through mixer1, reactor1 and drum1. The drum's gas goes to splitter1, which lets some out as purge and sends the rest back to mixer1.",
+))
 
 One trip makes #fixed(made(once), 1)~kmol/h of product. With the loop, the same fresh gas makes #fixed(made(base), 1)~kmol/h.
 
@@ -60,7 +66,10 @@ One trip makes #fixed(made(once), 1)~kmol/h of product. With the loop, the same 
     hydrogen and 2 for ammonia: one nitrogen and three hydrogens make two ammonias.
   ],
   see: [It says #ui[Balanced]. Click #ui[Add], and reflux names the reaction `r1`.],
-  picture: shot(image("img/reaction.png", alt: "The new reaction: nitrogen −1, hydrogen −3 and ammonia 2. It is balanced.")),
+  picture: shot(image(
+    "img/reaction.png",
+    alt: "The new reaction: nitrogen −1, hydrogen −3 and ammonia 2. It is balanced.",
+  )),
 )
 
 #step(
@@ -75,8 +84,14 @@ One trip makes #fixed(made(once), 1)~kmol/h of product. With the loop, the same 
   picture: grid(
     columns: (1fr, 1fr),
     column-gutter: 6mm,
-    shot(image("img/reactor.png", alt: "reactor1's form: the inlet comes from mixer1, r1 converts 0.25 of the nitrogen, and the outlet temperature is 450 °C.")),
-    shot(image("img/drum.png", alt: "drum1's form: the inlet comes from reactor1, the liquid outlet is named product, and the temperature is 0 °C.")),
+    shot(image(
+      "img/reactor.png",
+      alt: "reactor1's form: the inlet comes from mixer1, r1 converts 0.25 of the nitrogen, and the outlet temperature is 450 °C.",
+    )),
+    shot(image(
+      "img/drum.png",
+      alt: "drum1's form: the inlet comes from reactor1, the liquid outlet is named product, and the temperature is 0 °C.",
+    )),
   ),
   beside: false,
 )
@@ -93,7 +108,10 @@ One trip makes #fixed(made(once), 1)~kmol/h of product. With the loop, the same 
   picture: grid(
     columns: (1fr, 1fr),
     column-gutter: 6mm,
-    shot(image("img/splitter.png", alt: "splitter1's form: the inlet comes from drum1, outlet 2 is purge, and the split is 0.95 and 0.05.")),
+    shot(image(
+      "img/splitter.png",
+      alt: "splitter1's form: the inlet comes from drum1, outlet 2 is purge, and the split is 0.95 and 0.05.",
+    )),
     shot(image("img/mixer.png", alt: "mixer1's form: inlet 1 comes from splitter1, and inlet 2 is not joined yet.")),
   ),
   beside: false,
@@ -116,7 +134,10 @@ One trip makes #fixed(made(once), 1)~kmol/h of product. With the loop, the same 
   ],
   see: [There's #fixed(made(base), 1)~kmol/h of product, #percent(gas(base, "product", 2) / made(base)) of it ammonia. The bar at the bottom says #ui[#base.blocks.at(0).residuals.len() passes]:
     reflux went round the loop until its numbers stopped changing.],
-  picture: shot(image("img/product.png", alt: "Results for product: 0 °C, 200 bar, all liquid, " + fixed(made(base), 3) + " kmol/h.")),
+  picture: shot(image(
+    "img/product.png",
+    alt: "Results for product: 0 °C, 200 bar, all liquid, " + fixed(made(base), 3) + " kmol/h.",
+  )),
 )
 
 = Why the loop makes so much more

@@ -609,7 +609,9 @@ affected/           what a change can reach by its imports, for
                     tools/affected.vsh (M12 step 0)
 docs/               roadmap, milestone plans, design notes, data format,
                     data-quality report, spike write-ups, V notes, the
-                    Python guide (python.md, its figures in images/)
+                    Python guide (python.md, its figures in images/), and
+                    user-guide/, the application's guide as a PDF and the
+                    Typst it's made from, a folder to each unit and chapter
 tools/              check.vsh (the CI checks), affected.vsh (the checks a
                     change can reach), gen_m*_fixtures.py (references),
                     gen_m3_dwsim.py, gen_m4_dwsim.py, gen_m3_bench.py and

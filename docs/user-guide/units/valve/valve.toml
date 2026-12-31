@@ -1,0 +1,20 @@
+# The valve's example in the user guide: a natural gas let down.
+format = 9
+
+[components]
+names = ["methane", "ethane", "propane"]
+
+[model]
+equation = "PR"
+
+[feed.gas]
+T = "20 degC"
+P = "70 bar"
+flow = "1000 kmol/h"
+mole_fractions = { methane = 0.92, ethane = 0.06, propane = 0.02 }
+
+[unit.valve1]
+type = "valve"
+in = "gas"
+out = "let_down"
+outlet_P = "20 bar"

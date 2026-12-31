@@ -25,15 +25,24 @@
 
 // What the words say of reflux's answers, held to them.
 #sure("water boils at 99.6 °C at 1 bar", calc.round(out(base).T - 273.15, digits: 1) == tboil)
-#sure("4.19 kJ/(kg K) is its heat capacity up to there", calc.round(kw(begins) * 3600 / (flow * (tboil - tin)), digits: 2) == cp)
+#sure(
+  "4.19 kJ/(kg K) is its heat capacity up to there",
+  calc.round(kw(begins) * 3600 / (flow * (tboil - tin)), digits: 2) == cp,
+)
 #sure("about half the water boils", close-to(out(base).vapour_fraction, 0.5, 0.05))
 #sure("at 5 kW it's all still liquid", out(five).vapour_fraction == 0 and out(five).T < out(base).T)
-#sure("at 2 bar it boils hotter, and less of it boils", (
-  out(pressure).T > out(base).T and out(pressure).vapour_fraction < out(base).vapour_fraction
-))
-#sure("the chart's corners are where boiling begins and ends", (
-  kw(begins) > 9.26 and kw(begins) < 9.27 and kw(all) > 71.97 and kw(all) < 71.98
-))
+#sure(
+  "at 2 bar it boils hotter, and less of it boils",
+  (
+    out(pressure).T > out(base).T and out(pressure).vapour_fraction < out(base).vapour_fraction
+  ),
+)
+#sure(
+  "the chart's corners are where boiling begins and ends",
+  (
+    kw(begins) > 9.26 and kw(begins) < 9.27 and kw(all) > 71.97 and kw(all) < 71.98
+  ),
+)
 
 #show: lesson.with(
   name: "boiling-water",
@@ -81,7 +90,10 @@
     Under #ui[Settings], change #ui[Outlet temperature] to #ui[Heat added], and type 40 for 40~kW.
   ],
   see: [One ring is left, for the inlet. Close the form with its #ui[×].],
-  picture: shot(image("img/heater.png", alt: "The heater's form: the outlet is named boiling, and the heat added is 40 kW.")),
+  picture: shot(image(
+    "img/heater.png",
+    alt: "The heater's form: the outlet is named boiling, and the heat added is 40 kW.",
+  )),
 )
 
 #step(
@@ -102,7 +114,10 @@
   ],
   see: [The stream leaves at #leaves(base). Its vapour fraction is
     #fixed(out(base).vapour_fraction, 2), so #steam(base) of it is steam and the rest is still water.],
-  picture: shot(image("img/boiling.png", alt: "Results for boiling: " + leaves(base) + ", with " + steam(base) + " of it steam.")),
+  picture: shot(image(
+    "img/boiling.png",
+    alt: "Results for boiling: " + leaves(base) + ", with " + steam(base) + " of it steam.",
+  )),
 )
 
 = Why it stops at #leaves(base)
@@ -160,8 +175,14 @@ type #box[`1 bar`], choose #ui[Vapour fraction, x] and type `0`, and click #ui[C
 #block(above: 1.2em, below: 1.2em, grid(
   columns: (1fr, 1fr),
   column-gutter: 6mm,
-  shot(image("img/steam0.png", alt: "The steam table at 1 bar and a vapour fraction of 0: the enthalpy is " + fixed(hl, 1) + " kJ/kg.")),
-  shot(image("img/steam1.png", alt: "The steam table at 1 bar and a vapour fraction of 1: the enthalpy is " + fixed(hv, 1) + " kJ/kg.")),
+  shot(image(
+    "img/steam0.png",
+    alt: "The steam table at 1 bar and a vapour fraction of 0: the enthalpy is " + fixed(hl, 1) + " kJ/kg.",
+  )),
+  shot(image(
+    "img/steam1.png",
+    alt: "The steam table at 1 bar and a vapour fraction of 1: the enthalpy is " + fixed(hv, 1) + " kJ/kg.",
+  )),
 ))
 
 The two enthalpies differ by $#fixed(hv, 1) - #fixed(hl, 1) = #fixed(latent, 1)$ kJ/kg, which is
@@ -200,7 +221,11 @@ Click #ui[Diagram] in the list to go back to the drawing, then #ui[heater1] to o
   Only #steam(pressure) boils now, because more of the heat goes into warming the water.
 + #fixed(kw(all), 1)~kW boils all of it. With 0, the water has only just reached the boil, and that takes
   #fixed(kw(begins), 2)~kW. So boiling the water away takes nearly
-  #(("one", "two", "three", "four", "five", "six", "seven", "eight").at(calc.ceil((kw(all) - kw(begins)) / kw(begins)) - 1))
+  #(
+    ("one", "two", "three", "four", "five", "six", "seven", "eight").at(
+      calc.ceil((kw(all) - kw(begins)) / kw(begins)) - 1,
+    )
+  )
   times as much heat as bringing it to the boil.
 
 #v(0.6em)

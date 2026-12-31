@@ -1,0 +1,33 @@
+# The tank's example in the user guide: water in, and out through a valve at its foot.
+format = 10
+
+[components]
+names = ["water"]
+
+[model]
+equation = "IAPWS-95"
+
+[feed.feed1]
+T = "20 degC"
+P = "2 bar"
+flow = "1000 kmol/h"
+mole_fractions = { water = 1 }
+
+[unit.tank1]
+type = "tank"
+in = ["feed1"]
+out = "drawn"
+volume = "20 m^3"
+duty = "0 W"
+
+[unit.valve1]
+type = "valve"
+in = "drawn"
+out = "product"
+outlet_P = "1.1 bar"
+opening = 0.5
+
+[dynamic.more]
+lasts = "60 min"
+every = "5 min"
+changes = [{ at = "5 min", set = "feed.feed1.flow", to = "1200 kmol/h" }]

@@ -1,0 +1,24 @@
+# The equilibrium reactor's example in the user guide: ammonia.
+format = 9
+
+[components]
+names = ["nitrogen", "hydrogen", "ammonia"]
+
+[model]
+equation = "PR"
+
+[feed.syngas]
+T = "400 degC"
+P = "150 bar"
+flow = "1000 kmol/h"
+mole_fractions = { nitrogen = 0.25, hydrogen = 0.75 }
+
+[reaction.r1]
+equation = "N2 + 3 H2 = 2 NH3"
+
+[unit.reactor1]
+type = "equilibrium_reactor"
+in = "syngas"
+out = "product"
+reactions = ["r1"]
+T = "450 degC"

@@ -1,0 +1,3 @@
+-20 °C leaves 3.76 % propane
+-30 °C leaves 2.81 % propane
+-40 °C leaves 1.97 % propane

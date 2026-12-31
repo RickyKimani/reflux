@@ -38,12 +38,21 @@
 #sure("the cooler takes out about as much heat as the first compressor put in as work", (
   close-to(-kw(base, "heater1") / kw(base, "compressor1"), 1, 0.05)
 ))
-#sure("with 4 bar in the middle they take a little more, the first over twice the second's", (
-  all(four) > all(base) and all(four) < 1.05 * all(base) and kw(four, "compressor1") > 2 * kw(four, "compressor2")
-))
+#sure(
+  "with 4 bar in the middle they take a little more, the first over twice the second's",
+  (
+    all(four) > all(base) and all(four) < 1.05 * all(base) and kw(four, "compressor1") > 2 * kw(four, "compressor2")
+  ),
+)
 #sure("cooled only to 40 °C, they still take less than one step", all(forty) < all(one))
-#sure("three steps save less more than two did", all(base) - all(three) < all(one) - all(base) and all(three) < all(base))
-#sure("reflux's air is a little cooler than the sum by hand", deg(base, hot) < leaves and close-to(deg(base, hot), leaves, 5))
+#sure(
+  "three steps save less more than two did",
+  all(base) - all(three) < all(one) - all(base) and all(three) < all(base),
+)
+#sure(
+  "reflux's air is a little cooler than the sum by hand",
+  deg(base, hot) < leaves and close-to(deg(base, hot), leaves, 5),
+)
 
 #show: lesson.with(
   name: "two-steps",
@@ -58,7 +67,10 @@ In "#title-of("compressing-air")", raising 100~kg of air an hour from 1 to 8~bar
 #fixed(deg(one, "compressor1_out"), 0)~°C. Here you'll do the same job with two smaller compressors, and a cooler
 between them.
 
-#shot(image("img/drawing.png", alt: "The finished flowsheet: air goes into compressor1, then heater1, then compressor2, and compressed comes out."))
+#shot(image(
+  "img/drawing.png",
+  alt: "The finished flowsheet: air goes into compressor1, then heater1, then compressor2, and compressed comes out.",
+))
 
 The two compressors will take #fixed(all(base), 2)~kW together, #fixed(saves(base), 0)% less, and the air never gets hotter than #fixed(calc.max(deg(base, hot), deg(base, "compressed")), 0)~°C.
 
@@ -94,7 +106,10 @@ an exercise for the reader.
     Leave the outlet's name empty this time. reflux will name that stream for you.
   ],
   see: [Two rings are left, one on each side. Close the form with its #ui[×].],
-  picture: shot(image("img/first.png", alt: "compressor1's form: the outlet has no name, the outlet pressure is 2.83 bar and the efficiency 0.75.")),
+  picture: shot(image(
+    "img/first.png",
+    alt: "compressor1's form: the outlet has no name, the outlet pressure is 2.83 bar and the efficiency 0.75.",
+  )),
 )
 
 #step(
@@ -107,7 +122,10 @@ an exercise for the reader.
     cool.
   ],
   see: [A line joins the two units. Leave the outlet's name empty again, and close the form.],
-  picture: shot(image("img/cooler.png", alt: "heater1's form: the inlet is compressor1_out1, from compressor1, and the outlet temperature is 20 °C.")),
+  picture: shot(image(
+    "img/cooler.png",
+    alt: "heater1's form: the inlet is compressor1_out1, from compressor1, and the outlet temperature is 20 °C.",
+  )),
 )
 
 #step(
@@ -117,7 +135,10 @@ an exercise for the reader.
     outlet `compressed`, then type 8 for the outlet pressure and 0.75 for the efficiency.
   ],
   see: [Only one ring is left on the drawing, on the left of `compressor1`. Close the form.],
-  picture: shot(image("img/second.png", alt: "compressor2's form: the inlet is heater1_out1, from heater1, the outlet is compressed, 8 bar and 0.75.")),
+  picture: shot(image(
+    "img/second.png",
+    alt: "compressor2's form: the inlet is heater1_out1, from heater1, the outlet is compressed, 8 bar and 0.75.",
+  )),
 )
 
 #step(
@@ -127,7 +148,10 @@ an exercise for the reader.
     choosing #ui[kg/h] beside the flow. Then click #ui[Add feed].
   ],
   see: [All three units get a green dot, and the bar at the bottom says #ui[Solved].],
-  picture: shot(image("img/air.png", alt: "The New feed form for air: 20 °C, 1 bar and 100 kg/h, 0.79 nitrogen and 0.21 oxygen.")),
+  picture: shot(image(
+    "img/air.png",
+    alt: "The New feed form for air: 20 °C, 1 bar and 100 kg/h, 0.79 nitrogen and 0.21 oxygen.",
+  )),
 )
 
 #step(
@@ -139,10 +163,26 @@ an exercise for the reader.
   ],
   see: [Each compressor takes about #fixed(kw(base, "compressor1"), 1)~kW. The cooler's number is below zero, because
     it takes heat out.],
-  picture: shot(image("img/energy.png", alt: "Energy of the flowsheet: compressor1 " + fixed(kw(base, "compressor1"), 4) + " kW, heater1 " + fixed(kw(base, "heater1"), 4) + " kW, compressor2 " + fixed(kw(base, "compressor2"), 4) + " kW.")),
+  picture: shot(image(
+    "img/energy.png",
+    alt: "Energy of the flowsheet: compressor1 "
+      + fixed(kw(base, "compressor1"), 4)
+      + " kW, heater1 "
+      + fixed(kw(base, "heater1"), 4)
+      + " kW, compressor2 "
+      + fixed(kw(base, "compressor2"), 4)
+      + " kW.",
+  )),
 )
 
-#shot(image("img/streams.png", alt: "The stream table: the air is at 20, " + fixed(deg(base, hot), 2) + ", 20 and " + fixed(deg(base, "compressed"), 2) + " °C, and at 1, 2.83, 2.83 and 8 bar."))
+#shot(image(
+  "img/streams.png",
+  alt: "The stream table: the air is at 20, "
+    + fixed(deg(base, hot), 2)
+    + ", 20 and "
+    + fixed(deg(base, "compressed"), 2)
+    + " °C, and at 1, 2.83, 2.83 and 8 bar.",
+))
 
 = Why cooling it saves power
 
@@ -184,7 +224,9 @@ an exercise for the reader.
 Each step is a compressor like the one in "#title-of("compressing-air")", so the same equations work. They treat air as an ideal gas
 with a constant heat capacity, and assume that no heat gets out of the compressors:
 
-$ T_"perfect" = T_1 (P_2 / P_1)^((gamma - 1) slash gamma) #h(2.2em) T_2 = T_1 + (T_"perfect" - T_1) / eta #h(2.2em) W = dot(m) c_p (T_2 - T_1) $
+$
+  T_"perfect" = T_1 (P_2 / P_1)^((gamma - 1) slash gamma) #h(2.2em) T_2 = T_1 + (T_"perfect" - T_1) / eta #h(2.2em) W = dot(m) c_p (T_2 - T_1)
+$
 
 $T_1$ and $T_2$ are the temperatures before and after the compressor, $P_1$ and $P_2$ the pressures.
 $T_"perfect"$ is what a perfect compressor would reach, $eta$ the efficiency, $W$ the power and $dot(m)$ the mass flow. The

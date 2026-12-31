@@ -1,0 +1,21 @@
+# The compressor's example in the user guide: a natural gas compressed.
+format = 9
+
+[components]
+names = ["methane", "ethane", "propane"]
+
+[model]
+equation = "PR"
+
+[feed.gas]
+T = "25 degC"
+P = "10 bar"
+flow = "500 kmol/h"
+mole_fractions = { methane = 0.92, ethane = 0.06, propane = 0.02 }
+
+[unit.compressor1]
+type = "compressor"
+in = "gas"
+out = "compressed"
+outlet_P = "30 bar"
+efficiency = 0.75

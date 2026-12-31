@@ -9,7 +9,9 @@
 
 // The chart: the stages at each multiple of the least reflux.
 #let multiples = (103, 105, 110, 120, 150, 175, 250, 300, 400, 500)
-#let points = (base, double, ..multiples.map(m => of("by" + str(m)))).map(r => (design(r).R, design(r).N)).sorted(key: p => p.at(0))
+#let points = (
+  (base, double, ..multiples.map(m => of("by" + str(m)))).map(r => (design(r).R, design(r).N)).sorted(key: p => p.at(0))
+)
 
 // The sums by hand. How much more easily propane boils, at the full column's
 // two ends; and the first column's heat of vaporisation of propane, kJ/mol.
@@ -24,22 +26,41 @@
 #let out = (ratio + 1) * 50 / 3.6 * latent
 
 // What the words say of reflux's answers, held to them.
-#sure("the design in the full column's form is 22 stages, the feed on 13, and a ratio of 1.45", (
-  calc.round(design(base).N) + 1 == 22 and design(base).feed_stage == 13 and calc.round(design(base).R, digits: 2) == ratio
-))
+#sure(
+  "the design in the full column's form is 22 stages, the feed on 13, and a ratio of 1.45",
+  (
+    calc.round(design(base).N) + 1 == 22
+      and design(base).feed_stage == 13
+      and calc.round(design(base).R, digits: 2) == ratio
+  ),
+)
 #sure("the full column is a little short of 99%, and reaches it with the feed moved", {
   let (first, second) = (full, moved).map(r => fraction(r, "top", "propane"))
   first > 0.98 and first < 0.99 and second >= 0.9895
 })
-#sure("the shortcut's reboiler is close to the full column's", close-to(heat(moved, "reboiler", of: "column1") / heat(base, "reboiler"), 1, 0.05))
-#sure("99.9% takes more stages and hardly more heat", (
-  design(purer).N > design(base).N and close-to(heat(purer, "reboiler") / heat(base, "reboiler"), 1, 0.02)
+#sure("the shortcut's reboiler is close to the full column's", close-to(
+  heat(moved, "reboiler", of: "column1") / heat(base, "reboiler"),
+  1,
+  0.05,
 ))
-#sure("twice the least reflux takes fewer stages and more heat", (
-  design(double).N < design(base).N and heat(double, "reboiler") > heat(base, "reboiler")
-))
+#sure(
+  "99.9% takes more stages and hardly more heat",
+  (
+    design(purer).N > design(base).N and close-to(heat(purer, "reboiler") / heat(base, "reboiler"), 1, 0.02)
+  ),
+)
+#sure(
+  "twice the least reflux takes fewer stages and more heat",
+  (
+    design(double).N < design(base).N and heat(double, "reboiler") > heat(base, "reboiler")
+  ),
+)
 #sure("the least reflux itself is refused", json("results/least.json").error.message.contains("must be above 1"))
-#sure("the hand sum takes ChemSep's heat of vaporisation", close-to(vaporisation("74-98-6", 300.15, 369.83), latent, 0.02))
+#sure("the hand sum takes ChemSep's heat of vaporisation", close-to(
+  vaporisation("74-98-6", 300.15, 369.83),
+  latent,
+  0.02,
+))
 
 #show: lesson.with(
   name: "column-design",
@@ -62,7 +83,10 @@
 
     Its answer is a good first guess. At the end you'll try it in that lesson's full column.
   ],
-  shot(image("img/drawing.png", alt: "The finished flowsheet: feed1 goes into shortcut1, drawn with dashed stages, and top and bottom come out.")),
+  shot(image(
+    "img/drawing.png",
+    alt: "The finished flowsheet: feed1 goes into shortcut1, drawn with dashed stages, and top and bottom come out.",
+  )),
 )
 
 = Build it
@@ -87,7 +111,10 @@
     #ui[Reflux over the least] is how far to stay above the smallest reflux that could work. 1.3 means 30% more.
   ],
   see: [Only the feed still has a ring. Close the form with its #ui[×].],
-  picture: shot(image("img/shortcut.png", alt: "shortcut1's form: products top and bottom; light key propane, 0.99 of it to the distillate; heavy key n-butane, 0.01 of it to the distillate; reflux 1.3 times the least; a total condenser; 10 bar.")),
+  picture: shot(image(
+    "img/shortcut.png",
+    alt: "shortcut1's form: products top and bottom; light key propane, 0.99 of it to the distillate; heavy key n-butane, 0.01 of it to the distillate; reflux 1.3 times the least; a total condenser; 10 bar.",
+  )),
 )
 
 #step(
@@ -111,7 +138,24 @@
   ],
   see: [You need #fixed(design(base).N, 0) stages, a reflux ratio of #fixed(design(base).R, 2), and the feed on stage
     #design(base).feed_stage.],
-  picture: shot(image("img/results.png", alt: "Results for shortcut1: " + fixed(heat(base, "condenser"), 2) + " kW out of the condenser and " + fixed(heat(base, "reboiler"), 2) + " kW into the reboiler. The design: " + fixed(design(base).N, 3) + " stages, at least " + fixed(design(base).N_min, 4) + "; feed stage " + str(design(base).feed_stage) + "; reflux ratio " + fixed(design(base).R, 4) + ", at least " + fixed(design(base).R_min, 4) + ".")),
+  picture: shot(image(
+    "img/results.png",
+    alt: "Results for shortcut1: "
+      + fixed(heat(base, "condenser"), 2)
+      + " kW out of the condenser and "
+      + fixed(heat(base, "reboiler"), 2)
+      + " kW into the reboiler. The design: "
+      + fixed(design(base).N, 3)
+      + " stages, at least "
+      + fixed(design(base).N_min, 4)
+      + "; feed stage "
+      + str(design(base).feed_stage)
+      + "; reflux ratio "
+      + fixed(design(base).R, 4)
+      + ", at least "
+      + fixed(design(base).R_min, 4)
+      + ".",
+  )),
   split: (1fr, 68mm),
 )
 
@@ -147,7 +191,11 @@
     y: (from: 0, to: 35, ticks: (0, 10, 20, 30), label: [Stages]),
     curves: ((points: points, paint: liquid),),
     over: at => {
-      let limit(a, b) = place(line(start: at(..a), end: at(..b), stroke: (paint: ink, thickness: 0.8pt, dash: "dashed")))
+      let limit(a, b) = place(line(start: at(..a), end: at(..b), stroke: (
+        paint: ink,
+        thickness: 0.8pt,
+        dash: "dashed",
+      )))
       let (r, n) = (design(base).R_min, design(base).N_min)
       limit((r, 0), (r, 35))
       limit((0, n), (6, n))

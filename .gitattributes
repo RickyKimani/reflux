@@ -10,6 +10,7 @@ v.mod   text eol=lf
 *.xml   text eol=lf
 *.yml   text eol=lf
 *.py    text eol=lf
+*.json  text eol=lf
 # The UI's sources: Prettier's check (CI's ui job) wants LF, and on
 # Windows' CRLF checkout it flagged every file. ui/ alone: step 0's
 # spikes keep their bytes.
@@ -28,6 +29,13 @@ examples/lessons/**/*.typ text eol=lf
 examples/lessons/**/*.mjs text eol=lf
 tools/lessons/*.mjs       text eol=lf
 examples/lessons/*.pdf    binary
+docs/user-guide/**/*.typ     text eol=lf
+docs/user-guide/**/*.mjs     text eol=lf
+docs/user-guide/**/*.svg     text eol=lf
+docs/user-guide/**/*.tmTheme text eol=lf
+docs/user-guide/*.pdf        binary
+
+brand/*.mjs text eol=lf
 
 # Vendored third-party data is kept byte for byte as its authors ship it
 # (ChemSep's files have CRLF endings), so the SHA-256 sums in each NOTICE

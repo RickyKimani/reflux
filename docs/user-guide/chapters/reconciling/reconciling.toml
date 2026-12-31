@@ -1,0 +1,46 @@
+# The first flowsheet, with what the plant's instruments read. In the morning they
+# agree. In the afternoon the liquid's meter is out.
+format = 10
+
+[components]
+names = ["methane", "ethane", "propane", "n-butane"]
+
+[model]
+equation = "PR"
+
+[feed.gas]
+T = "30 degC"
+P = "40 bar"
+flow = "1000 kmol/h"
+mole_fractions = { methane = 0.8, ethane = 0.1, propane = 0.06, "n-butane" = 0.04 }
+
+[unit.heater1]
+type = "heater"
+in = "gas"
+out = "cold"
+outlet_T = "-20 degC"
+
+[unit.drum1]
+type = "flash_drum"
+in = "cold"
+vapour = "sales_gas"
+liquid = "liquid"
+duty = "0 W"
+
+[reconcile.morning]
+readings = [
+    { of = "gas.F", value = "1008 kmol/h", error = "10 kmol/h" },
+    { of = "sales_gas.F", value = "915 kmol/h", error = "9 kmol/h" },
+    { of = "liquid.F", value = "104 kmol/h", error = "2 kmol/h" },
+    { of = "cold.T", value = "-20.3 degC", error = "0.5 degC" },
+]
+vary = [{ key = "feed.gas.flow" }, { key = "unit.heater1.outlet_T" }]
+
+[reconcile.afternoon]
+readings = [
+    { of = "gas.F", value = "1008 kmol/h", error = "10 kmol/h" },
+    { of = "sales_gas.F", value = "915 kmol/h", error = "9 kmol/h" },
+    { of = "liquid.F", value = "124 kmol/h", error = "2 kmol/h" },
+    { of = "cold.T", value = "-20.3 degC", error = "0.5 degC" },
+]
+vary = [{ key = "feed.gas.flow" }, { key = "unit.heater1.outlet_T" }]
