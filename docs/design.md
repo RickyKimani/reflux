@@ -1759,8 +1759,21 @@ and the heat capacity positive from 200 to 1000 K. A cut outside the ranges Riaz
 give, 20 to 560 °C and S from 0.630 to 0.973, solves with a warning.
 
 **What a cut hasn't got,** and isn't given (D11): a formula, a heat of formation or an entropy,
-groups, or a transport property. `Props.absolute` is false with one in the mixture, and
+groups, or a thermal conductivity. `Props.absolute` is false with one in the mixture, and
 differences between states of one composition are right.
+
+**Its viscosity and surface tension** are estimates too ([transport/oil.v](../transport/oil.v), D11 as
+amended in step 12), and take their places in a mixture's rules as a compound's correlations do:
+
+- **The liquid's viscosity** is Twu's (1985). He has the kinematic viscosity ν of the *n*-alkane that
+  boils where the cut does, at 100 and 210 °F, moved by how much denser the cut is than that
+  alkane. Between those two temperatures and beyond them it's the ASTM's line (D341),
+  ln ln Z = a + b·ln T, with Z near ν + 0.7 in mm²/s. ρ is Rackett's, through the density at 60 °F.
+- **The gas's** at low pressure is Lucas's formula with no dipole.
+- **Surface tension** is the API's procedure 10A3.2, σ = 673.7·(1 − Tr)^1.232/K_W, in mN/m, with K_W
+  Watson's K.
+
+`docs/data-quality.md` has each one's error on 141 hydrocarbons.
 
 ### Curves cut up
 
@@ -2754,6 +2767,31 @@ in ln y; Ergun's drop within 3.3e-4 of its ideal-gas closed form; a long
 PFR on fugacities within 2.8e-14 of the Gibbs reactor's equilibrium; and
 every reactor in a chain closing its elements to 1e-10.
 
+### The yield reactor
+
+[reactors/yield.v](../reactors/yield.v) (M16's D15). Nobody knows a cracker's reactions, but its
+products are weighed. So each product's yield Yᵢ is a mass per mass of what the yields are of, ṁ:
+all that's fed, or one reactant fed, or what's used of it. ΣYᵢ must be 1 to 1e-9.
+
+    nᵢ = nᵢ,in − usedᵢ + Yᵢ·ṁ/Mᵢ
+
+- **What's used** is all the feed, or the reactant, a curve's cuts in the proportions they're fed,
+  times its `conversion` if one is given. With no conversion, what's left of a reactant is a yield
+  of its own.
+- **One product may be the `rest`,** 1 less the others, so that a study can vary one yield alone.
+- **Mass is all it keeps,** so mass is what its balance is checked on. An element that's out by more
+  than 1e-6 of what goes in is said in a warning, and `yields.elements` has each one's flow in and
+  out. A cut has no elements, and is named in `no_formula`.
+- **Its energy** is the streams' own, whose enthalpies are from the elements', as any reactor's
+  is. Where something made or used has no heat of formation, a cut say, it needs a
+  `heat_of_reaction` ΔH, J/kg of ṁ, at 298.15 K as ideal gases. What the streams' enthalpies take for
+  the reaction is then put right by an energy stream of its own, `formation`:
+  ṁΔH less Σ Δnᵢ·Hᵢⁱᵍ(298.15 K).
+- Its outlet is a flash at its T, or at its enthalpy, in as many phases as it comes to. No rate
+  needs to know which.
+- **In the whole flowsheet's balance** what a yield reactor makes counts as fed, so every other
+  reactor's elements are still checked.
+
 ## Streams and units
 
 A material stream holds its component molar flows nᵢ (mol/s) and the flash
@@ -2866,6 +2904,92 @@ each unit balances as
   A hot outlet asked for at or below the cold inlet's T, or a cold one at or
   above the hot inlet's, is refused before any flash (M16).
   An empty outlet takes the inlet's composition, so it has a state.
+
+## The pipe
+
+[flowsheet/pipe.v](../flowsheet/pipe.v), with its friction in
+[hydraulics](../hydraulics) (M16's D13). What flows loses pressure to friction and to the rise, and
+gains or loses heat. So its pressure P and its enthalpy h are integrated along it, per kilogram,
+with u its speed, G = ρu, v = 1/ρ, D the diameter, L the length and s the rise over the length:
+
+    dP/dz = −(f/D + K/L)·ρu²/2 − ρgs − G²·dv/dz
+    dh/dz = q/ṁ − gs − u·du/dz
+
+- **The friction factor** f is Darcy's: 64/Re below Re = 2040 (Avila et al. 2011), and past it
+  Colebrook's, 1/√f = −2 log₁₀(ε/(3.7D) + 2.51/(Re√f)), solved by Newton to rounding. ε is
+  0.045 mm unless it's given, commercial steel's. The viscosity is the model's own transport's.
+- **K** is the fittings', all of them in velocity heads, spread along the length.
+- **q,** W/m, is a duty over the length, or UπD(T_outside − T).
+- **One phase's expansion.** v moves with P and h, so the last term of each is the others' over
+  1 − (u/w)²:
+
+      dv/dz = [ (∂v/∂P)_h·(−fall) + (∂v/∂h)_P·(heat less the rise) ] / (1 − u²/w²)
+
+  where (∂v/∂h)_P = (μcp + v)/(T·cp) and (∂v/∂P)_h = −(cp/cv)·v²/w² + (∂v/∂T)_P·μ, all per mole, w
+  the speed of sound and μ the Joule–Thomson coefficient. At u = w nothing more goes through, and
+  the pipe is refused with where.
+- **A stream has no speed or height,** here as in every other unit. So the integration's h begins
+  at the inlet's less u²/2, and the outlet is the inlet's enthalpy with the heat and the rise
+  alone, at the pressure reached. The rise takes ṁg·(the rise), an energy stream of its own,
+  `lift`, and the heat is `duty`.
+- **With nothing flowing** a pipe standing full of liquid has ρgh between its ends. One holding two
+  phases has no answer, since nothing says how they share it.
+
+### Two phases
+
+By Beggs and Brill (1973), with the flow patterns' edges as they were redrawn after it. λ is the
+liquid's share of the flow, u the two together, Fr = u²/(gD), and N = u_L·(ρ_L/(gσ))^¼.
+
+- **The pattern** is segregated, transition, intermittent or distributed, by λ and Fr against
+  L₁ = 316λ^0.302, L₂ = 0.0009252λ^−2.4684, L₃ = 0.1λ^−1.4516 and L₄ = 0.5λ^−6.738.
+- **The liquid's share of the pipe** on the level is H₀ = aλᵇ/Frᶜ, at least λ:
+
+  | | a | b | c |
+  |---|---|---|---|
+  | segregated | 0.98 | 0.4846 | 0.0868 |
+  | intermittent | 0.845 | 0.5351 | 0.0173 |
+  | distributed | 1.065 | 0.5824 | 0.0609 |
+
+  and at a slope θ, H = H₀·[1 + C·(sin 1.8θ − sin³(1.8θ)/3)], C = (1 − λ)·ln(dλᵉNᶠFrᵍ), at least 0,
+  with d, e, f and g the pattern's going up (C is 0 where it's distributed) and one set for all
+  going down. The transition is between segregated and intermittent, in proportion.
+- **Friction** is f·eˢ·ρ_λu²/(2D), f at the Reynolds number of the two as one at the share λ, and S
+  the fit in ln(λ/H²), which has a line of its own between 1 and 1.2.
+- **The gradient** is (friction + ρ_H·g·s)/(1 − E), E = ρ_H·u·u_G/P. At E = 1 nothing drives them
+  faster, and the pipe is refused with where.
+- H is held between 0 and 1, with a warning, where the fit leaves them.
+- Two liquids are refused: the method is for a gas and one liquid.
+
+### Integrating it
+
+By `dopri5` at a relative 1e-8, in at least 10 steps, or by `rodas4` where it's stiff, as a wall
+that lets heat straight through makes it. It's known for that before it begins, by its transfer
+units: over 100 of U·π·D·L/(F·Cp), as while a valve beyond it shuts and next to nothing flows.
+With a billion the gas is within some 1e-9 K of what's outside all along it, so a trickle that
+would have more is given that many, and its answer is still good at 1e-20 mol/s.
+Every place it stops at goes in the profile.
+
+It's given up after 1,000 steps, where a hundred is a lot. A gas that starts to condense as it
+nears the speed of sound is why: one phase's equations lead into two, and two's back into one.
+
+**Each place's state** is a flash at P and h, and there are hundreds along a pipe. Proving one
+stable, by Michelsen's test from every phase there might be, costs twice what finding it does. So
+[flash/following.v](../flash/following.v) follows the state from the last one:
+
+- One phase is found by Newton on T in its own root, from where the last place's Cp and
+  Joule–Thomson coefficient put it, and the root checked to be the stable one.
+- Only the phase nearest to appearing is looked for, by substitution from where it was last found.
+  Where there's none, the whole test is made again each time T has moved by 0.3% or P by 2%, well
+  before one could appear.
+- Two phases are Newton's from the last two, and taken as all there are.
+- **Every place kept is proved** by the whole test on the phase there is, or by a flash where
+  there are two, but for one within those same distances of the last one proved. If one isn't
+  what was followed, or the pipe can't be followed to its end, it's integrated again with every
+  place proved.
+- The outlet is a stream's state, so a PT flash there that knows nothing of the way has to find the
+  same, and where it doesn't the outlet is a flash's by P and h.
+
+That makes a pipe about twice as fast as with every place proved, with the same answers.
 
 ## The flowsheet graph
 
@@ -4440,6 +4564,30 @@ the way`. Seader, Henley and Roper's Example 10.8 is solved so, and so is any fl
 bottoms from 600 to 1000 lbmol/h there. Every column solved before this way was added has the
 same answer to the bit.
 
+### Trays that aren't perfect
+
+A tray's Murphree efficiency η (M16's D12) is how far its vapour gets from the one that rises into
+it towards the one in balance with its liquid:
+
+    yᵢⱼ = ηⱼKᵢⱼxᵢⱼ + (1 − ηⱼ)yᵢ,ⱼ₊₁
+
+K is at the tray's own two compositions, as Naphtali and Sandholm take it, which is what ChemSep
+does too. The condenser and the reboiler are always at 100%. Into the bottom stage of a column with
+no reboiler rises its feeds' own vapour, flashed at its pressure. An E row with η < 1 is
+
+    Eᵢⱼ = ln(vᵢⱼ/Vⱼ) − ln(ηⱼKᵢⱼxᵢⱼ + (1 − ηⱼ)yᵢ,ⱼ₊₁)
+
+whose derivatives reach the stage below as well, which is still block tridiagonal. A row at 100% is
+the one it always was, to the bit. The compositions add up to 1 on every tray, so its liquid is at
+its bubble point all the same, and the check works out each tray's η from scratch.
+
+**Solving one.** Inside-out rests on every vapour being in balance with its liquid, which these
+aren't. So the column is solved with perfect trays first, by everything above. Then
+`from_perfect_trays` brings the efficiencies in by Newton, η(λ) = 1 − λ(1 − η), the whole way at once
+where it can and in steps where it can't, halved and doubled as a specification's are. Trays of 5%
+take 21 iterations where 70% ones take 3 to 6. What only real trays could meet, a distillate poorer
+than perfect ones can make say, is left to Newton from the column's own start.
+
 ### Block-tridiagonal LU
 
 `numeric.BlockLU` ([block_tridiagonal.v](../numeric/block_tridiagonal.v)),
@@ -4659,7 +4807,8 @@ at its bubble point and one side of any step would boil it.
 
 `Loaded.unit_tangents` puts the two together for a unit of a file: each input it's
 given by the unit where the unit takes it exactly (`exact_inputs`), and by differences
-of that unit otherwise.
+of that unit otherwise. A run through time takes two solves a difference and no estimate
+(`Moving.once`).
 
 ## Solving everything at once (M13)
 
@@ -4857,6 +5006,15 @@ Pa: 10⁻⁹ of it at 0.2 bar. Nothing flows back.
 φ is the opening for a linear valve, and (50^x − 1)/49 for an equal-percentage one,
 which shuts at 0 where 50^(x−1) wouldn't. A valve without a Kv takes the one that passes the
 steady flow at the steady state.
+
+**What's on the way to a valve** changes what reaches it, so the path's flow w is where the valve
+passes what's sent, passed(w) = w. Newton finds it where every unit on the way has derivatives. A
+pipe or a Python unit has none but by differences, several solves of it for each thing that moves. So
+there w is found by secants on what's passed alone, to 10⁻¹⁰, the first slope being the last one
+found. Then, only where the integrator wants the Jacobian, the units are differenced once, with
+their flow one of the things that move, and dw = ∂passed/(1 − ∂passed/∂w). Such differences are two
+solves each, v ± h, with no estimate of their error: a run's steps are judged by their own (M16's
+step 12).
 
 **A vessel held at its pressure** lets out what keeps it there. Of the path's flow w,
 dP/dt is linear, so

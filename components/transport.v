@@ -28,11 +28,24 @@ fn transport_unit(q transport.Quantity) string {
 
 // transport_pure is the compound as transport needs it (D3): its Tc, Pc, ω
 // and M, which every fluid's compound has, its Vc, Zc and dipole moment
-// (NaN where the file has none), and each correlation, or why it has none.
+// (NaN where the file has none), and each correlation, or why it has none. A petroleum
+// cut's are estimates (M16's D11).
 // A vapour pressure that can't be used falls back to the Antoine record, as
 // every property does (Record.property).
 pub fn (r Record) transport_pure() !transport.Pure {
 	c := r.component()!
+	if r.is_cut() {
+		return transport.new_oil(
+			name:  r.name
+			cas:   r.ids.cas
+			tb:    r.constants.tb or { math.nan() }
+			sg:    r.parameters.specific_gravity or { math.nan() }
+			tc:    c.tc
+			pc:    c.pc
+			omega: c.omega
+			mw:    c.mw
+		)
+	}
 	mut sources := []transport.Source{}
 	for q in transport.quantities {
 		p := r.property(q.key()) or {
@@ -115,6 +128,12 @@ pub fn wilke(records []Record) !transport.Wilke {
 	mut pure := []transport.Correlated{}
 	mut mw := []f64{}
 	for r in records {
+		if r.is_cut() {
+			c := r.transport_pure()!
+			pure << c.sources[int(transport.Quantity.vapour_viscosity)].c
+			mw << c.mw
+			continue
+		}
 		p := r.property('vapor_viscosity')!
 		pure << transport.Correlated{
 			key:   p.key

@@ -10,6 +10,8 @@
 		{ "key": "pressure_drop", "kind": "quantity", "quantity": "pressure_difference", "dim": "kg/(m·s²)", "one_of": [], "words": [] },
 		{ "key": "bottom_pressure", "kind": "quantity", "quantity": "pressure", "dim": "kg/(m·s²)", "one_of": [], "words": [] },
 		{ "key": "condenser_pressure", "kind": "quantity", "quantity": "pressure", "dim": "kg/(m·s²)", "one_of": [], "words": [] },
+		{ "key": "efficiency", "kind": "quantity", "quantity": "fraction", "dim": "1", "one_of": [], "words": [] },
+		{ "key": "efficiencies", "kind": "table", "quantity": "", "dim": "", "one_of": [], "words": [] },
 		{ "key": "reflux_T", "kind": "quantity", "quantity": "temperature", "dim": "K", "one_of": [], "words": [] },
 		{ "key": "subcooling", "kind": "quantity", "quantity": "temperature_difference", "dim": "K", "one_of": [], "words": [] },
 		{ "key": "draws", "kind": "table", "quantity": "", "dim": "", "one_of": [], "words": [] },
@@ -190,6 +192,20 @@
 		{ "key": "in", "kind": "stream", "quantity": "", "dim": "", "one_of": [], "words": [] },
 		{ "key": "out", "kind": "stream", "quantity": "", "dim": "", "one_of": [], "words": [] }
 	],
+	"pipe": [
+		{ "key": "type", "kind": "choice", "quantity": "", "dim": "", "one_of": [], "words": [] },
+		{ "key": "model", "kind": "choice", "quantity": "", "dim": "", "one_of": [], "words": [] },
+		{ "key": "length", "kind": "expression", "quantity": "", "dim": "m", "one_of": [], "words": [] },
+		{ "key": "diameter", "kind": "expression", "quantity": "", "dim": "m", "one_of": [], "words": [] },
+		{ "key": "roughness", "kind": "expression", "quantity": "", "dim": "m", "one_of": [], "words": [] },
+		{ "key": "rise", "kind": "expression", "quantity": "", "dim": "m", "one_of": [], "words": [] },
+		{ "key": "fittings", "kind": "number", "quantity": "", "dim": "", "one_of": [], "words": [] },
+		{ "key": "duty", "kind": "quantity", "quantity": "power", "dim": "kg·m²/s³", "one_of": [], "words": [] },
+		{ "key": "U", "kind": "expression", "quantity": "", "dim": "kg/(s³·K)", "one_of": [], "words": [] },
+		{ "key": "outside_T", "kind": "quantity", "quantity": "temperature", "dim": "K", "one_of": [], "words": [] },
+		{ "key": "in", "kind": "stream", "quantity": "", "dim": "", "one_of": [], "words": [] },
+		{ "key": "out", "kind": "stream", "quantity": "", "dim": "", "one_of": [], "words": [] }
+	],
 	"pump": [
 		{ "key": "type", "kind": "choice", "quantity": "", "dim": "", "one_of": [], "words": [] },
 		{ "key": "model", "kind": "choice", "quantity": "", "dim": "", "one_of": [], "words": [] },
@@ -265,6 +281,21 @@
 		{ "key": "characteristic", "kind": "choice", "quantity": "", "dim": "", "one_of": [], "words": ["linear", "equal percentage"] },
 		{ "key": "xT", "kind": "quantity", "quantity": "fraction", "dim": "1", "one_of": [], "words": [] },
 		{ "key": "FL", "kind": "quantity", "quantity": "fraction", "dim": "1", "one_of": [], "words": [] },
+		{ "key": "in", "kind": "stream", "quantity": "", "dim": "", "one_of": [], "words": [] },
+		{ "key": "out", "kind": "stream", "quantity": "", "dim": "", "one_of": [], "words": [] }
+	],
+	"yield_reactor": [
+		{ "key": "type", "kind": "choice", "quantity": "", "dim": "", "one_of": [], "words": [] },
+		{ "key": "model", "kind": "choice", "quantity": "", "dim": "", "one_of": [], "words": [] },
+		{ "key": "yields", "kind": "by_species", "quantity": "fraction", "dim": "1", "one_of": [], "words": [] },
+		{ "key": "reactant", "kind": "text", "quantity": "", "dim": "", "one_of": [], "words": [] },
+		{ "key": "conversion", "kind": "quantity", "quantity": "fraction", "dim": "1", "one_of": [], "words": [] },
+		{ "key": "rest", "kind": "text", "quantity": "", "dim": "", "one_of": [], "words": [] },
+		{ "key": "heat_of_reaction", "kind": "expression", "quantity": "specific_enthalpy", "dim": "m²/s²", "one_of": [], "words": [] },
+		{ "key": "T", "kind": "quantity", "quantity": "temperature", "dim": "K", "one_of": [], "words": [] },
+		{ "key": "duty", "kind": "quantity", "quantity": "power", "dim": "kg·m²/s³", "one_of": [], "words": [] },
+		{ "key": "adiabatic", "kind": "boolean", "quantity": "", "dim": "", "one_of": [], "words": [] },
+		{ "key": "pressure_drop", "kind": "quantity", "quantity": "pressure_difference", "dim": "kg/(m·s²)", "one_of": [], "words": [] },
 		{ "key": "in", "kind": "stream", "quantity": "", "dim": "", "one_of": [], "words": [] },
 		{ "key": "out", "kind": "stream", "quantity": "", "dim": "", "one_of": [], "words": [] }
 	]

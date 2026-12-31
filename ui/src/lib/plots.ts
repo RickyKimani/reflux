@@ -7,7 +7,7 @@ import { displayUnit, minus } from './format';
 import type { Axis, Mark, Plot, Series, Tone } from './chart';
 import type { ResultTable } from './runs';
 
-export type PlotKind = 'envelope' | 'binary' | 'profile' | 'column' | 'exchanger' | 'study';
+export type PlotKind = 'envelope' | 'binary' | 'profile' | 'column' | 'exchanger' | 'pipe' | 'study';
 
 export interface PlotRef {
   kind: PlotKind;
@@ -21,7 +21,7 @@ export function plotRef(name: string): PlotRef | null {
   const kind = kinds.find((k) => name.startsWith(k + ':'));
   return kind ? { kind, name: name.slice(kind.length + 1) } : null;
 }
-const kinds: PlotKind[] = ['envelope', 'binary', 'profile', 'column', 'exchanger', 'study'];
+const kinds: PlotKind[] = ['envelope', 'binary', 'profile', 'column', 'exchanger', 'pipe', 'study'];
 
 /** A binary diagram's name from its two compounds and where it's drawn, and back. */
 export const binaryName = (a: string, b: string, at: string): string => [a, b, at].join('|');
@@ -42,13 +42,19 @@ export function plotTitle(r: PlotRef): string {
     case 'profile':
     case 'column':
     case 'exchanger':
+    case 'pipe':
       return `${r.name} profile`;
     case 'study':
       return `Study ${r.name} plot`;
   }
 }
 
-const along: Record<string, PlotKind> = { pfr: 'profile', column: 'column', heat_exchanger: 'exchanger' };
+const along: Record<string, PlotKind> = {
+  pfr: 'profile',
+  column: 'column',
+  heat_exchanger: 'exchanger',
+  pipe: 'pipe',
+};
 
 /** A kind of plot New plot offers: of which streams, units or studies, or why there's none yet. */
 export interface PlotChoice {
@@ -76,6 +82,7 @@ export function plotChoices(
     { kind: 'exchanger', label: 'Heat curves', of: 'of a heat exchanger', names: ofType('heat_exchanger') },
     { kind: 'profile', label: 'Reactor profile', of: 'of a PFR', names: ofType('pfr') },
     { kind: 'column', label: 'Column profile', of: 'of a column', names: ofType('column') },
+    { kind: 'pipe', label: 'Pipe profile', of: 'of a pipe', names: ofType('pipe') },
     { kind: 'study', label: 'Study', of: 'of its points', names: [...studies] },
   ];
   const needs: Record<PlotKind, string> = {
@@ -84,6 +91,7 @@ export function plotChoices(
     exchanger: 'needs a heat exchanger',
     profile: 'needs a PFR',
     column: 'needs a column',
+    pipe: 'needs a pipe',
     study: 'needs a study',
   };
   return all.map((c) => ({ ...c, needs: c.names.length < (c.kind === 'binary' ? 2 : 1) ? needs[c.kind] : '' }));
@@ -120,6 +128,13 @@ export const choices: Record<PlotKind, { id: string; label: string }[]> = {
     { id: 'y', label: 'Vapour mole fractions' },
   ],
   exchanger: [],
+  pipe: [
+    { id: 'P', label: 'Pressure' },
+    { id: 'T', label: 'Temperature' },
+    { id: 'speed', label: 'Speed' },
+    { id: 'holdup', label: 'Liquid holdup' },
+    { id: 'vapour', label: 'Vapour fraction' },
+  ],
   study: [],
 };
 
@@ -260,6 +275,24 @@ export function exchangerPlot(tables: readonly ResultTable[], unit: string): Plo
       { id: 'hot', label: 'hot', points: pointsOf(t, 0, 1), tone: 'neutral' },
       { id: 'cold', label: 'cold', points: pointsOf(t, 0, 2), tone: 'neutral' },
     ],
+    marks: [],
+  };
+}
+
+/** Where each choice of a pipe's profile is in its table, whose first column is the length. */
+const pipeColumns: Record<string, number> = { T: 1, P: 2, vapour: 3, speed: 4, holdup: 5 };
+
+/** A pipe's profile along its length, from its inlet: its pressure, unless another choice is made. */
+export function pipePlot(tables: readonly ResultTable[], unit: string, choice: string): Plot | null {
+  const t = table(tables, `profile ${unit}`);
+  if (!t) return null;
+  const k = pipeColumns[choice] ?? 2;
+  const name = t.columns[k]?.name ?? '';
+  return {
+    title: `${unit} profile`,
+    x: axisOf(t, 0),
+    y: axisOf(t, k),
+    series: [{ id: name, label: name, points: pointsOf(t, 0, k), tone: 'neutral' }],
     marks: [],
   };
 }

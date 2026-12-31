@@ -46,6 +46,7 @@
     exchanger: 'Heat exchanger',
     profile: 'Reactor',
     column: 'Column',
+    pipe: 'Pipe',
     study: 'Study',
   };
 

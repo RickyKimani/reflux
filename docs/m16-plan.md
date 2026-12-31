@@ -189,11 +189,11 @@ The lessons and vulpi aren't criteria, so neither can hold up the release.
 | D8 | Cuts in the file | `[cut.NAME]`: `boiling_point`, `specific_gravity`, and `molar_mass` if known. It's then a component like any other. `[assay.NAME]`: a curve's points, its kind, the whole's density and how many cuts. A feed takes the assay by name. **Amended in step 0:** the density is a specific gravity or an API gravity (`api_gravity`), each typed as it was measured. An assay `kerosene`'s cuts are `kerosene_1`, `kerosene_2` and so on, and its name stands in a feed's fractions beside other compounds.<br>**Clarified in step 10:** the name stands for its cuts in every table by component and every expression. An amount by moles is shared as the curve's moles are, one by mass as its mass, and anything else is each cut's alike. What a cut or a curve is made from can be varied by a study, an optimisation or a reconciliation, with derivatives by differences. A specification, a controller and a run can't vary it, and nothing can vary the number of cuts. | Nothing downstream has to know what a cut is. |
 | D9 | Which correlations | **Settled in step 0:** Kesler and Lee's for Tc, Pc, ω and the gas's Cp, and Riazi and Daubert's of 1987 for the molar mass. One default, and any value can be typed over it. Every estimated value says so, and by what. DWSIM is the second source, not NeqSim.<br>**Clarified in step 9:** ω comes from Lee and Kesler's vapour pressure up to a reduced boiling point of 0.8, and from Kesler and Lee's own fit above it. The range warned of is Riazi and Daubert's, 20 to 560 °C and a specific gravity of 0.630 to 0.973, the only one we've found stated. | Measured, as M5b chose its transport. DWSIM is already here, and NeqSim would need Java installed. |
 | D10 | Which curves | True boiling point (TBP) and ASTM D86, turned into TBP by the API's method. **Amended in step 0:** the method stops at 95%, so the last 5% carry on in a straight line, and the application says so. Every cut takes one Watson K, chosen so that their densities add up to the whole's.<br>**Clarified in step 10:** a curve that starts late carries on in a straight line at its beginning too. What a D86 curve has past 95% is left out, and one so flat that the method makes it fall is refused. A curve is cut into 1 to 50 parts of equal volume. | The two an assay usually gives. |
-| D11 | What a cut can't do | No formula, so no reaction by elements, and no heat of formation: a reactor that needs either refuses it by name. No UNIFAC groups.<br>**Clarified in step 9:** it works with the cubics and LKP, and every other model refuses it. A Gibbs reactor takes it only if it's named in `inert`. It has no viscosity, conductivity or surface tension either, so a report leaves them out and Ergun's drop is refused. | An invented value would look like a measured one. |
+| D11 | What a cut can't do | No formula, so no reaction by elements, and no heat of formation: a reactor that needs either refuses it by name. No UNIFAC groups.<br>**Clarified in step 9:** it works with the cubics and LKP, and every other model refuses it. A Gibbs reactor takes it only if it's named in `inert`. It has no viscosity, conductivity or surface tension either, so a report leaves them out and Ergun's drop is refused.<br>**Amended in step 12:** its viscosity and its surface tension are estimated from where it boils and how dense it is, by published methods, so that a pipe can carry an oil. A report has both, by a method that names itself an estimate, and Ergun's drop takes the gas's. It still has no conductivity. On 141 of reflux's hydrocarbons taken for cuts the liquid's viscosity is within 13% on average and 89% at worst, the gas's 3.6% and 16%, and the surface tension 3.5% and 21%. | An invented value would look like a measured one, so an estimate says it is one. |
 | D12 | Tray efficiency | Murphree's, on the vapour: one for the column, or one for a range of stages. Never on the condenser or reboiler. K at the stage's own compositions, as Naphtali and Sandholm take it. | The textbook's, and ChemSep's. |
-| D13 | The pipe | One phase: Darcy, with Colebrook's friction factor and laminar flow. Two phases: Beggs and Brill, at any slope. Length, diameter, roughness, rise and fittings. Heat by a U and the surroundings' T, by a duty, or none. P and enthalpy integrated along it. Two liquids refused, and so is a flow at the speed of sound. | One method that covers every slope, with an independent reference. |
+| D13 | The pipe | One phase: Darcy, with Colebrook's friction factor and laminar flow. Two phases: Beggs and Brill, at any slope. Length, diameter, roughness, rise and fittings. Heat by a U and the surroundings' T, by a duty, or none. P and enthalpy integrated along it. Two liquids refused, and so is a flow at the speed of sound.<br>**Clarified in step 12:** a gas's or a liquid's speed counts in its energy and its pressure inside the pipe, and is left out at its ends, as everywhere in reflux. Two phases' is in the pressure alone, as Beggs and Brill have it. What the rise takes is an energy stream of its own, `lift`, beside the heat's `duty`. Where Beggs and Brill's fit gives the liquid less than none of the pipe, or more than all of it, it's held there with a warning. | One method that covers every slope, with an independent reference. |
 | D14 | The extractor | Counter-current stages in a new unit, `extractor`, in the `columns` module. Each stage is two liquids in balance, at a given T or adiabatic. Solved by Newton on M7's block solver. A stage where the two would mix fully is refused by number. **Amended in step 0:** it starts from the two liquids that all the feed and solvent together make, then from a perfect separation if that fails. Stage 1 is where the feed enters. | An extractor's stage is a column's with a second liquid for its vapour, but its start and its failures are its own. |
-| D15 | The yield reactor | Each product's yield as mass per mass of feed, or of one named reactant. They must add up in mass, or it's refused. Elements that don't balance are a warning, with how much. | Measured yields never balance to the atom, and cuts have no atoms. |
+| D15 | The yield reactor | Each product's yield as mass per mass of feed, or of one named reactant. They must add up in mass, or it's refused. Elements that don't balance are a warning, with how much.<br>**Clarified in step 13:** a yield is of all the feed, of a named `reactant` fed (one component, or a curve's cuts together), or of what's used of it, with its `conversion`. One product may be the `rest`, which takes what the others leave, so that a study can vary one yield. Where a product or what's used has no heat of formation, as a cut hasn't, the reactor needs a `heat_of_reaction`. Its outlet may be any phases there are. | Measured yields never balance to the atom, and cuts have no atoms. |
 | D16 | Refusals' numbers | An error carries its numbers with their dimensions. The command line writes them in SI, the application in your units, both rounded to six figures.<br>**Clarified in step 3:** a message carries them in its own text, each written one way, `quantity.said`: six figures and SI's unit, a difference's in words ("20 kelvins"). What it writes, `quantity.amounts` reads back, however many units have quoted the message since. The report stays the command's own, and the service sends the same messages beside it in your units, to five figures: six of one unit's aren't quite six of another's. | The deferred list: "above the lowest inlet, 1e+07 Pa" with bar chosen. |
 | D17 | Derivatives | Exact for the yield reactor, the efficiencies and the extractor, from the matrix it solves with. The pipe is differenced alone. | Beggs and Brill's flow patterns have edges, where an exact slope would be one side's. |
 | D18 | Runs through time | A pipe and a yield reactor settle at once. An extractor is refused, as columns are. A closed loop is refused too. | Its trays hold liquid. A closed loop's flow would need its own dynamics. |
@@ -245,9 +245,9 @@ B doesn't wait for A. C, D, E and F don't need each other, so their order can ch
 8. **Closed loops varied — done:** specs and studies on a loop's flow, and their derivatives.
 9. **Cuts — done** (2026-12-30; "Bundle D, written up", below) (D8, D9, D11).
 10. **Curves — done** (D10), their cuts, and Seader's two absorbers with a stated oil.
-11. **Tray efficiencies** (D12).
-12. **The pipe** (D13), its profile and its plot.
-13. **The yield reactor** (D15).
+11. **Tray efficiencies — done** (2026-12-31; "Bundle E, written up", below) (D12).
+12. **The pipe — done** (D13), its profile and its plot, and a cut's viscosity (D11).
+13. **The yield reactor — done** (D15).
 14. **The extractor** (D14), its stages in the report and a plot.
 15. **Python and the command line** for all of it.
 16. **The application:** symbols, forms, the palette, the loop on the diagram, cuts and
@@ -810,6 +810,138 @@ the Components list with each number's source; and what a study may vary.
 - **Changed:** the compounds a pair names are coloured, explained and completed in the editor, as
   they are elsewhere.
 - **Golden reports:** two are new, `oil_absorber.json` and `naphtha_stabiliser.json`. No other moved.
+
+## Bundle E, written up
+
+Steps 11 to 13, built together (2026-12-30 and 31). D11 is amended: a petroleum cut has an estimated
+viscosity and surface tension, so a pipe can carry an oil, approved on 2026-12-30. D13 and D15 are
+clarified in their table.
+
+### Step 11: tray efficiencies
+
+- **A column's trays can be real ones.** `efficiency = "72 %"` is every tray's, and a row in
+  `efficiencies` gives a run of stages its own. The condenser and the reboiler are never touched.
+- **At 100% nothing moved** (criterion 5): a tray with no efficiency has the equation it always had, so
+  every column golden is the same to the bit.
+- **ChemSep agrees** (criterion 5) on four columns: its own example with an efficiency, Seader's exercise
+  8-27, and three of M7's given one. On its K values alone the depropanizer with 70% trays is
+  within 1.0e-7 K, and an absorber whose gas enters partly liquid within 2.7e-6 K. Four idealised columns are
+  mpmath's to 40 digits.
+- **A feed's liquid below the bottom stage never meets a stage in ChemSep.** It leaves with the bottoms.
+  reflux's enters the stage. The comparison follows ChemSep's there.
+- **It's solved with perfect trays first,** then brought to the real ones, in one go or in steps. Trays of 5%
+  take 21 iterations, 70% ones 3 to 6. What only real trays could meet, a poorer distillate than
+  perfect ones can make say, is solved from the column's own start.
+- The final check works each tray's efficiency out again from its two vapours.
+- A vapour that leaves such a tray isn't at its own dew point, so its stream, which is always in balance
+  with itself, is a little warmer with a little liquid in it.
+
+### Step 12: the pipe
+
+- **One phase or two, at any slope,** with fittings, a rise and heat by a U or a duty. It gives its profile:
+  T, P, vapour fraction, speed, how full of liquid it is, the flow's pattern and the friction factor
+  at each place. The application plots any of them already.
+- **Criterion 6 is met.** The friction factor is mpmath's to 2.2e-16 and Beggs and Brill `fluids`' to 2.5e-15. A
+  gas at constant T follows its closed form to 2.9e-11 where heat passes the wall freely, and a
+  pipe full of liquid that doesn't flow gives ρgh.
+- **DWSIM's pipe differs in seven ways,** each found in its source and listed at the head of
+  `flowsheet/pipe_dwsim_test.v`. By its own formulas its steps come out to 4.8e-6. With the seven allowed
+  for, its friction is within 0.15% of reflux's in a gas or a liquid, and 0.07% in two phases.
+  - Four are to report: Chen's friction factor with a power in the wrong place, g counted twice in the
+    liquid's velocity number, each step's loss taken at its start, and nothing taken from the
+    enthalpy by the rise.
+- **A gas's speed counts inside the pipe only.** A stream has no speed in reflux, so its ends are at rest.
+- **What can't be is refused, with how far along:** the speed of sound, no pressure left, or two liquids.
+- **A cut's viscosity** (D11) is Twu's of 1985, its gas's Lucas's, its surface tension the API's. On 141
+  hydrocarbons the liquid's viscosity is 13% off on average and 89% at worst, the gas's 3.6% and 16%, and
+  the surface tension 3.5% and 21%. They're numbers that can't grow, in `data-quality.md`.
+  The two oil goldens gained a viscosity and a surface tension by it, and nothing else in them moved.
+
+**Making it quick enough.** Proving a state stable costs twice what finding it does, and a pipe asks for
+hundreds.
+
+- `flash.Following` goes from each place to the next, looking only for the phase nearest to
+  appearing. What it keeps in the profile is proved by the whole test. A pipe that
+  followed one phase past the place another came out is integrated again with every place proved.
+- The outlet is a stream's, so a PT flash that knows nothing of the way has to find the same phases.
+- In a run through time, what a valve with a pipe before it lets through is found by secants, and the
+  pipe is differenced, two solves for each thing that moves, only where the integrator wants its
+  Jacobian.
+- **Next to nothing flows while a valve beyond a pipe shuts,** and the wall then brings it to the
+  outside temperature at once, which is stiff. A pipe with over 100 transfer units is known for that before
+  it begins, where finding out took a thousand steps each time. A trickle is given a billion at
+  most, which it can't be told from, so its answer is good down to 1e-20 mol/s.
+- **A pipe gives up after 1,000 steps,** where a hundred is a lot, and says so. One that could go nowhere took
+  the integrator's own 100,000, over half an hour. A gas that starts to condense as it nears the speed of
+  sound does that.
+- **What it comes to:** a pipe is about 50 ms, half what proving every place takes. A run of ten quiet minutes
+  through one takes 2 s, from 36, and half an hour with two changes in it 38 s, from over 90.
+
+**Found on the way,** and in v0.13.0 too: the stability test misses the vapour up to half a kelvin
+above where two liquids start to boil together. A stream's flash finds it, but a vessel in a run through
+time may boil that late (`docs/deferred.md`).
+
+### Step 13: the yield reactor
+
+- **Products by their measured mass,** of all that's fed, of one reactant, or of what's used of it.
+- **Criterion 8 is met.** It keeps mass to 1e-13, and warns of each element that's out, by how much. The new
+  golden's furnace makes 0.014% more hydrogen than it's fed, say.
+- **One product may be the `rest`,** so that a study can vary one yield alone.
+- **With a cut in it, it needs a heat of reaction,** since a cut has no heat of formation. What the
+  streams' enthalpies lack for it is an energy stream of its own, `formation`.
+- Its derivatives are exact. In a run through time it settles at once, as the pipe does.
+
+### Everywhere else
+
+- **Two new goldens:** `cracker`, an ethane furnace between two pipes, and `real_trays`, benzene and toluene.
+- **The editor's service** gives their tables, and the C API, Python's builder and the command line take them
+  with no change. Their forms, symbols and places in the palette are step 16's. Till then the
+  application draws one as a plain box, as it does a Python unit.
+
+### Planted mistakes
+
+| | Planted | Caught | After a test | Code went | Explained |
+|---|---|---|---|---|---|
+| V, steps 11 to 13 | 227 | 158 | 48 | 2 | 19 |
+| Stryker, the application's changed lines | 26 | 26 | 0 | 0 | 0 |
+
+- **What got through first** was mostly the state followed along a pipe, where a wrong turn costs a flash
+  and not an answer, and what the yield reactor refuses. A run through time forgave wrong derivatives and
+  only took longer, so they're held to differences now, 1.2e-7 apart.
+- **The code that went** said a pressure lost is a difference, though no set shows a gauge pressure, and
+  looked for an empty stream where the heat is already none.
+- **Fourteen of the explained cost time alone:** where the followed state starts from, and the ways a run
+  through time saves solves. Two sit before a check that refuses the same thing. The other three set to nothing
+  what is nothing already, or what nobody reads again.
+- **A mistake that only made something slow was run again with a longer limit,** and then held by a test of
+  its own. That's how the pipe that never gave up was found.
+
+### Checked
+
+- **Everything the change can reach:** 219 V test files in 65 minutes, by `affected.vsh`. 215 passed, and the
+  other four once put right: two held a list that a new module or the new keys add to, one said that
+  only a cut is ever differenced, and one called a function that had gained an argument. The pipe's
+  last changes came after, so the twelve files with a pipe in them were run again. Format, vet, the
+  build and the smoke runs pass. No full tcc check, by D23.
+- **From Python:** 328 tests.
+- **The application:** Vitest 1,751, svelte-check, lint and Prettier, and the browser tests 88. One picture
+  changed, light and dark: New plot offers a pipe's profile.
+- **The lessons:** all 18 right, with nothing to change.
+- **Speed:** 44 flowsheets against bundle C's build, gcc's inlining limit raised in both. Every answer is
+  the same to the bit, at 0.98 of the time at the median, and none is over 1.10 once the noisy ones were
+  timed again. That program has no columns in it, so step 19 times those.
+
+### For 0.14.0's CHANGELOG entry, from this
+
+- **Added:** tray efficiencies. A column's `efficiency`, or `efficiencies` for runs of stages, is
+  Murphree's, on the vapour.
+- **Added:** the `pipe`, for one phase or a gas and a liquid, at any slope, with its profile.
+- **Added:** the `yield_reactor`, whose products are given by their mass.
+- **Added:** a petroleum cut's viscosity and surface tension, as estimates.
+- **File format 11** has all three, and **report format 10** `units[].pipe`, `units[].yields` and
+  a stage's `efficiency`.
+- **Golden reports:** two are new, `cracker.json` and `real_trays.json`. Every other has the two new keys,
+  `null`, and no number moved.
 
 ## What you can give
 

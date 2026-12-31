@@ -98,6 +98,29 @@ Keep this section current: update it whenever a step is committed.
     - 147 planted: 118 caught, 21 after tests, 3 whose code went, 5 explained.
     - Checked: 167 V test files by `affected.vsh`, Python 320, Vitest 1,750, the browser tests 88, the lessons 18.
       By hand, `v test` wants `VTEST_TIMEOUT=5400` for `service/edit_test.v` and `capi/flowsheet_test.v` now too.
+  - **Bundle E (steps 11 to 13: tray efficiencies, the pipe, the yield reactor) is done and committed**
+    (2026-12-31), its write-up in the plan ("Bundle E, written up"), D11 amended (a cut's estimated
+    viscosity and surface tension, approved on 2026-12-30), D13 and D15 clarified. In file format 11 and
+    report format 10 still.
+    - `columns`: `Config.efficiency` and `.efficiencies`, Murphree's on the vapour; a tray at 100% keeps its old
+      equation to the bit. Solved with perfect trays first (`columns/continuation.v`, `from_perfect_trays`).
+    - `flowsheet/pipe.v` over the new `hydraulics` module, integrated by `dopri5` or `rodas4`. The state along
+      it is `flash.Following`'s (`flash/following.v`): only the phase nearest to appearing is looked for, each
+      place kept is proved, and the outlet is confirmed by a PT flash of its own. `transport/oil.v` has a cut's
+      estimates.
+    - `reactors/yield.v` keeps mass alone, so a balance over it is mass's (`flowsheet/solve.v`,
+      `dynamics/run.v`); with a cut made or used it needs a `heat_of_reaction`.
+    - In a run through time, what isn't `Differentiable` before a valve is solved by its values
+      (`dynamics/motion.v`, `by_values`), and differenced by two solves, not four (`Moving.once`). A run with a pipe
+      is slow: half an hour with two changes in it takes 38 s, ten quiet minutes 2.
+    - Found, and in v0.13.0 too: the stability test misses the vapour within half a kelvin above where two
+      liquids start to boil (deferred.md).
+    - Goldens `cracker` and `real_trays`. The application draws the two new types as a plain box, and their forms
+      are step 16's (`waiting` in `ui/test/unitform.test.ts`).
+    - A pipe with over 100 transfer units is `rodas4`'s from the start, a trickle is given 1e9 at most, and it
+      gives up after 1,000 steps (`pipe_units`, `pipe_units_most`, `pipe_most`).
+    - 227 planted: 158 caught, 48 after tests, 2 whose code went, 19 explained; Stryker 26, all caught.
+    - Checked: 219 V test files by `affected.vsh`, Python 328, Vitest 1,751, the browser tests 88, the lessons 18.
 - **M13 (Newton on whole flowsheets, data reconciliation, dynamics) is done,** merged in PR #26
   (`d353d09`), 0.13.0's entry dated 2026-12-29, its exit review at the end of its plan; built on
   branch `m13` from `main` at `9ad9435`. Its plan, `docs/m13-plan.md`, was approved on
@@ -2189,6 +2212,10 @@ REFLUX_EOS_SWEEP=1 v -cc gcc -cflags -O2 -W -stats test -timeout 3600 eos/flash_
     tools/benchmarks.vsh`.
   - `tools/gen_m16_cuts.py` (DWSIM and mpmath, a few seconds) writes `testdata/m16_cuts.json`, petroleum
     cuts and curves by a second source; `v run tools/data_quality.vsh` measures the estimates on it.
+  - `tools/gen_m16_trays.py` (ChemSep, mpmath, a few minutes) writes `testdata/m16_trays.json`, columns
+    with tray efficiencies; `tools/gen_m16_pipe.py` (`fluids`, `chemicals`, mpmath, seconds)
+    `testdata/m16_pipe.json`, a pipe's formulas and a cut's viscosity; `tools/gen_m16_dwsim.py` (DWSIM, two
+    minutes) `testdata/m16_dwsim.json`, DWSIM's pipe step by step.
   - `tools/gen_m16_bench.py OLD_EXE NEW_EXE` (FeOS, DWSIM, four minutes) writes
     `testdata/m16_bench.json`, PC-SAFT and CPA by v0.13.0 and this tree in turns: each is
     `tools/bench_m12.v` built `-prod -cc gcc -nocache` in its own source. Then `v run
@@ -2392,7 +2419,8 @@ what a change can reach by the imports, for `tools/affected.vsh`, and
 reflux's one R, `quantity.molar_gas_constant`, which `thermo`, `activity`,
 `kinetics`, `expr` and `fit` take as theirs. `expr` (M9), the
 expression language, uses `quantity`, and has M8's dotted names for a
-flowsheet's variables; `kinetics` (M9), reactions, uses
+flowsheet's variables; `hydraulics` (M16), a pipe's friction and Beggs and Brill's two phases from
+numbers alone, uses nothing, and `flowsheet`'s pipe uses it; `kinetics` (M9), reactions, uses
 `chem`, `expr`, `quantity` and `thermo`, and its tests `components`.
 `flowsheet` reads a file's reactions into `kinetics` (step 6).
 `equilibrium` (M9), chemical equilibrium and the rates' consistency with

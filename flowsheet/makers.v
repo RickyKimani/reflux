@@ -10,7 +10,7 @@ import quantity
 pub type Maker = fn (mut s Section) !Unit
 
 // built_in_makers is the unit types of M4, with M6's decanter, M7's heat
-// exchanger and M10b's python unit.
+// exchanger, M10b's python unit and M16's pipe.
 pub fn built_in_makers() map[string]Maker {
 	return {
 		'mixer':               Maker(make_mixer)
@@ -25,6 +25,7 @@ pub fn built_in_makers() map[string]Maker {
 		'decanter':            make_decanter
 		'component_separator': make_component_separator
 		'heat_exchanger':      make_heat_exchanger
+		'pipe':                make_pipe
 		'python':              make_python
 	}
 }

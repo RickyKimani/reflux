@@ -712,7 +712,8 @@ fn test_every_key_of_the_three_tables_is_edited() {
 // golden_names are the flowsheets whose inputs the forms name.
 const golden_names = ['reference', 'no_recycle', 'every_unit', 'interlocking', 'saturated_loop',
 	'decanter', 'rankine', 'rankine_if97', 'lkp_gas', 'cpa_decanter', 'mhv2_nrtl', 'psrk_absorber',
-	'butanol', 'depropanizer', 'methanol_column', 'two_columns', 'cat1', 'methanol', 'reformer']
+	'butanol', 'depropanizer', 'methanol_column', 'two_columns', 'cat1', 'methanol', 'reformer',
+	'cracker', 'real_trays']
 
 // fixture holds a file the forms' tests read (ui/test) to what's made here;
 // REFLUX_UI_UPDATE=1 writes it.

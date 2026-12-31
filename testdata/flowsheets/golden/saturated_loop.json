@@ -353,7 +353,9 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "condense",
@@ -378,7 +380,9 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "share",
@@ -399,7 +403,9 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
     }
   ],
   "solver": {

@@ -21,9 +21,9 @@ import reactors
 const golden = ['reference', 'every_unit', 'no_recycle', 'interlocking', 'saturated_loop', 'decanter',
 	'rankine', 'rankine_if97', 'lkp_gas', 'cpa_decanter', 'mhv2_nrtl', 'psrk_absorber', 'fridge',
 	'chiller', 'cascade', 'steam_cycle']
-const with_reactors = ['reformer', 'methanol', 'cat1']
+const with_reactors = ['reformer', 'methanol', 'cat1', 'cracker']
 const with_columns = ['depropanizer', 'two_columns', 'butanol', 'methanol_column', 'oil_absorber',
-	'naphtha_stabiliser']
+	'naphtha_stabiliser', 'real_trays']
 
 chdir(dir(dir(@FILE)))!
 asked := arguments()[1..]

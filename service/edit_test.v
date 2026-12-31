@@ -641,6 +641,7 @@ fn test_every_kind_of_edit_on_every_golden_flowsheet() {
 		'chiller.toml: remove compound':            'feed.gas.mole_fractions is methane alone'
 		'cpa_decanter.toml: add compound':          'no CPA parameters for Nitrogen'
 		'cpa_decanter.toml: kij':                   "a cubic's, and CPA has none"
+		'cracker.toml: remove compound':            'no species n-pentane'
 		'decanter.toml: kij':                       "kij_overrides is an equation of state's"
 		'fridge.toml: add':                         'no product'
 		'fridge.toml: move compound':               'one compound'

@@ -84,6 +84,14 @@ Items marked "the owner's" wait for his decision.
 - **A rate with the square root of a pressure that's 0** (M13 step 3), hydrogen's in a feed
   with none, has an infinite slope there, and the CSTR and the PFR can't start on it.
   LHHW rates usually carry a term in √P. A PFR could take its first step from a trace.
+- **The stability test misses a vapour just above where two liquids start to boil together** (M16
+  step 12, 2026-12-30). Its trials start from Wilson's two phases and each pure one, and between two
+  liquids the vapour's stationary point is reached from none of them until it's well below the plane:
+  water and hexane at 10 bar on PR boil together at 417.06 K, and the two liquids pass as stable at
+  417.2 K (the vapour's distance −0.003 RT by a scan) and not at 418.0. A PT flash starts from the
+  feed and finds the vapour. What starts from the two liquids doesn't, a vessel in a run through time
+  (`flash/holding.v`), so one may boil half a kelvin late. A trial between the phases there are, their
+  mean say, would reach it.
 - **`flash.tvf` at its rounding floor:** DWSIM's methane–ethane bubble
   point at 256.6 K on rounded-Ω PR stops at 1.03e-12 against 1e-12 (M12
   step 16).
@@ -115,12 +123,15 @@ Items marked "the owner's" wait for his decision.
 
 ## Features put off
 
-- **The yield reactor** (M9).
-- **A petroleum cut's viscosity, thermal conductivity and surface tension** (M16 step 9,
-  2026-12-30). It has none, so a report leaves them out with why, and Ergun's drop and the
-  pipe of M16's step 12 can't be worked out for a stream with a cut in it. Correlations from a
-  boiling point and a density exist (the API's Technical Data Book has them); each needs a
-  source we can read and measured oils to be held to.
+- **A petroleum cut's thermal conductivity** (M16 step 9, 2026-12-30; its viscosity and surface
+  tension came in step 12). A report leaves it out with why. It needs a source we can read, and
+  measured oils to be held to. So would the liquid's viscosity, 13 % off on average on compounds:
+  no oil's own measured viscosity has been held to it.
+- **A pipe that finds its flow from two pressures** (M16's plan, "Not in M16"). A specification does
+  it, in a few solves of the pipe.
+- **A two-phase pipe whose liquid holds much gas** (M16 step 12, 2026-12-30). M5b's D9 gives a liquid
+  no viscosity where over a tenth of its moles are above their critical temperature, a crude full of
+  methane at 200 bar say, so its pipe is refused with that reason.
 - **Other distillation curves** (M16's D10): ASTM D1160 and D2887, a cut by its own mass or
   boiling range in place of equal volumes, and a density measured for each cut.
 - **`reflux water`'s other pairs,** two of h, s and ρ (M5a).
@@ -295,10 +306,14 @@ Items marked "the owner's" wait for his decision.
   (M9); its LKP's one-sided kᵢⱼ and the ln φ that doesn't match its G, its
   PC-SAFT's 2006 k_B, its natural gas's failed bubble trace (M12); its dynamic
   vessel keeping H where a closed one keeps U, and its flash at a volume filling
-  0.59 m³ of 0.5 with a liquid (M13 step 15). Its repository was archived on
+  0.59 m³ of 0.5 with a liquid (M13 step 15); its pipe's friction factor, Chen's fit with a
+  power in the wrong place, Beggs and Brill's liquid velocity number divided by g twice, each
+  step's loss taken at the pressure where it begins, and nothing taken from the enthalpy by
+  the rise (M16 step 12, `flowsheet/pipe_dwsim_test.v`'s head has each one's size). Its repository was archived on
   2026-08-11, so there may be nobody to take them.
 - **thermo:** its flash at a vapour fraction (`dew` unbound), a hot gas
   labelled liquid (M9), its UNIQUAC dividing by xᵢ (M6).
+- **chemicals:** `interface.API10A32` says it returns N/m, and returns mN/m (M16 step 12).
 - **teqp:** LKP's d₁, 0.155428e-4 for Lee and Kesler's 0.155488e-4 (M12).
 - **ThermoC:** its stretch at constant T and its PC-SAFT run that never
   ends (CO₂–n-decane, M12).

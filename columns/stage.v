@@ -1,5 +1,6 @@
 module columns
 
+import flash
 import math
 import quantity
 import thermo
@@ -57,6 +58,16 @@ pub:
 	duty  f64 // W
 }
 
+// Efficiency is Murphree's, on the vapour, of a run of trays (M16's D12): how far the
+// vapour leaving each gets from the vapour rising into it towards the one in equilibrium
+// with the liquid leaving it.
+pub struct Efficiency {
+pub:
+	from  int // the first of its stages, 1-based
+	to    int // and the last
+	value f64 // above 0, at most 1
+}
+
 // Pressure is the column's pressure profile (D3): the top stage's (the first
 // below a condenser), then either a drop per stage or the bottom stage's,
 // linear between them; a condenser has its own, the top's if 0.
@@ -88,6 +99,10 @@ pub:
 	draws     []Draw
 	heaters   []Heater
 	pressure  Pressure
+	// Every tray's Murphree efficiency, but those a run of its own gives another
+	// (M16's D12). A condenser and a reboiler are always equilibrium stages.
+	efficiency   f64 = 1.0
+	efficiencies []Efficiency
 	// A total condenser's liquid leaves at subcool_t, if it's set, or
 	// subcool_margin below its bubble point; at its bubble point if neither.
 	subcool_t      f64 // K
@@ -151,6 +166,12 @@ pub:
 	liq_s    []f64   // or its ratio to the liquid flowing on, U/L
 	vap_rate []f64
 	vap_s    []f64
+	eff      []f64 // each stage's Murphree efficiency, 1 on a condenser and a reboiler
+	// rises is what the vapour rising into the bottom stage is made of, its mole
+	// fractions of the active components: its feeds' own vapour, there being no stage
+	// below. It's worked out where that stage has an efficiency, and is empty where
+	// nothing rises, which leaves the stage an equilibrium one.
+	rises    []f64
 	fref     f64 // the feeds' total flow, scaling the balances
 	href     f64 // fref·1e4 J/mol, scaling the energy balances
 	warnings []string
@@ -191,12 +212,118 @@ fn bad(reason string) IError {
 
 // new_column checks a Config and lays out its variables, on the fluid.
 pub fn new_column(fluid thermo.Fluid, config Config) !Column {
-	col := layout(config, fluid.model.components().map(it.name))!
-	col.within_feeds()!
-	return Column{
-		...col
+	bare := layout(config, fluid.model.components().map(it.name))!
+	bare.within_feeds()!
+	col := Column{
+		...bare
 		fluid: fluid
 	}
+	n := col.n
+	if col.eff[n - 1] == 1.0 {
+		return col
+	}
+	rises := col.rising()!
+	if rises.len > 0 {
+		return Column{
+			...col
+			rises: rises
+		}
+	}
+	mut eff := col.eff.clone()
+	eff[n - 1] = 1.0
+	mut warnings := col.warnings.clone()
+	warnings << "no vapour rises into stage ${n}, the bottom one, so it's an equilibrium stage and not one of its efficiency"
+	return Column{
+		...col
+		eff:      eff
+		warnings: warnings
+	}
+}
+
+// rising is what the bottom stage's feeds bring as vapour, at its pressure, as mole
+// fractions of the active components; nothing if they bring none.
+fn (col &Column) rising() ![]f64 {
+	mut flows := []f64{len: col.c}
+	for f in col.config.feeds {
+		if f.stage != col.n {
+			continue
+		}
+		total := sum(f.flows)
+		if total == 0.0 {
+			continue
+		}
+		z := f.flows.map(it / total)
+		r := flash.ph(col.fluid, col.p[col.n - 1], f.h / total, z) or {
+			// As in the start: a gas the flash can't take is all vapour.
+			col.vapour_t(col.n - 1, f.h / total, z) or {
+				return bad("feed ${f.name} has no state at its stage's pressure and its enthalpy: ${err.msg()}")
+			}
+			for k, i in col.active {
+				flows[k] += f.flows[i]
+			}
+			continue
+		}
+		for ph in r.phases {
+			if ph.label == .vapor {
+				for k, i in col.active {
+					flows[k] += total * ph.fraction * ph.state.n[i]
+				}
+			}
+		}
+	}
+	total := sum(flows)
+	return if total > 0.0 { flows.map(it / total) } else { []f64{} }
+}
+
+// imperfect is whether any of the column's stages has an efficiency below 1.
+pub fn (col &Column) imperfect() bool {
+	return col.eff.any(it < 1.0)
+}
+
+// stage_efficiencies is each stage's, as the config gives them, its runs checked.
+fn stage_efficiencies(config Config) ![]f64 {
+	n := config.stages
+	first := if config.condenser != .none { 2 } else { 1 }
+	last := if config.reboiler != .none { n - 1 } else { n }
+	mut out := []f64{len: n, init: if index + 1 >= first && index + 1 <= last {
+		config.efficiency
+	} else {
+		1.0
+	}}
+	if !(config.efficiency > 0.0) || !(config.efficiency <= 1.0) {
+		return bad(not_an_efficiency("the trays'", config.efficiency))
+	}
+	mut given := []bool{len: n}
+	for e in config.efficiencies {
+		run := if e.from == e.to { 'stage ${e.from}' } else { 'stages ${e.from} to ${e.to}' }
+		if e.from > e.to {
+			return bad('an efficiency is given to ${run}: the first of them comes first')
+		}
+		if e.from < 1 || e.to > n {
+			return bad('an efficiency is given to ${run}, outside 1 to ${n}')
+		}
+		if e.from < first {
+			return bad('an efficiency is given to ${run}, and stage 1 is the condenser, which is an equilibrium stage')
+		}
+		if e.to > last {
+			return bad('an efficiency is given to ${run}, and stage ${n} is the reboiler, which is an equilibrium stage')
+		}
+		if !(e.value > 0.0) || !(e.value <= 1.0) {
+			return bad(not_an_efficiency("${run}'s", e.value))
+		}
+		for j in e.from - 1 .. e.to {
+			if given[j] {
+				return bad('stage ${j + 1} is given two efficiencies')
+			}
+			given[j] = true
+			out[j] = e.value
+		}
+	}
+	return out
+}
+
+fn not_an_efficiency(whose string, v f64) string {
+	return '${whose} efficiency is ${quantity.said(v, .fraction)}, and it has to be above 0 and at most 1: past 1, a tray could be asked for less than none of a heavy compound in its vapour'
 }
 
 // layout checks a Config over components of these names and lays out its
@@ -339,6 +466,7 @@ fn layout(config Config, members []string) !Column {
 		}
 		heat[h.stage - 1] += h.duty
 	}
+	eff := stage_efficiencies(config)!
 	// The layout.
 	sizes := []int{len: n, init: 2 * c + 1}
 	// The border: the condenser's duty, the reboiler's, a total or mixed
@@ -402,6 +530,7 @@ fn layout(config Config, members []string) !Column {
 		liq_s:    liq_s
 		vap_rate: vap_rate
 		vap_s:    vap_s
+		eff:      eff
 		fref:     fref
 		href:     fref * 1e4
 		warnings: warnings

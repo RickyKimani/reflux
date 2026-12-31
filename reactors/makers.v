@@ -16,6 +16,7 @@ import quantity
 pub fn makers() map[string]flowsheet.Maker {
 	return {
 		'conversion_reactor':  flowsheet.Maker(make_conversion)
+		'yield_reactor':       make_yield
 		'equilibrium_reactor': make_equilibrium
 		'gibbs_reactor':       make_gibbs
 		'cstr':                make_cstr

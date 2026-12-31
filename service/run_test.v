@@ -95,7 +95,7 @@ fn same_json(a json2.Any, b string) bool {
 const goldens = ['reference', 'no_recycle', 'every_unit', 'interlocking', 'saturated_loop', 'decanter',
 	'rankine', 'rankine_if97', 'lkp_gas', 'cpa_decanter', 'mhv2_nrtl', 'psrk_absorber', 'butanol',
 	'depropanizer', 'methanol_column', 'two_columns', 'cat1', 'methanol', 'reformer', 'fridge',
-	'chiller', 'cascade', 'steam_cycle']
+	'chiller', 'cascade', 'steam_cycle', 'oil_absorber', 'naphtha_stabiliser', 'cracker', 'real_trays']
 
 // Each golden solved on the worker is the report the command line writes
 // for it, every number; and its progress is each pass of each block, in
@@ -657,9 +657,10 @@ fn same_rows(a [][]f64, b [][]f64) bool {
 }
 
 // A solve's units along their length, for the plots: a PFR's profile, a
-// column's stages and their fractions, an exchanger's curves, each the
-// report's numbers to the bit in SI, each column named with its unit, each
-// row a point from 0 or a stage from 1. The reformer made 2 m long, so its
+// column's stages and their fractions, an exchanger's curves, a pipe's profile and a
+// yield reactor's products and elements, each the report's numbers to the bit in SI,
+// each column named with its unit, each row a point from 0 or a stage from 1. The
+// reformer made 2 m long, so its
 // length isn't its volume's number.
 fn test_a_solves_unit_tables_are_its_reports_numbers() {
 	exchanger := os.read_file(os.join_path(@VMODROOT, 'flowsheet', 'exchanger_test.v'))!.all_after("const exchanger_file = '").all_before("'\n")
@@ -667,7 +668,7 @@ fn test_a_solves_unit_tables_are_its_reports_numbers() {
 	longer := reformer.replace('length = "1 m"', 'length = "2 m"')
 	assert longer != reformer
 	mut seen := map[string]int{}
-	for k, name in ['reformer', 'depropanizer', 'exchanger'] {
+	for k, name in ['reformer', 'depropanizer', 'exchanger', 'cracker', 'real_trays'] {
 		mut s, rec := session('SI')
 		path := os.join_path(sheets, '${name}.toml')
 		text := match name {
@@ -750,10 +751,24 @@ fn test_a_solves_unit_tables_are_its_reports_numbers() {
 			if c := u.column {
 				stages := []string{len: c.stages.len, init: (index + 1).str()}
 				t := table('column ${u.name}')
-				assert t.heads == ['T [K]', 'P [Pa]', 'V [mol/s]', 'L [mol/s]', 'H liquid [J/mol]',
+				mut heads := ['T [K]', 'P [Pa]', 'V [mol/s]', 'L [mol/s]', 'H liquid [J/mol]',
 					'H vapour [J/mol]']
+				real := c.stages.any(it.efficiency != none)
+				if real {
+					heads << 'efficiency []'
+					seen['efficiency']++
+				}
+				assert t.heads == heads
 				assert t.labels == stages
-				assert t.rows == c.stages.map([it.t, it.p, it.v, it.l, it.h_liquid, it.h_vapour])
+				assert t.rows.map(it[..6]) == c.stages.map([it.t, it.p, it.v, it.l, it.h_liquid,
+					it.h_vapour])
+				for i, s in c.stages {
+					if eta := s.efficiency {
+						assert t.rows[i][6] == eta
+					} else if real {
+						assert math.is_nan(t.rows[i][6])
+					}
+				}
 				for side in ['x', 'y'] {
 					f := table('column ${u.name} ${side}')
 					assert f.heads == compounds.map('${it} []')
@@ -766,6 +781,28 @@ fn test_a_solves_unit_tables_are_its_reports_numbers() {
 				}
 				seen['column']++
 			}
+			if x := u.pipe {
+				t := table('profile ${u.name}')
+				assert t.heads == ['length [m]', 'T [K]', 'P [Pa]', 'vapour fraction []', 'speed [m/s]',
+					'liquid holdup []', 'Reynolds number []', 'friction factor []']
+				assert t.labels == []string{len: x.points.len, init: index.str()}
+				assert t.rows == x.points.map([it.length, it.t, it.p, it.vapour_fraction, it.speed,
+					it.liquid_holdup, it.reynolds, it.friction_factor])
+				d := table('design ${u.name}')
+				assert d.heads == ['lost to friction [Pa]', 'lost to rise [Pa]',
+					'lost to acceleration [Pa]']
+				assert d.rows == [[x.friction, x.rise, x.acceleration]]
+				seen['pipe']++
+			}
+			if y := u.yields {
+				t := table('yields ${u.name}')
+				assert t.heads == ['made [kg/s]'] && t.labels == y.made.map(it.component)
+				assert t.rows == y.made.map([it.rate])
+				e := table('elements ${u.name}')
+				assert e.heads == ['in [mol/s]', 'out [mol/s]'] && e.labels == y.elements.map(it.element)
+				assert e.rows == y.elements.map([it.into, it.out])
+				seen['yields']++
+			}
 			if e := u.exchanger {
 				t := table('exchanger ${u.name}')
 				assert t.heads == ['duty [W]', 'T hot [K]', 'T cold [K]']
@@ -777,11 +814,16 @@ fn test_a_solves_unit_tables_are_its_reports_numbers() {
 		}
 	}
 	assert seen == {
-		'energy':    6 // the reformer's duty, two columns' condensers and reboilers, the exchanger's
-		'profile':   1
-		'column':    1
-		'shortcut':  1
-		'exchanger': 1
+		// The reformer's duty, three columns' condensers and reboilers, what the exchanger
+		// exchanged, and the cracker's four duties and its wet line's lift.
+		'energy':     13
+		'profile':    1
+		'column':     2
+		'efficiency': 1
+		'shortcut':   1
+		'exchanger':  1
+		'pipe':       2
+		'yields':     1
 	}
 }
 

@@ -4,6 +4,7 @@ import components
 import math
 import os
 import thermo
+import transport
 import x.json2
 
 // CutFixture is what testdata/m16_cuts.json says of the hydrocarbons a petroleum cut's
@@ -38,6 +39,42 @@ fn (mut e CutError) add(x f64, name string) {
 const cut_quantities = ['Molar mass', 'Tc', 'Pc', 'ω', "The gas's Cp at 300 K", "The gas's Cp at 600 K",
 	"The gas's Cp at 900 K", "PR's vapour pressure at the boiling point",
 	"PR's vapour pressure 50 K below it"]
+
+// cut_transport are the estimates of a cut's transport measured, each a quantity at its
+// Tr's or its T's.
+const cut_transport = ["The liquid's viscosity at 300 K", "The liquid's viscosity at 350 K",
+	"The liquid's viscosity at 0.7 Tc", "The gas's viscosity at 500 K", 'Surface tension at 300 K',
+	"The liquid's density at 0.7 Tc"]
+
+// transport_errors is cut_errors for the transport (D11, amended in step 12): only where
+// the compound's own correlation is inside its range.
+fn transport_errors(db components.Database, used [][]string) ![]CutError {
+	mut out := []CutError{len: cut_transport.len}
+	for h in used {
+		r := db.find(h[0])!
+		tb := r.constants.tb or { continue }
+		sg := r.parameters.specific_gravity or { continue }
+		made := components.characterise(name: r.name, tb: tb, sg: sg)!.record().transport_pure()!
+		own := r.transport_pure()!
+		for k, x in [At{.liquid_viscosity, 300.0}, At{.liquid_viscosity, 350.0},
+			At{.liquid_viscosity, 0.7 * own.tc}, At{.vapour_viscosity, 500.0},
+			At{.surface_tension, 300.0}, At{.liquid_density, 0.7 * own.tc}] {
+			got := made.value(x.q, x.t) or { continue }
+			want := own.value(x.q, x.t) or { continue }
+			if want.in_range {
+				// By mass: a density by moles has the molar mass's error in it.
+				by := if x.q == .liquid_density { made.mw / own.mw } else { 1.0 }
+				out[k].add(got.value * by / want.value - 1.0, r.name)
+			}
+		}
+	}
+	return out
+}
+
+struct At {
+	q transport.Quantity
+	t f64
+}
 
 // cut_errors takes each hydrocarbon for a cut, by its boiling point and specific gravity
 // alone, and compares what's estimated with what its file has.
@@ -96,6 +133,15 @@ fn cut_lines(db components.Database) ![]string {
 			'${f2(100.0 * mean)}%', signed('${f2(100.0 * e.worst)}%')
 		}
 		o << '| ${cut_quantities[k]} | ${e.n} | ${a} | ${b} | ${md(e.name)} |'
+	}
+	o << ''
+	o << "And of a cut's transport (its D11, as step 12 has it), at temperatures inside each"
+	o << "compound's own correlation. Twu fitted the n-alkanes first and then what's denser."
+	o << ''
+	o << '| Estimate | Compounds | Mean error | Worst | Of |'
+	o << '|---|---|---|---|---|'
+	for k, e in transport_errors(db, f.hydrocarbons.used)! {
+		o << '| ${cut_transport[k]} | ${e.n} | ${f2(100.0 * e.sum / f64(e.n))}% | ${signed('${f2(100.0 * e.worst)}%')} | ${md(e.name)} |'
 	}
 	faults := f.hydrocarbons.left_out.filter(!it[2].starts_with('no liquid density'))
 	o << ''

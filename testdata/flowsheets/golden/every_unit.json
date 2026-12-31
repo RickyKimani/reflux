@@ -969,7 +969,9 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "squeeze",
@@ -994,7 +996,9 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "warm",
@@ -1019,7 +1023,9 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "turbine",
@@ -1044,7 +1050,9 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "part",
@@ -1070,7 +1078,9 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "ease",
@@ -1090,7 +1100,9 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "share",
@@ -1111,7 +1123,9 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "settle",
@@ -1138,7 +1152,9 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "lift",
@@ -1163,7 +1179,9 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
     }
   ],
   "solver": {

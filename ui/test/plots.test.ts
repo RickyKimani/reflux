@@ -7,6 +7,7 @@ import {
   columnPlot,
   envelopePlot,
   exchangerPlot,
+  pipePlot,
   plotChoices,
   plotName,
   plotRef,
@@ -58,6 +59,7 @@ describe('names and titles', () => {
     expect(plotTitle({ kind: 'profile', name: 'r' })).toBe('r profile');
     expect(plotTitle({ kind: 'column', name: 'c' })).toBe('c profile');
     expect(plotTitle({ kind: 'exchanger', name: 'e' })).toBe('e profile');
+    expect(plotTitle({ kind: 'pipe', name: 'p' })).toBe('p profile');
     expect(plotTitle({ kind: 'study', name: 's' })).toBe('Study s plot');
   });
 
@@ -68,6 +70,7 @@ describe('names and titles', () => {
       { name: 'c', type: 'column' },
       { name: 'x', type: 'heat_exchanger' },
       { name: 'cstr', type: 'cstr' },
+      { name: 'p', type: 'pipe' },
     ];
     expect(plotChoices(units, ['feed', 'gas'], ['a', 'b'], ['sweep'])).toEqual([
       { kind: 'envelope', label: 'Phase envelope', of: 'of a stream', names: ['feed', 'gas'], needs: '' },
@@ -75,6 +78,7 @@ describe('names and titles', () => {
       { kind: 'exchanger', label: 'Heat curves', of: 'of a heat exchanger', names: ['x'], needs: '' },
       { kind: 'profile', label: 'Reactor profile', of: 'of a PFR', names: ['r'], needs: '' },
       { kind: 'column', label: 'Column profile', of: 'of a column', names: ['c'], needs: '' },
+      { kind: 'pipe', label: 'Pipe profile', of: 'of a pipe', names: ['p'], needs: '' },
       { kind: 'study', label: 'Study', of: 'of its points', names: ['sweep'], needs: '' },
     ]);
     // A binary diagram takes two components: one isn't enough.
@@ -84,6 +88,7 @@ describe('names and titles', () => {
       ['exchanger', 'needs a heat exchanger'],
       ['profile', 'needs a PFR'],
       ['column', 'needs a column'],
+      ['pipe', 'needs a pipe'],
       ['study', 'needs a study'],
     ]);
   });
@@ -92,6 +97,7 @@ describe('names and titles', () => {
     expect(plotsFor('unit.r', 'pfr')).toEqual([{ kind: 'profile', name: 'r' }]);
     expect(plotsFor('unit.c', 'column')).toEqual([{ kind: 'column', name: 'c' }]);
     expect(plotsFor('unit.x', 'heat_exchanger')).toEqual([{ kind: 'exchanger', name: 'x' }]);
+    expect(plotsFor('unit.p', 'pipe')).toEqual([{ kind: 'pipe', name: 'p' }]);
     expect(plotsFor('unit.h', 'heater')).toEqual([]);
     expect(plotsFor('feed.feed', '')).toEqual([{ kind: 'envelope', name: 'feed' }]);
     expect(plotsFor('stream.gas', '')).toEqual([{ kind: 'envelope', name: 'gas' }]);
@@ -491,7 +497,7 @@ describe('a study', () => {
 
 describe('each plot whole', () => {
   it('reads each kind back, and nothing that only starts like one', () => {
-    for (const kind of ['envelope', 'binary', 'profile', 'column', 'exchanger', 'study'] as const)
+    for (const kind of ['envelope', 'binary', 'profile', 'column', 'exchanger', 'pipe', 'study'] as const)
       expect(plotRef(plotName({ kind, name: 'n' }))).toEqual({ kind, name: 'n' });
     expect(plotRef('envelopes:x')).toBeNull();
     expect(plotRef('envelopex')).toBeNull();
@@ -519,6 +525,13 @@ describe('each plot whole', () => {
         { id: 'y', label: 'Vapour mole fractions' },
       ],
       exchanger: [],
+      pipe: [
+        { id: 'P', label: 'Pressure' },
+        { id: 'T', label: 'Temperature' },
+        { id: 'speed', label: 'Speed' },
+        { id: 'holdup', label: 'Liquid holdup' },
+        { id: 'vapour', label: 'Vapour fraction' },
+      ],
       study: [],
     });
   });
@@ -667,6 +680,73 @@ describe('each plot whole', () => {
       ],
       marks: [],
     });
+  });
+
+  it("plots each choice of a pipe's profile against its length, its pressure first", () => {
+    const p = table(
+      'profile p',
+      [
+        ['length', 'm'],
+        ['T', 'K'],
+        ['P', 'Pa'],
+        ['vapour fraction', ''],
+        ['speed', 'm/s'],
+        ['liquid holdup', ''],
+        ['Reynolds number', ''],
+      ],
+      [
+        ['0', [0, 300, 7e6, 1, 4, 0, 2e6]],
+        ['1', [60, 290, 6e6, 0.9, 5, 0.02, 1e6]],
+      ],
+    );
+    const plot = (name: string, unit: string, points: [number, number][]) => ({
+      title: 'p profile',
+      x: { name: 'length', unit: 'm' },
+      y: { name, unit },
+      series: [{ id: name, label: name, points, tone: 'neutral' }],
+      marks: [],
+    });
+    const shown = choices.pipe.map((c) => [c.id, pipePlot([p], 'p', c.id)]);
+    const pressure = plot('P', 'Pa', [
+      [0, 7e6],
+      [60, 6e6],
+    ]);
+    expect(shown).toEqual([
+      ['P', pressure],
+      [
+        'T',
+        plot('T', 'K', [
+          [0, 300],
+          [60, 290],
+        ]),
+      ],
+      [
+        'speed',
+        plot('speed', 'm/s', [
+          [0, 4],
+          [60, 5],
+        ]),
+      ],
+      [
+        'holdup',
+        plot('liquid holdup', '', [
+          [0, 0],
+          [60, 0.02],
+        ]),
+      ],
+      [
+        'vapour',
+        plot('vapour fraction', '', [
+          [0, 1],
+          [60, 0.9],
+        ]),
+      ],
+    ]);
+    expect(pipePlot([p], 'p', '')).toEqual(pressure);
+    expect(pipePlot([p], 'q', 'P')).toBeNull();
+    expect(pipePlot([table('profile p', [], [])], 'p', 'P')?.series).toEqual([
+      { id: '', label: '', points: [], tone: 'neutral' },
+    ]);
   });
 
   it('names an axis nothing where a table lacks its column', () => {

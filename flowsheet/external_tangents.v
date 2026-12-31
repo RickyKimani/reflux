@@ -362,7 +362,7 @@ fn (s Shaped) agrees(at Moving) !bool {
 		if v == 0.0 || !s.gives(k) {
 			continue
 		}
-		d := difference(AlongParameter{s.u, k, at.fl, at.inlets}, at.outcome, difference_step * math.abs(v)) or {
+		d := difference(AlongParameter{s.u, k, at.fl, at.inlets}, at.outcome, difference_step * math.abs(v), false) or {
 			continue
 		}
 		by := s.tangents(Moving{

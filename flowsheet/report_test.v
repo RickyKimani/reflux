@@ -574,6 +574,12 @@ until = "gas.F = 60 mol/s"
 	assert e.keys() == doc['model.eos']
 	assert list(e['components']!)[0].keys() == doc['model.eos.components[]']
 	assert list(e['pairs']!)[0].keys() == doc['model.pairs[]']
+	// A pipe's (format 10).
+	_, _, piped := solved(read_flowsheet('naphtha_stabiliser.toml').all_before('[unit.') +
+		'[unit.line]\ntype = "pipe"\nin = "raw"\nout = "there"\nlength = "10 m"\ndiameter = "20 in"\n')!
+	pipe := list(parse(piped.json())['units']!)[0]['pipe']!.as_map()
+	assert pipe.keys() == doc['units[].pipe']
+	assert list(pipe['points']!)[0].keys() == doc['units[].pipe.points[]']
 	load('format = 2') or {
 		f := parse(flowsheet.load_failure(err).json())
 		assert f.keys() == doc[''].filter(it != 'assays')
@@ -581,14 +587,16 @@ until = "gas.F = 60 mol/s"
 		mut all := doc.keys()
 		all.sort()
 		// A profile's keys are checked with a reactor's report, in
-		// reactors/flowsheet_test.v, and a column's with a column's, in
-		// columns/flowsheet_test.v.
+		// reactors/flowsheet_test.v, a yield reactor's in reactors/yield_test.v, and a
+		// column's with a column's, in columns/flowsheet_test.v.
 		assert all == ['', 'assays[]', 'balance', 'blocks[]', 'components[]', 'components[].cut',
 			'crossings[]', 'error', 'loops[]', 'model', 'model.eos', 'model.eos.components[]',
 			'model.pairs[]', 'model.transport', 'model.transport.methods[]', 'models[]', 'solver',
 			'specs[]', 'streams[]', 'streams[].phases[]', 'units[]', 'units[].balance', 'units[].column',
 			'units[].column.specs[]', 'units[].column.stages[]', 'units[].energy[]', 'units[].exchanger',
-			'units[].exchanger.curves[]', 'units[].profile[]', 'units[].shortcut', 'worst_unit']
+			'units[].exchanger.curves[]', 'units[].pipe', 'units[].pipe.points[]', 'units[].profile[]',
+			'units[].shortcut', 'units[].yields', 'units[].yields.elements[]', 'units[].yields.made[]',
+			'worst_unit']
 		return
 	}
 	assert false, 'format 2 loaded'

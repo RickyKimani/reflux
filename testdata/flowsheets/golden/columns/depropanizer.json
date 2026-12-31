@@ -1129,7 +1129,9 @@
         "fallback": ""
       },
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "shortcut",
@@ -1176,7 +1178,9 @@
         "T_top": 295.916100077243,
         "T_bottom": 376.7466701973409
       },
-      "exchanger": null
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
     }
   ],
   "solver": {

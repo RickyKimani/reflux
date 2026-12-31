@@ -69,6 +69,22 @@ pub:
 	records  []components.Record
 	kinetics ?kinetics.Kinetics
 	classes  ?Classes
+	// The transport properties of what flows in a unit (M16's pipe): [model]'s, and those
+	// of each model of a unit's own, by its name.
+	transport  ?transport.Model
+	transports map[string]transport.Model
+}
+
+// mass_defect is the furthest a component's molar mass is from its atoms', g/mol.
+pub fn (c Context) mass_defect() f64 {
+	mut worst := 0.0
+	for i, r in c.records {
+		f := c.species[i].formula or { continue }
+		atoms := f.mass() or { continue }
+		mw := r.constants.mw or { continue }
+		worst = math.max(worst, 1e3 * math.abs(mw - atoms))
+	}
+	return worst
 }
 
 // Loaded is a flowsheet file, read and checked: ready to solve, or to write
@@ -264,6 +280,13 @@ fn load_root(root map[string]ast.Value, text string, params LoadParams, opened ?
 		}
 	}
 
+	mut transports := map[string]transport.Model{}
+	for m in named {
+		if moves := m.transport {
+			transports[m.name] = moves
+		}
+	}
+
 	// The file's components as reactions know them, for a reactor's maker,
 	// and in format 2 its reactions.
 	mut records := []components.Record{}
@@ -278,11 +301,13 @@ fn load_root(root map[string]ast.Value, text string, params LoadParams, opened ?
 		built = read_reactions(mut top, species)!
 	}
 	context := Context{
-		format:   int(given)
-		species:  species
-		records:  records
-		kinetics: built
-		classes:  params.classes
+		format:     int(given)
+		species:    species
+		records:    records
+		kinetics:   built
+		classes:    params.classes
+		transport:  transported
+		transports: transports
 	}
 
 	mut solver := if top.has('solver') {
@@ -1563,6 +1588,12 @@ fn make_unit(mut s Section, name string, makers map[string]Maker) !Made {
 		s.text('model')!
 	} else {
 		''
+	}
+	if own := s.context.transports[model] {
+		s.context = Context{
+			...s.context
+			transport: own
+		}
 	}
 	s.lacks = &Lacks{
 		off: s.context.format < 9

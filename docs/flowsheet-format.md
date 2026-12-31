@@ -9,7 +9,8 @@ viscosity parameter, and format 6 (M7) adds columns, the heat exchanger,
 models per unit and the splitter by an outlet's flow, format 7 (M10b) the
 `python` unit, format 8 (M12) the equations of state, format 9 (M14)
 `[diagram]`, the layout, and open ports, format 10 (M13) Newton's method
-for the recycles and reconciliations, and format 11 (M16) closed loops. A file
+for the recycles and reconciliations, and format 11 (M16) closed loops,
+petroleum cuts, the pipe, the yield reactor and trays' efficiencies. A file
 of reactions alone may be format
 2 or later. Each reads every earlier format's sections as that format does.
 [testdata/flowsheets/reference.toml](../testdata/flowsheets/reference.toml) is
@@ -143,8 +144,12 @@ parameters for it: a cut has no UNIFAC groups, and no activity model's pairs.
 
 **It can't react.** It has no formula and no heat of formation, and inventing either would
 pass for a measurement (D11). A Gibbs reactor wants it named in `inert`, and passes it
-through. Nor has it a viscosity, a thermal conductivity or a surface tension, so those are
-left out of the report with why, and a `pfr`'s drop by Ergun's equation is refused.
+through. A `yield_reactor` can make one or use one, given a `heat_of_reaction`.
+
+**Its viscosity and surface tension** are estimated as well, from the same two numbers, so a
+`pipe` can carry an oil, and the report has both with the method that gave them. A liquid's
+viscosity is the least certain of all these estimates: 13 % off on average, and up to 89 %. It has
+no thermal conductivity, which the report leaves out with why.
 
 ## `[assay.NAME]` (format 11)
 
@@ -609,6 +614,46 @@ for each phase.
 | `T` or `duty` | One of these. A duty of `"0 W"` is adiabatic. |
 | `P` | Its pressure, at most the lowest inlet's. By default, the lowest inlet's. |
 
+### `pipe` (format 11)
+
+A length of pipe of one diameter and one slope: what flows along it loses pressure to
+friction and to the rise, and gains or loses heat.
+
+```toml
+[unit."export line"]
+type = "pipe"
+in = "gas"
+out = "delivered"
+length = "12 km"
+diameter = "0.3 m"
+rise = "40 m"
+U = "2 W/(m^2*K)"
+outside_T = "8 degC"
+```
+
+| Key | |
+|---|---|
+| `length`, `diameter` | Required: its length, and its diameter inside. |
+| `roughness` | Its wall's, 0.045 mm by default, new steel's. At most a twentieth of the diameter. |
+| `rise` | How much higher its outlet is than its inlet, below 0 going down, and no more than its length. Given one, the pipe has an energy stream `lift`, what the rise takes. |
+| `fittings` | The K's of its bends, valves and the rest added up, spread along it. |
+| `duty` | Heat into what flows, spread evenly along it. |
+| `U`, `outside_T` | In place of a duty: a heat transfer coefficient over the inside of its wall, and the temperature outside it. With neither, it neither gains nor loses heat. |
+
+**One phase** loses pressure by Darcy's equation, with Colebrook's friction factor, or 64/Re where
+the flow is laminar. A gas speeds up as it expands, which counts. **A gas and a liquid** lose it by
+Beggs and Brill's method, at any slope ([design.md](design.md#the-pipe)). Its viscosity is the
+model's own, by `[transport]`.
+
+A pipe doesn't find its flow from the pressures at its ends. A specification does:
+`vary = "feed.gas.flow"` to meet `delivered.P = 40 bar`.
+
+**It's refused** where what flows reaches the speed of sound, runs out of pressure, or comes to
+two liquids, with how far along that is. So is a gas that starts to condense just short of the speed
+of sound, which can't be followed there. It warns where Beggs and Brill's fit gives the liquid less
+than none of the pipe, or more than all of it. Its derivatives are differences, since the flow's
+pattern changes at edges.
+
 ### `component_separator`
 
 | Key | |
@@ -711,6 +756,35 @@ by more than a millionth of the outlet's flow in extent (M7's D18):
 complete combustion leaves a reactant at 0, so Q is infinite, but
 equilibrium is within a fraction of a ppm of it.
 
+#### `yield_reactor` (format 11)
+
+A reactor whose products have been weighed and whose reactions nobody knows, as a cracker's or a
+coker's are.
+
+```toml
+[unit.furnace]
+type = "yield_reactor"
+in = "to the furnace"
+out = "cracked gas"
+reactant = "ethane"
+conversion = "65 %"
+yields = { hydrogen = "6.1 %", methane = "5.2 %", ethylene = "81.4 %", propylene = "2.1 %", "1,3-butadiene" = "2.9 %" }
+rest = "n-pentane"
+T = "850 degC"
+```
+
+| Key | |
+|---|---|
+| `yields` | Each product's, as mass per mass of all that's fed, or of the `reactant`. They must add up to 1. |
+| `reactant` | One component, or a distillation curve's cuts together, that the yields are of. The rest of the feed passes through. |
+| `conversion` | How much of the reactant is used, by mass. The yields are then of that, and what's left of it leaves as it came. Without one all of it's used, and what's left has a yield like any product. |
+| `rest` | One component that takes what the other yields leave of 1, so that one of them can be varied. |
+| `heat_of_reaction` | Per mass of what the yields are of, at 298.15 K as ideal gases, below 0 where it gives heat out. Needed where something made or used has no heat of formation, as a petroleum cut hasn't, and the reactor then has a second energy stream, `formation`. |
+| `T`, `duty` or `adiabatic`, `pressure_drop` | As the other reactors'. |
+
+It keeps mass, which is all that measured yields can promise. Where an element comes out more or
+less than it went in, the unit warns of it with how much. It needs no `reactions`.
+
 #### `cstr`
 
 Its outlet is its contents: each component's flow in less its flow out,
@@ -765,7 +839,8 @@ specs = ["reflux_ratio = 2.5", "bottoms.F = 60 mol/s"]
 
 Stages are numbered from the top: a condenser is stage 1, a reboiler the
 last, as in ChemSep and Aspen. Each stage's vapour and liquid are in
-equilibrium by the file's model, a cubic or a γ–φ fluid, and every answer
+equilibrium by the file's model, a cubic or a γ–φ fluid, unless they have an
+`efficiency`, and every answer
 is checked from scratch before it's given: each stage's balances, its
 equilibrium, each spec, and each liquid's stability ([design.md](design.md#columns)).
 
@@ -779,6 +854,8 @@ equilibrium, each spec, and each liquid's stability ([design.md](design.md#colum
 | `pressure_drop`, `bottom_pressure` | At most one: a drop per stage, or the bottom stage's, linear between. By default, no drop. |
 | `condenser_pressure` | The condenser's own, if not the top's. |
 | `reflux_T`, `subcooling` | At most one, for a total condenser: its reflux and distillate leave at this T, or this far below their bubble point. |
+| `efficiency` | Format 11. Every tray's Murphree efficiency, on the vapour, above 0 and at most 1: `"70 %"`. By default 1, an equilibrium stage. The condenser and the reboiler are always that. |
+| `efficiencies` | Format 11. That of a run of stages, in place of the column's: `[{ from = 13, to = 23, efficiency = "64 %" }]`. |
 | `draws` | Side draws, `[{ port, stage, phase, rate }]`: the outlet port, its stage, `"liquid"` or `"vapour"`, and its rate, a flow (`"3 mol/s"`) or a fraction of the phase leaving the stage (`0.05`). Without a rate, a spec fixes it: one more degree of freedom. Not from a condenser or a reboiler, nor the top stage's vapour or the bottom's liquid. |
 | `heaters` | Side heaters and coolers, `[{ name, stage, duty }]`, each a duty into its stage. |
 | `specs` | As many equations over the column's names (below) as it has degrees of freedom: one for a condenser, one for a reboiler, one more for a partial-mixed condenser, one for each draw with no rate. An absorber or stripper has none. |
@@ -1126,7 +1203,9 @@ move what they may, and what the run changes, changes when it says (M13's D17 to
 
 What holds something is a flash drum with a `volume`, a tank, and a `cstr` from format
 10, whose contents fill its volume. Every other unit is settled at each moment, as in a
-steady solve. A column can't be in a run: its trays hold minutes of liquid.
+steady solve. That goes for a `pipe` too, so what it holds isn't counted, and a run with one takes
+longer, since the pipe is worked out from end to end each time. A column can't be in a run: its
+trays hold minutes of liquid.
 
 **What sets each flow.** A steady solve finds the flows out of a vessel from its
 balance. In a run something has to set each one, once: a feed's own flow, a valve with an

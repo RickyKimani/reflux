@@ -76,6 +76,7 @@ mut:
 	near    []flash.FlashResult
 	target  []f64 // each vessel's P at the start
 	guess   []f64 // each path's flow, mol/s
+	slopes  []f64 // each path's of by_values, as last found
 	sizes   []f64 // each path's valve wide open, or 0 till it's known
 	outlet  []f64 // each path's valve's own outlet pressure, or 0 for its file's
 	pv      []f64
@@ -400,6 +401,7 @@ fn (mut r Motion) along(k int, mut out Instant, kept []Kept, moving []flowsheet.
 	mut w := 0.0
 	mut dw := []f64{len: m}
 	mut wants := false // it would flow, were there anything there
+	mut through := false // what's on the way to its valve is as it is with this flow
 	match p.setter {
 		.feed {}
 		.drawn {
@@ -420,7 +422,16 @@ fn (mut r Motion) along(k int, mut out Instant, kept []Kept, moving []flowsheet.
 				}
 				w, dw = r.passed(k, e, src, at, mut out, m)!
 			} else {
-				w, dw = r.found(k, p, src, at, mut out, m)!
+				if p.before.any(l.sheet.units[it].unit !is flowsheet.Differentiable) {
+					flow, moves := r.by_values(k, p, src, at, mut out, m, exact)!
+					if f := flow {
+						w, dw = f, moves.clone()
+						through = true
+					}
+				}
+				if !through {
+					w, dw = r.found(k, p, src, at, mut out, m)!
+				}
 			}
 		}
 	}
@@ -429,13 +440,17 @@ fn (mut r Motion) along(k int, mut out Instant, kept []Kept, moving []flowsheet.
 	}
 	out.flows[k] = w
 	out.starved[k] = src.share < 1.0 && wants
-	s, g := src.flowing(w, dw)
-	r.passing.put(p.name, s, g)
+	if !through {
+		s, g := src.flowing(w, dw)
+		r.passing.put(p.name, s, g)
+	}
 	if p.setter != .valve {
 		return
 	}
 	for i in p.before {
-		r.passing.run(i)!
+		if !through {
+			r.passing.run(i)!
+		}
 	}
 	at := r.setting(k, src, out, moving, l, m)!
 	r.passing.run_valve(p.valve, at.p2, at.dp2, at.head)!
@@ -562,6 +577,65 @@ fn (mut r Motion) passed(k int, e Entry, src Source, at Setting, mut out Instant
 	return w, []f64{len: m, init: got.dw[index] / src.mw * src.share +
 		got.w / src.mw * src.dshare[index] - w * src.dmw[index] / src.mw}
 }
+
+// by_values is a path's flow where a unit before its valve can only be differenced, a
+// pipe say (M16's D18), whose slope takes four more of it for each thing that moves: by
+// secants, on what's let through alone, the first slope the last one found; then, where
+// it's wanted, how it moves, once. What's on the way is left as it is with that flow. It's
+// none where the secants lead nowhere, for found to look.
+fn (mut r Motion) by_values(k int, p Path, src Source, at Setting, mut out Instant, m int, exact bool) !(?f64, []f64) {
+	mut w := math.max(r.guess[k], 1e-12)
+	mut slope := r.slopes[k]
+	mut was, mut gap := 0.0, 0.0
+	mut there := false
+	for tried in 0 .. 12 {
+		s, _ := src.flowing(w, []f64{len: m})
+		r.passing.put(p.name, s, flowsheet.still(r.nc, m))
+		mut name := p.name
+		for i in p.before {
+			r.passing.run(i)!
+			name = r.l.sheet.units[i].outlets[0]
+		}
+		last, _ := r.passing.stream(name)
+		got, _ := r.passed(k, entry(last, flash.Tangents{}, r.passing.fluid(name), 0), src, at, mut out, 0)!
+		if tried > 0 && math.abs(w - was) > 1e-9 * w {
+			slope = ((w - got) - gap) / (w - was)
+			if !(slope > 0.0) {
+				break
+			}
+			r.slopes[k] = slope
+		}
+		step := (got - w) / slope
+		if math.abs(step) <= by_values_tol * w {
+			there = true
+			break
+		}
+		was, gap = w, w - got
+		w = if w + step > 0.0 { w + step } else { 0.1 * w }
+	}
+	if !there {
+		return none, []f64{}
+	}
+	if !exact {
+		return w, []f64{len: m}
+	}
+	e := r.arriving(p, src, w, unit_row(m, m - 1), m)!
+	_, by := r.passed(k, e, src, at, mut out, m)!
+	steep := 1.0 - by[m - 1]
+	if !(steep > 0.0) {
+		return none, []f64{}
+	}
+	mut dw := by.map(it / steep)
+	dw[m - 1] = 0.0
+	mut names := [p.name]
+	names << p.before.map(r.l.sheet.units[it].outlets[0])
+	r.passing.turn(names, p.before, dw)
+	return w, dw
+}
+
+// by_values_tol is how closely by_values finds a flow, over it: a thousandth of what the
+// integrator is asked for, at its tightest.
+const by_values_tol = 1e-10
 
 // found is a path's flow where units before its valve change with it: Newton on it.
 fn (mut r Motion) found(k int, p Path, src Source, at Setting, mut out Instant, m int) !(f64, []f64) {

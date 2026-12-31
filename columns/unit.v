@@ -104,11 +104,22 @@ pub fn (u ColumnUnit) resume(fl thermo.Fluid, inlets []flowsheet.Stream, last fl
 fn (u ColumnUnit) outcome(col Column, sol Solution) !flowsheet.Outcome {
 	fl := col.fluid
 	mut outlets := []flowsheet.Stream{cap: sol.products.len}
-	for p in sol.products {
+	for q, d in col.product_defs() {
+		p := sol.products[q]
 		total := sum(p.flows)
 		z := p.flows.map(it / total)
 		root := if p.phase == .liquid { thermo.Root.liquid } else { thermo.Root.vapor }
 		st := fl.model.phase(p.t, p.p, z, root) or { return u.failed(err) }
+		if u.settles(col, d) {
+			// The vapour a tray lets go short of equilibrium may be colder than its dew
+			// point. As a stream it's what its flows, P and enthalpy make it, as
+			// every stream is: a little warmer, with a little of it liquid. One the
+			// flash can't take, a gas with nothing to dissolve in, is all vapour.
+			if s := flowsheet.feed_ph(fl, p.flows, p.p, fl.props(st).h) {
+				outlets << s
+				continue
+			}
+		}
 		outlets << flowsheet.phase_stream(fl, p.flows, st)
 	}
 	mut energy := []flowsheet.EnergyStream{}
@@ -127,6 +138,19 @@ fn (u ColumnUnit) outcome(col Column, sol Solution) !flowsheet.Outcome {
 		warnings: col.warnings
 		column:   u.result(col, sol)!
 	}
+}
+
+// settles is whether a product is the vapour of a tray with an efficiency, which needn't
+// be at equilibrium with itself.
+fn (u ColumnUnit) settles(col &Column, d ProductDef) bool {
+	return d.kind in [.vapour_top, .vapour_draw] && col.eff[d.stage] < 1.0
+}
+
+// leaving_vapour is the vapour leaving stage j as it is, one mole of it.
+fn (col &Column) leaving_vapour(x []f64, j int) !thermo.State {
+	v := x[col.v_at(j, 0)..col.v_at(j, 0) + col.c]
+	total := sum(v)
+	return col.fluid.model.phase(x[col.t_at(j)], col.p[j], col.full(v.map(it / total)), .vapor)!
 }
 
 // result is the column's answer as the flowsheet reports it.
@@ -149,18 +173,26 @@ fn (u ColumnUnit) result(col Column, sol Solution) !flowsheet.ColumnResult {
 			kf[i] = yf[i] / xf[i]
 		}
 		tl := if j == 0 { col.t_out(x) } else { t }
-		hl := fl.props(fl.model.phase(tl, col.p[j], xf, .liquid) or { return u.failed(err) }).h
-		hv := fl.props(fl.model.phase(t, col.p[j], yf, .vapor) or { return u.failed(err) }).h
+		liq := fl.model.phase(tl, col.p[j], xf, .liquid) or { return u.failed(err) }
+		vap := fl.model.phase(t, col.p[j], yf, .vapor) or { return u.failed(err) }
+		if col.eff[j] < 1.0 {
+			for i in col.active {
+				kf[i] = math.exp(liq.ln_phi[i] - vap.ln_phi[i])
+			}
+		}
+		hl := fl.props(liq).h
+		hv := fl.props(vap).h
 		stages << flowsheet.StageResult{
-			t:        t
-			p:        col.p[j]
-			v:        if col.incipient(j) { 0.0 } else { vt }
-			l:        lt
-			x:        xf
-			y:        yf
-			k:        kf
-			h_liquid: hl
-			h_vapour: hv
+			t:          t
+			p:          col.p[j]
+			v:          if col.incipient(j) { 0.0 } else { vt }
+			l:          lt
+			x:          xf
+			y:          yf
+			k:          kf
+			h_liquid:   hl
+			h_vapour:   hv
+			efficiency: col.eff[j]
 		}
 	}
 	sides := col.spec_values(sol.x, sol.u) or { return u.failed(err) }

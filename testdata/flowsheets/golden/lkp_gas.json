@@ -927,7 +927,9 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "drum",
@@ -953,7 +955,9 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "letdown",
@@ -973,7 +977,9 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "stabiliser",
@@ -999,7 +1005,9 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
     }
   ],
   "solver": {

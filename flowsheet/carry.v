@@ -16,6 +16,7 @@ struct Carry {
 	loop  int  // the first column of the tears' variables of the block in hand
 	tears int  // and how many they are, 0 with none
 	edges bool // whether to say where a derivative is one side's (D7)
+	once  bool // Moving's
 	// disturbed are units' outcomes moving by themselves, a column for each.
 	disturbed []Disturbed
 mut:
@@ -51,6 +52,8 @@ fn (r UnitResult) outcome() Outcome {
 		column:    r.column
 		shortcut:  r.shortcut
 		exchanger: r.exchanger
+		pipe:      r.pipe
+		yields:    r.yields
 	}
 }
 
@@ -116,6 +119,7 @@ fn (s Solver) carry(units []int, mut c Carry) ! {
 			loop:     c.loop
 			tears:    c.tears
 			edges:    c.edges
+			once:     c.once
 		}
 		mut got := if quiet {
 			none_moving(at.outcome, c.m)

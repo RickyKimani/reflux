@@ -28,8 +28,8 @@ const trace_of = 1e-60
 // exact_inputs are all the numbers a column reads. An estimate only starts
 // the solver, so its derivative is 0, not a difference of rounding.
 pub fn (u ColumnUnit) exact_inputs() []string {
-	return ['pressure', 'pressure_drop', 'bottom_pressure', 'condenser_pressure', 'reflux_T',
-		'subcooling', 'draws', 'heaters', 'specs', 'estimates']
+	return ['pressure', 'pressure_drop', 'bottom_pressure', 'condenser_pressure', 'efficiency',
+		'efficiencies', 'reflux_T', 'subcooling', 'draws', 'heaters', 'specs', 'estimates']
 }
 
 // tangents is the column's, at the answer it has.
@@ -38,7 +38,7 @@ pub fn (u ColumnUnit) tangents(at flowsheet.Moving) !flowsheet.UnitTangents {
 	posed := u.column(at.fl, at.inlets)!
 	col, x := u.with_traces(posed, answer.x, at) or { return u.no_derivative(err.msg()) }
 	m := at.m
-	mv := col.moves(u.config, at)
+	mv := col.moves(u.config, at) or { return u.no_derivative(err.msg()) }
 	mut w := col.work()
 	col.jacobian(x, answer.u, mut w.jac) or { return u.no_derivative(err.msg()) }
 	rf, rg := col.rows_moved(x, answer.u, mv) or { return u.no_derivative(err.msg()) }
@@ -83,9 +83,14 @@ pub fn (u ColumnUnit) tangents(at flowsheet.Moving) !flowsheet.UnitTangents {
 			e++
 		}
 	}
-	// Each product's enthalpy, by its phase's T, P and flows.
+	// Each product's enthalpy, by its phase's T, P and flows. A vapour from a tray with
+	// an efficiency is that phase as it leaves, whatever the stream it makes settles to.
 	for q, s in at.outcome.outlets {
-		ph := s.result.phases[0]
+		mut ph := s.result.phases[0]
+		if u.settles(col, defs[q]) {
+			st := col.leaving_vapour(x, defs[q].stage) or { return u.no_derivative(err.msg()) }
+			ph = flash.Phase{.vapor, st, 1.0}
+		}
 		g := flash.phase_derivs(at.fl, ph.state, s.total(), ph.label) or {
 			return u.no_derivative(err.msg())
 		}
@@ -113,7 +118,8 @@ fn (u ColumnUnit) no_derivative(reason string) IError {
 
 // with_traces is the column and its answer with a trace of each component
 // that isn't in its feeds and begins to be: v/l = K·V/L at every stage, K by
-// that stage's phases, where the component is infinitely dilute.
+// that stage's phases, where the component is infinitely dilute; or on a tray with an
+// efficiency what its E row makes of that and of the vapour below, from the bottom up.
 fn (u ColumnUnit) with_traces(col Column, x []f64, at flowsheet.Moving) !(Column, []f64) {
 	mut grows := []int{}
 	for i in 0 .. col.nc {
@@ -138,7 +144,7 @@ fn (u ColumnUnit) with_traces(col Column, x []f64, at flowsheet.Moving) !(Column
 		feeds: feeds
 	})!
 	mut y := []f64{len: wide.nvar}
-	for j in 0 .. col.n {
+	for j := col.n - 1; j >= 0; j-- {
 		t := x[col.t_at(j)]
 		l := x[col.l_at(j, 0)..col.l_at(j, 0) + col.c]
 		v := x[col.v_at(j, 0)..col.v_at(j, 0) + col.c]
@@ -152,6 +158,14 @@ fn (u ColumnUnit) with_traces(col Column, x []f64, at flowsheet.Moving) !(Column
 				v[old]
 			} else {
 				trace_of * sum(v) * math.exp(liq.ln_phi[i] - vap.ln_phi[i])
+			}
+		}
+		if wide.eff[j] < 1.0 {
+			tr := wide.tray(y, j, liq, vap)
+			for k, i in wide.active {
+				if i !in col.active {
+					y[wide.v_at(j, k)] = tr.s[k] * sum(v)
+				}
 			}
 		}
 	}
@@ -168,6 +182,8 @@ struct ColumnMoves {
 	feed   [][]f64 // each stage's feeds' flows, of the active components: c rows of m
 	feed_h [][]f64 // each stage's feeds' enthalpy
 	p      [][]f64 // each stage's pressure
+	eff    [][]f64 // each stage's efficiency
+	rises  [][]f64 // the vapour rising into the bottom stage, as Column.rises: c rows of m
 	// The liquid and the vapour drawn from each stage over what flows on, where
 	// the file gives them: by a rate, U/L's own part, and by a fraction, U/L.
 	liq     [][]f64
@@ -178,7 +194,7 @@ struct ColumnMoves {
 }
 
 // moves reads a column's moves from the unit's.
-fn (col &Column) moves(config Config, at flowsheet.Moving) ColumnMoves {
+fn (col &Column) moves(config Config, at flowsheet.Moving) !ColumnMoves {
 	m, n := at.m, col.n
 	mut feed := [][]f64{len: n, init: []f64{len: col.c * m}}
 	mut feed_h := [][]f64{len: n, init: []f64{len: m}}
@@ -224,6 +240,18 @@ fn (col &Column) moves(config Config, at flowsheet.Moving) ColumnMoves {
 			vap[d.stage - 1] = rate.map(it * by)
 		}
 	}
+	// The column's one efficiency on every tray but those a run gives its own.
+	mut eff := [][]f64{len: n, init: []f64{len: m}}
+	for s in 0 .. n {
+		if col.eff[s] < 1.0 || (s >= first && (s < n - 1 || config.reboiler == .none)) {
+			eff[s] = at.input('efficiency').clone()
+		}
+	}
+	for q, e in config.efficiencies {
+		for s in e.from - 1 .. e.to {
+			eff[s] = at.input('efficiencies[${q}].efficiency').clone()
+		}
+	}
 	t_out := if config.subcool_t != 0.0 {
 		at.input('reflux_T').clone()
 	} else {
@@ -234,12 +262,62 @@ fn (col &Column) moves(config Config, at flowsheet.Moving) ColumnMoves {
 		feed:    feed
 		feed_h:  feed_h
 		p:       p
+		eff:     eff
+		rises:   if col.eff[n - 1] < 1.0 { col.rising_moved(config, at, p[n - 1])! } else { [] }
 		liq:     liq
 		vap:     vap
 		heaters: [][]f64{len: config.heaters.len, init: at.input('heaters[${index}].duty').clone()}
 		t_out:   t_out
 		specs:   [][]f64{len: config.specs.len, init: at.input('specs[${index}]').clone()}
 	}
+}
+
+// rising_moved is how the vapour rising into the bottom stage changes, as mole fractions:
+// its feeds' vapour, by each one's flash at the stage's pressure.
+fn (col &Column) rising_moved(config Config, at flowsheet.Moving, dp []f64) ![][]f64 {
+	m := at.m
+	mut flows := []f64{len: col.c}
+	mut dn := [][]f64{len: col.c, init: []f64{len: m}}
+	for f, d in config.feeds {
+		s := at.inlets[f]
+		if d.stage != col.n || s.total() == 0.0 {
+			continue
+		}
+		total := s.total()
+		g := at.tangents[f]
+		r := flash.ph(at.fl, col.p[col.n - 1], s.h, s.flows.map(it / total)) or {
+			for k, i in col.active {
+				flows[k] += s.flows[i]
+				for j in 0 .. m {
+					dn[k][j] += g.n[i * m + j]
+				}
+			}
+			continue
+		}
+		moved := r.tangents(at.fl, total, [flash.Held.p, .h]!, flash.Moves{g.n, dp, g.h})!
+		for q, ph in r.phases {
+			if ph.label == .vapor {
+				for k, i in col.active {
+					flows[k] += total * ph.fraction * ph.state.n[i]
+					for j in 0 .. m {
+						dn[k][j] += moved.phases[q].n[i * m + j]
+					}
+				}
+			}
+		}
+	}
+	total := sum(flows)
+	mut out := [][]f64{len: col.c, init: []f64{len: m}}
+	for j in 0 .. m {
+		mut all := 0.0
+		for k in 0 .. col.c {
+			all += dn[k][j]
+		}
+		for k in 0 .. col.c {
+			out[k][j] = (dn[k][j] - flows[k] / total * all) / total
+		}
+	}
+	return out
 }
 
 // drawn is what a draw's own rate or fraction adds to product q's flows,
@@ -283,6 +361,11 @@ fn (col &Column) rows_moved(x []f64, u []f64, mv ColumnMoves) !([][]f64, [][]f64
 	mut db := [][]f64{len: n}
 	mut out_p := []f64{len: n}
 	mut vap_p := []f64{len: n}
+	trays := []Tray{len: n, init: if col.eff[index] < 1.0 {
+		col.tray(x, index, sd[index].liq.st, sd[index].vap.st)
+	} else {
+		Tray{}
+	}}
 	for s in 0 .. n {
 		by_l := if col.liq_rate[s] > 0.0 { 1.0 / leaves[s].l } else { 1.0 }
 		by_v := if col.vap_rate[s] > 0.0 { 1.0 / leaves[s].v } else { 1.0 }
@@ -299,6 +382,14 @@ fn (col &Column) rows_moved(x []f64, u []f64, mv ColumnMoves) !([][]f64, [][]f64
 				i := col.active[k]
 				f[j][o + k] = (da[s][j] * x[col.l_at(s, k)] + db[s][j] * x[col.v_at(s, k)] - mv.feed[s][k * m + j]) / col.fref
 				f[j][o + c + k] = (sd[s].vap.d.dp[i] - sd[s].liq.d.dp[i]) * mv.p[s][j]
+				if col.eff[s] < 1.0 {
+					tr, eta := trays[s], col.eff[s]
+					f[j][o + c + k] *= eta * tr.kx[k] / tr.s[k]
+					f[j][o + c + k] -= (tr.kx[k] - tr.from[k]) / tr.s[k] * mv.eff[s][j]
+					if s == n - 1 {
+						f[j][o + c + k] -= (1.0 - eta) / tr.s[k] * mv.rises[k][j]
+					}
+				}
 			}
 			// The liquid leaving moves with P, and a total condenser's with the
 			// T it's subcooled to.

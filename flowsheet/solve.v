@@ -46,6 +46,8 @@ pub:
 	column    ?ColumnResult
 	shortcut  ?ShortcutResult
 	exchanger ?ExchangerResult
+	pipe      ?PipeResult
+	yields    ?YieldResult
 	// vessel is what it holds, at an instant of a run (M13's D18).
 	vessel ?VesselState
 mut:
@@ -423,6 +425,8 @@ fn (mut s Solver) pass(b Block) ! {
 			column:    o.column
 			shortcut:  o.shortcut
 			exchanger: o.exchanger
+			pipe:      o.pipe
+			yields:    o.yields
 			stand:     stand
 			why:       refused
 		}
@@ -904,14 +908,15 @@ pub fn (f Flowsheet) products() []string {
 // streams in and out and the energy added. Given conserved rows, it's the
 // worst row's instead: an element's, in atoms, where something reacts.
 fn imbalance(inlets []Stream, outlets []Stream, added f64, nc int, conserved [][]f64) (f64, f64) {
-	rows, energy := imbalances(inlets, outlets, added, nc, conserved)
+	rows, energy := imbalances(inlets, outlets, added, []f64{len: nc}, conserved)
 	return largest(rows), energy
 }
 
 // imbalances is each component's imbalance, or each conserved row's, and the
-// energy's.
-fn imbalances(inlets []Stream, outlets []Stream, added f64, nc int, conserved [][]f64) ([]f64, f64) {
-	mut comp := []f64{len: nc}
+// energy's. made is what's made of each component on the way that nothing else accounts
+// for, mol/s.
+fn imbalances(inlets []Stream, outlets []Stream, added f64, made []f64, conserved [][]f64) ([]f64, f64) {
+	mut comp := made.clone()
 	mut energy := added
 	for s in inlets {
 		energy += s.total() * s.h
@@ -1096,12 +1101,24 @@ fn (s Solver) solution(plan Plan) !Solution {
 	rt := thermo.r_gas * t_flow / flow
 	// Where something reacts, the whole is checked on what every reactor
 	// conserves, its elements: each reactor gives the same rows, the
-	// elements of the file's components.
+	// elements of the file's components. A yield reactor keeps only its mass, which its
+	// own balance has: to the whole, what it makes and uses is fed and drawn there.
 	mut conserved := [][]f64{}
+	mut made := []f64{len: s.nc}
 	for r in s.runs {
-		if r.conserved.len > 0 {
+		if r.yields != none {
+			for x in r.outlets {
+				for i, n in x.flows {
+					made[i] += n
+				}
+			}
+			for x in r.inlets {
+				for i, n in x.flows {
+					made[i] -= n
+				}
+			}
+		} else if conserved.len == 0 {
 			conserved = r.conserved.clone()
-			break
 		}
 	}
 	rounding := most_atoms(conserved) * round_off * flow * f64(s.runs.len)
@@ -1121,7 +1138,7 @@ fn (s Solver) solution(plan Plan) !Solution {
 			jump:   jump
 		}
 	}
-	comps, energy := imbalances(feeds, outs, q, s.nc, conserved)
+	comps, energy := imbalances(feeds, outs, q, made, conserved)
 	for k, comp in comps {
 		open_flow := open_flows[k] + rounding
 		if !(comp <= open_flow) || !(energy <= open_energy) {

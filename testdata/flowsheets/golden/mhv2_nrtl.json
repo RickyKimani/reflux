@@ -509,7 +509,9 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "drum",
@@ -535,7 +537,9 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "compressor",
@@ -560,7 +564,9 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
     }
   ],
   "solver": {

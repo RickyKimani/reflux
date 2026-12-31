@@ -17,6 +17,7 @@
     columnPlot,
     envelopePlot,
     exchangerPlot,
+    pipePlot,
     plotTitle,
     profilePlot,
     studyPlot,
@@ -106,6 +107,8 @@
         return columnPlot(tables, r.name, choice);
       case 'exchanger':
         return exchangerPlot(tables, r.name);
+      case 'pipe':
+        return pipePlot(tables, r.name, choice);
       case 'study':
         return studyTable ? studyPlot(studyTable, inputs, xk, yk) : null;
     }

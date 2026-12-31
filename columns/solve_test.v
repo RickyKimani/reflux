@@ -41,8 +41,20 @@ fn mesh_cases() []MeshCase {
 	raw := json2.decode[json2.Any](os.read_file(os.join_path(@VMODROOT, 'testdata', 'm7_mesh.json')) or {
 		panic(err)
 	}) or { panic(err) }
+	return read_cases(field(raw.as_map(), 'cases'))
+}
+
+// tray_cases are M7's columns with Murphree efficiencies on their trays, by mpmath too
+// (tools/gen_m16_trays.py, M16's criterion 5).
+fn tray_cases() []MeshCase {
+	raw := json2.decode[json2.Any](os.read_file(os.join_path(@VMODROOT, 'testdata',
+		'm16_trays.json')) or { panic(err) }) or { panic(err) }
+	return read_cases(field(raw.as_map(), 'trays'))
+}
+
+fn read_cases(cases json2.Any) []MeshCase {
 	mut out := []MeshCase{}
-	for a in (raw.as_map()['cases'] or { panic('no cases') }).as_array() {
+	for a in cases.as_array() {
 		c := a.as_map()
 		out << MeshCase{
 			name:   field(c, 'name').str()
@@ -73,6 +85,10 @@ fn fixture_fluid(c map[string]json2.Any) thermo.Fluid {
 		cp)) or {
 		panic(err)
 	}
+}
+
+fn run_of(r []f64) Efficiency {
+	return Efficiency{int(r[0]), int(r[1]), r[2]}
 }
 
 fn fixture_column(c map[string]json2.Any) Column {
@@ -136,6 +152,7 @@ fn fixture_column(c map[string]json2.Any) Column {
 		subcool_t:      (c['subcool_t'] or { json2.Any(0.0) }).f64()
 		subcool_margin: (c['subcool_margin'] or { json2.Any(0.0) }).f64()
 		specs:          field(c, 'specs').as_array().map(it.str())
+		efficiencies:   (c['efficiencies'] or { json2.Any([]json2.Any{}) }).as_array().map(run_of(floats(it)))
 	}
 	return new_column(fluid, config) or { panic(err) }
 }
@@ -169,7 +186,9 @@ fn norm_inf(f []f64) f64 {
 fn test_newton_reaches_mpmath() {
 	mut worst := 0.0
 	mut worst_u := 0.0
-	for mc in mesh_cases() {
+	mut cases := mesh_cases()
+	cases << tray_cases()
+	for mc in cases {
 		col := mc.column
 		x0, u0 := col.start()!
 		sol := col.newton(x0, u0)!
@@ -206,6 +225,11 @@ const newton_iterations = {
 	'absorber_k':      5
 	'kremser':         2
 	'fenske':          5
+	// With efficiencies on their trays (M16's step 11).
+	'distillation':    6
+	'two_runs':        8
+	'subcooled':       6
+	'absorber':        6
 }
 
 // Convergence is quadratic at the end: each of the last steps' residual
@@ -373,6 +397,135 @@ fn test_inside_out_idealised() {
 			assert math.abs(sol.x[q] - v) <= tol * math.abs(v), '${mc.name}: variable ${q}'
 		}
 	}
+}
+
+// A column with efficiencies is solved with perfect trays first, and Newton brings them
+// in: from that answer it's a different way to mpmath's than from D8's start.
+fn test_trays_from_perfect_ones() {
+	for mc in tray_cases() {
+		col := mc.column
+		assert col.imperfect()
+		sol := col.solve()!
+		assert sol.method == 'Naphtali–Sandholm, from perfect trays', sol.method
+		// Constant K has no inside-out, so its perfect trays were Newton's too.
+		assert (sol.outer == 0) == (mc.name == 'absorber'), '${mc.name}: ${sol.outer}'
+		assert sol.fallback.contains('depend on T') == (mc.name == 'absorber'), sol.fallback
+		for q, v in mc.x {
+			assert math.abs(sol.x[q] - v) <= 1e-12 * math.abs(v), '${mc.name}: variable ${q}'
+		}
+	}
+}
+
+// with_trays is a column whose trays all have one efficiency.
+fn with_trays(plain &Column, specs []string, eta f64) !Column {
+	return new_column(plain.fluid, Config{
+		...plain.config
+		specs:        specs
+		efficiency:   eta
+		efficiencies: []
+	})!
+}
+
+// Trays of 5 % are too far from perfect ones to go to at once, and are reached in steps:
+// more of Newton's iterations than any one step may take. What only trays of 1 % could
+// have can't be, and it says how far it got.
+fn test_poor_trays_are_reached_in_steps() {
+	plain := pr_depropanizer('bottoms.F = 60 mol/s')!
+	sol := with_trays(plain, plain.config.specs, 0.05)!.solve()!
+	assert sol.method == 'Naphtali–Sandholm, from perfect trays'
+	assert sol.iterations > step_iterations && sol.iterations <= 21, '${sol.iterations}'
+	assert sol.fallback == ''
+	if s := with_trays(plain, ['distillate.x[propane] = 0.7', 'bottoms.F = 60 mol/s'], 0.2)!.solve() {
+		assert false, s.method
+	} else {
+		said := err.msg()
+		assert said.starts_with('it was solved with perfect trays, and 75 % of the way from them to the efficiencies given: Naphtali–Sandholm'), said
+	}
+}
+
+// A distillate as poor as real trays leave it is one that perfect trays can't give, even
+// with next to no reflux: Newton takes the real ones from their own start, and says why.
+// Where that fails too, both reasons are given.
+fn test_what_perfect_trays_cant_give() {
+	plain := tray_cases().filter(it.name == 'distillation')[0].column
+	b := 0.5 * sum(plain.config.feeds[0].flows)
+	bottoms := 'bottoms.F = ${b:.17g} mol/s'
+	real := with_trays(plain, ['reflux_ratio = 1', bottoms], 0.2)!.solve()!
+	assert real.method == 'Naphtali–Sandholm, from perfect trays'
+	poor := real.products[0].flows[0] / b
+	least := with_trays(plain, ['reflux_ratio = 0.02', bottoms], 1.0)!.solve()!
+	assert least.products[0].flows[0] / b > poor + 0.04
+	name := plain.fluid.model.components()[0].name
+	sol := with_trays(plain, [bottoms, 'distillate.x[${name}] = ${poor:.17g}'], 0.2)!.solve()!
+	assert sol.method == 'Naphtali–Sandholm' && sol.fallback.starts_with('with perfect trays: '), sol.fallback
+	for q, v in real.x {
+		assert math.abs(sol.x[q] - v) <= 1e-9 * math.abs(v), 'variable ${q}'
+	}
+	pr := pr_depropanizer('bottoms.F = 60 mol/s')!
+	if s := with_trays(pr, ['bottoms.F = 60 mol/s', 'stage19.T = 340.36491987145592 K'], 0.05)!.solve() {
+		assert false, s.method
+	} else {
+		own, perfect := err.msg().split_once('; and with perfect trays: ') or { panic(err.msg()) }
+		assert own.starts_with('Naphtali–Sandholm: ') && perfect.contains('Naphtali–Sandholm: '), err.msg()
+	}
+}
+
+// Trays at 100 % are the column without any: the same bits by the same way.
+fn test_perfect_trays_are_no_trays() {
+	plain := pr_depropanizer('bottoms.F = 60 mol/s')!
+	perfect := new_column(plain.fluid, Config{
+		...plain.config
+		efficiency:   1.0
+		efficiencies: [Efficiency{3, 7, 1.0}]
+	})!
+	assert !plain.imperfect() && !perfect.imperfect()
+	a, b := plain.solve()!, perfect.solve()!
+	assert a.method == b.method && a.iterations == b.iterations
+	assert a.x.map(math.f64_bits(it)) == b.x.map(math.f64_bits(it))
+	assert a.u.map(math.f64_bits(it)) == b.u.map(math.f64_bits(it))
+}
+
+// Every tray's vapour from scratch: y as far from the vapour rising to it towards the
+// one in equilibrium with its liquid as its own efficiency says, on PR, whose K moves
+// with y; the condenser and the reboiler at equilibrium.
+fn test_each_tray_has_its_own_efficiency() {
+	plain := pr_depropanizer('bottoms.F = 60 mol/s')!
+	col := new_column(plain.fluid, Config{
+		...plain.config
+		efficiency:   0.7
+		efficiencies: [Efficiency{4, 6, 0.4}, Efficiency{12, 12, 1.0}]
+	})!
+	sol := col.solve()!
+	y := fn [col, sol] (j int) []f64 {
+		v := sol.x[col.v_at(j, 0)..col.v_at(j, 0) + col.c]
+		return v.map(it / sum(v))
+	}
+	for j in 0 .. col.n {
+		eta := match j + 1 {
+			1, 12, col.n { 1.0 }
+			4, 5, 6 { 0.4 }
+			else { 0.7 }
+		}
+		l := sol.x[col.l_at(j, 0)..col.l_at(j, 0) + col.c]
+		x := l.map(it / sum(l))
+		t := sol.x[col.t_at(j)]
+		vap := col.fluid.model.phase(t, col.p[j], y(j), .vapor)!
+		liq := col.fluid.model.phase(t, col.p[j], x, .liquid)!
+		mut bubble := 0.0
+		for k in 0 .. col.c {
+			ks := math.exp(liq.ln_phi[k] - vap.ln_phi[k])
+			below := if j < col.n - 1 { y(j + 1)[k] } else { 0.0 }
+			want := eta * ks * x[k] + (1.0 - eta) * below
+			assert math.abs(y(j)[k] - want) <= 1e-10, 'stage ${j + 1}, ${k}: ${y(j)[k]} against ${want}'
+			bubble += ks * x[k]
+		}
+		// The compositions add up, so every tray's liquid is at its bubble point.
+		assert math.abs(bubble - 1.0) <= 1e-9, 'stage ${j + 1}: ${bubble}'
+	}
+	// They separate less, at the same flows.
+	perfect := plain.solve()!
+	assert sol.products[0].flows[1] < perfect.products[0].flows[1] - 0.5
+	assert sol.products[0].flows[2] > perfect.products[0].flows[2] + 0.5
 }
 
 fn nrtl_column(specs []string) !Column {

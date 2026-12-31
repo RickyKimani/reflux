@@ -1351,7 +1351,9 @@
         "fallback": "inside-out: the inner loop: newton: the system cannot be evaluated at x0: stage 2's bubble point in the simple model has no T (ln K_b = 0.04965270791887108) after 2 outer iterations"
       },
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "valve",
@@ -1371,7 +1373,9 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "depropanizer",
@@ -2009,7 +2013,9 @@
         "fallback": ""
       },
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
     }
   ],
   "solver": {

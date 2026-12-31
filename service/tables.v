@@ -130,12 +130,13 @@ fn energy_tables(r flowsheet.Report, set UnitSet) []string {
 }
 
 // unit_tables are a solve's units along their length (M14 step 10's
-// plots): each PFR's profile, from its inlet; each column's stages, from
-// the top, and its liquid's and vapour's mole fractions; each heat
+// plots): each PFR's and each pipe's profile, from its inlet; each column's
+// stages, from the top, and its liquid's and vapour's mole fractions; each heat
 // exchanger's curves, from its hot inlet. A table is named by its unit. Then
 // what else the unit answers, for the application's right pane: an
 // exchanger's UA and least approach (a difference, so in kelvins in every
-// set), a shortcut column's design.
+// set), a shortcut column's design, where a pipe's pressure went, and what a
+// yield reactor made and how its elements came out.
 fn unit_tables(r flowsheet.Report, set UnitSet) []string {
 	compounds := r.components.map(it.name)
 	mut out := []string{}
@@ -152,12 +153,40 @@ fn unit_tables(r flowsheet.Report, set UnitSet) []string {
 			out << table_json('profile ${u.name}', 'point', cols, []string{len: rows.len, init: index.str()},
 				rows, set)
 		}
+		if x := u.pipe {
+			cols := [col('length', 'm'), col('T', 'K'), col('P', 'Pa'), col('vapour fraction', ''),
+				col('speed', 'm/s'), col('liquid holdup', ''), col('Reynolds number', ''),
+				col('friction factor', '')]
+			rows := x.points.map([it.length, it.t, it.p, it.vapour_fraction, it.speed,
+				it.liquid_holdup, it.reynolds, it.friction_factor])
+			out << table_json('profile ${u.name}', 'point', cols, []string{len: rows.len, init: index.str()},
+				rows, set)
+			lost := ['friction', 'rise', 'acceleration'].map(col('lost to ${it}', 'Pa'))
+			out << table_json('design ${u.name}', 'unit', lost, [u.name], [[
+				x.friction,
+				x.rise,
+				x.acceleration,
+			]],
+				set)
+		}
+		if y := u.yields {
+			out << table_json('yields ${u.name}', 'component', [col('made', 'kg/s')], y.made.map(it.component),
+				y.made.map([it.rate]), set)
+			out << table_json('elements ${u.name}', 'element', [col('in', 'mol/s'), col('out',
+				'mol/s')], y.elements.map(it.element), y.elements.map([it.into, it.out]), set)
+		}
 		if c := u.column {
 			stages := []string{len: c.stages.len, init: (index + 1).str()}
-			out << table_json('column ${u.name}', 'stage', [col('T', 'K'), col('P', 'Pa'),
-				col('V', 'mol/s'), col('L', 'mol/s'), col('H liquid', 'J/mol'),
-				col('H vapour', 'J/mol')], stages, c.stages.map([it.t, it.p, it.v, it.l, it.h_liquid,
-				it.h_vapour]), set)
+			mut cols := [col('T', 'K'), col('P', 'Pa'), col('V', 'mol/s'), col('L', 'mol/s'),
+				col('H liquid', 'J/mol'), col('H vapour', 'J/mol')]
+			mut rows := c.stages.map([it.t, it.p, it.v, it.l, it.h_liquid, it.h_vapour])
+			if c.stages.any(it.efficiency != none) {
+				cols << col('efficiency', '')
+				for i, s in c.stages {
+					rows[i] << s.efficiency or { math.nan() }
+				}
+			}
+			out << table_json('column ${u.name}', 'stage', cols, stages, rows, set)
 			fractions := compounds.map(col(it, ''))
 			out << table_json('column ${u.name} x', 'stage', fractions, stages, c.stages.map(it.x),
 				set)

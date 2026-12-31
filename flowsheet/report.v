@@ -290,6 +290,59 @@ pub:
 	shortcut ?ShortcutReport @[json_null]
 	// exchanger is a heat exchanger's answer (format 6).
 	exchanger ?ExchangerReport @[json_null]
+	// pipe is a pipe's answer (format 10).
+	pipe ?PipeReport @[json_null]
+	// yields are what a yield reactor made (format 10).
+	yields ?YieldReport @[json_null]
+}
+
+// YieldReport is what a yield reactor made (format 10, M16's D15), and how each element
+// comes out of it: none where something it made or used has no formula, which are named.
+pub struct YieldReport {
+pub:
+	mass       f64 // kg/s that its yields are of
+	made       []MadeReport
+	elements   []ElementReport
+	no_formula []string
+}
+
+// MadeReport is how much of a component a yield reactor made, by its yield.
+pub struct MadeReport {
+pub:
+	component string
+	rate      f64 // kg/s
+}
+
+// ElementReport is one element's atoms into a unit and out of it.
+pub struct ElementReport {
+pub:
+	element string
+	into    f64 @[json: 'in'] // mol/s of atoms
+	out     f64
+}
+
+// PipeReport is a pipe's answer (format 10, M16's D13): where its pressure went, and
+// what flows along it, from the inlet.
+pub struct PipeReport {
+pub:
+	friction     f64 // Pa lost to friction, its fittings' among it
+	rise         f64 // Pa lost to the rise; below 0, gained by going down
+	acceleration f64 // Pa lost to speeding up
+	points       []PipePointReport
+}
+
+// PipePointReport is a pipe at one place along it.
+pub struct PipePointReport {
+pub:
+	length          f64 // m from the inlet
+	t               f64 @[json: 'T'] // K, of what flows as it flows
+	p               f64 @[json: 'P'] // Pa
+	vapour_fraction f64
+	speed           f64    // m/s: two phases', their volumes together
+	liquid_holdup   f64    // the share of the pipe that's full of liquid
+	flow            string // liquid, gas, or two phases' pattern
+	reynolds        f64
+	friction_factor f64 // Darcy's
 }
 
 // ExchangerReport is a heat exchanger's answer (format 6, M7's D17).
@@ -340,6 +393,9 @@ pub:
 	k        []f64 @[json: 'K']        // y/x, 0 for a component in no feed
 	h_liquid f64   @[json: 'H_liquid'] // J/mol
 	h_vapour f64   @[json: 'H_vapour']
+	// a tray's Murphree efficiency, left out of an equilibrium stage; its K is then
+	// φᴸ/φⱽ, not y/x
+	efficiency ?f64
 }
 
 // ColumnSpecReport is a column's spec as met: its two sides in SI, and how
@@ -443,6 +499,8 @@ pub fn (l Loaded) report(sol Solution) Report {
 			column:    column_report(sol.units[i].column)
 			shortcut:  shortcut_report(sol.units[i].shortcut)
 			exchanger: exchanger_report(sol.units[i].exchanger)
+			pipe:      pipe_report(sol.units[i].pipe)
+			yields:    l.yield_report(sol.units[i].yields)
 		}
 	}
 	return Report{
@@ -609,15 +667,16 @@ fn column_report(c ?ColumnResult) ?ColumnReport {
 	r := c or { return none }
 	return ColumnReport{
 		stages:     r.stages.map(StageReport{
-			t:        it.t
-			p:        it.p
-			v:        it.v
-			l:        it.l
-			x:        it.x
-			y:        it.y
-			k:        it.k
-			h_liquid: it.h_liquid
-			h_vapour: it.h_vapour
+			t:          it.t
+			p:          it.p
+			v:          it.v
+			l:          it.l
+			x:          it.x
+			y:          it.y
+			k:          it.k
+			h_liquid:   it.h_liquid
+			h_vapour:   it.h_vapour
+			efficiency: if it.efficiency < 1.0 { ?f64(it.efficiency) } else { none }
 		})
 		specs:      r.specs.map(ColumnSpecReport{
 			spec:     it.text
@@ -643,6 +702,45 @@ fn exchanger_report(x ?ExchangerResult) ?ExchangerReport {
 		min_approach: r.min_approach
 		approach_at:  r.approach_at
 		curves:       r.points.map(ExchangerPointReport{it.duty, it.t_hot, it.t_cold})
+	}
+}
+
+// pipe_report is a pipe's answer as the report gives it.
+fn pipe_report(x ?PipeResult) ?PipeReport {
+	r := x or { return none }
+	return PipeReport{
+		friction:     r.friction
+		rise:         r.lift
+		acceleration: r.acceleration
+		points:       r.points.map(PipePointReport{
+			length:          it.length
+			t:               it.t
+			p:               it.p
+			vapour_fraction: it.vapour
+			speed:           it.speed
+			liquid_holdup:   it.holdup
+			flow:            it.flow
+			reynolds:        it.reynolds
+			friction_factor: it.factor
+		})
+	}
+}
+
+// yield_report is what a yield reactor made as the report gives it: what it has a yield
+// for, each component by its name in the file.
+fn (l Loaded) yield_report(x ?YieldResult) ?YieldReport {
+	r := x or { return none }
+	mut made := []MadeReport{}
+	for i, rate in r.made {
+		if rate > 0.0 {
+			made << MadeReport{l.names[i], rate}
+		}
+	}
+	return YieldReport{
+		mass:       r.mass
+		made:       made
+		elements:   r.elements.map(ElementReport{it.symbol, it.into, it.out})
+		no_formula: r.uncounted.map(l.names[it])
 	}
 }
 

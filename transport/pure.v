@@ -54,11 +54,16 @@ pub:
 	key   string // the correlation used, e.g. 'liquid_viscosity'
 	c     tdep.Correlation
 	scale f64
+	form  Form // what c's coefficients go into: its equation, but for a petroleum cut
 }
 
 // at is the value at T, in SI.
 pub fn (c Correlated) at(t f64) f64 {
-	return c.scale * c.c.eval(t)
+	return match c.form {
+		.equation { c.scale * c.c.eval(t) }
+		.twu { twu(c.c, t) }
+		.lucas { lucas_z1(t / c.c.tc, 1.0, 1.0) * c.c.a }
+	}
 }
 
 // Source is a compound's correlation for a quantity, or why it has none.
@@ -85,6 +90,7 @@ pub:
 	dipole  f64      // debye; NaN where the file has none
 	quantum f64      // Lucas's Q: 1.38 for He, 0.76 for H₂, 0.52 for D₂, 0 for the rest
 	sources []Source // by Quantity, in quantities' order
+	oil     bool     // a petroleum cut, whose every value is an estimate (oil.v)
 }
 
 // Reading is a quantity's value at T and whether T was inside its

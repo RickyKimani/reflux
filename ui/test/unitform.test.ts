@@ -61,7 +61,14 @@ interface Key {
   one_of: string[];
   words: string[];
 }
-const read = keys as Record<string, Key[]>;
+// What the makers read and the forms haven't yet: M16's step 16 brings a pipe's and a yield
+// reactor's, and a column's trays' efficiencies. Till then one opens in the editor.
+const waiting: Record<string, string[]> = { pipe: [], yield_reactor: [], column: ['efficiency', 'efficiencies'] };
+const read = Object.fromEntries(
+  Object.entries(keys as Record<string, Key[]>)
+    .filter(([type]) => waiting[type]?.length !== 0)
+    .map(([type, all]) => [type, all.filter((k) => !waiting[type]?.includes(k.key))]),
+);
 
 const port = (name: string, dir: 'in' | 'out', stream: string, key = name, index: number | null = null): SheetPort => ({
   name,

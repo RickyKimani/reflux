@@ -43,6 +43,9 @@
   import MomentPane from './MomentPane.svelte';
   let { app }: { app: App } = $props();
 
+  /** What a unit's own answer is called: a shortcut column's is a design. */
+  const designed: Record<string, string> = { heat_exchanger: 'The exchanger', pipe: 'The pipe' };
+
   const basis = $derived(basisOf(app));
   const moment = $derived(momentShown(app));
   const doc = $derived(app.current);
@@ -154,7 +157,7 @@
             </table>
           {/if}
           {#if own.length}
-            <div class="label">{unit?.type === 'shortcut_column' ? 'The design' : 'The exchanger'}</div>
+            <div class="label">{designed[unit?.type ?? ''] ?? 'The design'}</div>
             <table aria-label="{node.label}'s design">
               <tbody>
                 {#each own as r (r.label)}{@render row(r)}{/each}

@@ -186,7 +186,8 @@ fn test_any_setting_of_any_unit_may_be_missing() {
 							continue
 						}
 						at := changed[d.start..d.end]
-						if at.trim('"') != unit && at != '""' && d.key != 'class' {
+						// Yields that no longer make a whole are marked where they are.
+						if at.trim('"') != unit && at != '""' && d.key !in ['class', 'yields'] {
 							wrong << '${what}: ${d.message}, at ${at}'
 						}
 					}
@@ -204,7 +205,7 @@ fn test_any_setting_of_any_unit_may_be_missing() {
 	}
 	assert wrong.len == 0, wrong.join('\n')
 	println('${tried} settings of ${kinds.len} unit types: ${lacking} lacking, ${optional} optional, ${varied} varied by a spec or study')
-	assert kinds.len == 19, '${kinds.keys()}'
+	assert kinds.len == 21, '${kinds.keys()}'
 	assert lacking > 200 && optional >= 10
 }
 

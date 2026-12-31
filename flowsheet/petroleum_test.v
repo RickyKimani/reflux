@@ -601,25 +601,29 @@ fn test_what_a_cut_cant_do() {
 		'naphtha_1 has no formula')
 }
 
-// A cut has no viscosity, which only a report and Ergun's equation ask for: the report
-// says so, and a PFR's drop is refused for want of it, where a drop that's given isn't.
-fn test_a_cut_has_no_viscosity() {
+// A cut's viscosity is an estimate (D11, amended in step 12), which a report and Ergun's
+// equation take. It has no conductivity, and the report says so.
+fn test_a_cuts_viscosity_is_an_estimate() {
 	oil := '[cut.oil]\nboiling_point = "200 degC"\nspecific_gravity = 0.8\n\n[model]'
 	reformer := os.read_file(os.join_path(@VMODROOT, 'testdata', 'flowsheets', 'reformer.toml'))!
 	with_oil := 'format = 11\n' + reformer.all_after_first('format = ').all_after_first('\n').replace_once('names = [',
 		'names = ["oil", ').replace_once('[model]', oil).replace_once('molar_flows = {', 'molar_flows = { oil = "0.01 mol/s",')
 	assert with_oil.contains('names = ["oil", ') && with_oil.contains('{ oil = "0.01 mol/s",')
-	drop := 'pressure_drop = "ergun"'
-	oil_refused(with_oil, drop, 'unit.reformer.pressure_drop', 'oil (a petroleum cut) has no `vapor_viscosity` data')
-	l := oil_load(with_oil.replace(drop, 'pressure_drop = "0.1 bar"'))!
+	assert with_oil.contains('pressure_drop = "ergun"')
+	l := oil_load(with_oil)!
 	sol := l.solve()!
 	assert oil_close(sol.streams['product'].flows[0], 0.01, 1e-12)
-	for x in l.report(sol).streams {
+	assert sol.streams['product'].p < sol.streams['feed'].p
+	r := l.report(sol)
+	for x in r.streams {
 		for p in x.phases {
-			assert p.viscosity == none && p.thermal_conductivity == none
-			assert p.transport_notes[0] == 'no viscosity: oil (a petroleum cut) has no `vapor_viscosity` data', '${p.transport_notes}'
+			assert p.viscosity or { 0.0 } > 1e-5 && p.thermal_conductivity == none
+			assert p.transport_notes[0] == 'no thermal conductivity: oil (a petroleum cut) has no estimate of its vapor thermal conductivity', '${p.transport_notes}'
 		}
 	}
+	model := r.model or { panic('no model') }
+	how := model.transport or { panic('no transport') }
+	assert how.methods.any(it.method.contains('Twu (1985)'))
 }
 
 // A file of kinetics alone, and one of fits, have cuts too.

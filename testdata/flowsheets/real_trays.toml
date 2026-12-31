@@ -1,0 +1,32 @@
+# Benzene and toluene on sieve trays (M16): no tray's vapour comes to equilibrium with its
+# liquid, those below the feed least. The condenser is total and the reboiler is an
+# equilibrium stage.
+
+format = 11
+
+[components]
+names = ["benzene", "toluene", "ethylbenzene"]
+
+[model]
+equation = "PR"
+
+[feed.aromatics]
+T = "95 degC"
+P = "1.5 bar"
+flow = "100 kmol/h"
+mole_fractions = { benzene = 0.45, toluene = 0.5, ethylbenzene = 0.05 }
+
+[unit.column]
+type = "column"
+stages = 24
+condenser = "total"
+reboiler = "partial"
+pressure = "1.1 bar"
+pressure_drop = "0.01 bar"
+feeds = { feed = 12 }
+feed = "aromatics"
+distillate = "benzene"
+bottoms = "toluene"
+efficiency = "72 %"
+efficiencies = [{ from = 13, to = 23, efficiency = "64 %" }]
+specs = ["distillate.x[benzene] = 0.985", "bottoms.x[benzene] = 0.02"]

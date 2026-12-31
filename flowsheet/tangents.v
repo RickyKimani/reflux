@@ -72,6 +72,9 @@ pub:
 	// edges asks where a derivative is one side's alone (D7), which can cost
 	// a stability test. A sensitivity wants to say so; a Newton step needn't.
 	edges bool
+	// once asks for a unit's differences by two of it a column and not four, with no
+	// estimate of their error: a run through time's steps are judged by their own.
+	once bool
 }
 
 // input is one of the unit's inputs' rows, or nothing moving.

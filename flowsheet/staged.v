@@ -18,7 +18,8 @@ pub:
 	v f64
 	l f64
 	// each phase's mole fractions, each of the fluid's components, and K =
-	// y/x (0 for a component in no feed)
+	// y/x (0 for a component in no feed), or on a tray with an efficiency what they'd be
+	// apart in equilibrium, φᴸ/φⱽ
 	x []f64
 	y []f64
 	k []f64
@@ -26,6 +27,8 @@ pub:
 	// incipient, its liquid at its subcooled T as it leaves
 	h_liquid f64
 	h_vapour f64
+	// a tray's Murphree efficiency (M16's D12), 1 for an equilibrium stage
+	efficiency f64 = 1.0
 }
 
 // ColumnSpecResult is a column's spec as met: its two sides, in SI, and how

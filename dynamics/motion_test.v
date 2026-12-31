@@ -236,6 +236,38 @@ vapour_flow = "2 mol/s"
 liquid_flow = "8 mol/s"
 '
 
+// Its gas by a pipe and a reactor to its valve: the pipe can only be differenced, so what
+// goes through is found by its values (M16's D18). A controller reads what's on the way.
+const piped_toml = three_toml.replace('format = 10', 'format = 11') + drum_toml + 'duty = "0 W"\n' +
+	valves_toml.replace('in = "gas"', 'in = "cracked"') + '
+[unit.gas_line]
+type = "pipe"
+in = "gas"
+out = "far"
+length = "400 m"
+diameter = "60 mm"
+rise = "20 m"
+U = "10 W/(m^2*K)"
+outside_T = "320 K"
+[unit.cracker]
+type = "yield_reactor"
+in = "far"
+out = "cracked"
+reactant = "n-butane"
+conversion = "50 %"
+yields = { methane = "70 %" }
+rest = "n-hexane"
+duty = "50 kW"
+[controller.heat]
+reads = "gas_line.duty + (far.T + cracked.T - 700 K)*(10 [W/K])"
+set_point = "1 kW"
+moves = "unit.drum.duty"
+between = ["-50 kW", "50 kW"]
+action = "reverse"
+range = ["0 kW", "10 kW"]
+gain = 0.5
+'
+
 struct Case {
 	name string
 	text string
@@ -327,6 +359,7 @@ range = ["0 mol/s", "20 mol/s"]
 gain = 0.5
 lag = "3 s"
 ' + run, 1e-6},
+		Case{'through a pipe and a yield reactor to its valve', piped_toml + run, 1e-6},
 		Case{'a tank kept at its T', hexane_toml + 'T = "310 K"\n' + drained_toml + run, 1e-6},
 		Case{'a tank heated', hexane_toml + 'duty = "3 kW"\n' + drained_toml + run, 1e-6},
 		Case{'as things change', flows + drum_toml + 'T = "300 K"\npressure = "held"\nliquid_flow = "4 mol/s"\n' + '
@@ -525,6 +558,27 @@ fn test_a_valve_by_its_drop_keeps_its_steady_outlet() {
 	want := by_hand(r, got, k, 2e5)!
 	assert !got.choked[k]
 	assert math.abs(got.flows[k] / want - 1.0) <= 1e-13, '${got.flows[k]}, not ${want}'
+}
+
+// Through a pipe to a valve a hair open, as one that has shut begins to open again: next to
+// nothing flows, in proportion to its opening, and it's found from what flowed before.
+fn test_a_valve_a_hair_open_beyond_a_pipe() {
+	mut per := map[string]f64{}
+	for opening in ['1e-20', '1e-14', '1e-10', '1e-7'] {
+		mut r, y := ready(piped_toml.replace('duty = "50 kW"', 'adiabatic = true') + '
+[dynamic.run]
+lasts = "10 min"
+changes = [{ at = "0 s", set = "unit.gas_valve.opening", to = ${opening} }]
+')!
+		k := r.net.paths.index_of('gas')
+		assert r.guess[k] > 1.0
+		got := r.instant(0.0, y, false)!
+		per[opening] = got.flows[k] / opening.f64()
+	}
+	assert per['1e-20'] > 1.0
+	for opening, x in per {
+		assert math.abs(x / per['1e-10'] - 1.0) <= 1e-6, '${opening}: ${x}, not ${per['1e-10']}'
+	}
 }
 
 fn refused_by_network(text string) string {

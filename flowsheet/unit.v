@@ -32,6 +32,30 @@ pub:
 	// exchanger is a heat exchanger's duty, UA, approach and curves (M7's
 	// D17).
 	exchanger ?ExchangerResult
+	// pipe is what a pipe loses and where, and what flows along it (M16's D13).
+	pipe ?PipeResult
+	// yields are what a yield reactor made, and how each element comes out of it (M16's
+	// D15). It keeps its mass alone, the one row of its conserved.
+	yields ?YieldResult
+}
+
+// YieldResult is what a yield reactor made.
+pub struct YieldResult {
+pub:
+	mass     f64   // kg/s that its yields are of
+	made     []f64 // kg/s of each component, by its yield
+	elements []ElementFlow
+	// uncounted are the components it made or used that have no formula, by index: with
+	// any, no element is counted.
+	uncounted []int
+}
+
+// ElementFlow is one element's atoms, mol/s, into a unit and out of it.
+pub struct ElementFlow {
+pub:
+	symbol string
+	into   f64
+	out    f64
 }
 
 // Profile is a reactor's state along it: the inlet, then each point its

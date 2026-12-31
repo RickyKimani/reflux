@@ -22,8 +22,10 @@ Format 8 (M12) adds `model.eos`, how one of M12's models was built, which
 is left out for every other model. Format 9 (M13) adds what each block was
 solved by, and Newton's steps (`solved_by`, `iterations`), and the method
 `"newton"`. Format 10 (M16) adds the closed loops (`loops`), and which are in each
-block; and petroleum cuts, what each was made from (`components[].cut`) and the
-distillation curves they were cut from (`assays`).
+block; petroleum cuts, what each was made from (`components[].cut`) and the
+distillation curves they were cut from (`assays`); a pipe's way along (`pipe`) and what a
+yield reactor made (`yields`), by unit; and a column's tray efficiencies (`efficiency`, by
+stage).
 
 - **Every number is SI:** K, Pa, mol/s, kg/s, m³/s, J/mol, J/(mol·K), m³/mol
   and W.
@@ -241,12 +243,14 @@ liquid with more has none. A stream as a whole has none: its phases' μ and
 | `column` | A column's answer (format 6, M7's D15), or `null` for a unit that isn't one. |
 | `shortcut` | A shortcut column's design (format 6), or `null`. |
 | `exchanger` | A heat exchanger's answer (format 6, M7's D17), or `null`. |
+| `pipe` | A pipe's (format 10, M16's D13), or `null`. |
+| `yields` | What a yield reactor made (format 10, M16's D15), or `null`. |
 
 ### `units[].energy[]`
 
 | Key | |
 |---|---|
-| `name` | `"duty"` for heat, `"work"` for shaft work. |
+| `name` | `"duty"` for heat, `"work"` for shaft work, `"lift"` for what a pipe's rise takes, and `"formation"` for what a yield reactor's `heat_of_reaction` puts right. A column's are its own names. |
 | `rate` | W, into the unit's material: a cooler's duty is below 0, and a pump's work above. |
 
 ### `units[].profile[]`
@@ -288,9 +292,10 @@ each heater's by its name.
 | `L` | The liquid leaving it for the stage below, mol/s, draws apart. |
 | `x` | Each component's mole fraction in its liquid. |
 | `y` | In its vapour (a total condenser's incipient vapour). |
-| `K` | y/x, 0 for a component in no feed. |
+| `K` | y/x, 0 for a component in no feed. On a tray with an efficiency it's what y/x would be at equilibrium, by the two phases as they are. |
 | `H_liquid` | The liquid's molar enthalpy as it leaves, J/mol: a total condenser's at its subcooled T. |
 | `H_vapour` | The vapour's, J/mol. |
+| `efficiency` | A tray's Murphree efficiency, where it has one below 1; an equilibrium stage has no such key. |
 
 ### `units[].column.specs[]`
 
@@ -340,6 +345,57 @@ no energy streams, its duty going from one side to the other.
 | `duty` | W exchanged from the hot inlet to here. |
 | `T_hot` | K. |
 | `T_cold` | K. |
+
+### `units[].pipe`
+
+A pipe's answer (M16's D13): where its pressure went. The three add up to what it lost.
+
+| Key | |
+|---|---|
+| `friction` | Pa, its fittings' among it. |
+| `rise` | Pa, below 0 where it goes down. |
+| `acceleration` | Pa, lost to speeding up as it expands. |
+| `points` | What flows at its inlet and at each point the integrator stopped at. |
+
+### `units[].pipe.points[]`
+
+| Key | |
+|---|---|
+| `length` | m from the inlet. |
+| `T` | K, of what flows as it flows. A fast gas's is below its stream's, which is at rest. |
+| `P` | Pa. |
+| `vapour_fraction` | By moles. |
+| `speed` | m/s, two phases' volumes together over the pipe's section. |
+| `liquid_holdup` | The share of the pipe that's full of liquid. |
+| `flow` | `"gas"`, `"liquid"`, or two phases' pattern: `"segregated"`, `"transition"`, `"intermittent"` or `"distributed"`. |
+| `reynolds` | Its Reynolds number. |
+| `friction_factor` | Darcy's, four times Fanning's. |
+
+### `units[].yields`
+
+What a yield reactor made (M16's D15).
+
+| Key | |
+|---|---|
+| `mass` | kg/s of what its yields are of. |
+| `made` | Each product. |
+| `elements` | How each element comes out of it. Empty where something made or used has no formula. |
+| `no_formula` | What that is, by name: a petroleum cut. |
+
+### `units[].yields.made[]`
+
+| Key | |
+|---|---|
+| `component` | |
+| `rate` | kg/s made of it, by its yield. |
+
+### `units[].yields.elements[]`
+
+| Key | |
+|---|---|
+| `element` | Its symbol. |
+| `in` | mol/s of its atoms in. |
+| `out` | Out. |
 
 ### `models[]`
 

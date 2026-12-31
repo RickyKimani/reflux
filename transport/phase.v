@@ -135,13 +135,21 @@ pub fn (m Mixture) phase(label thermo.PhaseLabel, t f64, p f64, x []f64, v f64) 
 pub fn (m Mixture) methods() []MethodUsed {
 	left_out := "a compound above its Tc left out, up to ${dissolved_limit} of the liquid's moles"
 	gas_too := 'also a phase whose every compound is above its Tc'
-	return [
+	mut out := [
 		MethodUsed{'viscosity', 'vapour', "Wilke's rule on each compound's vapour viscosity, times Lucas's (1980) high-pressure factor taken against its value at zero pressure; ${gas_too}"},
 		MethodUsed{'thermal_conductivity', 'vapour', "Wassiljewa's form with Mason and Saxena's Aᵢⱼ on each compound's vapour conductivity, plus Stiel and Thodos' (1964) residual on Yorizane's pseudo-critical constants; ${gas_too}"},
 		MethodUsed{'viscosity', 'liquid', "Grunberg and Nissan's rule, with each pair's G, on each compound's liquid viscosity times Lucas's (1981) compressed-liquid factor; ${left_out}"},
 		MethodUsed{'thermal_conductivity', 'liquid', "Li's rule on each compound's liquid conductivity times Missenard's (1970) compressed-liquid factor, its volume by its liquid density; ${left_out}"},
 		MethodUsed{'surface_tension', 'liquid', "Winterfeld, Scriven and Davis's rule on each compound's surface tension, its volume by its liquid density; ${left_out}"},
 	]
+	if m.pures.any(it.oil) {
+		out << [
+			MethodUsed{'viscosity', 'vapour', "a petroleum cut's own by Lucas's (1980) low-pressure formula"},
+			MethodUsed{'viscosity', 'liquid', "a petroleum cut's own by Twu (1985), from its boiling point and specific gravity, with its density by Rackett's equation"},
+			MethodUsed{'surface_tension', 'liquid', "a petroleum cut's own by the American Petroleum Institute's procedure 10A3.2"},
+		]
+	}
+	return out
 }
 
 // reasons is why the phase has none of each property it has none of, each

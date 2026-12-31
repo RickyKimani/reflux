@@ -130,6 +130,25 @@ fn make_column(mut s flowsheet.Section) !flowsheet.Unit {
 			0.0
 		}
 	}
+	// The trays' Murphree efficiency, and any run of stages' own (M16's D12).
+	for key in ['efficiency', 'efficiencies'] {
+		if s.has(key) && s.context.format < 11 {
+			return s.fail(key, "a tray's efficiency needs format 11 (M16), and this file is format ${s.context.format}",
+				[])
+		}
+	}
+	efficiency := if s.has('efficiency') { s.fraction('efficiency')! } else { 1.0 }
+	mut efficiencies := []Efficiency{}
+	if s.has('efficiencies') {
+		for mut e in s.tables('efficiencies')! {
+			efficiencies << Efficiency{
+				from:  int(e.integer('from')!)
+				to:    int(e.integer('to')!)
+				value: e.fraction('efficiency')!
+			}
+			e.finish()!
+		}
+	}
 	// A total condenser's subcooled reflux: to a T, or by a margin.
 	if s.has('reflux_T') && s.has('subcooling') {
 		return s.fail('subcooling', 'subcool the reflux to a T or by a margin, not both', [])
@@ -222,6 +241,8 @@ fn make_column(mut s flowsheet.Section) !flowsheet.Unit {
 		draws:          draws
 		heaters:        heaters
 		pressure:       pressure
+		efficiency:     efficiency
+		efficiencies:   efficiencies
 		subcool_t:      subcool_t
 		subcool_margin: margin
 		specs:          specs
@@ -272,6 +293,8 @@ fn make_column(mut s flowsheet.Section) !flowsheet.Unit {
 	}, names) or {
 		key := if err.msg().starts_with('spec') || err.msg().contains('degrees of freedom') {
 			'specs'
+		} else if err.msg().contains('efficienc') {
+			if err.msg().contains("the trays'") { 'efficiency' } else { 'efficiencies' }
 		} else {
 			''
 		}

@@ -237,6 +237,8 @@ transport/          a phase's viscosity, thermal conductivity and surface
                     pseudo-critical rules, Stiel and Thodos' residual (D5)
   liquid.v          a liquid: Grunberg–Nissan, Li, Winterfeld–Scriven–Davis,
                     Lucas's and Missenard's compressed-liquid factors (D6–D8)
+  oil.v             a petroleum cut's viscosity and surface tension, estimated
+                    from its boiling point and density (M16)
   phase.v           a phase's transport by its label, dissolved gases and
                     supercritical phases (D9), the Model interface
 activity/           liquid activity models (M6): Wilson, NRTL, UNIQUAC and
@@ -285,6 +287,8 @@ flash/
                     answer, and whether a phase is at its edge there (M13)
   holding.v         a vessel's state from what it holds, its amounts and energy in a
                     volume or at a pressure, started from the state before (M13)
+  following.v       a flow's state followed from place to place along a pipe, each
+                    by its P and H from the last (M16)
   wilson.v          Wilson's K-values
   error.v           FlashError: every failure, typed, never a panic
 sweep/              the flash robustness sweep: seeded database mixtures,
@@ -337,6 +341,8 @@ reactors/           the reactors (M9): flowsheet units with makers for the file
                     where Newton from the inlet fails
   pfr.v             the PFR and packed bed: isothermal, adiabatic or with a
                     duty, Ergun's drop, its profile
+  yield.v           the yield reactor: each product by its measured mass, and how
+                    far each element is out (M16)
   viscosity.v       the gas viscosity Ergun takes, as an interface: Wilke's
                     rule, from transport (M5b)
   makers.v          the reactors' tables in a flowsheet file (format 2)
@@ -349,6 +355,10 @@ reactors/           the reactors (M9): flowsheet units with makers for the file
 ## Flowsheets, columns, studies and fits
 
 ```text
+hydraulics/         what a flow loses to a pipe (M16), from numbers alone
+  friction.v        one phase: 64/Re, and Colebrook's friction factor
+  beggs_brill.v     two phases at any slope: their pattern, the liquid's share
+                    and the gradient, by Beggs and Brill
 columns/            columns (M7)
   shortcut.v        the shortcut column: Fenske, Underwood's distributing
                     non-keys, Molokanov's Gilliland, Kirkbride; α's iterated
@@ -375,9 +385,10 @@ columns/            columns (M7)
                     or from fewer stages; all again from the second start, or
                     from an easier spec
   continuation.v    continuation in the stages: a shorter column solved, its
-                    answer stretched back through its pinches; and, for a
+                    answer stretched back through its pinches; for a
                     column with one end, from a boil-up or reflux ratio to
-                    the spec asked for (M16)
+                    the spec asked for; and from perfect trays to its own
+                    efficiencies (M16)
   check.v           D9's check of an answer, from scratch; its products and
                     duties
   unit.v            a column and a shortcut column as flowsheet units: feeds
@@ -436,6 +447,8 @@ flowsheet/
   drum.v            flash drum: mixed inlets, saturated vapour and liquid out
   tank.v            a liquid open to the air: a heater, until it's run through time
                     (M13)
+  pipe.v            a pipe (M16): its pressure and enthalpy integrated along it,
+                    with its profile, by hydraulics
   decanter.v        decanter: a flash drum with vapour, light and heavy outlets (M6)
   separator.v       component separator: a fraction of each component
   exchanger.v       heat exchanger: outlet T, duty, approach or UA by zones

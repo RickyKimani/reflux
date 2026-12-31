@@ -586,13 +586,16 @@ give theirs (`duty`, `work`, a column's `condenser`, `reboiler` and side
 heaters) and `exchanged` for what a heat exchanger's hot side gives its cold,
 null where a unit has none by that name (no table where no unit has any).
 Then its units along their length, each table named by its unit: a PFR's `profile NAME`
-(volume, length, T, P and each compound's molar flow, from its inlet), a
-column's `column NAME` (each stage's T, P, V, L and its liquid's and
-vapour's H, from the top) with `column NAME x` and `column NAME y` (their
+(volume, length, T, P and each compound's molar flow, from its inlet), a pipe's `profile
+NAME` (length, T, P, vapour fraction, speed, liquid holdup, Reynolds number and friction
+factor), a column's `column NAME` (each stage's T, P, V, L and its liquid's and
+vapour's H, from the top, and its trays' `efficiency` where any has one) with `column NAME x` and `column NAME y` (their
 mole fractions), and a heat exchanger's `exchanger NAME` (its curves: the
-duty from the hot inlet, T hot and T cold). An exchanger and a shortcut
-column have a `design NAME` of one row too: its UA and least approach (a
-difference, in K in every set), or its equilibrium stages, the least of them, the
+duty from the hot inlet, T hot and T cold). A yield reactor has `yields NAME`, how much of
+each product it made, and `elements NAME`, each element's atoms in and out. An exchanger, a
+pipe and a shortcut column have a `design NAME` of one row too: what the pipe lost to
+friction, to the rise and to speeding up, the exchanger's UA and least approach (a
+difference, in K in every set), or the column's equilibrium stages, the least of them, the
 stages in a column (to the nearest, its condenser and reboiler counted),
 its feed stage as a column numbers it, its reflux ratio and the least, its end
 temperatures, and each component's relative volatility, over the heavy key's.

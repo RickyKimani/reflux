@@ -707,8 +707,8 @@ exit review, is in [m15-plan.md](m15-plan.md).
 - G2 Heat exchangers: two-stream, by duty, outlet T, UA or approach. **M7**
   (moved out of M9 by its D14; done in M7, its D17)
 - G3 Reactors: conversion, yield, Gibbs, CSTR, PFR, packed bed (using Track L
-  kinetics). **M9** (done, with the equilibrium over chosen reactions, but
-  for the yield reactor, which none of its decisions took up: later)
+  kinetics). **M9** (done, with the equilibrium over chosen reactions, and
+  the yield reactor since M16)
 - G4 Columns: shortcut, inside-out, Naphtali–Sandholm; absorbers and
   strippers; three-phase and rate-based later. **M7** (done)
 - G5 Extractors and other separators. **after M7**

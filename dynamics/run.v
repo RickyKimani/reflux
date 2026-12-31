@@ -179,6 +179,7 @@ fn motion(l flowsheet.Loaded, plan flowsheet.DynamicPlan, start ?flowsheet.Solut
 		near:      contents.map(it.state)
 		target:    contents.map(it.state.p)
 		guess:     []f64{len: net.paths.len}
+		slopes:    []f64{len: net.paths.len, init: 1.0}
 		sizes:     []f64{len: net.paths.len}
 		outlet:    []f64{len: net.paths.len}
 		pv:        []f64{len: net.paths.len}
@@ -675,13 +676,20 @@ fn (r Motion) closes(held0 []f64, energy0 f64, end []Now, y []f64, first []Now) 
 		rows = elements(u) or { continue }
 		break
 	}
-	if rows.len == 0 {
-		for u in r.passing.solution().units {
-			if u.conserved.len > 0 {
-				rows = u.conserved.clone()
-				break
-			}
+	// A yield reactor keeps its mass alone. What the others' reactions keep is their atoms,
+	// whose mass is its components' to the molar masses' own digits.
+	mut mass := [][]f64{}
+	for u in r.passing.solution().units {
+		if u.yields != none {
+			mass = u.conserved.clone()
+		} else if rows.len == 0 {
+			rows = u.conserved.clone()
 		}
+	}
+	mut loose := 0.0
+	if mass.len > 0 {
+		loose = if rows.len > 0 { r.l.context.mass_defect() } else { 0.0 }
+		rows = mass.clone()
 	}
 	mut worst := 0.0
 	if rows.len == 0 {
@@ -699,7 +707,7 @@ fn (r Motion) closes(held0 []f64, energy0 f64, end []Now, y []f64, first []Now) 
 		came:      came
 		went:      went
 		heat:      heat
-		component: worst / all
+		component: math.max(worst / all - loose, 0.0)
 		energy:    math.abs(energy) / (all * math.max(heat_scale(first), heat_scale(end)))
 	}
 }

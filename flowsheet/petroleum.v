@@ -45,11 +45,11 @@ pub:
 
 // shares are what each component takes of the curve's value in a table: its share of the
 // moles or the mass where the table's an amount, and all of it where it's the same for
-// each, as how much of a component leaves by a port is.
+// each, as how much of a component leaves by a port is. A yield is by mass.
 fn (x Spread) shares(key string) []f64 {
 	return match true {
 		key.starts_with('mole_') || key.starts_with('molar_') { x.mole }
-		key.starts_with('mass_') { x.mass }
+		key.starts_with('mass_') || key == 'yields' { x.mass }
 		else { []f64{len: x.mole.len, init: 1.0} }
 	}
 }

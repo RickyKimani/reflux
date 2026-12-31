@@ -10,10 +10,14 @@ import thermo
 //
 //     Mᵢⱼ = aⱼlᵢⱼ + bⱼvᵢⱼ − lᵢ,ⱼ₋₁ − vᵢ,ⱼ₊₁ − fᵢⱼ                    (fref)
 //     Eᵢⱼ = ln(vᵢⱼ/Vⱼ) + ln φᵢⱼⱽ − ln(lᵢⱼ/Lⱼ) − ln φᵢⱼᴸ
+//         = ln yᵢⱼ − ln(ηⱼKᵢⱼxᵢⱼ + (1 − ηⱼ)yᵢ,ⱼ₊₁)  on a tray of efficiency ηⱼ < 1
 //     Hⱼ  = aⱼH̃ᴸⱼ + bⱼHⱽⱼ − H̃ᴸⱼ₋₁ − Hⱽⱼ₊₁ − H_Fⱼ − Qⱼ             (href)
 //
 // aⱼ and bⱼ are the liquid and vapour leaving stage j over what flows on,
-// 1 + a draw's ratio (U/L, a rate's over the flow); H̃ᴸ is the liquid as it
+// 1 + a draw's ratio (U/L, a rate's over the flow); ηⱼ is a tray's Murphree
+// efficiency (M16's D12), its Kᵢⱼ = φᵢⱼᴸ/φᵢⱼⱽ at the compositions the stage has, as
+// Naphtali and Sandholm take it, and yᵢ,ⱼ₊₁ the vapour rising into it, its feeds' own
+// at the bottom. H̃ᴸ is the liquid as it
 // leaves, subcooled from a total condenser. Qⱼ is a stage's heaters', and
 // the condenser's or reboiler's duty, a border unknown. A total
 // condenser's vapour is incipient, bⱼ = 0, its scale set by Vⱼ = Lⱼ in its
@@ -314,6 +318,87 @@ fn (col &Column) duty(u []f64, j int) (f64, int) {
 	return 0.0, -1
 }
 
+// Tray is a tray of efficiency below 1 as its E rows need it, each active component's:
+// the vapour that would be in equilibrium with its liquid, Kx, the vapour rising into it,
+// and what it lets go, s = ηKx + (1 − η)y, which its own vapour must be.
+struct Tray {
+	kx   []f64
+	from []f64
+	s    []f64
+}
+
+// tray is stage j's, with the liquid's and the vapour's states there.
+fn (col &Column) tray(x []f64, j int, liq thermo.State, vap thermo.State) Tray {
+	c := col.c
+	eta := col.eff[j]
+	mut l := 0.0
+	for k in 0 .. c {
+		l += x[col.l_at(j, k)]
+	}
+	mut from := []f64{len: c}
+	if j == col.n - 1 {
+		from = col.rises.clone()
+	} else {
+		mut v := 0.0
+		for k in 0 .. c {
+			v += x[col.v_at(j + 1, k)]
+		}
+		for k in 0 .. c {
+			from[k] = x[col.v_at(j + 1, k)] / v
+		}
+	}
+	mut kx := []f64{len: c}
+	mut s := []f64{len: c}
+	for k, i in col.active {
+		kx[k] = x[col.l_at(j, k)] / l * math.exp(liq.ln_phi[i] - vap.ln_phi[i])
+		s[k] = eta * kx[k] + (1.0 - eta) * from[k]
+	}
+	return Tray{
+		kx:   kx
+		from: from
+		s:    s
+	}
+}
+
+// tray_rows is stage j's E rows where it's a tray of efficiency below 1.
+fn (col &Column) tray_rows(x []f64, sd &Sides, lv Leaving, j int, want bool, mut f []f64, mut jac numeric.BlockTridiagonal) {
+	c := col.c
+	o := col.offsets[j]
+	eta := col.eff[j]
+	vap, liq := sd.vap, sd.liq
+	tr := col.tray(x, j, liq.st, vap.st)
+	mut below := 0.0
+	if j < col.n - 1 {
+		for k in 0 .. c {
+			below += x[col.v_at(j + 1, k)]
+		}
+	}
+	for k in 0 .. c {
+		i := col.active[k]
+		vk := x[col.v_at(j, k)]
+		lk := x[col.l_at(j, k)]
+		f[o + c + k] = math.log(vk / lv.v) - math.log(tr.s[k])
+		if !want {
+			continue
+		}
+		// The shares of s that Kx and the rising vapour are.
+		w := eta * tr.kx[k] / tr.s[k]
+		up := (1.0 - eta) * tr.from[k] / tr.s[k]
+		for q in 0 .. c {
+			iq := col.active[q]
+			dik := if q == k { 1.0 } else { 0.0 }
+			put(mut jac, j, c + k, j, q, dik / vk - 1.0 / lv.v +
+				w * vap.d.dn[i * col.nc + iq] / lv.v)
+			put(mut jac, j, c + k, j, c + q, -w * ((dik / lk - 1.0 / lv.l) +
+				liq.d.dn[i * col.nc + iq] / lv.l))
+			if j < col.n - 1 {
+				put(mut jac, j, c + k, j + 1, q, -up * (dik / x[col.v_at(j + 1, k)] - 1.0 / below))
+			}
+		}
+		put(mut jac, j, c + k, j, 2 * c, w * (vap.d.dt[i] - liq.d.dt[i]))
+	}
+}
+
 // eval is the stages' rows at (x, u), with their Jacobian if asked, and a
 // total condenser's energy balance with its derivative's terms (0 and none
 // otherwise), the border's row.
@@ -369,7 +454,10 @@ fn (col &Column) eval(x []f64, u []f64, want bool, mut jac numeric.BlockTridiago
 		// E rows.
 		vap := sd[j].vap
 		liq := sd[j].liq
-		for k in 0 .. c {
+		if col.eff[j] < 1.0 {
+			col.tray_rows(x, &sd[j], lv, j, want, mut f, mut jac)
+		}
+		for k in 0 .. if col.eff[j] < 1.0 { 0 } else { c } {
 			i := col.active[k]
 			vk := x[col.v_at(j, k)]
 			lk := x[col.l_at(j, k)]

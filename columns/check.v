@@ -2,12 +2,15 @@ module columns
 
 import flash
 import math
+import quantity
 import thermo
 
 // D9's check: a column answer is returned only once this passes, from
 // scratch, not through the solver's residuals: every stage's balances and
 // equilibrium from the phase model called afresh, every spec met, every
-// stage's two phases distinct and its liquid stable.
+// stage's two phases distinct and its liquid stable. A tray with an efficiency is
+// checked for that in equilibrium's place: its vapour as far as it says from the one
+// rising to it towards the one in equilibrium with its liquid (M16's D12).
 
 // check_tol is D9's: balances, ln f and specs to 1e-10 of their scales.
 pub const check_tol = 1e-10
@@ -49,8 +52,10 @@ pub:
 	balance f64 // the worst stage's component balance, over the flows through it
 	column  f64 // the column's, over its feeds
 	energy  f64 // the worst energy balance, over the enthalpy through the stage
-	lnf     f64 // the worst |ln fᵢⱽ − ln fᵢᴸ|, over its rounding where a flow is denormal (log_rounding)
-	spec    f64 // the worst spec, over its scale
+	// the worst |ln fᵢⱽ − ln fᵢᴸ|, over its rounding where a flow is denormal
+	// (log_rounding); on a tray with an efficiency, |ln yᵢ − ln(ηKᵢxᵢ + (1 − η)yᵢ,ⱼ₊₁)|
+	lnf  f64
+	spec f64 // the worst spec, over its scale
 	// the duties as results, W: the condenser's and the reboiler's, 0
 	// without one
 	condenser_duty f64
@@ -189,6 +194,22 @@ fn (col &Column) through(x []f64, bu []f64, j int) !Through {
 	}
 }
 
+// second_liquid is whether any trial phase that proves stage j's liquid unstable is a
+// liquid.
+fn (col &Column) second_liquid(j int, t f64, s flash.Stability) bool {
+	m := col.fluid.model
+	for tr in s.trials {
+		if tr.trivial || tr.tm >= -flash.StabilityParams{}.tol {
+			continue
+		}
+		st := m.phase(t, col.p[j], tr.w, .stable) or { continue }
+		if m.phase_label(st) == .liquid {
+			return true
+		}
+	}
+	return false
+}
+
 // check is D9's check of a column answer (x, u). It returns how close each
 // test came, or a CheckError naming the first stage that fails, and why.
 pub fn (col &Column) check(x []f64, u []f64) !Checked {
@@ -249,9 +270,20 @@ pub fn (col &Column) check(x []f64, u []f64) !Checked {
 		lt := sum(l)
 		vt := sum(v)
 		mut apart := 0.0
+		eta := col.eff[j]
+		below := if j == n - 1 { col.rises } else { x[col.v_at(j + 1, 0)..col.v_at(j + 1, 0) + c] }
+		vb := sum(below)
 		for k, i in col.active {
-			ef := math.abs(math.log(v[k] / vt) + vs.ln_phi[i] - math.log(l[k] / lt) - ls.ln_phi[i])
+			ef := if eta < 1.0 {
+				kx := l[k] / lt * math.exp(ls.ln_phi[i] - vs.ln_phi[i])
+				math.abs(math.log(v[k] / vt / (eta * kx + (1.0 - eta) * below[k] / vb)))
+			} else {
+				math.abs(math.log(v[k] / vt) + vs.ln_phi[i] - math.log(l[k] / lt) - ls.ln_phi[i])
+			}
 			if !(ef <= check_tol * log_rounding(v[k], l[k])) {
+				if eta < 1.0 {
+					return refused(j + 1, "component ${i}'s vapour isn't what an efficiency of ${quantity.said(eta, .fraction)} gives, by ${ef:.2e} in its log")
+				}
 				return refused(j + 1, "component ${i}'s ln f differs between the phases by ${ef:.2e}")
 			}
 			lnf = math.max(lnf, ef / log_rounding(v[k], l[k]))
@@ -302,7 +334,10 @@ pub fn (col &Column) check(x []f64, u []f64) !Checked {
 		st := flash.stability(col.fluid.model, x[col.t_at(j)], col.p[j], col.full(l.map(it / lt))) or {
 			return refused(j + 1, "its liquid's stability can't be tested: ${err.msg()}")
 		}
-		if !st.stable {
+		// The liquid on a tray is at its bubble point by the K values of the vapour it
+		// leaves, not of the one it would be in equilibrium with, so it may lie a little
+		// past the bubble point that one gives: a vapour that would form there is no fault.
+		if !st.stable && (col.eff[j] == 1.0 || col.second_liquid(j, x[col.t_at(j)], st)) {
 			return refused(j + 1, "its liquid would split into two: a two-phase stage can't hold it (three-phase columns come later)")
 		}
 	}

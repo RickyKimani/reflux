@@ -922,3 +922,115 @@ fn test_a_run_stopped_keeps_what_it_did() {
 	}
 	assert false
 }
+
+// A pipe and a yield reactor in a run through time (M16's D18): each settles at once, so
+// at every moment it's the steady unit on what flows into it then.
+
+// piped is the separator with its gas piped to its valve, and what's let down made into
+// something else, by the mass.
+fn piped() !string {
+	text := changed(changed(os_text('separator')!, 'format = 10', 'format = 11'), 'lasts = "30 min"',
+		'lasts = "4 min"')
+	fed := changed(changed(text, '{ at = "5 min", set = "controller.pressure.set_point", to = "12 bar" },', ''),
+		'{ at = "15 min", set = "feed.feed.flow", to = "12 mol/s", over = "2 min" }',
+		'{ at = "1 min", set = "feed.feed.flow", to = "20 mol/s", over = "1 min" }')
+	return changed(fed, '[unit.gas_valve]\ntype = "valve"\nin = "gas"\nout = "fuel"', '[unit.gas_line]
+type = "pipe"
+in = "gas"
+out = "far"
+length = "400 m"
+diameter = "60 mm"
+rise = "20 m"
+U = "10 W/(m^2*K)"
+outside_T = "320 K"
+
+[unit.cracker]
+type = "yield_reactor"
+in = "fuel"
+out = "cracked"
+reactant = "n-butane"
+conversion = "50 %"
+yields = { methane = "70 %" }
+rest = "n-hexane"
+T = "700 K"
+
+[unit.gas_valve]
+type = "valve"
+in = "far"
+out = "fuel"')
+}
+
+fn stream_of(r Result, name string) StreamRun {
+	return r.streams.filter(it.name == name)[0]
+}
+
+fn test_a_pipe_and_a_yield_reactor_settle_at_once() {
+	text := piped()!
+	l := flowsheet.load_text(text, makers: reactors.makers())!
+	quiet := run(l, planned(l, 'quiet'))!
+	assert quiet.stopped == none && quiet.closure.component <= 1e-13 && quiet.closure.energy <= 1e-11
+	sol := quiet.start or { panic('it started from the steady answer') }
+	for s in quiet.streams {
+		was := sol.streams[s.name]
+		assert math.abs(s.p.last() - was.p) <= 1e-8 * was.p && math.abs(s.t.last() - was.t) <= 1e-8 * was.t, s.name
+		assert math.abs(s.flow.last() - was.total()) <= 1e-8 * was.total(), s.name
+	}
+	r := run(l, planned(l, 'step'))!
+	assert r.stopped == none
+	assert r.settled.contains('gas_line') && r.settled.contains('cracker')
+	gas, far, fuel, cracked := stream_of(r, 'gas'), stream_of(r, 'far'), stream_of(r, 'fuel'), stream_of(r, 'cracked')
+	pipe, reactor := l.sheet.units.filter(it.unit.name == 'gas_line')[0].unit, l.sheet.units.filter(it.unit.name == 'cracker')[0].unit
+	mut most, mut least := 0.0, 1e9
+	mw := l.fluid.model.components().map(it.mw)
+	for k in 0 .. r.times.len {
+		into := flowsheet.feed_tp(l.fluid, gas.flows[k], gas.t[k], gas.p[k])!
+		alone := pipe.calculate(l.fluid, [into])!.outlets[0]
+		assert math.abs(alone.p - far.p[k]) <= 1e-6 * alone.p, '${r.times[k]} s: ${alone.p} and ${far.p[k]}'
+		assert math.abs(alone.t - far.t[k]) <= 1e-6 * alone.t
+		drop := gas.p[k] - far.p[k]
+		most, least = math.max(most, drop), math.min(least, drop)
+		made := reactor.calculate(l.fluid, [
+			flowsheet.feed_tp(l.fluid, fuel.flows[k], fuel.t[k], fuel.p[k])!,
+		])!.outlets[0]
+		mut kept := 0.0
+		for i in 0 .. 3 {
+			assert math.abs(made.flows[i] - cracked.flows[k][i]) <= 1e-12 * made.total()
+			kept += mw[i] * (cracked.flows[k][i] - fuel.flows[k][i])
+		}
+		assert math.abs(kept) <= 1e-13 * made.total()
+	}
+	// More gas goes through it as the run goes on.
+	assert most > 1.05 * least, '${least} to ${most}'
+	// The whole closes on its mass, which is all that's kept.
+	assert r.closure.component <= 1e-9 && r.closure.energy <= 1e-9, '${r.closure.component}, ${r.closure.energy}'
+	heat := r.energies.filter(it.unit == 'gas_line').map(it.name)
+	assert heat == ['duty', 'lift']
+}
+
+// With a reactor that keeps its atoms beside it, the whole's mass closes to how well the
+// components' molar masses are their atoms'.
+fn test_a_yield_reactor_beside_another() {
+	text := changed(piped()!, '[unit.gas_valve]', '[unit.converter]
+type = "conversion_reactor"
+in = "cracked"
+out = "converted"
+conversions = [{ reaction = "swap", key = "n-butane", conversion = 0.5 }]
+
+[reaction.swap]
+equation = "5 n-butane = 2 methane + 3 n-hexane"
+
+[unit.gas_valve]')
+	l := flowsheet.load_text(text, makers: reactors.makers())!
+	defect := l.context.mass_defect()
+	mut worst := 0.0
+	for i, x in l.fluid.model.components() {
+		f := l.context.species[i].formula or { panic('no formula') }
+		worst = math.max(worst, 1e3 * math.abs(x.mw - f.mass()!))
+	}
+	// g/mol, of molar masses to two or three decimals.
+	assert defect == worst && defect > 0.0 && defect <= 2e-2, '${defect}'
+	r := run(l, planned(l, 'step'))!
+	assert r.stopped == none && r.closure.component <= 1e-9 && r.closure.energy <= 1e-9, '${r.closure.component}, ${r.closure.energy}'
+	cracked, converted := stream_of(r, 'cracked'), stream_of(r, 'converted')
+	assert math.abs(converted.flows.last()[1] - 0.5 * cracked.flows.last()[1]) <= 1e-12
+}

@@ -1,0 +1,1956 @@
+{
+  "format": 10,
+  "reflux": "0.13.0",
+  "file": "testdata/flowsheets/cracker.toml",
+  "status": "solved",
+  "error": null,
+  "components": [
+    {
+      "name": "hydrogen",
+      "compound": "Hydrogen",
+      "molar_mass": 0.00201588
+    },
+    {
+      "name": "methane",
+      "compound": "Methane",
+      "molar_mass": 0.0160425
+    },
+    {
+      "name": "ethylene",
+      "compound": "Ethylene",
+      "molar_mass": 0.0280532
+    },
+    {
+      "name": "ethane",
+      "compound": "Ethane",
+      "molar_mass": 0.030069
+    },
+    {
+      "name": "propylene",
+      "compound": "Propylene",
+      "molar_mass": 0.0420797
+    },
+    {
+      "name": "propane",
+      "compound": "Propane",
+      "molar_mass": 0.0440956
+    },
+    {
+      "name": "1,3-butadiene",
+      "compound": "1,3-Butadiene",
+      "molar_mass": 0.0540904
+    },
+    {
+      "name": "n-pentane",
+      "compound": "N-pentane",
+      "molar_mass": 0.0721488
+    }
+  ],
+  "model": {
+    "equation": "PR",
+    "liquid": "",
+    "vapour": "",
+    "poynting": false,
+    "solutes": [],
+    "pairs": [
+      {
+        "a": "hydrogen",
+        "b": "methane",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0263"
+          }
+        ],
+        "source": "pr.ipd line 25: Hydrogen/Methane T=90.3-127K p219"
+      },
+      {
+        "a": "hydrogen",
+        "b": "ethylene",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0633"
+          }
+        ],
+        "source": "pr.ipd line 30: Hydrogen/Ethylene T=123.15-248.15K p229"
+      },
+      {
+        "a": "hydrogen",
+        "b": "ethane",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "-0.0756"
+          }
+        ],
+        "source": "pr.ipd line 32: Hydrogen/Ethane T=149.61-189.57K p233"
+      },
+      {
+        "a": "hydrogen",
+        "b": "propylene",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "-0.1037"
+          }
+        ],
+        "source": "pr.ipd line 38: Hydrogen/Propylene p244"
+      },
+      {
+        "a": "hydrogen",
+        "b": "propane",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "-0.1311"
+          }
+        ],
+        "source": "pr.ipd line 39: Hydrogen/Propane T=173.15-348.15K p245"
+      },
+      {
+        "a": "hydrogen",
+        "b": "1,3-butadiene",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "hydrogen",
+        "b": "n-pentane",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "methane",
+        "b": "ethylene",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0378"
+          }
+        ],
+        "source": "pr.ipd line 112: Methane/Ethylene T=198.15-248.15K p378"
+      },
+      {
+        "a": "methane",
+        "b": "ethane",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "-0.0033"
+          }
+        ],
+        "source": "pr.ipd line 115: Methane/Ethane T=130.37-199.93K p385"
+      },
+      {
+        "a": "methane",
+        "b": "propylene",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.033"
+          }
+        ],
+        "source": "pr.ipd line 128: Methane/Propylene p412"
+      },
+      {
+        "a": "methane",
+        "b": "propane",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0119"
+          }
+        ],
+        "source": "pr.ipd line 129: Methane/Propane T=130.37-213.71K p413"
+      },
+      {
+        "a": "methane",
+        "b": "1,3-butadiene",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "methane",
+        "b": "n-pentane",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.023"
+          }
+        ],
+        "source": "pr.ipd line 138: Methane/n-Pentane T=278-461K p438"
+      },
+      {
+        "a": "ethylene",
+        "b": "ethane",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0119"
+          }
+        ],
+        "source": "pr.ipd line 162: Ethylene/Ethane T=200-255K P=2.2-26.7bar p503"
+      },
+      {
+        "a": "ethylene",
+        "b": "propylene",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "ethylene",
+        "b": "propane",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "ethylene",
+        "b": "1,3-butadiene",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "ethylene",
+        "b": "n-pentane",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "ethane",
+        "b": "propylene",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0089"
+          }
+        ],
+        "source": "pr.ipd line 182: Ethane/Propylene p537"
+      },
+      {
+        "a": "ethane",
+        "b": "propane",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0011"
+          }
+        ],
+        "source": "pr.ipd line 183: Ethane/Propane p539"
+      },
+      {
+        "a": "ethane",
+        "b": "1,3-butadiene",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "ethane",
+        "b": "n-pentane",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0078"
+          }
+        ],
+        "source": "pr.ipd line 188: Ethane/n-Pentane p550"
+      },
+      {
+        "a": "propylene",
+        "b": "propane",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0096"
+          }
+        ],
+        "source": "pr.ipd line 245: Propylene/Propane T=223.75-239.35K P=0.724-1.833bar p654"
+      },
+      {
+        "a": "propylene",
+        "b": "1,3-butadiene",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "propylene",
+        "b": "n-pentane",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "propane",
+        "b": "1,3-butadiene",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      },
+      {
+        "a": "propane",
+        "b": "n-pentane",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0267"
+          }
+        ],
+        "source": "pr.ipd line 254: Propane/n-Pentane p671"
+      },
+      {
+        "a": "1,3-butadiene",
+        "b": "n-pentane",
+        "parameters": [
+          {
+            "name": "kij",
+            "text": "0.0"
+          }
+        ],
+        "source": "none listed: 0"
+      }
+    ],
+    "notes": [],
+    "warnings": [],
+    "transport": {
+      "methods": [
+        {
+          "property": "viscosity",
+          "phase": "vapour",
+          "method": "Wilke's rule on each compound's vapour viscosity, times Lucas's (1980) high-pressure factor taken against its value at zero pressure; also a phase whose every compound is above its Tc"
+        },
+        {
+          "property": "thermal_conductivity",
+          "phase": "vapour",
+          "method": "Wassiljewa's form with Mason and Saxena's Aᵢⱼ on each compound's vapour conductivity, plus Stiel and Thodos' (1964) residual on Yorizane's pseudo-critical constants; also a phase whose every compound is above its Tc"
+        },
+        {
+          "property": "viscosity",
+          "phase": "liquid",
+          "method": "Grunberg and Nissan's rule, with each pair's G, on each compound's liquid viscosity times Lucas's (1981) compressed-liquid factor; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        },
+        {
+          "property": "thermal_conductivity",
+          "phase": "liquid",
+          "method": "Li's rule on each compound's liquid conductivity times Missenard's (1970) compressed-liquid factor, its volume by its liquid density; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        },
+        {
+          "property": "surface_tension",
+          "phase": "liquid",
+          "method": "Winterfeld, Scriven and Davis's rule on each compound's surface tension, its volume by its liquid density; a compound above its Tc left out, up to 0.1 of the liquid's moles"
+        }
+      ],
+      "pairs": [
+        {
+          "a": "hydrogen",
+          "b": "methane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "hydrogen",
+          "b": "ethylene",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "hydrogen",
+          "b": "ethane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "hydrogen",
+          "b": "propylene",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "hydrogen",
+          "b": "propane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "hydrogen",
+          "b": "1,3-butadiene",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "hydrogen",
+          "b": "n-pentane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "methane",
+          "b": "ethylene",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "methane",
+          "b": "ethane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "methane",
+          "b": "propylene",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "methane",
+          "b": "propane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "methane",
+          "b": "1,3-butadiene",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "methane",
+          "b": "n-pentane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "ethylene",
+          "b": "ethane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "ethylene",
+          "b": "propylene",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "ethylene",
+          "b": "propane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "ethylene",
+          "b": "1,3-butadiene",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "ethylene",
+          "b": "n-pentane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "ethane",
+          "b": "propylene",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "ethane",
+          "b": "propane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "ethane",
+          "b": "1,3-butadiene",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "ethane",
+          "b": "n-pentane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "propylene",
+          "b": "propane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "propylene",
+          "b": "1,3-butadiene",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "propylene",
+          "b": "n-pentane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "propane",
+          "b": "1,3-butadiene",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "propane",
+          "b": "n-pentane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        },
+        {
+          "a": "1,3-butadiene",
+          "b": "n-pentane",
+          "parameters": [
+            {
+              "name": "G",
+              "text": "0"
+            }
+          ],
+          "source": "none listed: 0"
+        }
+      ]
+    }
+  },
+  "streams": [
+    {
+      "name": "ethane",
+      "from": null,
+      "to": "feed line",
+      "T": 298.15,
+      "P": 800000,
+      "vapour_fraction": 1,
+      "molar_flow": 182.2103103325104,
+      "mass_flow": 5.5555555555555545,
+      "volume_flow": 0.5246234704930158,
+      "H": -84946.14306229733,
+      "S": 213.0828876252419,
+      "V": 0.0028792194554503824,
+      "molar_flows": [
+        0,
+        0,
+        0,
+        176.7440010225351,
+        0,
+        5.466309309975313,
+        0,
+        0
+      ],
+      "mass_flows": [
+        0,
+        0,
+        0,
+        5.314515366746607,
+        0,
+        0.2410401888089474,
+        0,
+        0
+      ],
+      "mole_fractions": [
+        0,
+        0,
+        0,
+        0.97,
+        0,
+        0.030000000000000006,
+        0,
+        0
+      ],
+      "mass_fractions": [
+        0,
+        0,
+        0,
+        0.9566127660143894,
+        0,
+        0.04338723398561054,
+        0,
+        0
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            0,
+            0,
+            0,
+            0.97,
+            0,
+            0.030000000000000006,
+            0,
+            0
+          ],
+          "H": -84946.14306229733,
+          "S": 213.0828876252419,
+          "V": 0.0028792194554503824,
+          "viscosity": 0.000009444482751879609,
+          "thermal_conductivity": 0.022225708470353996,
+          "surface_tension": null,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "to the furnace",
+      "from": "feed line",
+      "to": "furnace",
+      "T": 292.31125991636594,
+      "P": 782556.5769155417,
+      "vapour_fraction": 1,
+      "molar_flow": 182.2103103325104,
+      "mass_flow": 5.5555555555555545,
+      "volume_flow": 0.5243279315831133,
+      "H": -85261.02696325425,
+      "S": 212.18638147166777,
+      "V": 0.0028775974895508503,
+      "molar_flows": [
+        0,
+        0,
+        0,
+        176.7440010225351,
+        0,
+        5.466309309975313,
+        0,
+        0
+      ],
+      "mass_flows": [
+        0,
+        0,
+        0,
+        5.314515366746607,
+        0,
+        0.2410401888089474,
+        0,
+        0
+      ],
+      "mole_fractions": [
+        0,
+        0,
+        0,
+        0.97,
+        0,
+        0.030000000000000006,
+        0,
+        0
+      ],
+      "mass_fractions": [
+        0,
+        0,
+        0,
+        0.9566127660143894,
+        0,
+        0.04338723398561054,
+        0,
+        0
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            0,
+            0,
+            0,
+            0.97,
+            0,
+            0.030000000000000006,
+            0,
+            0
+          ],
+          "H": -85261.02696325425,
+          "S": 212.18638147166777,
+          "V": 0.0028775974895508503,
+          "viscosity": 0.000009299732222987265,
+          "thermal_conductivity": 0.02147953481234615,
+          "surface_tension": null,
+          "transport_notes": []
+        }
+      ]
+    },
+    {
+      "name": "cracked gas",
+      "from": "furnace",
+      "to": "quench",
+      "T": 1123.15,
+      "P": 382556.57691554166,
+      "vapour_fraction": 1,
+      "molar_flow": 287.9663205187359,
+      "mass_flow": 5.5555555555555545,
+      "volume_flow": 7.035594469903454,
+      "H": 49647.68192973014,
+      "S": 270.6466423362871,
+      "V": 0.024432004608142006,
+      "molar_flows": [
+        104.53029659082038,
+        11.197171226182661,
+        100.23491368348817,
+        61.86040035788728,
+        1.7239461012338777,
+        5.466309309975313,
+        1.8520590467656655,
+        1.1012242023825964
+      ],
+      "mass_flows": [
+        0.21072053429150298,
+        0.17963061939603536,
+        2.8119100805456303,
+        1.8600803783613125,
+        0.0725431347560912,
+        0.2410401888089474,
+        0.10017861466317354,
+        0.07945200473286147
+      ],
+      "mole_fractions": [
+        0.3629948682975214,
+        0.03888361391016954,
+        0.3480785999658825,
+        0.21481817820380306,
+        0.005986624054258848,
+        0.018982460518745487,
+        0.00643151269714253,
+        0.0038241423524767635
+      ],
+      "mass_fractions": [
+        0.03792969617247055,
+        0.032333511491286375,
+        0.5061438144982137,
+        0.3348144681050364,
+        0.01305776425609642,
+        0.04338723398561055,
+        0.018032150639371244,
+        0.014301360851915069
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            0.3629948682975214,
+            0.03888361391016954,
+            0.3480785999658825,
+            0.21481817820380306,
+            0.005986624054258848,
+            0.018982460518745487,
+            0.00643151269714253,
+            0.0038241423524767635
+          ],
+          "H": 49647.68192973014,
+          "S": 270.6466423362871,
+          "V": 0.024432004608142006,
+          "viscosity": 0.000029693513376630237,
+          "thermal_conductivity": 0.26379784656065325,
+          "surface_tension": null,
+          "transport_notes": [
+            "Methane's vapor_viscosity at 1123.15 K, outside its fitted range, 90 K to 1000 K",
+            "Ethylene's vapor_viscosity at 1123.15 K, outside its fitted range, 169.41 K to 1000 K",
+            "Ethane's vapor_viscosity at 1123.15 K, outside its fitted range, 90.35 K to 1000 K",
+            "Propylene's vapor_viscosity at 1123.15 K, outside its fitted range, 87.89 K to 1000 K",
+            "Propane's vapor_viscosity at 1123.15 K, outside its fitted range, 85.47 K to 1000 K",
+            "1,3-Butadiene's vapor_viscosity at 1123.15 K, outside its fitted range, 164.25 K to 1000 K",
+            "N-pentane's vapor_viscosity at 1123.15 K, outside its fitted range, 143.42 K to 1000 K",
+            "Methane's vapor_thermal_conductivity at 1123.15 K, outside its fitted range, 90.694 K to 600 K",
+            "Ethylene's vapor_thermal_conductivity at 1123.15 K, outside its fitted range, 170 K to 590.92 K",
+            "Ethane's vapor_thermal_conductivity at 1123.15 K, outside its fitted range, 90.352 K to 1000 K",
+            "Propylene's vapor_thermal_conductivity at 1123.15 K, outside its fitted range, 87.89 K to 1000 K",
+            "Propane's vapor_thermal_conductivity at 1123.15 K, outside its fitted range, 85.47 K to 1000 K",
+            "1,3-Butadiene's vapor_thermal_conductivity at 1123.15 K, outside its fitted range, 164.25 K to 1000 K",
+            "N-pentane's vapor_thermal_conductivity at 1123.15 K, outside its fitted range, 143.42 K to 1000 K"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cooled",
+      "from": "quench",
+      "to": "wet line",
+      "T": 213.14999999999998,
+      "P": 382556.57691554166,
+      "vapour_fraction": 0.9866841074891997,
+      "molar_flow": 287.9663205187359,
+      "mass_flow": 5.5555555555555545,
+      "volume_flow": 1.2754023447738565,
+      "H": -8004.124248148368,
+      "S": 175.71997017926535,
+      "V": 0.004428998302566689,
+      "molar_flows": [
+        104.53029659082038,
+        11.197171226182661,
+        100.23491368348817,
+        61.86040035788728,
+        1.7239461012338777,
+        5.466309309975313,
+        1.8520590467656655,
+        1.1012242023825964
+      ],
+      "mass_flows": [
+        0.21072053429150298,
+        0.17963061939603536,
+        2.8119100805456303,
+        1.8600803783613125,
+        0.0725431347560912,
+        0.2410401888089474,
+        0.10017861466317354,
+        0.07945200473286147
+      ],
+      "mole_fractions": [
+        0.36299486829752137,
+        0.038883613910169534,
+        0.3480785999658824,
+        0.214818178203803,
+        0.005986624054258846,
+        0.018982460518745484,
+        0.006431512697142528,
+        0.0038241423524767626
+      ],
+      "mass_fractions": [
+        0.037929696172470544,
+        0.03233351149128637,
+        0.5061438144982137,
+        0.3348144681050363,
+        0.013057764256096416,
+        0.04338723398561054,
+        0.01803215063937124,
+        0.014301360851915067
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 0.9866841074891997,
+          "mole_fractions": [
+            0.36787826156531406,
+            0.03938061704264085,
+            0.3502908202801079,
+            0.21490867338700909,
+            0.00561525750633429,
+            0.017567272539029784,
+            0.003791199823639191,
+            0.0005678978559248821
+          ],
+          "H": -7297.286427548195,
+          "S": 175.68186366560144,
+          "V": 0.004487815081618537,
+          "viscosity": 0.0000075883413910338014,
+          "thermal_conductivity": 0.0338794087333584,
+          "surface_tension": null,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid",
+          "fraction": 0.013315892510800346,
+          "mole_fractions": [
+            0.0011440555155249083,
+            0.0020565599380798372,
+            0.1841569834057785,
+            0.20811264502220642,
+            0.033504229095985195,
+            0.12384538935079152,
+            0.202074031512301,
+            0.24510610615933254
+          ],
+          "H": -60379.55785823641,
+          "S": 178.54359551218977,
+          "V": 0.00007077889691352401,
+          "viscosity": 0.0002419929953592812,
+          "thermal_conductivity": 0.1441262238467402,
+          "surface_tension": 0.018643903867517568,
+          "transport_notes": [
+            "Hydrogen, Methane, above their Tc, left out: 0.00320062 of the liquid's moles (D9)",
+            "1,3-Butadiene's liquid_viscosity at 213.15 K, outside its fitted range, 250 K to 400 K"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "piped",
+      "from": "wet line",
+      "to": "drum",
+      "T": 213.06331331482994,
+      "P": 380009.5630255061,
+      "vapour_fraction": 0.9867516369997261,
+      "molar_flow": 287.9663205187359,
+      "mass_flow": 5.5555555555555545,
+      "volume_flow": 1.2837424354749964,
+      "H": -8005.259409832364,
+      "S": 175.7677507705357,
+      "V": 0.004457960337731483,
+      "molar_flows": [
+        104.53029659082038,
+        11.197171226182661,
+        100.23491368348817,
+        61.86040035788728,
+        1.7239461012338777,
+        5.466309309975313,
+        1.8520590467656655,
+        1.1012242023825964
+      ],
+      "mass_flows": [
+        0.21072053429150298,
+        0.17963061939603536,
+        2.8119100805456303,
+        1.8600803783613125,
+        0.0725431347560912,
+        0.2410401888089474,
+        0.10017861466317354,
+        0.07945200473286147
+      ],
+      "mole_fractions": [
+        0.3629948682975214,
+        0.03888361391016954,
+        0.3480785999658825,
+        0.21481817820380303,
+        0.005986624054258847,
+        0.018982460518745487,
+        0.006431512697142529,
+        0.003824142352476763
+      ],
+      "mass_fractions": [
+        0.03792969617247055,
+        0.032333511491286375,
+        0.5061438144982137,
+        0.33481446810503634,
+        0.01305776425609642,
+        0.04338723398561055,
+        0.018032150639371244,
+        0.014301360851915069
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 0.9867516369997261,
+          "mole_fractions": [
+            0.3678532883690081,
+            0.03937821608681225,
+            0.35028815285570203,
+            0.21491690743277833,
+            0.00561769508023046,
+            0.017577111784069184,
+            0.003799101420318548,
+            0.0005695269710812077
+          ],
+          "H": -7300.509882221855,
+          "S": 175.72976565542962,
+          "V": 0.00451686299351962,
+          "viscosity": 0.0000075848660349439134,
+          "thermal_conductivity": 0.03385851558079141,
+          "surface_tension": null,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid",
+          "fraction": 0.013248363000273808,
+          "mole_fractions": [
+            0.0011347683989362798,
+            0.0020451375296740675,
+            0.18350883908132204,
+            0.20746472417260797,
+            0.03346483166765351,
+            0.12365427276216588,
+            0.20249619907454014,
+            0.24623122731310015
+          ],
+          "H": -60495.725592717135,
+          "S": 178.5969210243856,
+          "V": 0.00007083024313990317,
+          "viscosity": 0.00024280977170538083,
+          "thermal_conductivity": 0.14418666479843528,
+          "surface_tension": 0.018678540386814012,
+          "transport_notes": [
+            "Hydrogen, Methane, above their Tc, left out: 0.00317991 of the liquid's moles (D9)",
+            "1,3-Butadiene's liquid_viscosity at 213.063 K, outside its fitted range, 250 K to 400 K"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "gas",
+      "from": "drum",
+      "to": null,
+      "T": 213.0633133148299,
+      "P": 380009.5630255061,
+      "vapour_fraction": 1,
+      "molar_flow": 284.15123817264913,
+      "mass_flow": 5.376244583033654,
+      "volume_flow": 1.2834722122648181,
+      "H": -7300.509882221704,
+      "S": 175.72976565542928,
+      "V": 0.004516862993519619,
+      "molar_flows": [
+        104.52596735593468,
+        11.189368858097879,
+        99.53481235115805,
+        61.0689053512604,
+        1.5962750127238596,
+        4.994558076941913,
+        1.0795193725268244,
+        0.16183179400546974
+      ],
+      "mass_flows": [
+        0.21071180707348158,
+        0.17950544990603523,
+        2.792269997849507,
+        1.8362809150070487,
+        0.0671707736529162,
+        0.22023803513759982,
+        0.058391634667724936,
+        0.011675969739341836
+      ],
+      "mole_fractions": [
+        0.3678532883690098,
+        0.03937821608681242,
+        0.3502881528557026,
+        0.21491690743277772,
+        0.0056176950802303725,
+        0.017577111784067755,
+        0.003799101420317982,
+        0.0005695269710812995
+      ],
+      "mass_fractions": [
+        0.03919312148454807,
+        0.03338863162448342,
+        0.5193718319031371,
+        0.3415545715315819,
+        0.012493995132753745,
+        0.04096503269821962,
+        0.010861045059593672,
+        0.0021717705656823802
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 1,
+          "mole_fractions": [
+            0.3678532883690098,
+            0.03937821608681242,
+            0.3502881528557026,
+            0.21491690743277772,
+            0.0056176950802303725,
+            0.017577111784067755,
+            0.003799101420317982,
+            0.0005695269710812995
+          ],
+          "H": -7300.509882221704,
+          "S": 175.72976565542928,
+          "V": 0.004516862993519619,
+          "viscosity": 0.000007584866034943919,
+          "thermal_conductivity": 0.03385851558079157,
+          "surface_tension": null,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid",
+          "fraction": 0,
+          "mole_fractions": [
+            0.001134768398937183,
+            0.0020451375296748737,
+            0.18350883908134258,
+            0.207464724172654,
+            0.03346483166764965,
+            0.12365427276223202,
+            0.2024961990745081,
+            0.2462312273130016
+          ],
+          "H": -60495.72559271389,
+          "S": 178.59692102437916,
+          "V": 0.00007083024313989873,
+          "viscosity": 0.0002428097717053446,
+          "thermal_conductivity": 0.14418666479843448,
+          "surface_tension": 0.018678540386812534,
+          "transport_notes": [
+            "Hydrogen, Methane, above their Tc, left out: 0.00317991 of the liquid's moles (D9)",
+            "1,3-Butadiene's liquid_viscosity at 213.063 K, outside its fitted range, 250 K to 400 K"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "liquid",
+      "from": "drum",
+      "to": null,
+      "T": 213.0633133148299,
+      "P": 380009.5630255061,
+      "vapour_fraction": 0,
+      "molar_flow": 3.8150823460868337,
+      "mass_flow": 0.1793109725218987,
+      "volume_flow": 0.0002702232101720657,
+      "H": -60495.72559271389,
+      "S": 178.59692102437916,
+      "V": 0.00007083024313989873,
+      "molar_flows": [
+        0.004329234885682468,
+        0.0078023680847822486,
+        0.7001013323301197,
+        0.7914950066268667,
+        0.1276710885100178,
+        0.47175123303339733,
+        0.7725396742388408,
+        0.9393924083771266
+      ],
+      "mass_flows": [
+        0.000008727218021349573,
+        0.00012516949000011924,
+        0.019640082696123315,
+        0.023799463354263254,
+        0.005372361103174995,
+        0.020802153671347474,
+        0.041786979995448593,
+        0.06777603499351963
+      ],
+      "mole_fractions": [
+        0.001134768398937183,
+        0.0020451375296748737,
+        0.18350883908134258,
+        0.207464724172654,
+        0.03346483166764965,
+        0.12365427276223202,
+        0.2024961990745081,
+        0.2462312273130016
+      ],
+      "mass_fractions": [
+        0.00004867085320327368,
+        0.0006980581736838925,
+        0.10953084699668743,
+        0.13272731177316374,
+        0.029961139731808018,
+        0.11601160474887823,
+        0.2330419572641896,
+        0.3779804104583858
+      ],
+      "phases": [
+        {
+          "phase": "vapour",
+          "fraction": 0,
+          "mole_fractions": [
+            0.3678532883690098,
+            0.03937821608681242,
+            0.3502881528557026,
+            0.21491690743277772,
+            0.0056176950802303725,
+            0.017577111784067755,
+            0.003799101420317982,
+            0.0005695269710812995
+          ],
+          "H": -7300.509882221704,
+          "S": 175.72976565542928,
+          "V": 0.004516862993519619,
+          "viscosity": 0.000007584866034943919,
+          "thermal_conductivity": 0.03385851558079157,
+          "surface_tension": null,
+          "transport_notes": []
+        },
+        {
+          "phase": "liquid",
+          "fraction": 1,
+          "mole_fractions": [
+            0.001134768398937183,
+            0.0020451375296748737,
+            0.18350883908134258,
+            0.207464724172654,
+            0.03346483166764965,
+            0.12365427276223202,
+            0.2024961990745081,
+            0.2462312273130016
+          ],
+          "H": -60495.72559271389,
+          "S": 178.59692102437916,
+          "V": 0.00007083024313989873,
+          "viscosity": 0.0002428097717053446,
+          "thermal_conductivity": 0.14418666479843448,
+          "surface_tension": 0.018678540386812534,
+          "transport_notes": [
+            "Hydrogen, Methane, above their Tc, left out: 0.00317991 of the liquid's moles (D9)",
+            "1,3-Butadiene's liquid_viscosity at 213.063 K, outside its fitted range, 250 K to 400 K"
+          ]
+        }
+      ]
+    }
+  ],
+  "units": [
+    {
+      "name": "feed line",
+      "type": "pipe",
+      "inlets": [
+        "ethane"
+      ],
+      "outlets": [
+        "to the furnace"
+      ],
+      "energy": [
+        {
+          "name": "duty",
+          "rate": -57375.093312071884
+        }
+      ],
+      "balance": {
+        "component": 0,
+        "energy": 0
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null,
+      "pipe": {
+        "friction": 17443.753028627292,
+        "rise": 0,
+        "acceleration": -0.3299441689559899,
+        "points": [
+          {
+            "length": 0,
+            "T": 298.13507747058986,
+            "P": 800000,
+            "vapour_fraction": 1,
+            "speed": 7.4214471833580005,
+            "liquid_holdup": 0,
+            "flow": "gas",
+            "reynolds": 2496633.172899428,
+            "friction_factor": 0.013470582472161473
+          },
+          {
+            "length": 0.060170236057893484,
+            "T": 298.13473557120057,
+            "P": 799999.1244384745,
+            "vapour_fraction": 1,
+            "speed": 7.421445486578943,
+            "liquid_holdup": 0,
+            "flow": "gas",
+            "reynolds": 2496635.394888076,
+            "friction_factor": 0.01347058205403529
+          },
+          {
+            "length": 0.6618725966368283,
+            "T": 298.1313168755015,
+            "P": 799990.3688348847,
+            "vapour_fraction": 1,
+            "speed": 7.421428527538973,
+            "liquid_holdup": 0,
+            "flow": "gas",
+            "reynolds": 2496657.613161399,
+            "friction_factor": 0.01347057787311481
+          },
+          {
+            "length": 6.678896202426176,
+            "T": 298.09715972164577,
+            "P": 799902.8139616569,
+            "vapour_fraction": 1,
+            "speed": 7.421259811872358,
+            "liquid_holdup": 0,
+            "flow": "gas",
+            "reynolds": 2496879.634638859,
+            "friction_factor": 0.013470536098029406
+          },
+          {
+            "length": 66.84913226031965,
+            "T": 297.75855247838183,
+            "P": 799027.377637167,
+            "vapour_fraction": 1,
+            "speed": 7.419659806728318,
+            "liquid_holdup": 0,
+            "flow": "gas",
+            "reynolds": 2499083.782592358,
+            "friction_factor": 0.013470121742222108
+          },
+          {
+            "length": 186.84913226031966,
+            "T": 297.0991064937849,
+            "P": 797282.0109245196,
+            "vapour_fraction": 1,
+            "speed": 7.416937147588862,
+            "liquid_holdup": 0,
+            "flow": "gas",
+            "reynolds": 2503393.2722902233,
+            "friction_factor": 0.013469313552629402
+          },
+          {
+            "length": 306.84913226031966,
+            "T": 296.4602689912627,
+            "P": 795537.2570554581,
+            "vapour_fraction": 1,
+            "speed": 7.414828033938145,
+            "liquid_holdup": 0,
+            "flow": "gas",
+            "reynolds": 2507589.673682079,
+            "friction_factor": 0.013468529037946346
+          },
+          {
+            "length": 426.84913226031966,
+            "T": 295.841443043564,
+            "P": 793792.9712694846,
+            "vapour_fraction": 1,
+            "speed": 7.413320364141342,
+            "liquid_holdup": 0,
+            "flow": "gas",
+            "reynolds": 2511675.286076092,
+            "friction_factor": 0.013467767562634892
+          },
+          {
+            "length": 546.8491322603197,
+            "T": 295.2420459777404,
+            "P": 792049.0117042407,
+            "vapour_fraction": 1,
+            "speed": 7.4124022740083335,
+            "liquid_holdup": 0,
+            "flow": "gas",
+            "reynolds": 2515652.4085241784,
+            "friction_factor": 0.013467028503319683
+          },
+          {
+            "length": 666.8491322603197,
+            "T": 294.66150922992335,
+            "P": 790305.2393356701,
+            "vapour_fraction": 1,
+            "speed": 7.412062140023191,
+            "liquid_holdup": 0,
+            "flow": "gas",
+            "reynolds": 2519523.33647235,
+            "friction_factor": 0.013466311248872981
+          },
+          {
+            "length": 786.8491322603197,
+            "T": 294.0992781874626,
+            "P": 788561.5179176264,
+            "vapour_fraction": 1,
+            "speed": 7.412288582064056,
+            "liquid_holdup": 0,
+            "flow": "gas",
+            "reynolds": 2523290.358617286,
+            "friction_factor": 0.013465615200473438
+          },
+          {
+            "length": 906.8491322603197,
+            "T": 293.5548120195634,
+            "P": 786817.7139210405,
+            "vapour_fraction": 1,
+            "speed": 7.413070465639015,
+            "liquid_holdup": 0,
+            "flow": "gas",
+            "reynolds": 2526955.753964988,
+            "friction_factor": 0.013464939771640382
+          },
+          {
+            "length": 1026.8491322603197,
+            "T": 293.0275834975453,
+            "P": 785073.6964727538,
+            "vapour_fraction": 1,
+            "speed": 7.414396903664359,
+            "liquid_holdup": 0,
+            "flow": "gas",
+            "reynolds": 2530521.789086579,
+            "friction_factor": 0.013464284388245132
+          },
+          {
+            "length": 1146.8491322603197,
+            "T": 292.51707880578306,
+            "P": 783329.3372941167,
+            "vapour_fraction": 1,
+            "speed": 7.41625725781096,
+            "liquid_holdup": 0,
+            "flow": "gas",
+            "reynolds": 2533990.7155659776,
+            "friction_factor": 0.013463648488500955
+          },
+          {
+            "length": 1200,
+            "T": 292.29617748645353,
+            "P": 782556.5769155417,
+            "vapour_fraction": 1,
+            "speed": 7.417249155142739,
+            "liquid_holdup": 0,
+            "flow": "gas",
+            "reynolds": 2535496.7367343735,
+            "friction_factor": 0.013463372915935405
+          }
+        ]
+      },
+      "yields": null
+    },
+    {
+      "name": "furnace",
+      "type": "yield_reactor",
+      "inlets": [
+        "to the furnace"
+      ],
+      "outlets": [
+        "cracked gas"
+      ],
+      "energy": [
+        {
+          "name": "duty",
+          "rate": 29832298.469832018
+        }
+      ],
+      "balance": {
+        "component": 1.7938044112497668e-15,
+        "energy": 0
+      },
+      "profile": null,
+      "warnings": [
+        "its yields keep the mass but not each element: 0.0143 % more H comes out than goes in, 0.00379 % less C comes out than goes in"
+      ],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null,
+      "pipe": null,
+      "yields": {
+        "mass": 3.454434988385295,
+        "made": [
+          {
+            "component": "hydrogen",
+            "rate": 0.21072053429150298
+          },
+          {
+            "component": "methane",
+            "rate": 0.17963061939603536
+          },
+          {
+            "component": "ethylene",
+            "rate": 2.8119100805456303
+          },
+          {
+            "component": "propylene",
+            "rate": 0.0725431347560912
+          },
+          {
+            "component": "1,3-butadiene",
+            "rate": 0.10017861466317354
+          },
+          {
+            "component": "n-pentane",
+            "rate": 0.07945200473286147
+          }
+        ],
+        "elements": [
+          {
+            "element": "H",
+            "in": 1104.1944806150132,
+            "out": 1104.3525307640389
+          },
+          {
+            "element": "C",
+            "in": 369.8869299749961,
+            "out": 369.87292274153674
+          }
+        ],
+        "no_formula": []
+      }
+    },
+    {
+      "name": "quench",
+      "type": "heater",
+      "inlets": [
+        "cracked gas"
+      ],
+      "outlets": [
+        "cooled"
+      ],
+      "energy": [
+        {
+          "name": "duty",
+          "rate": -16601778.496303001
+        }
+      ],
+      "balance": {
+        "component": 0,
+        "energy": 6.926542159876147e-16
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
+    },
+    {
+      "name": "wet line",
+      "type": "pipe",
+      "inlets": [
+        "cooled"
+      ],
+      "outlets": [
+        "piped"
+      ],
+      "energy": [
+        {
+          "name": "lift",
+          "rate": -326.8883333333332
+        }
+      ],
+      "balance": {
+        "component": 0,
+        "energy": 1.8248993260297667e-15
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null,
+      "pipe": {
+        "friction": 2054.657640478152,
+        "rise": 482.66591866203714,
+        "acceleration": 9.690330895377542,
+        "points": [
+          {
+            "length": 0,
+            "T": 213.14999999999998,
+            "P": 382556.57691554166,
+            "vapour_fraction": 0.9866841074891999,
+            "speed": 13.256266945420606,
+            "liquid_holdup": 0.00609066819961213,
+            "flow": "distributed",
+            "reynolds": 2645923.4334752248,
+            "friction_factor": 0.023401662170660392
+          },
+          {
+            "length": 0.06592361385897227,
+            "T": 213.1499287811166,
+            "P": 382554.48297769023,
+            "vapour_fraction": 0.9866841628501453,
+            "speed": 13.256337736273794,
+            "liquid_holdup": 0.00609063264902618,
+            "flow": "distributed",
+            "reynolds": 2645924.526959179,
+            "friction_factor": 0.023401676707613357
+          },
+          {
+            "length": 0.725159752448695,
+            "T": 213.1492165729358,
+            "P": 382533.54315647826,
+            "vapour_fraction": 0.9866847164853988,
+            "speed": 13.257045702419235,
+            "liquid_holdup": 0.0060902771340975775,
+            "flow": "distributed",
+            "reynolds": 2645935.4621472983,
+            "friction_factor": 0.02340182208701133
+          },
+          {
+            "length": 7.317521138345922,
+            "T": 213.14209255388025,
+            "P": 382324.10064397845,
+            "vapour_fraction": 0.9866902554224803,
+            "speed": 13.264131130629602,
+            "liquid_holdup": 0.006086721076696101,
+            "flow": "distributed",
+            "reynolds": 2646044.8489256282,
+            "friction_factor": 0.023403276868829523
+          },
+          {
+            "length": 15.317521138345922,
+            "T": 213.1334426367681,
+            "P": 382069.8284350051,
+            "vapour_fraction": 0.9866969833835478,
+            "speed": 13.272743589965236,
+            "liquid_holdup": 0.006082403489470042,
+            "flow": "distributed",
+            "reynolds": 2646177.677920823,
+            "friction_factor": 0.023405044700512016
+          },
+          {
+            "length": 23.317521138345924,
+            "T": 213.12478751582864,
+            "P": 381815.4371852799,
+            "vapour_fraction": 0.9867037182842988,
+            "speed": 13.281371565793636,
+            "liquid_holdup": 0.006078083463740715,
+            "flow": "distributed",
+            "reynolds": 2646310.600654169,
+            "friction_factor": 0.023406815188820627
+          },
+          {
+            "length": 31.317521138345924,
+            "T": 213.11612718037622,
+            "P": 381560.92662421946,
+            "vapour_fraction": 0.9867104601371263,
+            "speed": 13.29001510644855,
+            "liquid_holdup": 0.006073760995057163,
+            "flow": "distributed",
+            "reynolds": 2646443.6173167303,
+            "friction_factor": 0.023408588341183204
+          },
+          {
+            "length": 39.317521138345924,
+            "T": 213.10746161968967,
+            "P": 381306.29648034053,
+            "vapour_fraction": 0.9867172089544626,
+            "speed": 13.298674260477345,
+            "liquid_holdup": 0.006069436078953992,
+            "flow": "distributed",
+            "reynolds": 2646576.728100317,
+            "friction_factor": 0.02341036416505808
+          },
+          {
+            "length": 47.317521138345924,
+            "T": 213.0987908230116,
+            "P": 381051.5464812561,
+            "vapour_fraction": 0.9867239647487778,
+            "speed": 13.307349076641987,
+            "liquid_holdup": 0.006065108710951765,
+            "flow": "distributed",
+            "reynolds": 2646709.933197516,
+            "friction_factor": 0.023412142667933983
+          },
+          {
+            "length": 55.317521138345924,
+            "T": 213.0901147795491,
+            "P": 380796.676353671,
+            "vapour_fraction": 0.9867307275325824,
+            "speed": 13.316039603920359,
+            "liquid_holdup": 0.006060778886556503,
+            "flow": "distributed",
+            "reynolds": 2646843.2328017163,
+            "friction_factor": 0.023413923857330377
+          },
+          {
+            "length": 63.317521138345924,
+            "T": 213.08143347847303,
+            "P": 380541.6858233778,
+            "vapour_fraction": 0.9867374973184256,
+            "speed": 13.324745891507456,
+            "liquid_holdup": 0.00605644660125991,
+            "flow": "distributed",
+            "reynolds": 2646976.6271071546,
+            "friction_factor": 0.02341570774079753
+          },
+          {
+            "length": 71.31752113834592,
+            "T": 213.07274690891757,
+            "P": 380286.5746152526,
+            "vapour_fraction": 0.9867442741188963,
+            "speed": 13.333467988816608,
+            "liquid_holdup": 0.006052111850539296,
+            "flow": "distributed",
+            "reynolds": 2647110.1163089667,
+            "friction_factor": 0.023417494325916603
+          },
+          {
+            "length": 79.31752113834592,
+            "T": 213.06405505998055,
+            "P": 380031.3424532508,
+            "vapour_fraction": 0.9867510579466219,
+            "speed": 13.342205945480748,
+            "liquid_holdup": 0.006047774629857437,
+            "flow": "distributed",
+            "reynolds": 2647243.700603257,
+            "friction_factor": 0.023419283620299925
+          },
+          {
+            "length": 80,
+            "T": 213.06331331482994,
+            "P": 380009.5630255061,
+            "vapour_fraction": 0.9867516369997261,
+            "speed": 13.342952115113416,
+            "liquid_holdup": 0.0060474045076876655,
+            "flow": "distributed",
+            "reynolds": 2647255.1010689293,
+            "friction_factor": 0.02341943639041716
+          }
+        ]
+      },
+      "yields": null
+    },
+    {
+      "name": "drum",
+      "type": "flash_drum",
+      "inlets": [
+        "piped"
+      ],
+      "outlets": [
+        "gas",
+        "liquid"
+      ],
+      "energy": [
+        {
+          "name": "duty",
+          "rate": -2.0954757928848267e-8
+        }
+      ],
+      "balance": {
+        "component": 6.869224067915442e-17,
+        "energy": 1.1410261264936718e-16
+      },
+      "profile": null,
+      "warnings": [],
+      "column": null,
+      "shortcut": null,
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
+    }
+  ],
+  "solver": {
+    "method": "wegstein",
+    "tol": 1e-9,
+    "max_iterations": 100
+  },
+  "blocks": [
+    {
+      "units": [
+        "feed line"
+      ],
+      "tears": [],
+      "cycles": 0,
+      "solved_by": "",
+      "iterations": 0,
+      "residuals": [],
+      "specs": [],
+      "spec_residuals": [],
+      "loops": []
+    },
+    {
+      "units": [
+        "furnace"
+      ],
+      "tears": [],
+      "cycles": 0,
+      "solved_by": "",
+      "iterations": 0,
+      "residuals": [],
+      "specs": [],
+      "spec_residuals": [],
+      "loops": []
+    },
+    {
+      "units": [
+        "quench"
+      ],
+      "tears": [],
+      "cycles": 0,
+      "solved_by": "",
+      "iterations": 0,
+      "residuals": [],
+      "specs": [],
+      "spec_residuals": [],
+      "loops": []
+    },
+    {
+      "units": [
+        "wet line"
+      ],
+      "tears": [],
+      "cycles": 0,
+      "solved_by": "",
+      "iterations": 0,
+      "residuals": [],
+      "specs": [],
+      "spec_residuals": [],
+      "loops": []
+    },
+    {
+      "units": [
+        "drum"
+      ],
+      "tears": [],
+      "cycles": 0,
+      "solved_by": "",
+      "iterations": 0,
+      "residuals": [],
+      "specs": [],
+      "spec_residuals": [],
+      "loops": []
+    }
+  ],
+  "notes": [],
+  "balance": {
+    "component": 1.0856164923085666e-16,
+    "energy": 2.190721256746291e-15
+  },
+  "worst_unit": {
+    "component": 1.7938044112497668e-15,
+    "energy": 1.8248993260297667e-15
+  },
+  "specs": [],
+  "loops": [],
+  "models": [],
+  "crossings": []
+}

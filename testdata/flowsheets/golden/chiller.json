@@ -428,7 +428,9 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "chiller",
@@ -582,7 +584,9 @@
             "T_cold": 253.79124031609123
           }
         ]
-      }
+      },
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "compressor",
@@ -607,7 +611,9 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
     },
     {
       "name": "condenser",
@@ -632,7 +638,9 @@
       "warnings": [],
       "column": null,
       "shortcut": null,
-      "exchanger": null
+      "exchanger": null,
+      "pipe": null,
+      "yields": null
     }
   ],
   "solver": {

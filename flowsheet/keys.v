@@ -1,6 +1,7 @@
 module flowsheet
 
 import quantity
+import transport
 
 // The keys a unit type reads (M14 step 3): the editor's completion offers
 // them. A maker is a function, which says nothing of its keys but by
@@ -51,7 +52,8 @@ pub fn unit_keys(kind string, makers map[string]Maker, context Context) []UnitKe
 	maker := all[kind] or { return [] }
 	ctx := Context{
 		...context
-		format: if context.format == 0 { file_formats.last() } else { context.format }
+		format:    if context.format == 0 { file_formats.last() } else { context.format }
+		transport: context.transport or { transport.Mixture{} }
 	}
 	names := if ctx.records.len > 0 { ctx.records.map(it.name) } else { ['a', 'b'] }
 	mut reads := &Reads{}

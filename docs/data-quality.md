@@ -1302,6 +1302,18 @@ short diene or alkyne has the worst heat capacity, and no oil's cut is one.
 | PR's vapour pressure at the boiling point | 141 | 0.73% | +7.07% | N-hexacosane |
 | PR's vapour pressure 50 K below it | 141 | 2.79% | -14.10% | 3,3,5-Trimethylheptane |
 
+And of a cut's transport (its D11, as step 12 has it), at temperatures inside each
+compound's own correlation. Twu fitted the n-alkanes first and then what's denser.
+
+| Estimate | Compounds | Mean error | Worst | Of |
+|---|---|---|---|---|
+| The liquid's viscosity at 300 K | 134 | 13.26% | +88.77% | P-diisopropylbenzene |
+| The liquid's viscosity at 350 K | 132 | 11.77% | +69.91% | P-diisopropylbenzene |
+| The liquid's viscosity at 0.7 Tc | 121 | 15.00% | +64.35% | 1,2,3,5-Tetramethylbenzene |
+| The gas's viscosity at 500 K | 141 | 3.63% | +16.27% | Alpha-pinene |
+| Surface tension at 300 K | 138 | 3.45% | -20.74% | Dimethylacetylene |
+| The liquid's density at 0.7 Tc | 141 | 0.83% | +3.52% | 1-Methyl-4-n-propylbenzene |
+
 ### Hydrocarbons whose own data don't agree (14)
 
 Found measuring them, and left out above. Nothing here is fixed. Another

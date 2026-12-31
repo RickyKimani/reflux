@@ -8,7 +8,19 @@ import reactors
 
 // by_differences are the keys that no unit takes exactly, and why. A Python unit's
 // parameters are its class's to say (jacobian_test.v).
-const by_differences = map[string]string{}
+const by_differences = {
+	'pipe.length':    whole_pipe
+	'pipe.diameter':  whole_pipe
+	'pipe.roughness': whole_pipe
+	'pipe.rise':      whole_pipe
+	'pipe.fittings':  whole_pipe
+	'pipe.duty':      whole_pipe
+	'pipe.U':         whole_pipe
+	'pipe.outside_T': whole_pipe
+}
+
+// whole_pipe is why a pipe is differenced alone (M16's D17).
+const whole_pipe = "the patterns of two phases' flow have edges"
 
 // not_numbers are the keys that hold a count or a name, which nothing varies.
 const not_numbers = {
@@ -31,7 +43,7 @@ fn test_every_number_is_taken_exactly_or_said_not_to_be() {
 	mut kinds := flowsheet.built_in_makers().keys()
 	kinds << makers().keys()
 	kinds = kinds.filter(it != 'python')
-	assert kinds.len == 19
+	assert kinds.len == 21
 	exact := exact_of_each()!
 	for kind in kinds {
 		taken := exact[kind] or {
@@ -109,8 +121,6 @@ volume = "1 m^3"
 fn add(l flowsheet.Loaded, mut out map[string][]string) {
 	for i, p in l.sheet.units {
 		u := p.unit
-		if u is flowsheet.Differentiable {
-			out[l.types[i]] = u.exact_inputs()
-		}
+		out[l.types[i]] = if u is flowsheet.Differentiable { u.exact_inputs() } else { []string{} }
 	}
 }

@@ -587,8 +587,12 @@ pub:
 	second_start bool = true
 }
 
-// solve solves the column by D7's strategy from D8's start.
+// solve solves the column by D7's strategy from D8's start. One with efficiencies
+// starts from its answer with perfect trays (continuation.v).
 pub fn (col &Column) solve(params SolveParams) !Solution {
+	if col.imperfect() && params.method != .newton {
+		return col.from_perfect_trays(params)
+	}
 	return col.solve_from(params.start, params) or {
 		first := err
 		ends := int(col.config.condenser != .none) + int(col.config.reboiler != .none)

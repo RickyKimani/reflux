@@ -143,6 +143,60 @@ estimates = { T_top = "290 K", T_bottom = "380 K", distillate = "40 mol/s", bott
 	})!
 }
 
+// Trays with Murphree efficiencies (M16's step 11): one for the column and another for a
+// run of its stages, each a number that can be varied.
+const trayed = small.replace('format = 9', 'format = 11').replace('specs = [', 'efficiency = "70 %"
+specs = [') + '
+[[unit.column.efficiencies]]
+from = 3
+to = 4
+efficiency = "55 %"
+
+[[unit.column.efficiencies]]
+from = 6
+to = 6
+efficiency = 0.9
+'
+
+fn test_trays_with_efficiencies() {
+	l := load(trayed)!
+	assert l.inputs_of('column').map(it.path) == ['pressure', 'efficiency', 'efficiencies[0].efficiency',
+		'efficiencies[1].efficiency', 'specs[0]', 'specs[1]']
+	tangentcheck.hold(l, 'trays', {
+		'': tangentcheck.Limits{
+			off:      1e-5
+			conserve: 1e-12
+		}
+	})!
+}
+
+// The same with a vapour product, which leaves its tray short of equilibrium, from the
+// top of a column with a reboiler alone and from the side.
+fn test_vapour_from_a_tray_with_an_efficiency() {
+	text := head.replace('format = 9', 'format = 11') + '
+[unit.column]
+type = "column"
+stages = 6
+feeds = { feed = 1 }
+feed = "feed"
+vapour = "top"
+side = "side"
+bottoms = "bottom"
+condenser = "none"
+reboiler = "partial"
+pressure = "15 bar"
+efficiency = "60 %"
+draws = [{ port = "side", stage = 3, phase = "vapour", rate = "4 mol/s" }]
+specs = ["bottoms.F = 40 mol/s"]
+'
+	tangentcheck.hold(load(text)!, 'vapour products', {
+		'': tangentcheck.Limits{
+			off:      1e-5
+			conserve: 1e-12
+		}
+	})!
+}
+
 // A total condenser's reflux subcooled to a T and by a margin, its product's
 // T in a spec, and the pressure given at both ends.
 fn test_a_subcooled_reflux() {
@@ -201,6 +255,22 @@ pressure = "20 bar"
 			conserve: 1e-12
 		}
 	})!
+	// With real trays, the bottom one's rising vapour the gas's own; and with the gas
+	// cooled until part of it is liquid, only what of it is vapour.
+	trays := text.replace('format = 9', 'format = 11').replace('stages = 5', 'stages = 5
+efficiency = "50 %"')
+	// The cold gas's differences are 1.3e-5 off, a quarter of their own estimate.
+	for name, gas in {
+		'absorber, trays':      trays
+		'absorber, a cold gas': trays.replace_once('T = "300 K"', 'T = "250 K"')
+	} {
+		tangentcheck.hold(load(gas)!, name, {
+			'': tangentcheck.Limits{
+				off:      2e-5
+				conserve: 1e-12
+			}
+		})!
+	}
 }
 
 // On an activity model, whose liquid has Poynting's term or none, and a

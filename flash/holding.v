@@ -83,11 +83,18 @@ struct Holding {
 	z    []f64
 	held [2]Held
 	want [2]f64
+	// trusted is with the phases it settles in taken as all there are, for whoever proves
+	// it later (Following).
+	trusted bool
 }
 
 // holding is the state of what holds these, from r, its state an instant
 // before: the amounts it had needn't be r's, nor need its phases.
 pub fn (r FlashResult) holding(fluid thermo.Fluid, hold Hold) !FlashResult {
+	return r.settling(fluid, hold, false)!
+}
+
+fn (r FlashResult) settling(fluid thermo.Fluid, hold Hold, trusted bool) !FlashResult {
 	fl := thermo.Fluid{
 		...fluid
 		model: thermo.for_one_thread(fluid.model)
@@ -109,7 +116,7 @@ pub fn (r FlashResult) holding(fluid thermo.Fluid, hold Hold) !FlashResult {
 			want[q] = x / total
 		}
 	}
-	h := Holding{fl, normalised(hold.n), hold.held, want}
+	h := Holding{fl, normalised(hold.n), hold.held, want, trusted}
 	return h.solve(r)
 }
 
@@ -163,6 +170,9 @@ fn (h Holding) solve(r FlashResult) !FlashResult {
 			continue
 		}
 		steps += got.steps
+		if h.trusted {
+			return h.answer(got, steps)
+		}
 		due, by := h.due(got)!
 		if due.len == 0 {
 			return h.answer(got, steps)

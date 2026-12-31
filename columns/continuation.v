@@ -199,6 +199,65 @@ fn (col &Column) from_fewer_stages(params SolveParams) !Solution {
 	}
 }
 
+// Continuation in the trays' efficiencies (M16's step 11): a column with them is solved
+// with perfect trays first, by everything above, and Newton then brings them in from that
+// answer, the whole way at once where it can and in steps where it can't. Inside-out's
+// component balances are a tridiagonal system because each vapour leaves in equilibrium
+// with its own liquid, which these don't.
+fn (col &Column) from_perfect_trays(params SolveParams) !Solution {
+	perfect := new_column(col.fluid, Config{
+		...col.config
+		efficiency:   1.0
+		efficiencies: []
+	})!
+	first := perfect.solve(params) or {
+		// What only the real trays can meet, a T on a stage for one, is left to Newton.
+		why := err
+		x0, u0 := col.start_as(params.start)!
+		sol := col.newton(x0, u0, params.newton) or {
+			return error('${err.msg()}; and with perfect trays: ${why.msg()}')
+		}
+		return Solution{
+			...sol
+			fallback: 'with perfect trays: ${why.msg()}'
+		}
+	}
+	mut at := first
+	mut iterations := 0
+	mut done, mut step := 0.0, 1.0
+	mut tried := 0
+	for done < 1.0 {
+		next := math.min(1.0, done + step)
+		moved := Column{
+			...*col
+			eff: col.eff.map(1.0 - next * (1.0 - it))
+		}
+		tried++
+		at = (if next == 1.0 { *col } else { moved }).newton(at.x, at.u, NewtonParams{
+			...params.newton
+			max_iterations: math.min(params.newton.max_iterations, step_iterations)
+		}) or {
+			why := err.msg()
+			step *= 0.5
+			if step < smallest_step || tried >= most_steps {
+				return error('it was solved with perfect trays, and ${quantity.figures(100 * done, 3)} % of the way from them to the efficiencies given: ${why}')
+			}
+			continue
+		}
+		iterations += at.iterations
+		done = next
+		step *= 2.0
+	}
+	return Solution{
+		...at
+		method:     'Naphtali–Sandholm, from perfect trays'
+		iterations: iterations
+		outer:      first.outer
+		inner:      first.inner
+		fallback:   first.fallback
+	}
+}
+
 // Continuation in a spec (M16's step 10): a column with a condenser or a reboiler alone,
 // which nothing else solves, is solved at the ratio its start is made for, and its own
 // spec then brought in from what it's worth there, a step at a time, each solve from the

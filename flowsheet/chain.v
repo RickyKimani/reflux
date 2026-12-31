@@ -82,7 +82,7 @@ fn (mut out UnitTangents) add_difference(unit string, along Swept, path string, 
 	if v == 0.0 {
 		return bad_spec(unit, 'unit.${unit}.${path} is 0 here, which gives its difference no step')
 	}
-	d := difference(along, at.outcome, difference_step * math.abs(v)) or {
+	d := difference(along, at.outcome, difference_step * math.abs(v), at.once) or {
 		return no_derivative(unit, err)
 	}
 	put(d.slope, row, at.outcome, mut out.outlets, mut out.energy)
