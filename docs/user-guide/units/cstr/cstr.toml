@@ -1,0 +1,32 @@
+# The CSTR's example in the user guide: ethane cracked to ethylene,
+# thinned with steam.
+format = 9
+
+[components]
+names = ["ethane", "water", "ethylene", "hydrogen"]
+
+[model]
+equation = "PR"
+
+[feed.feed1]
+T = "1100 K"
+P = "2 bar"
+flow = "400 kmol/h"
+mole_fractions = { ethane = 0.6, water = 0.4 }
+
+[reaction.cracking]
+equation = "C2H6 = C2H4 + H2"
+law = "power_law"
+k = { k_ref = "0.072 s^-1", Ea = "82 kcal/mol", T_ref = "1000 K" }
+orders = { C2H6 = 1 }
+K = "gibbs"
+basis = "concentration"
+per = "volume"
+
+[unit.reactor1]
+type = "cstr"
+in = "feed1"
+out = "product"
+reactions = ["cracking"]
+volume = "2 m^3"
+T = "1100 K"

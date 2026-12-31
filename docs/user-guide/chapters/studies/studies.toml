@@ -1,0 +1,36 @@
+# The first flowsheet, at many temperatures and at the best one.
+format = 9
+
+[components]
+names = ["methane", "ethane", "propane", "n-butane"]
+
+[model]
+equation = "PR"
+
+[feed.gas]
+T = "30 degC"
+P = "40 bar"
+flow = "1000 kmol/h"
+mole_fractions = { methane = 0.8, ethane = 0.1, propane = 0.06, "n-butane" = 0.04 }
+
+[unit.heater1]
+type = "heater"
+in = "gas"
+out = "cold"
+outlet_T = "-20 degC"
+
+[unit.drum1]
+type = "flash_drum"
+in = "cold"
+vapour = "sales_gas"
+liquid = "liquid"
+duty = "0 W"
+
+[study.cooling]
+vary = [{ key = "unit.heater1.outlet_T", from = "-50 degC", to = "10 degC", points = 13 }]
+report = { propane_recovered = "liquid.n[propane] / gas.n[propane]", heat_removed = "-heater1.duty" }
+
+[optimize.best]
+vary = [{ key = "unit.heater1.outlet_T", between = ["-60 degC", "10 degC"] }]
+maximize = "liquid.n[propane]"
+subject_to = ["heater1.duty >= -1200 kW"]

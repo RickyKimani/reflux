@@ -4,7 +4,10 @@
 #let (base, more, less, nrtl, pr) = ("base", "more", "less", "nrtl", "pr").map(of)
 #let water(report, name) = fraction(report, name, "water")
 #let flow(report, name) = kmolh(stream(report, name))
-#let density(name) = { let s = stream(base, name); s.mass_flow / s.volume_flow }
+#let density(name) = {
+  let s = stream(base, name)
+  s.mass_flow / s.volume_flow
+}
 #let butanol-by-weight(name) = stream(base, name).mass_fractions.at(1)
 
 // The chart: the two layers' water at each temperature, mol %.
@@ -21,14 +24,22 @@
 // What the words say of reflux's answers, held to them.
 #sure("nothing boils at 30 °C", stream(base, "gas").molar_flow == 0)
 #sure("the feed is about half water by weight", close-to(stream(base, "feed1").mass_fractions.at(0), 0.5, 0.02))
-#sure("the model is close to the measurements, with a little too much water in the top layer", (
-  water(base, "top") > measured-top and close-to(water(base, "top"), measured-top, 0.05)
-    and close-to(water(base, "bottom"), measured-bottom, 0.02) and stream(base, "top").molar_flow * 3.6 > top
-))
+#sure(
+  "the model is close to the measurements, with a little too much water in the top layer",
+  (
+    water(base, "top") > measured-top
+      and close-to(water(base, "top"), measured-top, 0.05)
+      and close-to(water(base, "bottom"), measured-bottom, 0.02)
+      and stream(base, "top").molar_flow * 3.6 > top
+  ),
+)
 #sure("another feed between the lines gives the same two layers", (
   ("top", "bottom").all(name => close-to(water(more, name), water(base, name), 1e-6))
 ))
-#sure("at 40% water it's one liquid, by the top", stream(less, "bottom").molar_flow == 0 and stream(less, "top").molar_flow > 0)
+#sure(
+  "at 40% water it's one liquid, by the top",
+  stream(less, "bottom").molar_flow == 0 and stream(less, "top").molar_flow > 0,
+)
 #sure("Peng–Robinson isn't close to the measured top layer", not close-to(water(pr, "top"), measured-top, 0.05))
 
 #show: lesson.with(
@@ -52,7 +63,10 @@
     100~kmol/h and see that #flow(base, "top") leaves in the top layer and #flow(base, "bottom") in the
     bottom one.
   ],
-  shot(image("img/drawing.png", alt: "The finished flowsheet: feed1 goes into decanter1, and gas, top and bottom come out.")),
+  shot(image(
+    "img/drawing.png",
+    alt: "The finished flowsheet: feed1 goes into decanter1, and gas, top and bottom come out.",
+  )),
 )
 
 = Build it
@@ -74,7 +88,10 @@
     well. LLE is short for liquid–liquid equilibrium: two liquids settled together.
   ],
   see: [The box at the top of the window says #box(ui[UNIFAC-LLE]).],
-  picture: shot(image("img/model.png", alt: "The Models page: Activity coefficients is chosen, the liquid is UNIFAC (LLE) and the vapour an ideal gas.")),
+  picture: shot(image(
+    "img/model.png",
+    alt: "The Models page: Activity coefficients is chosen, the liquid is UNIFAC (LLE) and the vapour an ideal gas.",
+  )),
   split: (1fr, 68mm),
 )
 
@@ -87,7 +104,10 @@
     The *light* liquid is the one that floats, and the *heavy* one sinks.
   ],
   see: [Only the inlet still has a ring. Close the form with its #ui[×].],
-  picture: shot(image("img/decanter.png", alt: "decanter1's form: inlet 1 not joined yet; the vapour outlet is gas, the light liquid outlet top and the heavy liquid outlet bottom; the temperature is 30 °C and the pressure is left empty.")),
+  picture: shot(image(
+    "img/decanter.png",
+    alt: "decanter1's form: inlet 1 not joined yet; the vapour outlet is gas, the light liquid outlet top and the heavy liquid outlet bottom; the temperature is 30 °C and the pressure is left empty.",
+  )),
   split: (1fr, 66mm),
 )
 
@@ -99,7 +119,10 @@
     Four molecules in five are water. By weight it's about half and half, because a butanol molecule is four times as heavy.
   ],
   see: [`feed1` and `decanter1` get a green dot, and the bar at the bottom says #ui[Solved].],
-  picture: shot(image("img/feed.png", alt: "The new feed's form: 30 °C, 1 bar, 100 kmol/h, 0.8 water and 0.2 1-butanol.")),
+  picture: shot(image(
+    "img/feed.png",
+    alt: "The new feed's form: 30 °C, 1 bar, 100 kmol/h, 0.8 water and 0.2 1-butanol.",
+  )),
   split: (1fr, 79mm),
 )
 
@@ -112,7 +135,18 @@
   ],
   see: [`top` is #percent(water(base, "top"), digits: 0) water and #percent(1 - water(base, "top"), digits: 0) butanol. `bottom` is
     #percent(water(base, "bottom"), digits: 0) water.],
-  picture: shot(image("img/top.png", alt: "Results for top: 30 °C, 1 bar, " + kmolh(stream(base, "top"), digits: 3) + " kmol/h, " + fixed(stream(base, "top").mass_flow * 3600, 1) + " kg/h, mole fractions " + fixed(water(base, "top"), 4) + " water and " + fixed(1 - water(base, "top"), 4) + " 1-butanol.")),
+  picture: shot(image(
+    "img/top.png",
+    alt: "Results for top: 30 °C, 1 bar, "
+      + kmolh(stream(base, "top"), digits: 3)
+      + " kmol/h, "
+      + fixed(stream(base, "top").mass_flow * 3600, 1)
+      + " kg/h, mole fractions "
+      + fixed(water(base, "top"), 4)
+      + " water and "
+      + fixed(1 - water(base, "top"), 4)
+      + " 1-butanol.",
+  )),
   split: (1fr, 74mm),
 )
 

@@ -1,0 +1,21 @@
+# The pump's example in the user guide: methanol pumped into a reactor's loop.
+format = 9
+
+[components]
+names = ["methanol"]
+
+[model]
+equation = "SRK"
+
+[feed.feed1]
+T = "25 degC"
+P = "1 bar"
+flow = "10 t/h"
+mole_fractions = { methanol = 1 }
+
+[unit.pump1]
+type = "pump"
+in = "feed1"
+out = "pumped"
+outlet_P = "50 bar"
+efficiency = 0.75

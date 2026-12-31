@@ -1,0 +1,25 @@
+# The mixer's example in the user guide: hydrogen blended into a natural gas.
+format = 9
+
+[components]
+names = ["methane", "ethane", "hydrogen"]
+
+[model]
+equation = "PR"
+
+[feed.gas]
+T = "15 degC"
+P = "40 bar"
+flow = "900 kmol/h"
+mole_fractions = { methane = 0.95, ethane = 0.05 }
+
+[feed.hydrogen]
+T = "30 degC"
+P = "60 bar"
+flow = "100 kmol/h"
+mole_fractions = { hydrogen = 1 }
+
+[unit.mixer1]
+type = "mixer"
+in = ["gas", "hydrogen"]
+out = "blend"

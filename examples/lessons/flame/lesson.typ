@@ -14,9 +14,18 @@
 // averages from 25 to 2,000 °C, and at 25 °C, from 24 to 26.
 #let gases = json("results/gases.json")
 #let enthalpy(gas, t) = stream(gases, gas + " at " + str(t)).H
-#let burning = calc.round((enthalpy("methane", 25) + 2 * enthalpy("oxygen", 25) - enthalpy("carbon dioxide", 25) - 2 * enthalpy("water", 25)) / 1000, digits: 2)
+#let burning = calc.round(
+  (enthalpy("methane", 25) + 2 * enthalpy("oxygen", 25) - enthalpy("carbon dioxide", 25) - 2 * enthalpy("water", 25))
+    / 1000,
+  digits: 2,
+)
 #let mean(gas, digits) = calc.round((enthalpy(gas, 2000) - enthalpy(gas, 25)) / 1975, digits: digits)
-#let (cp-co2, cp-steam, cp-o2, cp-n2) = (mean("carbon dioxide", 0), mean("water", 0), mean("oxygen", 0), mean("nitrogen", 1))
+#let (cp-co2, cp-steam, cp-o2, cp-n2) = (
+  mean("carbon dioxide", 0),
+  mean("water", 0),
+  mean("oxygen", 0),
+  mean("nitrogen", 1),
+)
 #let each = cp-co2 + 2 * cp-steam + 0.1 * cp-o2 + 7.9 * cp-n2
 #let by-hand = 25 + burning * 1000 / each
 // The same with each gas's heat capacity at 25 °C.
@@ -28,18 +37,27 @@
 }
 
 // What the words say of reflux's answers, held to them.
-#sure("all the methane burns, and the oxygen left is what the sum says", (
-  stream(base, "flame").molar_flows.at(0) == 0 and close-to(stream(base, "flame").molar_flows.at(1) * 3.6, 0.1, 1e-9)
-))
-#sure("at equilibrium the flame is cooler", flame(split) < flame(base) and close-to(unit(split, "reactor1").energy.at(0).rate, 0, 0.01))
+#sure(
+  "all the methane burns, and the oxygen left is what the sum says",
+  (
+    stream(base, "flame").molar_flows.at(0) == 0 and close-to(stream(base, "flame").molar_flows.at(1) * 3.6, 0.1, 1e-9)
+  ),
+)
+#sure(
+  "at equilibrium the flame is cooler",
+  flame(split) < flame(base) and close-to(unit(split, "reactor1").energy.at(0).rate, 0, 0.01),
+)
 #sure("more air, a cooler flame", points.slice(1).zip(points.slice(2)).all(((a, b)) => a.at(1) > b.at(1)))
 #sure("twice the air is nearly twice the gas to warm", {
   let ratio = stream(double, "flame").molar_flow / stream(base, "flame").molar_flow
   ratio > 1.8 and ratio < 2
 })
-#sure("with 9 kmol/h of air it's refused, for want of oxygen", (
-  json("results/short.json").error.message.contains("needs more Oxygen")
-))
+#sure(
+  "with 9 kmol/h of air it's refused, for want of oxygen",
+  (
+    json("results/short.json").error.message.contains("needs more Oxygen")
+  ),
+)
 
 #show: lesson.with(
   name: "flame",
@@ -53,7 +71,10 @@
 Natural gas is mostly methane. Here you'll mix methane with air and burn it, in the first of these lessons where one
 substance turns into another.
 
-#shot(image("img/drawing.png", alt: "The finished flowsheet: fuel and air go into mixer1, then reactor1, and leave as flame."))
+#shot(image(
+  "img/drawing.png",
+  alt: "The finished flowsheet: fuel and air go into mixer1, then reactor1, and leave as flame.",
+))
 
 If all the heat stays in the gas, the flame reaches #box[#thousands(flame(base)) °C].
 
@@ -77,7 +98,12 @@ If all the heat stays in the gas, the flame reaches #box[#thousands(flame(base))
     Each methane needs two oxygens, and makes one carbon dioxide and two waters.
   ],
   see: [It says #ui[Balanced]: every atom that goes in comes out. Click #ui[Add], and reflux names the reaction `r1`.],
-  picture: shot(image("img/reaction.png", alt: "The new reaction: methane −1, oxygen −2, carbon dioxide 1 and water 2. It is balanced, and its heat at 25 °C is −" + fixed(burning, 2) + " kJ/mol.")),
+  picture: shot(image(
+    "img/reaction.png",
+    alt: "The new reaction: methane −1, oxygen −2, carbon dioxide 1 and water 2. It is balanced, and its heat at 25 °C is −"
+      + fixed(burning, 2)
+      + " kJ/mol.",
+  )),
 )
 
 #step(
@@ -94,7 +120,10 @@ If all the heat stays in the gas, the flame reaches #box[#thousands(flame(base))
     - under #ui[Settings], choose #ui[Adiabatic], which means that no heat gets out.
   ],
   see: [Two rings are left, on the left of `mixer1`. Close the form.],
-  picture: shot(image("img/reactor.png", alt: "reactor1's form: the inlet is mixer1_out1, the outlet is flame, r1 converts all of the methane, and the reactor is adiabatic.")),
+  picture: shot(image(
+    "img/reactor.png",
+    alt: "reactor1's form: the inlet is mixer1_out1, the outlet is flame, r1 converts all of the methane, and the reactor is adiabatic.",
+  )),
 )
 
 #step(
@@ -108,7 +137,10 @@ If all the heat stays in the gas, the flame reaches #box[#thousands(flame(base))
     columns: (1fr, 1fr),
     column-gutter: 6mm,
     shot(image("img/fuel.png", alt: "The New feed form for fuel: 25 °C, 1 bar and 1 kmol/h of methane.")),
-    shot(image("img/air.png", alt: "The New feed form for air: 25 °C, 1 bar and 10 kmol/h, 0.21 oxygen and 0.79 nitrogen.")),
+    shot(image(
+      "img/air.png",
+      alt: "The New feed form for air: 25 °C, 1 bar and 10 kmol/h, 0.21 oxygen and 0.79 nitrogen.",
+    )),
   ),
   beside: false,
 )
@@ -156,7 +188,9 @@ If all the heat stays in the gas, the flame reaches #box[#thousands(flame(base))
 
 No heat gets out, so all the heat of burning goes into warming the gases that leave. Written out for one mole of methane:
 
-$ -Delta H = (T_"flame" - T_"in") sum_i n_i c_(p,i) #h(2.5em) "so" #h(2.5em) T_"flame" = T_"in" + (-Delta H) / (sum_i n_i c_(p,i)) $
+$
+  -Delta H = (T_"flame" - T_"in") sum_i n_i c_(p,i) #h(2.5em) "so" #h(2.5em) T_"flame" = T_"in" + (-Delta H) / (sum_i n_i c_(p,i))
+$
 
 $Delta H$ is the heat of the reaction at 25~°C, #box[−#burning kJ/mol], which you saw in step 2. $T_"in"$ is the 25~°C that both feeds
 come in at, $n_i$ the moles of each gas that leaves, and $c_(p,i)$ its heat capacity, the heat that warms one mole by

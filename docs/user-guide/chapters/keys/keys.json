@@ -1,0 +1,310 @@
+[
+ {
+  "title": "New flowsheet",
+  "menu": "File",
+  "key": "Ctrl+N"
+ },
+ {
+  "title": "Open…",
+  "menu": "File",
+  "key": "Ctrl+O"
+ },
+ {
+  "title": "Start page",
+  "menu": "File"
+ },
+ {
+  "title": "Save",
+  "menu": "File",
+  "key": "Ctrl+S"
+ },
+ {
+  "title": "Save as…",
+  "menu": "File",
+  "key": "Ctrl+Shift+S"
+ },
+ {
+  "title": "Close tab",
+  "menu": "File",
+  "key": "Ctrl+W"
+ },
+ {
+  "title": "New window",
+  "menu": "File",
+  "key": "Ctrl+Shift+N"
+ },
+ {
+  "title": "Settings",
+  "menu": "File",
+  "key": "Ctrl+,"
+ },
+ {
+  "title": "Undo",
+  "menu": "Edit",
+  "key": "Ctrl+Z"
+ },
+ {
+  "title": "Redo",
+  "menu": "Edit",
+  "key": "Ctrl+Y"
+ },
+ {
+  "title": "Go to anything",
+  "menu": "Edit",
+  "key": "Ctrl+P"
+ },
+ {
+  "title": "Commands",
+  "menu": "Edit",
+  "key": "Ctrl+Shift+P"
+ },
+ {
+  "title": "Text",
+  "menu": "View"
+ },
+ {
+  "title": "Diagram",
+  "menu": "View"
+ },
+ {
+  "title": "Switch between the text and the diagram",
+  "menu": "View",
+  "key": "Ctrl+E"
+ },
+ {
+  "title": "Grid",
+  "menu": "View",
+  "key": "Ctrl+'"
+ },
+ {
+  "title": "Snap to guides",
+  "menu": "View",
+  "key": "Ctrl+Shift+'"
+ },
+ {
+  "title": "Zoom in on the diagram",
+  "menu": "View"
+ },
+ {
+  "title": "Zoom out on the diagram",
+  "menu": "View"
+ },
+ {
+  "title": "Fit the diagram",
+  "menu": "View",
+  "key": "Home"
+ },
+ {
+  "title": "Zoom in",
+  "menu": "View",
+  "key": "Ctrl+Plus"
+ },
+ {
+  "title": "Zoom out",
+  "menu": "View",
+  "key": "Ctrl+Minus"
+ },
+ {
+  "title": "Reset zoom",
+  "menu": "View",
+  "key": "Ctrl+0"
+ },
+ {
+  "title": "Split right",
+  "menu": "View",
+  "key": "Ctrl+\\"
+ },
+ {
+  "title": "Move to new window",
+  "menu": "View"
+ },
+ {
+  "title": "Next tab",
+  "menu": "View",
+  "key": "Ctrl+PageDown"
+ },
+ {
+  "title": "Previous tab",
+  "menu": "View",
+  "key": "Ctrl+PageUp"
+ },
+ {
+  "title": "Messages",
+  "menu": "View",
+  "key": "Ctrl+Shift+M"
+ },
+ {
+  "title": "Streams",
+  "menu": "View"
+ },
+ {
+  "title": "Convergence",
+  "menu": "View"
+ },
+ {
+  "title": "Toggle bottom pane",
+  "menu": "View",
+  "key": "Ctrl+J"
+ },
+ {
+  "title": "Align left",
+  "menu": "Flowsheet",
+  "key": "Alt+Shift+Left"
+ },
+ {
+  "title": "Align centres",
+  "menu": "Flowsheet",
+  "key": "Alt+Shift+C"
+ },
+ {
+  "title": "Align right",
+  "menu": "Flowsheet",
+  "key": "Alt+Shift+Right"
+ },
+ {
+  "title": "Align top",
+  "menu": "Flowsheet",
+  "key": "Alt+Shift+Up"
+ },
+ {
+  "title": "Align middles",
+  "menu": "Flowsheet",
+  "key": "Alt+Shift+M"
+ },
+ {
+  "title": "Align bottom",
+  "menu": "Flowsheet",
+  "key": "Alt+Shift+Down"
+ },
+ {
+  "title": "Distribute across",
+  "menu": "Flowsheet",
+  "key": "Alt+Shift+H"
+ },
+ {
+  "title": "Distribute down",
+  "menu": "Flowsheet",
+  "key": "Alt+Shift+V"
+ },
+ {
+  "title": "Flip horizontally",
+  "menu": "Flowsheet",
+  "key": "Ctrl+Shift+H"
+ },
+ {
+  "title": "Flip vertically",
+  "menu": "Flowsheet",
+  "key": "Ctrl+Shift+V"
+ },
+ {
+  "title": "Lay out automatically",
+  "menu": "Flowsheet",
+  "key": "Ctrl+Shift+L"
+ },
+ {
+  "title": "Next problem",
+  "menu": "Flowsheet",
+  "key": "F8"
+ },
+ {
+  "title": "Previous problem",
+  "menu": "Flowsheet",
+  "key": "Shift+F8"
+ },
+ {
+  "title": "Components",
+  "menu": "Basis"
+ },
+ {
+  "title": "Models",
+  "menu": "Basis"
+ },
+ {
+  "title": "Reactions",
+  "menu": "Basis"
+ },
+ {
+  "title": "Solver",
+  "menu": "Basis"
+ },
+ {
+  "title": "Units of measure",
+  "menu": "Basis"
+ },
+ {
+  "title": "Simulation settings",
+  "menu": "Basis",
+  "key": "Ctrl+Shift+,"
+ },
+ {
+  "title": "Solve",
+  "menu": "Run",
+  "key": "F5"
+ },
+ {
+  "title": "Stop",
+  "menu": "Run",
+  "key": "Shift+F5"
+ },
+ {
+  "title": "Auto-solve",
+  "menu": "Run"
+ },
+ {
+  "title": "Run the analysis shown",
+  "menu": "Run",
+  "key": "Ctrl+F5"
+ },
+ {
+  "title": "New specification…",
+  "menu": "Run"
+ },
+ {
+  "title": "New study…",
+  "menu": "Run"
+ },
+ {
+  "title": "New optimisation…",
+  "menu": "Run"
+ },
+ {
+  "title": "New reconciliation…",
+  "menu": "Run"
+ },
+ {
+  "title": "New controller…",
+  "menu": "Run"
+ },
+ {
+  "title": "New dynamic run…",
+  "menu": "Run"
+ },
+ {
+  "title": "Restart the service",
+  "menu": "Run"
+ },
+ {
+  "title": "Steam table",
+  "menu": "Tools"
+ },
+ {
+  "title": "Settings",
+  "menu": "Tools"
+ },
+ {
+  "title": "Keyboard shortcuts",
+  "menu": "Help"
+ },
+ {
+  "title": "Examples",
+  "menu": "Help"
+ },
+ {
+  "title": "Unit symbols",
+  "menu": "Help"
+ },
+ {
+  "title": "About reflux",
+  "menu": "Help"
+ }
+]

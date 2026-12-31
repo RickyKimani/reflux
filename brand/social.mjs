@@ -57,7 +57,8 @@ await vite.close();
 rmSync(cache, { recursive: true, force: true });
 
 const shapes = {
-  path: (s) => `<path class="${s.closed ? 'outline' : 'line'}"${s.dashed ? ' stroke-dasharray="5 4"' : ''} d="${s.d}"/>`,
+  path: (s) =>
+    `<path class="${s.closed ? 'outline' : 'line'}"${s.dashed ? ' stroke-dasharray="5 4"' : ''} d="${s.d}"/>`,
   circle: (s) => `<circle class="outline" cx="${s.cx}" cy="${s.cy}" r="${s.r}"/>`,
   rect: (s) => `<rect class="outline" x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" rx="${s.r}"/>`,
   letter: () => '', // drawn after, since it's never mirrored
@@ -86,7 +87,9 @@ const flowsheet =
 
 // ---- the picture
 
-const plex = readFileSync(join(ui, 'node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2'));
+const plex = readFileSync(
+  join(ui, 'node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2'),
+);
 const logo = readFileSync(join(here, 'logo/svg/reflux-horizontal-on-dark.svg'), 'utf8');
 const html = `<!doctype html><meta charset="utf-8"><style>
   @font-face { font-family: Plex; src: url(data:font/woff2;base64,${plex.toString('base64')}); }

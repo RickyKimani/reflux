@@ -34,18 +34,27 @@
 #let best = (273.15 + coldest) / (30 - coldest)
 
 // What the words say of reflux's answers, held to them.
-#sure("back is the same as liquid", (
-  close-to(stream(base, "back").H, stream(base, "liquid").H, 1e-3) and stream(base, "back").vapour_fraction == 0
-))
-#sure("a fridge has less far to raise the propane, and moves more heat for its power", (
-  deg(fridge, cold-in) > deg(base, cold-in) and cop(fridge) > cop(base)
-))
+#sure(
+  "back is the same as liquid",
+  (
+    close-to(stream(base, "back").H, stream(base, "liquid").H, 1e-3) and stream(base, "back").vapour_fraction == 0
+  ),
+)
+#sure(
+  "a fridge has less far to raise the propane, and moves more heat for its power",
+  (
+    deg(fridge, cold-in) > deg(base, cold-in) and cop(fridge) > cop(base)
+  ),
+)
 #sure("a perfect compressor still stays below Carnot's limit", cop(perfect) > cop(base) and cop(perfect) < best)
 #sure("the cooler gives out its heat at more than 30 °C", boils-at(12) > 30)
 #sure("at 40 °C back is still a gas at 12 bar", boils-at(12) < 40 and stream(hot, "back").vapour_fraction == 1)
-#sure("at 15 bar it's a liquid again, and the COP is lower", (
-  stream(squeezed, "back").vapour_fraction == 0 and cop(squeezed) < cop(base)
-))
+#sure(
+  "at 15 bar it's a liquid again, and the COP is lower",
+  (
+    stream(squeezed, "back").vapour_fraction == 0 and cop(squeezed) < cop(base)
+  ),
+)
 
 #show: lesson.with(
   name: "fridge",
@@ -59,7 +68,10 @@
 In "#title-of("cold-valve")", a valve took liquid propane down to #celsius(stream(base, cold-in).T, digits: 1). Here you'll use that cold,
 then turn the propane back into the warm liquid it started as.
 
-#shot(image("img/drawing.png", alt: "The finished flowsheet: liquid goes through valve1, heater1, compressor1 and heater2, and comes out as back."))
+#shot(image(
+  "img/drawing.png",
+  alt: "The finished flowsheet: liquid goes through valve1, heater1, compressor1 and heater2, and comes out as back.",
+))
 
 In a real fridge the propane goes round and round. reflux needs one stream it knows to start from, so you'll build the loop
 as a line. If the last stream matches the first, you could join the ends.
@@ -83,7 +95,10 @@ The fridge will take #fixed(kw(base, "heater1"), 2)~kW of heat out of the cold s
     for the outlet pressure, and leave the outlet's name empty.
   ],
   see: [Two rings are left, one on each side. Close the form with its #ui[×].],
-  picture: shot(image("img/valve.png", alt: "valve1's form: the outlet has no name, and the outlet pressure is 2.5 bar.")),
+  picture: shot(image(
+    "img/valve.png",
+    alt: "valve1's form: the outlet has no name, and the outlet pressure is 2.5 bar.",
+  )),
 )
 
 #step(
@@ -95,7 +110,10 @@ The fridge will take #fixed(kw(base, "heater1"), 2)~kW of heat out of the cold s
     This is the inside of the fridge. The propane takes heat from the food until the last of its liquid has boiled.
   ],
   see: [A line joins the two units. Close the form.],
-  picture: shot(image("img/cold.png", alt: "heater1's form: the inlet is valve1_out1, from valve1, and the outlet vapour fraction is 1.")),
+  picture: shot(image(
+    "img/cold.png",
+    alt: "heater1's form: the inlet is valve1_out1, from valve1, and the outlet vapour fraction is 1.",
+  )),
 )
 
 #step(
@@ -105,7 +123,10 @@ The fridge will take #fixed(kw(base, "heater1"), 2)~kW of heat out of the cold s
     outlet pressure and 0.75 for the efficiency.
   ],
   see: [The gas will be back at the pressure it started from. Close the form.],
-  picture: shot(image("img/compressor.png", alt: "compressor1's form: the inlet is heater1_out1, from heater1, 12 bar and 0.75.")),
+  picture: shot(image(
+    "img/compressor.png",
+    alt: "compressor1's form: the inlet is heater1_out1, from heater1, 12 bar and 0.75.",
+  )),
 )
 
 #step(
@@ -117,7 +138,10 @@ The fridge will take #fixed(kw(base, "heater1"), 2)~kW of heat out of the cold s
     This is the warm part at the back of a fridge, which heats the kitchen.
   ],
   see: [Only `valve1`’s inlet still has a ring. Close the form.],
-  picture: shot(image("img/cooler.png", alt: "heater2's form: the inlet is compressor1_out1, from compressor1, the outlet is back, at 30 °C.")),
+  picture: shot(image(
+    "img/cooler.png",
+    alt: "heater2's form: the inlet is compressor1_out1, from compressor1, the outlet is back, at 30 °C.",
+  )),
 )
 
 #step(
@@ -137,7 +161,16 @@ The fridge will take #fixed(kw(base, "heater1"), 2)~kW of heat out of the cold s
     every unit that has some. To keep your work, press #key[Ctrl+S].
   ],
   see: [In the table at the bottom of the window, `back` is the same as `liquid`. The loop closes.],
-  picture: shot(image("img/energy.png", alt: "Energy of the flowsheet: heater1 " + fixed(kw(base, "heater1"), 4) + " kW, compressor1 " + fixed(kw(base, "compressor1"), 4) + " kW, heater2 " + fixed(kw(base, "heater2"), 3) + " kW.")),
+  picture: shot(image(
+    "img/energy.png",
+    alt: "Energy of the flowsheet: heater1 "
+      + fixed(kw(base, "heater1"), 4)
+      + " kW, compressor1 "
+      + fixed(kw(base, "compressor1"), 4)
+      + " kW, heater2 "
+      + fixed(kw(base, "heater2"), 3)
+      + " kW.",
+  )),
 )
 
 #shot(image("img/streams.png", alt: "The stream table: liquid and back are both at 30 °C and 12 bar, all liquid."))
@@ -209,7 +242,9 @@ flow, and $x$ the share that boiled in the valve. By hand, that was #fixed(100 *
 A fridge's *coefficient of performance*, or COP, is the heat it moves for each kilowatt of power. The second law
 of thermodynamics limits it to *Carnot's* value, with both temperatures in kelvins:
 
-$ "COP" = Q_"cold" / W = #fixed(q, 2) / #fixed(w, 2) = #fixed(cop(base), 1) #h(3em) "COP"_"best" = T_"cold" / (T_"warm" - T_"cold") = #fixed(273.15 + coldest, 1) / (303.2 - #fixed(273.15 + coldest, 1)) = #fixed(best, 1) $
+$
+  "COP" = Q_"cold" / W = #fixed(q, 2) / #fixed(w, 2) = #fixed(cop(base), 1) #h(3em) "COP"_"best" = T_"cold" / (T_"warm" - T_"cold") = #fixed(273.15 + coldest, 1) / (303.2 - #fixed(273.15 + coldest, 1)) = #fixed(best, 1)
+$
 
 = Things to try
 

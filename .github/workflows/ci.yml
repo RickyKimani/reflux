@@ -119,6 +119,16 @@ jobs:
       - name: Tests
         run: pnpm test
 
+  typst-format:
+    name: Typst formatting
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: typstyle-rs/typstyle-action@v1.0.2
+        with:
+          opts: --check -l 120
+
   # M14 step 16 (D16, criterion 12): the application's installers, Tauri's
   # NSIS on Windows and its AppImage and .deb on Linux, with the service (the
   # sidecar, built by gcc -prod) and the data root inside. Before them, the

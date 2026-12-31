@@ -1,0 +1,48 @@
+# The user guide's recycle: an ammonia loop with a purge.
+format = 9
+
+[components]
+names = ["nitrogen", "hydrogen", "ammonia", "argon"]
+
+[model]
+equation = "PR"
+
+[feed.makeup]
+T = "30 degC"
+P = "150 bar"
+flow = "1000 kmol/h"
+mole_fractions = { nitrogen = 0.2475, hydrogen = 0.7425, argon = 0.01 }
+
+[reaction.r1]
+equation = "N2 + 3 H2 = 2 NH3"
+
+[unit.mixer1]
+type = "mixer"
+in = ["makeup", "recycle"]
+out = "to_reactor"
+
+[unit.reactor1]
+type = "conversion_reactor"
+in = "to_reactor"
+out = "hot"
+conversions = [{ reaction = "r1", key = "nitrogen", conversion = 0.25 }]
+T = "450 degC"
+
+[unit.heater1]
+type = "heater"
+in = "hot"
+out = "cold"
+outlet_T = "-20 degC"
+
+[unit.drum1]
+type = "flash_drum"
+in = "cold"
+vapour = "gas"
+liquid = "ammonia"
+duty = "0 W"
+
+[unit.splitter1]
+type = "splitter"
+in = "gas"
+out = ["recycle", "purge"]
+fractions = [0.95, 0.05]

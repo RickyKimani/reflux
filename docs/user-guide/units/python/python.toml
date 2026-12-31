@@ -1,0 +1,21 @@
+# The Python unit's example in the user guide: hydrogen let through a membrane.
+format = 9
+
+[components]
+names = ["hydrogen", "methane", "carbon dioxide"]
+
+[model]
+equation = "PR"
+
+[feed.syngas]
+T = "40 degC"
+P = "25 bar"
+flow = "1000 kmol/h"
+mole_fractions = { hydrogen = 0.7, methane = 0.1, "carbon dioxide" = 0.2 }
+
+[unit.membrane1]
+type = "python"
+class = "Membrane"
+in = "syngas"
+out = ["permeate", "retentate"]
+parameters = { area = "4000 m^2", permeate_P = "2 bar" }

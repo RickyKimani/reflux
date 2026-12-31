@@ -1,0 +1,20 @@
+# The splitter's example in the user guide: a purge taken off a loop's gas.
+format = 9
+
+[components]
+names = ["nitrogen", "hydrogen", "argon"]
+
+[model]
+equation = "PR"
+
+[feed.loop]
+T = "20 degC"
+P = "150 bar"
+flow = "1000 kmol/h"
+mole_fractions = { nitrogen = 0.23, hydrogen = 0.69, argon = 0.08 }
+
+[unit.splitter1]
+type = "splitter"
+in = "loop"
+out = ["recycle", "purge"]
+fractions = [0.96, 0.04]

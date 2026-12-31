@@ -23,9 +23,12 @@
   said.contains("temperatures cross") and said.contains("288.15 K") and said.contains("293.15 K")
 })
 #sure("cocurrent, 40 °C crosses again", json("results/cocurrent.json").error.message.contains("temperatures cross"))
-#sure("cocurrent, 44 °C works, just above what mixing them gives", (
-  same.status == "solved" and both < 44 and deg(same, "warmed") < 44 and close-to(both, 44, 1)
-))
+#sure(
+  "cocurrent, 44 °C works, just above what mixing them gives",
+  (
+    same.status == "solved" and both < 44 and deg(same, "warmed") < 44 and close-to(both, 44, 1)
+  ),
+)
 #sure("the fresh water ends up warmer than the waste water that leaves", deg(base, "warmed") > deg(base, "cooled"))
 
 #show: lesson.with(
@@ -49,7 +52,10 @@
     When you've finished, reflux will tell you that cooling the waste water to 40~°C warms the fresh water to
     #celsius(stream(base, "warmed").T, digits: 1). That saves #fixed(kw(base), 0)~kW of heating.
   ],
-  shot(image("img/drawing.png", alt: "The finished flowsheet: waste and fresh go into exchanger1, and cooled and warmed come out.")),
+  shot(image(
+    "img/drawing.png",
+    alt: "The finished flowsheet: waste and fresh go into exchanger1, and cooled and warmed come out.",
+  )),
 )
 
 = Build it
@@ -75,7 +81,10 @@
     means that the two streams run in opposite directions.
   ],
   see: [Two rings are left, for the inlets. Close the form with its #ui[×].],
-  picture: shot(image("img/exchanger.png", alt: "The heat exchanger's form: the outlets are named cooled and warmed, the hot outlet temperature is 40 °C and the flow is countercurrent.")),
+  picture: shot(image(
+    "img/exchanger.png",
+    alt: "The heat exchanger's form: the outlets are named cooled and warmed, the hot outlet temperature is 40 °C and the flow is countercurrent.",
+  )),
 )
 
 #step(
@@ -89,8 +98,14 @@
   picture: grid(
     columns: (1fr, 1fr),
     column-gutter: 6mm,
-    shot(image("img/waste.png", alt: "The New feed form for waste: 90 °C, 1 bar and 1000 kg/h of water, to the hot inlet.")),
-    shot(image("img/fresh.png", alt: "The New feed form for fresh: 20 °C, 1 bar and 2000 kg/h of water, to the cold inlet.")),
+    shot(image(
+      "img/waste.png",
+      alt: "The New feed form for waste: 90 °C, 1 bar and 1000 kg/h of water, to the hot inlet.",
+    )),
+    shot(image(
+      "img/fresh.png",
+      alt: "The New feed form for fresh: 20 °C, 1 bar and 2000 kg/h of water, to the cold inlet.",
+    )),
   ),
   beside: false,
 )
@@ -103,7 +118,12 @@
   ],
   see: [#fixed(kw(base), 2)~kW goes from the waste water to the fresh, which leaves at
     #celsius(stream(base, "warmed").T, digits: 2).],
-  picture: shot(image("img/answer.png", alt: "Results for exchanger1: heat exchanged " + fixed(kw(base), 3) + " kW, with the temperature and pressure of all four streams.")),
+  picture: shot(image(
+    "img/answer.png",
+    alt: "Results for exchanger1: heat exchanged "
+      + fixed(kw(base), 3)
+      + " kW, with the temperature and pressure of all four streams.",
+  )),
 )
 
 = Why the hot water can't get colder than 20 °C

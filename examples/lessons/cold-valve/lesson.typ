@@ -23,19 +23,34 @@
 #let model-cp = (stream(base, "liquid").H - phase(base, "liquid").H) / (303.15 - out(base).T) / 44.0956
 
 // What the words say of reflux's answers, held to them.
-#sure("the hand sums take ChemSep's numbers for propane", (
-  correlation("74-98-6", "antoine_vapor_pressure").coeffs == (a, b, -c)
-    and close-to(liquid-cp("74-98-6", cold + 273.15, start + 273.15) / 0.0440956, cp, 0.005)
-    and close-to(vaporisation("74-98-6", cold + 273.15, 369.83) / 0.0440956, latent, 0.5)
-))
-#sure("it cools by almost 50 °C", { let fall = start + 273.15 - out(base).T; fall > 47 and fall < 50 })
-#sure("at 12 bar and 30 °C propane is still a liquid", boils-at(12) > 30 and stream(base, "liquid").vapour_fraction == 0)
-#sure("started at 20 °C it comes out as cold, and less of it boils", (
-  close-to(out(twenty).T, out(base).T, 1e-6) and out(twenty).vapour_fraction < out(base).vapour_fraction
-))
-#sure("at 60 °C it goes in as a gas, and nothing condenses", (
-  stream(gas, "liquid").vapour_fraction == 1 and out(gas).vapour_fraction == 1
-))
+#sure(
+  "the hand sums take ChemSep's numbers for propane",
+  (
+    correlation("74-98-6", "antoine_vapor_pressure").coeffs == (a, b, -c)
+      and close-to(liquid-cp("74-98-6", cold + 273.15, start + 273.15) / 0.0440956, cp, 0.005)
+      and close-to(vaporisation("74-98-6", cold + 273.15, 369.83) / 0.0440956, latent, 0.5)
+  ),
+)
+#sure("it cools by almost 50 °C", {
+  let fall = start + 273.15 - out(base).T
+  fall > 47 and fall < 50
+})
+#sure(
+  "at 12 bar and 30 °C propane is still a liquid",
+  boils-at(12) > 30 and stream(base, "liquid").vapour_fraction == 0,
+)
+#sure(
+  "started at 20 °C it comes out as cold, and less of it boils",
+  (
+    close-to(out(twenty).T, out(base).T, 1e-6) and out(twenty).vapour_fraction < out(base).vapour_fraction
+  ),
+)
+#sure(
+  "at 60 °C it goes in as a gas, and nothing condenses",
+  (
+    stream(gas, "liquid").vapour_fraction == 1 and out(gas).vapour_fraction == 1
+  ),
+)
 #sure("the model's heat capacity of the liquid is the higher one", model-cp > cp)
 
 #show: lesson.with(
@@ -79,7 +94,10 @@
     outlet `cold`, and type 2.5 for the outlet pressure.
   ],
   see: [One ring is left, for the inlet. Close the form with its #ui[×].],
-  picture: shot(image("img/valve.png", alt: "The valve's form: the outlet is named cold, and the outlet pressure is 2.5 bar.")),
+  picture: shot(image(
+    "img/valve.png",
+    alt: "The valve's form: the outlet is named cold, and the outlet pressure is 2.5 bar.",
+  )),
 )
 
 #step(
@@ -100,7 +118,10 @@
   ],
   see: [The propane leaves at #leaves(base). Its vapour fraction is #fixed(out(base).vapour_fraction, 2), so
     #boiled(base) of it is gas and the rest is still liquid.],
-  picture: shot(image("img/cold.png", alt: "Results for cold: " + leaves(base) + ", with " + boiled(base) + " of it gas.")),
+  picture: shot(image(
+    "img/cold.png",
+    alt: "Results for cold: " + leaves(base) + ", with " + boiled(base) + " of it gas.",
+  )),
 )
 
 = Why it gets cold

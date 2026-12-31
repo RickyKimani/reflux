@@ -24,7 +24,11 @@
   let v = of(name).per_kg
   (calc.round(v.h / 1000, digits: digits), calc.round(v.s / 1000, digits: 3))
 }
-#let ((h-in, s-in), (h-liquid, s-liquid), (h-gas, s-gas)) = (table-of("hot", 0), table-of("liquid", 1), table-of("vapour", 1))
+#let ((h-in, s-in), (h-liquid, s-liquid), (h-gas, s-gas)) = (
+  table-of("hot", 0),
+  table-of("liquid", 1),
+  table-of("vapour", 1),
+)
 #let dry = calc.round((s-in - s-liquid) / (s-gas - s-liquid), digits: 3)
 #let h-out = calc.round(h-liquid + dry * (h-gas - h-liquid), digits: 0)
 #let power = 0.85 * (h-in - h-out) * 10000 / 3600
@@ -35,13 +39,20 @@
 // What the words say of reflux's answers, held to them.
 #let boils = states.find(s => s.name == "b7") // at 60 bar, the last of the water gone
 #sure("back is the same as condensate", close-to(stream(base, "back").H, stream(base, "condensate").H, 1e-3))
-#sure("two thirds of the heat leaves in the condenser", close-to(kw(base, "heater2") / kw(base, "heater1"), 2 / 3, 0.015))
+#sure("two thirds of the heat leaves in the condenser", close-to(
+  kw(base, "heater2") / kw(base, "heater1"),
+  2 / 3,
+  0.015,
+))
 #sure("letting the steam out into the air loses a quarter of the power", (
   close-to(1 - kw(vent, "expander1") / kw(base, "expander1"), 0.25, 0.025)
 ))
-#sure("hotter steam makes the loop more efficient, and the used steam drier", (
-  efficiency(hotter) > efficiency(base) and droplets(hotter) < droplets(base)
-))
+#sure(
+  "hotter steam makes the loop more efficient, and the used steam drier",
+  (
+    efficiency(hotter) > efficiency(base) and droplets(hotter) < droplets(base)
+  ),
+)
 #sure("a perfect turbine stays below Carnot's limit", efficiency(perfect) < 1 - cold / hot)
 #sure("most of the heat goes in by the time the water has boiled", {
   let (start, end) = (stream(base, "pump1_out1").H, stream(base, "heater1_out1").H)
@@ -61,7 +72,10 @@
 Many power stations work this way. A pump pushes water to a high pressure, a boiler turns it to hot steam, and the steam pushes
 its way through a turbine, which drives a generator. A condenser turns the used steam back to water, and it goes round again.
 
-#shot(image("img/drawing.png", alt: "The finished flowsheet: condensate goes through pump1, heater1, expander1 and heater2, and comes out as back."))
+#shot(image(
+  "img/drawing.png",
+  alt: "The finished flowsheet: condensate goes through pump1, heater1, expander1 and heater2, and comes out as back.",
+))
 
 As with the fridge, you'll build the loop as a line. It takes in #fixed(kw(base, "heater1"), 0)~kW of heat and gives
 #fixed(kw(base, "expander1"), 0)~kW of power.
@@ -102,7 +116,10 @@ As with the fridge, you'll build the loop as a line. It takes in #fixed(kw(base,
     0.1~bar is a tenth of the air's pressure. The lower it is, the further the steam can expand.
   ],
   see: [`heater1` and `expander1` are joined. Close the form.],
-  picture: shot(image("img/turbine.png", alt: "expander1's form: the inlet is heater1_out1, from heater1, 0.1 bar and 0.85.")),
+  picture: shot(image(
+    "img/turbine.png",
+    alt: "expander1's form: the inlet is heater1_out1, from heater1, 0.1 bar and 0.85.",
+  )),
   split: (1fr, 64mm),
 )
 
@@ -124,7 +141,10 @@ As with the fridge, you'll build the loop as a line. It takes in #fixed(kw(base,
     flow. Then click #ui[Add feed].
   ],
   see: [All four units get a green dot, and the bar at the bottom says #ui[Solved].],
-  picture: shot(image("img/condensate.png", alt: "The New feed form for condensate: 45 °C, 0.1 bar and 10000 kg/h of water.")),
+  picture: shot(image(
+    "img/condensate.png",
+    alt: "The New feed form for condensate: 45 °C, 0.1 bar and 10000 kg/h of water.",
+  )),
   split: (1fr, 72mm),
 )
 
@@ -135,7 +155,18 @@ As with the fridge, you'll build the loop as a line. It takes in #fixed(kw(base,
     zero, and what comes out is below. To keep your work, press #key[Ctrl+S].
   ],
   see: [In the table at the bottom, `back` is the same as `condensate`. The loop closes.],
-  picture: shot(image("img/energy.png", alt: "Energy of the flowsheet: pump1 " + fixed(kw(base, "pump1"), 3) + " kW, heater1 " + fixed(kw(base, "heater1"), 1) + " kW, expander1 −" + fixed(kw(base, "expander1"), 1) + " kW, heater2 −" + fixed(kw(base, "heater2"), 1) + " kW.")),
+  picture: shot(image(
+    "img/energy.png",
+    alt: "Energy of the flowsheet: pump1 "
+      + fixed(kw(base, "pump1"), 3)
+      + " kW, heater1 "
+      + fixed(kw(base, "heater1"), 1)
+      + " kW, expander1 −"
+      + fixed(kw(base, "expander1"), 1)
+      + " kW, heater2 −"
+      + fixed(kw(base, "heater2"), 1)
+      + " kW.",
+  )),
 )
 
 The turbine gives #fixed(kw(base, "expander1"), 0)~kW, and the pump takes only #fixed(kw(base, "pump1"), 0). That's because water fills
@@ -233,7 +264,9 @@ into the loop must come out, which gives the condenser.
 The *efficiency* of the whole loop is the power you keep over the heat you pay for. The second law of thermodynamics limits it to
 *Carnot's* value, with both temperatures in kelvins:
 
-$ (#fixed(kw(base, "expander1"), 0) - #fixed(kw(base, "pump1"), 0)) / #fixed(kw(base, "heater1"), 0) = #percent(efficiency(base), digits: 1) #h(3em) 1 - T_"cold" / T_"hot" = 1 - #fixed(cold, 1) / #fixed(hot, 1) = #percent(1 - cold / hot, digits: 1) $
+$
+  (#fixed(kw(base, "expander1"), 0) - #fixed(kw(base, "pump1"), 0)) / #fixed(kw(base, "heater1"), 0) = #percent(efficiency(base), digits: 1) #h(3em) 1 - T_"cold" / T_"hot" = 1 - #fixed(cold, 1) / #fixed(hot, 1) = #percent(1 - cold / hot, digits: 1)
+$
 
 = Things to try
 

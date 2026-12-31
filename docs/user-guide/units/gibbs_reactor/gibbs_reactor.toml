@@ -1,0 +1,20 @@
+# The Gibbs reactor's example in the user guide: methane reformed with steam.
+format = 9
+
+[components]
+names = ["methane", "water", "carbon monoxide", "carbon dioxide", "hydrogen"]
+
+[model]
+equation = "PR"
+
+[feed.feed1]
+T = "500 degC"
+P = "20 bar"
+flow = "400 kmol/h"
+mole_fractions = { methane = 0.25, water = 0.75 }
+
+[unit.reactor1]
+type = "gibbs_reactor"
+in = "feed1"
+out = "syngas"
+T = "850 degC"

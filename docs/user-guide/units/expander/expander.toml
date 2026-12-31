@@ -1,0 +1,21 @@
+# The expander's example in the user guide: power from a gas let down.
+format = 9
+
+[components]
+names = ["nitrogen"]
+
+[model]
+equation = "PR"
+
+[feed.gas]
+T = "25 degC"
+P = "10 bar"
+flow = "500 kmol/h"
+mole_fractions = { nitrogen = 1 }
+
+[unit.expander1]
+type = "expander"
+in = "gas"
+out = "expanded"
+outlet_P = "2 bar"
+efficiency = 0.8

@@ -12,10 +12,15 @@
 #let two-steps = kw(stages, name: "first") + kw(stages, name: "second")
 #let shrunk = stream(base, "compressed").volume_flow / stream(base, "air").volume_flow
 /// A study's temperatures against pressure in bar, from 1 bar, where nothing's done.
-#let hotter(name) = ((1, 20),) + json("results/" + name + ".json").points.map(p => (
-  p.inputs.at(0) / 1e5,
-  p.outputs.at(0).value,
-))
+#let hotter(name) = (
+  ((1, 20),)
+    + json("results/" + name + ".json")
+      .points
+      .map(p => (
+        p.inputs.at(0) / 1e5,
+        p.outputs.at(0).value,
+      ))
+)
 
 // The sums by hand, on the numbers a reader has: kg/h, bar, °C, kJ/(kg K).
 #let (flow, start, ratio, eff, cp) = (100, 20, 4, 0.75, 1.01)
@@ -24,10 +29,17 @@
 #let power = flow * cp * (leaves - start) / 3600
 
 // What the words say of reflux's answers, held to them.
-#sure("a perfect compressor takes a quarter less, and the air is still hot", (
-  close-to(1 - kw(perfect) / kw(base), 0.25, 0.005) and deg(perfect) > 100
+#sure(
+  "a perfect compressor takes a quarter less, and the air is still hot",
+  (
+    close-to(1 - kw(perfect) / kw(base), 0.25, 0.005) and deg(perfect) > 100
+  ),
+)
+#sure("counting argon as nitrogen moves the answer by less than 1 °C", close-to(
+  deg(json("results/argon.json")),
+  deg(base),
+  1,
 ))
-#sure("counting argon as nitrogen moves the answer by less than 1 °C", close-to(deg(json("results/argon.json")), deg(base), 1))
 #sure("reflux's air is a little cooler than the sum by hand", deg(base) < leaves and close-to(deg(base), leaves, 5))
 #sure("twice the pressure takes less than twice the power", kw(eight) < 2 * kw(base))
 #sure("two steps take less", two-steps < kw(eight))
@@ -78,7 +90,10 @@
     the room's pressure instead. It would read 3~bar here.
   ],
   see: [One ring is left, for the inlet. Close the form with its #ui[×].],
-  picture: shot(image("img/compressor.png", alt: "The compressor's form: the outlet is named compressed, the outlet pressure is 4 bar and the efficiency 0.75.")),
+  picture: shot(image(
+    "img/compressor.png",
+    alt: "The compressor's form: the outlet is named compressed, the outlet pressure is 4 bar and the efficiency 0.75.",
+  )),
 )
 
 #step(
@@ -91,7 +106,10 @@
     changes the answer by less than 1~°C.
   ],
   see: [`air` and `compressor1` each get a green dot, and the bar at the bottom says #ui[Solved].],
-  picture: shot(image("img/air.png", alt: "The New feed form for air: 20 °C, 1 bar and 100 kg/h, 0.79 nitrogen and 0.21 oxygen.")),
+  picture: shot(image(
+    "img/air.png",
+    alt: "The New feed form for air: 20 °C, 1 bar and 100 kg/h, 0.79 nitrogen and 0.21 oxygen.",
+  )),
 )
 
 #step(
@@ -105,7 +123,10 @@
   picture: stack(
     spacing: 3mm,
     shot(image("img/power.png", alt: "Results for compressor1: power used, " + fixed(kw(base), 3) + " kW.")),
-    shot(image("img/compressed.png", alt: "Results for compressed: " + celsius(stream(base, "compressed").T, digits: 2) + " and 4 bar.")),
+    shot(image(
+      "img/compressed.png",
+      alt: "Results for compressed: " + celsius(stream(base, "compressed").T, digits: 2) + " and 4 bar.",
+    )),
   ),
 )
 

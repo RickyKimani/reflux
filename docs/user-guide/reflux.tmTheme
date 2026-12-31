@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The guide's colours for a flowsheet's text: its values in reflux's teal, its remarks in grey. -->
+<plist version="1.0"><dict><key>name</key><string>reflux</string><key>settings</key><array>
+<dict><key>settings</key><dict><key>foreground</key><string>#16181b</string></dict></dict>
+<dict><key>scope</key><string>string</string><key>settings</key><dict><key>foreground</key><string>#0e6e78</string></dict></dict>
+<dict><key>scope</key><string>constant, support</string><key>settings</key><dict><key>foreground</key><string>#0e6e78</string></dict></dict>
+<dict><key>scope</key><string>comment</string><key>settings</key><dict><key>foreground</key><string>#4b5159</string></dict></dict>
+</array></dict></plist>

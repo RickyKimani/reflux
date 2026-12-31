@@ -22,11 +22,14 @@
   gap > 0.005 and gap < 0.015
 })
 #sure("equal flows leave halfway between the two", close-to(stream(equal, "warm").T - 273.15, (th + tc) / 2, 0.1))
-#sure("a tenth of the flow, as steam, makes a warmer mix, at 45 °C", (
-  stream(steam, "hot").vapour_fraction == 1
-    and stream(steam, "warm").T > stream(base, "warm").T
-    and calc.round(stream(steam, "warm").T - 273.15) == 45
-))
+#sure(
+  "a tenth of the flow, as steam, makes a warmer mix, at 45 °C",
+  (
+    stream(steam, "hot").vapour_fraction == 1
+      and stream(steam, "warm").T > stream(base, "warm").T
+      and calc.round(stream(steam, "warm").T - 273.15) == 45
+  ),
+)
 
 #show: lesson.with(
   name: "mixing-water",
@@ -76,7 +79,10 @@
     Leave the pressure empty. The mix then takes the lowest pressure of what comes in.
   ],
   see: [Two rings are left, one for each inlet. Close the form with its #ui[×].],
-  picture: shot(image("img/mixer.png", alt: "The mixer's form: the outlet is named warm, and neither inlet is joined yet.")),
+  picture: shot(image(
+    "img/mixer.png",
+    alt: "The mixer's form: the outlet is named warm, and neither inlet is joined yet.",
+  )),
 )
 
 #step(

@@ -19,17 +19,28 @@
 #let warming = 50 / 3.6 * cp * (bottoms - 25)
 
 // What the words say of reflux's answers, held to them.
-#sure("the butane is just as pure as the propane", close-to(fraction(base, "bottom", "propane"), fraction(base, "top", "n-butane"), 5e-4))
-#sure("the hand sums take ChemSep's numbers", (
-  close-to(vaporisation("74-98-6", 300.15, 369.83), latent, 0.02)
-    and close-to(liquid-cp("106-97-8", 298.15, bottoms + 273.15), cp, 5e-4)
+#sure("the butane is just as pure as the propane", close-to(
+  fraction(base, "bottom", "propane"),
+  fraction(base, "top", "n-butane"),
+  5e-4,
 ))
+#sure(
+  "the hand sums take ChemSep's numbers",
+  (
+    close-to(vaporisation("74-98-6", 300.15, 369.83), latent, 0.02)
+      and close-to(liquid-cp("106-97-8", 298.15, bottoms + 273.15), cp, 5e-4)
+  ),
+)
 #sure("reflux's heats are 1 to 2% higher than the sums", (
   (heat(base, "condenser") / out, heat(base, "reboiler") / (out + warming)).all(r => r > 1.005 and r < 1.025)
 ))
-#sure("a reflux ratio of 1 gives less pure propane for less heat", (
-  fraction(less, "top", "propane") < fraction(base, "top", "propane") and heat(less, "reboiler") < heat(base, "reboiler")
-))
+#sure(
+  "a reflux ratio of 1 gives less pure propane for less heat",
+  (
+    fraction(less, "top", "propane") < fraction(base, "top", "propane")
+      and heat(less, "reboiler") < heat(base, "reboiler")
+  ),
+)
 #sure("a reflux ratio of 4 takes over half as much heat again", {
   let more-heat = heat(more, "reboiler") / heat(base, "reboiler")
   more-heat > 1.5 and more-heat < 1.75
@@ -58,7 +69,10 @@
 
     With the same mixture, this column gives propane that is #propane(base, "top") pure, and butane just as pure.
   ],
-  shot(image("img/drawing.png", alt: "The finished flowsheet: feed1 goes into the middle of column1, and top and bottom come out.")),
+  shot(image(
+    "img/drawing.png",
+    alt: "The finished flowsheet: feed1 goes into the middle of column1, and top and bottom come out.",
+  )),
 )
 
 = Build it
@@ -81,7 +95,10 @@
     first and last of the 20 stages.
   ],
   see: [Two empty rows appear under #ui[Specifications].],
-  picture: shot(image("img/column.png", alt: "column1's form: the feed on stage 10, products top and bottom, 20 stages, a total condenser, a partial reboiler and 10 bar. Its specifications are a reflux ratio of 2 and a distillate flow of 50 kmol/h.")),
+  picture: shot(image(
+    "img/column.png",
+    alt: "column1's form: the feed on stage 10, products top and bottom, 20 stages, a total condenser, a partial reboiler and 10 bar. Its specifications are a reflux ratio of 2 and a distillate flow of 50 kmol/h.",
+  )),
 )
 
 #step(
@@ -102,7 +119,10 @@
     Drag #ui[Feed] onto the ring at the column's side. Fill in its form as in the picture, and click #ui[Add feed].
   ],
   see: [`feed1` and `column1` get a green dot, and the bar at the bottom says #ui[Solved].],
-  picture: shot(image("img/feed.png", alt: "The New feed form for feed1: 25 °C, 10 bar and 100 kmol/h, 0.5 propane and 0.5 n-butane.")),
+  picture: shot(image(
+    "img/feed.png",
+    alt: "The New feed form for feed1: 25 °C, 10 bar and 100 kmol/h, 0.5 propane and 0.5 n-butane.",
+  )),
 )
 
 #step(
@@ -116,8 +136,26 @@
   picture: grid(
     columns: (1fr, 1fr),
     column-gutter: 6mm,
-    shot(image("img/top.png", alt: "Results for top: " + celsius(stream(base, "top").T, digits: 3) + ", " + kmolh(stream(base, "top"), digits: 0) + " kmol/h, mole fractions " + fixed(fraction(base, "top", "propane"), 4) + " propane and " + fixed(fraction(base, "top", "n-butane"), 4) + " n-butane.")),
-    shot(image("img/unit.png", alt: "Results for column1: condenser heat removed " + fixed(heat(base, "condenser"), 2) + " kW, reboiler heat added " + fixed(heat(base, "reboiler"), 2) + " kW.")),
+    shot(image(
+      "img/top.png",
+      alt: "Results for top: "
+        + celsius(stream(base, "top").T, digits: 3)
+        + ", "
+        + kmolh(stream(base, "top"), digits: 0)
+        + " kmol/h, mole fractions "
+        + fixed(fraction(base, "top", "propane"), 4)
+        + " propane and "
+        + fixed(fraction(base, "top", "n-butane"), 4)
+        + " n-butane.",
+    )),
+    shot(image(
+      "img/unit.png",
+      alt: "Results for column1: condenser heat removed "
+        + fixed(heat(base, "condenser"), 2)
+        + " kW, reboiler heat added "
+        + fixed(heat(base, "reboiler"), 2)
+        + " kW.",
+    )),
   ),
   beside: false,
 )
@@ -145,7 +183,9 @@
       set text(fill: ink)
       words(at(..points.at(0)), dx: -0.5mm, dy: 3.6mm)[Top, #fixed(points.at(0).at(1), 1)]
       words(at(..points.at(9)), dx: 2.5mm, dy: -4mm)[Feed's stage, #fixed(points.at(9).at(1), 0)]
-      words(at(..points.at(19)), dx: -26mm, dy: -5.5mm, box(width: 26mm, align(right)[Bottom, #fixed(points.at(19).at(1), 1)]))
+      words(at(..points.at(19)), dx: -26mm, dy: -5.5mm, box(width: 26mm, align(
+        right,
+      )[Bottom, #fixed(points.at(19).at(1), 1)]))
     },
   ),
 )

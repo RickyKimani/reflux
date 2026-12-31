@@ -53,10 +53,16 @@
 #let liquid-cp(cas, from, to) = {
   let (a, b, c, d, e) = correlation(cas, "liquid_cp").coeffs
   let n = 100
-  range(n).map(i => {
-    let t = from + (i + 0.5) * (to - from) / n
-    a + calc.exp(b / t + c + d * t + e * t * t)
-  }).sum() / n / 1e6
+  (
+    range(n)
+      .map(i => {
+        let t = from + (i + 0.5) * (to - from) / n
+        a + calc.exp(b / t + c + d * t + e * t * t)
+      })
+      .sum()
+      / n
+      / 1e6
+  )
 }
 
 // ---- the page ----
@@ -96,7 +102,8 @@
       set text(size: 8pt, fill: grey)
       grid(
         columns: (1fr, auto),
-        [#title#if not title.ends-with("?") [.] Solved with reflux #version.], counter(page).display("1 of 1", both: true),
+        [#title#if not title.ends-with("?") [.] Solved with reflux #version.],
+        counter(page).display("1 of 1", both: true),
       )
     },
   )
@@ -165,7 +172,9 @@
     }
   }
   block(above: 1.9em, breakable: false, width: 100%, {
-    if picture == none { words } else if beside {
+    if picture == none {
+      words
+    } else if beside {
       grid(columns: split, column-gutter: 8mm, words, picture)
     } else {
       words

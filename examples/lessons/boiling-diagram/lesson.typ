@@ -55,17 +55,27 @@
     correlation(cas, "antoine_vapor_pressure").coeffs == abc
   ))
 ))
-#sure("the still gives what the plot says at 94 °C", (
-  calc.round(100 * ethanol(base, "left")) == calc.round(100 * read-at(94).at(0))
-    and calc.round(100 * ethanol(base, "spirit")) == calc.round(100 * read-at(94).at(1))
-))
-#sure("boiled again at 84 °C, it gives what the plot says there", (
-  calc.round(100 * ethanol(again, "spirit")) == calc.round(100 * read-at(84).at(1))
-))
-#sure("at the azeotrope, the wine, the spirit and what's left are the same", (
-  ("wine", "spirit", "left").map(n => calc.round(100 * ethanol(stuck, n))).dedup().len() == 1
-    and stream(stuck, "spirit").molar_flow > 0 and stream(stuck, "left").molar_flow > 0
-))
+#sure(
+  "the still gives what the plot says at 94 °C",
+  (
+    calc.round(100 * ethanol(base, "left")) == calc.round(100 * read-at(94).at(0))
+      and calc.round(100 * ethanol(base, "spirit")) == calc.round(100 * read-at(94).at(1))
+  ),
+)
+#sure(
+  "boiled again at 84 °C, it gives what the plot says there",
+  (
+    calc.round(100 * ethanol(again, "spirit")) == calc.round(100 * read-at(84).at(1))
+  ),
+)
+#sure(
+  "at the azeotrope, the wine, the spirit and what's left are the same",
+  (
+    ("wine", "spirit", "left").map(n => calc.round(100 * ethanol(stuck, n))).dedup().len() == 1
+      and stream(stuck, "spirit").molar_flow > 0
+      and stream(stuck, "left").molar_flow > 0
+  ),
+)
 #sure("methanol and water have no azeotrope", of("methanol").azeotropes.len() == 0)
 
 #show: lesson.with(
@@ -81,7 +91,10 @@
 Boil wine, and its vapour holds more ethanol, the alcohol in drinks, than the wine did. Cool that vapour to a liquid, boil it
 again, and you get even more. But however often you do it, you never get pure ethanol. This plot shows why.
 
-#shot(image("img/plot.png", alt: "The plot of ethanol and water at 1 bar: a bubble line below, a dew line above, and a dot where they meet, marked minimum-boiling azeotrope."))
+#shot(image(
+  "img/plot.png",
+  alt: "The plot of ethanol and water at 1 bar: a bubble line below, a dew line above, and a dot where they meet, marked minimum-boiling azeotrope.",
+))
 
 The two lines meet at #percent(top, digits: 0) ethanol, or #percent(top * 46.069 / (top * 46.069 + (1 - top) * 18.015), digits: 0) by weight. That point is called the *azeotrope*. There, the vapour has the
 same make-up as the liquid, so boiling no longer separates them.
@@ -105,7 +118,10 @@ same make-up as the liquid, so boiling no longer separates them.
     At the bottom of the window, click #ui[Plots] and #ui[New plot…], and pick #ui[Binary diagram]. Type #box[`1 bar`] and click #ui[Add plot].
   ],
   see: [The plot opens on a page of its own.],
-  picture: shot(image("img/new-plot.png", alt: "The New plot form: Binary diagram is chosen, for ethanol and water, at 1 bar.")),
+  picture: shot(image(
+    "img/new-plot.png",
+    alt: "The New plot form: Binary diagram is chosen, for ethanol and water, at 1 bar.",
+  )),
   split: (1fr, 60mm),
 )
 
@@ -135,7 +151,10 @@ same make-up as the liquid, so boiling no longer separates them.
     Of every 100 molecules in an ordinary wine, about 4 are ethanol. On the bottle that's 12% by volume.
   ],
   see: [The bar at the bottom says #ui[Solved].],
-  picture: shot(image("img/wine.png", alt: "The New feed form for wine: 25 °C, 1 bar, 100 kmol/h, 0.04 ethanol and 0.96 water.")),
+  picture: shot(image(
+    "img/wine.png",
+    alt: "The New feed form for wine: 25 °C, 1 bar, 100 kmol/h, 0.04 ethanol and 0.96 water.",
+  )),
   split: (1fr, 62mm),
 )
 
