@@ -41,6 +41,9 @@ From 0.2.0 on:
    (`installers-Windows`, `installers-Linux`) and the command line and the wheels
    (`downloads-Windows`, `downloads-Linux`).
 5. Run the **PyPI** workflow with that run's number, which uploads its two wheels.
+6. The website publishes itself when the GitHub release does. A few of its sentences
+   say what reflux has or hasn't: [site/README.md](site/README.md#at-a-release) lists
+   them.
 
 ## [0.13.0] — 2026-12-29
 

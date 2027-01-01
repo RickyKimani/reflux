@@ -699,6 +699,8 @@ testdata/           reference fixtures from thermo, CoolProp, chemicals, mpmath,
 .v-version          the V commit CI builds
 brand/              the logo and the icons, and the script that writes them:
                     brand/README.md says which file to use
+site/               the website, made from the rest and published by
+                    .github/workflows/pages.yml: site/README.md
 ```
 
 ## Spikes

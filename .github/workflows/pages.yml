@@ -1,0 +1,100 @@
+# reflux's website, on GitHub Pages: site/README.md says how it's made.
+#
+# Its own words and looks come from main, and everything else (the guides, the
+# examples, the Python reference, the timings) from the last release, whose reflux
+# solves every flowsheet it shows. So the site always describes what people can
+# download, however far main has gone since.
+#
+# A pull request that touches the site builds it and checks its links, and publishes
+# nothing.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', '.github/workflows/pages.yml']
+  pull_request:
+    paths: ['site/**', '.github/workflows/pages.yml']
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # A release runs on its tag, where Pages may not be published from. This starts the
+  # same workflow on main instead.
+  released:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run pages.yml --ref main --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  build:
+    if: github.event_name != 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: The last release's reflux
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release view --json tagName --jq .tagName)
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          mkdir program
+          gh release download "$tag" --pattern "reflux-${tag#v}-linux-x64.tar.gz" --output program.tar.gz
+          tar -xzf program.tar.gz -C program --strip-components 1
+          program/reflux --version
+
+      - name: Its source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+          path: released
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.11.1
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24.22.1
+          cache: pnpm
+          cache-dependency-path: site/pnpm-lock.yaml
+
+      - name: Install
+        working-directory: site
+        run: pnpm install --frozen-lockfile
+
+      - name: Build, and check every link
+        working-directory: site
+        run: node build.mjs --from ../released --reflux ../program/reflux
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/dist
+
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    concurrency:
+      group: pages
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v5
