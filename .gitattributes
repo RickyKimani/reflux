@@ -24,6 +24,11 @@ ui/**/*.html   text eol=lf
 # Cargo writes its lock in LF, and version.test.ts reads it by lines.
 ui/src-tauri/Cargo.lock text eol=lf
 
+# The website's, so that it's made from the same bytes everywhere.
+site/**/*.mjs text eol=lf
+site/**/*.js  text eol=lf
+site/**/*.css text eol=lf
+
 # The lessons and what makes them: a PDF is made from the same bytes everywhere.
 examples/lessons/**/*.typ text eol=lf
 examples/lessons/**/*.mjs text eol=lf

@@ -5,9 +5,10 @@
   </picture>
 </p>
 
-<p align="center">An open-source steady-state simulator for chemical processes.</p>
+<p align="center">An open-source simulator for chemical processes.</p>
 
 <p align="center">
+  <a href="https://rickykimani.github.io/reflux/">Website</a> ·
   <a href="#install">Install</a> ·
   <a href="#a-first-flowsheet">A first flowsheet</a> ·
   <a href="#documentation">Documentation</a> ·
@@ -34,7 +35,8 @@ one and carry on in another.
 | **Phases** | Flashes with up to two liquids and a vapour, phase envelopes, critical points, binary diagrams and azeotropes |
 | **Units** | Rigorous and shortcut columns, absorbers and strippers; Gibbs, equilibrium, conversion, stirred-tank and plug-flow reactors; exchangers, drums, decanters, pumps, compressors, expanders and valves; and units you write in Python |
 | **Kinetics** | Power-law and LHHW rates, or your own expression, with its units checked and its equation balanced |
-| **Analysis** | Specifications, sensitivity studies, constrained optimisation, and fitting of rate constants and binary parameters to data |
+| **Analysis** | Specifications, sensitivity studies, constrained optimisation, fitting of rate constants and binary parameters to data, and reconciling a plant's readings |
+| **Through time** | Vessels that fill and empty, valves, and controllers that hold a level or a pressure |
 
 ## Install
 
@@ -50,8 +52,17 @@ one and carry on in another.
 The files aren't signed, so Windows will ask before it runs the installer, and
 may block it. [docs/ui.md](docs/ui.md) is the guide to the application.
 
-**The command line** is built from source. You need gcc (on Windows, MSYS2's
-UCRT64 one) and [V](https://vlang.io) at the commit in [.v-version](.v-version):
+**The command line** is on the same page, as a `.zip` for Windows and a `.tar.gz`
+for Linux. Unpack it, keep the folder together, and run `reflux` in it.
+
+**The Python package** needs Python 3.11 or later, and you import it as `reflux`:
+
+```bash
+pip install reflux-sim
+```
+
+**From source,** you need gcc (on Windows, MSYS2's UCRT64 one) and
+[V](https://vlang.io) at the commit in [.v-version](.v-version):
 
 ```bash
 git clone https://github.com/RickyKimani/reflux
@@ -97,8 +108,7 @@ seven characters in `.v-version`.
 
 </details>
 
-**The Python package** is built from the same folder, and needs Python 3.11 or
-later:
+**The Python package, from source,** is built from the same folder:
 
 ```bash
 v run tools/python.vsh build
@@ -229,7 +239,6 @@ methane reformer, a methanol column and a decanter.
 
 ## What it doesn't do yet
 
-- Dynamics: every solve is a steady state.
 - Electrolytes, and pseudo-components for petroleum fractions.
 - CAPE-OPEN and FMI.
 - An application for macOS.

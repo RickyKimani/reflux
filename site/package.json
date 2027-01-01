@@ -1,0 +1,18 @@
+{
+  "name": "reflux-site",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "reflux's website: static files, built from the repository's own documents, examples and Python package",
+  "scripts": {
+    "build": "node build.mjs",
+    "serve": "node build.mjs --serve"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "marked": "14.0.0"
+  },
+  "packageManager": "pnpm@10.11.1"
+}

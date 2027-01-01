@@ -1,0 +1,25 @@
+format = 6
+
+[components]
+names = ["ethane", "propane", "n-butane", "n-pentane"]
+
+[model]
+equation = "PR"
+
+[feed.feed]
+T = "320 K"
+P = "15 bar"
+flow = "100 mol/s"
+mole_fractions = { ethane = 0.1, propane = 0.3, n-butane = 0.5, n-pentane = 0.1 }
+
+[unit.column]
+type = "column"
+stages = 20
+feeds = { feed = 10 }
+feed = "feed"
+distillate = "top"
+bottoms = "bottom"
+condenser = "total"
+reboiler = "partial"
+pressure = "15 bar"
+specs = ["reflux_ratio = 2.5", "bottoms.F = 60 mol/s"]
